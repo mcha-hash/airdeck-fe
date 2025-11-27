@@ -1,0 +1,51 @@
+# Project Context
+
+- Framework: Next.js (App Router)
+- Language: TypeScript (Strict mode)
+- Styling: Tailwind CSS
+- UI Library: shadcn/ui (Radix UI based)
+- State Management: Zustand
+- Icons: Lucide React
+- Backend: Mock Data (initial), REST API & WebSocket (target)
+- 문체 : '~하기 위한 함수', '~안전하게 처리하기 위해 사용'과 같은 문체
+
+# Folder Structure & Architecture
+
+- All code must reside in `src/`.
+- **Pages**: `src/app/(dashboard)/...` for authenticated pages, `src/app/(auth)/...` for auth pages.
+- **Components**:
+  - `src/components/ui`: purely for shadcn/ui primitives (buttons, cards, etc).
+  - `src/components/<feature>`: for business logic components (e.g., `src/components/aircraft/aircraft-list.tsx`).
+- **State**: `src/store` using Zustand. prefer separate stores for distinct features.
+- **Services (API Layer)**: `src/services`. ALL data fetching logic must be here.
+  - Start with Mock data from `src/data/mock-*.ts`.
+  - Simulate network delay (300-500ms) in service functions.
+- **Types**: `src/types` for shared interfaces (e.g., `Aircraft`, `User`).
+
+# Coding Standards
+
+## 1. Next.js App Router
+
+- Use **Server Components** by default (`page.tsx`, `layout.tsx`).
+- Use `'use client'` only when necessary (hooks, event listeners, browser-only APIs).
+- Use `next/navigation` for routing (redirect, useRouter).
+
+## 2. Tailwind CSS & UI
+
+- Use `cn()` utility from `@/lib/utils` to merge classes conditionally.
+- Do NOT create new CSS files or modules. Use Tailwind utility classes.
+- Prioritize `shadcn/ui` components over HTML primitives (e.g., use `<Button>` instead of `<button>`).
+- Responsive design: Mobile-first approach (default is mobile, use `md:`, `lg:` for larger screens).
+
+## 3. State Management (Zustand)
+
+- Use Zustand for global state, especially for high-frequency updates (WebSocket).
+- Avoid `Context API` for complex state to prevent re-rendering issues.
+- Store structure example:
+  ```typescript
+  export const useStore = create<Store>((set) => ({
+    data: [],
+    fetchData: async () => { ... },
+    updateRealtime: (payload) => set((state) => ({ ... }))
+  }))
+  ```
