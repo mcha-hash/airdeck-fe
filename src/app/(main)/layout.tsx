@@ -1,6 +1,6 @@
 import { AppLNB } from "@/components/layout/app-lnb";
 import { AppHeader } from "@/components/layout/app-header";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 
 export default function MainLayout({
   children,
@@ -9,13 +9,11 @@ export default function MainLayout({
 }) {
   return (
     <SidebarProvider>
-      <div className="min-h-screen w-full">
-        <AppLNB />
-        <div className="ml-64 flex flex-col">
-          <AppHeader />
-          <main className="flex-1 bg-muted/40 p-4 md:p-8">{children}</main>
-        </div>
-      </div>
+      <AppLNB />
+      <SidebarInset>
+        <AppHeader />
+        <main className="flex-1 bg-muted/40 p-4 md:p-8">{children}</main>
+      </SidebarInset>
     </SidebarProvider>
   );
 }
