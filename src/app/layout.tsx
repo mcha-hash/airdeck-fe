@@ -12,8 +12,8 @@ const pretendard = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "ACROSS PLANNER-HELI | 헬리콥터 운항 관리 시스템",
-  description: "차세대 헬리콥터 운항 통합 관리 시스템",
+  title: "ACROSS AIRDECK | 전용기 운항관리 시스템",
+  description: "차세대 전용기 운항관리 시스템",
   generator: "v0.app",
   icons: {
     icon: [

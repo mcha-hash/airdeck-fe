@@ -9,19 +9,20 @@ import {
   Calendar,
   Clock,
   Users,
-  PlaneTakeoff,
   Package,
   FileText,
   Settings,
-  Navigation2,
+  BookMarked,
   ChevronRight,
-  Plane,
+  SquareChartGantt,
   Building2,
   MapPin,
   Briefcase,
   ShieldCheck,
   SlidersHorizontal,
+  BringToFront,
   Helicopter,
+  Diameter,
 } from "lucide-react";
 import {
   Sidebar,
@@ -49,27 +50,27 @@ const navItems: NavItem[] = [
     icon: <LayoutDashboard className="w-5 h-5" />,
   },
   {
-    title: "Charter Reservation",
+    title: "Reservation",
     href: "/charter-reservation",
     icon: <Calendar className="w-5 h-5" />,
   },
   {
-    title: "Schedule",
+    title: "Operational Schedule",
     href: "/schedule",
     icon: <Clock className="w-5 h-5" />,
   },
   {
-    title: "Crew Management",
+    title: "Crew Schedule",
     href: "/crew",
     icon: <Users className="w-5 h-5" />,
   },
+  // {
+  //   title: "Fleet Management",
+  //   href: "/aircraft",
+  //   icon: <Helicopter className="w-5 h-5" />,
+  // },
   {
-    title: "Fleet Management",
-    href: "/aircraft",
-    icon: <Helicopter className="w-5 h-5" />,
-  },
-  {
-    title: "Resource Management",
+    title: "Resource",
     href: "/resource/clients",
     icon: <Package className="w-5 h-5" />,
     children: [
@@ -101,9 +102,31 @@ const navItems: NavItem[] = [
     ],
   },
   {
-    title: "Document Management",
-    href: "/document",
+    title: "Documentation",
+    href: "/documentation/management",
     icon: <FileText className="w-5 h-5" />,
+    children: [
+      {
+        title: "Management",
+        href: "/documentation/management",
+        icon: <BookMarked className="h-4 w-4" />,
+      },
+      {
+        title: "Operational FPL",
+        href: "/documentation/operational-fpl",
+        icon: <SquareChartGantt className="h-4 w-4" />,
+      },
+      {
+        title: "W&B",
+        href: "/documentation/wb",
+        icon: <Diameter className="h-4 w-4" />,
+      },
+      {
+        title: "Briefing Sheet",
+        href: "/documentation/briefing",
+        icon: <FileText className="h-4 w-4" />,
+      },
+    ],
   },
   {
     title: "Settings",
@@ -137,9 +160,10 @@ export function AppLNB() {
       <SidebarHeader className="border-b border-border h-16">
         <div className="flex h-12 items-center gap-3 px-6">
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-            <Navigation2 className="w-5 h-5 text-primary-foreground" />
+            <BringToFront className="w-5 h-5 text-primary-foreground" />
           </div>
-          <span className="text-lg font-semibold">ACROSS-HELI</span>
+          <span className="text-md font-semibold ">ACROSS</span>
+          <span className="text-md font-normal ">AIRDECK</span>
         </div>
       </SidebarHeader>
       <SidebarContent className="p-4">

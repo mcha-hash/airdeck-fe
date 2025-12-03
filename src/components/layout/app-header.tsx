@@ -35,7 +35,20 @@ export function AppHeader() {
           <SidebarTrigger />
 
           <time className="text-sm font-medium text-foreground">
-            {currentDate}
+            {(() => {
+              // 현재 날짜를 "yyyy.M.d EEE" 형태(예: 2025.12.2 Tue)로 포맷하기 위한 함수
+              const date = new Date();
+              const year = date.getFullYear();
+              const month = date.getMonth() + 1;
+              const day = date.getDate();
+              // 요일을 대문자로 포맷하기 위한 코드
+              const weekday = date
+                .toLocaleDateString("en-US", {
+                  weekday: "short",
+                })
+                .toUpperCase();
+              return `${year}.${month}.${day} ${weekday}`;
+            })()}
           </time>
         </div>
 
@@ -50,17 +63,17 @@ export function AppHeader() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full">
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
-                  관리자
+                  {"Admin".slice(0, 3)}
                 </div>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>내 계정</DropdownMenuLabel>
+              <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>프로필 설정</DropdownMenuItem>
-              <DropdownMenuItem>시스템 설정</DropdownMenuItem>
+              <DropdownMenuItem>Profile</DropdownMenuItem>
+              <DropdownMenuItem>System</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>로그아웃</DropdownMenuItem>
+              <DropdownMenuItem>Logout</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
