@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { DocumentSubnav } from "@/components/document/document-subnav";
 
-export default function ResourceLayout({ children }: { children: ReactNode }) {
+export default function DocumentLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col p-4 w-full h-full">
       <PageHeader

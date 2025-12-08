@@ -5,44 +5,121 @@
 
 /* Controller (Connection) : 변수들을 이 클래스 이름으로 연결*/
 @theme inline {
-  --font-mono: var(--font-geist-mono); /*not using*/
-  --font-sans: var(--font-pretendard); /*pretendard 폰트 사용*/
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  /* --- 폰트 설정 --- */
+  --font-mono: var(
+    --font-geist-mono
+  ); /* 고정폭(Monospace) 폰트 연결 (현재 미사용) */
+  --font-sans: var(
+    --font-pretendard
+  ); /* 기본 고딕 폰트 연결 (Pretendard 사용) -> font-sans */
+
+  /* --- 기본 배경 및 텍스트 --- */
+  --color-background: var(
+    --background
+  ); /* 전체 페이지 배경색 -> bg-background */
+  --color-foreground: var(
+    --foreground
+  ); /* 전체 페이지 기본 글자색 -> text-foreground */
+
+  /* --- 카드/패널 컴포넌트 --- */
+  --color-card: var(--card); /* 카드(박스) 컴포넌트 배경색 -> bg-card */
+  --color-card-foreground: var(
+    --card-foreground
+  ); /* 카드 내부 글자색 -> text-card-foreground */
+
+  /* --- 팝업/오버레이 --- */
+  --color-popover: var(
+    --popover
+  ); /* 툴팁, 모달, 팝업 메뉴 배경색 -> bg-popover */
+  --color-popover-foreground: var(
+    --popover-foreground
+  ); /* 팝업 내부 글자색 -> text-popover-foreground */
+
+  /* --- 메인 액션 (Primary) --- */
+  --color-primary: var(
+    --primary
+  ); /* 브랜드 메인 컬러 (확인 버튼 등) -> bg-primary */
+  --color-primary-foreground: var(
+    --primary-foreground
+  ); /* 메인 컬러 위의 글자색 (흰색 등) -> text-primary-foreground */
+
+  /* --- 서브 액션 (Secondary) --- */
+  --color-secondary: var(
+    --secondary
+  ); /* 보조 컬러 (취소 버튼 등) -> bg-secondary */
+  --color-secondary-foreground: var(
+    --secondary-foreground
+  ); /* 보조 컬러 위의 글자색 -> text-secondary-foreground */
+
+  /* --- 비활성/보조 (Muted) --- */
+  --color-muted: var(
+    --muted
+  ); /* 배경에 깔리는 흐린 색상 (탭 배경 등) -> bg-muted */
+  --color-muted-foreground: var(
+    --muted-foreground
+  ); /* 흐린 글자, 부가 설명 텍스트 -> text-muted-foreground */
+
+  /* --- 강조/상호작용 (Accent) --- */
+  --color-accent: var(
+    --accent
+  ); /* 마우스 호버(Hover)나 선택 시 배경색 -> bg-accent */
+  --color-accent-foreground: var(
+    --accent-foreground
+  ); /* 강조 배경 위의 글자색 -> text-accent-foreground */
+
+  /* --- 위험/경고 (Destructive) --- */
+  --color-destructive: var(
+    --destructive
+  ); /* 삭제, 에러 등 위험 표시 색상 -> bg-destructive */
+  --color-destructive-foreground: var(
+    --destructive-foreground
+  ); /* 위험 색상 위의 글자색 -> text-destructive-foreground */
+
+  /* --- 테두리 및 입력창 --- */
+  --color-border: var(
+    --border
+  ); /* 일반적인 테두리/구분선 색상 -> border-border */
+  --color-input: var(--input); /* 입력창(Input) 테두리 색상 -> border-input */
+  --color-ring: var(
+    --ring
+  ); /* 포커스 시 빛나는 외곽선(Focus Ring) 색상 -> ring-ring */
+
+  /* --- 차트 데이터 색상 --- */
+  --color-chart-1: var(--chart-1); /* 차트 데이터 색상 1 */
+  --color-chart-2: var(--chart-2); /* 차트 데이터 색상 2 */
+  --color-chart-3: var(--chart-3); /* 차트 데이터 색상 3 */
+  --color-chart-4: var(--chart-4); /* 차트 데이터 색상 4 */
+  --color-chart-5: var(--chart-5); /* 차트 데이터 색상 5 */
+
+  /* --- 모서리 둥글기 (Radius) --- */
+  --radius-sm: calc(var(--radius) - 4px); /* 작은 둥글기 -> rounded-sm */
+  --radius-md: calc(var(--radius) - 2px); /* 중간 둥글기 -> rounded-md */
+  --radius-lg: var(--radius); /* 기본 큰 둥글기 (기준값) -> rounded-lg */
+  --radius-xl: calc(var(--radius) + 4px); /* 아주 큰 둥글기 -> rounded-xl */
+
+  /* --- 사이드바 전용 색상 --- */
+  --color-sidebar: var(--sidebar); /* 사이드바 전체 배경색 -> bg-sidebar */
+  --color-sidebar-foreground: var(
+    --sidebar-foreground
+  ); /* 사이드바 기본 글자색 -> text-sidebar-foreground */
+  --color-sidebar-primary: var(
+    --sidebar-primary
+  ); /* 사이드바 내 활성 메뉴 배경색 -> bg-sidebar-primary */
+  --color-sidebar-primary-foreground: var(
+    --sidebar-primary-foreground
+  ); /* 활성 메뉴 글자색 -> text-sidebar-primary-foreground */
+  --color-sidebar-accent: var(
+    --sidebar-accent
+  ); /* 사이드바 메뉴 호버 색상 -> bg-sidebar-accent */
+  --color-sidebar-accent-foreground: var(
+    --sidebar-accent-foreground
+  ); /* 호버 메뉴 글자색 -> text-sidebar-accent-foreground */
+  --color-sidebar-border: var(
+    --sidebar-border
+  ); /* 사이드바 경계선 색상 -> border-sidebar-border */
+  --color-sidebar-ring: var(
+    --sidebar-ring
+  ); /* 사이드바 포커스 링 색상 -> ring-sidebar-ring */
 }
 
 /* Light Mode */

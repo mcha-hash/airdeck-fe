@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/common/page-header";
 
-export default function PageNamePage() {
+export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-4 p-4 w-full h-full">
       <PageHeader

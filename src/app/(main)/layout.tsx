@@ -8,11 +8,20 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider>
+    <SidebarProvider className="h-screen w-full overflow-hidden">
       <AppLNB />
-      <SidebarInset>
+      <SidebarInset className="flex flex-col h-full overflow-hidden">
         <AppHeader />
-        <main className="flex-1 bg-muted/40 p-4 md:p-8">{children}</main>
+        {/* 
+          className="flex-1 bg-muted/40 p-4 md:p-8" 해석:
+          - flex-1: 플렉스 컨테이너에서 해당 요소가 남은 공간을 모두 차지하도록 함
+          - bg-muted/40: Tailwind의 theme에서 muted 컬러를 40% 투명도로 배경에 사용
+          - p-4: 전체 padding 1rem (16px) 적용
+          - md:p-8: md(768px)이상 viewport에서 padding을 2rem (32px)으로 증가
+        */}
+        <main className="flex-1 h-full overflow-hidden bg-muted/40 p-4">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );
