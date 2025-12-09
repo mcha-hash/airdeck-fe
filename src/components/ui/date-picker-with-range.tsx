@@ -147,7 +147,6 @@ export function BirthDatePicker({
           onSelect={handleSelect}
           month={month} // 제어된 달(Month) 상태 주입
           onMonthChange={setMonthState} // 화살표 클릭 시 상태 업데이트
-          initialFocus
           fixedWeeks
         />
       </PopoverContent>
