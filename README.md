@@ -107,6 +107,8 @@ across-airdeck/
 └── tsconfig.json        # TS config
 ```
 
+---
+
 ## 📋 Git Commit Convention
 
 We follow the [Conventional Commits](https://www.conventionalcommits.org/) specification. Please ensure your commit messages follow this format:
