@@ -106,3 +106,26 @@ across-airdeck/
 ├── .env.local           # Env variables
 └── tsconfig.json        # TS config
 ```
+
+## 📋 Git Commit Convention
+
+We follow the [Conventional Commits](https://www.conventionalcommits.org/) specification. Please ensure your commit messages follow this format:
+
+`type: subject`
+
+| Type         | Description                   | Example                                            |
+| :----------- | :---------------------------- | :------------------------------------------------- |
+| **feat**     | New feature                   | `feat: Add Gantt chart view to flight schedule`    |
+| **fix**      | Bug fix                       | `fix: Resolve date picker issue on mobile`         |
+| **chore**    | Maintainance (Build, Tools)   | `chore: Update tailwind dependencies`              |
+| **docs**     | Documentation changes         | `docs: Update API documentation in README`         |
+| **style**    | Code style (formatting, etc.) | `style: Apply prettier formatting`                 |
+| **refactor** | Code refactoring              | `refactor: Optimize reservation calculation logic` |
+| **test**     | Adding/Updating tests         | `test: Add unit tests for flight duration`         |
+| **perf**     | Performance improvement       | `perf: Improve dashboard loading speed`            |
+
+### 💡 Commit Message Rules
+
+1. **Type** must be in lowercase.
+2. **Subject** should be concise and descriptive.
+3. Use the imperative mood in the subject line (e.g., "Add feature" instead of "Added feature").
