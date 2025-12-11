@@ -127,7 +127,7 @@ export function ReservationListPanel({
                   key={reservation.id}
                   className={`py-0 cursor-pointer transition-all hover:shadow-md group ${
                     selectedId === reservation.id
-                      ? " ring-primary border-primary bg-primary/5"
+                      ? "border-primary bg-primary/4"
                       : "hover:border-primary/50"
                   }`}
                   onClick={() => onSelect(reservation)}
@@ -137,12 +137,12 @@ export function ReservationListPanel({
                     <div className="flex items-start justify-between mb-4">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-medium text-muted-foreground">
+                          <span className="text-xs font-medium text-muted-foreground">
                             {reservation.reservationNo}
                           </span>
                           <Badge
                             variant="outline"
-                            className={`text-[10px] px-1.5 py-0 h-5 border-0 ${
+                            className={`text-xs px-1.5 py-0 h-5 border-0 ${
                               permitStatusColors[reservation.permitStatus]
                             }`}
                           >
@@ -153,7 +153,7 @@ export function ReservationListPanel({
                           {reservation.companyName}
                           <Badge
                             variant="secondary"
-                            className={`text-[10px] px-1.5 py-0 font-normal border ${
+                            className={`text-xs px-1.5 py-0 font-normal border ${
                               flightPurposeColors[reservation.flightPurpose]
                             } bg-transparent`}
                           >
@@ -172,7 +172,7 @@ export function ReservationListPanel({
                       </div>
                     </div>
 
-                    {/* 중단: 비행 경로 시각화 */}
+                    {/* 중단: 점선 */}
                     <div className="mb-4">
                       {routeNodes.length > 0 ? (
                         <div className="flex items-center w-full">
@@ -189,13 +189,37 @@ export function ReservationListPanel({
                                 {node}
                               </div>
 
-                              {/* 연결선 (마지막 노드가 아닐 때만 표시) */}
+                              {/* 연결선 (수정됨: Border Box 스타일) */}
                               {index < routeNodes.length - 1 && (
-                                <div className="flex-1 mx-2 flex items-center justify-center relative min-w-[40px]">
-                                  {/* 점선 */}
-                                  <div className="w-full border-t-2 border-dotted border-muted-foreground/30 absolute top-1/2 left-0 -translate-y-1/2"></div>
-                                  <div>
-                                    <Plane className="h-3.5 w-3.5 text-muted-foreground rotate-45" />
+                                <div className="flex-1 mx-2 flex items-center justify-center min-w-[50px]">
+                                  <div
+                                    className={`w-full h-6 border rounded-full flex items-center justify-center relative transition-colors ${
+                                      selectedId === reservation.id
+                                        ? "border-primary/30"
+                                        : "border-border/60"
+                                    }`}
+                                  >
+                                    {/* 내부 점선 (좌우 padding 적용) */}
+                                    <div className="absolute top-1/2 left-0 w-full px-2 -translate-y-1/2">
+                                      <div
+                                        className={`w-full border-t border-dashed ${
+                                          selectedId === reservation.id
+                                            ? "border-primary/30"
+                                            : "border-muted-foreground/30"
+                                        }`}
+                                      ></div>
+                                    </div>
+
+                                    {/* 아이콘 */}
+                                    <div className={`rounded-full relative `}>
+                                      <Plane
+                                        className={`h-2.5 w-2.5 rotate-45 ${
+                                          selectedId === reservation.id
+                                            ? "text-primary/70"
+                                            : "text-muted-foreground/80"
+                                        }`}
+                                      />
+                                    </div>
                                   </div>
                                 </div>
                               )}
@@ -255,28 +279,28 @@ export function ReservationListPanel({
             // Grid View
             <div className="border border-border rounded-lg overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+                <table className="w-full text-sm ">
                   <thead className="bg-muted/50 border-b border-border">
                     <tr>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
                         Res. No.
                       </th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
                         Company
                       </th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
                         Purpose
                       </th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
                         Status
                       </th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
                         Period
                       </th>
-                      <th className="px-3 py-2 text-center font-medium text-muted-foreground">
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground">
                         Seg
                       </th>
-                      <th className="px-3 py-2 text-center font-medium text-muted-foreground">
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground">
                         Pax
                       </th>
                     </tr>
@@ -293,17 +317,15 @@ export function ReservationListPanel({
                         onClick={() => onSelect(reservation)}
                       >
                         <td className="px-3 py-2">
-                          <span className="font-mono font-semibold">
-                            {reservation.reservationNo}
-                          </span>
+                          <span>{reservation.reservationNo}</span>
                         </td>
-                        <td className="px-3 py-2 max-w-[150px] truncate">
+                        <td className="px-3 py-2 max-w-[150px] truncate ">
                           {reservation.companyName}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-2.5 py-2 ">
                           <Badge
                             variant="outline"
-                            className={`text-[9px] px-1 py-0 ${
+                            className={`text-xs px-2 py-0.5 ${
                               flightPurposeColors[reservation.flightPurpose] ||
                               ""
                             }`}
@@ -311,10 +333,10 @@ export function ReservationListPanel({
                             {reservation.flightPurpose}
                           </Badge>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-2.5 py-2 ">
                           <Badge
                             variant="outline"
-                            className={`text-[9px] px-1 py-0 ${
+                            className={`text-xs px-2 py-0.5  ${
                               permitStatusColors[reservation.permitStatus] || ""
                             }`}
                           >
@@ -324,7 +346,7 @@ export function ReservationListPanel({
                         <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
                           {reservation.flightPeriodStart}
                           <br />
-                          <span className="text-[10px]">
+                          <span className="text-sm">
                             {reservation.flightPeriodEnd}
                           </span>
                         </td>

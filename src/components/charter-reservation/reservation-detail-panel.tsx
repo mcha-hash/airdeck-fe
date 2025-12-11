@@ -23,6 +23,15 @@ import {
   Calendar,
   Save,
   X as CloseIcon,
+  CalendarDays,
+  CheckCircle2,
+  Plane,
+  PlaneLanding,
+  Ban,
+  Clock,
+  Route,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,8 +43,10 @@ import type {
   PassengerInfo,
 } from "../../types/mock-types";
 import { FlightSegmentsVisual } from "./flight-segments-visual";
-import { DatePicker } from "../../components/ui/date-picker"; // 경로에 맞게 수정
-import { BirthDatePicker } from "../../components/ui/date-picker-with-range"; // 파일명 확인
+import { DatePicker } from "../../components/ui/date-picker";
+import { DatePickerWithSelect } from "../ui/date-picker-with-select";
+import { DatePickerHybrid } from "../ui/date-picker-hybrid";
+import { TimePickerHybrid } from "../ui/time-picker-hybrid";
 interface ReservationDetailPanelProps {
   reservation: Reservation | null;
   onSave: (data: Partial<Reservation>) => void;
@@ -76,6 +87,24 @@ const flightStatuses = [
   "canceled",
   "pending",
 ];
+const getFlightStatusIcon = (status: string) => {
+  switch (status) {
+    case "planned":
+      return <CalendarDays className="h-4 w-4 text-accent" />;
+    case "confirmed":
+      return <CheckCircle2 className="h-4 w-4 text-chart-4" />;
+    case "in-flight":
+      return <Plane className="h-4 w-4 text-primary" />;
+    case "finished":
+      return <PlaneLanding className="h-4 w-4 text-primary" />;
+    case "canceled":
+      return <Ban className="h-4 w-4 text-destructive" />;
+    case "pending":
+      return <Clock className="h-4 w-4 text-chart-5" />;
+    default:
+      return null;
+  }
+};
 
 export function ReservationDetailPanel({
   reservation,
@@ -90,6 +119,8 @@ export function ReservationDetailPanel({
     []
   );
   const [passengers, setPassengers] = React.useState<PassengerInfo[]>([]);
+  const [isRouteOverviewExpanded, setIsRouteOverviewExpanded] =
+    React.useState(true);
 
   React.useEffect(() => {
     if (reservation) {
@@ -248,7 +279,7 @@ export function ReservationDetailPanel({
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
           {/* Tabs List (Fixed) */}
-          <div className="px-4 mt-4 flex-none">
+          <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="basic">Basic Info</TabsTrigger>
               <TabsTrigger value="segments">
@@ -261,18 +292,18 @@ export function ReservationDetailPanel({
           </div>
 
           {/* 🟩 수정됨: ScrollArea Wrapper */}
-          <div className="flex-1 min-h-0 relative overflow-hidden mt-2">
+          <div className="flex-1 min-h-0 relative overflow-hidden mt-0">
             <ScrollArea className="h-full w-full">
               {/* ScrollArea 내부 패딩은 여기에 줍니다 */}
-              <div className="p-4 pb-20">
+              <div className="pl-4 pr-4 pb-4">
                 <TabsContent value="basic" className="space-y-4 mt-0">
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-xs font-semibold text-foreground">
+                    <h3 className="text-md font-semibold text-foreground">
                       Reservation Details
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="reservationNo" className="text-xs">
+                        <Label htmlFor="reservationNo" className="text-sm">
                           Reservation No. *
                         </Label>
                         <Input
@@ -287,22 +318,21 @@ export function ReservationDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="reservationDate" className="text-xs">
+                        <Label htmlFor="reservationDate" className="text-sm">
                           Reservation Date *
                         </Label>
-                        <Input
-                          id="reservationDate"
-                          type="date"
-                          value={formData.reservationDate || ""}
-                          onChange={(e) =>
-                            updateField("reservationDate", e.target.value)
+
+                        <DatePickerHybrid
+                          value={formData.reservationDate}
+                          onChange={(dateString) =>
+                            updateField("reservationDate", dateString)
                           }
-                          required
-                          className="h-9 text-sm"
+                          className="h-8 text-sm"
+                          placeholder="YYYY-MM-DD"
                         />
                       </div>
                       <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="consultationAgent" className="text-xs">
+                        <Label htmlFor="consultationAgent" className="text-sm">
                           Consultation Agent *
                         </Label>
                         <Input
@@ -320,42 +350,38 @@ export function ReservationDetailPanel({
                   </div>
 
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-xs font-semibold text-foreground">
+                    <h3 className="text-md font-semibold text-foreground">
                       Flight Period & Company
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="flightPeriodStart" className="text-xs">
+                        <Label htmlFor="flightPeriodStart" className="text-sm">
                           Period Start *
                         </Label>
-                        <Input
-                          id="flightPeriodStart"
-                          type="date"
-                          value={formData.flightPeriodStart || ""}
-                          onChange={(e) =>
-                            updateField("flightPeriodStart", e.target.value)
+                        <DatePickerHybrid
+                          value={formData.flightPeriodStart}
+                          onChange={(dateString) =>
+                            updateField("flightPeriodStart", dateString)
                           }
-                          required
-                          className="h-9 text-sm"
+                          className="h-8 text-sm"
+                          placeholder="YYYY-MM-DD"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="flightPeriodEnd" className="text-xs">
+                        <Label htmlFor="flightPeriodEnd" className="text-sm">
                           Period End *
                         </Label>
-                        <Input
-                          id="flightPeriodEnd"
-                          type="date"
-                          value={formData.flightPeriodEnd || ""}
-                          onChange={(e) =>
-                            updateField("flightPeriodEnd", e.target.value)
+                        <DatePickerHybrid
+                          value={formData.flightPeriodEnd}
+                          onChange={(dateString) =>
+                            updateField("flightPeriodEnd", dateString)
                           }
-                          required
-                          className="h-9 text-sm"
+                          className="h-8 text-sm"
+                          placeholder="YYYY-MM-DD"
                         />
                       </div>
                       <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="companyName" className="text-xs">
+                        <Label htmlFor="companyName" className="text-sm">
                           Company Name *
                         </Label>
                         <Input
@@ -373,12 +399,12 @@ export function ReservationDetailPanel({
                   </div>
 
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-xs font-semibold text-foreground">
+                    <h3 className="text-md font-semibold text-foreground">
                       Contact Information
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="contactName" className="text-xs">
+                        <Label htmlFor="contactName" className="text-sm">
                           Contact Person *
                         </Label>
                         <Input
@@ -393,7 +419,7 @@ export function ReservationDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="contactPhone" className="text-xs">
+                        <Label htmlFor="contactPhone" className="text-sm">
                           Mobile Phone *
                         </Label>
                         <Input
@@ -408,7 +434,7 @@ export function ReservationDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="department" className="text-xs">
+                        <Label htmlFor="department" className="text-sm">
                           Department *
                         </Label>
                         <Select
@@ -433,12 +459,12 @@ export function ReservationDetailPanel({
                   </div>
 
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-xs font-semibold text-foreground">
+                    <h3 className="text-md font-semibold text-foreground">
                       Flight Details
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="flightPurpose" className="text-xs">
+                        <Label htmlFor="flightPurpose" className="text-sm">
                           Flight Purpose *
                         </Label>
                         <Select
@@ -460,7 +486,7 @@ export function ReservationDetailPanel({
                         </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="userType" className="text-xs">
+                        <Label htmlFor="userType" className="text-sm">
                           User Type *
                         </Label>
                         <Select
@@ -479,7 +505,7 @@ export function ReservationDetailPanel({
                         </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="flightRegion" className="text-xs">
+                        <Label htmlFor="flightRegion" className="text-sm">
                           Flight Region *
                         </Label>
                         <Select
@@ -501,7 +527,7 @@ export function ReservationDetailPanel({
                         </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="permitStatus" className="text-xs">
+                        <Label htmlFor="permitStatus" className="text-sm">
                           Permit Status *
                         </Label>
                         <Select
@@ -526,12 +552,12 @@ export function ReservationDetailPanel({
                   </div>
 
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-xs font-semibold text-foreground">
+                    <h3 className="text-md font-semibold text-foreground">
                       Notes & Attachments
                     </h3>
                     <div className="space-y-3">
                       <div className="space-y-1.5">
-                        <Label htmlFor="consultationNotes" className="text-xs">
+                        <Label htmlFor="consultationNotes" className="text-sm">
                           Consultation Notes
                         </Label>
                         <Textarea
@@ -547,7 +573,7 @@ export function ReservationDetailPanel({
                       </div>
                       <Separator />
                       <div className="space-y-2">
-                        <Label className="text-xs">File Attachments</Label>
+                        <Label className="text-sm">File Attachments</Label>
                         {attachments.length > 0 && (
                           <div className="space-y-1.5">
                             {attachments.map((file, index) => (
@@ -557,7 +583,7 @@ export function ReservationDetailPanel({
                               >
                                 <div className="flex items-center gap-2 flex-1 min-w-0">
                                   <FileIcon className="h-3.5 w-3.5 text-primary shrink-0" />
-                                  <span className="text-xs text-foreground truncate">
+                                  <span className="text-sm text-foreground truncate">
                                     {file}
                                   </span>
                                 </div>
@@ -579,7 +605,7 @@ export function ReservationDetailPanel({
                           variant="outline"
                           size="sm"
                           onClick={handleAddAttachment}
-                          className="h-8 text-xs bg-transparent"
+                          className="h-8 text-sm bg-transparent"
                         >
                           <Upload className="mr-2 h-3.5 w-3.5" />
                           Add Attachment
@@ -592,10 +618,10 @@ export function ReservationDetailPanel({
                 <TabsContent value="segments" className="space-y-3 mt-0">
                   <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
                     <div>
-                      <h3 className="text-xs font-semibold text-foreground">
+                      <h3 className="text-md font-semibold text-foreground">
                         Flight Segments
                       </h3>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-sm text-muted-foreground mt-0.5">
                         Add flight routes for this reservation
                       </p>
                     </div>
@@ -603,7 +629,7 @@ export function ReservationDetailPanel({
                       type="button"
                       onClick={addFlightSegment}
                       size="sm"
-                      className="h-8 text-xs"
+                      className="h-8 text-sm"
                     >
                       <Plus className="mr-1.5 h-3.5 w-3.5" />
                       Add
@@ -612,10 +638,29 @@ export function ReservationDetailPanel({
 
                   {flightSegments.length > 0 && (
                     <div className="rounded-lg border p-2.5 bg-card">
-                      <h4 className="text-xs font-semibold text-foreground mb-2">
-                        Route Overview
+                      <h4 className="text-md font-semibold text-foreground flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Route className="h-4 w-4 text-primary" />
+                          Route Overview
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() =>
+                            setIsRouteOverviewExpanded(!isRouteOverviewExpanded)
+                          }
+                        >
+                          {isRouteOverviewExpanded ? (
+                            <ChevronUp className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </Button>
                       </h4>
-                      <FlightSegmentsVisual segments={flightSegments} />
+                      {isRouteOverviewExpanded && (
+                        <FlightSegmentsVisual segments={flightSegments} />
+                      )}
                     </div>
                   )}
 
@@ -625,7 +670,10 @@ export function ReservationDetailPanel({
                       className="rounded-lg border p-3 space-y-3 bg-card"
                     >
                       <div className="flex items-center justify-between">
-                        <Badge variant="outline" className="text-xs">
+                        <Badge
+                          variant="outline"
+                          className="text-sm bg-secondary/50"
+                        >
                           Segment {index + 1}
                         </Badge>
                         <Button
@@ -640,7 +688,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="grid gap-2 grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Registration Mark *</Label>
+                          <Label className="text-sm">Registration Mark *</Label>
                           <Input
                             value={segment.registrationMark}
                             onChange={(e) =>
@@ -655,22 +703,22 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Departure Date *</Label>
-                          <Input
-                            type="date"
+                          <Label className="text-sm">Departure Date *</Label>
+                          <DatePickerHybrid
                             value={segment.departureDate}
-                            onChange={(e) =>
+                            onChange={(dateString) =>
                               updateFlightSegment(
                                 segment.id,
                                 "departureDate",
-                                e.target.value
+                                dateString
                               )
                             }
                             className="h-8 text-sm"
+                            placeholder="YYYY-MM-DD"
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Origin *</Label>
+                          <Label className="text-sm">Origin *</Label>
                           <Input
                             value={segment.origin}
                             onChange={(e) =>
@@ -685,22 +733,17 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">ETD *</Label>
-                          <Input
-                            type="time"
+                          <Label className="text-sm">ETD *</Label>
+                          <TimePickerHybrid
                             value={segment.etd}
-                            onChange={(e) =>
-                              updateFlightSegment(
-                                segment.id,
-                                "etd",
-                                e.target.value
-                              )
+                            onChange={(timeString) =>
+                              updateFlightSegment(segment.id, "etd", timeString)
                             }
                             className="h-8 text-sm"
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Destination *</Label>
+                          <Label className="text-sm">Destination *</Label>
                           <Input
                             value={segment.destination}
                             onChange={(e) =>
@@ -715,22 +758,17 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">ETA *</Label>
-                          <Input
-                            type="time"
+                          <Label className="text-sm">ETA *</Label>
+                          <TimePickerHybrid
                             value={segment.eta}
-                            onChange={(e) =>
-                              updateFlightSegment(
-                                segment.id,
-                                "eta",
-                                e.target.value
-                              )
+                            onChange={(timeString) =>
+                              updateFlightSegment(segment.id, "eta", timeString)
                             }
-                            className="h-8 text-sm"
+                            className="h-8 text-sm "
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">ETE</Label>
+                          <Label className="text-sm">ETE</Label>
                           <Input
                             value={segment.ete}
                             onChange={(e) =>
@@ -745,7 +783,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">PAX *</Label>
+                          <Label className="text-sm">PAX *</Label>
                           <Input
                             type="number"
                             value={segment.pax}
@@ -761,7 +799,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5 col-span-2">
-                          <Label className="text-xs">Flight Status</Label>
+                          <Label className="text-sm">Flight Status</Label>
                           <Select
                             value={segment.flightStatus}
                             onValueChange={(value) =>
@@ -773,13 +811,30 @@ export function ReservationDetailPanel({
                             }
                           >
                             <SelectTrigger className="h-8 text-sm">
-                              <SelectValue />
+                              <SelectValue>
+                                {/* 선택된 값에 따라 아이콘과 텍스트 보여주기 */}
+                                <div className="flex items-center gap-2">
+                                  {getFlightStatusIcon(segment.flightStatus)}
+                                  <span>
+                                    {segment.flightStatus
+                                      .charAt(0)
+                                      .toUpperCase() +
+                                      segment.flightStatus.slice(1)}
+                                  </span>
+                                </div>
+                              </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
                               {flightStatuses.map((status) => (
                                 <SelectItem key={status} value={status}>
-                                  {status.charAt(0).toUpperCase() +
-                                    status.slice(1)}
+                                  <div className="flex items-center gap-2">
+                                    {/* 드롭다운 목록 아이콘 */}
+                                    {getFlightStatusIcon(status)}
+                                    <span>
+                                      {status.charAt(0).toUpperCase() +
+                                        status.slice(1)}
+                                    </span>
+                                  </div>
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -791,10 +846,10 @@ export function ReservationDetailPanel({
 
                   {flightSegments.length === 0 && (
                     <div className="rounded-lg border border-dashed p-8 text-center">
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-md text-muted-foreground">
                         No flight segments added yet
                       </p>
-                      <p className="text-xs text-muted-foreground mt-1">
+                      <p className="text-sm text-muted-foreground mt-1">
                         Click "Add" to create a flight segment
                       </p>
                     </div>
@@ -804,10 +859,10 @@ export function ReservationDetailPanel({
                 <TabsContent value="passengers" className="space-y-3 mt-0">
                   <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
                     <div>
-                      <h3 className="text-xs font-semibold text-foreground">
+                      <h3 className="text-md font-semibold text-foreground">
                         Passenger Information
                       </h3>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-sm text-muted-foreground mt-0.5">
                         Add passenger details with privacy consent
                       </p>
                     </div>
@@ -815,7 +870,7 @@ export function ReservationDetailPanel({
                       type="button"
                       onClick={addPassenger}
                       size="sm"
-                      className="h-8 text-xs"
+                      className="h-8 text-sm"
                     >
                       <Plus className="mr-1.5 h-3.5 w-3.5" />
                       Add
@@ -828,7 +883,10 @@ export function ReservationDetailPanel({
                       className="rounded-lg border p-3 space-y-3 bg-card"
                     >
                       <div className="flex items-center justify-between">
-                        <Badge variant="outline" className="text-xs">
+                        <Badge
+                          variant="outline"
+                          className="text-sm bg-secondary/50"
+                        >
                           Passenger {index + 1}
                         </Badge>
                         <Button
@@ -843,7 +901,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="grid gap-2 grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Name *</Label>
+                          <Label className="text-sm">Name *</Label>
                           <Input
                             value={passenger.name}
                             onChange={(e) =>
@@ -858,27 +916,8 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Date of Birth *</Label>
-                          {/* <Input
-                            type="date"
-                            value={passenger.dob}
-                            onChange={(e) =>
-                              updatePassenger(
-                                passenger.id,
-                                "dob",
-                                e.target.value
-                              )
-                            }
-                            className="h-8 text-sm"
-                          /> */}
-                          {/* <DatePicker
-                            value={passenger.dob}
-                            onChange={(dateString) =>
-                              updatePassenger(passenger.id, "dob", dateString)
-                            }
-                            className="h-8 text-sm" // 기존 스타일 유지
-                          /> */}
-                          <BirthDatePicker
+                          <Label className="text-sm">Date of Birth *</Label>
+                          <DatePickerHybrid
                             value={passenger.dob}
                             onChange={(dateString) =>
                               updatePassenger(passenger.id, "dob", dateString)
@@ -888,7 +927,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Mobile Phone *</Label>
+                          <Label className="text-sm">Mobile Phone *</Label>
                           <Input
                             value={passenger.phone}
                             onChange={(e) =>
@@ -903,7 +942,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Company</Label>
+                          <Label className="text-sm">Company</Label>
                           <Input
                             value={passenger.company}
                             onChange={(e) =>
@@ -918,7 +957,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Position</Label>
+                          <Label className="text-sm">Position</Label>
                           <Input
                             value={passenger.position}
                             onChange={(e) =>
@@ -933,7 +972,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Group Type *</Label>
+                          <Label className="text-sm">Group Type *</Label>
                           <Select
                             value={passenger.group}
                             onValueChange={(value) =>
@@ -950,7 +989,7 @@ export function ReservationDetailPanel({
                           </Select>
                         </div>
                         <div className="space-y-1.5 col-span-2">
-                          <Label className="text-xs">Address</Label>
+                          <Label className="text-sm">Address</Label>
                           <Input
                             value={passenger.address}
                             onChange={(e) =>
@@ -965,18 +1004,18 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Data Expiry Date</Label>
-                          <Input
-                            type="date"
+                          <Label className="text-sm">Data Expiry Date</Label>
+                          <DatePickerHybrid
                             value={passenger.dataExpiryDate}
-                            onChange={(e) =>
+                            onChange={(dateString) =>
                               updatePassenger(
                                 passenger.id,
                                 "dataExpiryDate",
-                                e.target.value
+                                dateString
                               )
                             }
                             className="h-8 text-sm"
+                            placeholder="YYYY-MM-DD"
                           />
                         </div>
                         <div className=" flex items-center  gap-3 pt-5">
@@ -996,7 +1035,7 @@ export function ReservationDetailPanel({
                             />
                             <Label
                               htmlFor={`privacy-${passenger.id}`}
-                              className="text-xs font-normal cursor-pointer"
+                              className="text-sm font-normal cursor-pointer"
                             >
                               Privacy Consent
                             </Label>
@@ -1017,7 +1056,7 @@ export function ReservationDetailPanel({
                             />
                             <Label
                               htmlFor={`delete-${passenger.id}`}
-                              className="text-xs font-normal cursor-pointer"
+                              className="text-sm font-normal cursor-pointer"
                             >
                               Delete Flag
                             </Label>

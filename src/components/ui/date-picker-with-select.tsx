@@ -27,7 +27,7 @@ interface DatePickerProps {
   placeholder?: string;
 }
 
-export function BirthDatePicker({
+export function DatePickerWithSelect({
   value,
   onChange,
   className,

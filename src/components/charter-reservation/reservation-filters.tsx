@@ -95,7 +95,7 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
             <div className="flex-1 min-w-[140px] space-y-1">
               <Label
                 htmlFor="reservationNo"
-                className="text-[10px] font-medium text-muted-foreground"
+                className="text-xxs font-medium text-muted-foreground"
               >
                 Reservation No.
               </Label>
@@ -111,7 +111,7 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
             <div className="flex-1 min-w-[140px] space-y-1">
               <Label
                 htmlFor="companyName"
-                className="text-[10px] font-medium text-muted-foreground"
+                className="text-xxs font-medium text-muted-foreground"
               >
                 Company
               </Label>
@@ -125,7 +125,7 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
             </div>
 
             <div className="flex-1 min-w-[120px] space-y-1">
-              <Label className="text-[10px] font-medium text-muted-foreground">
+              <Label className="text-xxs font-medium text-muted-foreground">
                 Purpose
               </Label>
               <Select value={flightPurpose} onValueChange={setFlightPurpose}>
@@ -143,7 +143,7 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
             </div>
 
             <div className="flex-1 min-w-[120px] space-y-1">
-              <Label className="text-[10px] font-medium text-muted-foreground">
+              <Label className="text-xxs font-medium text-muted-foreground">
                 Status
               </Label>
               <Select value={permitStatus} onValueChange={setPermitStatus}>
@@ -161,7 +161,7 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
             </div>
 
             <div className="flex-1 min-w-[200px] space-y-1">
-              <Label className="text-[10px] font-medium text-muted-foreground">
+              <Label className="text-xxs font-medium text-muted-foreground">
                 Flight Period
               </Label>
               <Popover>
@@ -190,7 +190,6 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
-                    initialFocus
                     mode="range"
                     defaultMonth={dateRange.from}
                     selected={dateRange}
@@ -204,7 +203,7 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <Button onClick={handleSearch} size="sm" className="h-8 text-xs">
+              <Button onClick={handleSearch} size="sm" className="h-8 text-sm">
                 <Search className="mr-1.5 h-3.5 w-3.5" />
                 Search
               </Button>
@@ -213,7 +212,7 @@ export function ReservationFilters({ onFilter }: ReservationFiltersProps) {
                   onClick={handleClear}
                   variant="ghost"
                   size="sm"
-                  className="h-8 text-xs"
+                  className="h-8 text-sm"
                 >
                   Clear
                 </Button>
