@@ -6,7 +6,7 @@
 - UI Library: shadcn/ui (Radix UI based)
 - State Management: Zustand
 - Icons: Lucide React
-- Backend: Mock Data (initial), REST API & WebSocket (target)
+- Backend: Mock Data (initial), REST API & SSE (target)
 - 문체 : '~하기 위한 함수', '~안전하게 처리하기 위해 사용'과 같은 문체
 
 # Folder Structure & Architecture
@@ -24,22 +24,61 @@
 
 # Coding Standards
 
-## 1. Next.js App Router
+## 1. Next.js App Router & React 19
 
-- Use **Server Components** by default (`page.tsx`, `layout.tsx`).
-- Use `'use client'` only when necessary (hooks, event listeners, browser-only APIs).
-- Use `next/navigation` for routing (redirect, useRouter).
+- **React Compiler Adoption**:
+
+  - **Trust the Compiler**: Leverage React Compiler for automatic memoization. It handles fine-grained reactivity and dependency tracking automatically.
+  - **Focus on Logic**: Prioritize code readability and business logic over manual performance optimization (e.g., manually caching callbacks).
+
+- **Memoization Strategy (`useMemo`, `useCallback`)**:
+
+  - **Standard Approach**: Write idiomatic JavaScript/React code without manual memoization hooks.
+  - **Exception Cases**: Use these hooks ONLY when:
+    1. Bridging with external libraries that rely on strict referential equality.
+    2. Profiling confirms a specific performance bottleneck that the compiler missed.
+    3. The value is used as a key or in a dependency array for a hook that triggers side effects often.
+
+- **Server Components**:
+  - Keep logic on the server (`page.tsx`) as much as possible to reduce client bundle size and improve initial load performance.
+- **Routing**:
+  - Use `next/navigation` for routing (`redirect`, `useRouter`, `usePathname`).
+  - Do NOT use `next/router` (Legacy).
 
 ## 2. Tailwind CSS & UI
 
-- Use `cn()` utility from `@/lib/utils` to merge classes conditionally.
-- Do NOT create new CSS files or modules. Use Tailwind utility classes.
-- Prioritize `shadcn/ui` components over HTML primitives (e.g., use `<Button>` instead of `<button>`).
-- Responsive design: Mobile-first approach (default is mobile, use `md:`, `lg:` for larger screens).
+- **Core Principles**:
+
+  - Use `cn()` utility from `@/lib/utils` to merge classes conditionally.
+  - Do NOT create new CSS files or modules. Use Tailwind utility classes.
+  - Prioritize `shadcn/ui` components over HTML primitives.
+  - **Responsive Design**: Mobile-first approach (default is mobile, use `md:`, `lg:` for larger screens).
+
+- **Semantic Color Mapping (Status & Feedback)**:
+
+  - **Rule**: ALWAYS pair background colors with their specific foreground text color to ensure readability and accessibility.
+  - **Mappings**:
+    - **Success / Completed / Confirmed**:
+      - Use: `bg-success` + `text-success-foreground`
+      - Context: Operations completed successfully, confirmed states, safe indicators.
+    - **Warning / Pending / Caution**:
+      - Use: `bg-warning` + `text-warning-foreground`
+      - Context: Non-critical issues, waiting for input, temporary states.
+    - **Fault / Error / Destructive**:
+      - Use: `bg-destructive` + `text-destructive-foreground`
+      - Context: System faults, errors, deletion actions, critical alerts.
+    - **In Progress / Active / Info**:
+      - Use: `bg-primary` + `text-primary-foreground` (Strong emphasis)
+      - OR: `bg-accent` + `text-accent-foreground` (Subtle/Interactive state)
+      - Context: Ongoing tasks, active selection, neutral information.
+
+- **Typography & Sizes**:
+  - Use standard Tailwind sizes.
+  - For very small text (legal, captions), use custom utilities: `.text-xxs` (10px) or `.text-xxxs` (8px) defined in `globals.css`.
 
 ## 3. State Management (Zustand)
 
-- Use Zustand for global state, especially for high-frequency updates (WebSocket).
+- Use Zustand for global state, especially for high-frequency updates (SSE).
 - Avoid `Context API` for complex state to prevent re-rendering issues.
 - Store structure example:
   ```typescript
@@ -49,3 +88,38 @@
     updateRealtime: (payload) => set((state) => ({ ... }))
   }))
   ```
+
+## 4. Naming Conventions
+
+### 4.1. Files & Directories
+
+- MUST use `kebab-case` for all files and folders (e.g., `aircraft-list.tsx`, `use-auth.ts`, `components/ui`).
+- Next.js Routing folders must follow URL structure (e.g., `app/dashboard/settings`).
+
+### 4.2. Components
+
+- Use `PascalCase` for component function names (e.g., `export function AircraftList()`).
+- Component file names must match the component name but in `kebab-case`.
+
+### 4.3. Variables & Functions
+
+- Use `camelCase` for variables, functions, and hook instances (e.g., `fetchData`, `isLoading`, `router`).
+
+### 4.4. Booleans
+
+- Prefix with `is`, `has`, `should` (e.g., `isVisible`, `hasError`).
+
+### 4.5. Event Handlers
+
+- Function definitions: Prefix with `handle` (e.g., `const handleSubmit = ...`).
+- Props passing: Prefix with `on` (e.g., `<Button onClick={handleSubmit} />`).
+
+### 4.6. Types & Interfaces
+
+- Use `PascalCase`.
+- Do NOT use `I` prefix for interfaces (e.g., use `Aircraft` instead of `IAircraft`).
+- Use `T` prefix or `Type` suffix only if necessary to avoid collision (e.g., `AircraftType`).
+
+### 4.7. Constants
+
+- Use `UPPER_SNAKE_CASE` for global constants (e.g., `MAX_RETRY_COUNT = 3`).

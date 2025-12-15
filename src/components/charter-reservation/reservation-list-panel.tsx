@@ -36,23 +36,21 @@ interface ReservationListPanelProps {
 
 // 색상 매핑 상수 (이전과 동일)
 const flightPurposeColors: Record<string, string> = {
-  VIP: "bg-primary/15 text-primary border-primary/30",
-  Medical:
-    "bg-status-canceled/15 text-status-canceled border-status-canceled/30",
-  Cargo: "bg-status-pending/15 text-status-pending border-status-pending/30",
-  Survey: "bg-status-planned/15 text-status-planned border-status-planned/30",
-  Training: "bg-blue-500/15 text-blue-600 border-blue-500/30",
-  Charter: "bg-purple-500/15 text-purple-600 border-purple-500/30",
-  Emergency: "bg-red-500/15 text-red-600 border-red-500/30",
+  VIP: "bg-lime-500/5 text-lime-600 border-lime-500/30",
+  Medical: "bg-pink-500/5 text-pink-600 border-pink-500/30",
+  Cargo: "bg-amber-500/5 text-amber-600 border-amber-500/30",
+  Survey: "bg-green-500/5 text-green-600 border-green-500/30",
+  Training: "bg-blue-500/5 text-blue-600  border-blue-500/30",
+  Charter: "bg-purple-500/5 text-purple-600 border-purple-500/30",
+  Emergency: "bg-red-500/5 text-red-600 border-red-500/30",
 };
 
+// permitStatus 값에 따른 색상 클래스를 지정하기 위한 상수
 const permitStatusColors: Record<string, string> = {
-  Approved:
-    "bg-status-confirmed/15 text-status-confirmed border-status-confirmed/30",
-  Pending: "bg-status-pending/15 text-status-pending border-status-pending/30",
-  Rejected:
-    "bg-status-canceled/15 text-status-canceled border-status-canceled/30",
-  "In Review": "bg-blue-500/15 text-blue-600 border-blue-500/30",
+  Approved: "bg-success text-success-foreground", // 승인됨: 연두/녹색
+  Pending: "bg-warning text-warning-foreground", // 대기중: 노랑
+  Rejected: "bg-destructive text-destructive-foreground", // 거절: 빨강
+  "In Review": "bg-accent text-accent-foreground", // 검토중: 파랑
 };
 
 export function ReservationListPanel({
@@ -196,7 +194,7 @@ export function ReservationListPanel({
                                     className={`w-full h-6 border rounded-full flex items-center justify-center relative transition-colors ${
                                       selectedId === reservation.id
                                         ? "border-primary/30"
-                                        : "border-border/60"
+                                        : "border-border"
                                     }`}
                                   >
                                     {/* 내부 점선 (좌우 padding 적용) */}
@@ -205,7 +203,7 @@ export function ReservationListPanel({
                                         className={`w-full border-t border-dashed ${
                                           selectedId === reservation.id
                                             ? "border-primary/30"
-                                            : "border-muted-foreground/30"
+                                            : "border-muted-foreground"
                                         }`}
                                       ></div>
                                     </div>
@@ -215,8 +213,8 @@ export function ReservationListPanel({
                                       <Plane
                                         className={`h-2.5 w-2.5 rotate-45 ${
                                           selectedId === reservation.id
-                                            ? "text-primary/70"
-                                            : "text-muted-foreground/80"
+                                            ? "text-primary/90"
+                                            : "text-muted-foreground"
                                         }`}
                                       />
                                     </div>

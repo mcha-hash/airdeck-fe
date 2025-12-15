@@ -75,6 +75,18 @@
     --destructive-foreground
   ); /* 위험 색상 위의 글자색 -> text-destructive-foreground */
 
+  /* --- 경고/주의 (Warning) --- */
+  --color-warning: var(--warning); /* 노랑/주황색 -> bg-warning */
+  --color-warning-foreground: var(
+    --warning-foreground
+  ); /* 경고 위 글자색 -> text-warning-foreground */
+
+  /* --- 정상/성공 (Success) --- */
+  --color-success: var(--success); /* 초록색 -> bg-success */
+  --color-success-foreground: var(
+    --success-foreground
+  ); /* 성공 위 글자색 -> text-success-foreground */
+
   /* --- 테두리 및 입력창 --- */
   --color-border: var(
     --border
@@ -140,6 +152,10 @@
   --accent-foreground: oklch(0.99 0.005 240);
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.99 0.005 240);
+  --warning: oklch(0.75 0.15 65); /* 밝은 호박색 */
+  --warning-foreground: oklch(0.99 0.005 240);
+  --success: oklch(0.65 0.18 150); /* 선명한 초록색 */
+  --success-foreground: oklch(0.99 0.005 240); /* 흰색 텍스트 */
   --border: oklch(0.9 0.01 240);
   --input: oklch(0.9 0.01 240);
   --ring: oklch(0.7643 0.0904 241.37);
@@ -197,38 +213,61 @@
 
 /* Dark Mode */
 .dark {
-  --background: oklch(0.12 0.02 240);
-  --foreground: oklch(0.95 0.01 240);
-  --card: oklch(0.16 0.025 245);
-  --card-foreground: oklch(0.95 0.01 240);
-  --popover: oklch(0.16 0.025 245);
-  --popover-foreground: oklch(0.95 0.01 240);
-  --primary: oklch(0.35 0.15 270);
+  /* Base - Much Darker */
+  --background: oklch(0.1 0.015 240);
+  --foreground: oklch(0.98 0.01 240);
+
+  /* Surfaces */
+  --card: oklch(0.16 0.02 240);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.16 0.02 240);
+  --popover-foreground: var(--foreground);
+
+  /* Primary Action (User Defined) */
+  --primary: oklch(0.58 0.11 240);
   --primary-foreground: oklch(0.99 0.005 240);
-  --secondary: oklch(0.22 0.03 245);
-  --secondary-foreground: oklch(0.9504 0.0192 235.73);
-  --muted: oklch(0.22 0.03 245);
-  --muted-foreground: oklch(0.65 0.01 240);
-  --accent: oklch(0.7643 0.0904 241.37);
-  --accent-foreground: oklch(0.12 0.02 240);
-  --destructive: oklch(0.5 0.22 25);
-  --destructive-foreground: oklch(0.95 0.01 240);
-  --border: oklch(0.25 0.03 245);
-  --input: oklch(0.25 0.03 245);
-  --ring: oklch(0.7643 0.0904 241.37);
+
+  /* Secondary Action */
+  --secondary: oklch(0.22 0.02 240);
+  --secondary-foreground: var(--foreground);
+
+  /* Muted / Subtle */
+  --muted: oklch(0.22 0.02 240);
+  --muted-foreground: oklch(0.55 0.015 240);
+
+  /* Accent / Hover */
+  --accent: oklch(0.28 0.03 240);
+  --accent-foreground: var(--foreground);
+
+  /* Semantic Colors - More Vibrant */
+  --destructive: oklch(0.58 0.22 25);
+  --destructive-foreground: var(--foreground);
+  --warning: oklch(0.7 0.18 80);
+  --warning-foreground: var(--foreground);
+  --success: oklch(0.6 0.2 150);
+  --success-foreground: var(--foreground);
+
+  /* Borders and Inputs */
+  --border: oklch(0.25 0.02 240);
+  --input: oklch(0.25 0.02 240);
+  --ring: var(--primary);
+
+  /* Charts - make them lighter for dark bg */
   --chart-1: oklch(0.7643 0.0904 241.37);
   --chart-2: oklch(0.7 0.15 200);
   --chart-3: oklch(0.65 0.18 280);
   --chart-4: oklch(0.75 0.18 160);
   --chart-5: oklch(0.8 0.15 60);
-  --sidebar: oklch(0.15 0.025 245);
-  --sidebar-foreground: oklch(0.95 0.01 240);
-  --sidebar-primary: oklch(0.35 0.15 270);
-  --sidebar-primary-foreground: oklch(0.99 0.005 240);
-  --sidebar-accent: oklch(0.22 0.03 245);
-  --sidebar-accent-foreground: oklch(0.9504 0.0192 235.73);
-  --sidebar-border: oklch(0.25 0.03 245);
-  --sidebar-ring: oklch(0.7643 0.0904 241.37);
+
+  /* Sidebar - Darkest */
+  --sidebar: oklch(0.08 0.015 240);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.22 0.02 240);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: oklch(0.2 0.02 240);
+  --sidebar-ring: var(--ring);
 }
 
 @layer base {
@@ -251,3 +290,26 @@
     line-height: 0.75rem !important;
   }
 }
+
+/*red
+orange
+amber
+yellow
+lime
+green
+emerald
+teal
+cyan
+sky
+blue
+indigo
+violet
+purple
+fuchsia
+pink
+rose
+slate
+gray
+zinc
+neutral
+stone*/

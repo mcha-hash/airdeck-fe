@@ -90,17 +90,17 @@ const flightStatuses = [
 const getFlightStatusIcon = (status: string) => {
   switch (status) {
     case "planned":
-      return <CalendarDays className="h-4 w-4 text-accent" />;
+      return <CalendarDays className="h-4 w-4 text-primary" />;
     case "confirmed":
-      return <CheckCircle2 className="h-4 w-4 text-chart-4" />;
+      return <CheckCircle2 className="h-4 w-4 text-success" />;
     case "in-flight":
       return <Plane className="h-4 w-4 text-primary" />;
     case "finished":
-      return <PlaneLanding className="h-4 w-4 text-primary" />;
+      return <PlaneLanding className="h-4 w-4 text-success" />;
     case "canceled":
       return <Ban className="h-4 w-4 text-destructive" />;
     case "pending":
-      return <Clock className="h-4 w-4 text-chart-5" />;
+      return <Clock className="h-4 w-4 text-warning" />;
     default:
       return null;
   }
