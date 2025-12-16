@@ -3,7 +3,8 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
-import { CrewListPanel } from "@/components/crew/crew-list-panel";
+import { CrewListPanel } from "@/components/resource/crew/crew-list-panel";
+import { CrewDetailPanel } from "@/components/resource/crew/crew-detail-panel";
 import { mockCrew } from "@/data/mock-data";
 import type { CrewMember } from "@/types/mock-types";
 
@@ -13,6 +14,7 @@ export default function CrewPage() {
     null
   );
   const [isCreating, setIsCreating] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
 
   const [crew, setCrew] = React.useState<CrewMember[]>(mockCrew);
   const [filteredCrew, setFilteredCrew] =
@@ -65,6 +67,26 @@ export default function CrewPage() {
     setSelectedItem(null);
   };
 
+  const handleSave = (data: Partial<CrewMember>) => {
+    const updatedCrew = crew.map((c) =>
+      c.id === data.id ? { ...c, ...data } : c
+    );
+    setCrew(updatedCrew);
+    setFilteredCrew(updatedCrew);
+    if(selectedItem?.id === data.id) {
+      setSelectedItem({ ...selectedItem, ...data } as CrewMember);
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    const updatedCrew = crew.filter((c) => c.id !== id);
+    setCrew(updatedCrew);
+    setFilteredCrew(updatedCrew);
+    if (selectedItem?.id === id) {
+      setSelectedItem(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <ResizablePanel
@@ -76,6 +98,8 @@ export default function CrewPage() {
           <CrewListPanel
             crew={filteredCrew}
             selectedId={selectedItem?.id || null}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
             onFilter={handleFilter}
             onSelect={handleSelectItem}
             onCreate={handleCreate}
@@ -83,46 +107,12 @@ export default function CrewPage() {
         }
         rightPanel={
           selectedItem || isCreating ? (
-            <div className="p-6 h-full">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-semibold">
-                  {isCreating
-                    ? "New Crew Member"
-                    : `Details for ${selectedItem?.name}`}
-                </h2>
-                <Button variant="ghost" onClick={handleCloseDetail}>
-                  Close
-                </Button>
-              </div>
-              <div className="border rounded-lg p-4 h-full bg-background">
-                {selectedItem && !isCreating ? (
-                  <div className="space-y-2">
-                    <p>
-                      <strong>Name:</strong> {selectedItem.name}
-                    </p>
-                    <p>
-                      <strong>Employee ID:</strong> {selectedItem.employeeId}
-                    </p>
-                    <p>
-                      <strong>Role:</strong> {selectedItem.role.toUpperCase()}
-                    </p>
-                    <p>
-                      <strong>Flight Hours:</strong> {selectedItem.flightHours}
-                    </p>
-                    <p>
-                      <strong>Qualifications:</strong>{" "}
-                      {selectedItem.qualifications.join(", ")}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground">
-                    {isCreating
-                      ? "Form for creating a new crew member will appear here."
-                      : "Details will appear here."}
-                  </p>
-                )}
-              </div>
-            </div>
+            <CrewDetailPanel
+              crewMember={isCreating ? null : selectedItem}
+              onClose={handleCloseDetail}
+              onSave={handleSave}
+              onDelete={handleDelete}
+            />
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
@@ -142,4 +132,3 @@ export default function CrewPage() {
     </div>
   );
 }
-

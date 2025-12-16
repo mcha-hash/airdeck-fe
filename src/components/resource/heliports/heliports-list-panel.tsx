@@ -5,13 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, MapPin } from "lucide-react";
-import { HeliportsFilters } from "@/components/resource/heliports-filters";
+import { Plus, MapPin, LayoutList, TableOfContents } from "lucide-react";
+import { HeliportsFilters } from "@/components/resource/heliports/heliports-filters";
 import type { Heliport } from "@/types/mock-types";
 
 interface HeliportsListPanelProps {
   heliports: Heliport[];
   selectedId: string | null;
+  viewMode: "card" | "grid";
+  onViewModeChange: (mode: "card" | "grid") => void;
   onFilter: (filters: any) => void;
   onSelect: (heliport: Heliport) => void;
   onCreate: () => void;
@@ -27,6 +29,8 @@ const typeColors: Record<string, string> = {
 export function HeliportsListPanel({
   heliports,
   selectedId,
+  viewMode,
+  onViewModeChange,
   onFilter,
   onSelect,
   onCreate,
@@ -37,6 +41,24 @@ export function HeliportsListPanel({
         <HeliportsFilters onFilter={onFilter} />
         {/* TODO: Create and add HeliportStatusCards component */}
         <div className="flex justify-end items-center gap-2">
+          <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
+            <Button
+              variant={viewMode === "card" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("card")}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("grid")}
+            >
+              <TableOfContents className="h-3.5 w-3.5" />
+            </Button>
+          </div>
           <Button size="sm" onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />
             New Heliport
@@ -53,7 +75,7 @@ export function HeliportsListPanel({
                 <p className="text-sm">No heliports found</p>
               </div>
             </Card>
-          ) : (
+          ) : viewMode === "card" ? (
             heliports.map((heliport) => (
               <Card
                 key={heliport.id}
@@ -94,6 +116,60 @@ export function HeliportsListPanel({
                 </CardContent>
               </Card>
             ))
+          ) : (
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b border-border">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Code
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Name
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Location
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Type
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {heliports.map((heliport) => (
+                      <tr
+                        key={heliport.id}
+                        className={`border-b border-border cursor-pointer transition-colors ${
+                          selectedId === heliport.id
+                            ? "bg-primary/10"
+                            : "hover:bg-muted/50"
+                        }`}
+                        onClick={() => onSelect(heliport)}
+                      >
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          {heliport.code}
+                        </td>
+                        <td className="px-3 py-2 font-medium">
+                          {heliport.name}
+                        </td>
+                        <td className="px-3 py-2">{heliport.location}</td>
+                        <td className="px-3 py-2">
+                          <Badge
+                            variant="outline"
+                            className={`text-xs px-2 py-0.5 ${
+                              typeColors[heliport.type] || ""
+                            }`}
+                          >
+                            {heliport.type}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </div>
       </ScrollArea>

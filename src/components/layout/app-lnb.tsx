@@ -61,14 +61,9 @@ const navItems: NavItem[] = [
   },
   {
     title: "Crew Schedule",
-    href: "/crew",
+    href: "/crew-schedule",
     icon: <Users className="w-5 h-5" />,
   },
-  // {
-  //   title: "Fleet Management",
-  //   href: "/aircraft",
-  //   icon: <Helicopter className="w-5 h-5" />,
-  // },
   {
     title: "Resource",
     href: "/resource/clients",

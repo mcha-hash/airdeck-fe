@@ -5,13 +5,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, User, Users, Shield } from "lucide-react";
+import {
+  Plus,
+  User,
+  Users,
+  Shield,
+  LayoutList,
+  TableOfContents,
+} from "lucide-react";
 import { CrewFilters } from "@/components/crew/crew-filters";
 import type { CrewMember } from "@/types/mock-types";
 
 interface CrewListPanelProps {
   crew: CrewMember[];
   selectedId: string | null;
+  viewMode: "card" | "grid";
+  onViewModeChange: (mode: "card" | "grid") => void;
   onFilter: (filters: any) => void;
   onSelect: (crewMember: CrewMember) => void;
   onCreate: () => void;
@@ -26,6 +35,8 @@ const roleColors: Record<string, string> = {
 export function CrewListPanel({
   crew,
   selectedId,
+  viewMode,
+  onViewModeChange,
   onFilter,
   onSelect,
   onCreate,
@@ -36,6 +47,24 @@ export function CrewListPanel({
         <CrewFilters onFilter={onFilter} />
         {/* TODO: Create and add CrewStatusCards component */}
         <div className="flex justify-end items-center gap-2">
+          <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
+            <Button
+              variant={viewMode === "card" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("card")}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("grid")}
+            >
+              <TableOfContents className="h-3.5 w-3.5" />
+            </Button>
+          </div>
           <Button size="sm" onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />
             New Crew
@@ -52,7 +81,7 @@ export function CrewListPanel({
                 <p className="text-sm">No crew members found</p>
               </div>
             </Card>
-          ) : (
+          ) : viewMode === "card" ? (
             crew.map((member) => (
               <Card
                 key={member.id}
@@ -83,13 +112,19 @@ export function CrewListPanel({
                     </Badge>
                   </div>
                   <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2" title="Qualifications">
+                    <div
+                      className="flex items-center gap-2"
+                      title="Qualifications"
+                    >
                       <Shield className="h-3.5 w-3.5" />
                       <span className="font-medium text-foreground truncate">
                         {member.qualifications.join(", ")}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1" title="Flight Hours">
+                    <div
+                      className="flex items-center gap-1"
+                      title="Flight Hours"
+                    >
                       <span className="font-medium text-foreground">
                         {member.flightHours}
                       </span>
@@ -99,6 +134,66 @@ export function CrewListPanel({
                 </CardContent>
               </Card>
             ))
+          ) : (
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b border-border">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Employee ID
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Name
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Role
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Qualifications
+                      </th>
+                      <th className="px-3 py-2 text-right font-semibold text-muted-foreground">
+                        Flight Hours
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {crew.map((member) => (
+                      <tr
+                        key={member.id}
+                        className={`border-b border-border cursor-pointer transition-colors ${
+                          selectedId === member.id
+                            ? "bg-primary/10"
+                            : "hover:bg-muted/50"
+                        }`}
+                        onClick={() => onSelect(member)}
+                      >
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          {member.employeeId}
+                        </td>
+                        <td className="px-3 py-2 font-medium">{member.name}</td>
+                        <td className="px-3 py-2">
+                          <Badge
+                            variant="outline"
+                            className={`text-xs px-2 py-0.5 ${
+                              roleColors[member.role] || ""
+                            }`}
+                          >
+                            {member.role.toUpperCase()}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2 truncate max-w-[200px]">
+                          {member.qualifications.join(", ")}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {member.flightHours}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </div>
       </ScrollArea>

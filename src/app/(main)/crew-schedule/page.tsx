@@ -14,6 +14,7 @@ export default function CrewPage() {
     null
   );
   const [isCreating, setIsCreating] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
 
   const [crew, setCrew] = React.useState<CrewMember[]>(mockCrew);
   const [filteredCrew, setFilteredCrew] =
@@ -82,6 +83,8 @@ export default function CrewPage() {
             <CrewListPanel
               crew={filteredCrew}
               selectedId={selectedItem?.id || null}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
               onFilter={handleFilter}
               onSelect={handleSelectItem}
               onCreate={handleCreate}

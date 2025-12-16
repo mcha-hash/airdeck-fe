@@ -5,13 +5,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, Plane, Calendar, ArrowRight, Users } from "lucide-react";
+import {
+  Plus,
+  Plane,
+  Calendar,
+  ArrowRight,
+  Users,
+  LayoutList,
+  TableOfContents,
+} from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import type { FlightSchedule, FlightStatus } from "@/types/mock-types";
 
 interface ScheduleListPanelProps {
   schedules: FlightSchedule[];
   selectedId: string | null;
+  viewMode: "card" | "grid";
+  onViewModeChange: (mode: "card" | "grid") => void;
   onFilter: (filters: any) => void;
   onSelect: (schedule: FlightSchedule) => void;
   onCreate: () => void;
@@ -29,6 +39,8 @@ const statusColors: Record<FlightStatus, string> = {
 export function ScheduleListPanel({
   schedules,
   selectedId,
+  viewMode,
+  onViewModeChange,
   onFilter,
   onSelect,
   onCreate,
@@ -39,6 +51,24 @@ export function ScheduleListPanel({
         <ScheduleFilters onFilter={onFilter} />
         {/* TODO: Create and add ScheduleStatusCards component */}
         <div className="flex justify-end items-center gap-2">
+          <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
+            <Button
+              variant={viewMode === "card" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("card")}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("grid")}
+            >
+              <TableOfContents className="h-3.5 w-3.5" />
+            </Button>
+          </div>
           <Button size="sm" onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />
             New Schedule
@@ -55,7 +85,7 @@ export function ScheduleListPanel({
                 <p className="text-sm">No schedules found</p>
               </div>
             </Card>
-          ) : (
+          ) : viewMode === "card" ? (
             schedules.map((schedule) => (
               <Card
                 key={schedule.id}
@@ -89,7 +119,10 @@ export function ScheduleListPanel({
                   </div>
 
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2" title="Scheduled Date & Time">
+                    <div
+                      className="flex items-center gap-2"
+                      title="Scheduled Date & Time"
+                    >
                       <Calendar className="h-3.5 w-3.5" />
                       <span className="font-medium text-foreground">
                         {schedule.scheduledDate} {schedule.etd}
@@ -105,6 +138,76 @@ export function ScheduleListPanel({
                 </CardContent>
               </Card>
             ))
+          ) : (
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b border-border">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Flight No.
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Aircraft
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Route
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Schedule
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Status
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground">
+                        Pax
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {schedules.map((schedule) => (
+                      <tr
+                        key={schedule.id}
+                        className={`border-b border-border cursor-pointer transition-colors ${
+                          selectedId === schedule.id
+                            ? "bg-primary/10"
+                            : "hover:bg-muted/50"
+                        }`}
+                        onClick={() => onSelect(schedule)}
+                      >
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          {schedule.id}
+                        </td>
+                        <td className="px-3 py-2">{schedule.aircraftId}</td>
+                        <td className="px-3 py-2 font-medium">
+                          {schedule.origin} → {schedule.destination}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
+                          {schedule.scheduledDate}
+                          <br />
+                          <span className="text-xs">
+                            {schedule.etd} ~ {schedule.eta}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge
+                            variant="outline"
+                            className={`text-xs px-2 py-0.5 ${
+                              statusColors[schedule.status] || ""
+                            }`}
+                          >
+                            {schedule.status}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          {schedule.pax}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </div>
       </ScrollArea>

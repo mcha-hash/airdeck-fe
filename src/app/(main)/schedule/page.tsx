@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
 import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
+import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
 import { mockFlightSchedules } from "@/data/mock-data";
 import type { FlightSchedule } from "@/types/mock-types";
 
@@ -14,6 +15,7 @@ export default function SchedulePage() {
     null
   );
   const [isCreating, setIsCreating] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
 
   const [schedules, setSchedules] =
     React.useState<FlightSchedule[]>(mockFlightSchedules);
@@ -76,6 +78,36 @@ export default function SchedulePage() {
     setSelectedItem(null);
   };
 
+  const handleSave = (data: Partial<FlightSchedule>) => {
+    const updatedSchedules = schedules.map((s) =>
+      s.id === data.id ? { ...s, ...data } : s
+    );
+    setSchedules(updatedSchedules);
+    setFilteredSchedules(updatedSchedules);
+    if (selectedItem?.id === data.id) {
+      setSelectedItem((prev) => {
+        if (!prev) return null;
+        const updatedItem = { ...prev };
+        for (const key in data) {
+          if (data[key as keyof Partial<FlightSchedule>] !== undefined) {
+            (updatedItem as any)[key] =
+              data[key as keyof Partial<FlightSchedule>];
+          }
+        }
+        return updatedItem;
+      });
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    const updatedSchedules = schedules.filter((s) => s.id !== id);
+    setSchedules(updatedSchedules);
+    setFilteredSchedules(updatedSchedules);
+    if (selectedItem?.id === id) {
+      setSelectedItem(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
@@ -92,6 +124,8 @@ export default function SchedulePage() {
             <ScheduleListPanel
               schedules={filteredSchedules}
               selectedId={selectedItem?.id || null}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
               onFilter={handleFilter}
               onSelect={handleSelectItem}
               onCreate={handleCreate}
@@ -99,46 +133,12 @@ export default function SchedulePage() {
           }
           rightPanel={
             selectedItem || isCreating ? (
-              <div className="p-6 h-full">
-                <div className="flex justify-between items-center mb-4">
-                  <h2 className="text-xl font-semibold">
-                    {isCreating
-                      ? "New Schedule"
-                      : `Details for ${selectedItem?.id}`}
-                  </h2>
-                  <Button variant="ghost" onClick={handleCloseDetail}>
-                    Close
-                  </Button>
-                </div>
-                <div className="border rounded-lg p-4 h-full bg-background">
-                  {selectedItem && !isCreating ? (
-                    <div className="space-y-2">
-                      <p>
-                        <strong>ID:</strong> {selectedItem.id}
-                      </p>
-                      <p>
-                        <strong>Aircraft:</strong> {selectedItem.aircraftId}
-                      </p>
-                      <p>
-                        <strong>Route:</strong> {selectedItem.origin} to{" "}
-                        {selectedItem.destination}
-                      </p>
-                      <p>
-                        <strong>Date:</strong> {selectedItem.scheduledDate}
-                      </p>
-                      <p>
-                        <strong>Status:</strong> {selectedItem.status}
-                      </p>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground">
-                      {isCreating
-                        ? "Form for creating a new schedule will appear here."
-                        : "Details will appear here."}
-                    </p>
-                  )}
-                </div>
-              </div>
+              <ScheduleDetailPanel
+                schedule={isCreating ? null : selectedItem}
+                onClose={handleCloseDetail}
+                onSave={handleSave}
+                onDelete={handleDelete}
+              />
             ) : (
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
                 <div className="text-center text-muted-foreground">

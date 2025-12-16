@@ -3,19 +3,18 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
-import { HeliportsListPanel } from "@/components/resource/heliports-list-panel";
+import { HeliportsListPanel } from "@/components/resource/heliports/heliports-list-panel";
+import { HeliportsDetailPanel } from "@/components/resource/heliports/heliports-detail-panel";
 import { mockHeliports } from "@/data/mock-data";
 import type { Heliport } from "@/types/mock-types";
 
 export default function HeliportsPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
-  const [selectedItem, setSelectedItem] = React.useState<Heliport | null>(
-    null
-  );
+  const [selectedItem, setSelectedItem] = React.useState<Heliport | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
 
-  const [heliports, setHeliports] =
-    React.useState<Heliport[]>(mockHeliports);
+  const [heliports, setHeliports] = React.useState<Heliport[]>(mockHeliports);
   const [filteredHeliports, setFilteredHeliports] =
     React.useState<Heliport[]>(mockHeliports);
 
@@ -64,6 +63,26 @@ export default function HeliportsPage() {
     setSelectedItem(null);
   };
 
+  const handleSave = (data: Partial<Heliport>) => {
+    const updatedHeliports = heliports.map((h) =>
+      h.id === data.id ? { ...h, ...data } : h
+    );
+    setHeliports(updatedHeliports);
+    setFilteredHeliports(updatedHeliports);
+    if(selectedItem?.id === data.id) {
+      setSelectedItem({ ...selectedItem, ...data } as Heliport);
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    const updatedHeliports = heliports.filter((h) => h.id !== id);
+    setHeliports(updatedHeliports);
+    setFilteredHeliports(updatedHeliports);
+    if (selectedItem?.id === id) {
+      setSelectedItem(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <ResizablePanel
@@ -75,6 +94,8 @@ export default function HeliportsPage() {
           <HeliportsListPanel
             heliports={filteredHeliports}
             selectedId={selectedItem?.id || null}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
             onFilter={handleFilter}
             onSelect={handleSelectItem}
             onCreate={handleCreate}
@@ -82,53 +103,16 @@ export default function HeliportsPage() {
         }
         rightPanel={
           selectedItem || isCreating ? (
-            <div className="p-6 h-full">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-semibold">
-                  {isCreating
-                    ? "New Heliport"
-                    : `Details for ${selectedItem?.name}`}
-                </h2>
-                <Button variant="ghost" onClick={handleCloseDetail}>
-                  Close
-                </Button>
-              </div>
-              <div className="border rounded-lg p-4 h-full bg-background">
-                {selectedItem && !isCreating ? (
-                  <div className="space-y-2">
-                    <p>
-                      <strong>Name:</strong> {selectedItem.name}
-                    </p>
-                    <p>
-                      <strong>Code:</strong> {selectedItem.code}
-                    </p>
-                    <p>
-                      <strong>Location:</strong> {selectedItem.location}
-                    </p>
-                    <p>
-                      <strong>Type:</strong> {selectedItem.type}
-                    </p>
-                    <p>
-                      <strong>Coordinates:</strong> Lat:{" "}
-                      {selectedItem.coordinates.lat}, Lng:{" "}
-                      {selectedItem.coordinates.lng}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground">
-                    {isCreating
-                      ? "Form for creating a new heliport will appear here."
-                      : "Details will appear here."}
-                  </p>
-                )}
-              </div>
-            </div>
+            <HeliportsDetailPanel
+              heliport={isCreating ? null : selectedItem}
+              onClose={handleCloseDetail}
+              onSave={handleSave}
+              onDelete={handleDelete}
+            />
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
-                <p className="text-sm font-medium mb-2">
-                  No Heliport Selected
-                </p>
+                <p className="text-sm font-medium mb-2">No Heliport Selected</p>
                 <p className="text-xs mb-4">
                   Select a heliport from the list to view details
                 </p>
@@ -144,4 +128,3 @@ export default function HeliportsPage() {
     </div>
   );
 }
-

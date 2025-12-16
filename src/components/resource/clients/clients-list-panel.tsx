@@ -5,13 +5,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Plus, Building2, User, Phone } from "lucide-react";
-import { ClientsFilters } from "@/components/resource/clients-filters";
+import {
+  Plus,
+  Building2,
+  User,
+  Phone,
+  LayoutList,
+  TableOfContents,
+} from "lucide-react";
+import { ClientsFilters } from "@/components/resource/clients/clients-filters";
 import type { Client } from "@/types/mock-types";
 
 interface ClientsListPanelProps {
   clients: Client[];
   selectedId: string | null;
+  viewMode: "card" | "grid";
+  onViewModeChange: (mode: "card" | "grid") => void;
   onFilter: (filters: any) => void;
   onSelect: (client: Client) => void;
   onCreate: () => void;
@@ -26,6 +35,8 @@ const statusColors: Record<string, string> = {
 export function ClientsListPanel({
   clients,
   selectedId,
+  viewMode,
+  onViewModeChange,
   onFilter,
   onSelect,
   onCreate,
@@ -36,6 +47,24 @@ export function ClientsListPanel({
         <ClientsFilters onFilter={onFilter} />
         {/* TODO: Create and add ClientStatusCards component */}
         <div className="flex justify-end items-center gap-2">
+          <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
+            <Button
+              variant={viewMode === "card" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("card")}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("grid")}
+            >
+              <TableOfContents className="h-3.5 w-3.5" />
+            </Button>
+          </div>
           <Button size="sm" onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />
             New Client
@@ -52,7 +81,7 @@ export function ClientsListPanel({
                 <p className="text-sm">No clients found</p>
               </div>
             </Card>
-          ) : (
+          ) : viewMode === "card" ? (
             clients.map((client) => (
               <Card
                 key={client.id}
@@ -84,7 +113,10 @@ export function ClientsListPanel({
                     </Badge>
                   </div>
                   <div className="mt-3 flex items-center justify-start text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2" title="Contact Phone">
+                    <div
+                      className="flex items-center gap-2"
+                      title="Contact Phone"
+                    >
                       <Phone className="h-3.5 w-3.5" />
                       <span className="font-medium text-foreground">
                         {client.contactPhone}
@@ -94,6 +126,58 @@ export function ClientsListPanel({
                 </CardContent>
               </Card>
             ))
+          ) : (
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b border-border">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Company Name
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Contact Person
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Contact Phone
+                      </th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {clients.map((client) => (
+                      <tr
+                        key={client.id}
+                        className={`border-b border-border cursor-pointer transition-colors ${
+                          selectedId === client.id
+                            ? "bg-primary/10"
+                            : "hover:bg-muted/50"
+                        }`}
+                        onClick={() => onSelect(client)}
+                      >
+                        <td className="px-3 py-2 font-medium">
+                          {client.companyName}
+                        </td>
+                        <td className="px-3 py-2">{client.contactPerson}</td>
+                        <td className="px-3 py-2">{client.contactPhone}</td>
+                        <td className="px-3 py-2">
+                          <Badge
+                            variant="outline"
+                            className={`text-xs px-2 py-0.5 ${
+                              statusColors[client.contractStatus] || ""
+                            }`}
+                          >
+                            {client.contractStatus}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </div>
       </ScrollArea>

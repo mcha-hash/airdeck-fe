@@ -3,7 +3,8 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
-import { PassengersListPanel } from "@/components/resource/passengers-list-panel";
+import { PassengersListPanel } from "@/components/resource/passengers/passengers-list-panel";
+import { PassengersDetailPanel } from "@/components/resource/passengers/passengers-detail-panel";
 import { mockPassengers } from "@/data/mock-data";
 import type { Passenger } from "@/types/mock-types";
 
@@ -13,6 +14,7 @@ export default function PassengersPage() {
     null
   );
   const [isCreating, setIsCreating] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
 
   const [passengers, setPassengers] =
     React.useState<Passenger[]>(mockPassengers);
@@ -58,6 +60,26 @@ export default function PassengersPage() {
     setSelectedItem(null);
   };
 
+  const handleSave = (data: Partial<Passenger>) => {
+    const updatedPassengers = passengers.map((p) =>
+      p.id === data.id ? { ...p, ...data } : p
+    );
+    setPassengers(updatedPassengers);
+    setFilteredPassengers(updatedPassengers);
+    if(selectedItem?.id === data.id) {
+      setSelectedItem({ ...selectedItem, ...data } as Passenger);
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    const updatedPassengers = passengers.filter((p) => p.id !== id);
+    setPassengers(updatedPassengers);
+    setFilteredPassengers(updatedPassengers);
+    if (selectedItem?.id === id) {
+      setSelectedItem(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <ResizablePanel
@@ -69,6 +91,8 @@ export default function PassengersPage() {
           <PassengersListPanel
             passengers={filteredPassengers}
             selectedId={selectedItem?.id || null}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
             onFilter={handleFilter}
             onSelect={handleSelectItem}
             onCreate={handleCreate}
@@ -76,48 +100,12 @@ export default function PassengersPage() {
         }
         rightPanel={
           selectedItem || isCreating ? (
-            <div className="p-6 h-full">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-semibold">
-                  {isCreating
-                    ? "New Passenger"
-                    : `Details for ${selectedItem?.name}`}
-                </h2>
-                <Button variant="ghost" onClick={handleCloseDetail}>
-                  Close
-                </Button>
-              </div>
-              <div className="border rounded-lg p-4 h-full bg-background">
-                {selectedItem && !isCreating ? (
-                  <div className="space-y-2">
-                    <p>
-                      <strong>Name:</strong> {selectedItem.name}
-                    </p>
-                    <p>
-                      <strong>Date of Birth:</strong> {selectedItem.dob}
-                    </p>
-                    <p>
-                      <strong>Company:</strong> {selectedItem.company}
-                    </p>
-                    <p>
-                      <strong>Position:</strong> {selectedItem.position}
-                    </p>
-                    <p>
-                      <strong>Group:</strong> {selectedItem.group}
-                    </p>
-                    <p>
-                      <strong>Phone:</strong> {selectedItem.phone}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground">
-                    {isCreating
-                      ? "Form for creating a new passenger will appear here."
-                      : "Details will appear here."}
-                  </p>
-                )}
-              </div>
-            </div>
+            <PassengersDetailPanel
+              passenger={isCreating ? null : selectedItem}
+              onClose={handleCloseDetail}
+              onSave={handleSave}
+              onDelete={handleDelete}
+            />
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
@@ -139,4 +127,3 @@ export default function PassengersPage() {
     </div>
   );
 }
-
