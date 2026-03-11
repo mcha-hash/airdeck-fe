@@ -5,7 +5,7 @@ import {
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
 
-interface CrewFiltersProps {
+interface CrewScheduleFiltersProps {
   onFilter: (filters: Record<string, any>) => void;
 }
 
@@ -31,15 +31,8 @@ const crewFilterConfig: FilterFieldConfig[] = [
     options: crewRoles,
     minWidth: "120px",
   },
-  {
-    type: "text",
-    name: "qualification",
-    label: "Qualification",
-    placeholder: "e.g., S-76",
-  },
 ];
 
-export function CrewFilters({ onFilter }: CrewFiltersProps) {
+export function CrewScheduleFilters({ onFilter }: CrewScheduleFiltersProps) {
   return <DynamicFilters filterConfig={crewFilterConfig} onFilter={onFilter} />;
 }
-

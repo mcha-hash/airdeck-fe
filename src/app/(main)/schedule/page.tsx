@@ -15,7 +15,7 @@ export default function SchedulePage() {
     null
   );
   const [isCreating, setIsCreating] = React.useState(false);
-  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">("card");
 
   const [schedules, setSchedules] =
     React.useState<FlightSchedule[]>(mockFlightSchedules);

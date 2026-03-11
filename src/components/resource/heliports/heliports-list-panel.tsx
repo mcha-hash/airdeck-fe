@@ -8,6 +8,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, MapPin, LayoutList, TableOfContents } from "lucide-react";
 import { HeliportsFilters } from "@/components/resource/heliports/heliports-filters";
 import type { Heliport } from "@/types/mock-types";
+import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { HeliportCard } from "./heliport-card";
 
 interface HeliportsListPanelProps {
   heliports: Heliport[];
@@ -25,6 +27,36 @@ const typeColors: Record<string, string> = {
   private: "bg-green-500/10 text-green-600 border-green-500/20",
   offshore: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
 };
+
+const columns: ColumnDef<Heliport>[] = [
+  {
+    header: "Code",
+    accessorKey: "code",
+    cellClassName: "whitespace-nowrap",
+  },
+  {
+    header: "Name",
+    accessorKey: "name",
+    cellClassName: "font-medium",
+  },
+  {
+    header: "Location",
+    accessorKey: "location",
+  },
+  {
+    header: "Type",
+    cell: (heliport) => (
+      <Badge
+        variant="outline"
+        className={`text-xs px-2 py-0.5 ${
+          typeColors[heliport.type] || ""
+        }`}
+      >
+        {heliport.type}
+      </Badge>
+    ),
+  },
+];
 
 export function HeliportsListPanel({
   heliports,
@@ -77,99 +109,20 @@ export function HeliportsListPanel({
             </Card>
           ) : viewMode === "card" ? (
             heliports.map((heliport) => (
-              <Card
+              <HeliportCard
                 key={heliport.id}
-                className={`py-0 cursor-pointer transition-all hover:shadow-md group ${
-                  selectedId === heliport.id
-                    ? "border-primary bg-primary/4"
-                    : "hover:border-primary/50"
-                }`}
-                onClick={() => onSelect(heliport)}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div className="space-y-1">
-                      <h3 className="font-bold text-base text-foreground">
-                        {heliport.name}
-                      </h3>
-                      <p className="text-sm text-muted-foreground">
-                        Code: {heliport.code}
-                      </p>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={`text-xs px-2 py-1 ${
-                        typeColors[heliport.type] || ""
-                      }`}
-                    >
-                      {heliport.type}
-                    </Badge>
-                  </div>
-                  <div className="mt-3 flex items-center justify-start text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2" title="Location">
-                      <MapPin className="h-3.5 w-3.5" />
-                      <span className="font-medium text-foreground">
-                        {heliport.location}
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                heliport={heliport}
+                isSelected={selectedId === heliport.id}
+                onSelect={onSelect}
+              />
             ))
           ) : (
-            <div className="border border-border rounded-lg overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50 border-b border-border">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Code
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Name
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Location
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Type
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {heliports.map((heliport) => (
-                      <tr
-                        key={heliport.id}
-                        className={`border-b border-border cursor-pointer transition-colors ${
-                          selectedId === heliport.id
-                            ? "bg-primary/10"
-                            : "hover:bg-muted/50"
-                        }`}
-                        onClick={() => onSelect(heliport)}
-                      >
-                        <td className="px-3 py-2 whitespace-nowrap">
-                          {heliport.code}
-                        </td>
-                        <td className="px-3 py-2 font-medium">
-                          {heliport.name}
-                        </td>
-                        <td className="px-3 py-2">{heliport.location}</td>
-                        <td className="px-3 py-2">
-                          <Badge
-                            variant="outline"
-                            className={`text-xs px-2 py-0.5 ${
-                              typeColors[heliport.type] || ""
-                            }`}
-                          >
-                            {heliport.type}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <DataTable
+              data={heliports}
+              columns={columns}
+              selectedId={selectedId}
+              onRowClick={onSelect}
+            />
           )}
         </div>
       </ScrollArea>

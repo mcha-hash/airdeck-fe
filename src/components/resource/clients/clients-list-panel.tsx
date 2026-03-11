@@ -15,6 +15,9 @@ import {
 } from "lucide-react";
 import { ClientsFilters } from "@/components/resource/clients/clients-filters";
 import type { Client } from "@/types/mock-types";
+import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ClientCard } from "./client-card";
+import { cn } from "@/lib/utils"; //🟩 유틸리티 함수 추가
 
 interface ClientsListPanelProps {
   clients: Client[];
@@ -32,6 +35,35 @@ const statusColors: Record<string, string> = {
   expired: "bg-red-500/10 text-red-600 border-red-500/20",
 };
 
+const columns: ColumnDef<Client>[] = [
+  {
+    header: "Company Name",
+    accessorKey: "companyName",
+    cellClassName: "font-medium",
+  },
+  {
+    header: "Contact Person",
+    accessorKey: "contactPerson",
+  },
+  {
+    header: "Contact Phone",
+    accessorKey: "contactPhone",
+  },
+  {
+    header: "Status",
+    cell: (client) => (
+      <Badge
+        variant="outline"
+        className={`text-xs px-2 py-0.5 ${
+          statusColors[client.contractStatus] || ""
+        }`}
+      >
+        {client.contractStatus}
+      </Badge>
+    ),
+  },
+];
+
 export function ClientsListPanel({
   clients,
   selectedId,
@@ -42,7 +74,7 @@ export function ClientsListPanel({
   onCreate,
 }: ClientsListPanelProps) {
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container">
       <div className="flex-none space-y-4">
         <ClientsFilters onFilter={onFilter} />
         {/* TODO: Create and add ClientStatusCards component */}
@@ -82,102 +114,23 @@ export function ClientsListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            clients.map((client) => (
-              <Card
-                key={client.id}
-                className={`py-0 cursor-pointer transition-all hover:shadow-md group ${
-                  selectedId === client.id
-                    ? "border-primary bg-primary/4"
-                    : "hover:border-primary/50"
-                }`}
-                onClick={() => onSelect(client)}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div className="space-y-1">
-                      <h3 className="font-bold text-base text-foreground">
-                        {client.companyName}
-                      </h3>
-                      <div className="text-sm text-muted-foreground flex items-center gap-2">
-                        <User className="h-3.5 w-3.5" />
-                        {client.contactPerson}
-                      </div>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={`text-xs px-2 py-1 ${
-                        statusColors[client.contractStatus] || ""
-                      }`}
-                    >
-                      {client.contractStatus}
-                    </Badge>
-                  </div>
-                  <div className="mt-3 flex items-center justify-start text-xs text-muted-foreground">
-                    <div
-                      className="flex items-center gap-2"
-                      title="Contact Phone"
-                    >
-                      <Phone className="h-3.5 w-3.5" />
-                      <span className="font-medium text-foreground">
-                        {client.contactPhone}
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          ) : (
-            <div className="border border-border rounded-lg overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50 border-b border-border">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Company Name
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Contact Person
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Contact Phone
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {clients.map((client) => (
-                      <tr
-                        key={client.id}
-                        className={`border-b border-border cursor-pointer transition-colors ${
-                          selectedId === client.id
-                            ? "bg-primary/10"
-                            : "hover:bg-muted/50"
-                        }`}
-                        onClick={() => onSelect(client)}
-                      >
-                        <td className="px-3 py-2 font-medium">
-                          {client.companyName}
-                        </td>
-                        <td className="px-3 py-2">{client.contactPerson}</td>
-                        <td className="px-3 py-2">{client.contactPhone}</td>
-                        <td className="px-3 py-2">
-                          <Badge
-                            variant="outline"
-                            className={`text-xs px-2 py-0.5 ${
-                              statusColors[client.contractStatus] || ""
-                            }`}
-                          >
-                            {client.contractStatus}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="grid grid-cols-1 @[500px]:grid-cols-2 @[900px]:grid-cols-3 gap-4">
+              {clients.map((client) => (
+                <ClientCard
+                  key={client.id}
+                  client={client}
+                  isSelected={selectedId === client.id}
+                  onSelect={onSelect}
+                />
+              ))}
             </div>
+          ) : (
+            <DataTable
+              data={clients}
+              columns={columns}
+              selectedId={selectedId}
+              onRowClick={onSelect}
+            />
           )}
         </div>
       </ScrollArea>

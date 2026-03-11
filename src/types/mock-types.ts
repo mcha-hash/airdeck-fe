@@ -135,6 +135,8 @@ export interface Client {
   contactPhone: string;
   address: string;
   contractStatus: "active" | "pending" | "expired";
+  flightCount: number;
+  totalRevenue: number;
 }
 
 export interface User {
@@ -142,9 +144,32 @@ export interface User {
   username: string;
   name: string;
   email: string;
-  role: "admin" | "operator" | "pilot" | "viewer";
+  role: string;
   department: string;
   lastLogin?: string;
+}
+
+export interface Permission {
+  id: string;
+  name: string;
+  description: string;
+  module: string;
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description: string;
+  permissions: string[]; // Array of permission IDs
+}
+
+export interface SystemSettings {
+  siteTitle: string;
+  maintenanceMode: boolean;
+  allowPublicRegistration: boolean;
+  defaultTimezone: string;
+  dateFormat: string;
+  notificationEmail: string;
 }
 
 export interface DashboardStats {

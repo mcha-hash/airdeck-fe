@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { CrewListPanel } from "@/components/resource/crew/crew-list-panel";
 import { CrewDetailPanel } from "@/components/resource/crew/crew-detail-panel";
 import { mockCrew } from "@/data/mock-data";
@@ -68,67 +68,74 @@ export default function CrewPage() {
   };
 
   const handleSave = (data: Partial<CrewMember>) => {
-    const updatedCrew = crew.map((c) =>
-      c.id === data.id ? { ...c, ...data } : c
-    );
-    setCrew(updatedCrew);
-    setFilteredCrew(updatedCrew);
-    if(selectedItem?.id === data.id) {
-      setSelectedItem({ ...selectedItem, ...data } as CrewMember);
+    if (!data.id) {
+      const newCrew = { ...data, id: `CR${Date.now()}` } as CrewMember;
+      const updated = [...crew, newCrew];
+      setCrew(updated);
+      setFilteredCrew(updated);
+    } else {
+      const updated = crew.map((c) => (c.id === data.id ? { ...c, ...data } : c));
+      setCrew(updated);
+      setFilteredCrew(updated);
     }
+    setSelectedItem(null);
+    setIsCreating(false);
   };
 
   const handleDelete = (id: string) => {
-    const updatedCrew = crew.filter((c) => c.id !== id);
-    setCrew(updatedCrew);
-    setFilteredCrew(updatedCrew);
-    if (selectedItem?.id === id) {
-      setSelectedItem(null);
-    }
+    const updated = crew.filter((c) => c.id !== id);
+    setCrew(updated);
+    setFilteredCrew(updated);
+    setSelectedItem(null);
   };
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
-      <ResizablePanel
-        leftPanelWidth={leftPanelWidth}
-        onResize={setLeftPanelWidth}
-        minWidth={30}
-        maxWidth={70}
-        leftPanel={
-          <CrewListPanel
-            crew={filteredCrew}
-            selectedId={selectedItem?.id || null}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            onFilter={handleFilter}
-            onSelect={handleSelectItem}
-            onCreate={handleCreate}
-          />
-        }
-        rightPanel={
-          selectedItem || isCreating ? (
-            <CrewDetailPanel
-              crewMember={isCreating ? null : selectedItem}
-              onClose={handleCloseDetail}
-              onSave={handleSave}
-              onDelete={handleDelete}
+      <div className="flex-1 overflow-hidden">
+        <ResizablePanel
+          leftPanelWidth={leftPanelWidth}
+          onResize={setLeftPanelWidth}
+          minWidth={30}
+          maxWidth={70}
+          leftPanel={
+            <CrewListPanel
+              crew={filteredCrew}
+              selectedId={selectedItem?.id || null}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              onFilter={handleFilter}
+              onSelect={handleSelectItem}
+              onCreate={handleCreate}
             />
-          ) : (
-            <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
-              <div className="text-center text-muted-foreground">
-                <p className="text-sm font-medium mb-2">No Crew Selected</p>
-                <p className="text-xs mb-4">
-                  Select a crew member from the list to view details
-                </p>
-                <Button onClick={handleCreate} variant="outline" size="sm">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create New Crew
-                </Button>
+          }
+          rightPanel={
+            selectedItem || isCreating ? (
+              <CrewDetailPanel
+                crewMember={isCreating ? null : selectedItem}
+                onClose={handleCloseDetail}
+                onSave={handleSave}
+                onDelete={handleDelete}
+              />
+            ) : (
+              <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
+                <div className="text-center text-muted-foreground">
+                  <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-4 opacity-50">
+                    <Users className="h-6 w-6" />
+                  </div>
+                  <p className="text-sm font-medium mb-2">No Crew Selected</p>
+                  <p className="text-xs mb-4">
+                    Select a crew member from the list to view or edit profile
+                  </p>
+                  <Button onClick={handleCreate} variant="outline" size="sm">
+                    <Plus className="mr-2 h-4 w-4" />
+                    Register New Crew
+                  </Button>
+                </div>
               </div>
-            </div>
-          )
-        }
-      />
+            )
+          }
+        />
+      </div>
     </div>
   );
 }

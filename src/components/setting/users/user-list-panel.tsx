@@ -1,0 +1,130 @@
+"use client";
+
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Plus,
+  Users,
+  LayoutList,
+  TableOfContents,
+} from "lucide-react";
+import { UserFilters } from "./user-filters";
+import type { User } from "@/types/mock-types";
+import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { UserCard } from "./user-card";
+import { Badge } from "@/components/ui/badge";
+
+interface UserListPanelProps {
+  users: User[];
+  selectedId: string | null;
+  viewMode: "card" | "grid";
+  onViewModeChange: (mode: "card" | "grid") => void;
+  onFilter: (filters: any) => void;
+  onSelect: (user: User) => void;
+  onCreate: () => void;
+}
+
+const columns: ColumnDef<User>[] = [
+  {
+    header: "Username",
+    accessorKey: "username",
+    cellClassName: "font-mono text-xs",
+  },
+  {
+    header: "Name",
+    accessorKey: "name",
+    cellClassName: "font-semibold",
+  },
+  {
+    header: "Email",
+    accessorKey: "email",
+  },
+  {
+    header: "Role",
+    cell: (user) => (
+      <Badge variant="outline" className="text-[10px] px-2 py-0 h-5 uppercase">
+        {user.role}
+      </Badge>
+    ),
+  },
+  {
+    header: "Department",
+    accessorKey: "department",
+  },
+  {
+    header: "Last Login",
+    accessorKey: "lastLogin",
+    cellClassName: "text-muted-foreground tabular-nums",
+  },
+];
+
+export function UserListPanel({
+  users,
+  selectedId,
+  viewMode,
+  onViewModeChange,
+  onFilter,
+  onSelect,
+  onCreate,
+}: UserListPanelProps) {
+  return (
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+      <div className="flex-none space-y-4">
+        <UserFilters onFilter={onFilter} />
+        <div className="flex justify-end items-center gap-2">
+          <div className="flex items-center gap-1 border border-border rounded-lg p-0.5 bg-muted/20">
+            <Button
+              variant={viewMode === "card" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("card")}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("grid")}
+            >
+              <TableOfContents className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <Button size="sm" onClick={onCreate} className="h-8 text-xs">
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            New User
+          </Button>
+        </div>
+      </div>
+
+      <ScrollArea className="flex-1 min-h-0 pr-4">
+        <div className="space-y-2 pb-4">
+          {users.length === 0 ? (
+            <Card className="p-12 border-dashed bg-muted/5 text-center">
+              <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
+              <p className="text-sm font-medium text-muted-foreground">No users found</p>
+            </Card>
+          ) : viewMode === "card" ? (
+            users.map((user) => (
+              <UserCard
+                key={user.id}
+                user={user}
+                isSelected={selectedId === user.id}
+                onSelect={onSelect}
+              />
+            ))
+          ) : (
+            <DataTable
+              data={users}
+              columns={columns}
+              selectedId={selectedId}
+              onRowClick={onSelect}
+            />
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}

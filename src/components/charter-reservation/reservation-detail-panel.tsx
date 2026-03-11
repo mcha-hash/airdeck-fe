@@ -44,9 +44,9 @@ import type {
 } from "../../types/mock-types";
 import { FlightSegmentsVisual } from "./flight-segments-visual";
 import { DatePicker } from "../../components/ui/date-picker";
-import { DatePickerWithSelect } from "../ui/date-picker-with-select";
-import { DatePickerHybrid } from "../ui/date-picker-hybrid";
-import { TimePickerHybrid } from "../ui/time-picker-hybrid";
+import { DatePickerWithSelect } from "../ui/custom/date-picker-with-select";
+import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
+import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 interface ReservationDetailPanelProps {
   reservation: Reservation | null;
   onSave: (data: Partial<Reservation>) => void;

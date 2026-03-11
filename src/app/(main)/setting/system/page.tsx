@@ -1,5 +1,14 @@
-export default function SystemSettingsPage() {
+"use client";
+
+import * as React from "react";
+import { SystemSettingsForm } from "@/components/setting/system/system-settings-form";
+
+export default function SystemPage() {
   return (
-    <div className="text-sm text-muted-foreground">시스템 설정 콘텐츠 영역</div>
+    <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
+      <div className="flex-1 overflow-hidden">
+        <SystemSettingsForm />
+      </div>
+    </div>
   );
 }

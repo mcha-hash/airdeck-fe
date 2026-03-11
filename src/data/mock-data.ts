@@ -9,9 +9,9 @@ import type {
   Passenger,
 } from "../types/mock-types";
 
-// 🟩 대시보드 통계 데이터 확장 (데이터 증가에 따른 수치 조정)
+// 🟩 대시보드 통계 데이터 확장
 export const mockDashboardStats: DashboardStats = {
-  totalFlightsToday: 24, // 증가됨
+  totalFlightsToday: 24,
   scheduledFlights: 8,
   inFlightCount: 5,
   completedFlights: 10,
@@ -20,13 +20,12 @@ export const mockDashboardStats: DashboardStats = {
   activeAircraft: 12,
 };
 
-// 🟩 운항 스케줄 데이터 확장 (15개)
+// 🟩 운항 스케줄 데이터 확장 (2026-03-10 ~ 2026-03-16)
 export const mockFlightSchedules: FlightSchedule[] = [
-  // 기존 데이터 유지 및 수정
   {
     id: "FS001",
     aircraftId: "HL9201",
-    scheduledDate: "2024-01-15",
+    scheduledDate: "2026-03-10",
     origin: "GMP",
     destination: "PUS",
     etd: "08:30",
@@ -40,7 +39,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS002",
     aircraftId: "HL9202",
-    scheduledDate: "2024-01-15",
+    scheduledDate: "2026-03-10",
     origin: "PUS",
     destination: "CJU",
     etd: "10:00",
@@ -54,7 +53,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS003",
     aircraftId: "HL9203",
-    scheduledDate: "2024-01-15",
+    scheduledDate: "2026-03-10",
     origin: "GMP",
     destination: "KWJ",
     etd: "14:00",
@@ -67,7 +66,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS004",
     aircraftId: "HL9201",
-    scheduledDate: "2024-01-15",
+    scheduledDate: "2026-03-10",
     origin: "PUS",
     destination: "GMP",
     etd: "16:30",
@@ -79,7 +78,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS005",
     aircraftId: "HL9204",
-    scheduledDate: "2024-01-15",
+    scheduledDate: "2026-03-10",
     origin: "CJU",
     destination: "GMP",
     etd: "09:00",
@@ -92,11 +91,10 @@ export const mockFlightSchedules: FlightSchedule[] = [
     pic: "Capt. Yoon",
     sic: "FO Han",
   },
-  // 🟩 신규 추가 데이터 시작
   {
     id: "FS006",
     aircraftId: "HL9206",
-    scheduledDate: "2024-01-15",
+    scheduledDate: "2026-03-10",
     origin: "RKSS",
     destination: "ASAN-MED",
     etd: "11:00",
@@ -110,9 +108,9 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS007",
     aircraftId: "HL9207",
-    scheduledDate: "2024-01-15",
+    scheduledDate: "2026-03-10",
     origin: "GMP",
-    destination: "RKTP", // Jamsil
+    destination: "RKTP",
     etd: "13:00",
     eta: "13:15",
     ete: "00:15",
@@ -123,8 +121,8 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS008",
     aircraftId: "HL9208",
-    scheduledDate: "2024-01-16",
-    origin: "USN", // Ulsan
+    scheduledDate: "2026-03-11",
+    origin: "USN",
     destination: "OFFSHORE-B",
     etd: "07:00",
     eta: "08:10",
@@ -137,7 +135,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS009",
     aircraftId: "HL9205",
-    scheduledDate: "2024-01-16",
+    scheduledDate: "2026-03-11",
     origin: "CJU",
     destination: "MARADO",
     etd: "09:00",
@@ -149,7 +147,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS010",
     aircraftId: "HL9209",
-    scheduledDate: "2024-01-16",
+    scheduledDate: "2026-03-11",
     origin: "GMP",
     destination: "ICN",
     etd: "15:00",
@@ -162,7 +160,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS011",
     aircraftId: "HL9210",
-    scheduledDate: "2024-01-17",
+    scheduledDate: "2026-03-12",
     origin: "GMP",
     destination: "SEORAK",
     etd: "08:00",
@@ -176,20 +174,20 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS012",
     aircraftId: "HL9202",
-    scheduledDate: "2024-01-17",
+    scheduledDate: "2026-03-12",
     origin: "RKSG",
     destination: "TRAUMA-CT",
     etd: "02:00",
     eta: "02:45",
     ete: "00:45",
     pax: 1,
-    status: "finished", // 긴급 이송 완료
+    status: "finished",
     pic: "Capt. Lee",
   },
   {
     id: "FS013",
     aircraftId: "HL9211",
-    scheduledDate: "2024-01-18",
+    scheduledDate: "2026-03-13",
     origin: "YEO-SU",
     destination: "GEO-JE",
     etd: "10:00",
@@ -201,7 +199,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS014",
     aircraftId: "HL9203",
-    scheduledDate: "2024-01-18",
+    scheduledDate: "2026-03-13",
     origin: "KWJ",
     destination: "MOKPO",
     etd: "14:00",
@@ -213,7 +211,7 @@ export const mockFlightSchedules: FlightSchedule[] = [
   {
     id: "FS015",
     aircraftId: "HL9201",
-    scheduledDate: "2024-01-19",
+    scheduledDate: "2026-03-14",
     origin: "GMP",
     destination: "PYEONG-CHANG",
     etd: "09:00",
@@ -224,15 +222,14 @@ export const mockFlightSchedules: FlightSchedule[] = [
   },
 ];
 
-// 🟩 예약 데이터 확장 (12개)
+// 🟩 예약 데이터 확장
 export const mockReservations: Reservation[] = [
-  // 기존 데이터 (RES001 ~ RES003) 유지
   {
     id: "RES001",
-    reservationNo: "RES-2024-001",
-    reservationDate: "2024-01-10",
-    flightPeriodStart: "2024-01-20",
-    flightPeriodEnd: "2024-01-22",
+    reservationNo: "RES-2026-001",
+    reservationDate: "2026-03-05",
+    flightPeriodStart: "2026-03-15",
+    flightPeriodEnd: "2026-03-17",
     companyName: "Samsung Electronics",
     contactName: "Mr. Park",
     contactPhone: "+82-10-1234-5678",
@@ -242,14 +239,13 @@ export const mockReservations: Reservation[] = [
     permitStatus: "Approved",
     department: "Operations",
     flightRegion: "Seoul Metropolitan",
-    consultationNotes:
-      "VIP transport for board meeting - requires luxury configuration",
+    consultationNotes: "VIP transport for board meeting - requires luxury configuration",
     attachments: ["permit-approval.pdf", "passenger-manifest.pdf"],
     flightSegments: [
       {
         id: "FS-001-1",
         registrationMark: "HL9201",
-        departureDate: "2024-01-20",
+        departureDate: "2026-03-15",
         origin: "GMP",
         etd: "08:30",
         destination: "PUS",
@@ -261,7 +257,7 @@ export const mockReservations: Reservation[] = [
       {
         id: "FS-001-2",
         registrationMark: "HL9201",
-        departureDate: "2024-01-22",
+        departureDate: "2026-03-17",
         origin: "PUS",
         etd: "16:00",
         destination: "GMP",
@@ -282,7 +278,7 @@ export const mockReservations: Reservation[] = [
         group: "external",
         address: "Seoul, Korea",
         privacyConsent: true,
-        dataExpiryDate: "2025-12-31",
+        dataExpiryDate: "2026-12-31",
         deleteFlag: false,
       },
       {
@@ -295,17 +291,17 @@ export const mockReservations: Reservation[] = [
         group: "external",
         address: "Seoul, Korea",
         privacyConsent: true,
-        dataExpiryDate: "2025-12-31",
+        dataExpiryDate: "2026-12-31",
         deleteFlag: false,
       },
     ],
   },
   {
     id: "RES002",
-    reservationNo: "RES-2024-002",
-    reservationDate: "2024-01-12",
-    flightPeriodStart: "2024-01-15",
-    flightPeriodEnd: "2024-01-15",
+    reservationNo: "RES-2026-002",
+    reservationDate: "2026-03-07",
+    flightPeriodStart: "2026-03-10",
+    flightPeriodEnd: "2026-03-10",
     companyName: "Korean Air Medical",
     contactName: "Dr. Choi",
     contactPhone: "+82-10-9876-5432",
@@ -315,14 +311,13 @@ export const mockReservations: Reservation[] = [
     permitStatus: "Pending",
     department: "Medical Services",
     flightRegion: "Gyeonggi Province",
-    consultationNotes:
-      "Emergency patient transfer - priority handling required",
+    consultationNotes: "Emergency patient transfer - priority handling required",
     attachments: ["medical-clearance.pdf"],
     flightSegments: [
       {
         id: "FS-002-1",
         registrationMark: "HL9202",
-        departureDate: "2024-01-15",
+        departureDate: "2026-03-10",
         origin: "RKSG",
         etd: "14:00",
         destination: "RKSS",
@@ -343,17 +338,17 @@ export const mockReservations: Reservation[] = [
         group: "external",
         address: "Confidential",
         privacyConsent: true,
-        dataExpiryDate: "2024-06-30",
+        dataExpiryDate: "2026-06-30",
         deleteFlag: false,
       },
     ],
   },
   {
     id: "RES003",
-    reservationNo: "RES-2024-003",
-    reservationDate: "2024-01-14",
-    flightPeriodStart: "2024-01-25",
-    flightPeriodEnd: "2024-01-26",
+    reservationNo: "RES-2026-003",
+    reservationDate: "2026-03-09",
+    flightPeriodStart: "2026-03-20",
+    flightPeriodEnd: "2026-03-21",
     companyName: "Hyundai Heavy Industries",
     contactName: "Mr. Jung",
     contactPhone: "+82-10-5555-1234",
@@ -363,18 +358,13 @@ export const mockReservations: Reservation[] = [
     permitStatus: "In Review",
     department: "Operations",
     flightRegion: "Offshore",
-    consultationNotes:
-      "Equipment delivery to offshore platform - weather dependent",
-    attachments: [
-      "cargo-manifest.pdf",
-      "safety-certification.pdf",
-      "insurance-doc.pdf",
-    ],
+    consultationNotes: "Equipment delivery to offshore platform - weather dependent",
+    attachments: ["cargo-manifest.pdf", "safety-certification.pdf", "insurance-doc.pdf"],
     flightSegments: [
       {
         id: "FS-003-1",
         registrationMark: "HL9203",
-        departureDate: "2024-01-25",
+        departureDate: "2026-03-20",
         origin: "PUS",
         etd: "06:00",
         destination: "OFFSHORE-A",
@@ -386,7 +376,7 @@ export const mockReservations: Reservation[] = [
       {
         id: "FS-003-2",
         registrationMark: "HL9203",
-        departureDate: "2024-01-25",
+        departureDate: "2026-03-20",
         origin: "OFFSHORE-A",
         etd: "12:00",
         destination: "PUS",
@@ -407,18 +397,17 @@ export const mockReservations: Reservation[] = [
         group: "external",
         address: "Ulsan, Korea",
         privacyConsent: true,
-        dataExpiryDate: "2025-12-31",
+        dataExpiryDate: "2026-12-31",
         deleteFlag: false,
       },
     ],
   },
-  // 🟩 신규 추가 데이터 시작 (RES004 ~ RES012)
   {
     id: "RES004",
-    reservationNo: "RES-2024-004",
-    reservationDate: "2024-01-15",
-    flightPeriodStart: "2024-01-28",
-    flightPeriodEnd: "2024-01-28",
+    reservationNo: "RES-2026-004",
+    reservationDate: "2026-03-10",
+    flightPeriodStart: "2026-03-23",
+    flightPeriodEnd: "2026-03-23",
     companyName: "SK Hynix",
     contactName: "Ms. Choi",
     contactPhone: "+82-10-7777-8888",
@@ -434,7 +423,7 @@ export const mockReservations: Reservation[] = [
       {
         id: "FS-004-1",
         registrationMark: "HL9206",
-        departureDate: "2024-01-28",
+        departureDate: "2026-03-23",
         origin: "ICHEON",
         etd: "09:00",
         destination: "CHEONGJU",
@@ -448,15 +437,15 @@ export const mockReservations: Reservation[] = [
   },
   {
     id: "RES005",
-    reservationNo: "RES-2024-005",
-    reservationDate: "2024-01-16",
-    flightPeriodStart: "2024-01-30",
-    flightPeriodEnd: "2024-01-30",
+    reservationNo: "RES-2026-005",
+    reservationDate: "2026-03-11",
+    flightPeriodStart: "2026-03-25",
+    flightPeriodEnd: "2026-03-25",
     companyName: "KBS Media",
     contactName: "PD Lee",
     contactPhone: "+82-10-9999-0000",
     consultationAgent: "Agent Park",
-    flightPurpose: "Survey", // 방송 촬영
+    flightPurpose: "Survey",
     userType: "external",
     permitStatus: "Quoting",
     department: "News Dept",
@@ -468,15 +457,15 @@ export const mockReservations: Reservation[] = [
   },
   {
     id: "RES006",
-    reservationNo: "RES-2024-006",
-    reservationDate: "2024-01-16",
-    flightPeriodStart: "2024-02-01",
-    flightPeriodEnd: "2024-02-01",
+    reservationNo: "RES-2026-006",
+    reservationDate: "2026-03-11",
+    flightPeriodStart: "2026-03-27",
+    flightPeriodEnd: "2026-03-27",
     companyName: "Asan Medical Center",
     contactName: "Prof. Kim",
     contactPhone: "+82-10-1212-3434",
     consultationAgent: "Agent Lee",
-    flightPurpose: "Medical", // 장기 이송
+    flightPurpose: "Medical",
     userType: "external",
     permitStatus: "Requested",
     department: "Organ Transplant Ctr",
@@ -488,10 +477,10 @@ export const mockReservations: Reservation[] = [
   },
   {
     id: "RES007",
-    reservationNo: "RES-2024-007",
-    reservationDate: "2024-01-17",
-    flightPeriodStart: "2024-02-05",
-    flightPeriodEnd: "2024-02-06",
+    reservationNo: "RES-2026-007",
+    reservationDate: "2026-03-12",
+    flightPeriodStart: "2026-03-31",
+    flightPeriodEnd: "2026-04-01",
     companyName: "Lotte Chemical",
     contactName: "Manager Han",
     contactPhone: "+82-10-5678-1234",
@@ -508,10 +497,10 @@ export const mockReservations: Reservation[] = [
   },
   {
     id: "RES008",
-    reservationNo: "RES-2024-008",
-    reservationDate: "2024-01-18",
-    flightPeriodStart: "2024-02-10",
-    flightPeriodEnd: "2024-02-10",
+    reservationNo: "RES-2026-008",
+    reservationDate: "2026-03-13",
+    flightPeriodStart: "2026-04-05",
+    flightPeriodEnd: "2026-04-05",
     companyName: "POSCO",
     contactName: "Director Song",
     contactPhone: "+82-10-4321-8765",
@@ -528,10 +517,10 @@ export const mockReservations: Reservation[] = [
   },
   {
     id: "RES009",
-    reservationNo: "RES-2024-009",
-    reservationDate: "2024-01-18",
-    flightPeriodStart: "2024-02-15",
-    flightPeriodEnd: "2024-02-15",
+    reservationNo: "RES-2026-009",
+    reservationDate: "2026-03-13",
+    flightPeriodStart: "2026-04-10",
+    flightPeriodEnd: "2026-04-10",
     companyName: "Hanwha Aerospace",
     contactName: "Chief Jang",
     contactPhone: "+82-10-8888-2222",
@@ -548,10 +537,10 @@ export const mockReservations: Reservation[] = [
   },
   {
     id: "RES010",
-    reservationNo: "RES-2024-010",
-    reservationDate: "2024-01-19",
-    flightPeriodStart: "2024-02-20",
-    flightPeriodEnd: "2024-02-22",
+    reservationNo: "RES-2026-010",
+    reservationDate: "2026-03-14",
+    flightPeriodStart: "2026-04-15",
+    flightPeriodEnd: "2026-04-17",
     companyName: "Jeju Tourism Org",
     contactName: "Ms. Koh",
     contactPhone: "+82-10-6666-9999",
@@ -568,9 +557,8 @@ export const mockReservations: Reservation[] = [
   },
 ];
 
-// 🟩 항공기 데이터 확장 (12개)
+// 🟩 항공기 데이터 확장
 export const mockAircraft: Aircraft[] = [
-  // 기존 데이터 HL9201 ~ HL9206
   {
     id: "HL9201",
     registrationMark: "HL9201",
@@ -613,26 +601,25 @@ export const mockAircraft: Aircraft[] = [
     status: "available",
     homeBase: "GMP",
   },
-  // 🟩 신규 추가 데이터 HL9207 ~ HL9212
   {
     id: "HL9207",
     registrationMark: "HL9207",
     model: "S-76D",
     status: "available",
-    homeBase: "RKTP", // Jamsil
+    homeBase: "RKTP",
   },
   {
     id: "HL9208",
     registrationMark: "HL9208",
     model: "Bell 429",
     status: "in-flight",
-    homeBase: "USN", // Ulsan
+    homeBase: "USN",
   },
   {
     id: "HL9209",
     registrationMark: "HL9209",
     model: "BK117 D-3",
-    status: "maintenance", // 닥터헬기 등 점검 중
+    status: "maintenance",
     homeBase: "ASAN-MED",
   },
   {
@@ -640,7 +627,7 @@ export const mockAircraft: Aircraft[] = [
     registrationMark: "HL9210",
     model: "AW189",
     status: "available",
-    homeBase: "GMP", // 장거리용
+    homeBase: "GMP",
   },
   {
     id: "HL9211",
@@ -653,14 +640,13 @@ export const mockAircraft: Aircraft[] = [
     id: "HL9212",
     registrationMark: "HL9212",
     model: "Bell 505",
-    status: "available", // 훈련/관광용
+    status: "available",
     homeBase: "GMP",
   },
 ];
 
-// 🟩 승무원 데이터 확장 (12명)
+// 🟩 승무원 데이터 확장
 export const mockCrew: CrewMember[] = [
-  // 기존 데이터
   {
     id: "CR001",
     name: "Capt. Kim",
@@ -697,7 +683,6 @@ export const mockCrew: CrewMember[] = [
     contactInfo: "+82-10-4444-4444",
     role: "sic",
   },
-  // 🟩 신규 추가 데이터
   {
     id: "CR005",
     name: "Capt. Jung",
@@ -772,9 +757,8 @@ export const mockCrew: CrewMember[] = [
   },
 ];
 
-// 🟩 고객사 데이터 확장 (10개)
+// 🟩 고객사 데이터 확장
 export const mockClients: Client[] = [
-  // 기존 데이터
   {
     id: "CL001",
     companyName: "Samsung Electronics",
@@ -783,6 +767,8 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-1234-5678",
     address: "129, Samsung-ro, Yeongtong-gu, Suwon-si, Gyeonggi-do, Korea",
     contractStatus: "active",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL002",
@@ -792,6 +778,8 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-8765-4321",
     address: "12, Heolleung-ro, Seocho-gu, Seoul, Korea",
     contractStatus: "active",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL003",
@@ -799,9 +787,10 @@ export const mockClients: Client[] = [
     contactPerson: "Brian Kim",
     contactEmail: "brian.kim@sk.com",
     contactPhone: "+82-10-1122-3344",
-    address:
-      "2000, Gyeongchung-daero, Bubal-eup, Icheon-si, Gyeonggi-do, Korea",
+    address: "2000, Gyeongchung-daero, Bubal-eup, Icheon-si, Gyeonggi-do, Korea",
     contractStatus: "pending",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL004",
@@ -811,8 +800,9 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-5566-7788",
     address: "128, Yeoui-daero, Yeongdeungpo-gu, Seoul, Korea",
     contractStatus: "expired",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
-  // 🟩 신규 추가 데이터
   {
     id: "CL005",
     companyName: "POSCO",
@@ -821,6 +811,8 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-9988-7766",
     address: "6261, Donghaean-ro, Nam-gu, Pohang-si, Gyeongsangbuk-do, Korea",
     contractStatus: "active",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL006",
@@ -830,6 +822,8 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-4444-5555",
     address: "88, Olympic-ro 43-gil, Songpa-gu, Seoul, Korea",
     contractStatus: "active",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL007",
@@ -839,6 +833,8 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-1234-9999",
     address: "13, Yeouigongwon-ro, Yeongdeungpo-gu, Seoul, Korea",
     contractStatus: "pending",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL008",
@@ -848,6 +844,8 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-7777-1234",
     address: "86, Cheonggyecheon-ro, Jung-gu, Seoul, Korea",
     contractStatus: "active",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL009",
@@ -857,6 +855,8 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-3333-4444",
     address: "300, Olympic-ro, Songpa-gu, Seoul, Korea",
     contractStatus: "active",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
   {
     id: "CL010",
@@ -866,12 +866,13 @@ export const mockClients: Client[] = [
     contactPhone: "+82-10-6666-8888",
     address: "23, Seondeok-ro 5-gil, Jeju-si, Jeju-do, Korea",
     contractStatus: "pending",
+    flightCount: 3,
+    totalRevenue: 1000000,
   },
 ];
 
-// 🟩 헬기장 데이터 확장 (10개)
+// 🟩 헬기장 데이터 확장
 export const mockHeliports: Heliport[] = [
-  // 기존 데이터
   {
     id: "HP001",
     code: "RKSS",
@@ -904,14 +905,13 @@ export const mockHeliports: Heliport[] = [
     coordinates: { lat: 35.5, lng: 130.0 },
     type: "offshore",
   },
-  // 🟩 신규 추가 데이터
   {
     id: "HP005",
     code: "RKTH",
     name: "Pohang Heliport",
     location: "Pohang",
     coordinates: { lat: 36.019, lng: 129.385 },
-    type: "private", // POSCO 등 사용
+    type: "private",
   },
   {
     id: "HP006",
@@ -927,7 +927,7 @@ export const mockHeliports: Heliport[] = [
     name: "Daejeon Heliport",
     location: "Daejeon",
     coordinates: { lat: 36.35, lng: 127.384 },
-    type: "heliport", // 정부청사 등
+    type: "heliport",
   },
   {
     id: "HP008",
@@ -955,9 +955,8 @@ export const mockHeliports: Heliport[] = [
   },
 ];
 
-// 🟩 승객 데이터 확장 (10개 이상)
+// 🟩 승객 데이터 확장
 export const mockPassengers: Passenger[] = [
-  // 기존 데이터
   {
     id: "PAX-001-1",
     name: "John Kim",
@@ -968,7 +967,7 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Seoul, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2025-12-31",
+    dataExpiryDate: "2026-12-31",
     deleteFlag: false,
   },
   {
@@ -981,7 +980,7 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Seoul, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2025-12-31",
+    dataExpiryDate: "2026-12-31",
     deleteFlag: false,
   },
   {
@@ -994,7 +993,7 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Ulsan, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2025-12-31",
+    dataExpiryDate: "2026-12-31",
     deleteFlag: false,
   },
   {
@@ -1007,10 +1006,9 @@ export const mockPassengers: Passenger[] = [
     group: "internal",
     address: "Seoul, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2026-01-01",
+    dataExpiryDate: "2027-01-01",
     deleteFlag: false,
   },
-  // 🟩 신규 추가 데이터
   {
     id: "PAX-004-1",
     name: "Chairman Choi",
@@ -1021,7 +1019,7 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Seoul, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2025-12-31",
+    dataExpiryDate: "2026-12-31",
     deleteFlag: false,
   },
   {
@@ -1034,7 +1032,7 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Icheon, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2025-12-31",
+    dataExpiryDate: "2026-12-31",
     deleteFlag: false,
   },
   {
@@ -1047,7 +1045,7 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Gangneung, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2024-06-30",
+    dataExpiryDate: "2026-06-30",
     deleteFlag: false,
   },
   {
@@ -1073,7 +1071,7 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Pohang, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2025-12-31",
+    dataExpiryDate: "2026-12-31",
     deleteFlag: false,
   },
   {
@@ -1086,12 +1084,100 @@ export const mockPassengers: Passenger[] = [
     group: "external",
     address: "Seoul, Korea",
     privacyConsent: true,
-    dataExpiryDate: "2024-12-31",
+    dataExpiryDate: "2026-12-31",
     deleteFlag: false,
   },
 ];
+// 🟩 유저 데이터
+export const mockUsers: User[] = [
+  {
+    id: "USR001",
+    username: "admin",
+    name: "System Admin",
+    email: "admin@k-aviation.com",
+    role: "Administrator",
+    department: "IT",
+    lastLogin: "2026-03-10 09:00",
+  },
+  {
+    id: "USR002",
+    username: "dispatcher1",
+    name: "John Dispatcher",
+    email: "john.d@k-aviation.com",
+    role: "Dispatcher",
+    department: "Operations",
+    lastLogin: "2026-03-10 08:30",
+  },
+  {
+    id: "USR003",
+    username: "pilot1",
+    name: "Capt. Kim",
+    email: "kim.pilot@k-aviation.com",
+    role: "Pilot",
+    department: "Flight Ops",
+    lastLogin: "2026-03-09 17:45",
+  },
+  {
+    id: "USR004",
+    username: "manager1",
+    name: "Sarah Manager",
+    email: "sarah.m@k-aviation.com",
+    role: "Manager",
+    department: "Management",
+    lastLogin: "2026-03-10 10:15",
+  },
+];
+
+// 🟩 권한 데이터
+export const mockPermissions: Permission[] = [
+  { id: "P001", name: "view_dashboard", description: "Access to dashboard", module: "Core" },
+  { id: "P002", name: "manage_flights", description: "Create/Edit/Delete flight schedules", module: "Ops" },
+  { id: "P003", name: "manage_reservations", description: "Access to charter reservations", module: "Sales" },
+  { id: "P004", name: "manage_crew", description: "Manage crew profiles and documents", module: "HR" },
+  { id: "P005", name: "manage_users", description: "Create/Edit system users", module: "Admin" },
+  { id: "P006", name: "system_settings", description: "Edit global system configurations", module: "Admin" },
+];
+
+// 🟩 역할 데이터
+export const mockRoles: Role[] = [
+  {
+    id: "R001",
+    name: "Administrator",
+    description: "Full system access",
+    permissions: ["P001", "P002", "P003", "P004", "P005", "P006"],
+  },
+  {
+    id: "R002",
+    name: "Dispatcher",
+    description: "Flight operations and scheduling",
+    permissions: ["P001", "P002", "P003", "P004"],
+  },
+  {
+    id: "R003",
+    name: "Pilot",
+    description: "View schedules and personal documents",
+    permissions: ["P001", "P002"],
+  },
+  {
+    id: "R004",
+    name: "Viewer",
+    description: "Read-only access to schedules",
+    permissions: ["P001"],
+  },
+];
+
+// 🟩 시스템 설정 데이터
+export const mockSystemSettings: SystemSettings = {
+  siteTitle: "ACROSS AIRDECK",
+  maintenanceMode: false,
+  allowPublicRegistration: false,
+  defaultTimezone: "Asia/Seoul",
+  dateFormat: "YYYY-MM-DD",
+  notificationEmail: "notifications@k-aviation.com",
+};
 
 export const flightPurposes = [
+...
   "All",
   "VIP",
   "Medical",

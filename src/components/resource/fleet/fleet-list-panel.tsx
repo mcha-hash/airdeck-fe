@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { FleetFilters } from "@/components/resource/fleet/fleet-filters";
 import type { Aircraft } from "@/types/mock-types";
+import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { FleetCard } from "./fleet-card";
 
 interface FleetListPanelProps {
   aircrafts: Aircraft[];
@@ -50,6 +52,39 @@ const statusInfo: Record<
     icon: Ban,
   },
 };
+
+const columns: ColumnDef<Aircraft>[] = [
+  {
+    header: "Registration",
+    accessorKey: "registrationMark",
+    cellClassName: "font-medium",
+  },
+  {
+    header: "Model",
+    accessorKey: "model",
+  },
+  {
+    header: "Home Base",
+    accessorKey: "homeBase",
+  },
+  {
+    header: "Status",
+    cell: (aircraft) => {
+      const StatusIcon = statusInfo[aircraft.status].icon;
+      return (
+        <Badge
+          variant="outline"
+          className={`text-xs px-2 py-0.5 flex items-center gap-1 ${
+            statusInfo[aircraft.status].color || ""
+          }`}
+        >
+          <StatusIcon className="h-3 w-3" />
+          {aircraft.status}
+        </Badge>
+      );
+    },
+  },
+];
 
 export function FleetListPanel({
   aircrafts,
@@ -101,109 +136,21 @@ export function FleetListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            aircrafts.map((aircraft) => {
-              const StatusIcon = statusInfo[aircraft.status].icon;
-              return (
-                <Card
-                  key={aircraft.id}
-                  className={`py-0 cursor-pointer transition-all hover:shadow-md group ${
-                    selectedId === aircraft.id
-                      ? "border-primary bg-primary/4"
-                      : "hover:border-primary/50"
-                  }`}
-                  onClick={() => onSelect(aircraft)}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
-                      <div className="space-y-1">
-                        <h3 className="font-bold text-base text-foreground">
-                          {aircraft.registrationMark}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          {aircraft.model}
-                        </p>
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className={`text-xs px-2 py-1 flex items-center gap-1.5 ${
-                          statusInfo[aircraft.status].color || ""
-                        }`}
-                      >
-                        <StatusIcon className="h-3 w-3" />
-                        {aircraft.status}
-                      </Badge>
-                    </div>
-                    <div className="mt-3 flex items-center justify-start text-xs text-muted-foreground">
-                      <div
-                        className="flex items-center gap-2"
-                        title="Home Base"
-                      >
-                        <MapPin className="h-3.5 w-3.5" />
-                        <span className="font-medium text-foreground">
-                          {aircraft.homeBase}
-                        </span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })
+            aircrafts.map((aircraft) => (
+                <FleetCard
+                    key={aircraft.id}
+                    aircraft={aircraft}
+                    isSelected={selectedId === aircraft.id}
+                    onSelect={onSelect}
+                />
+            ))
           ) : (
-            <div className="border border-border rounded-lg overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50 border-b border-border">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Registration
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Model
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Home Base
-                      </th>
-                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {aircrafts.map((aircraft) => {
-                      const StatusIcon = statusInfo[aircraft.status].icon;
-                      return (
-                        <tr
-                          key={aircraft.id}
-                          className={`border-b border-border cursor-pointer transition-colors ${
-                            selectedId === aircraft.id
-                              ? "bg-primary/10"
-                              : "hover:bg-muted/50"
-                          }`}
-                          onClick={() => onSelect(aircraft)}
-                        >
-                          <td className="px-3 py-2 font-medium">
-                            {aircraft.registrationMark}
-                          </td>
-                          <td className="px-3 py-2">{aircraft.model}</td>
-                          <td className="px-3 py-2">{aircraft.homeBase}</td>
-                          <td className="px-3 py-2">
-                            <Badge
-                              variant="outline"
-                              className={`text-xs px-2 py-0.5 flex items-center gap-1 ${
-                                statusInfo[aircraft.status].color || ""
-                              }`}
-                            >
-                              <StatusIcon className="h-3 w-3" />
-                              {aircraft.status}
-                            </Badge>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <DataTable
+              data={aircrafts}
+              columns={columns}
+              selectedId={selectedId}
+              onRowClick={onSelect}
+            />
           )}
         </div>
       </ScrollArea>

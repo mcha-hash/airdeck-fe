@@ -2,17 +2,37 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Loader2,
+  X,
+  Trash2,
+  Save,
+  User,
+  Building2,
+  Phone,
+  Briefcase,
+  MapPin,
+  ShieldCheck,
+  Info,
+  CalendarDays,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import type { Passenger } from "@/types/mock-types";
-import { X, User, Building2, Phone, Briefcase, Calendar, MapPin, Shield, Pencil, Save, Trash2 } from "lucide-react";
-
-const passengerGroups: readonly Passenger["group"][] = ["internal", "external"];
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 
 interface PassengersDetailPanelProps {
   passenger: Passenger | null;
@@ -21,172 +41,280 @@ interface PassengersDetailPanelProps {
   onDelete: (passengerId: string) => void;
 }
 
+const passengerGroups: readonly Passenger["group"][] = ["internal", "external"];
+
 const groupColors: Record<string, string> = {
   internal: "bg-blue-500/10 text-blue-600 border-blue-500/20",
   external: "bg-green-500/10 text-green-600 border-green-500/20",
 };
 
-const EditableDetailRow = ({
-  label,
-  value,
-  isEditing,
-  name,
-  onChange,
-  type = "text",
-  options,
-}: {
-  label: string;
-  value: React.ReactNode;
-  isEditing: boolean;
-  name: keyof Passenger;
-  onChange: (e: React.ChangeEvent<HTMLInputElement> | { target: { name: string; value: string | boolean } }) => void;
-  type?: "text" | "number" | "select" | "switch" | "date";
-  options?: readonly string[];
-}) => (
-  <div className="grid grid-cols-3 items-center gap-2 py-1">
-    <Label htmlFor={name} className="text-sm text-muted-foreground">{label}</Label>
-    <div className="col-span-2 flex justify-end">
-      {isEditing ? (
-        type === "select" ? (
-          <Select
-            name={name}
-            value={String(value)}
-            onValueChange={(val) => onChange({ target: { name, value: val } })}
-          >
-            <SelectTrigger id={name} className="h-8">
-              <SelectValue placeholder={`Select ${label}`} />
-            </SelectTrigger>
-            <SelectContent>
-              {options?.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {option}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : type === 'switch' ? (
-            <Switch
-                id={name}
-                name={name}
-                checked={!!value}
-                onCheckedChange={(checked) => onChange({ target: { name, value: checked }})}
-            />
-        ) : (
-          <Input
-            id={name}
-            name={name}
-            type={type}
-            value={String(value ?? '')}
-            onChange={onChange}
-            className="h-8"
-          />
-        )
-      ) : (
-        <div className="text-sm font-medium text-foreground text-right">{typeof value === 'boolean' ? (value ? 'Yes' : 'No') : (value || "-")}</div>
-      )}
-    </div>
-  </div>
-);
-
-export function PassengersDetailPanel({ passenger, onClose, onSave, onDelete }: PassengersDetailPanelProps) {
-  const [isEditing, setIsEditing] = React.useState(false);
-  const [editablePassenger, setEditablePassenger] = React.useState<Partial<Passenger> | null>(null);
+export function PassengersDetailPanel({
+  passenger,
+  onClose,
+  onSave,
+  onDelete,
+}: PassengersDetailPanelProps) {
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [formData, setFormData] = React.useState<Partial<Passenger>>({});
 
   React.useEffect(() => {
-    setEditablePassenger(passenger ? { ...passenger } : null);
-    setIsEditing(false);
+    if (passenger) {
+      setFormData(passenger);
+    } else {
+      setFormData({
+        name: "",
+        dob: "",
+        phone: "",
+        company: "",
+        position: "",
+        group: "external",
+        address: "",
+        privacyConsent: false,
+        dataExpiryDate: "",
+      });
+    }
   }, [passenger]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement> | { target: { name: string, value: string | boolean } }) => {
-    const { name, value } = e.target;
-    setEditablePassenger(prev => prev ? { ...prev, [name]: value } : null);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    // Simulate API call
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    onSave(formData);
+    setIsLoading(false);
   };
 
-  const handleSave = () => {
-    if (editablePassenger) {
-      onSave(editablePassenger);
-      setIsEditing(false);
-    }
-  };
-
-  const handleCancel = () => {
-    setEditablePassenger(passenger ? { ...passenger } : null);
-    setIsEditing(false);
-  };
-  
-  const handleDelete = () => {
-    if (passenger) {
-      onDelete(passenger.id);
-    }
+  const updateField = (field: keyof Passenger, value: any) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const isCreating = passenger === null;
 
   return (
-    <div className="p-4 h-full flex flex-col">
-      <div className="flex justify-between items-center mb-4 flex-none">
-        <h2 className="text-xl font-semibold">
-          {isCreating ? "New Passenger" : `Passenger Details`}
-        </h2>
+    <div className="h-full flex flex-col overflow-hidden bg-background">
+      {/* 1. Header */}
+      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
+            <User className="h-5 w-5 text-primary" />
+            {isCreating ? "New Passenger" : "Edit Passenger"}
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {isCreating ? "Register a new passenger" : `Passenger ID: ${passenger.id}`}
+          </p>
+        </div>
         <div className="flex items-center gap-2">
-          {isCreating ? null : isEditing ? (
-            <>
-              <Button variant="outline" size="sm" onClick={handleCancel}>Cancel</Button>
-              <Button size="sm" onClick={handleSave}><Save className="h-4 w-4 mr-2" /> Save</Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" size="icon" onClick={() => setIsEditing(true)}>
-                <Pencil className="h-4 w-4" />
-              </Button>
-              <Button variant="destructive" size="icon" onClick={handleDelete}>
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </>
+          {!isCreating && (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                if (confirm("Are you sure you want to delete this passenger?")) {
+                  onDelete(passenger.id);
+                  onClose();
+                }
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           )}
-          <Button variant="ghost" size="icon" onClick={onClose}>
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
       </div>
-      <ScrollArea className="flex-1 min-h-0">
-        <div className="space-y-6 pr-4">
-          {isCreating ? (
-            <div className="border rounded-lg p-4 h-full bg-background text-center text-muted-foreground">
-              <p>Form for creating a new passenger will appear here.</p>
-            </div>
-          ) : editablePassenger ? (
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <User className="h-5 w-5" />
-                  {editablePassenger.name}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-1">
-                <EditableDetailRow isEditing={false} label="Passenger ID" value={editablePassenger.id} name="id" onChange={handleInputChange} />
-                <EditableDetailRow isEditing={isEditing} label="Name" value={editablePassenger.name} name="name" onChange={handleInputChange} />
-                <EditableDetailRow isEditing={isEditing} label="Date of Birth" value={editablePassenger.dob} name="dob" onChange={handleInputChange} type="date" />
-                <EditableDetailRow isEditing={isEditing} label="Phone" value={editablePassenger.phone} name="phone" onChange={handleInputChange} />
-                <EditableDetailRow isEditing={isEditing} label="Company" value={editablePassenger.company} name="company" onChange={handleInputChange} />
-                <EditableDetailRow isEditing={isEditing} label="Position" value={editablePassenger.position} name="position" onChange={handleInputChange} />
-                <EditableDetailRow isEditing={isEditing} label="Address" value={editablePassenger.address} name="address" onChange={handleInputChange} />
-                <EditableDetailRow
-                  isEditing={isEditing}
-                  label="Group"
-                  value={isEditing ? editablePassenger.group : <Badge variant="outline" className={groupColors[editablePassenger.group as keyof typeof groupColors]}>{editablePassenger.group}</Badge>}
-                  name="group"
-                  onChange={handleInputChange}
-                  type="select"
-                  options={passengerGroups}
-                />
-                <EditableDetailRow isEditing={isEditing} label="Privacy Consent" value={editablePassenger.privacyConsent} name="privacyConsent" onChange={handleInputChange} type="switch" />
-                <EditableDetailRow isEditing={isEditing} label="Data Expiry Date" value={editablePassenger.dataExpiryDate} name="dataExpiryDate" onChange={handleInputChange} type="date" />
-              </CardContent>
-            </Card>
-          ) : null}
+
+      {/* 2. Form Area */}
+      <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <Tabs defaultValue="basic" className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="px-4 mt-4 mb-4 flex-none">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="basic">Basic Info</TabsTrigger>
+              <TabsTrigger value="contact">Contact</TabsTrigger>
+              <TabsTrigger value="privacy">Privacy</TabsTrigger>
+            </TabsList>
+          </div>
+
+          <div className="flex-1 min-h-0 relative overflow-hidden mt-0">
+            <ScrollArea className="h-full w-full">
+              <div className="pl-4 pr-4 pb-4">
+                <TabsContent value="basic" className="space-y-4 mt-0">
+                  {/* Personal Information */}
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <User className="h-4 w-4 text-primary" />
+                      Personal Info
+                    </h3>
+                    <div className="grid gap-3 grid-cols-2">
+                      <div className="space-y-1.5 col-span-2">
+                        <Label htmlFor="name" className="text-sm">Full Name *</Label>
+                        <Input
+                          id="name"
+                          value={formData.name || ""}
+                          onChange={(e) => updateField("name", e.target.value)}
+                          placeholder="Enter name"
+                          required
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="dob" className="text-sm">Date of Birth</Label>
+                        <DatePickerHybrid
+                          value={formData.dob || ""}
+                          onChange={(date) => updateField("dob", date)}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="group" className="text-sm">Group *</Label>
+                        <Select
+                          value={formData.group || "external"}
+                          onValueChange={(value) => updateField("group", value)}
+                        >
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue>
+                              <Badge variant="outline" className={cn(groupColors[formData.group || "external"], "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
+                                {formData.group}
+                              </Badge>
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {passengerGroups.map((group) => (
+                              <SelectItem key={group} value={group}>
+                                <Badge variant="outline" className={cn(groupColors[group], "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
+                                  {group}
+                                </Badge>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Employment Information */}
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <Building2 className="h-4 w-4 text-primary" />
+                      Employment
+                    </h3>
+                    <div className="grid gap-3 grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="company" className="text-sm">Company</Label>
+                        <Input
+                          id="company"
+                          value={formData.company || ""}
+                          onChange={(e) => updateField("company", e.target.value)}
+                          placeholder="Company name"
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="position" className="text-sm">Position</Label>
+                        <Input
+                          id="position"
+                          value={formData.position || ""}
+                          onChange={(e) => updateField("position", e.target.value)}
+                          placeholder="Job title"
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="contact" className="space-y-4 mt-0">
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <Phone className="h-4 w-4 text-primary" />
+                      Contact & Address
+                    </h3>
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="phone" className="text-sm">Mobile Phone *</Label>
+                        <Input
+                          id="phone"
+                          value={formData.phone || ""}
+                          onChange={(e) => updateField("phone", e.target.value)}
+                          placeholder="+82-10-XXXX-XXXX"
+                          required
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="address" className="text-sm">Home Address</Label>
+                        <Input
+                          id="address"
+                          value={formData.address || ""}
+                          onChange={(e) => updateField("address", e.target.value)}
+                          placeholder="Full address"
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="privacy" className="space-y-4 mt-0">
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-primary" />
+                      Privacy Compliance
+                    </h3>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between rounded-md border p-3 bg-muted/30">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="privacyConsent" className="text-sm font-medium">Privacy Consent</Label>
+                          <p className="text-xs text-muted-foreground">Agreement to data processing</p>
+                        </div>
+                        <Switch
+                          id="privacyConsent"
+                          checked={formData.privacyConsent || false}
+                          onCheckedChange={(checked) => updateField("privacyConsent", checked)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="dataExpiryDate" className="text-sm">Data Expiry Date</Label>
+                        <DatePickerHybrid
+                          value={formData.dataExpiryDate || ""}
+                          onChange={(date) => updateField("dataExpiryDate", date)}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+              </div>
+            </ScrollArea>
+          </div>
+        </Tabs>
+
+        {/* 3. Footer */}
+        <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isLoading}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                Save Passenger
+              </>
+            )}
+          </Button>
         </div>
-      </ScrollArea>
+      </form>
     </div>
   );
 }
