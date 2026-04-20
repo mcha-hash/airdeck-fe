@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 1.0.0      |
+| 버전     | 2.0.0      |
 | 작성일    | 2026-04-16 |
-| 최종 수정일 | 2026-04-16 |
+| 최종 수정일 | 2026-04-20 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -19,6 +19,7 @@
 | 버전    | 날짜         | 작성자      | 변경 내용 |
 | ----- | ---------- | -------- | ----- |
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성 — 시스템 아키텍처 개요, 프론트엔드 레이어 아키텍처, 도메인 모듈 구조, ER 다이어그램, 상태 흐름도, 인증 흐름도, 비즈니스 프로세스, RBAC 권한 모델 |
+| 2.0.0 | 2026-04-20 | junghoon | snake_case 스키마 개편 적용: ER 다이어그램 엔티티명 교체 (AIRCRAFT→aircraft_info, RESERVATION→reservation_contract 등), 상태값 소문자 통일 (Requested→requested 등), Keycloak 인증 관계 유지, 신규 엔티티 추가 (briefing_packet, weight_balance, operation_flightplan, crew_experience, heliport_clearance 등), USER/ROLE/PERMISSION 제거 |
 
 ---
 
@@ -226,134 +227,159 @@ graph TB
 
 ## 4. 엔티티 관계도 (ER Diagram)
 
-핵심 도메인 엔티티 간의 관계를 표현한 다이어그램입니다.
+핵심 도메인 엔티티 간의 관계를 표현한 다이어그램입니다 (snake_case 스키마 기준, 20개 테이블).
 
 ```mermaid
 erDiagram
-    RESERVATION ||--o{ FLIGHT_SEGMENT : contains
-    FLIGHT_SEGMENT ||--|| FLIGHT_SCHEDULE : converts_to
-    FLIGHT_SCHEDULE ||--|| AIRCRAFT : uses
-    FLIGHT_SCHEDULE ||--|| HELIPORT : departs_from
-    FLIGHT_SCHEDULE ||--|| HELIPORT : arrives_at
-    FLIGHT_SCHEDULE ||--o{ CREW_MEMBER : assigns
-    FLIGHT_SCHEDULE ||--o{ PASSENGER_INFO : carries
-    RESERVATION ||--|| CLIENT : requested_by
-    CREW_MEMBER ||--o{ CREW_SCHEDULE_ENTRY : has
-    CREW_SCHEDULE_ENTRY ||--|| FLIGHT_SCHEDULE : assigned_to
-    AIRCRAFT ||--o{ AIRCRAFT_STATUS : has
-    DAILY_FLIGHT_LOG ||--|| FLIGHT_SCHEDULE : documents
-    DAILY_FLIGHT_LOG ||--o{ FLIGHT_CREW_ROUTE : contains
-    DAILY_FLIGHT_LOG ||--|| WEATHER_INFO : includes
-    DAILY_FLIGHT_LOG ||--|| NOTAM_INFO : references
-    USER ||--|| ROLE : has
-    ROLE ||--o{ PERMISSION : grants
+    %% 영업/계약 도메인
+    customer_company ||--o{ reservation_contract : "makes"
+    reservation_contract ||--o{ reservation_schedule : "contains"
+    reservation_schedule ||--|| operation_schedule : "confirmed_to"
+    customer_passenger }o--o{ flight_passenger_manifest : "boards"
+    
+    %% 운항 도메인
+    operation_schedule ||--o{ operation_crew : "assigns"
+    operation_schedule ||--|| operation_flightplan : "has"
+    operation_schedule ||--o{ weight_balance : "documents"
+    operation_schedule ||--|| briefing_packet : "has"
+    operation_schedule }o--|| daily_operation_log : "belongs_to"
+    weather_cache ||--o{ briefing_packet : "references"
+    operation_schedule ||--|| flight_passenger_manifest : "carries"
+    
+    %% 자원 도메인
+    aircraft_info ||--o{ operation_schedule : "operates"
+    crew_member ||--o{ crew_experience : "has"
+    crew_member ||--o{ operation_crew : "assigned_as"
+    heliport_info ||--o{ heliport_clearance : "grants"
+    heliport_info ||--o{ operation_schedule : "origin"
+    heliport_info ||--o{ operation_schedule : "destination"
+    
+    %% 파일 메타데이터
+    file_metadata ||--|| briefing_packet : "documents"
+    file_metadata ||--|| operation_flightplan : "documents"
+    file_metadata ||--|| weight_balance : "documents"
+    file_metadata ||--|| daily_operation_log : "documents"
 
-    RESERVATION {
-        string id
-        string client_id
+    customer_company {
+        uuid id PK
+        string company_name UK
+        string status
+    }
+
+    reservation_contract {
+        uuid id PK
+        uuid customer_company_id FK
+        string contract_number UK
+        string status
         datetime created_at
-        enum permit_status
     }
 
-    FLIGHT_SEGMENT {
-        string id
-        string reservation_id
-        datetime departure_time
-        datetime arrival_time
+    reservation_schedule {
+        uuid id PK
+        uuid reservation_contract_id FK
+        uuid operation_schedule_id FK
+        datetime estimated_departure
+        datetime estimated_arrival
     }
 
-    FLIGHT_SCHEDULE {
-        string id
-        string aircraft_id
-        string origin_heliport_id
-        string destination_heliport_id
-        enum flight_status
+    operation_schedule {
+        uuid id PK
+        uuid aircraft_info_id FK
+        string origin_heliport_id FK
+        string destination_heliport_id FK
+        string status
+        datetime created_at
     }
 
-    AIRCRAFT {
-        string id
-        string registration
-        enum status
+    aircraft_info {
+        uuid id PK
+        string registration_mark UK
+        string aircraft_type
+        string status
     }
 
-    HELIPORT {
-        string id
+    heliport_info {
+        string id PK
+        string heliport_code UK
+        string heliport_name
+        string status
+    }
+
+    crew_member {
+        uuid id PK
+        string employee_number UK
         string name
-        decimal latitude
-        decimal longitude
+        string license_type
     }
 
-    CREW_MEMBER {
-        string id
+    crew_experience {
+        uuid id PK
+        uuid crew_member_id FK
+        string aircraft_type
+    }
+
+    operation_crew {
+        uuid id PK
+        uuid operation_schedule_id FK
+        uuid crew_member_id FK
+        string role
+    }
+
+    operation_flightplan {
+        uuid id PK
+        uuid operation_schedule_id FK
+        uuid file_metadata_id FK
+        string status
+    }
+
+    briefing_packet {
+        uuid id PK
+        uuid operation_schedule_id FK
+        uuid file_metadata_id FK
+    }
+
+    weight_balance {
+        uuid id PK
+        uuid operation_schedule_id FK
+        uuid file_metadata_id FK
+        string status
+    }
+
+    daily_operation_log {
+        uuid id PK
+        date operation_date UK
+        uuid file_metadata_id FK
+    }
+
+    flight_passenger_manifest {
+        uuid id PK
+        uuid operation_schedule_id FK
+        uuid customer_passenger_id FK
+        string seat_number
+    }
+
+    customer_passenger {
+        uuid id PK
         string name
-        enum role
+        string group
     }
 
-    CREW_SCHEDULE_ENTRY {
-        string id
-        string crew_member_id
-        datetime duty_start
-        datetime duty_end
+    file_metadata {
+        uuid id PK
+        string file_name
+        string document_type
     }
 
-    PASSENGER_INFO {
-        string id
-        string name
-        datetime birth_date
+    heliport_clearance {
+        uuid id PK
+        string heliport_info_id FK
+        string clearance_status
     }
 
-    CLIENT {
-        string id
-        string name
-        string company
-    }
-
-    AIRCRAFT_STATUS {
-        string id
-        enum status
-        datetime updated_at
-    }
-
-    DAILY_FLIGHT_LOG {
-        string id
-        string flight_schedule_id
-        text remarks
-    }
-
-    FLIGHT_CREW_ROUTE {
-        string id
-        string daily_flight_log_id
-        string crew_member_id
-        decimal flight_hour
-    }
-
-    WEATHER_INFO {
-        string id
-        datetime collected_at
-        decimal temperature
-    }
-
-    NOTAM_INFO {
-        string id
-        string heliport_id
-        datetime issued_at
-    }
-
-    USER {
-        string id
-        string email
-        string username
-    }
-
-    ROLE {
-        string id
-        string name
-    }
-
-    PERMISSION {
-        string id
-        string resource
-        string action
+    weather_cache {
+        uuid id PK
+        string location_code
+        datetime valid_until
     }
 ```
 
@@ -361,61 +387,53 @@ erDiagram
 
 ## 5. 주요 상태 흐름도
 
-### 5.1 PermitStatus 흐름 (예약 상태)
+### 5.1 ReservationContractStatus 흐름 (예약 계약 상태)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Requested: 예약 요청
-    Requested --> Quoting: 견적 중
-    Quoting --> Quoted: 견적 완료
-    Quoted --> Holding: 예약 대기
-    Holding --> Confirmed: 예약 확정
-    Confirmed --> Executed: 운항 완료
+    [*] --> draft: 계약 작성
+    draft --> confirmed: 고객 승인
+    confirmed --> executing: 운항 진행
+    executing --> completed: 모든 운항 완료
     
-    Requested --> Canceled: 취소
-    Quoting --> Canceled: 취소
-    Quoted --> Canceled: 취소
-    Holding --> Canceled: 취소
-    Confirmed --> Canceled: 취소
+    draft --> canceled: 취소
+    confirmed --> canceled: 취소
+    executing --> canceled: 취소
     
-    Canceled --> [*]
-    Executed --> [*]
+    canceled --> [*]
+    completed --> [*]
 
-    note right of Requested
-        고객 예약 신청
+    note right of draft
+        계약 초안 작성
     end note
 
-    note right of Quoting
-        운영팀 견적 작성 중
+    note right of confirmed
+        고객 확정
+        → operation_schedule 생성 가능
     end note
 
-    note right of Quoted
-        고객에게 견적 제시
+    note right of executing
+        실제 운항 진행 중
     end note
 
-    note right of Holding
-        고객 예약 대기
+    note right of completed
+        모든 운항 완료
     end note
 
-    note right of Confirmed
-        고객 예약 확정
-        → Schedule 생성
-    end note
-
-    note right of Executed
-        운항 완료
+    note right of canceled
+        계약 취소
     end note
 ```
 
-### 5.2 FlightStatus 흐름 (운항 상태)
+### 5.2 OperationScheduleStatus 흐름 (운항 상태)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending: 예약 확정
-    pending --> planned: 스케줄 등록
-    planned --> confirmed: 운항 확정
-    confirmed --> in_flight: 운항 시작
-    in_flight --> finished: 운항 완료
+    [*] --> pending: operation_schedule 생성
+    pending --> planned: 항공기, PIC 배정
+    planned --> confirmed: 모든 허가 완료
+    confirmed --> in_flight: ATD 기록 (실제 출발)
+    in_flight --> finished: ATA 기록 (실제 도착)
     
     pending --> canceled: 취소
     planned --> canceled: 취소
@@ -425,26 +443,28 @@ stateDiagram-v2
     finished --> [*]
 
     note right of pending
-        PermitStatus = Confirmed
-        Schedule 생성 대기
+        예약 또는 직접 생성
+        기본 상태
     end note
 
     note right of planned
-        Schedule 등록됨
+        항공기 배정 완료
+        PIC 배정 필수
     end note
 
     note right of confirmed
+        비행계획서 승인
         모든 준비 완료
-        크루, 항공기 배정
     end note
 
     note right of in_flight
+        실제 출발 (ATD 기록)
         운항 중
     end note
 
     note right of finished
-        운항 완료
-        Daily Flight Log 작성
+        도착 완료 (ATA 기록)
+        crew_member.total_flight_hours 자동 갱신
     end note
 ```
 
@@ -539,36 +559,34 @@ sequenceDiagram
 
 ```mermaid
 graph TD
-    subgraph Reservation["📝 예약 단계<br/>(Charter Reservation 모듈)"]
-        R1["1. 고객 예약 요청<br/>PermitStatus: Requested"]
-        R2["2. 운영팀 견적 작성<br/>PermitStatus: Quoting"]
-        R3["3. 견적 제시<br/>PermitStatus: Quoted"]
-        R4["4. 고객 승인<br/>PermitStatus: Holding"]
-        R5["5. 예약 확정<br/>PermitStatus: Confirmed"]
+    subgraph Reservation["📝 계약 단계<br/>(Charter Reservation 모듈)"]
+        R1["1. 계약 초안 작성<br/>status: draft"]
+        R2["2. 예약 스케줄 등록<br/>예상 출발/도착"]
+        R3["3. 고객 확정<br/>status: confirmed"]
     end
 
-    subgraph Scheduling["🗓️ 스케줄 단계<br/>(Schedule 모듈)"]
-        S1["6. Schedule 생성<br/>FlightStatus: pending"]
-        S2["7. 크루 배정<br/>Crew Schedule 모듈"]
-        S3["8. 항공기 배정<br/>Aircraft: available → in-flight"]
-        S4["9. 모든 준비 완료<br/>FlightStatus: confirmed"]
+    subgraph Scheduling["🗓️ 배차 단계<br/>(Schedule 모듈)"]
+        S1["4. operation_schedule 생성<br/>status: pending"]
+        S2["5. 크루 배정<br/>operation_crew 배정"]
+        S3["6. 항공기 배정<br/>status → planned"]
+        S4["7. 모든 준비 완료<br/>status: confirmed"]
     end
 
     subgraph Operation["✈️ 운항 단계<br/>(Schedule + Documentation)"]
-        OP1["10. 비행 전 브리핑<br/>(Briefing)"]
-        OP2["11. 항공기 출발<br/>FlightStatus: in-flight"]
-        OP3["12. 운항 진행"]
-        OP4["13. 항공기 도착<br/>FlightStatus: finished"]
+        OP1["8. 브리핑 준비<br/>(Briefing, FPL, W&B)"]
+        OP2["9. ATD 기록<br/>status: in_flight"]
+        OP3["10. 운항 진행<br/>실시간 모니터링"]
+        OP4["11. ATA 기록<br/>status: finished"]
     end
 
     subgraph Documentation["📋 기록 단계<br/>(Documentation 모듈)"]
-        D1["14. Daily Flight Log 작성"]
-        D2["15. 운항 정보 기록<br/>(Flight Crew Route, Weather, NOTAM)"]
-        D3["16. 운항 완료"]
+        D1["12. daily_operation_log 작성"]
+        D2["13. crew 비행시간 자동 갱신"]
+        D3["14. 운항 완료"]
     end
 
-    R1 --> R2 --> R3 --> R4 --> R5
-    R5 --> S1
+    R1 --> R2 --> R3
+    R3 --> S1
     S1 --> S2 --> S3 --> S4
     S4 --> OP1 --> OP2 --> OP3 --> OP4
     OP4 --> D1 --> D2 --> D3
