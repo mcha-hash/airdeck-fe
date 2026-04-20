@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, ShieldCheck } from "lucide-react";
 
 export default function RolesPage() {
-  const [leftPanelWidth, setLeftPanelWidth] = React.useState(40);
+  const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Role | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
 
@@ -37,7 +37,9 @@ export default function RolesPage() {
       const updated = [...roles, newRole];
       setRoles(updated);
     } else {
-      const updated = roles.map((r) => (r.id === data.id ? { ...r, ...data } : r));
+      const updated = roles.map((r) =>
+        r.id === data.id ? { ...r, ...data } : r,
+      );
       setRoles(updated);
     }
     setSelectedItem(null);

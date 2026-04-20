@@ -1,83 +1,81 @@
 "use client";
+
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
 import { ClientsListPanel } from "@/components/resource/clients/clients-list-panel";
 import { ClientsDetailPanel } from "@/components/resource/clients/clients-detail-panel";
-import { mockClients } from "@/data/mock-data";
-import type { Client } from "@/types/mock-types";
+import type { ClientFilterValues } from "@/components/resource/clients/clients-filters";
+import {
+  useCompanyList,
+  useCreateCompany,
+  useUpdateCompany,
+  useDeleteCompany,
+  type Company,
+  type CompanyRequest,
+} from "@/services/company";
+
+const DEFAULT_PAGE_SIZE = 20;
 
 export default function ClientsPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
-  const [selectedItem, setSelectedItem] = React.useState<Client | null>(null);
+  const [selectedItem, setSelectedItem] = React.useState<Company | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [keyword, setKeyword] = React.useState<string>("");
+  const [status, setStatus] = React.useState<string | undefined>(undefined);
+  const [page, setPage] = React.useState<number>(0);
 
-  const [clients, setClients] = React.useState<Client[]>(mockClients);
-  const [filteredClients, setFilteredClients] =
-    React.useState<Client[]>(mockClients);
+  const listQuery = useCompanyList({
+    keyword: keyword || undefined,
+    status,
+    page,
+    size: DEFAULT_PAGE_SIZE,
+    sort: "companyName",
+    direction: "ASC",
+  });
 
-  const handleFilter = (filters: {
-    companyName: string;
-    contactPerson: string;
-    contractStatus: string;
-  }) => {
-    let filtered = [...clients];
+  const createMutation = useCreateCompany();
+  const updateMutation = useUpdateCompany();
+  const deleteMutation = useDeleteCompany();
 
-    if (filters.companyName) {
-      filtered = filtered.filter((c) =>
-        c.companyName.toLowerCase().includes(filters.companyName.toLowerCase())
-      );
-    }
-    if (filters.contactPerson) {
-      filtered = filtered.filter((c) =>
-        c.contactPerson
-          .toLowerCase()
-          .includes(filters.contactPerson.toLowerCase())
-      );
-    }
-    if (filters.contractStatus && filters.contractStatus !== "All") {
-      filtered = filtered.filter(
-        (c) => c.contractStatus === filters.contractStatus
-      );
-    }
+  const items = listQuery.data?.items ?? [];
+  const pageInfo = listQuery.data?.page;
 
-    setFilteredClients(filtered);
-  };
-
-  const handleSelectItem = (item: Client) => {
-    setSelectedItem(item);
-    setIsCreating(false);
-  };
-
-  const handleCreate = () => {
-    setSelectedItem(null);
-    setIsCreating(true);
-  };
-
-  const handleCloseDetail = () => {
-    setIsCreating(false);
-    setSelectedItem(null);
-  };
-
-  const handleSave = (data: Partial<Client>) => {
-    const updatedClients = clients.map((c) =>
-      c.id === data.id ? { ...c, ...data } : c
+  const handleFilter = (filters: ClientFilterValues) => {
+    setKeyword(filters.keyword?.trim() ?? "");
+    setStatus(
+      !filters.status || filters.status === "All" ? undefined : filters.status
     );
-    setClients(updatedClients);
-    setFilteredClients(updatedClients);
-    if(selectedItem?.id === data.id) {
-      setSelectedItem({ ...selectedItem, ...data } as Client);
+    setPage(0);
+  };
+
+  const handleSave = async (request: CompanyRequest, id?: string) => {
+    try {
+      if (id) {
+        const updated = await updateMutation.mutateAsync({ id, body: request });
+        setSelectedItem(updated);
+        toast.success("거래처 정보가 저장되었습니다.");
+      } else {
+        const created = await createMutation.mutateAsync(request);
+        setSelectedItem(created);
+        setIsCreating(false);
+        toast.success("거래처가 등록되었습니다.");
+      }
+    } catch {
+      // noop
     }
   };
 
-  const handleDelete = (id: string) => {
-    const updatedClients = clients.filter((c) => c.id !== id);
-    setClients(updatedClients);
-    setFilteredClients(updatedClients);
-    if (selectedItem?.id === id) {
-      setSelectedItem(null);
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteMutation.mutateAsync(id);
+      if (selectedItem?.id === id) setSelectedItem(null);
+      toast.success("거래처가 삭제되었습니다.");
+    } catch {
+      // noop
     }
   };
 
@@ -90,22 +88,41 @@ export default function ClientsPage() {
         maxWidth={70}
         leftPanel={
           <ClientsListPanel
-            clients={filteredClients}
-            selectedId={selectedItem?.id || null}
+            clients={items}
+            selectedId={selectedItem?.id ?? null}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onFilter={handleFilter}
-            onSelect={handleSelectItem}
-            onCreate={handleCreate}
+            onSelect={(c) => {
+              setSelectedItem(c);
+              setIsCreating(false);
+            }}
+            onCreate={() => {
+              setSelectedItem(null);
+              setIsCreating(true);
+            }}
+            isLoading={listQuery.isPending}
+            isError={listQuery.isError}
+            onRetry={() => listQuery.refetch()}
+            page={pageInfo?.number ?? 0}
+            pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
+            totalPages={pageInfo?.totalPages}
+            totalElements={pageInfo?.totalElements}
+            onPageChange={setPage}
           />
         }
         rightPanel={
           selectedItem || isCreating ? (
             <ClientsDetailPanel
               client={isCreating ? null : selectedItem}
-              onClose={handleCloseDetail}
+              onClose={() => {
+                setIsCreating(false);
+                setSelectedItem(null);
+              }}
               onSave={handleSave}
               onDelete={handleDelete}
+              isSaving={createMutation.isPending || updateMutation.isPending}
+              isDeleting={deleteMutation.isPending}
             />
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
@@ -114,7 +131,14 @@ export default function ClientsPage() {
                 <p className="text-xs mb-4">
                   Select a client from the list to view details
                 </p>
-                <Button onClick={handleCreate} variant="outline" size="sm">
+                <Button
+                  onClick={() => {
+                    setSelectedItem(null);
+                    setIsCreating(true);
+                  }}
+                  variant="outline"
+                  size="sm"
+                >
                   <Plus className="mr-2 h-4 w-4" />
                   Create New Client
                 </Button>

@@ -4,43 +4,32 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
-import type { Client } from "@/types/mock-types";
 
-interface ClientsFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+export interface ClientFilterValues {
+  keyword?: string;
+  status?: string;
 }
 
-const contractStatuses: readonly Client["contractStatus"][] = [
-  "active",
-  "pending",
-  "expired",
-];
-const allContractStatuses = ["All", ...contractStatuses] as const;
+interface ClientsFiltersProps {
+  onFilter: (filters: ClientFilterValues) => void;
+}
 
-const clientsFilterConfig: FilterFieldConfig[] = [
+const config: FilterFieldConfig[] = [
   {
     type: "text",
-    name: "companyName",
-    label: "Company Name",
-    placeholder: "e.g., Samsung",
-  },
-  {
-    type: "text",
-    name: "contactPerson",
-    label: "Contact Person",
-    placeholder: "e.g., Alex Park",
+    name: "keyword",
+    label: "Keyword",
+    placeholder: "회사명 / 대표자 / 사업자번호",
   },
   {
     type: "select",
-    name: "contractStatus",
+    name: "status",
     label: "Status",
-    options: allContractStatuses,
+    options: ["All", "ACTIVE", "INACTIVE"],
     minWidth: "120px",
   },
 ];
 
 export function ClientsFilters({ onFilter }: ClientsFiltersProps) {
-  return (
-    <DynamicFilters filterConfig={clientsFilterConfig} onFilter={onFilter} />
-  );
+  return <DynamicFilters filterConfig={config} onFilter={onFilter} />;
 }

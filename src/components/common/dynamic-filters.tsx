@@ -115,7 +115,7 @@ export function DynamicFilters({
     return !!value;
   });
 
-  const renderField = (field: FilterFieldConfig) => {
+  const renderField = (field: FilterFieldConfig, idx: number) => {
     const {
       type,
       name,
@@ -127,7 +127,7 @@ export function DynamicFilters({
     const value = filters[name];
 
     return (
-      <div key={name} className="flex-1 space-y-1" style={{ minWidth }}>
+      <div key={`${name}-${idx}`} className="flex-1 space-y-1" style={{ minWidth }}>
         <Label
           htmlFor={name}
           className="text-xxs font-medium text-muted-foreground"
@@ -156,8 +156,8 @@ export function DynamicFilters({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {options?.map((option) => (
-                      <SelectItem key={option} value={option}>
+                    {Array.isArray(options) && options.map((option, idx) => (
+                      <SelectItem key={`${name}-${option}-${idx}`} value={option}>
                         {option}
                       </SelectItem>
                     ))}
@@ -219,7 +219,7 @@ export function DynamicFilters({
             <span>Filters</span>
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            {filterConfig.map(renderField)}
+            {filterConfig.map((field, idx) => renderField(field, idx))}
             <div className="flex items-center gap-1.5">
               <Button onClick={handleSearch} size="sm" className="h-8 text-sm">
                 <Search className="mr-1.5 h-3.5 w-3.5" />

@@ -1,0 +1,941 @@
+# AirDeck 아키텍처 다이어그램
+
+| 항목     | 내용         |
+| ------ | ---------- |
+| 버전     | 1.0.0      |
+| 작성일    | 2026-04-16 |
+| 최종 수정일 | 2026-04-16 |
+| 작성자    | junghoon   |
+
+### 참조 문서
+
+- [도메인 정의서](./1-domain-definition.md)
+- [PRD](./2-prd.md)
+- [사용자 시나리오](./3-user-scenario.md)
+- [프로젝트 구조](./4-project-structure.md)
+
+### 변경 이력
+
+| 버전    | 날짜         | 작성자      | 변경 내용 |
+| ----- | ---------- | -------- | ----- |
+| 1.0.0 | 2026-04-16 | junghoon | 최초 작성 — 시스템 아키텍처 개요, 프론트엔드 레이어 아키텍처, 도메인 모듈 구조, ER 다이어그램, 상태 흐름도, 인증 흐름도, 비즈니스 프로세스, RBAC 권한 모델 |
+
+---
+
+## 1. 시스템 아키텍처 개요
+
+전체 시스템의 레이어별 구조와 외부 연동점을 보여주는 다이어그램입니다.
+
+```mermaid
+graph TB
+    subgraph Client["Client Layer (Web Browser)"]
+        Browser["User Browser<br/>(Next.js SPA)"]
+    end
+
+    subgraph Frontend["Frontend Layer (Next.js)"]
+        AppRouter["App Router<br/>(Pages & Layouts)"]
+        Components["React Components<br/>(UI + Feature)"]
+        Store["Zustand Store<br/>(Global State)"]
+        Services["Service Layer<br/>(API Client)"]
+    end
+
+    subgraph Backend["Backend Layer (REST API)"]
+        API["REST API Server<br/>(http://192.168.0.16:8093)"]
+        Database["Database<br/>(Relational)"]
+    end
+
+    subgraph Auth["Authentication Server"]
+        Keycloak["Keycloak OAuth 2.0<br/>(Token Issuer)"]
+    end
+
+    subgraph External["External APIs"]
+        Weather["Weather API<br/>(기상 데이터)"]
+        NOTAM["NOTAM API<br/>(공항 공지)"]
+    end
+
+    Browser -->|HTTP/HTTPS| AppRouter
+    AppRouter -->|Render| Components
+    Components -->|State Management| Store
+    Components -->|Data Fetch| Services
+    Services -->|REST + Access Token| API
+    Services -->|OAuth 2.0| Keycloak
+    Keycloak -->|Token| Services
+    API -->|Query/Write| Database
+    Services -->|Fetch| Weather
+    Services -->|Fetch| NOTAM
+    Browser -->|Redirect| Keycloak
+
+    style Client fill:#e1f5ff
+    style Frontend fill:#f3e5f5
+    style Backend fill:#fff3e0
+    style Auth fill:#fce4ec
+    style External fill:#e8f5e9
+```
+
+---
+
+## 2. 프론트엔드 레이어 아키텍처
+
+Next.js App Router 기반 프론트엔드의 계층 구조를 상세히 표현한 다이어그램입니다.
+
+```mermaid
+graph LR
+    subgraph Router["App Router Layer"]
+        RootLayout["Root Layout<br/>(Fonts, Theme, Provider)"]
+        AuthGroup["(auth) Group<br/>(Login)"]
+        MainGroup["(main) Group<br/>(Header + LNB)"]
+    end
+
+    subgraph Pages["Pages & Layouts"]
+        Dashboard["Dashboard<br/>(/dashboard)"]
+        Charter["Charter Reservation<br/>(/charter-reservation)"]
+        Schedule["Schedule<br/>(/schedule)"]
+        Crew["Crew Schedule<br/>(/crew-schedule)"]
+        Docs["Documentation<br/>(/documentation)"]
+        Resource["Resource<br/>(/resource)"]
+        Setting["Setting<br/>(/setting)"]
+    end
+
+    subgraph Components["Component Layer"]
+        UI["UI Components<br/>(shadcn/ui)"]
+        Common["Common Components<br/>(Header, LNB, Cards)"]
+        Feature["Feature Components<br/>(Module-specific)"]
+    end
+
+    subgraph State["State Management"]
+        Store["Zustand Stores<br/>(Global State)"]
+        Hook["Custom Hooks<br/>(useState, useEffect)"]
+    end
+
+    subgraph Services["Service Layer"]
+        APIClient["API Client<br/>(BaseURL, Auth)"]
+        Services_["Service Methods<br/>(CRUD Operations)"]
+    end
+
+    subgraph Data["Data Layer"]
+        MockData["Mock Data<br/>(Development)"]
+        API["REST API<br/>(Production)"]
+    end
+
+    RootLayout -->|Wraps| MainGroup
+    MainGroup -->|Contains| Pages
+    Pages -->|Composes| Feature
+    Feature -->|Uses| Common
+    Common -->|Uses| UI
+    Pages -->|Manages| Store
+    Pages -->|Calls| Hook
+    Hook -->|Fetches| APIClient
+    Feature -->|Fetches| APIClient
+    APIClient -->|Calls| Services_
+    Services_ -->|Reads/Writes| MockData
+    Services_ -->|Reads/Writes| API
+    Store -->|Updates State| Hook
+
+    style Router fill:#f3e5f5
+    style Pages fill:#e1f5ff
+    style Components fill:#fff3e0
+    style State fill:#fce4ec
+    style Services fill:#e8f5e9
+    style Data fill:#f1f8e9
+```
+
+---
+
+## 3. 도메인 모듈 구조
+
+7개 주요 모듈과 18개 서브 모듈의 계층 관계를 표현한 다이어그램입니다.
+
+```mermaid
+graph TB
+    subgraph System["ACROSS AIRDECK System"]
+        
+        subgraph Dashboard["📊 Dashboard (/dashboard)"]
+            DB1["Today's Flight Summary"]
+            DB2["In-Flight Count"]
+            DB3["Pending Reservations"]
+            DB4["Aircraft Availability"]
+        end
+
+        subgraph Charter["🎫 Charter Reservation (/charter-reservation)"]
+            CR1["Create Reservation"]
+            CR2["Manage Reservations"]
+            CR3["Permit Status Flow<br/>(Requested → Executed)"]
+            CR4["Quote Management"]
+        end
+
+        subgraph Schedule["✈️ Schedule (/schedule)"]
+            SC1["Create Schedule"]
+            SC2["Manage Schedules"]
+            SC3["Flight Status Flow<br/>(pending → finished)"]
+            SC4["Reservation → Schedule<br/>Conversion"]
+        end
+
+        subgraph Crew["👥 Crew Schedule (/crew-schedule)"]
+            CW1["Manage Crew Members"]
+            CW2["Assign Duty"]
+            CW3["View Availability"]
+            CW4["Crew Roster"]
+        end
+
+        subgraph Documentation["📋 Documentation (/documentation)"]
+            DC1["Briefing"]
+            DC2["Document Management"]
+            DC3["Operational FPL<br/>(Flight Plan)"]
+            DC4["W&B<br/>(Weight & Balance)"]
+            DC5["Daily Flight Log"]
+        end
+
+        subgraph Resource["🏢 Resource (/resource)"]
+            RS1["Fleet Management"]
+            RS2["Crew Profile"]
+            RS3["Client Management"]
+            RS4["Heliport Management"]
+            RS5["Passenger Management"]
+        end
+
+        subgraph Setting["⚙️ Setting (/setting)"]
+            ST1["User Management"]
+            ST2["Role Management"]
+            ST3["System Configuration"]
+        end
+    end
+
+    Dashboard -->|Aggregates| Charter
+    Dashboard -->|Aggregates| Schedule
+    Dashboard -->|Aggregates| Crew
+    Charter -->|Converts to| Schedule
+    Schedule -->|Requires| Crew
+    Schedule -->|Produces| Documentation
+    Documentation -->|References| Resource
+    Crew -->|References| Resource
+    Setting -->|Controls| Charter
+    Setting -->|Controls| Schedule
+    Setting -->|Controls| Crew
+
+    style System fill:#f5f5f5
+    style Dashboard fill:#e3f2fd
+    style Charter fill:#fce4ec
+    style Schedule fill:#f3e5f5
+    style Crew fill:#fff3e0
+    style Documentation fill:#e8f5e9
+    style Resource fill:#fff9c4
+    style Setting fill:#f0f4c3
+```
+
+---
+
+## 4. 엔티티 관계도 (ER Diagram)
+
+핵심 도메인 엔티티 간의 관계를 표현한 다이어그램입니다.
+
+```mermaid
+erDiagram
+    RESERVATION ||--o{ FLIGHT_SEGMENT : contains
+    FLIGHT_SEGMENT ||--|| FLIGHT_SCHEDULE : converts_to
+    FLIGHT_SCHEDULE ||--|| AIRCRAFT : uses
+    FLIGHT_SCHEDULE ||--|| HELIPORT : departs_from
+    FLIGHT_SCHEDULE ||--|| HELIPORT : arrives_at
+    FLIGHT_SCHEDULE ||--o{ CREW_MEMBER : assigns
+    FLIGHT_SCHEDULE ||--o{ PASSENGER_INFO : carries
+    RESERVATION ||--|| CLIENT : requested_by
+    CREW_MEMBER ||--o{ CREW_SCHEDULE_ENTRY : has
+    CREW_SCHEDULE_ENTRY ||--|| FLIGHT_SCHEDULE : assigned_to
+    AIRCRAFT ||--o{ AIRCRAFT_STATUS : has
+    DAILY_FLIGHT_LOG ||--|| FLIGHT_SCHEDULE : documents
+    DAILY_FLIGHT_LOG ||--o{ FLIGHT_CREW_ROUTE : contains
+    DAILY_FLIGHT_LOG ||--|| WEATHER_INFO : includes
+    DAILY_FLIGHT_LOG ||--|| NOTAM_INFO : references
+    USER ||--|| ROLE : has
+    ROLE ||--o{ PERMISSION : grants
+
+    RESERVATION {
+        string id
+        string client_id
+        datetime created_at
+        enum permit_status
+    }
+
+    FLIGHT_SEGMENT {
+        string id
+        string reservation_id
+        datetime departure_time
+        datetime arrival_time
+    }
+
+    FLIGHT_SCHEDULE {
+        string id
+        string aircraft_id
+        string origin_heliport_id
+        string destination_heliport_id
+        enum flight_status
+    }
+
+    AIRCRAFT {
+        string id
+        string registration
+        enum status
+    }
+
+    HELIPORT {
+        string id
+        string name
+        decimal latitude
+        decimal longitude
+    }
+
+    CREW_MEMBER {
+        string id
+        string name
+        enum role
+    }
+
+    CREW_SCHEDULE_ENTRY {
+        string id
+        string crew_member_id
+        datetime duty_start
+        datetime duty_end
+    }
+
+    PASSENGER_INFO {
+        string id
+        string name
+        datetime birth_date
+    }
+
+    CLIENT {
+        string id
+        string name
+        string company
+    }
+
+    AIRCRAFT_STATUS {
+        string id
+        enum status
+        datetime updated_at
+    }
+
+    DAILY_FLIGHT_LOG {
+        string id
+        string flight_schedule_id
+        text remarks
+    }
+
+    FLIGHT_CREW_ROUTE {
+        string id
+        string daily_flight_log_id
+        string crew_member_id
+        decimal flight_hour
+    }
+
+    WEATHER_INFO {
+        string id
+        datetime collected_at
+        decimal temperature
+    }
+
+    NOTAM_INFO {
+        string id
+        string heliport_id
+        datetime issued_at
+    }
+
+    USER {
+        string id
+        string email
+        string username
+    }
+
+    ROLE {
+        string id
+        string name
+    }
+
+    PERMISSION {
+        string id
+        string resource
+        string action
+    }
+```
+
+---
+
+## 5. 주요 상태 흐름도
+
+### 5.1 PermitStatus 흐름 (예약 상태)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Requested: 예약 요청
+    Requested --> Quoting: 견적 중
+    Quoting --> Quoted: 견적 완료
+    Quoted --> Holding: 예약 대기
+    Holding --> Confirmed: 예약 확정
+    Confirmed --> Executed: 운항 완료
+    
+    Requested --> Canceled: 취소
+    Quoting --> Canceled: 취소
+    Quoted --> Canceled: 취소
+    Holding --> Canceled: 취소
+    Confirmed --> Canceled: 취소
+    
+    Canceled --> [*]
+    Executed --> [*]
+
+    note right of Requested
+        고객 예약 신청
+    end note
+
+    note right of Quoting
+        운영팀 견적 작성 중
+    end note
+
+    note right of Quoted
+        고객에게 견적 제시
+    end note
+
+    note right of Holding
+        고객 예약 대기
+    end note
+
+    note right of Confirmed
+        고객 예약 확정
+        → Schedule 생성
+    end note
+
+    note right of Executed
+        운항 완료
+    end note
+```
+
+### 5.2 FlightStatus 흐름 (운항 상태)
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: 예약 확정
+    pending --> planned: 스케줄 등록
+    planned --> confirmed: 운항 확정
+    confirmed --> in_flight: 운항 시작
+    in_flight --> finished: 운항 완료
+    
+    pending --> canceled: 취소
+    planned --> canceled: 취소
+    confirmed --> canceled: 취소
+    
+    canceled --> [*]
+    finished --> [*]
+
+    note right of pending
+        PermitStatus = Confirmed
+        Schedule 생성 대기
+    end note
+
+    note right of planned
+        Schedule 등록됨
+    end note
+
+    note right of confirmed
+        모든 준비 완료
+        크루, 항공기 배정
+    end note
+
+    note right of in_flight
+        운항 중
+    end note
+
+    note right of finished
+        운항 완료
+        Daily Flight Log 작성
+    end note
+```
+
+### 5.3 AircraftStatus 흐름 (항공기 상태)
+
+```mermaid
+stateDiagram-v2
+    [*] --> available: 초기 상태
+    
+    available --> in_flight: 운항 시작
+    in_flight --> available: 운항 완료
+    
+    available --> maintenance: 정비 진입
+    maintenance --> available: 정비 완료
+    
+    available --> grounded: 운항 중지
+    grounded --> available: 운항 재개
+    
+    grounded --> [*]
+    available --> [*]
+
+    note right of available
+        운항 가능
+    end note
+
+    note right of in_flight
+        현재 운항 중
+    end note
+
+    note right of maintenance
+        정비/점검 중
+    end note
+
+    note right of grounded
+        운항 중지
+        (사유: 정비, 규제 등)
+    end note
+```
+
+---
+
+## 6. 인증 흐름도
+
+Keycloak OAuth 2.0 기반 인증 시퀀스를 표현한 다이어그램입니다.
+
+```mermaid
+sequenceDiagram
+    participant User as 사용자<br/>(Browser)
+    participant Frontend as Frontend<br/>(Next.js)
+    participant Keycloak as Keycloak<br/>(Auth Server)
+    participant Backend as Backend<br/>(REST API)
+
+    User->>Frontend: 1. 로그인 페이지 접근<br/>(/login)
+    Frontend->>Frontend: 2. 로그인 상태 확인
+    alt 미인증 상태
+        Frontend->>Keycloak: 3. OAuth 리다이렉트<br/>(redirect_uri, scope)
+        Keycloak->>User: 4. 로그인 폼 제공
+        User->>Keycloak: 5. 자격증명 제출<br/>(username, password)
+        Keycloak->>Keycloak: 6. 인증 확인
+        Keycloak->>Frontend: 7. Authorization Code 발급<br/>+ 리다이렉트
+    end
+
+    Frontend->>Keycloak: 8. Authorization Code<br/>→ Token 교환<br/>(client_id, client_secret, code)
+    Keycloak->>Frontend: 9. Access Token<br/>+ Refresh Token 발급
+
+    Frontend->>Frontend: 10. Token 로컬 저장<br/>(localStorage/sessionStorage)
+
+    User->>Frontend: 11. 보호된 페이지 접근<br/>(/dashboard, /schedule 등)
+    Frontend->>Backend: 12. API 요청<br/>+ Authorization Header<br/>(Bearer {Access Token})
+    Backend->>Backend: 13. Token 검증
+
+    alt Token 유효
+        Backend->>Frontend: 14. 응답 반환 (200 OK)
+        Frontend->>User: 15. 페이지 렌더링
+    else Token 만료
+        Backend->>Frontend: 14. 오류 응답 (401)
+        Frontend->>Keycloak: 15. Refresh Token 사용<br/>→ 새 Access Token 요청
+        Keycloak->>Frontend: 16. 새 Access Token 발급
+        Frontend->>Backend: 17. 재시도 (새 Token)
+        Backend->>Frontend: 18. 응답 반환
+    else Refresh Token 만료
+        Frontend->>Frontend: 15. 토큰 초기화
+        Frontend->>User: 16. 로그인 페이지로 리다이렉트
+    end
+```
+
+---
+
+## 7. 핵심 비즈니스 프로세스
+
+### 7.1 예약 → 스케줄 → 운항 완료 프로세스
+
+```mermaid
+graph TD
+    subgraph Reservation["📝 예약 단계<br/>(Charter Reservation 모듈)"]
+        R1["1. 고객 예약 요청<br/>PermitStatus: Requested"]
+        R2["2. 운영팀 견적 작성<br/>PermitStatus: Quoting"]
+        R3["3. 견적 제시<br/>PermitStatus: Quoted"]
+        R4["4. 고객 승인<br/>PermitStatus: Holding"]
+        R5["5. 예약 확정<br/>PermitStatus: Confirmed"]
+    end
+
+    subgraph Scheduling["🗓️ 스케줄 단계<br/>(Schedule 모듈)"]
+        S1["6. Schedule 생성<br/>FlightStatus: pending"]
+        S2["7. 크루 배정<br/>Crew Schedule 모듈"]
+        S3["8. 항공기 배정<br/>Aircraft: available → in-flight"]
+        S4["9. 모든 준비 완료<br/>FlightStatus: confirmed"]
+    end
+
+    subgraph Operation["✈️ 운항 단계<br/>(Schedule + Documentation)"]
+        OP1["10. 비행 전 브리핑<br/>(Briefing)"]
+        OP2["11. 항공기 출발<br/>FlightStatus: in-flight"]
+        OP3["12. 운항 진행"]
+        OP4["13. 항공기 도착<br/>FlightStatus: finished"]
+    end
+
+    subgraph Documentation["📋 기록 단계<br/>(Documentation 모듈)"]
+        D1["14. Daily Flight Log 작성"]
+        D2["15. 운항 정보 기록<br/>(Flight Crew Route, Weather, NOTAM)"]
+        D3["16. 운항 완료"]
+    end
+
+    R1 --> R2 --> R3 --> R4 --> R5
+    R5 --> S1
+    S1 --> S2 --> S3 --> S4
+    S4 --> OP1 --> OP2 --> OP3 --> OP4
+    OP4 --> D1 --> D2 --> D3
+
+    style Reservation fill:#fce4ec
+    style Scheduling fill:#f3e5f5
+    style Operation fill:#e3f2fd
+    style Documentation fill:#e8f5e9
+```
+
+### 7.2 일일 운영 워크플로우
+
+```mermaid
+graph LR
+    subgraph Morning["🌅 아침 - 운항 준비"]
+        M1["Dashboard에서<br/>오늘 일정 확인"]
+        M2["Crew Schedule<br/>근무 배정 확인"]
+        M3["Resource<br/>항공기 상태 확인"]
+    end
+
+    subgraph PreFlight["🚁 비행 전"]
+        P1["Briefing 실행<br/>(Weather, NOTAM)"]
+        P2["FPL 작성<br/>(Operational FPL)"]
+        P3["W&B 계산<br/>(Weight & Balance)"]
+        P4["Schedule 확정"]
+    end
+
+    subgraph Flight["✈️ 비행 중"]
+        F1["운항 시작<br/>(FlightStatus: in-flight)"]
+        F2["실시간 모니터링"]
+    end
+
+    subgraph PostFlight["🛬 비행 후"]
+        PF1["Daily Flight Log<br/>작성 시작"]
+        PF2["Flight Crew Route<br/>기록"]
+        PF3["Weather & NOTAM<br/>기록"]
+        PF4["Daily Flight Log<br/>완료"]
+    end
+
+    M1 --> M2 --> M3 --> P1
+    P1 --> P2 --> P3 --> P4
+    P4 --> F1 --> F2 --> PF1
+    PF1 --> PF2 --> PF3 --> PF4
+
+    style Morning fill:#ffe0b2
+    style PreFlight fill:#fff9c4
+    style Flight fill:#e3f2fd
+    style PostFlight fill:#c8e6c9
+```
+
+---
+
+## 8. RBAC 권한 모델
+
+역할 기반 접근 제어(Role-Based Access Control)의 권한 매핑을 표현한 다이어그램입니다.
+
+```mermaid
+graph TB
+    subgraph Roles["5개 역할"]
+        R1["👑 Administrator"]
+        R2["📊 Dispatcher"]
+        R3["✈️ Pilot"]
+        R4["🎫 Sales Rep"]
+        R5["👁️ Viewer"]
+    end
+
+    subgraph Modules["7개 모듈 권한"]
+        M1["Dashboard"]
+        M2["Charter Reservation"]
+        M3["Schedule"]
+        M4["Crew Schedule"]
+        M5["Documentation"]
+        M6["Resource"]
+        M7["Setting"]
+    end
+
+    subgraph Actions["권한 종류"]
+        A1["CREATE"]
+        A2["READ"]
+        A3["UPDATE"]
+        A4["DELETE"]
+        A5["EXECUTE"]
+    end
+
+    subgraph Details["권한 상세"]
+        D1["R: Read<br/>C: Create<br/>U: Update<br/>D: Delete<br/>E: Execute"]
+    end
+
+    R1 -->|✅ All| M1
+    R1 -->|✅ All| M2
+    R1 -->|✅ All| M3
+    R1 -->|✅ All| M4
+    R1 -->|✅ All| M5
+    R1 -->|✅ All| M6
+    R1 -->|✅ All| M7
+
+    R2 -->|C,U,E| M2
+    R2 -->|C,U,E| M3
+    R2 -->|C,U,E| M4
+    R2 -->|R,U| M5
+    R2 -->|R| M6
+    R2 -->|R| M1
+
+    R3 -->|R| M1
+    R3 -->|R| M3
+    R3 -->|R,U| M4
+    R3 -->|R,C,U| M5
+    R3 -->|R| M6
+
+    R4 -->|R| M1
+    R4 -->|C,U,E| M2
+    R4 -->|R| M3
+    R4 -->|R,U| M6
+
+    R5 -->|R| M1
+    R5 -->|R| M2
+    R5 -->|R| M3
+    R5 -->|R| M5
+    R5 -->|R| M6
+
+    M1 --> A1
+    M2 --> A1
+    M3 --> A1
+    M4 --> A1
+    M5 --> A1
+    A1 --> A2
+    A2 --> A3
+    A3 --> A4
+    A4 --> A5
+
+    style Roles fill:#fce4ec
+    style Modules fill:#f3e5f5
+    style Actions fill:#e1f5ff
+    style Details fill:#f1f8e9
+```
+
+### 8.1 역할별 권한 매트릭스
+
+| 역할 | Dashboard | Charter | Schedule | Crew | Documentation | Resource | Setting |
+|------|-----------|---------|----------|------|---|---|---|
+| **Administrator** | CRUDE | CRUDE | CRUDE | CRUDE | CRUDE | CRUDE | CRUDE |
+| **Dispatcher** | R | CUE | CUE | CUE | RU | R | - |
+| **Pilot** | R | - | R | RU | RCU | R | - |
+| **Sales Rep** | R | CUE | R | - | - | RU | - |
+| **Viewer** | R | R | R | - | R | R | - |
+
+**범례**: C=Create, R=Read, U=Update, D=Delete, E=Execute, -=권한없음
+
+---
+
+## 9. 데이터 흐름 다이어그램
+
+### 9.1 API 연동 흐름
+
+```mermaid
+graph LR
+    subgraph Frontend["Frontend<br/>(Next.js)"]
+        Component["React Component<br/>(UI)"]
+        Store["Zustand Store<br/>(Global State)"]
+        Hook["Custom Hook<br/>(Logic)"]
+        Service["Service Layer<br/>(API Wrapper)"]
+    end
+
+    subgraph Transport["HTTP Transport"]
+        Request["HTTP Request<br/>(GET/POST/PUT/DELETE)"]
+        Auth["Auth Header<br/>(Bearer Token)"]
+        Response["HTTP Response<br/>(JSON)"]
+    end
+
+    subgraph Backend["Backend<br/>(REST API)"]
+        Controller["Controller<br/>(Endpoint)"]
+        Business["Business Logic<br/>(Service)"]
+        Database["Database<br/>(Entity Store)"]
+    end
+
+    Component -->|User Action| Hook
+    Hook -->|Dispatch| Store
+    Store -->|Selector| Component
+    Hook -->|Fetch/Mutate| Service
+    Service -->|Request| Auth
+    Auth -->|Send| Request
+    Request -->|HTTP Call| Controller
+    Controller -->|Process| Business
+    Business -->|Query/Write| Database
+    Database -->|Result| Business
+    Business -->|Response| Response
+    Response -->|Receive| Service
+    Service -->|Update State| Store
+    Store -->|Rerender| Component
+
+    style Frontend fill:#f3e5f5
+    style Transport fill:#e1f5ff
+    style Backend fill:#fff3e0
+```
+
+### 9.2 상태 관리 흐름
+
+```mermaid
+graph TB
+    subgraph LocalState["Local State<br/>(useState)"]
+        LS1["Component-level<br/>임시 상태"]
+    end
+
+    subgraph GlobalStore["Global Store<br/>(Zustand)"]
+        GS1["Authentication<br/>(User, Token)"]
+        GS2["Dashboard Data"]
+        GS3["Charter Reservations"]
+        GS4["Flight Schedules"]
+        GS5["Crew Schedules"]
+        GS6["Resources"]
+    end
+
+    subgraph APICache["API Cache<br/>(Service Layer)"]
+        AC1["Memoized Results"]
+    end
+
+    subgraph Component["Component Consumption"]
+        C1["Selector Hook<br/>(useStore)"]
+        C2["Rerender on Change"]
+    end
+
+    LS1 -->|Lift to Global| GlobalStore
+    GlobalStore -->|Store Actions| GS1
+    GlobalStore -->|Store Actions| GS2
+    GlobalStore -->|Store Actions| GS3
+    GlobalStore -->|Store Actions| GS4
+    GlobalStore -->|Store Actions| GS5
+    GlobalStore -->|Store Actions| GS6
+    GlobalStore -->|Cache| APICache
+    GlobalStore -->|Subscribe| C1
+    C1 -->|Inject Props| Component
+    Component -->|Render| C2
+
+    style LocalState fill:#fff3e0
+    style GlobalStore fill:#fce4ec
+    style APICache fill:#e8f5e9
+    style Component fill:#e1f5ff
+```
+
+---
+
+## 10. 배포 아키텍처
+
+### 10.1 개발 → 프로덕션 배포 흐름
+
+```mermaid
+graph LR
+    subgraph Dev["Development<br/>(로컬)"]
+        DL["Local Environment<br/>(Mock Data)"]
+    end
+
+    subgraph Test["Test Environment"]
+        TL["Backend<br/>(192.168.0.16:8093)"]
+        TK["Keycloak<br/>(Auth Server)"]
+    end
+
+    subgraph Staging["Staging<br/>(프리뷰)"]
+        SL["Frontend Build<br/>(Static)"]
+        SK["Keycloak<br/>(Auth Server)"]
+        SB["REST API<br/>(Test DB)"]
+    end
+
+    subgraph Prod["Production"]
+        PL["Frontend<br/>(CDN + Static)"]
+        PK["Keycloak<br/>(Auth Server)"]
+        PB["REST API<br/>(Production DB)"]
+    end
+
+    DL -->|Git Push| Test
+    Test -->|Build & Deploy| Staging
+    Staging -->|QA & Approval| Prod
+    TL -->|Mock → Real| SB
+    TK -->|Auth| SK
+    SK -->|Auth| PK
+    SB -->|Data| PB
+
+    style Dev fill:#ffe0b2
+    style Test fill:#fff9c4
+    style Staging fill:#c8e6c9
+    style Prod fill:#b3e5fc
+```
+
+---
+
+## 11. 기술 스택 계층도
+
+```mermaid
+graph TB
+    subgraph PL["Presentation Layer"]
+        P1["HTML/CSS/JS<br/>(Rendered)"]
+        P2["React Components<br/>(Functional)"]
+        P3["shadcn/ui<br/>(Design System)"]
+    end
+
+    subgraph AL["Application Layer"]
+        A1["Next.js App Router<br/>(Routing & SSR)"]
+        A2["Zustand 5<br/>(State Management)"]
+        A3["Custom Hooks<br/>(Logic)"]
+    end
+
+    subgraph SL["Service Layer"]
+        S1["API Client<br/>(HTTP)"]
+        S2["Service Methods<br/>(CRUD)"]
+        S3["Authentication<br/>(Keycloak OAuth 2.0)"]
+    end
+
+    subgraph DL["Data Layer"]
+        D1["Mock Data<br/>(Development)"]
+        D2["REST API<br/>(Production)"]
+        D3["Cache Layer"]
+    end
+
+    subgraph Styling["Styling & Assets"]
+        ST1["Tailwind CSS v4<br/>(Utility-first)"]
+        ST2["Lucide React<br/>(Icons)"]
+        ST3["Pretendard Font"]
+    end
+
+    subgraph Tools["Development Tools"]
+        T1["TypeScript<br/>(Type Safety)"]
+        T2["ESLint 9<br/>(Code Quality)"]
+        T3["React Compiler<br/>(Optimization)"]
+    end
+
+    P1 <--> P2 <--> P3
+    P3 --> AL
+    A1 <--> A2 <--> A3
+    A3 --> SL
+    S1 <--> S2 <--> S3
+    S1 --> DL
+    D1 <--> D2 <--> D3
+    Styling --> P2
+    Tools --> A1
+
+    style PL fill:#e1f5ff
+    style AL fill:#f3e5f5
+    style SL fill:#fff3e0
+    style DL fill:#e8f5e9
+    style Styling fill:#fce4ec
+    style Tools fill:#f1f8e9
+```
+
+---
+
+## 주요 참고사항
+
+### API 통신 규약
+
+- **Base URL**: `http://192.168.0.16:8093/` (개발 환경)
+- **인증**: OAuth 2.0 (Keycloak) — Access Token 기반
+- **요청/응답 형식**: JSON
+- **Token 갱신**: Refresh Token으로 자동 갱신
+
+### 프론트엔드 주요 특징
+
+- **App Router**: (auth), (main) 라우트 그룹으로 구분
+- **상태 관리**: Zustand 스토어 (모듈별 분리)
+- **컴포넌트 구조**: UI → Common → Feature 계층화
+- **레이아웃 패턴**: Header + Sidebar(LNB) + ResizablePanel(List-Detail)
+- **스타일링**: Tailwind CSS v4 + OKLCH 색상 체계
+
+### 마이그레이션 계획
+
+| 단계 | 현재 상태 | 목표 상태 |
+|------|---------|---------|
+| 데이터 소스 | Mock Data | REST API |
+| 인증 | 미구현 | Keycloak OAuth 2.0 |
+| 캐싱 | 메모리 | 최적화된 캐시 전략 |
+| 모니터링 | 미구현 | Analytics + Error Tracking |
+

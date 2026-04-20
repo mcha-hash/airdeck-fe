@@ -3,13 +3,17 @@ import * as React from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { CrewScheduleTimelineView } from "@/components/crew-schedule/crew-schedule-timeline-view";
 import { CrewScheduleDetailPanel } from "@/components/crew-schedule/crew-schedule-detail-panel";
-import { mockCrew, mockFlightSchedules } from "@/data/mock-data";
+import { mockFlightSchedules } from "@/data/mock-data";
 import type { CrewMember } from "@/types/mock-types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
+// NOTE: Phase 3 (crew-schedule-controller 연동) 전까지 crew 목록은 비어 있음.
+// 승무원 연동은 src/services/crew.ts 참조.
+const EMPTY_CREW: CrewMember[] = [];
+
 export default function CrewSchedulePage() {
   const [selectedItem, setSelectedItem] = React.useState<CrewMember | null>(null);
-  const [crew] = React.useState<CrewMember[]>(mockCrew);
+  const [crew] = React.useState<CrewMember[]>(EMPTY_CREW);
   const [schedules] = React.useState(mockFlightSchedules);
 
   const handleSelectItem = (item: CrewMember) => {

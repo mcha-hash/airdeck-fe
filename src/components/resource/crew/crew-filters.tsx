@@ -5,40 +5,39 @@ import {
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
 
-interface CrewFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+export interface CrewFilterValues {
+  keyword?: string;
+  status?: string;
+  crewRole?: string;
 }
 
-const crewRoles = ["All", "pic", "sic", "crew"] as const;
+interface CrewFiltersProps {
+  onFilter: (filters: CrewFilterValues) => void;
+}
 
-const crewFilterConfig: FilterFieldConfig[] = [
+const config: FilterFieldConfig[] = [
   {
     type: "text",
-    name: "name",
-    label: "Crew Name",
-    placeholder: "Name",
-  },
-  {
-    type: "text",
-    name: "employeeId",
-    label: "Employee ID",
-    placeholder: "Employee ID",
+    name: "keyword",
+    label: "Keyword",
+    placeholder: "이름 / 사번",
   },
   {
     type: "select",
-    name: "role",
+    name: "crewRole",
     label: "Role",
-    options: crewRoles,
+    options: ["All", "PIC", "SIC", "CABIN"],
     minWidth: "120px",
   },
   {
-    type: "text",
-    name: "qualification",
-    label: "Qualification",
-    placeholder: "e.g., S-76",
+    type: "select",
+    name: "status",
+    label: "Status",
+    options: ["All", "ACTIVE", "INACTIVE"],
+    minWidth: "120px",
   },
 ];
 
 export function CrewFilters({ onFilter }: CrewFiltersProps) {
-  return <DynamicFilters filterConfig={crewFilterConfig} onFilter={onFilter} />;
+  return <DynamicFilters filterConfig={config} onFilter={onFilter} />;
 }

@@ -4,50 +4,32 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
-import type { Heliport } from "@/types/mock-types";
 
-interface HeliportsFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+export interface HeliportFilterValues {
+  keyword?: string;
+  status?: string;
 }
 
-const heliportTypes: readonly Heliport["type"][] = [
-  "heliport",
-  "hospital",
-  "private",
-  "offshore",
-];
-const allHeliportTypes = ["All", ...heliportTypes] as const;
+interface HeliportsFiltersProps {
+  onFilter: (filters: HeliportFilterValues) => void;
+}
 
-const heliportsFilterConfig: FilterFieldConfig[] = [
+const config: FilterFieldConfig[] = [
   {
     type: "text",
-    name: "name",
-    label: "Heliport Name",
-    placeholder: "e.g., Jamsil",
-  },
-  {
-    type: "text",
-    name: "code",
-    label: "Heliport Code",
-    placeholder: "e.g., RKTP",
-  },
-  {
-    type: "text",
-    name: "location",
-    label: "Location",
-    placeholder: "e.g., Seoul",
+    name: "keyword",
+    label: "Keyword",
+    placeholder: "코드 / 이름 / 지역",
   },
   {
     type: "select",
-    name: "type",
-    label: "Type",
-    options: allHeliportTypes,
+    name: "status",
+    label: "Status",
+    options: ["All", "ACTIVE", "INACTIVE"],
     minWidth: "120px",
   },
 ];
 
 export function HeliportsFilters({ onFilter }: HeliportsFiltersProps) {
-  return (
-    <DynamicFilters filterConfig={heliportsFilterConfig} onFilter={onFilter} />
-  );
+  return <DynamicFilters filterConfig={config} onFilter={onFilter} />;
 }

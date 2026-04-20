@@ -1,0 +1,810 @@
+# AirDeck 스타일 가이드 (Style Guide)
+
+| 항목        | 내용       |
+| ----------- | ---------- |
+| 버전        | 1.0.0      |
+| 작성일      | 2026-04-17 |
+| 최종 수정일 | 2026-04-17 |
+| 작성자      | junghoon   |
+
+### 참조 문서
+- [PRD](./2-prd.md)
+- [프로젝트 구조](./4-project-structure.md)
+- [와이어프레임](./8-wireframe.md)
+
+### 변경 이력
+| 버전  | 날짜       | 작성자   | 변경 내용 |
+| ----- | ---------- | -------- | --------- |
+| 1.0.0 | 2026-04-17 | junghoon | 최초 작성 |
+
+---
+
+## 1. 디자인 기초
+
+### 기술 스택
+
+| 항목           | 내용                                        |
+| -------------- | ------------------------------------------- |
+| CSS 프레임워크 | Tailwind CSS v4 (`@import "tailwindcss"`)   |
+| 컴포넌트 라이브러리 | shadcn/ui (New York 스타일)            |
+| 색상 시스템    | OKLCH 기반 CSS 커스텀 프로퍼티              |
+| 기본 폰트      | Pretendard Variable (로컬 woff2)            |
+| 아이콘         | Lucide React v0.554                         |
+| 애니메이션     | tw-animate-css                              |
+
+### 기본 원칙
+
+- **CSS 파일 직접 생성 금지**: 스타일은 반드시 Tailwind 유틸리티 클래스로 처리한다. `globals.css`는 CSS 변수 선언 및 커스텀 유틸리티 정의 용도로만 사용한다.
+- **`cn()` 유틸리티 필수 사용**: 조건부 클래스 병합 및 중복 제거는 항상 `cn()`을 통해 처리한다.
+- **shadcn/ui 컴포넌트 우선**: UI 컴포넌트는 shadcn/ui를 기본으로 사용하고, 필요 시 `src/components/ui/custom/`에 확장 변형을 별도 정의한다.
+- **`@theme inline` 블록으로 토큰 연결**: CSS 변수(`--background` 등)를 Tailwind 색상 토큰(`bg-background` 등)으로 연결하는 매핑은 `globals.css`의 `@theme inline` 블록에서 관리한다.
+
+---
+
+## 2. 색상 시스템
+
+### OKLCH 기반 CSS 커스텀 프로퍼티
+
+모든 색상은 OKLCH 형식(`oklch(L C H)`)으로 정의된다.
+
+#### 라이트 모드 (`:root`)
+
+| CSS 변수                    | Tailwind 토큰                     | OKLCH 값                    |
+| --------------------------- | --------------------------------- | --------------------------- |
+| `--background`              | `bg-background`                   | `oklch(0.99 0.005 240)`     |
+| `--foreground`              | `text-foreground`                 | `oklch(0.15 0.01 240)`      |
+| `--card`                    | `bg-card`                         | `oklch(1 0 0)`              |
+| `--card-foreground`         | `text-card-foreground`            | `oklch(0.15 0.01 240)`      |
+| `--popover`                 | `bg-popover`                      | `oklch(1 0 0)`              |
+| `--popover-foreground`      | `text-popover-foreground`         | `oklch(0.15 0.01 240)`      |
+| `--primary`                 | `bg-primary`                      | `oklch(0.268 0.1265 270.34)` |
+| `--primary-foreground`      | `text-primary-foreground`         | `oklch(0.99 0.005 240)`     |
+| `--secondary`               | `bg-secondary`                    | `oklch(0.9504 0.0192 235.73)` |
+| `--secondary-foreground`    | `text-secondary-foreground`       | `oklch(0.268 0.1265 270.34)` |
+| `--muted`                   | `bg-muted`                        | `oklch(0.96 0.01 240)`      |
+| `--muted-foreground`        | `text-muted-foreground`           | `oklch(0.5 0.01 240)`       |
+| `--accent`                  | `bg-accent`                       | `oklch(0.7643 0.0904 241.37)` |
+| `--accent-foreground`       | `text-accent-foreground`          | `oklch(0.99 0.005 240)`     |
+| `--destructive`             | `bg-destructive`                  | `oklch(0.55 0.22 25)`       |
+| `--destructive-foreground`  | `text-destructive-foreground`     | `oklch(0.99 0.005 240)`     |
+| `--warning`                 | `bg-warning`                      | `oklch(0.75 0.15 65)`       |
+| `--warning-foreground`      | `text-warning-foreground`         | `oklch(0.99 0.005 240)`     |
+| `--success`                 | `bg-success`                      | `oklch(0.65 0.18 150)`      |
+| `--success-foreground`      | `text-success-foreground`         | `oklch(0.99 0.005 240)`     |
+| `--border`                  | `border-border`                   | `oklch(0.9 0.01 240)`       |
+| `--input`                   | `border-input`                    | `oklch(0.9 0.01 240)`       |
+| `--ring`                    | `ring-ring`                       | `oklch(0.7643 0.0904 241.37)` |
+| `--chart-1`                 | `bg-chart-1`                      | `oklch(0.7643 0.0904 241.37)` |
+| `--chart-2`                 | `bg-chart-2`                      | `oklch(0.65 0.12 200)`      |
+| `--chart-3`                 | `bg-chart-3`                      | `oklch(0.6 0.15 280)`       |
+| `--chart-4`                 | `bg-chart-4`                      | `oklch(0.7 0.15 160)`       |
+| `--chart-5`                 | `bg-chart-5`                      | `oklch(0.75 0.12 60)`       |
+| `--radius`                  | (기준값)                          | `0.5rem`                    |
+| `--sidebar`                 | `bg-sidebar`                      | `oklch(0.99 0.005 240)`     |
+| `--sidebar-foreground`      | `text-sidebar-foreground`         | `oklch(0.15 0.01 240)`      |
+| `--sidebar-primary`         | `bg-sidebar-primary`              | `oklch(0.268 0.1265 270.34)` |
+| `--sidebar-primary-foreground` | `text-sidebar-primary-foreground` | `oklch(0.99 0.005 240)` |
+| `--sidebar-accent`          | `bg-sidebar-accent`               | `oklch(0.9504 0.0192 235.73)` |
+| `--sidebar-accent-foreground` | `text-sidebar-accent-foreground` | `oklch(0.268 0.1265 270.34)` |
+| `--sidebar-border`          | `border-sidebar-border`           | `oklch(0.9 0.01 240)`       |
+| `--sidebar-ring`            | `ring-sidebar-ring`               | `oklch(0.7643 0.0904 241.37)` |
+
+#### 다크 모드 (`.dark`)
+
+| CSS 변수                    | OKLCH 값                        |
+| --------------------------- | -------------------------------- |
+| `--background`              | `oklch(0.1 0.015 240)`           |
+| `--foreground`              | `oklch(0.98 0.01 240)`           |
+| `--card`                    | `oklch(0.16 0.02 240)`           |
+| `--popover`                 | `oklch(0.16 0.02 240)`           |
+| `--primary`                 | `oklch(0.58 0.11 240)`           |
+| `--secondary`               | `oklch(0.22 0.02 240)`           |
+| `--muted`                   | `oklch(0.22 0.02 240)`           |
+| `--muted-foreground`        | `oklch(0.55 0.015 240)`          |
+| `--accent`                  | `oklch(0.28 0.03 240)`           |
+| `--destructive`             | `oklch(0.58 0.22 25)`            |
+| `--warning`                 | `oklch(0.7 0.18 80)`             |
+| `--success`                 | `oklch(0.6 0.2 150)`             |
+| `--border`                  | `oklch(0.25 0.02 240)`           |
+| `--input`                   | `oklch(0.25 0.02 240)`           |
+| `--sidebar`                 | `oklch(0.08 0.015 240)`          |
+| `--sidebar-accent`          | `oklch(0.22 0.02 240)`           |
+| `--sidebar-border`          | `oklch(0.2 0.02 240)`            |
+
+### 투명도 활용 패턴
+
+Tailwind의 `/숫자` 투명도 수식어를 통해 색상 토큰에 불투명도를 적용한다.
+
+| 투명도   | 주요 용도                                                   |
+| -------- | ----------------------------------------------------------- |
+| `/5`     | 매우 연한 배경 강조 (`bg-lime-500/5`)                       |
+| `/10`    | 상태 배지 배경, 역할 뱃지 배경 (`bg-blue-500/10`)           |
+| `/15`    | 필터 배지, 상태 카드 배경 (`bg-yellow-500/15`)              |
+| `/20`    | 배지 테두리, 약한 구분 (`border-blue-500/20`)               |
+| `/30`    | 배지 테두리, 호버 전 카드 테두리 (`border-lime-500/30`)     |
+| `/40`    | 다크 모드 활성 서브메뉴 배경 (`dark:bg-primary/40`)         |
+| `/50`    | 테이블 헤더, 호버 행 (`bg-muted/50`)                        |
+| `/60`    | 사이드바 하위 메뉴 구분선 (`border-border/60`)              |
+| `/95`    | 헤더 배경 반투명 처리 (`bg-background/95`)                  |
+
+---
+
+## 3. 시맨틱 색상 매핑
+
+### 상태 & 피드백 색상
+
+| 상태 유형                             | 배경 클래스                  | 텍스트 클래스                     |
+| ------------------------------------- | ---------------------------- | --------------------------------- |
+| Success / Completed / Confirmed       | `bg-success`                 | `text-success-foreground`         |
+| Warning / Pending / Caution           | `bg-warning`                 | `text-warning-foreground`         |
+| Fault / Error / Destructive           | `bg-destructive`             | `text-destructive-foreground`     |
+| In Progress / Active / Info           | `bg-primary`                 | `text-primary-foreground`         |
+
+### PermitStatus 색상
+
+```tsx
+const permitStatusColors: Record<string, string> = {
+  Approved:  "bg-success text-success-foreground",
+  Pending:   "bg-warning text-warning-foreground",
+  Rejected:  "bg-destructive text-destructive-foreground",
+  "In Review": "bg-accent text-accent-foreground",
+};
+```
+
+### FlightStatus 색상
+
+```tsx
+const statusColors: Record<FlightStatus, string> = {
+  planned:    "bg-gray-500/10 text-gray-600 border-gray-500/20",
+  confirmed:  "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  "in-flight": "bg-green-500/10 text-green-600 border-green-500/20",
+  finished:   "bg-purple-500/10 text-purple-600 border-purple-500/20",
+  canceled:   "bg-red-500/10 text-red-600 border-red-500/20",
+  pending:    "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+};
+```
+
+타임라인 뷰에서는 `bg`와 `border`가 분리된 객체 형태로도 사용된다.
+
+```tsx
+const statusColors: Record<FlightStatus, { bg: string; border: string }> = {
+  planned:    { bg: "bg-gray-500/10",   border: "border-gray-500/30" },
+  confirmed:  { bg: "bg-blue-500/10",   border: "border-blue-500/30" },
+  "in-flight": { bg: "bg-green-500/10", border: "border-green-500/30" },
+  finished:   { bg: "bg-purple-500/10", border: "border-purple-500/30" },
+  canceled:   { bg: "bg-red-500/10",    border: "border-red-500/30" },
+  pending:    { bg: "bg-yellow-500/10", border: "border-yellow-500/30" },
+};
+```
+
+### FlightPurpose 색상
+
+```tsx
+const flightPurposeColors: Record<string, string> = {
+  VIP:       "bg-lime-500/5 text-lime-600 border-lime-500/30",
+  Medical:   "bg-pink-500/5 text-pink-600 border-pink-500/30",
+  Cargo:     "bg-amber-500/5 text-amber-600 border-amber-500/30",
+  Survey:    "bg-green-500/5 text-green-600 border-green-500/30",
+  Training:  "bg-blue-500/5 text-blue-600 border-blue-500/30",
+  Charter:   "bg-purple-500/5 text-purple-600 border-purple-500/30",
+  Emergency: "bg-red-500/5 text-red-600 border-red-500/30",
+};
+```
+
+### CrewRole 색상
+
+```tsx
+const roleColors: Record<string, string> = {
+  pic:  "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  sic:  "bg-green-500/10 text-green-600 border-green-500/20",
+  crew: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+};
+```
+
+### ConfirmDialog 타입 색상
+
+```tsx
+const typeConfig = {
+  info: {
+    iconColor: "text-blue-500",
+    iconBg:    "bg-blue-500/10",
+    confirmClass: "bg-blue-600 hover:bg-blue-700",
+  },
+  warning: {
+    iconColor: "text-yellow-500",
+    iconBg:    "bg-yellow-500/10",
+    confirmClass: "bg-yellow-600 hover:bg-yellow-700",
+  },
+  danger: {
+    iconColor: "text-red-500",
+    iconBg:    "bg-red-500/10",
+    confirmClass: "bg-red-600 hover:bg-red-700",
+  },
+  success: {
+    iconColor: "text-green-500",
+    iconBg:    "bg-green-500/10",
+    confirmClass: "bg-green-600 hover:bg-green-700",
+  },
+};
+```
+
+---
+
+## 4. 타이포그래피
+
+### 폰트
+
+- **패밀리**: Pretendard Variable (`PretendardVariable.woff2`, 로컬 폰트)
+- **CSS 변수**: `--font-pretendard` → Tailwind `font-sans`
+- **weight 범위**: 45~920 (가변 폰트)
+- **적용 방식**: `body`에 `font-sans antialiased` 클래스 기본 적용
+
+### 크기 체계
+
+| Tailwind 클래스 | 픽셀     | 정의 위치            | 주요 용도             |
+| --------------- | -------- | -------------------- | --------------------- |
+| `text-xxxs`     | 8px      | `globals.css` 커스텀 | 매우 작은 보조 텍스트 |
+| `text-xxs`      | 10px     | `globals.css` 커스텀 | 필터 라벨, 식별자     |
+| `text-xs`       | 12px     | Tailwind 기본        | 부가 설명, 배지       |
+| `text-sm`       | 14px     | Tailwind 기본        | 본문, 폼 입력값 (가장 일반적) |
+| `text-base`     | 16px     | Tailwind 기본        | 카드 제목, 강조 텍스트 |
+| `text-lg`       | 18px     | Tailwind 기본        | 섹션 제목             |
+| `text-xl`       | 20px     | Tailwind 기본        | 패널 내 페이지 제목   |
+| `text-2xl`      | 24px     | Tailwind 기본        | 페이지 제목           |
+
+### 굵기
+
+| 클래스          | 값  | 용도                         |
+| --------------- | --- | ---------------------------- |
+| `font-normal`   | 400 | 일반 텍스트, 부가 정보       |
+| `font-medium`   | 500 | 라벨, 강조 텍스트            |
+| `font-semibold` | 600 | 카드 제목, 섹션 헤더         |
+| `font-bold`     | 700 | 페이지 제목, 핵심 수치       |
+
+### 용도별 타이포그래피 패턴
+
+```tsx
+// 페이지 제목
+<h2 className="text-2xl font-bold tracking-tight">Charter Reservation</h2>
+
+// 패널 내 제목
+<h2 className="text-xl font-bold tracking-tight">Daily Flight Log</h2>
+
+// 섹션 레이블 (필터 헤더 등)
+<span className="text-xs font-medium text-foreground">Filters</span>
+
+// 카드 제목
+<h3 className="font-bold text-base text-foreground">HL1234</h3>
+
+// 필터 입력 라벨
+<Label className="text-xxs font-medium text-muted-foreground">Status</Label>
+
+// 본문 텍스트
+<p className="text-sm text-muted-foreground">...</p>
+
+// 부가 설명
+<p className="text-xs text-muted-foreground">Select an item from the list</p>
+
+// 식별자 / 코드
+<span className="text-xxs font-mono text-muted-foreground">LOG-0001</span>
+
+// 상단 날짜 표시 (헤더)
+<time className="text-sm font-medium text-foreground">2026.4.17 FRI</time>
+```
+
+---
+
+## 5. 간격 (Spacing)
+
+기본 단위는 4px (Tailwind 기본 `rem` 기준).
+
+### 페이지 레벨 패딩
+
+```tsx
+// 메인 콘텐츠 영역
+<main className="flex-1 h-full overflow-hidden bg-muted/40 p-4">
+
+// 리스트 패널 내부
+<div className="h-full min-h-0 flex flex-col p-4 gap-4 overflow-hidden">
+```
+
+### 컴포넌트 내부 패딩
+
+| 패턴              | 클래스          | 픽셀              |
+| ----------------- | --------------- | ----------------- |
+| 카드 기본 패딩    | `p-4`           | 16px              |
+| 카드 작은 패딩    | `p-3`           | 12px              |
+| 카드 헤더/콘텐츠  | `px-6`          | 좌우 24px         |
+| 사이드바 내부     | `p-4`           | 16px              |
+| 헤더 좌우         | `px-6`          | 좌우 24px         |
+| 필터 카드 내부    | `p-3`           | 12px              |
+
+### 아이템 간격
+
+| 클래스    | 픽셀  | 용도                              |
+| --------- | ----- | --------------------------------- |
+| `gap-1`   | 4px   | 아이콘-텍스트 밀착 배치           |
+| `gap-1.5` | 6px   | 버튼 내 아이콘-텍스트             |
+| `gap-2`   | 8px   | 일반 인라인 요소 간격             |
+| `gap-3`   | 12px  | 카드 내 섹션 간격                 |
+| `gap-4`   | 16px  | 카드 그리드 간격                  |
+
+### 세로 간격
+
+| 클래스      | 용도                                     |
+| ----------- | ---------------------------------------- |
+| `space-y-1` | 내비게이션 메뉴 아이템 간격              |
+| `space-y-2` | 필터 내부 요소 간격                      |
+| `space-y-3` | 카드 목록 간격                           |
+| `space-y-4` | PageHeader 내 요소 간격                  |
+
+---
+
+## 6. 모서리 & 그림자
+
+### 모서리 (Border Radius)
+
+`--radius: 0.5rem` (8px)을 기준으로 계산된다.
+
+| Tailwind 클래스 | 계산값            | 픽셀  | 용도                         |
+| --------------- | ----------------- | ----- | ---------------------------- |
+| `rounded-sm`    | `--radius - 4px`  | 4px   | 작은 배지, 서브메뉴 항목     |
+| `rounded-md`    | `--radius - 2px`  | 6px   | 입력 필드, 버튼 (기본)       |
+| `rounded-lg`    | `--radius`        | 8px   | 카드, 메뉴 항목, 기본 컴포넌트 |
+| `rounded-xl`    | `--radius + 4px`  | 12px  | 메인 카드 컴포넌트           |
+| `rounded-full`  | 완전한 원형       | -     | 아바타, 원형 버튼            |
+
+### 그림자
+
+| 클래스          | 용도                             |
+| --------------- | -------------------------------- |
+| `shadow-sm`     | 카드 기본 상태, 팝오버 핸들      |
+| `shadow-md`     | 선택된 카드, 호버 상태 카드      |
+| `hover:shadow-md` | 카드 호버 시 상승 효과         |
+
+```tsx
+// 카드 기본 정의 (ui/card.tsx)
+"bg-card text-card-foreground flex flex-col gap-4 rounded-xl border py-2 transition-shadow duration-150 hover:border-primary/60 hover:shadow-sm"
+
+// 선택된 카드
+"border-primary bg-primary/5 shadow-md"
+```
+
+---
+
+## 7. 컴포넌트 스타일 패턴
+
+### 버튼
+
+shadcn/ui `Button` 컴포넌트를 기본으로 사용한다.
+
+```tsx
+// Primary (기본) - h-9 px-4
+<Button>확인</Button>
+<Button variant="default">저장</Button>
+
+// Secondary - bg-secondary
+<Button variant="secondary">보조</Button>
+
+// Ghost - 배경 없음, 호버 시 bg-accent
+<Button variant="ghost" size="icon">
+  <Bell className="w-5 h-5" />
+</Button>
+
+// Outline - border bg-background, 호버 시 bg-accent
+<Button variant="outline" size="sm">
+  <Plus className="mr-2 h-4 w-4" />
+  Create New
+</Button>
+
+// 사이즈
+// sm: h-8 rounded-md px-3
+// default: h-9 px-4
+// lg: h-10 rounded-md px-6
+// icon: size-9 (정사각형)
+// icon-sm: size-8
+```
+
+### 카드
+
+```tsx
+// 기본 카드 (rounded-xl, 내부 py-0 재정의 가능)
+<Card>
+  <CardHeader>...</CardHeader>
+  <CardContent className="p-4">...</CardContent>
+</Card>
+
+// 선택 가능한 카드 (기본 상태)
+<Card className="cursor-pointer transition-all hover:shadow-md hover:border-primary/50">
+
+// 선택된 카드
+<Card className="border-primary bg-primary/5 shadow-md">
+
+// 비어있는 상태 표시
+<Card className="p-8 bg-background/50">
+  <div className="text-center text-muted-foreground">
+    <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
+    <p className="text-sm font-medium">No items found</p>
+    <p className="text-xs">Try adjusting your filters</p>
+  </div>
+</Card>
+```
+
+### 배지
+
+shadcn/ui `Badge`의 `outline` 변형에 색상 클래스를 조합하는 패턴이 주로 사용된다.
+
+```tsx
+// 상태 배지 (outline + 색상 조합)
+<Badge variant="outline" className="bg-success text-success-foreground font-medium border">
+  Approved
+</Badge>
+
+<Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20">
+  PIC
+</Badge>
+
+// 목적 배지 (secondary + 색상 override)
+<Badge variant="secondary" className="text-xs border bg-lime-500/5 text-lime-600 border-lime-500/30 bg-transparent">
+  VIP
+</Badge>
+
+// 인라인 소형 배지
+<Badge variant="outline" className="text-xs px-1.5 py-0 h-5 border-0 bg-warning text-warning-foreground">
+  Pending
+</Badge>
+```
+
+### 입력 필드
+
+```tsx
+// 필터용 (h-8)
+<Input className="h-8 text-sm" placeholder="Search..." />
+
+// 폼용 기본 (h-9, shadcn/ui 기본)
+<Input placeholder="입력하세요" />
+
+// Select 필터용 (h-8)
+<SelectTrigger className="h-8 text-sm">
+  <SelectValue />
+</SelectTrigger>
+
+// 날짜 범위 버튼 (h-8)
+<Button variant="outline" className="h-8 w-full justify-start text-left font-normal text-sm">
+  <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+  날짜 선택
+</Button>
+```
+
+### 테이블
+
+```tsx
+// DataTable 컴포넌트 기본 구조
+<div className="border border-border rounded-lg overflow-hidden">
+  <table className="w-full text-sm">
+    // 헤더
+    <thead className="bg-muted/50 border-b border-border">
+      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">
+    </thead>
+    // 행 - 기본
+    <tr className="border-b border-border cursor-pointer transition-colors hover:bg-muted/50">
+    // 행 - 선택됨
+    <tr className="border-b border-border cursor-pointer transition-colors bg-primary/10">
+  </table>
+</div>
+```
+
+### 드롭다운 / Select
+
+```tsx
+<Select>
+  <SelectTrigger className="h-8 text-sm">
+    <SelectValue />
+  </SelectTrigger>
+  <SelectContent>
+    <SelectItem value="option">옵션</SelectItem>
+  </SelectContent>
+</Select>
+```
+
+### 팝오버
+
+```tsx
+<Popover>
+  <PopoverTrigger asChild>
+    <Button variant="outline" className="h-8 w-full justify-start text-sm">
+      트리거
+    </Button>
+  </PopoverTrigger>
+  // 달력 팝오버
+  <PopoverContent className="w-auto p-0" align="start">
+    <Calendar mode="range" numberOfMonths={2} />
+  </PopoverContent>
+  // 정보 팝오버
+  <PopoverContent className="w-64 text-sm z-30 bg-background/90" align="start">
+    내용
+  </PopoverContent>
+</Popover>
+```
+
+---
+
+## 8. 레이아웃 패턴
+
+### 전체 레이아웃 구조
+
+```
+SidebarProvider (h-screen w-full overflow-hidden)
+├── AppLNB (Sidebar)
+└── SidebarInset (flex flex-col h-full overflow-hidden)
+    ├── AppHeader (sticky top-0 z-30)
+    └── main (flex-1 h-full overflow-hidden bg-muted/40 p-4)
+        └── 페이지 콘텐츠
+```
+
+### 헤더
+
+```tsx
+<header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
+  <div className="flex h-full w-full items-center justify-between px-6">
+```
+
+- `z-30`으로 콘텐츠 위에 고정
+- `bg-background/95`와 `backdrop-blur`로 반투명 효과 적용
+- 높이: `h-16` (64px)
+
+### 사이드바 (LNB)
+
+```tsx
+<Sidebar className="border-r border-border bg-card print:hidden">
+  <SidebarHeader className="border-b border-border h-16">
+  <SidebarContent className="p-4">
+    <nav className="space-y-1">
+```
+
+- 배경: `bg-card`
+- 구분선: `border-r border-border`
+- 활성 메뉴: `bg-primary text-primary-foreground`
+- 비활성 메뉴: `text-muted-foreground hover:bg-accent hover:text-accent-foreground`
+- 하위 메뉴 활성: `bg-primary/10 text-primary font-semibold dark:bg-primary/40 dark:text-primary-foreground`
+- 하위 메뉴 비활성: `text-muted-foreground hover:text-foreground dark:text-foreground/80`
+
+### 서브내비게이션 (탭)
+
+```tsx
+// 탭 컨테이너
+<div className="border-b border-border">
+  <nav className="flex gap-1 overflow-x-auto scrollbar-thin">
+
+// 활성 탭
+"flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 border-primary text-primary bg-primary/10 dark:bg-primary/20 dark:text-primary-foreground whitespace-nowrap"
+
+// 비활성 탭
+"flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border hover:bg-muted/40 whitespace-nowrap"
+```
+
+### 페이지 배경
+
+```tsx
+<main className="flex-1 h-full overflow-hidden bg-muted/40 p-4">
+```
+
+### 콘텐츠 카드 (섹션 컨테이너)
+
+```tsx
+<div className="rounded-xl border bg-card shadow-sm p-6">
+```
+
+### List-Detail 분할 (ResizablePanel)
+
+```tsx
+// 기본 70:30 분할 (예약 목록)
+const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
+<ResizablePanel
+  leftPanelWidth={leftPanelWidth}
+  onResize={setLeftPanelWidth}
+  minWidth={30}
+  maxWidth={70}
+  leftPanel={<ListPanel />}
+  rightPanel={<DetailPanel />}
+/>
+
+// 50:50 분할 (역할/권한 관리)
+const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
+<ResizablePanel minWidth={25} maxWidth={60} ... />
+```
+
+- 분할 핸들: `w-1 hover:w-1.5 bg-border hover:bg-primary/50 cursor-col-resize`
+- 선택 없음 플레이스홀더: `flex-1 flex items-center justify-center p-8 h-full bg-muted/10`
+
+### 리스트 패널 내부
+
+```tsx
+<div className="h-full min-h-0 flex flex-col p-4 gap-4 overflow-hidden @container bg-card/30">
+  <div className="flex-none space-y-4">   // 헤더 + 필터 영역 (고정)
+  <ScrollArea className="flex-1 min-h-0 pr-1"> // 스크롤 목록 영역
+```
+
+---
+
+## 9. 상호작용 패턴
+
+### 호버
+
+| 패턴               | 클래스                                      |
+| ------------------ | ------------------------------------------- |
+| 메뉴 항목 호버     | `hover:bg-accent hover:text-accent-foreground` |
+| 카드 호버          | `hover:shadow-md hover:border-primary/50`   |
+| 카드 기본 호버     | `hover:border-primary/60 hover:shadow-sm`   |
+| 탭 호버            | `hover:text-foreground hover:border-border hover:bg-muted/40` |
+
+### 선택 상태
+
+| 패턴               | 클래스                                      |
+| ------------------ | ------------------------------------------- |
+| 선택된 카드        | `border-primary bg-primary/5 shadow-md`     |
+| 선택된 테이블 행   | `bg-primary/10`                             |
+| 타임라인 바 선택   | `ring-2 ring-primary z-10`                  |
+| 활성 사이드바 메뉴 | `bg-primary text-primary-foreground`        |
+
+### 비활성 상태
+
+```tsx
+// shadcn/ui 버튼 비활성 (자동 적용)
+"disabled:pointer-events-none disabled:opacity-50"
+```
+
+### 전환 애니메이션
+
+| 클래스                    | 용도                                    |
+| ------------------------- | --------------------------------------- |
+| `transition-colors`       | 색상 전환 (메뉴, 탭)                    |
+| `transition-all`          | 복합 속성 전환 (카드, 패널)             |
+| `transition-shadow duration-150` | 그림자 전환 (카드)               |
+| `transition-transform`    | 회전 전환 (ChevronRight 아코디언)       |
+| `transition-opacity`      | 불투명도 전환 (그립 핸들)               |
+
+### 타임라인 바
+
+```tsx
+// 기본
+"absolute top-1/2 -translate-y-1/2 h-10 rounded-md border cursor-pointer transition-all text-xs"
+
+// hover/active (타임라인 바에는 명시적 scale 없음 — ring 선택 패턴 사용)
+"ring-2 ring-primary z-10" // 선택 시
+```
+
+### ChevronRight 아코디언
+
+```tsx
+<ChevronRight
+  className={cn(
+    "h-4 w-4 transition-transform",
+    isExpanded ? "rotate-90" : "rotate-0"
+  )}
+/>
+```
+
+---
+
+## 10. 다크 모드
+
+### 전환 메커니즘
+
+- `ThemeProvider` 컴포넌트가 `localStorage`에 테마를 저장하고, `document.documentElement.classList`에 `.dark` 클래스를 토글한다.
+- Tailwind의 `@custom-variant dark (&:is(.dark *))` 정의를 통해 `.dark` 하위 요소에 다크 스타일이 적용된다.
+- 기본 테마: `"light"` (ThemeProvider `defaultTheme` prop)
+
+### 라이트 vs 다크 주요 변화
+
+| 토큰             | 라이트                         | 다크                          |
+| ---------------- | ------------------------------ | ----------------------------- |
+| `background`     | `oklch(0.99 0.005 240)` 거의 흰색 | `oklch(0.1 0.015 240)` 매우 어두운 네이비 |
+| `card`           | `oklch(1 0 0)` 순백            | `oklch(0.16 0.02 240)` 어두운 카드 |
+| `sidebar`        | `oklch(0.99 0.005 240)` 밝음   | `oklch(0.08 0.015 240)` 가장 어두움 |
+| `primary`        | `oklch(0.268 0.1265 270.34)` 진한 네이비 | `oklch(0.58 0.11 240)` 중간 블루 |
+| `muted`          | `oklch(0.96 0.01 240)` 연한 회색 | `oklch(0.22 0.02 240)` 어두운 회색 |
+| `border`         | `oklch(0.9 0.01 240)` 연한 선  | `oklch(0.25 0.02 240)` 어두운 선 |
+
+### 다크 모드 특수 처리 클래스
+
+| 클래스                              | 용도                             |
+| ----------------------------------- | -------------------------------- |
+| `dark:bg-primary/40`                | 다크 모드 서브메뉴 활성 배경     |
+| `dark:text-primary-foreground`      | 다크 모드 서브메뉴 활성 텍스트   |
+| `dark:text-foreground/80`           | 다크 모드 서브메뉴 비활성 텍스트 |
+| `dark:hover:text-foreground`        | 다크 모드 서브메뉴 호버 텍스트   |
+| `dark:bg-primary/20`                | 다크 모드 탭 활성 배경           |
+| `dark:text-muted-foreground/70`     | 다크 모드 탭 비활성 텍스트       |
+| `dark:hover:bg-muted/20`            | 다크 모드 탭 호버 배경           |
+| `dark:bg-input/30`                  | 다크 모드 입력창 배경            |
+
+---
+
+## 11. 반응형
+
+### 브레이크포인트
+
+| 접두사 | 최소 너비 | 비고          |
+| ------ | --------- | ------------- |
+| `sm:`  | 640px     |               |
+| `md:`  | 768px     | 주요 레이아웃 분기 |
+| `lg:`  | 1024px    |               |
+| `xl:`  | 1280px    |               |
+
+### Mobile-first 접근
+
+기본 스타일을 모바일 기준으로 작성하고, 큰 화면에서 재정의한다.
+
+```tsx
+// 페이지 패딩
+<main className="p-4 md:p-8">
+
+// 그리드 레이아웃
+<div className="grid gap-2 md:grid-cols-2 lg:grid-cols-7">
+
+// 텍스트 조건부 표시
+<span className="hidden sm:inline">Pax</span>
+```
+
+### Container Query 활용
+
+`@container` 지시어를 통해 부모 컨테이너 크기에 따라 레이아웃을 변경한다.
+
+```tsx
+// 컨테이너 정의
+<div className="@container">
+
+// 컨테이너 너비에 따른 그리드 변경
+<div className="grid grid-cols-1 @[500px]:grid-cols-2 @[900px]:grid-cols-3 gap-4">
+```
+
+리스트 패널에서 카드 그리드가 패널 너비에 따라 1~3열로 자동 전환된다.
+
+---
+
+## 12. 아이콘
+
+### 라이브러리
+
+Lucide React (v0.554) 단일 사용.
+
+```tsx
+import { LayoutDashboard, Calendar, Users, ... } from "lucide-react";
+```
+
+### 크기 체계
+
+| 클래스               | 픽셀  | 용도                                     |
+| -------------------- | ----- | ---------------------------------------- |
+| `h-3 w-3`            | 12px  | 인라인 작은 아이콘, 화살표               |
+| `h-3.5 w-3.5`        | 14px  | 필터 아이콘, 배지 내 아이콘              |
+| `h-4 w-4`            | 16px  | 기본 크기 (서브메뉴, 버튼 내)            |
+| `h-5 w-5`            | 20px  | 사이드바 메인 메뉴 아이콘, 헤더 버튼     |
+| `h-6 w-6`            | 24px  | ConfirmDialog 아이콘                     |
+| `h-12 w-12`          | 48px  | 빈 상태 표시 아이콘                      |
+
+### 색상 패턴
+
+```tsx
+// 기본 (텍스트 색 상속)
+<Calendar className="h-4 w-4" />
+
+// muted 색상 (보조)
+<Clock className="h-4 w-4 text-muted-foreground" />
+
+// primary 색상 (강조)
+<BringToFront className="w-5 h-5 text-primary-foreground" />
+
+// 불투명도 적용
+<FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
+```
+
+---
+
+| 항목             | 내용                       |
+| ---------------- | -------------------------- |
+| 최종 검토일      | 2026-04-17                 |
+| 다음 검토 예정일 | 디자인 시안 확보 시         |
+| 담당자           | junghoon                   |
+| 승인 상태        | 작성 완료                  |

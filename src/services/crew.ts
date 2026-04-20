@@ -1,0 +1,156 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { apiClient } from "@/lib/api/client";
+import type { UnwrappedPage } from "@/lib/api/types";
+import type { components } from "@/types/api";
+
+export type Crew = components["schemas"]["CrewMemberResponse"];
+export type CrewRequest = components["schemas"]["CrewMemberRequest"];
+export type FlightHours = components["schemas"]["FlightHoursResponse"];
+
+export interface CrewListParams {
+  keyword?: string;
+  status?: string;
+  crewRole?: string;
+  page?: number;
+  size?: number;
+  sort?: string;
+  direction?: "ASC" | "DESC";
+}
+
+export interface AvailabilityParams {
+  date: string;
+  startTime?: string;
+  endTime?: string;
+}
+
+const BASE = "/api/v1/crew-members";
+
+export const crewKeys = {
+  all: ["crew"] as const,
+  lists: () => [...crewKeys.all, "list"] as const,
+  list: (params: CrewListParams) => [...crewKeys.lists(), params] as const,
+  details: () => [...crewKeys.all, "detail"] as const,
+  detail: (id: string) => [...crewKeys.details(), id] as const,
+  flightHours: (id: string, period?: string) =>
+    [...crewKeys.detail(id), "flight-hours", period ?? "all"] as const,
+  availability: (id: string, params: AvailabilityParams) =>
+    [...crewKeys.detail(id), "availability", params] as const,
+};
+
+export async function fetchCrewList(
+  params: CrewListParams
+): Promise<UnwrappedPage<Crew>> {
+  return apiClient.getPage<Crew>(BASE, { query: { ...params } });
+}
+
+export async function fetchCrewDetail(id: string): Promise<Crew> {
+  return apiClient.get<Crew>(`${BASE}/${id}`);
+}
+
+export async function createCrew(body: CrewRequest): Promise<Crew> {
+  return apiClient.post<Crew>(BASE, body);
+}
+
+export async function updateCrew(
+  id: string,
+  body: CrewRequest
+): Promise<Crew> {
+  return apiClient.put<Crew>(`${BASE}/${id}`, body);
+}
+
+export async function deleteCrew(id: string): Promise<void> {
+  await apiClient.delete<void>(`${BASE}/${id}`);
+}
+
+export async function deactivateCrew(
+  id: string,
+  reason?: string
+): Promise<Crew> {
+  return apiClient.patch<Crew>(
+    `${BASE}/${id}/deactivate`,
+    undefined,
+    { query: reason ? { reason } : undefined }
+  );
+}
+
+export async function fetchFlightHours(
+  id: string,
+  period?: string
+): Promise<FlightHours> {
+  return apiClient.get<FlightHours>(`${BASE}/${id}/flight-hours`, {
+    query: period ? { period } : undefined,
+  });
+}
+
+export async function fetchAvailability(
+  id: string,
+  params: AvailabilityParams
+): Promise<Record<string, unknown>> {
+  return apiClient.get<Record<string, unknown>>(`${BASE}/${id}/availability`, {
+    query: { ...params },
+  });
+}
+
+export function useCrewList(params: CrewListParams) {
+  return useQuery<UnwrappedPage<Crew>>({
+    queryKey: crewKeys.list(params),
+    queryFn: () => fetchCrewList(params),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useCrewDetail(id: string | null | undefined) {
+  return useQuery<Crew>({
+    queryKey: crewKeys.detail(id ?? ""),
+    queryFn: () => fetchCrewDetail(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateCrew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CrewRequest) => createCrew(body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: crewKeys.lists() });
+    },
+  });
+}
+
+export function useUpdateCrew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: CrewRequest }) =>
+      updateCrew(id, body),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: crewKeys.lists() });
+      qc.invalidateQueries({ queryKey: crewKeys.detail(v.id) });
+    },
+  });
+}
+
+export function useDeleteCrew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteCrew(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: crewKeys.lists() });
+    },
+  });
+}
+
+export function useDeactivateCrew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      deactivateCrew(id, reason),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: crewKeys.lists() });
+      qc.invalidateQueries({ queryKey: crewKeys.detail(v.id) });
+    },
+  });
+}

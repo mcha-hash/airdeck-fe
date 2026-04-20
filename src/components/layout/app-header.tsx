@@ -29,7 +29,7 @@ export function AppHeader() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
       <div className="flex h-full w-full items-center justify-between px-6">
         <div className="flex items-center gap-4">
           <SidebarTrigger />

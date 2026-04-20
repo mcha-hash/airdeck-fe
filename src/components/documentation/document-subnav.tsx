@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookMarked, SquareChartGantt, Diameter, FileText } from "lucide-react";
+import {
+  BookMarked,
+  SquareChartGantt,
+  Diameter,
+  FileText,
+  ClipboardList,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const tabs = [
   {
-    name: "Documents Management",
-    href: "/documentation/management",
-    icon: BookMarked,
+    name: "Daily Flight Log",
+    href: "/documentation/daily-flight-log",
+    icon: ClipboardList,
   },
   {
     name: "Operational FPL",
@@ -19,6 +25,11 @@ const tabs = [
   },
   { name: "W&B", href: "/documentation/wb", icon: Diameter },
   { name: "Briefing Sheet", href: "/documentation/briefing", icon: FileText },
+  {
+    name: "Documents Management",
+    href: "/documentation/management",
+    icon: BookMarked,
+  },
 ];
 
 export function DocumentSubnav() {
@@ -40,7 +51,7 @@ export function DocumentSubnav() {
                 "flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap",
                 isActive
                   ? "border-primary text-primary bg-primary/10 dark:bg-primary/20 dark:text-primary-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground hover:border-border dark:text-muted-foreground/70 dark:hover:text-foreground dark:hover:border-border/80 hover:bg-muted/40 dark:hover:bg-muted/20"
+                  : "border-transparent text-muted-foreground hover:text-foreground hover:border-border dark:text-muted-foreground/70 dark:hover:text-foreground dark:hover:border-border/80 hover:bg-muted/40 dark:hover:bg-muted/20",
               )}
             >
               <Icon className="h-4 w-4" />

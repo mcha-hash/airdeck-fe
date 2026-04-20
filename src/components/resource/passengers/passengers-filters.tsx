@@ -4,39 +4,32 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
-import type { Passenger } from "@/types/mock-types";
 
-interface PassengersFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+export interface PassengerFilterValues {
+  keyword?: string;
+  status?: string;
 }
 
-const passengerGroups: readonly Passenger["group"][] = ["internal", "external"];
-const allPassengerGroups = ["All", ...passengerGroups] as const;
+interface PassengersFiltersProps {
+  onFilter: (filters: PassengerFilterValues) => void;
+}
 
-const passengersFilterConfig: FilterFieldConfig[] = [
+const config: FilterFieldConfig[] = [
   {
     type: "text",
-    name: "name",
-    label: "Passenger Name",
-    placeholder: "e.g., John Kim",
-  },
-  {
-    type: "text",
-    name: "company",
-    label: "Company",
-    placeholder: "e.g., Samsung",
+    name: "keyword",
+    label: "Keyword",
+    placeholder: "이름 / 연락처",
   },
   {
     type: "select",
-    name: "group",
-    label: "Group",
-    options: allPassengerGroups,
+    name: "status",
+    label: "Status",
+    options: ["All", "ACTIVE", "INACTIVE"],
     minWidth: "120px",
   },
 ];
 
 export function PassengersFilters({ onFilter }: PassengersFiltersProps) {
-  return (
-    <DynamicFilters filterConfig={passengersFilterConfig} onFilter={onFilter} />
-  );
+  return <DynamicFilters filterConfig={config} onFilter={onFilter} />;
 }

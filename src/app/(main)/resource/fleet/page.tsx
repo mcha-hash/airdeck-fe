@@ -1,53 +1,50 @@
 "use client";
+
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
 import { FleetListPanel } from "@/components/resource/fleet/fleet-list-panel";
 import { FleetDetailPanel } from "@/components/resource/fleet/fleet-detail-panel";
-import { mockAircraft } from "@/data/mock-data";
-import type { Aircraft } from "@/types/mock-types";
+import type { FleetFilterValues } from "@/components/resource/fleet/fleet-filters";
+import {
+  useAircraftList,
+  useCreateAircraft,
+  useUpdateAircraft,
+  useDeleteAircraft,
+  type Aircraft,
+  type AircraftRequest,
+} from "@/services/aircraft";
+
+const DEFAULT_PAGE_SIZE = 20;
 
 export default function FleetPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Aircraft | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [keyword, setKeyword] = React.useState<string>("");
+  const [page, setPage] = React.useState<number>(0);
 
-  const [aircrafts, setAircrafts] = React.useState<Aircraft[]>(mockAircraft);
-  const [filteredAircrafts, setFilteredAircrafts] =
-    React.useState<Aircraft[]>(mockAircraft);
+  const listQuery = useAircraftList({
+    keyword: keyword || undefined,
+    page,
+    size: DEFAULT_PAGE_SIZE,
+    sort: "registrationNo",
+    direction: "ASC",
+  });
 
-  const handleFilter = (filters: {
-    registrationMark: string;
-    model: string;
-    status: string;
-    homeBase: string;
-  }) => {
-    let filtered = [...aircrafts];
+  const createMutation = useCreateAircraft();
+  const updateMutation = useUpdateAircraft();
+  const deleteMutation = useDeleteAircraft();
 
-    if (filters.registrationMark) {
-      filtered = filtered.filter((a) =>
-        a.registrationMark
-          .toLowerCase()
-          .includes(filters.registrationMark.toLowerCase())
-      );
-    }
-    if (filters.model) {
-      filtered = filtered.filter((a) =>
-        a.model.toLowerCase().includes(filters.model.toLowerCase())
-      );
-    }
-    if (filters.status && filters.status !== "All") {
-      filtered = filtered.filter((a) => a.status === filters.status);
-    }
-    if (filters.homeBase) {
-      filtered = filtered.filter((a) =>
-        a.homeBase.toLowerCase().includes(filters.homeBase.toLowerCase())
-      );
-    }
+  const items = listQuery.data?.items ?? [];
+  const pageInfo = listQuery.data?.page;
 
-    setFilteredAircrafts(filtered);
+  const handleFilter = (filters: FleetFilterValues) => {
+    setKeyword(filters.keyword?.trim() ?? "");
+    setPage(0);
   };
 
   const handleSelectItem = (item: Aircraft) => {
@@ -65,23 +62,32 @@ export default function FleetPage() {
     setSelectedItem(null);
   };
 
-  const handleSave = (data: Partial<Aircraft>) => {
-    const updatedAircrafts = aircrafts.map((a) =>
-      a.id === data.id ? { ...a, ...data } : a
-    );
-    setAircrafts(updatedAircrafts);
-    setFilteredAircrafts(updatedAircrafts);
-    if(selectedItem?.id === data.id) {
-      setSelectedItem({ ...selectedItem, ...data } as Aircraft);
+  const handleSave = async (request: AircraftRequest, id?: string) => {
+    try {
+      if (id) {
+        const updated = await updateMutation.mutateAsync({ id, body: request });
+        setSelectedItem(updated);
+        toast.success("기체 정보가 저장되었습니다.");
+      } else {
+        const created = await createMutation.mutateAsync(request);
+        setSelectedItem(created);
+        setIsCreating(false);
+        toast.success("기체가 등록되었습니다.");
+      }
+    } catch {
+      // apiClient 가 이미 토스트 표시
     }
   };
 
-  const handleDelete = (id: string) => {
-    const updatedAircrafts = aircrafts.filter((a) => a.id !== id);
-    setAircrafts(updatedAircrafts);
-    setFilteredAircrafts(updatedAircrafts);
-    if (selectedItem?.id === id) {
-      setSelectedItem(null);
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteMutation.mutateAsync(id);
+      if (selectedItem?.id === id) {
+        setSelectedItem(null);
+      }
+      toast.success("기체가 삭제되었습니다.");
+    } catch {
+      // noop
     }
   };
 
@@ -94,13 +100,21 @@ export default function FleetPage() {
         maxWidth={70}
         leftPanel={
           <FleetListPanel
-            aircrafts={filteredAircrafts}
-            selectedId={selectedItem?.id || null}
+            aircrafts={items}
+            selectedId={selectedItem?.id ?? null}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onFilter={handleFilter}
             onSelect={handleSelectItem}
             onCreate={handleCreate}
+            isLoading={listQuery.isPending}
+            isError={listQuery.isError}
+            onRetry={() => listQuery.refetch()}
+            page={pageInfo?.number ?? 0}
+            pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
+            totalPages={pageInfo?.totalPages}
+            totalElements={pageInfo?.totalElements}
+            onPageChange={setPage}
           />
         }
         rightPanel={
@@ -110,6 +124,8 @@ export default function FleetPage() {
               onClose={handleCloseDetail}
               onSave={handleSave}
               onDelete={handleDelete}
+              isSaving={createMutation.isPending || updateMutation.isPending}
+              isDeleting={deleteMutation.isPending}
             />
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">

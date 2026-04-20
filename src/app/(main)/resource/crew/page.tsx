@@ -1,92 +1,87 @@
 "use client";
+
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus, Users } from "lucide-react";
 import { CrewListPanel } from "@/components/resource/crew/crew-list-panel";
 import { CrewDetailPanel } from "@/components/resource/crew/crew-detail-panel";
-import { mockCrew } from "@/data/mock-data";
-import type { CrewMember } from "@/types/mock-types";
+import type { CrewFilterValues } from "@/components/resource/crew/crew-filters";
+import {
+  useCrewList,
+  useCreateCrew,
+  useUpdateCrew,
+  useDeleteCrew,
+  type Crew,
+  type CrewRequest,
+} from "@/services/crew";
+
+const DEFAULT_PAGE_SIZE = 20;
+
+function normalizeSelect(value?: string) {
+  return !value || value === "All" ? undefined : value;
+}
 
 export default function CrewPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
-  const [selectedItem, setSelectedItem] = React.useState<CrewMember | null>(
-    null
-  );
+  const [selectedItem, setSelectedItem] = React.useState<Crew | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
+  const [keyword, setKeyword] = React.useState<string>("");
+  const [status, setStatus] = React.useState<string | undefined>(undefined);
+  const [crewRole, setCrewRole] = React.useState<string | undefined>(undefined);
+  const [page, setPage] = React.useState<number>(0);
 
-  const [crew, setCrew] = React.useState<CrewMember[]>(mockCrew);
-  const [filteredCrew, setFilteredCrew] =
-    React.useState<CrewMember[]>(mockCrew);
+  const listQuery = useCrewList({
+    keyword: keyword || undefined,
+    status,
+    crewRole,
+    page,
+    size: DEFAULT_PAGE_SIZE,
+    sort: "employeeNo",
+    direction: "ASC",
+  });
 
-  const handleFilter = (filters: {
-    name: string;
-    employeeId: string;
-    role: string;
-    qualification: string;
-  }) => {
-    let filtered = [...crew];
+  const createMutation = useCreateCrew();
+  const updateMutation = useUpdateCrew();
+  const deleteMutation = useDeleteCrew();
 
-    if (filters.name) {
-      filtered = filtered.filter((c) =>
-        c.name.toLowerCase().includes(filters.name.toLowerCase())
-      );
-    }
-    if (filters.employeeId) {
-      filtered = filtered.filter((c) =>
-        c.employeeId.toLowerCase().includes(filters.employeeId.toLowerCase())
-      );
-    }
-    if (filters.role && filters.role !== "All") {
-      filtered = filtered.filter((c) => c.role === filters.role);
-    }
-    if (filters.qualification) {
-      filtered = filtered.filter((c) =>
-        c.qualifications.some((q) =>
-          q.toLowerCase().includes(filters.qualification.toLowerCase())
-        )
-      );
-    }
+  const items = listQuery.data?.items ?? [];
+  const pageInfo = listQuery.data?.page;
 
-    setFilteredCrew(filtered);
+  const handleFilter = (filters: CrewFilterValues) => {
+    setKeyword(filters.keyword?.trim() ?? "");
+    setStatus(normalizeSelect(filters.status));
+    setCrewRole(normalizeSelect(filters.crewRole));
+    setPage(0);
   };
 
-  const handleSelectItem = (item: CrewMember) => {
-    setSelectedItem(item);
-    setIsCreating(false);
-  };
-
-  const handleCreate = () => {
-    setSelectedItem(null);
-    setIsCreating(true);
-  };
-
-  const handleCloseDetail = () => {
-    setIsCreating(false);
-    setSelectedItem(null);
-  };
-
-  const handleSave = (data: Partial<CrewMember>) => {
-    if (!data.id) {
-      const newCrew = { ...data, id: `CR${Date.now()}` } as CrewMember;
-      const updated = [...crew, newCrew];
-      setCrew(updated);
-      setFilteredCrew(updated);
-    } else {
-      const updated = crew.map((c) => (c.id === data.id ? { ...c, ...data } : c));
-      setCrew(updated);
-      setFilteredCrew(updated);
+  const handleSave = async (request: CrewRequest, id?: string) => {
+    try {
+      if (id) {
+        const updated = await updateMutation.mutateAsync({ id, body: request });
+        setSelectedItem(updated);
+        toast.success("승무원 정보가 저장되었습니다.");
+      } else {
+        const created = await createMutation.mutateAsync(request);
+        setSelectedItem(created);
+        setIsCreating(false);
+        toast.success("승무원이 등록되었습니다.");
+      }
+    } catch {
+      // noop
     }
-    setSelectedItem(null);
-    setIsCreating(false);
   };
 
-  const handleDelete = (id: string) => {
-    const updated = crew.filter((c) => c.id !== id);
-    setCrew(updated);
-    setFilteredCrew(updated);
-    setSelectedItem(null);
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteMutation.mutateAsync(id);
+      if (selectedItem?.id === id) setSelectedItem(null);
+      toast.success("승무원이 삭제되었습니다.");
+    } catch {
+      // noop
+    }
   };
 
   return (
@@ -99,22 +94,41 @@ export default function CrewPage() {
           maxWidth={70}
           leftPanel={
             <CrewListPanel
-              crew={filteredCrew}
-              selectedId={selectedItem?.id || null}
+              crew={items}
+              selectedId={selectedItem?.id ?? null}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
               onFilter={handleFilter}
-              onSelect={handleSelectItem}
-              onCreate={handleCreate}
+              onSelect={(c) => {
+                setSelectedItem(c);
+                setIsCreating(false);
+              }}
+              onCreate={() => {
+                setSelectedItem(null);
+                setIsCreating(true);
+              }}
+              isLoading={listQuery.isPending}
+              isError={listQuery.isError}
+              onRetry={() => listQuery.refetch()}
+              page={pageInfo?.number ?? 0}
+              pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
+              totalPages={pageInfo?.totalPages}
+              totalElements={pageInfo?.totalElements}
+              onPageChange={setPage}
             />
           }
           rightPanel={
             selectedItem || isCreating ? (
               <CrewDetailPanel
                 crewMember={isCreating ? null : selectedItem}
-                onClose={handleCloseDetail}
+                onClose={() => {
+                  setIsCreating(false);
+                  setSelectedItem(null);
+                }}
                 onSave={handleSave}
                 onDelete={handleDelete}
+                isSaving={createMutation.isPending || updateMutation.isPending}
+                isDeleting={deleteMutation.isPending}
               />
             ) : (
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
@@ -126,7 +140,14 @@ export default function CrewPage() {
                   <p className="text-xs mb-4">
                     Select a crew member from the list to view or edit profile
                   </p>
-                  <Button onClick={handleCreate} variant="outline" size="sm">
+                  <Button
+                    onClick={() => {
+                      setSelectedItem(null);
+                      setIsCreating(true);
+                    }}
+                    variant="outline"
+                    size="sm"
+                  >
                     <Plus className="mr-2 h-4 w-4" />
                     Register New Crew
                   </Button>

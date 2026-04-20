@@ -28,8 +28,8 @@ export function ReservationStatusCards({
 
   return (
     <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-7">
-      {permitStatuses.map((status) => (
-        <Card key={status}>
+      {permitStatuses.map((status, idx) => (
+        <Card key={`status-card-${status}-${idx}`}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{status}</CardTitle>
             {/* 상태별 아이콘 등 추가 가능 */}

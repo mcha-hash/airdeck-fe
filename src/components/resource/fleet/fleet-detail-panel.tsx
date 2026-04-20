@@ -20,80 +20,109 @@ import {
   Plane,
   Wrench,
   Tag,
-  MapPin,
   Info,
   ShieldAlert,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import type { Aircraft } from "@/types/mock-types";
+import type { Aircraft, AircraftRequest } from "@/services/aircraft";
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
   onClose: () => void;
-  onSave: (aircraft: Partial<Aircraft>) => void;
-  onDelete: (aircraftId: string) => void;
+  onSave: (request: AircraftRequest, id?: string) => Promise<void> | void;
+  onDelete: (aircraftId: string) => Promise<void> | void;
+  isSaving?: boolean;
+  isDeleting?: boolean;
 }
 
-const aircraftStatuses: readonly Aircraft["status"][] = [
-  "available",
-  "in-flight",
-  "maintenance",
-  "grounded",
-];
+const aircraftStatuses = [
+  "AVAILABLE",
+  "IN_FLIGHT",
+  "MAINTENANCE",
+  "GROUNDED",
+] as const;
 
-const statusInfo: Record<
-  Aircraft["status"],
-  { color: string; icon: React.ElementType }
-> = {
-  available: { color: "bg-green-500/10 text-green-600 border-green-500/20", icon: Plane },
-  "in-flight": { color: "bg-blue-500/10 text-blue-600 border-blue-500/20", icon: Plane },
-  maintenance: { color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20", icon: Wrench },
-  grounded: { color: "bg-red-500/10 text-red-600 border-red-500/20", icon: ShieldAlert },
+const statusInfo: Record<string, { color: string; icon: React.ElementType }> = {
+  AVAILABLE: {
+    color: "bg-green-500/10 text-green-600 border-green-500/20",
+    icon: Plane,
+  },
+  IN_FLIGHT: {
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+    icon: Plane,
+  },
+  MAINTENANCE: {
+    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+    icon: Wrench,
+  },
+  GROUNDED: {
+    color: "bg-red-500/10 text-red-600 border-red-500/20",
+    icon: ShieldAlert,
+  },
 };
+
+const FALLBACK = {
+  color: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+  icon: Plane,
+};
+
+function toRequest(aircraft: Aircraft | null): AircraftRequest {
+  if (!aircraft) {
+    return { registrationNo: "", status: "AVAILABLE" };
+  }
+  return {
+    registrationNo: aircraft.registrationNo ?? "",
+    aircraftType: aircraft.aircraftType,
+    aircraftModel: aircraft.aircraftModel,
+    manufacturer: aircraft.manufacturer,
+    serialNo: aircraft.serialNo,
+    manufactureDate: aircraft.manufactureDate,
+    maxPassenger: aircraft.maxPassenger,
+    status: aircraft.status,
+    baseHeliportId: aircraft.baseHeliportId,
+    memo: aircraft.memo,
+  };
+}
 
 export function FleetDetailPanel({
   aircraft,
   onClose,
   onSave,
   onDelete,
+  isSaving = false,
+  isDeleting = false,
 }: FleetDetailPanelProps) {
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [formData, setFormData] = React.useState<Partial<Aircraft>>({});
+  const [formData, setFormData] = React.useState<AircraftRequest>(() =>
+    toRequest(aircraft)
+  );
 
   React.useEffect(() => {
-    if (aircraft) {
-      setFormData(aircraft);
-    } else {
-      setFormData({
-        registrationMark: "",
-        model: "",
-        status: "available",
-        homeBase: "",
-      });
-    }
+    setFormData(toRequest(aircraft));
   }, [aircraft]);
+
+  const isCreating = aircraft === null;
+  const isBusy = isSaving || isDeleting;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    onSave(formData);
-    setIsLoading(false);
+    await onSave(formData, aircraft?.id);
   };
 
-  const updateField = (field: keyof Aircraft, value: any) => {
+  const updateField = <K extends keyof AircraftRequest>(
+    field: K,
+    value: AircraftRequest[K]
+  ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const isCreating = aircraft === null;
+  const currentStatus = (formData.status ?? "AVAILABLE").toUpperCase();
+  const currentInfo = statusInfo[currentStatus] ?? FALLBACK;
+  const CurrentIcon = currentInfo.icon;
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
-      {/* 1. Header */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
@@ -101,38 +130,50 @@ export function FleetDetailPanel({
             {isCreating ? "New Aircraft" : "Edit Aircraft"}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Register a new aircraft to the fleet" : `Aircraft ID: ${aircraft.id}`}
+            {isCreating
+              ? "Register a new aircraft to the fleet"
+              : `Aircraft ID: ${aircraft?.id ?? "-"}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {!isCreating && (
+          {!isCreating && aircraft?.id ? (
             <Button
               type="button"
               variant="destructive"
               size="sm"
-              onClick={() => {
+              disabled={isBusy}
+              onClick={async () => {
                 if (confirm("Are you sure you want to delete this aircraft?")) {
-                  onDelete(aircraft.id);
+                  await onDelete(aircraft.id as string);
                   onClose();
                 }
               }}
             >
-              <Trash2 className="h-4 w-4" />
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
             </Button>
-          )}
+          ) : null}
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      {/* 2. Form Area */}
-      <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <Tabs defaultValue="basic" className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <form
+        onSubmit={handleSubmit}
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <Tabs
+          defaultValue="basic"
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
           <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="basic">Basic Info</TabsTrigger>
-              <TabsTrigger value="status">Maintenance & Ops</TabsTrigger>
+              <TabsTrigger value="status">Operations</TabsTrigger>
             </TabsList>
           </div>
 
@@ -140,7 +181,6 @@ export function FleetDetailPanel({
             <ScrollArea className="h-full w-full">
               <div className="pl-4 pr-4 pb-4">
                 <TabsContent value="basic" className="space-y-4 mt-0">
-                  {/* Fleet Information */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Tag className="h-4 w-4 text-primary" />
@@ -148,36 +188,75 @@ export function FleetDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="registrationMark" className="text-sm">Registration Mark *</Label>
+                        <Label
+                          htmlFor="registrationNo"
+                          className="text-sm"
+                        >
+                          Registration No *
+                        </Label>
                         <Input
-                          id="registrationMark"
-                          value={formData.registrationMark || ""}
-                          onChange={(e) => updateField("registrationMark", e.target.value)}
+                          id="registrationNo"
+                          value={formData.registrationNo ?? ""}
+                          onChange={(e) =>
+                            updateField("registrationNo", e.target.value)
+                          }
                           placeholder="e.g. HL-9201"
                           required
                           className="h-9 text-sm font-mono"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="model" className="text-sm">Aircraft Model *</Label>
+                        <Label htmlFor="aircraftType" className="text-sm">
+                          Aircraft Type
+                        </Label>
                         <Input
-                          id="model"
-                          value={formData.model || ""}
-                          onChange={(e) => updateField("model", e.target.value)}
-                          placeholder="e.g. AW139"
-                          required
+                          id="aircraftType"
+                          value={formData.aircraftType ?? ""}
+                          onChange={(e) =>
+                            updateField("aircraftType", e.target.value)
+                          }
+                          placeholder="e.g. Helicopter"
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="homeBase" className="text-sm">Home Base *</Label>
+                        <Label htmlFor="aircraftModel" className="text-sm">
+                          Aircraft Model
+                        </Label>
                         <Input
-                          id="homeBase"
-                          value={formData.homeBase || ""}
-                          onChange={(e) => updateField("homeBase", e.target.value)}
-                          placeholder="e.g. GMP"
-                          required
+                          id="aircraftModel"
+                          value={formData.aircraftModel ?? ""}
+                          onChange={(e) =>
+                            updateField("aircraftModel", e.target.value)
+                          }
+                          placeholder="e.g. AW139"
                           className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="manufacturer" className="text-sm">
+                          Manufacturer
+                        </Label>
+                        <Input
+                          id="manufacturer"
+                          value={formData.manufacturer ?? ""}
+                          onChange={(e) =>
+                            updateField("manufacturer", e.target.value)
+                          }
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="serialNo" className="text-sm">
+                          Serial No
+                        </Label>
+                        <Input
+                          id="serialNo"
+                          value={formData.serialNo ?? ""}
+                          onChange={(e) =>
+                            updateField("serialNo", e.target.value)
+                          }
+                          className="h-9 text-sm font-mono"
                         />
                       </div>
                     </div>
@@ -191,34 +270,64 @@ export function FleetDetailPanel({
                       Operational Status
                     </h3>
                     <div className="space-y-1.5">
-                      <Label htmlFor="status" className="text-sm">Current Status *</Label>
+                      <Label htmlFor="status" className="text-sm">
+                        Current Status
+                      </Label>
                       <Select
-                        value={formData.status || "available"}
+                        value={currentStatus}
                         onValueChange={(value) => updateField("status", value)}
                       >
                         <SelectTrigger className="h-9 text-sm">
                           <SelectValue>
                             <div className="flex items-center gap-2">
-                              {formData.status && React.createElement(statusInfo[formData.status as keyof typeof statusInfo].icon, { className: "h-4 w-4" })}
-                              <Badge variant="outline" className={cn(statusInfo[formData.status as keyof typeof statusInfo]?.color, "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
-                                {formData.status}
+                              <CurrentIcon className="h-4 w-4" />
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  currentInfo.color,
+                                  "border-none px-2 py-0 h-5 text-[10px] uppercase"
+                                )}
+                              >
+                                {currentStatus}
                               </Badge>
                             </div>
                           </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          {aircraftStatuses.map((status) => (
-                            <SelectItem key={status} value={status}>
-                              <div className="flex items-center gap-2">
-                                {React.createElement(statusInfo[status].icon, { className: "h-4 w-4" })}
-                                <Badge variant="outline" className={cn(statusInfo[status].color, "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
-                                  {status}
-                                </Badge>
-                              </div>
-                            </SelectItem>
-                          ))}
+                          {aircraftStatuses.map((status) => {
+                            const info = statusInfo[status];
+                            const Icon = info.icon;
+                            return (
+                              <SelectItem key={status} value={status}>
+                                <div className="flex items-center gap-2">
+                                  <Icon className="h-4 w-4" />
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      info.color,
+                                      "border-none px-2 py-0 h-5 text-[10px] uppercase"
+                                    )}
+                                  >
+                                    {status}
+                                  </Badge>
+                                </div>
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="memo" className="text-sm">
+                        Memo
+                      </Label>
+                      <Input
+                        id="memo"
+                        value={formData.memo ?? ""}
+                        onChange={(e) => updateField("memo", e.target.value)}
+                        className="h-9 text-sm"
+                      />
                     </div>
                   </div>
                 </TabsContent>
@@ -227,18 +336,17 @@ export function FleetDetailPanel({
           </div>
         </Tabs>
 
-        {/* 3. Footer */}
         <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            disabled={isLoading}
+            disabled={isBusy}
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={isLoading}>
-            {isLoading ? (
+          <Button type="submit" disabled={isBusy}>
+            {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Saving...

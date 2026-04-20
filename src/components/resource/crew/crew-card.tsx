@@ -1,72 +1,48 @@
 "use client";
 
-import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Shield } from "lucide-react";
-import type { CrewMember } from "@/types/mock-types";
+import { User } from "lucide-react";
+import type { Crew } from "@/services/crew";
 
 interface CrewCardProps {
-  crewMember: CrewMember;
+  crew: Crew;
   isSelected: boolean;
-  onSelect: (crewMember: CrewMember) => void;
+  onSelect: (crew: Crew) => void;
 }
 
-const roleColors: Record<string, string> = {
-  pic: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  sic: "bg-green-500/10 text-green-600 border-green-500/20",
-  crew: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-};
-
-export function CrewCard({ crewMember, isSelected, onSelect }: CrewCardProps) {
+export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
   return (
     <Card
-      key={crewMember.id}
-      className={`py-0 cursor-pointer transition-all hover:shadow-md group ${
-        isSelected
-          ? "border-primary bg-primary/4"
-          : "hover:border-primary/50"
+      className={`py-0 cursor-pointer transition-all hover:shadow-md ${
+        isSelected ? "border-primary bg-primary/4" : "hover:border-primary/50"
       }`}
-      onClick={() => onSelect(crewMember)}
+      onClick={() => onSelect(crew)}
     >
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div className="space-y-1">
-            <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-              {crewMember.name}
+            <h3 className="font-bold text-base flex items-center gap-2">
+              <User className="h-4 w-4 text-primary" />
+              {crew.crewName ?? "-"}
             </h3>
-            <p className="text-sm text-muted-foreground">
-              ID: {crewMember.employeeId}
+            <p className="text-xs text-muted-foreground font-mono">
+              {crew.employeeNo ?? "-"}
             </p>
           </div>
-          <Badge
-            variant="outline"
-            className={`text-xs px-2 py-1 ${
-              roleColors[crewMember.role] || ""
-            }`}
-          >
-            {crewMember.role.toUpperCase()}
-          </Badge>
+          <div className="flex flex-col items-end gap-1">
+            {crew.crewRole ? (
+              <Badge variant="outline" className="text-xs">
+                {crew.crewRole}
+              </Badge>
+            ) : null}
+            <span className="text-xs text-muted-foreground">
+              {crew.status ?? "-"}
+            </span>
+          </div>
         </div>
-        <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-          <div
-            className="flex items-center gap-2"
-            title="Qualifications"
-          >
-            <Shield className="h-3.5 w-3.5" />
-            <span className="font-medium text-foreground truncate">
-              {crewMember.qualifications.join(", ")}
-            </span>
-          </div>
-          <div
-            className="flex items-center gap-1"
-            title="Flight Hours"
-          >
-            <span className="font-medium text-foreground">
-              {crewMember.flightHours}
-            </span>
-            <span>hrs</span>
-          </div>
+        <div className="mt-2 text-xs text-muted-foreground">
+          총 비행시간: {crew.totalFlightHours ?? 0}h
         </div>
       </CardContent>
     </Card>

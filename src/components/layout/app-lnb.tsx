@@ -23,6 +23,7 @@ import {
   BringToFront,
   Helicopter,
   Diameter,
+  ClipboardList,
 } from "lucide-react";
 import {
   Sidebar,
@@ -102,9 +103,9 @@ const navItems: NavItem[] = [
     icon: <FileText className="w-5 h-5" />,
     children: [
       {
-        title: "Management",
-        href: "/documentation/management",
-        icon: <BookMarked className="h-4 w-4" />,
+        title: "Daily Flight Log",
+        href: "/documentation/daily-flight-log",
+        icon: <ClipboardList className="h-4 w-4" />,
       },
       {
         title: "Operational FPL",
@@ -120,6 +121,11 @@ const navItems: NavItem[] = [
         title: "Briefing Sheet",
         href: "/documentation/briefing",
         icon: <FileText className="h-4 w-4" />,
+      },
+      {
+        title: "Management",
+        href: "/documentation/management",
+        icon: <BookMarked className="h-4 w-4" />,
       },
     ],
   },
@@ -151,7 +157,7 @@ export function AppLNB() {
   const pathname = usePathname();
 
   return (
-    <Sidebar className="border-r border-border bg-card">
+    <Sidebar className="border-r border-border bg-card print:hidden">
       <SidebarHeader className="border-b border-border h-16">
         <div className="flex h-12 items-center gap-3 px-6">
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
@@ -167,10 +173,10 @@ export function AppLNB() {
             const hasChildren =
               Array.isArray(item.children) && item.children.length > 0;
             const children: NavItemChild[] = hasChildren
-              ? item.children ?? []
+              ? (item.children ?? [])
               : [];
             const isChildActive = children.some((child) =>
-              pathname.startsWith(child.href)
+              pathname.startsWith(child.href),
             );
             const isActive = pathname === item.href || isChildActive;
             const isExpanded = hasChildren ? isActive : false;
@@ -183,7 +189,7 @@ export function AppLNB() {
                     "flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors",
                     isActive
                       ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                   )}
                   aria-expanded={hasChildren ? isExpanded : undefined}
                 >
@@ -193,7 +199,7 @@ export function AppLNB() {
                     <ChevronRight
                       className={cn(
                         "h-4 w-4 transition-transform",
-                        isExpanded ? "rotate-90" : "rotate-0"
+                        isExpanded ? "rotate-90" : "rotate-0",
                       )}
                     />
                   )}
@@ -202,7 +208,7 @@ export function AppLNB() {
                   <div
                     className={cn(
                       "ml-11 flex flex-col gap-1 overflow-hidden  border-l border-border/60 pl-4 transition-all",
-                      isExpanded ? "max-h-64 py-2" : "max-h-0 py-0"
+                      isExpanded ? "max-h-64 py-2" : "max-h-0 py-0",
                     )}
                   >
                     {children.map((child) => {
@@ -215,7 +221,7 @@ export function AppLNB() {
                             "text-sm transition-colors my-1 block rounded-md px-2 py-1",
                             childActive
                               ? "bg-primary/10 text-primary font-semibold dark:bg-primary/40 dark:text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground dark:text-foreground/80 dark:hover:text-foreground"
+                              : "text-muted-foreground hover:text-foreground dark:text-foreground/80 dark:hover:text-foreground",
                           )}
                         >
                           <span className="flex items-center gap-2">

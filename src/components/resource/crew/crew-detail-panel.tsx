@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,256 +12,270 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Loader2,
   X,
   Trash2,
   Save,
-  User,
-  Star,
-  Phone,
-  Info,
+  Users,
+  Ban,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
-import type { CrewMember } from "@/types/mock-types";
+import {
+  useDeactivateCrew,
+  type Crew,
+  type CrewRequest,
+} from "@/services/crew";
 
 interface CrewDetailPanelProps {
-  crewMember: CrewMember | null;
+  crewMember: Crew | null;
   onClose: () => void;
-  onSave: (crewMember: Partial<CrewMember>) => void;
-  onDelete: (crewMemberId: string) => void;
+  onSave: (request: CrewRequest, id?: string) => Promise<void> | void;
+  onDelete: (id: string) => Promise<void> | void;
+  isSaving?: boolean;
+  isDeleting?: boolean;
 }
 
-const crewRoles: readonly CrewMember["role"][] = ["pic", "sic", "crew"];
-
-const roleColors: Record<string, string> = {
-  pic: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  sic: "bg-green-500/10 text-green-600 border-green-500/20",
-  crew: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-};
+function toRequest(c: Crew | null): CrewRequest {
+  if (!c) {
+    return { employeeNo: "", crewName: "", status: "ACTIVE" };
+  }
+  return {
+    employeeNo: c.employeeNo ?? "",
+    crewName: c.crewName ?? "",
+    nameEn: c.nameEn,
+    crewRole: c.crewRole,
+    licenseType: c.licenseType,
+    licenseNo: c.licenseNo,
+    licenseExpiry: c.licenseExpiry,
+    medicalExpiry: c.medicalExpiry,
+    phone: c.phone,
+    email: c.email,
+    birthDate: c.birthDate,
+    totalFlightHours: c.totalFlightHours,
+    status: c.status ?? "ACTIVE",
+    hireDate: c.hireDate,
+    weightKg: c.weightKg,
+  };
+}
 
 export function CrewDetailPanel({
   crewMember,
   onClose,
   onSave,
   onDelete,
+  isSaving = false,
+  isDeleting = false,
 }: CrewDetailPanelProps) {
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [formData, setFormData] = React.useState<any>({});
+  const [formData, setFormData] = React.useState<CrewRequest>(() =>
+    toRequest(crewMember)
+  );
 
   React.useEffect(() => {
-    if (crewMember) {
-      setFormData({
-        ...crewMember,
-        qualifications: Array.isArray(crewMember.qualifications) 
-          ? crewMember.qualifications.join(", ") 
-          : "",
-      });
-    } else {
-      setFormData({
-        name: "",
-        employeeId: "",
-        role: "crew",
-        qualifications: "",
-        flightHours: 0,
-        contactInfo: "",
-      });
-    }
+    setFormData(toRequest(crewMember));
   }, [crewMember]);
+
+  const isCreating = crewMember === null;
+  const isBusy = isSaving || isDeleting;
+  const deactivate = useDeactivateCrew();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-    
-    // Qualifications: string -> array
-    const dataToSave = {
-      ...formData,
-      qualifications: typeof formData.qualifications === 'string' 
-        ? formData.qualifications.split(',').map((q: string) => q.trim()).filter(Boolean)
-        : [],
-    };
-
-    // Simulate API delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    onSave(dataToSave);
-    setIsLoading(false);
+    await onSave(formData, crewMember?.id);
   };
 
-  const updateField = (field: string, value: any) => {
-    setFormData((prev: any) => ({ ...prev, [field]: value }));
+  const update = <K extends keyof CrewRequest>(
+    field: K,
+    value: CrewRequest[K]
+  ) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const isCreating = crewMember === null;
+  const handleDeactivate = async () => {
+    if (!crewMember?.id) return;
+    const reason = prompt("비활성화 사유를 입력하세요.");
+    if (reason === null) return;
+    try {
+      await deactivate.mutateAsync({
+        id: crewMember.id,
+        reason: reason || undefined,
+      });
+      toast.success("승무원이 비활성화되었습니다.");
+      onClose();
+    } catch {
+      // noop
+    }
+  };
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
-      {/* 1. Header */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <User className="h-5 w-5 text-primary" />
-            {isCreating ? "New Crew Member" : "Edit Crew Profile"}
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <Users className="h-5 w-5 text-primary" />
+            {isCreating ? "New Crew" : "Edit Crew"}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Register a new crew member" : `Employee ID: ${crewMember.employeeId}`}
+            {isCreating
+              ? "승무원 신규 등록"
+              : `Crew ID: ${crewMember?.id ?? "-"}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {!isCreating && (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                if (confirm("Are you sure you want to delete this crew member?")) {
-                  onDelete(crewMember.id);
-                  onClose();
-                }
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
+          {!isCreating && crewMember?.id ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isBusy || deactivate.isPending}
+                onClick={handleDeactivate}
+              >
+                {deactivate.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Ban className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={isBusy}
+                onClick={async () => {
+                  if (confirm("이 승무원을 삭제하시겠습니까?")) {
+                    await onDelete(crewMember.id as string);
+                    onClose();
+                  }
+                }}
+              >
+                {isDeleting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}
+              </Button>
+            </>
+          ) : null}
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      {/* 2. Form Area */}
-      <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <Tabs defaultValue="basic" className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="basic">Basic Info</TabsTrigger>
-              <TabsTrigger value="experience">Experience & Certs</TabsTrigger>
-            </TabsList>
-          </div>
-
-          <div className="flex-1 min-h-0 relative overflow-hidden mt-0">
-            <ScrollArea className="h-full w-full">
-              <div className="pl-4 pr-4 pb-4">
-                <TabsContent value="basic" className="space-y-4 mt-0">
-                  {/* Personnel Details */}
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Info className="h-4 w-4 text-primary" />
-                      Personnel Details
-                    </h3>
-                    <div className="grid gap-3 grid-cols-2">
-                      <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="name" className="text-sm">Full Name *</Label>
-                        <Input
-                          id="name"
-                          value={formData.name || ""}
-                          onChange={(e) => updateField("name", e.target.value)}
-                          placeholder="e.g. John Smith"
-                          required
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="employeeId" className="text-sm">Employee ID *</Label>
-                        <Input
-                          id="employeeId"
-                          value={formData.employeeId || ""}
-                          onChange={(e) => updateField("employeeId", e.target.value)}
-                          placeholder="P-000"
-                          required
-                          className="h-9 text-sm font-mono"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="role" className="text-sm">Assigned Role *</Label>
-                        <Select
-                          value={formData.role || "crew"}
-                          onValueChange={(value) => updateField("role", value)}
-                        >
-                          <SelectTrigger className="h-9 text-sm">
-                            <SelectValue>
-                              <Badge variant="outline" className={cn(roleColors[formData.role || "crew"], "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
-                                {formData.role}
-                              </Badge>
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            {crewRoles.map((role) => (
-                              <SelectItem key={role} value={role}>
-                                <Badge variant="outline" className={cn(roleColors[role], "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
-                                  {role}
-                                </Badge>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="contactInfo" className="text-sm">Contact Number</Label>
-                        <Input
-                          id="contactInfo"
-                          value={formData.contactInfo || ""}
-                          onChange={(e) => updateField("contactInfo", e.target.value)}
-                          placeholder="+82-10-XXXX-XXXX"
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="experience" className="space-y-4 mt-0">
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Star className="h-4 w-4 text-primary" />
-                      Qualifications
-                    </h3>
-                    <div className="space-y-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="qualifications" className="text-sm">Certs & Ratings (Comma separated)</Label>
-                        <Input
-                          id="qualifications"
-                          value={formData.qualifications || ""}
-                          onChange={(e) => updateField("qualifications", e.target.value)}
-                          placeholder="e.g. AW139, H160, IFR, Night"
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="flightHours" className="text-sm">Accumulated Flight Hours</Label>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            id="flightHours"
-                            type="number"
-                            value={formData.flightHours ?? 0}
-                            onChange={(e) => updateField("flightHours", parseInt(e.target.value) || 0)}
-                            className="h-9 text-sm w-32"
-                          />
-                          <span className="text-xs text-muted-foreground font-medium">Logged Hours</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </TabsContent>
+      <form
+        onSubmit={handleSubmit}
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <ScrollArea className="flex-1 min-h-0">
+          <div className="p-4 space-y-4">
+            <div className="rounded-lg border p-3 space-y-3 bg-card">
+              <h3 className="text-md font-semibold">Basic Info</h3>
+              <div className="grid gap-3 grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="employeeNo">Employee No *</Label>
+                  <Input
+                    id="employeeNo"
+                    value={formData.employeeNo ?? ""}
+                    onChange={(e) => update("employeeNo", e.target.value)}
+                    required
+                    className="h-9 text-sm font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="crewName">Name *</Label>
+                  <Input
+                    id="crewName"
+                    value={formData.crewName ?? ""}
+                    onChange={(e) => update("crewName", e.target.value)}
+                    required
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="crewRole">Role</Label>
+                  <Select
+                    value={formData.crewRole ?? ""}
+                    onValueChange={(v) => update("crewRole", v)}
+                  >
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue placeholder="Select role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PIC">PIC</SelectItem>
+                      <SelectItem value="SIC">SIC</SelectItem>
+                      <SelectItem value="CABIN">CABIN</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="licenseType">License Type</Label>
+                  <Input
+                    id="licenseType"
+                    value={formData.licenseType ?? ""}
+                    onChange={(e) => update("licenseType", e.target.value)}
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="licenseNo">License No</Label>
+                  <Input
+                    id="licenseNo"
+                    value={formData.licenseNo ?? ""}
+                    onChange={(e) => update("licenseNo", e.target.value)}
+                    className="h-9 text-sm font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="phone">Phone</Label>
+                  <Input
+                    id="phone"
+                    value={formData.phone ?? ""}
+                    onChange={(e) => update("phone", e.target.value)}
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={formData.email ?? ""}
+                    onChange={(e) => update("email", e.target.value)}
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="status">Status</Label>
+                  <Select
+                    value={formData.status ?? "ACTIVE"}
+                    onValueChange={(v) => update("status", v)}
+                  >
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ACTIVE">ACTIVE</SelectItem>
+                      <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </ScrollArea>
+            </div>
           </div>
-        </Tabs>
+        </ScrollArea>
 
-        {/* 3. Footer */}
-        <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
+        <div className="border-t border-border p-4 flex items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            disabled={isLoading}
+            disabled={isBusy}
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={isLoading}>
-            {isLoading ? (
+          <Button type="submit" disabled={isBusy}>
+            {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Saving...
@@ -268,7 +283,7 @@ export function CrewDetailPanel({
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save Crew Member
+                Save Crew
               </>
             )}
           </Button>

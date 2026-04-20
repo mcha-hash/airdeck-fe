@@ -1,85 +1,81 @@
 "use client";
+
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
 import { HeliportsListPanel } from "@/components/resource/heliports/heliports-list-panel";
 import { HeliportsDetailPanel } from "@/components/resource/heliports/heliports-detail-panel";
-import { mockHeliports } from "@/data/mock-data";
-import type { Heliport } from "@/types/mock-types";
+import type { HeliportFilterValues } from "@/components/resource/heliports/heliports-filters";
+import {
+  useHeliportList,
+  useCreateHeliport,
+  useUpdateHeliport,
+  useDeleteHeliport,
+  type Heliport,
+  type HeliportRequest,
+} from "@/services/heliport";
+
+const DEFAULT_PAGE_SIZE = 20;
 
 export default function HeliportsPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Heliport | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [keyword, setKeyword] = React.useState<string>("");
+  const [status, setStatus] = React.useState<string | undefined>(undefined);
+  const [page, setPage] = React.useState<number>(0);
 
-  const [heliports, setHeliports] = React.useState<Heliport[]>(mockHeliports);
-  const [filteredHeliports, setFilteredHeliports] =
-    React.useState<Heliport[]>(mockHeliports);
+  const listQuery = useHeliportList({
+    keyword: keyword || undefined,
+    status,
+    page,
+    size: DEFAULT_PAGE_SIZE,
+    sort: "heliportCode",
+    direction: "ASC",
+  });
 
-  const handleFilter = (filters: {
-    name: string;
-    code: string;
-    location: string;
-    type: string;
-  }) => {
-    let filtered = [...heliports];
+  const createMutation = useCreateHeliport();
+  const updateMutation = useUpdateHeliport();
+  const deleteMutation = useDeleteHeliport();
 
-    if (filters.name) {
-      filtered = filtered.filter((h) =>
-        h.name.toLowerCase().includes(filters.name.toLowerCase())
-      );
-    }
-    if (filters.code) {
-      filtered = filtered.filter((h) =>
-        h.code.toLowerCase().includes(filters.code.toLowerCase())
-      );
-    }
-    if (filters.location) {
-      filtered = filtered.filter((h) =>
-        h.location.toLowerCase().includes(filters.location.toLowerCase())
-      );
-    }
-    if (filters.type && filters.type !== "All") {
-      filtered = filtered.filter((h) => h.type === filters.type);
-    }
+  const items = listQuery.data?.items ?? [];
+  const pageInfo = listQuery.data?.page;
 
-    setFilteredHeliports(filtered);
-  };
-
-  const handleSelectItem = (item: Heliport) => {
-    setSelectedItem(item);
-    setIsCreating(false);
-  };
-
-  const handleCreate = () => {
-    setSelectedItem(null);
-    setIsCreating(true);
-  };
-
-  const handleCloseDetail = () => {
-    setIsCreating(false);
-    setSelectedItem(null);
-  };
-
-  const handleSave = (data: Partial<Heliport>) => {
-    const updatedHeliports = heliports.map((h) =>
-      h.id === data.id ? { ...h, ...data } : h
+  const handleFilter = (filters: HeliportFilterValues) => {
+    setKeyword(filters.keyword?.trim() ?? "");
+    setStatus(
+      !filters.status || filters.status === "All" ? undefined : filters.status
     );
-    setHeliports(updatedHeliports);
-    setFilteredHeliports(updatedHeliports);
-    if(selectedItem?.id === data.id) {
-      setSelectedItem({ ...selectedItem, ...data } as Heliport);
+    setPage(0);
+  };
+
+  const handleSave = async (request: HeliportRequest, id?: string) => {
+    try {
+      if (id) {
+        const updated = await updateMutation.mutateAsync({ id, body: request });
+        setSelectedItem(updated);
+        toast.success("헬기장 정보가 저장되었습니다.");
+      } else {
+        const created = await createMutation.mutateAsync(request);
+        setSelectedItem(created);
+        setIsCreating(false);
+        toast.success("헬기장이 등록되었습니다.");
+      }
+    } catch {
+      // apiClient handles error toast
     }
   };
 
-  const handleDelete = (id: string) => {
-    const updatedHeliports = heliports.filter((h) => h.id !== id);
-    setHeliports(updatedHeliports);
-    setFilteredHeliports(updatedHeliports);
-    if (selectedItem?.id === id) {
-      setSelectedItem(null);
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteMutation.mutateAsync(id);
+      if (selectedItem?.id === id) setSelectedItem(null);
+      toast.success("헬기장이 삭제되었습니다.");
+    } catch {
+      // noop
     }
   };
 
@@ -92,22 +88,41 @@ export default function HeliportsPage() {
         maxWidth={70}
         leftPanel={
           <HeliportsListPanel
-            heliports={filteredHeliports}
-            selectedId={selectedItem?.id || null}
+            heliports={items}
+            selectedId={selectedItem?.id ?? null}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onFilter={handleFilter}
-            onSelect={handleSelectItem}
-            onCreate={handleCreate}
+            onSelect={(h) => {
+              setSelectedItem(h);
+              setIsCreating(false);
+            }}
+            onCreate={() => {
+              setSelectedItem(null);
+              setIsCreating(true);
+            }}
+            isLoading={listQuery.isPending}
+            isError={listQuery.isError}
+            onRetry={() => listQuery.refetch()}
+            page={pageInfo?.number ?? 0}
+            pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
+            totalPages={pageInfo?.totalPages}
+            totalElements={pageInfo?.totalElements}
+            onPageChange={setPage}
           />
         }
         rightPanel={
           selectedItem || isCreating ? (
             <HeliportsDetailPanel
               heliport={isCreating ? null : selectedItem}
-              onClose={handleCloseDetail}
+              onClose={() => {
+                setIsCreating(false);
+                setSelectedItem(null);
+              }}
               onSave={handleSave}
               onDelete={handleDelete}
+              isSaving={createMutation.isPending || updateMutation.isPending}
+              isDeleting={deleteMutation.isPending}
             />
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
@@ -116,7 +131,14 @@ export default function HeliportsPage() {
                 <p className="text-xs mb-4">
                   Select a heliport from the list to view details
                 </p>
-                <Button onClick={handleCreate} variant="outline" size="sm">
+                <Button
+                  onClick={() => {
+                    setSelectedItem(null);
+                    setIsCreating(true);
+                  }}
+                  variant="outline"
+                  size="sm"
+                >
                   <Plus className="mr-2 h-4 w-4" />
                   Create New Heliport
                 </Button>

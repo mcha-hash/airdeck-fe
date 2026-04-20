@@ -1,0 +1,452 @@
+# AirDeck 프로젝트 구조 설계 원칙
+
+| 항목     | 내용         |
+| ------ | ---------- |
+| 버전     | 1.0.0      |
+| 작성일    | 2026-04-16 |
+| 최종 수정일 | 2026-04-16 |
+| 작성자    | junghoon   |
+
+### 참조 문서
+
+- [도메인 정의서](./1-domain-definition.md)
+- [PRD](./2-prd.md)
+- [사용자 시나리오](./3-user-scenario.md)
+
+### 변경 이력
+
+| 버전    | 날짜         | 작성자      | 변경 내용 |
+| ----- | ---------- | -------- | ----- |
+| 1.0.0 | 2026-04-16 | junghoon | 최초 작성 |
+
+---
+
+## 1. 기술 스택
+
+| 분류       | 기술                             | 비고                          |
+| -------- | ------------------------------ | --------------------------- |
+| 프레임워크    | Next.js 16 (App Router)        | React 19, React Compiler 활성화 |
+| 언어       | TypeScript (Strict mode)       |                             |
+| 스타일링     | Tailwind CSS v4                | PostCSS, OKLCH 색상 체계        |
+| UI 라이브러리 | shadcn/ui (New York)           | Radix UI 기반                 |
+| 상태 관리    | Zustand 5                      |                             |
+| 아이콘      | Lucide React                   |                             |
+| 폰트       | Pretendard Variable            | 가변 폰트, weight 45~920        |
+| 지도       | Mapbox GL                      | 헬기장 위치 표시                   |
+| 날짜 처리    | date-fns                       |                             |
+| 알림       | Sonner                         | 토스트 알림                      |
+| 린트       | ESLint 9                       | React Compiler 플러그인 포함      |
+| 데이터 소스   | Mock Data (현재) → REST API (목표) |                             |
+
+---
+
+## 2. 디렉토리 구조
+
+### 2.1 전체 구조
+
+```
+src/
+├── app/                    # Next.js App Router (라우팅, 레이아웃)
+├── assets/                 # 정적 자산 (폰트, 이미지)
+├── components/             # React 컴포넌트
+├── data/                   # Mock 데이터
+├── hooks/                  # 커스텀 훅
+├── lib/                    # 유틸리티 함수
+├── services/               # API 서비스 레이어 (API 연동 시 생성)
+├── store/                  # Zustand 스토어
+└── types/                  # TypeScript 타입 정의
+```
+
+### 2.2 각 디렉토리 역할
+
+| 디렉토리         | 역할                       | 규칙                                     |
+| ------------ | ------------------------ | -------------------------------------- |
+| `app/`       | 라우팅, 레이아웃, 페이지 진입점      | 비즈니스 로직 최소화, 컴포넌트 조합만 담당              |
+| `components/` | UI 컴포넌트                  | 기능별 하위 폴더로 분류                          |
+| `data/`      | Mock 데이터                 | `mock-*.ts` 네이밍, API 연동 시 제거 예정        |
+| `hooks/`     | 커스텀 React 훅              | `use-*.ts(x)` 네이밍                      |
+| `lib/`       | 프레임워크 무관 유틸리티            | React 의존 없는 순수 함수                      |
+| `services/`  | API 호출 레이어               | 모든 데이터 통신은 이 레이어를 통해 수행               |
+| `store/`     | Zustand 전역 상태            | 기능별 스토어 분리                             |
+| `types/`     | 공유 TypeScript 타입          | 여러 모듈에서 공유하는 타입만 배치                   |
+| `assets/`    | 폰트, 이미지 등 정적 자산         | `fonts/`, `images/` 하위 폴더로 분류          |
+
+---
+
+## 3. 라우팅 구조
+
+### 3.1 라우트 그룹
+
+```
+src/app/
+├── layout.tsx                  # 루트 레이아웃 (폰트, 테마, 전역 Provider)
+├── page.tsx                    # / (루트 → 대시보드 리다이렉트)
+├── globals.css                 # 전역 스타일 (OKLCH 색상 변수, 커스텀 유틸리티)
+│
+├── (auth)/                     # 인증 라우트 그룹 (LNB 없음)
+│   └── login/page.tsx          # /login
+│
+└── (main)/                     # 메인 라우트 그룹 (Header + LNB + Content)
+    ├── layout.tsx              # 메인 레이아웃 (SidebarProvider, Header, LNB)
+    ├── dashboard/
+    ├── charter-reservation/
+    ├── schedule/
+    ├── crew-schedule/
+    ├── documentation/          # 서브 레이아웃 보유
+    │   ├── layout.tsx
+    │   ├── briefing/
+    │   ├── management/
+    │   ├── operational-fpl/
+    │   ├── wb/
+    │   └── daily-flight-log/
+    ├── resource/               # 서브 레이아웃 보유
+    │   ├── layout.tsx
+    │   ├── fleet/
+    │   ├── crew/
+    │   ├── clients/
+    │   ├── heliports/
+    │   └── passengers/
+    └── setting/                # 서브 레이아웃 보유
+        ├── layout.tsx
+        ├── users/
+        ├── roles/
+        └── system/
+```
+
+### 3.2 라우트 그룹 설계 원칙
+
+| 원칙 | 설명 |
+| -- | -- |
+| 괄호 그룹 | `(auth)`, `(main)` — URL에 영향 없이 레이아웃 분리 |
+| 서브 레이아웃 | 서브탭이 있는 모듈(`documentation`, `resource`, `setting`)은 자체 `layout.tsx` 보유 |
+| page.tsx 역할 | 컴포넌트 조합만 담당, 비즈니스 로직은 컴포넌트로 위임 |
+
+---
+
+## 4. 컴포넌트 구조
+
+### 4.1 분류 체계
+
+```
+src/components/
+├── ui/                         # shadcn/ui 기본 컴포넌트 (수정 지양)
+│   └── custom/                 # shadcn/ui 확장 컴포넌트
+├── common/                     # 여러 모듈에서 공유하는 공통 컴포넌트
+├── layout/                     # 레이아웃 컴포넌트 (Header, LNB, Theme)
+├── login/                      # 로그인 관련 컴포넌트
+│
+├── charter-reservation/        # 전세 예약 모듈
+├── schedule/                   # 운항 스케줄 모듈
+├── crew-schedule/              # 승무원 스케줄 모듈
+├── documentation/              # 문서 관리 모듈
+│   └── daily-flight-log/       # 일일 운항 일지 서브 모듈
+├── resource/                   # 리소스 관리 모듈
+│   ├── fleet/
+│   ├── crew/
+│   ├── clients/
+│   ├── heliports/
+│   └── passengers/
+├── setting/                    # 설정 모듈
+│   ├── users/
+│   ├── roles/
+│   └── system/
+└── dashboard/                  # 대시보드 모듈
+```
+
+### 4.2 컴포넌트 분류 규칙
+
+| 분류 | 위치 | 설명 |
+| -- | -- | -- |
+| shadcn/ui 원본 | `components/ui/` | CLI로 설치한 원본 컴포넌트. 직접 수정 지양 |
+| shadcn/ui 확장 | `components/ui/custom/` | shadcn/ui를 조합하거나 확장한 컴포넌트 |
+| 공통 컴포넌트 | `components/common/` | 2개 이상 모듈에서 재사용하는 비즈니스 컴포넌트 |
+| 레이아웃 컴포넌트 | `components/layout/` | Header, LNB, Theme 등 전역 레이아웃 |
+| 기능 컴포넌트 | `components/<feature>/` | 특정 도메인 모듈에 속하는 컴포넌트 |
+
+### 4.3 기능 모듈 컴포넌트 패턴
+
+모든 CRUD 페이지는 **List-Detail 패널 패턴**을 따르며, 아래 파일 구성을 기본으로 한다.
+
+```
+components/<feature>/
+├── <feature>-card.tsx              # 카드 뷰 아이템
+├── <feature>-list-panel.tsx        # 좌측 목록 패널 (필터 + 목록)
+├── <feature>-detail-panel.tsx      # 우측 상세/폼 패널
+├── <feature>-filters.tsx           # 필터 컴포넌트 (DynamicFilters 활용)
+└── <feature>-timeline-view.tsx     # 타임라인 뷰 (해당 모듈만)
+```
+
+**현재 적용 현황**:
+
+| 모듈 | card | list-panel | detail-panel | filters | timeline |
+| -- | -- | -- | -- | -- | -- |
+| charter-reservation | O | O | O | O | - |
+| schedule | O | O | O | O | O |
+| crew-schedule | O | O | O | O | O |
+| daily-flight-log | O | O | O | O | - |
+| resource/fleet | O | O | O | O | - |
+| resource/crew | O | O | O | O | - |
+| resource/clients | O | O | O | O | - |
+| resource/heliports | O | O | O | O | - |
+| resource/passengers | O | O | O | O | - |
+| setting/users | O | O | O | O | - |
+| setting/roles | O | O | O | - | - |
+
+### 4.4 공통 컴포넌트 목록
+
+| 컴포넌트 | 파일 | 용도 |
+| -- | -- | -- |
+| DynamicFilters | `common/dynamic-filters.tsx` | 필터 UI 통합 컴포넌트 (text, select, date-range) |
+| PageHeader | `common/page-header.tsx` | 페이지 상단 헤더 (제목 + 액션 버튼) |
+| StatusBadge | `common/status-badge.tsx` | 상태 배지 컴포넌트 |
+| ConfirmDialog | `common/confirm-dialog.tsx` | 확인/취소 다이얼로그 |
+| DataTable | `common/data-table.tsx` | 데이터 테이블 (Grid 뷰) |
+
+---
+
+## 5. 상태 관리
+
+### 5.1 원칙
+
+| 원칙 | 설명 |
+| -- | -- |
+| Zustand 우선 | 전역 상태는 Zustand 스토어로 관리 |
+| Context API 지양 | 복잡한 상태에 Context API 사용 금지 (리렌더링 이슈) |
+| 기능별 분리 | 각 기능 도메인마다 독립적인 스토어 생성 |
+| 컴포넌트 로컬 상태 | 해당 컴포넌트에서만 쓰는 상태는 `useState` 사용 |
+
+### 5.2 현재 스토어
+
+| 스토어 | 파일 | 역할 |
+| -- | -- | -- |
+| useDailyFlightLogStore | `store/use-daily-flight-log-store.ts` | 일일 운항 일지 CRUD 상태 |
+| useDocumentationStore | `store/use-documentation-store.ts` | Documentation 우측 패널 상태 |
+
+### 5.3 스토어 네이밍 규칙
+
+```
+파일명: use-<feature>-store.ts
+훅 이름: use<Feature>Store
+
+예시:
+  파일: use-schedule-store.ts
+  훅:  useScheduleStore
+```
+
+### 5.4 스토어 작성 패턴
+
+```typescript
+import { create } from "zustand";
+
+interface ScheduleStore {
+  items: FlightSchedule[];
+  selectedId: string | null;
+  setSelectedId: (id: string | null) => void;
+  // ...
+}
+
+export const useScheduleStore = create<ScheduleStore>((set) => ({
+  items: [],
+  selectedId: null,
+  setSelectedId: (id) => set({ selectedId: id }),
+}));
+```
+
+---
+
+## 6. 데이터 레이어
+
+### 6.1 현재 구조 (Mock 데이터)
+
+```
+src/data/
+├── mock-data.ts                # 전체 모듈 Mock 데이터
+└── mock-daily-flight-log.ts    # 일일 운항 일지 Mock 데이터
+```
+
+- 컴포넌트에서 `mock-data.ts`를 직접 import하여 사용 중
+- API 연동 시 service 레이어로 전환 예정
+
+### 6.2 목표 구조 (API 연동 시)
+
+```
+src/services/
+├── api-client.ts               # Axios/Fetch 인스턴스 (베이스 URL, 인증 토큰)
+├── reservation-service.ts      # 예약 API
+├── schedule-service.ts         # 스케줄 API
+├── crew-service.ts             # 승무원 API
+├── fleet-service.ts            # 항공기 API
+├── client-service.ts           # 고객사 API
+├── heliport-service.ts         # 헬기장 API
+├── passenger-service.ts        # 탑승객 API
+├── document-service.ts         # 문서 API
+└── auth-service.ts             # 인증 API
+```
+
+### 6.3 서비스 레이어 원칙
+
+| 원칙 | 설명 |
+| -- | -- |
+| 중앙 집중 | 모든 API 호출은 `services/` 를 통해 수행 |
+| 컴포넌트 직접 호출 금지 | 컴포넌트에서 `fetch`/`axios` 직접 사용 금지 |
+| 타입 안전성 | 요청/응답에 TypeScript 타입 적용 |
+| 에러 처리 | 서비스 레이어에서 공통 에러 처리 |
+
+---
+
+## 7. 타입 정의
+
+### 7.1 현재 구조
+
+```
+src/types/
+├── mock-types.ts               # 전체 모듈 타입 (Mock 데이터 기준)
+└── documentation.ts            # 문서 관련 타입
+```
+
+### 7.2 타입 배치 원칙
+
+| 범위 | 위치 | 예시 |
+| -- | -- | -- |
+| 여러 모듈에서 공유 | `types/<domain>.ts` | `Aircraft`, `Reservation` |
+| 특정 컴포넌트 전용 | 컴포넌트 파일 내부 또는 같은 폴더 | Props 타입 등 |
+| API 응답 타입 | `types/` 또는 `services/` | API 연동 시 확정 |
+
+---
+
+## 8. 정적 자산
+
+```
+src/assets/
+├── fonts/
+│   └── PretendardVariable.woff2    # 메인 폰트
+├── images/
+│   ├── backgrounds/
+│   ├── logos/
+│   └── placeholders/
+├── icons/
+└── animations/
+
+public/                             # Next.js 정적 파일 서빙
+├── file.svg
+├── globe.svg
+├── next.svg
+├── vercel.svg
+└── window.svg
+```
+
+| 디렉토리 | 용도 | 접근 방식 |
+| -- | -- | -- |
+| `src/assets/` | 빌드 시 번들링되는 자산 | `import`로 참조 |
+| `public/` | 빌드 없이 직접 서빙되는 정적 파일 | URL 경로로 접근 (`/file.svg`) |
+
+---
+
+## 9. 설정 파일
+
+| 파일 | 역할 |
+| -- | -- |
+| `next.config.ts` | Next.js 설정 (React Compiler 활성화) |
+| `tsconfig.json` | TypeScript 컴파일 설정 (Strict mode, 경로 별칭) |
+| `postcss.config.mjs` | PostCSS 설정 (Tailwind CSS v4) |
+| `eslint.config.mjs` | ESLint 설정 (React Compiler 플러그인) |
+| `components.json` | shadcn/ui CLI 설정 (스타일, 경로 매핑) |
+| `.env` / `.env.local` / `.env.example` | 환경 변수 (아래 9.1 참조) |
+
+### 9.1 환경 변수
+
+**파일 구성**
+
+| 파일 | 역할 | Git 추적 |
+| -- | -- | -- |
+| `.env` | 모든 환경 공통 기본값. 실제 값 보관 | 제외 |
+| `.env.local` | 개인 머신 전용 오버라이드. 비어 있어도 무방 | 제외 |
+| `.env.example` | 템플릿. 신규 개발자는 `cp .env.example .env` 로 시작 | 추적 |
+
+- `.gitignore` 의 `.env*` 룰로 모든 `.env*` 파일이 자동 제외되며, `!.env.example` 예외로 템플릿만 추적됩니다.
+- Next.js 가 빌드/런타임에 자동 로드하며, 같은 키가 양쪽에 있으면 `.env.local` 이 `.env` 를 덮어씁니다.
+- `NEXT_PUBLIC_` 접두사가 붙은 변수만 클라이언트 번들에 노출됩니다.
+
+**현재 정의된 변수**
+
+| 키 | 용도 | 예시 / 비고 |
+| -- | -- | -- |
+| `NEXT_PUBLIC_API_BASE_URL` | 백엔드 REST API 베이스 URL | `http://192.168.0.16:8093` |
+| `NEXT_PUBLIC_AUTH_DISABLED` | `true` 이면 AuthProvider 가 Keycloak init 을 건너뜀 (BE/Keycloak 미연동 구간) | `true` / `false` |
+| `NEXT_PUBLIC_KEYCLOAK_URL` | Keycloak 서버 베이스 URL | 예: `https://auth.example.com` (BE 팀 제공) |
+| `NEXT_PUBLIC_KEYCLOAK_REALM` | Keycloak realm 이름 | (BE 팀 제공) |
+| `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | Keycloak public client ID | (BE 팀 제공) |
+| `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링) | Mapbox 계정에서 발급 |
+
+**신규 변수 추가 절차**
+
+① 위 표에 한 줄 추가 → ② `.env` 갱신 → ③ `.env.example` 에도 같은 키 추가(placeholder 값으로).
+
+### 경로 별칭
+
+```json
+// tsconfig.json
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}
+```
+
+모든 import는 `@/` 접두사를 사용한다.
+
+```typescript
+// O
+import { Button } from "@/components/ui/button";
+import { mockData } from "@/data/mock-data";
+
+// X
+import { Button } from "../../components/ui/button";
+```
+
+---
+
+## 10. 파일 네이밍 규칙
+
+| 대상 | 규칙 | 예시 |
+| -- | -- | -- |
+| 파일/폴더 | `kebab-case` | `fleet-detail-panel.tsx` |
+| 컴포넌트 함수 | `PascalCase` | `FleetDetailPanel` |
+| 훅 파일 | `use-` 접두사 | `use-daily-flight-log-store.ts` |
+| Mock 데이터 | `mock-` 접두사 | `mock-data.ts` |
+| 타입 파일 | 도메인명 | `documentation.ts` |
+| 서비스 파일 | `-service` 접미사 | `schedule-service.ts` |
+| 테스트 파일 | `.test.ts(x)` 확장자 | `schedule-service.test.ts` |
+| 테스트 폴더 | `__test__/` | `services/__test__/` |
+
+---
+
+## 11. 새 기능 모듈 추가 체크리스트
+
+새 도메인 모듈을 추가할 때 아래 순서를 따른다.
+
+```
+1. 타입 정의
+   └── types/<feature>.ts
+
+2. Mock 데이터 (API 연동 전)
+   └── data/mock-<feature>.ts
+
+3. 컴포넌트 생성 (List-Detail 패턴)
+   └── components/<feature>/
+       ├── <feature>-card.tsx
+       ├── <feature>-list-panel.tsx
+       ├── <feature>-detail-panel.tsx
+       └── <feature>-filters.tsx
+
+4. 스토어 생성 (필요 시)
+   └── store/use-<feature>-store.ts
+
+5. 페이지 생성
+   └── app/(main)/<feature>/page.tsx
+
+6. LNB 메뉴 등록
+   └── components/layout/app-lnb.tsx에 메뉴 항목 추가
+```

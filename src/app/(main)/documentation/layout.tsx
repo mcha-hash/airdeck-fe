@@ -2,19 +2,18 @@
 import * as React from "react";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/common/page-header";
-import { DocumentSubnav } from "@/components/document/document-subnav";
+import { DocumentSubnav } from "@/components/documentation/document-subnav";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
+import { useDocumentationStore } from "@/store/use-documentation-store";
 
 export default function DocumentationLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  const [rightPanel, setRightPanel] = React.useState<React.ReactNode | null>(
-    null
-  );
+  const { rightPanel } = useDocumentationStore();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
 
   const handleCreate = () => {
