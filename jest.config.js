@@ -10,8 +10,8 @@ const config = {
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
-    "^mapbox-gl$": "<rootDir>/__mocks__/mapbox-gl.js",
-    "^mapbox-gl/dist/mapbox-gl\\.css$": "<rootDir>/__mocks__/empty-style.js",
+    "^mapbox-gl$": "<rootDir>/jest/mocks/mapbox-gl.js",
+    "^mapbox-gl/dist/mapbox-gl\\.css$": "<rootDir>/jest/mocks/empty-style.js",
   },
   testMatch: ["**/__test__/**/*.test.(ts|tsx)"],
 };
