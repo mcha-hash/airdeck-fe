@@ -32,11 +32,6 @@ interface ClientsListPanelProps {
   isLoading?: boolean;
   isError?: boolean;
   onRetry?: () => void;
-  page?: number;
-  pageSize?: number;
-  totalPages?: number;
-  totalElements?: number;
-  onPageChange?: (page: number) => void;
 }
 
 const columns: ColumnDef<Company & { id: string }>[] = [
@@ -68,11 +63,6 @@ export function ClientsListPanel({
   isLoading,
   isError,
   onRetry,
-  page = 0,
-  pageSize,
-  totalPages,
-  totalElements,
-  onPageChange,
 }: ClientsListPanelProps) {
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
@@ -80,7 +70,7 @@ export function ClientsListPanel({
         <ClientsFilters onFilter={onFilter} />
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
-            {typeof totalElements === "number" ? `총 ${totalElements}건` : ""}
+            {!isLoading && !isError ? `총 ${clients.length}건` : ""}
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
@@ -168,32 +158,7 @@ export function ClientsListPanel({
         </div>
       </ScrollArea>
 
-      {totalPages && totalPages > 1 && onPageChange ? (
-        <div className="flex-none flex items-center justify-between pt-2 border-t">
-          <div className="text-xs text-muted-foreground">
-            {page + 1} / {totalPages} 페이지
-            {pageSize ? ` · ${pageSize}건/페이지` : ""}
-          </div>
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={page <= 0}
-              onClick={() => onPageChange(page - 1)}
-            >
-              이전
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={page >= totalPages - 1}
-              onClick={() => onPageChange(page + 1)}
-            >
-              다음
-            </Button>
-          </div>
-        </div>
-      ) : null}
+
     </div>
   );
 }

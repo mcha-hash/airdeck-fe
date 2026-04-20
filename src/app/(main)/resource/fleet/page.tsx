@@ -17,34 +17,25 @@ import {
   type AircraftRequest,
 } from "@/services/aircraft";
 
-const DEFAULT_PAGE_SIZE = 20;
-
 export default function FleetPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Aircraft | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [keyword, setKeyword] = React.useState<string>("");
-  const [page, setPage] = React.useState<number>(0);
 
   const listQuery = useAircraftList({
     keyword: keyword || undefined,
-    page,
-    size: DEFAULT_PAGE_SIZE,
-    sort: "registrationNo",
-    direction: "ASC",
   });
 
   const createMutation = useCreateAircraft();
   const updateMutation = useUpdateAircraft();
   const deleteMutation = useDeleteAircraft();
 
-  const items = listQuery.data?.items ?? [];
-  const pageInfo = listQuery.data?.page;
+  const items = listQuery.data ?? [];
 
   const handleFilter = (filters: FleetFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
-    setPage(0);
   };
 
   const handleSelectItem = (item: Aircraft) => {
@@ -110,11 +101,6 @@ export default function FleetPage() {
             isLoading={listQuery.isPending}
             isError={listQuery.isError}
             onRetry={() => listQuery.refetch()}
-            page={pageInfo?.number ?? 0}
-            pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
-            totalPages={pageInfo?.totalPages}
-            totalElements={pageInfo?.totalElements}
-            onPageChange={setPage}
           />
         }
         rightPanel={

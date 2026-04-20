@@ -4,7 +4,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { UnwrappedPage } from "@/lib/api/types";
 import type { components } from "@/types/api";
 
 export type Crew = components["schemas"]["CrewMemberResponse"];
@@ -15,10 +14,6 @@ export interface CrewListParams {
   keyword?: string;
   status?: string;
   crewRole?: string;
-  page?: number;
-  size?: number;
-  sort?: string;
-  direction?: "ASC" | "DESC";
 }
 
 export interface AvailabilityParams {
@@ -43,8 +38,8 @@ export const crewKeys = {
 
 export async function fetchCrewList(
   params: CrewListParams
-): Promise<UnwrappedPage<Crew>> {
-  return apiClient.getPage<Crew>(BASE, { query: { ...params } });
+): Promise<Crew[]> {
+  return apiClient.get<Crew[]>(BASE, { query: { ...params } });
 }
 
 export async function fetchCrewDetail(id: string): Promise<Crew> {
@@ -96,7 +91,7 @@ export async function fetchAvailability(
 }
 
 export function useCrewList(params: CrewListParams) {
-  return useQuery<UnwrappedPage<Crew>>({
+  return useQuery<Crew[]>({
     queryKey: crewKeys.list(params),
     queryFn: () => fetchCrewList(params),
     placeholderData: (prev) => prev,

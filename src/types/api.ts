@@ -281,6 +281,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 채팅 메시지 단건 조회 */
+        get: operations["get"];
+        /** 채팅 메시지 수정 (partial) */
+        put: operations["update_2"];
+        post?: never;
+        /** 채팅 메시지 단건 삭제 */
+        delete: operations["delete_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -642,14 +661,11 @@ export interface paths {
         };
         /**
          * 파일 목록 조회
-         * @description 전체 또는 entityType 필터로 저장된 파일 목록을 페이징 조회
+         * @description 전체 또는 entityType 필터로 저장된 파일 목록을 최신순 조회
          */
         get: operations["list_2"];
         put?: never;
-        /**
-         * 파일 업로드
-         * @description 문서 파일을 업로드하고 entityType/entityId로 문서에 연결. 허용 형식: PDF, XLSX, DOCX, JPG, PNG. 최대 크기: Settings max_size_mb
-         */
+        /** 파일 업로드 */
         post: operations["upload"];
         delete?: never;
         options?: never;
@@ -699,7 +715,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 승무원 목록 조회 */
+        /** 승무원 목록 조회 (kpi + content) */
         get: operations["getCrewMembers"];
         put?: never;
         /** 승무원 등록 */
@@ -723,6 +739,25 @@ export interface paths {
         /** 거래처 등록 */
         post: operations["createCompany"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 채팅 메시지 목록 (검색 + KPI, 전체 반환) */
+        get: operations["list_3"];
+        put?: never;
+        /** 채팅 메시지 생성 (작성자 미지정 시 IP 사용) */
+        post: operations["create_2"];
+        /** 채팅 메시지 전체 삭제 (ADMIN) */
+        delete: operations["clearAll"];
         options?: never;
         head?: never;
         patch?: never;
@@ -880,6 +915,40 @@ export interface paths {
         head?: never;
         /** 승무원 비활성화 */
         patch: operations["deactivateCrewMember"];
+        trace?: never;
+    };
+    "/api/v1/chat/messages/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 채팅 메시지 재오픈 (OPEN) */
+        patch: operations["reopen"];
+        trace?: never;
+    };
+    "/api/v1/chat/messages/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 채팅 메시지 종료 (CLOSED) */
+        patch: operations["close"];
         trace?: never;
     };
     "/api/v1/system/info": {
@@ -1234,7 +1303,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** 파일 삭제 */
-        delete: operations["delete_2"];
+        delete: operations["delete_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1430,6 +1499,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat/whoami": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 현재 요청자 식별 (본인 말풍선 판별용) */
+        get: operations["whoami"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 채팅 실시간 이벤트 스트림 (SSE) */
+        get: operations["subscribe_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -1604,22 +1707,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ApiResponseMapStringObject: {
-            data?: {
-                [key: string]: Record<string, never>;
-            };
-            timestamp?: string;
-        };
         AppSettingUpdateRequest: {
             settings?: components["schemas"]["SettingItem"][];
         };
         SettingItem: {
             settingKey: string;
             settingValue?: string;
-        };
-        ApiResponseListAppSettingResponse: {
-            data?: components["schemas"]["AppSettingResponse"][];
-            timestamp?: string;
         };
         AppSettingResponse: {
             /** Format: uuid */
@@ -1637,10 +1730,6 @@ export interface components {
         };
         SettingsSingleUpdateRequest: {
             settingValue?: string;
-        };
-        ApiResponseAppSettingResponse: {
-            data?: components["schemas"]["AppSettingResponse"];
-            timestamp?: string;
         };
         LocalTime: {
             /** Format: int32 */
@@ -1666,10 +1755,6 @@ export interface components {
             callsign?: string;
             routeDescription?: string;
             memo?: string;
-        };
-        ApiResponseScheduleResponse: {
-            data?: components["schemas"]["ScheduleResponse"];
-            timestamp?: string;
         };
         ScheduleResponse: {
             /** Format: uuid */
@@ -1716,10 +1801,6 @@ export interface components {
             baggageWeight?: number;
             cargoWeight?: number;
             wbStatus?: string;
-        };
-        ApiResponseWeightBalanceResponse: {
-            data?: components["schemas"]["WeightBalanceResponse"];
-            timestamp?: string;
         };
         WeightBalanceResponse: {
             /** Format: uuid */
@@ -1788,10 +1869,6 @@ export interface components {
             finalReserveFuel?: number;
             diversionFuel?: number;
         };
-        ApiResponseFlightplanResponse: {
-            data?: components["schemas"]["FlightplanResponse"];
-            timestamp?: string;
-        };
         FlightplanResponse: {
             /** Format: uuid */
             id?: string;
@@ -1859,10 +1936,6 @@ export interface components {
             passengerCount?: number;
             memo?: string;
         };
-        ApiResponseReservationResponse: {
-            data?: components["schemas"]["ReservationResponse"];
-            timestamp?: string;
-        };
         ReservationResponse: {
             /** Format: uuid */
             id?: string;
@@ -1928,10 +2001,6 @@ export interface components {
             privacyExpiryDate?: string;
             memo?: string;
         };
-        ApiResponsePassengerResponse: {
-            data?: components["schemas"]["PassengerResponse"];
-            timestamp?: string;
-        };
         PassengerResponse: {
             /** Format: uuid */
             id?: string;
@@ -1984,10 +2053,6 @@ export interface components {
             obstacleFree?: boolean;
             memo?: string;
         };
-        ApiResponseHeliportResponse: {
-            data?: components["schemas"]["HeliportResponse"];
-            timestamp?: string;
-        };
         HeliportResponse: {
             /** Format: uuid */
             id?: string;
@@ -2027,10 +2092,6 @@ export interface components {
             memo?: string;
             aircraftType?: string;
         };
-        ApiResponseClearanceResponse: {
-            data?: components["schemas"]["ClearanceResponse"];
-            timestamp?: string;
-        };
         ClearanceResponse: {
             /** Format: uuid */
             id?: string;
@@ -2063,10 +2124,6 @@ export interface components {
             notamInfo?: string;
             handoverNotes?: string;
             logStatus?: string;
-        };
-        ApiResponseDailyLogResponse: {
-            data?: components["schemas"]["DailyLogResponse"];
-            timestamp?: string;
         };
         DailyLogResponse: {
             /** Format: uuid */
@@ -2123,10 +2180,6 @@ export interface components {
             hireDate?: string;
             weightKg?: number;
         };
-        ApiResponseCrewMemberResponse: {
-            data?: components["schemas"]["CrewMemberResponse"];
-            timestamp?: string;
-        };
         CrewMemberResponse: {
             /** Format: uuid */
             id?: string;
@@ -2168,10 +2221,6 @@ export interface components {
             status?: string;
             memo?: string;
         };
-        ApiResponseCompanyResponse: {
-            data?: components["schemas"]["CompanyResponse"];
-            timestamp?: string;
-        };
         CompanyResponse: {
             /** Format: uuid */
             id?: string;
@@ -2191,13 +2240,92 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        /** @description 채팅 메시지 요청 */
+        ChatMessageRequest: {
+            /**
+             * @description 본문(필수)
+             * @example 스케줄 편집 권한을 달라고 요청합니다.
+             */
+            content: string;
+            /**
+             * @description 제목(선택)
+             * @example 권한 요청
+             */
+            subject?: string;
+            /**
+             * @description 카테고리(자유)
+             * @example REQUEST
+             */
+            category?: string;
+            /**
+             * @description 상태(OPEN|CLOSED) — 수정 시에만 사용
+             * @example CLOSED
+             */
+            status?: string;
+            /**
+             * @description 작성자 이름(선택). JWT 가 있으면 JWT 값이 우선
+             * @example operator
+             */
+            userName?: string;
+            /** @description 작성자 ID(선택). JWT 가 있으면 JWT 값이 우선 */
+            userId?: string;
+        };
+        /** @description 고객센터 채팅 메시지 */
+        ChatMessage: {
+            /**
+             * @description 메시지 UUID
+             * @example 3f5c2a8e-1234-5678-90ab-cdef01234567
+             */
+            id?: string;
+            /**
+             * @description 작성자 ID (JWT sub 또는 요청 body 값)
+             * @example operator
+             */
+            userId?: string;
+            /**
+             * @description 작성자 이름
+             * @example 홍길동
+             */
+            userName?: string;
+            /**
+             * @description 작성자 역할
+             * @example OPERATOR
+             */
+            userRole?: string;
+            /**
+             * @description 제목(선택)
+             * @example 대시보드 반영 지연 문의
+             */
+            subject?: string;
+            /**
+             * @description 카테고리(자유)
+             * @example BUG
+             */
+            category?: string;
+            /**
+             * @description 본문
+             * @example KPI 숫자가 20분째 갱신되지 않습니다.
+             */
+            content?: string;
+            /**
+             * @description 상태: OPEN | CLOSED
+             * @example OPEN
+             */
+            status?: string;
+            /**
+             * Format: date-time
+             * @description 생성 시각
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description 수정 시각
+             */
+            updatedAt?: string;
+        };
         PasswordChangeRequest: {
             currentPassword: string;
             newPassword: string;
-        };
-        ApiResponseVoid: {
-            data?: Record<string, never>;
-            timestamp?: string;
         };
         AircraftRequest: {
             registrationNo: string;
@@ -2268,20 +2396,6 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        ApiResponseAircraftResponse: {
-            data?: components["schemas"]["AircraftResponse"];
-            timestamp?: string;
-        };
-        ApiResponseString: {
-            data?: string;
-            timestamp?: string;
-        };
-        ApiResponseListMapStringObject: {
-            data?: {
-                [key: string]: Record<string, never>;
-            }[];
-            timestamp?: string;
-        };
         SettingsResetRequest: {
             category?: string;
             confirmReset?: boolean;
@@ -2298,12 +2412,6 @@ export interface components {
             passengerWeight?: number;
             baggageWeight?: number;
             seatNo?: string;
-        };
-        ApiResponseMapStringString: {
-            data?: {
-                [key: string]: string;
-            };
-            timestamp?: string;
         };
         FlightplanCreateRequest: {
             flightRules?: string;
@@ -2343,10 +2451,6 @@ export interface components {
             crewId: string;
             role: string;
         };
-        ApiResponseCrewResponse: {
-            data?: components["schemas"]["CrewResponse"];
-            timestamp?: string;
-        };
         CrewResponse: {
             /** Format: uuid */
             id?: string;
@@ -2365,10 +2469,6 @@ export interface components {
             passengerBriefing?: string;
             specialInstructions?: string;
             riskLevel?: string;
-        };
-        ApiResponseBriefingResponse: {
-            data?: components["schemas"]["BriefingResponse"];
-            timestamp?: string;
         };
         BriefingResponse: {
             /** Format: uuid */
@@ -2418,10 +2518,6 @@ export interface components {
             passengerCount?: number;
             memo?: string;
         };
-        ApiResponseFileUploadResponse: {
-            data?: components["schemas"]["FileUploadResponse"];
-            timestamp?: string;
-        };
         FileUploadResponse: {
             /** Format: uuid */
             id?: string;
@@ -2439,10 +2535,6 @@ export interface components {
         FplSubmitRequest: {
             /** Format: uuid */
             scheduleId: string;
-        };
-        ApiResponseFplSubmitResponse: {
-            data?: components["schemas"]["FplSubmitResponse"];
-            timestamp?: string;
         };
         FplSubmitResponse: {
             submitted?: boolean;
@@ -2466,10 +2558,6 @@ export interface components {
             loginId: string;
             password: string;
         };
-        ApiResponseTokenResponse: {
-            data?: components["schemas"]["TokenResponse"];
-            timestamp?: string;
-        };
         TokenResponse: {
             access_token?: string;
             refresh_token?: string;
@@ -2490,10 +2578,6 @@ export interface components {
         };
         FlightplanStatusRequest: {
             status: string;
-        };
-        ApiResponseSystemInfoResponse: {
-            data?: components["schemas"]["SystemInfoResponse"];
-            timestamp?: string;
         };
         MemoryInfo: {
             /** Format: int64 */
@@ -2523,10 +2607,6 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
-        ApiResponseHealthResponse: {
-            data?: components["schemas"]["HealthResponse"];
-            timestamp?: string;
-        };
         ComponentStatus: {
             status?: string;
             message?: string;
@@ -2537,14 +2617,6 @@ export interface components {
             redis?: components["schemas"]["ComponentStatus"];
             keycloak?: components["schemas"]["ComponentStatus"];
             /** Format: date-time */
-            timestamp?: string;
-        };
-        ApiResponseBoolean: {
-            data?: boolean;
-            timestamp?: string;
-        };
-        ApiResponseListSettingsGroupResponse: {
-            data?: components["schemas"]["SettingsGroupResponse"][];
             timestamp?: string;
         };
         SettingEntry: {
@@ -2574,27 +2646,6 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        PageInfo: {
-            /** Format: int32 */
-            number?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
-            first?: boolean;
-            last?: boolean;
-        };
-        PageResponseScheduleResponse: {
-            data?: components["schemas"]["ScheduleResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseScheduleDetailResponse: {
-            data?: components["schemas"]["ScheduleDetailResponse"];
-            timestamp?: string;
-        };
         ScheduleDetailResponse: {
             schedule?: components["schemas"]["ScheduleResponse"];
             crew?: components["schemas"]["CrewResponse"][];
@@ -2602,18 +2653,6 @@ export interface components {
             hasFpl?: boolean;
             hasWb?: boolean;
             hasBriefing?: boolean;
-        };
-        ApiResponseListPassengerResponse: {
-            data?: components["schemas"]["PassengerResponse"][];
-            timestamp?: string;
-        };
-        ApiResponseListCrewResponse: {
-            data?: components["schemas"]["CrewResponse"][];
-            timestamp?: string;
-        };
-        ApiResponseBriefingPdfResponse: {
-            data?: components["schemas"]["BriefingPdfResponse"];
-            timestamp?: string;
         };
         BriefingPdfResponse: {
             briefing?: components["schemas"]["BriefingResponse"];
@@ -2625,10 +2664,6 @@ export interface components {
             departureHeliportName?: string;
             arrivalHeliportName?: string;
             flightDate?: string;
-        };
-        ApiResponseListTimelineResponse: {
-            data?: components["schemas"]["TimelineResponse"][];
-            timestamp?: string;
         };
         TimelineItem: {
             /** Format: uuid */
@@ -2649,10 +2684,6 @@ export interface components {
             aircraftRegistration?: string;
             items?: components["schemas"]["TimelineItem"][];
         };
-        ApiResponseListCalendarResponse: {
-            data?: components["schemas"]["CalendarResponse"][];
-            timestamp?: string;
-        };
         CalendarItem: {
             /** Format: uuid */
             scheduleId?: string;
@@ -2670,15 +2701,6 @@ export interface components {
             /** Format: int32 */
             count?: number;
             schedules?: components["schemas"]["CalendarItem"][];
-        };
-        PageResponseReservationResponse: {
-            data?: components["schemas"]["ReservationResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseReservationDetailResponse: {
-            data?: components["schemas"]["ReservationDetailResponse"];
-            timestamp?: string;
         };
         ReservationDetailResponse: {
             /** Format: uuid */
@@ -2706,19 +2728,6 @@ export interface components {
             createdAt?: string;
             schedules?: components["schemas"]["ScheduleResponse"][];
         };
-        ApiResponseListScheduleResponse: {
-            data?: components["schemas"]["ScheduleResponse"][];
-            timestamp?: string;
-        };
-        PageResponsePassengerResponse: {
-            data?: components["schemas"]["PassengerResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseFlightStatisticsResponse: {
-            data?: components["schemas"]["FlightStatisticsResponse"];
-            timestamp?: string;
-        };
         FlightStatisticsResponse: {
             groupBy?: string;
             statistics?: components["schemas"]["StatisticsItem"][];
@@ -2737,13 +2746,6 @@ export interface components {
             /** Format: int32 */
             totalPassengers?: number;
             totalFuelConsumed?: number;
-        };
-        Pageable: {
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            sort?: string[];
         };
         FlightHistoryResponse: {
             /** Format: uuid */
@@ -2770,15 +2772,6 @@ export interface components {
             /** Format: int32 */
             delayMinutes?: number;
             cancelReason?: string;
-        };
-        PageResponseFlightHistoryResponse: {
-            data?: components["schemas"]["FlightHistoryResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseFlightHistoryDetailResponse: {
-            data?: components["schemas"]["FlightHistoryDetailResponse"];
-            timestamp?: string;
         };
         CrewInfo: {
             crewName?: string;
@@ -2826,15 +2819,6 @@ export interface components {
             seatNo?: string;
             boardingStatus?: string;
         };
-        PageResponseHeliportResponse: {
-            data?: components["schemas"]["HeliportResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseHeliportDetailResponse: {
-            data?: components["schemas"]["HeliportDetailResponse"];
-            timestamp?: string;
-        };
         HeliportDetailResponse: {
             /** Format: uuid */
             id?: string;
@@ -2862,27 +2846,6 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        ApiResponseListClearanceResponse: {
-            data?: components["schemas"]["ClearanceResponse"][];
-            timestamp?: string;
-        };
-        ApiResponseListHeliportResponse: {
-            data?: components["schemas"]["HeliportResponse"][];
-            timestamp?: string;
-        };
-        PageResponseFileUploadResponse: {
-            data?: components["schemas"]["FileUploadResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseListFileUploadResponse: {
-            data?: components["schemas"]["FileUploadResponse"][];
-            timestamp?: string;
-        };
-        ApiResponseWeatherResponse: {
-            data?: components["schemas"]["WeatherResponse"];
-            timestamp?: string;
-        };
         WeatherResponse: {
             icaoCode?: string;
             dataType?: string;
@@ -2892,10 +2855,6 @@ export interface components {
             /** Format: date-time */
             fetchedAt?: string;
             cached?: boolean;
-        };
-        ApiResponseSunriseSunsetResponse: {
-            data?: components["schemas"]["SunriseSunsetResponse"];
-            timestamp?: string;
         };
         SunriseSunsetResponse: {
             /** Format: double */
@@ -2911,10 +2870,6 @@ export interface components {
             /** Format: int64 */
             dayLengthMinutes?: number;
         };
-        ApiResponseNotamResponse: {
-            data?: components["schemas"]["NotamResponse"];
-            timestamp?: string;
-        };
         NotamItem: {
             notamId?: string;
             text?: string;
@@ -2928,10 +2883,6 @@ export interface components {
             /** Format: date-time */
             fetchedAt?: string;
             cached?: boolean;
-        };
-        ApiResponseListTodayFlightResponse: {
-            data?: components["schemas"]["TodayFlightResponse"][];
-            timestamp?: string;
         };
         TodayFlightResponse: {
             /** Format: uuid */
@@ -2949,10 +2900,6 @@ export interface components {
             callsign?: string;
             /** Format: int32 */
             passengerCount?: number;
-        };
-        ApiResponseDashboardSummaryResponse: {
-            data?: components["schemas"]["DashboardSummaryResponse"];
-            timestamp?: string;
         };
         DashboardSummaryResponse: {
             /** Format: int32 */
@@ -2990,10 +2937,6 @@ export interface components {
             totalAlerts?: number;
             alerts?: components["schemas"]["AlertItem"][];
         };
-        ApiResponseAlertResponse: {
-            data?: components["schemas"]["AlertResponse"];
-            timestamp?: string;
-        };
         AircraftStatusItem: {
             registrationNo?: string;
             aircraftModel?: string;
@@ -3009,19 +2952,6 @@ export interface components {
             /** Format: int32 */
             maintenanceCount?: number;
             aircraft?: components["schemas"]["AircraftStatusItem"][];
-        };
-        ApiResponseAircraftStatusResponse: {
-            data?: components["schemas"]["AircraftStatusResponse"];
-            timestamp?: string;
-        };
-        PageResponseDailyLogResponse: {
-            data?: components["schemas"]["DailyLogResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseCrewMemberDetailResponse: {
-            data?: components["schemas"]["CrewMemberDetailResponse"];
-            timestamp?: string;
         };
         CrewExperienceResponse: {
             /** Format: uuid */
@@ -3077,10 +3007,6 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        ApiResponseFlightHoursResponse: {
-            data?: components["schemas"]["FlightHoursResponse"];
-            timestamp?: string;
-        };
         FlightHoursResponse: {
             /** Format: uuid */
             crewMemberId?: string;
@@ -3089,15 +3015,6 @@ export interface components {
             monthlyHours?: number;
             totalHours?: number;
             period?: string;
-        };
-        PageResponseCompanyResponse: {
-            data?: components["schemas"]["CompanyResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
-        };
-        ApiResponseUserInfoResponse: {
-            data?: components["schemas"]["UserInfoResponse"];
-            timestamp?: string;
         };
         UserInfoResponse: {
             keycloakUserId?: string;
@@ -3108,11 +3025,6 @@ export interface components {
             department?: string;
             position?: string;
             themeSetting?: string;
-        };
-        PageResponseAircraftResponse: {
-            data?: components["schemas"]["AircraftResponse"][];
-            page?: components["schemas"]["PageInfo"];
-            timestamp?: string;
         };
         ActiveSessionResponse: {
             sessionId?: string;
@@ -3125,19 +3037,6 @@ export interface components {
             lastActivityAt?: string;
             userAgent?: string;
             active?: boolean;
-        };
-        ApiResponseListActiveSessionResponse: {
-            data?: components["schemas"]["ActiveSessionResponse"][];
-            timestamp?: string;
-        };
-        ApiResponseInteger: {
-            /** Format: int32 */
-            data?: number;
-            timestamp?: string;
-        };
-        ApiResponseServerStatusResponse: {
-            data?: components["schemas"]["ServerStatusResponse"];
-            timestamp?: string;
         };
         ServerStatusResponse: {
             /** Format: int64 */
@@ -3190,7 +3089,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -3213,7 +3114,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -3239,7 +3142,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -3261,7 +3166,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListAppSettingResponse"];
+                    "*/*": components["schemas"]["AppSettingResponse"][];
                 };
             };
         };
@@ -3285,7 +3190,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListAppSettingResponse"];
+                    "*/*": components["schemas"]["AppSettingResponse"][];
                 };
             };
         };
@@ -3311,7 +3216,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAppSettingResponse"];
+                    "*/*": components["schemas"]["AppSettingResponse"];
                 };
             };
         };
@@ -3333,7 +3238,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseScheduleDetailResponse"];
+                    "*/*": components["schemas"]["ScheduleDetailResponse"];
                 };
             };
         };
@@ -3359,7 +3264,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
@@ -3380,9 +3285,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -3403,7 +3306,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseWeightBalanceResponse"];
+                    "*/*": components["schemas"]["WeightBalanceResponse"];
                 };
             };
         };
@@ -3429,7 +3332,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseWeightBalanceResponse"];
+                    "*/*": components["schemas"]["WeightBalanceResponse"];
                 };
             };
         };
@@ -3449,13 +3352,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseWeightBalanceResponse"];
+                    "*/*": components["schemas"]["WeightBalanceResponse"];
                 };
             };
         };
@@ -3477,7 +3380,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFlightplanResponse"];
+                    "*/*": components["schemas"]["FlightplanResponse"];
                 };
             };
         };
@@ -3503,7 +3406,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFlightplanResponse"];
+                    "*/*": components["schemas"]["FlightplanResponse"];
                 };
             };
         };
@@ -3523,13 +3426,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFlightplanResponse"];
+                    "*/*": components["schemas"]["FlightplanResponse"];
                 };
             };
         };
@@ -3551,7 +3454,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReservationDetailResponse"];
+                    "*/*": components["schemas"]["ReservationDetailResponse"];
                 };
             };
         };
@@ -3577,7 +3480,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReservationResponse"];
+                    "*/*": components["schemas"]["ReservationResponse"];
                 };
             };
         };
@@ -3598,9 +3501,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -3626,7 +3527,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
@@ -3648,9 +3549,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -3671,7 +3570,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePassengerResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"];
                 };
             };
         };
@@ -3697,7 +3596,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePassengerResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"];
                 };
             };
         };
@@ -3718,9 +3617,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -3741,7 +3638,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseHeliportDetailResponse"];
+                    "*/*": components["schemas"]["HeliportDetailResponse"];
                 };
             };
         };
@@ -3767,7 +3664,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseHeliportResponse"];
+                    "*/*": components["schemas"]["HeliportResponse"];
                 };
             };
         };
@@ -3788,9 +3685,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -3816,7 +3711,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseClearanceResponse"];
+                    "*/*": components["schemas"]["ClearanceResponse"];
                 };
             };
         };
@@ -3838,9 +3733,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -3861,7 +3754,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDailyLogResponse"];
+                    "*/*": components["schemas"]["DailyLogResponse"];
                 };
             };
         };
@@ -3887,7 +3780,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDailyLogResponse"];
+                    "*/*": components["schemas"]["DailyLogResponse"];
                 };
             };
         };
@@ -3908,9 +3801,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -3931,7 +3822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCrewMemberDetailResponse"];
+                    "*/*": components["schemas"]["CrewMemberDetailResponse"];
                 };
             };
         };
@@ -3957,7 +3848,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCrewMemberResponse"];
+                    "*/*": components["schemas"]["CrewMemberResponse"];
                 };
             };
         };
@@ -3978,9 +3869,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -4001,7 +3890,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCompanyResponse"];
+                    "*/*": components["schemas"]["CompanyResponse"];
                 };
             };
         };
@@ -4027,7 +3916,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCompanyResponse"];
+                    "*/*": components["schemas"]["CompanyResponse"];
                 };
             };
         };
@@ -4048,9 +3937,75 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                content?: never;
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content: {
+                    "*/*": components["schemas"]["ChatMessage"];
+                };
+            };
+        };
+    };
+    update_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChatMessage"];
+                };
+            };
+        };
+    };
+    delete_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4072,9 +4027,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -4095,7 +4048,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAircraftResponse"];
+                    "*/*": components["schemas"]["AircraftResponse"];
                 };
             };
         };
@@ -4121,7 +4074,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAircraftResponse"];
+                    "*/*": components["schemas"]["AircraftResponse"];
                 };
             };
         };
@@ -4142,9 +4095,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -4163,7 +4114,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseString"];
+                    "*/*": {
+                        [key: string]: string;
+                    };
                 };
             };
         };
@@ -4188,7 +4141,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -4216,7 +4171,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -4238,7 +4195,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -4258,7 +4217,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    }[];
                 };
             };
         };
@@ -4280,7 +4241,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAppSettingResponse"];
+                    "*/*": components["schemas"]["AppSettingResponse"];
                 };
             };
         };
@@ -4304,7 +4265,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListAppSettingResponse"];
+                    "*/*": components["schemas"]["AppSettingResponse"][];
                 };
             };
         };
@@ -4330,7 +4291,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListAppSettingResponse"];
+                    "*/*": components["schemas"]["AppSettingResponse"][];
                 };
             };
         };
@@ -4352,7 +4313,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"][];
                 };
             };
         };
@@ -4370,13 +4331,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
@@ -4398,7 +4359,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListPassengerResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"][];
                 };
             };
         };
@@ -4418,13 +4379,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePassengerResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"];
                 };
             };
         };
@@ -4446,7 +4407,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringString"];
+                    "*/*": {
+                        [key: string]: string;
+                    };
                 };
             };
         };
@@ -4468,7 +4431,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListCrewResponse"];
+                    "*/*": components["schemas"]["CrewResponse"][];
                 };
             };
         };
@@ -4488,13 +4451,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCrewResponse"];
+                    "*/*": components["schemas"]["CrewResponse"];
                 };
             };
         };
@@ -4516,7 +4479,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseBriefingResponse"];
+                    "*/*": components["schemas"]["BriefingResponse"];
                 };
             };
         };
@@ -4536,13 +4499,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseBriefingResponse"];
+                    "*/*": components["schemas"]["BriefingResponse"];
                 };
             };
         };
@@ -4554,8 +4517,6 @@ export interface operations {
                 companyId?: string;
                 startDate?: string;
                 endDate?: string;
-                page?: number;
-                size?: number;
             };
             header?: never;
             path?: never;
@@ -4569,7 +4530,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseReservationResponse"];
+                    "*/*": components["schemas"]["ReservationResponse"][];
                 };
             };
         };
@@ -4587,13 +4548,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReservationResponse"];
+                    "*/*": components["schemas"]["ReservationResponse"];
                 };
             };
         };
@@ -4615,7 +4576,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"][];
                 };
             };
         };
@@ -4635,13 +4596,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
@@ -4662,9 +4623,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -4674,10 +4633,6 @@ export interface operations {
                 keyword?: string;
                 companyId?: string;
                 status?: string;
-                page?: number;
-                size?: number;
-                sort?: string;
-                direction?: string;
             };
             header?: never;
             path?: never;
@@ -4691,7 +4646,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponsePassengerResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"][];
                 };
             };
         };
@@ -4709,13 +4664,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePassengerResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"];
                 };
             };
         };
@@ -4725,10 +4680,6 @@ export interface operations {
             query?: {
                 keyword?: string;
                 status?: string;
-                page?: number;
-                size?: number;
-                sort?: string;
-                direction?: string;
             };
             header?: never;
             path?: never;
@@ -4742,7 +4693,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseHeliportResponse"];
+                    "*/*": components["schemas"]["HeliportResponse"][];
                 };
             };
         };
@@ -4760,13 +4711,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseHeliportResponse"];
+                    "*/*": components["schemas"]["HeliportResponse"];
                 };
             };
         };
@@ -4788,7 +4739,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListClearanceResponse"];
+                    "*/*": components["schemas"]["ClearanceResponse"][];
                 };
             };
         };
@@ -4808,23 +4759,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseClearanceResponse"];
+                    "*/*": components["schemas"]["ClearanceResponse"];
                 };
             };
         };
     };
     list_2: {
         parameters: {
-            query: {
+            query?: {
                 /** @description 문서 타입 필터 (FLIGHTPLAN, WEIGHT_BALANCE, BRIEFING, DAILY_LOG, PASSENGER_MANIFEST) */
                 entityType?: string;
-                pageable: components["schemas"]["Pageable"];
             };
             header?: never;
             path?: never;
@@ -4838,7 +4788,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseFileUploadResponse"];
+                    "*/*": components["schemas"]["FileUploadResponse"][];
                 };
             };
         };
@@ -4846,9 +4796,9 @@ export interface operations {
     upload: {
         parameters: {
             query?: {
-                /** @description 문서 타입 (FLIGHTPLAN, WEIGHT_BALANCE, BRIEFING, DAILY_LOG, PASSENGER_MANIFEST) */
+                /** @description 문서 타입 */
                 entityType?: string;
-                /** @description 연결할 문서 ID (scheduleId 또는 dailyLogId) */
+                /** @description 연결할 문서 ID */
                 entityId?: string;
             };
             header?: never;
@@ -4870,7 +4820,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFileUploadResponse"];
+                    "*/*": components["schemas"]["FileUploadResponse"];
                 };
             };
         };
@@ -4894,17 +4844,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFplSubmitResponse"];
+                    "*/*": components["schemas"]["FplSubmitResponse"];
                 };
             };
         };
     };
     listDailyLogs: {
         parameters: {
-            query: {
+            query?: {
                 startDate?: string;
                 endDate?: string;
-                pageable: components["schemas"]["Pageable"];
             };
             header?: never;
             path?: never;
@@ -4918,7 +4867,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseDailyLogResponse"];
+                    "*/*": components["schemas"]["DailyLogResponse"][];
                 };
             };
         };
@@ -4936,13 +4885,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDailyLogResponse"];
+                    "*/*": components["schemas"]["DailyLogResponse"];
                 };
             };
         };
@@ -4953,10 +4902,6 @@ export interface operations {
                 keyword?: string;
                 status?: string;
                 crewRole?: string;
-                page?: number;
-                size?: number;
-                sort?: string;
-                direction?: string;
             };
             header?: never;
             path?: never;
@@ -4970,7 +4915,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -4988,13 +4935,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCrewMemberResponse"];
+                    "*/*": components["schemas"]["CrewMemberResponse"];
                 };
             };
         };
@@ -5004,10 +4951,6 @@ export interface operations {
             query?: {
                 keyword?: string;
                 status?: string;
-                page?: number;
-                size?: number;
-                sort?: string;
-                direction?: string;
             };
             header?: never;
             path?: never;
@@ -5021,7 +4964,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseCompanyResponse"];
+                    "*/*": components["schemas"]["CompanyResponse"][];
                 };
             };
         };
@@ -5039,13 +4982,86 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CompanyResponse"];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                category?: string;
+                status?: string;
+                userId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCompanyResponse"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChatMessage"];
+                };
+            };
+        };
+    };
+    clearAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -5069,7 +5085,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTokenResponse"];
+                    "*/*": components["schemas"]["TokenResponse"];
                 };
             };
         };
@@ -5093,7 +5109,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseTokenResponse"];
+                    "*/*": components["schemas"]["TokenResponse"];
                 };
             };
         };
@@ -5116,9 +5132,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -5126,10 +5140,6 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string;
-                page?: number;
-                size?: number;
-                sort?: string;
-                direction?: string;
             };
             header?: never;
             path?: never;
@@ -5143,7 +5153,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseAircraftResponse"];
+                    "*/*": components["schemas"]["AircraftResponse"][];
                 };
             };
         };
@@ -5161,13 +5171,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAircraftResponse"];
+                    "*/*": components["schemas"]["AircraftResponse"];
                 };
             };
         };
@@ -5193,7 +5203,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
@@ -5219,7 +5229,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseScheduleResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
@@ -5245,7 +5255,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFlightplanResponse"];
+                    "*/*": components["schemas"]["FlightplanResponse"];
                 };
             };
         };
@@ -5267,7 +5277,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseBriefingResponse"];
+                    "*/*": components["schemas"]["BriefingResponse"];
                 };
             };
         };
@@ -5291,7 +5301,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCrewMemberResponse"];
+                    "*/*": components["schemas"]["CrewMemberResponse"];
+                };
+            };
+        };
+    };
+    reopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChatMessage"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChatMessage"];
                 };
             };
         };
@@ -5311,7 +5365,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSystemInfoResponse"];
+                    "*/*": components["schemas"]["SystemInfoResponse"];
                 };
             };
         };
@@ -5331,7 +5385,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseHealthResponse"];
+                    "*/*": components["schemas"]["HealthResponse"];
                 };
             };
         };
@@ -5411,7 +5465,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    }[];
                 };
             };
         };
@@ -5431,7 +5487,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    }[];
                 };
             };
         };
@@ -5491,7 +5549,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseBoolean"];
+                    "*/*": boolean;
                 };
             };
         };
@@ -5511,7 +5569,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSettingsGroupResponse"];
+                    "*/*": components["schemas"]["SettingsGroupResponse"][];
                 };
             };
         };
@@ -5531,7 +5589,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringString"];
+                    "*/*": {
+                        [key: string]: string;
+                    };
                 };
             };
         };
@@ -5553,7 +5613,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseBriefingPdfResponse"];
+                    "*/*": components["schemas"]["BriefingPdfResponse"];
                 };
             };
         };
@@ -5576,7 +5636,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListTimelineResponse"];
+                    "*/*": components["schemas"]["TimelineResponse"][];
                 };
             };
         };
@@ -5599,7 +5659,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListCalendarResponse"];
+                    "*/*": components["schemas"]["CalendarResponse"][];
                 };
             };
         };
@@ -5623,18 +5683,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFlightStatisticsResponse"];
+                    "*/*": components["schemas"]["FlightStatisticsResponse"];
                 };
             };
         };
     };
     getFlightHistory: {
         parameters: {
-            query: {
+            query?: {
                 startDate?: string;
                 endDate?: string;
                 aircraftId?: string;
-                pageable: components["schemas"]["Pageable"];
             };
             header?: never;
             path?: never;
@@ -5648,7 +5707,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseFlightHistoryResponse"];
+                    "*/*": components["schemas"]["FlightHistoryResponse"][];
                 };
             };
         };
@@ -5670,7 +5729,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFlightHistoryDetailResponse"];
+                    "*/*": components["schemas"]["FlightHistoryDetailResponse"];
                 };
             };
         };
@@ -5716,7 +5775,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListHeliportResponse"];
+                    "*/*": components["schemas"]["HeliportResponse"][];
                 };
             };
         };
@@ -5743,7 +5802,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -5759,18 +5818,16 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
     findByEntity: {
         parameters: {
             query: {
-                /** @description 문서 타입 (FLIGHTPLAN, WEIGHT_BALANCE, BRIEFING, DAILY_LOG, PASSENGER_MANIFEST) */
+                /** @description 문서 타입 */
                 entityType: string;
-                /** @description 연결된 문서 ID (scheduleId 또는 dailyLogId) */
+                /** @description 연결된 문서 ID */
                 entityId: string;
             };
             header?: never;
@@ -5785,7 +5842,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListFileUploadResponse"];
+                    "*/*": components["schemas"]["FileUploadResponse"][];
                 };
             };
         };
@@ -5808,7 +5865,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseWeatherResponse"];
+                    "*/*": components["schemas"]["WeatherResponse"];
                 };
             };
         };
@@ -5832,7 +5889,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSunriseSunsetResponse"];
+                    "*/*": components["schemas"]["SunriseSunsetResponse"];
                 };
             };
         };
@@ -5854,7 +5911,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseNotamResponse"];
+                    "*/*": components["schemas"]["NotamResponse"];
                 };
             };
         };
@@ -5874,7 +5931,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListTodayFlightResponse"];
+                    "*/*": components["schemas"]["TodayFlightResponse"][];
                 };
             };
         };
@@ -5894,7 +5951,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDashboardSummaryResponse"];
+                    "*/*": components["schemas"]["DashboardSummaryResponse"];
                 };
             };
         };
@@ -5934,7 +5991,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAlertResponse"];
+                    "*/*": components["schemas"]["AlertResponse"];
                 };
             };
         };
@@ -5954,7 +6011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAircraftStatusResponse"];
+                    "*/*": components["schemas"]["AircraftStatusResponse"];
                 };
             };
         };
@@ -5978,7 +6035,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseFlightHoursResponse"];
+                    "*/*": components["schemas"]["FlightHoursResponse"];
                 };
             };
         };
@@ -6004,7 +6061,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    whoami: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    subscribe_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
                 };
             };
         };
@@ -6024,7 +6125,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseUserInfoResponse"];
+                    "*/*": components["schemas"]["UserInfoResponse"];
                 };
             };
         };
@@ -6044,7 +6145,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListActiveSessionResponse"];
+                    "*/*": components["schemas"]["ActiveSessionResponse"][];
                 };
             };
         };
@@ -6064,7 +6165,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseInteger"];
+                    "*/*": number;
                 };
             };
         };
@@ -6084,7 +6185,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseServerStatusResponse"];
+                    "*/*": components["schemas"]["ServerStatusResponse"];
                 };
             };
         };
@@ -6106,7 +6207,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
                 };
             };
         };
@@ -6126,7 +6229,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListMapStringObject"];
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    }[];
                 };
             };
         };
@@ -6148,9 +6253,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -6171,9 +6274,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -6193,9 +6294,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
+                content?: never;
             };
         };
     };
@@ -6216,7 +6315,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseInteger"];
+                    "*/*": number;
                 };
             };
         };

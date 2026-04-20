@@ -2,7 +2,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ClientsPage from "@/app/(main)/resource/clients/page";
 
-const getPageMock = jest.fn();
 const getMock = jest.fn();
 const postMock = jest.fn();
 const putMock = jest.fn();
@@ -11,7 +10,6 @@ const deleteMock = jest.fn();
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
-    getPage: (...args: unknown[]) => getPageMock(...args),
     post: (...args: unknown[]) => postMock(...args),
     put: (...args: unknown[]) => putMock(...args),
     delete: (...args: unknown[]) => deleteMock(...args),
@@ -35,21 +33,18 @@ function renderPage() {
 
 describe("ClientsPage", () => {
   beforeEach(() => {
-    getPageMock.mockReset();
+    getMock.mockReset();
   });
 
   test("목록 로드 golden path", async () => {
-    getPageMock.mockResolvedValue({
-      items: [
-        {
-          id: "co1",
-          companyName: "Acme",
-          ceoName: "홍길동",
-          status: "ACTIVE",
-        },
-      ],
-      page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
-    });
+    getMock.mockResolvedValue([
+      {
+        id: "co1",
+        companyName: "Acme",
+        ceoName: "홍길동",
+        status: "ACTIVE",
+      },
+    ]);
     renderPage();
     await waitFor(() => {
       expect(screen.getByText("Acme")).toBeInTheDocument();

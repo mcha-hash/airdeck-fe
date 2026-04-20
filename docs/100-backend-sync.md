@@ -48,7 +48,8 @@
 
 ### 0.3 OpenAPI 타입 자동 생성
 - [x] Impl: `package.json` scripts 추가 — `"gen:api": "openapi-typescript http://192.168.0.16:8093/api-docs -o src/types/api.ts"`
-- [x] Impl: 최초 실행하여 `src/types/api.ts` 생성 (2026-04-20, 6,224 라인)
+- [x] Impl: 실행하여 `src/types/api.ts` 재생성 (2026-04-20, 6,323 라인 — BE 응답 래퍼 제거 반영)
+- [x] Impl: BE 응답 구조 단순화 반영 — `ApiResponse<T>`/`PageResponse<T>` 래퍼 제거, 목록은 `T[]` 로 직접 반환. `src/lib/api/client.ts` 에서 unwrap 로직 제거(`request` 만 유지, `requestPage`·`getPage` 삭제). 서비스(aircraft/heliport/crew/passenger/company) list 시그니처를 `Promise<T[]>` 로 변경, `page/size/sort/direction` 파라미터 제거. 리소스 페이지 5종에서 pagination state/UI 제거.
 - [x] Test: `import type { components } from "@/types/api"` 컴파일 통과 확인 (`npx tsc --noEmit`)
 
 ### 0.4 Keycloak 클라이언트 (`src/lib/keycloak.ts`)
@@ -66,10 +67,10 @@
 
 ### 0.6 API 클라이언트 (`src/lib/api/client.ts`)
 - [x] Impl: fetch 래퍼 — `baseURL` 주입, 매 요청 전 `await ensureFreshToken()` → `Authorization: Bearer` 자동 부착
-- [x] Impl: 응답 unwrap — `ApiResponse<T>` → `T`, `PageResponse<T>` → `{ items, page }`
+- [x] Impl: 응답은 BE 가 래핑 없이 데이터 본문을 직접 반환하므로 언래핑 로직 없이 `request` 만 제공
 - [x] Impl: 에러 처리 — 4xx/5xx 토스트(`sonner`), 401 → `keycloak.login()` 재호출
-- [x] Impl: 공용 타입 `src/lib/api/types.ts` (`ApiResponse`, `PageResponse`, `PageInfo`)
-- [x] Test: `__test__/client.test.ts` — Bearer 헤더 부착, ApiResponse 언래핑, 401 분기 (msw 또는 fetch mock)
+- [x] Impl: 공용 타입 `src/lib/api/types.ts` (`ApiError` 만)
+- [x] Test: `__test__/client.test.ts` — Bearer 헤더 부착, JSON/배열 반환, 401 분기, 쿼리 파라미터
 
 ### 0.7 TanStack Query Provider (`src/components/providers/query-provider.tsx`)
 - [x] Impl: `QueryClient` 기본 옵션 — staleTime 30s, retry 1, refetchOnWindowFocus false
@@ -86,11 +87,10 @@
 ## Phase 1 — 자원(마스터데이터)
 
 ### 1.1 기체 (`aircraft-controller`, 5 EP) — `/api/v1/aircraft` (BE 실경로)
-- [x] Impl: `src/services/aircraft.ts` — list/detail/create/update/delete + 키 팩토리
+- [x] Impl: `src/services/aircraft.ts` — list/detail/create/update/delete + 키 팩토리 (list 는 `Promise<Aircraft[]>`)
 - [x] Impl: `src/app/(main)/resource/fleet/page.tsx` mock import 제거 → `useAircraftList`
 - [x] Impl: 카드/필터/상세 컴포넌트 데이터 소스 교체 (`AircraftResponse`/`AircraftRequest` 기반)
 - [x] Impl: 생성/수정 폼 mutation 연결 + `aircraftKeys.lists()` invalidate
-- [x] Impl: 페이지네이션 컨트롤(`page/size/sort/direction`) UI 연결
 - [x] Impl: 로딩/에러/빈 상태 표시 (`data-testid` 로 검증 가능)
 - [x] Test: `services/__test__/aircraft.test.ts` — 응답 매핑, 키 팩토리 (6건)
 - [x] Test: `resource/fleet/__test__/page.test.tsx` — 목록 렌더, 에러, mutation 후 refetch (3건)

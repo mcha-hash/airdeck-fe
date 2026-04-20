@@ -1,4 +1,4 @@
-import { request, requestPage } from "@/lib/api/client";
+import { request } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
 const ensureFreshTokenMock = jest.fn();
@@ -54,7 +54,7 @@ describe("api client", () => {
   };
 
   test("요청 시 Authorization: Bearer 헤더를 자동 부착한다", async () => {
-    const fetchMock = mockFetchOnce(200, { data: { id: 1 }, timestamp: "t" });
+    const fetchMock = mockFetchOnce(200, { id: 1 });
 
     await request<{ id: number }>("/api/v1/aircraft/1");
 
@@ -64,26 +64,23 @@ describe("api client", () => {
     expect(headers.get("Authorization")).toBe("Bearer fresh-token");
   });
 
-  test("ApiResponse.data 로 언래핑한다", async () => {
-    mockFetchOnce(200, { data: { id: 42, name: "demo" }, timestamp: "t" });
+  test("응답 JSON 을 그대로 반환한다", async () => {
+    mockFetchOnce(200, { id: 42, name: "demo" });
 
-    const result = await request<{ id: number; name: string }>("/api/v1/aircraft/42");
+    const result = await request<{ id: number; name: string }>(
+      "/api/v1/aircraft/42"
+    );
 
     expect(result).toEqual({ id: 42, name: "demo" });
   });
 
-  test("PageResponse 를 { items, page } 로 변환한다", async () => {
-    mockFetchOnce(200, {
-      data: [{ id: 1 }, { id: 2 }],
-      page: { number: 0, size: 20, totalElements: 2, totalPages: 1, first: true, last: true },
-      timestamp: "t",
-    });
+  test("배열 응답도 그대로 반환한다", async () => {
+    mockFetchOnce(200, [{ id: 1 }, { id: 2 }]);
 
-    const result = await requestPage<{ id: number }>("/api/v1/aircraft");
+    const result = await request<{ id: number }[]>("/api/v1/aircraft");
 
-    expect(result.items).toHaveLength(2);
-    expect(result.page.totalElements).toBe(2);
-    expect(result.page.number).toBe(0);
+    expect(result).toHaveLength(2);
+    expect(result[0].id).toBe(1);
   });
 
   test("401 응답 시 keycloak.login 으로 재인증을 호출한다", async () => {
@@ -95,23 +92,24 @@ describe("api client", () => {
   });
 
   test("쿼리 파라미터를 URL에 붙인다", async () => {
-    const fetchMock = mockFetchOnce(200, { data: [], page: { number: 0, size: 20, totalElements: 0, totalPages: 0 } });
+    const fetchMock = mockFetchOnce(200, []);
 
-    await requestPage("/api/v1/aircraft", {
-      query: { page: 0, size: 20, sort: "registrationNo", direction: "ASC" },
+    await request("/api/v1/aircraft", {
+      method: "GET",
+      query: { keyword: "H1", status: "AVAILABLE" },
     });
 
     const [url] = fetchMock.mock.calls[0];
-    expect(url).toContain("page=0");
-    expect(url).toContain("size=20");
-    expect(url).toContain("sort=registrationNo");
-    expect(url).toContain("direction=ASC");
+    expect(url).toContain("keyword=H1");
+    expect(url).toContain("status=AVAILABLE");
   });
 
   test("에러 응답 시 ApiError 를 throw 하고 message 추출", async () => {
     mockFetchOnce(400, { message: "유효성 검증 실패" });
 
-    await expect(request("/api/v1/aircraft", { method: "POST" })).rejects.toMatchObject({
+    await expect(
+      request("/api/v1/aircraft", { method: "POST" })
+    ).rejects.toMatchObject({
       status: 400,
       message: "유효성 검증 실패",
     });

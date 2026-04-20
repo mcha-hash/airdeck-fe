@@ -1,11 +1,6 @@
 import { toast } from "sonner";
 import { ensureFreshToken, getToken, login } from "@/lib/keycloak";
-import {
-  ApiError,
-  type ApiResponse,
-  type PageResponse,
-  type UnwrappedPage,
-} from "@/lib/api/types";
+import { ApiError } from "@/lib/api/types";
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
@@ -55,24 +50,6 @@ async function parseBody(response: Response): Promise<unknown> {
     return response.json();
   }
   return response.text();
-}
-
-function isWrapped(value: unknown): value is { data?: unknown; timestamp?: string } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    ("data" in value || "timestamp" in value)
-  );
-}
-
-function isPageResponse<T>(value: unknown): value is PageResponse<T> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "page" in value &&
-    "data" in value &&
-    Array.isArray((value as PageResponse<T>).data)
-  );
 }
 
 function extractErrorMessage(parsed: unknown, status: number): string {
@@ -125,61 +102,7 @@ export async function request<T>(
     throw new ApiError(response.status, message, parsed);
   }
 
-  if (isWrapped(parsed) && "data" in parsed) {
-    return (parsed as ApiResponse<T>).data as T;
-  }
   return parsed as T;
-}
-
-export async function requestPage<T>(
-  path: string,
-  init: ApiRequestInit = {}
-): Promise<UnwrappedPage<T>> {
-  const {
-    query,
-    skipAuth = false,
-    headers: initHeaders,
-    body: _body,
-    ...rest
-  } = init;
-  const headers = new Headers(initHeaders);
-  await attachAuthHeader(headers, skipAuth);
-
-  const response = await fetch(buildUrl(path, query), {
-    ...rest,
-    method: init.method ?? "GET",
-    headers,
-  });
-
-  if (response.status === 401) {
-    await login();
-    throw new ApiError(401, "인증이 필요합니다.", null);
-  }
-
-  const parsed = await parseBody(response);
-
-  if (!response.ok) {
-    const message = extractErrorMessage(parsed, response.status);
-    toast.error(message);
-    throw new ApiError(response.status, message, parsed);
-  }
-
-  if (isPageResponse<T>(parsed)) {
-    return {
-      items: parsed.data ?? [],
-      page: parsed.page ?? {
-        number: 0,
-        size: 0,
-        totalElements: 0,
-        totalPages: 0,
-      },
-    };
-  }
-  throw new ApiError(
-    200,
-    "페이지 응답 형식이 아닙니다.",
-    parsed
-  );
 }
 
 export const apiClient = {
@@ -193,6 +116,4 @@ export const apiClient = {
     request<T>(path, { ...init, method: "PATCH", body }),
   delete: <T>(path: string, init?: ApiRequestInit) =>
     request<T>(path, { ...init, method: "DELETE" }),
-  getPage: <T>(path: string, init?: ApiRequestInit) =>
-    requestPage<T>(path, { ...init, method: "GET" }),
 };

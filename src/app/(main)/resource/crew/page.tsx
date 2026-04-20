@@ -17,8 +17,6 @@ import {
   type CrewRequest,
 } from "@/services/crew";
 
-const DEFAULT_PAGE_SIZE = 20;
-
 function normalizeSelect(value?: string) {
   return !value || value === "All" ? undefined : value;
 }
@@ -31,30 +29,23 @@ export default function CrewPage() {
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
   const [crewRole, setCrewRole] = React.useState<string | undefined>(undefined);
-  const [page, setPage] = React.useState<number>(0);
 
   const listQuery = useCrewList({
     keyword: keyword || undefined,
     status,
     crewRole,
-    page,
-    size: DEFAULT_PAGE_SIZE,
-    sort: "employeeNo",
-    direction: "ASC",
   });
 
   const createMutation = useCreateCrew();
   const updateMutation = useUpdateCrew();
   const deleteMutation = useDeleteCrew();
 
-  const items = listQuery.data?.items ?? [];
-  const pageInfo = listQuery.data?.page;
+  const items = listQuery.data ?? [];
 
   const handleFilter = (filters: CrewFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
     setStatus(normalizeSelect(filters.status));
     setCrewRole(normalizeSelect(filters.crewRole));
-    setPage(0);
   };
 
   const handleSave = async (request: CrewRequest, id?: string) => {
@@ -110,11 +101,6 @@ export default function CrewPage() {
               isLoading={listQuery.isPending}
               isError={listQuery.isError}
               onRetry={() => listQuery.refetch()}
-              page={pageInfo?.number ?? 0}
-              pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
-              totalPages={pageInfo?.totalPages}
-              totalElements={pageInfo?.totalElements}
-              onPageChange={setPage}
             />
           }
           rightPanel={

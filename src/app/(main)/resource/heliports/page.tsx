@@ -17,8 +17,6 @@ import {
   type HeliportRequest,
 } from "@/services/heliport";
 
-const DEFAULT_PAGE_SIZE = 20;
-
 export default function HeliportsPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Heliport | null>(null);
@@ -26,30 +24,23 @@ export default function HeliportsPage() {
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
-  const [page, setPage] = React.useState<number>(0);
 
   const listQuery = useHeliportList({
     keyword: keyword || undefined,
     status,
-    page,
-    size: DEFAULT_PAGE_SIZE,
-    sort: "heliportCode",
-    direction: "ASC",
   });
 
   const createMutation = useCreateHeliport();
   const updateMutation = useUpdateHeliport();
   const deleteMutation = useDeleteHeliport();
 
-  const items = listQuery.data?.items ?? [];
-  const pageInfo = listQuery.data?.page;
+  const items = listQuery.data ?? [];
 
   const handleFilter = (filters: HeliportFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
     setStatus(
       !filters.status || filters.status === "All" ? undefined : filters.status
     );
-    setPage(0);
   };
 
   const handleSave = async (request: HeliportRequest, id?: string) => {
@@ -104,11 +95,6 @@ export default function HeliportsPage() {
             isLoading={listQuery.isPending}
             isError={listQuery.isError}
             onRetry={() => listQuery.refetch()}
-            page={pageInfo?.number ?? 0}
-            pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
-            totalPages={pageInfo?.totalPages}
-            totalElements={pageInfo?.totalElements}
-            onPageChange={setPage}
           />
         }
         rightPanel={

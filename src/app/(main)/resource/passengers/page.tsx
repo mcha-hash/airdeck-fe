@@ -17,8 +17,6 @@ import {
   type PassengerRequest,
 } from "@/services/passenger";
 
-const DEFAULT_PAGE_SIZE = 20;
-
 export default function PassengersPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Passenger | null>(
@@ -28,30 +26,23 @@ export default function PassengersPage() {
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
-  const [page, setPage] = React.useState<number>(0);
 
   const listQuery = usePassengerList({
     keyword: keyword || undefined,
     status,
-    page,
-    size: DEFAULT_PAGE_SIZE,
-    sort: "passengerName",
-    direction: "ASC",
   });
 
   const createMutation = useCreatePassenger();
   const updateMutation = useUpdatePassenger();
   const deleteMutation = useDeletePassenger();
 
-  const items = listQuery.data?.items ?? [];
-  const pageInfo = listQuery.data?.page;
+  const items = listQuery.data ?? [];
 
   const handleFilter = (filters: PassengerFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
     setStatus(
       !filters.status || filters.status === "All" ? undefined : filters.status
     );
-    setPage(0);
   };
 
   const handleSave = async (request: PassengerRequest, id?: string) => {
@@ -106,11 +97,6 @@ export default function PassengersPage() {
             isLoading={listQuery.isPending}
             isError={listQuery.isError}
             onRetry={() => listQuery.refetch()}
-            page={pageInfo?.number ?? 0}
-            pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
-            totalPages={pageInfo?.totalPages}
-            totalElements={pageInfo?.totalElements}
-            onPageChange={setPage}
           />
         }
         rightPanel={

@@ -7,7 +7,6 @@ import {
 } from "@/services/company";
 
 const getMock = jest.fn();
-const getPageMock = jest.fn();
 const postMock = jest.fn();
 const putMock = jest.fn();
 const deleteApiMock = jest.fn();
@@ -15,7 +14,6 @@ const deleteApiMock = jest.fn();
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
-    getPage: (...args: unknown[]) => getPageMock(...args),
     post: (...args: unknown[]) => postMock(...args),
     put: (...args: unknown[]) => putMock(...args),
     delete: (...args: unknown[]) => deleteApiMock(...args),
@@ -32,20 +30,16 @@ describe("companyKeys", () => {
 describe("company services", () => {
   beforeEach(() => {
     getMock.mockReset();
-    getPageMock.mockReset();
     postMock.mockReset();
     putMock.mockReset();
     deleteApiMock.mockReset();
   });
 
-  test("list 경로", async () => {
-    getPageMock.mockResolvedValue({
-      items: [],
-      page: { number: 0, size: 20, totalElements: 0, totalPages: 0 },
-    });
-    await fetchCompanyList({ keyword: "acme", page: 0, size: 20 });
-    expect(getPageMock).toHaveBeenCalledWith("/api/v1/companies", {
-      query: { keyword: "acme", page: 0, size: 20 },
+  test("list 경로, 배열 반환", async () => {
+    getMock.mockResolvedValue([]);
+    await fetchCompanyList({ keyword: "acme" });
+    expect(getMock).toHaveBeenCalledWith("/api/v1/companies", {
+      query: { keyword: "acme" },
     });
   });
 

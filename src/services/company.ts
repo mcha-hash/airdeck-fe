@@ -4,7 +4,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { UnwrappedPage } from "@/lib/api/types";
 import type { components } from "@/types/api";
 
 export type Company = components["schemas"]["CompanyResponse"];
@@ -13,10 +12,6 @@ export type CompanyRequest = components["schemas"]["CompanyRequest"];
 export interface CompanyListParams {
   keyword?: string;
   status?: string;
-  page?: number;
-  size?: number;
-  sort?: string;
-  direction?: "ASC" | "DESC";
 }
 
 const BASE = "/api/v1/companies";
@@ -31,8 +26,8 @@ export const companyKeys = {
 
 export async function fetchCompanyList(
   params: CompanyListParams
-): Promise<UnwrappedPage<Company>> {
-  return apiClient.getPage<Company>(BASE, { query: { ...params } });
+): Promise<Company[]> {
+  return apiClient.get<Company[]>(BASE, { query: { ...params } });
 }
 
 export async function fetchCompanyDetail(id: string): Promise<Company> {
@@ -55,7 +50,7 @@ export async function deleteCompany(id: string): Promise<void> {
 }
 
 export function useCompanyList(params: CompanyListParams) {
-  return useQuery<UnwrappedPage<Company>>({
+  return useQuery<Company[]>({
     queryKey: companyKeys.list(params),
     queryFn: () => fetchCompanyList(params),
     placeholderData: (prev) => prev,

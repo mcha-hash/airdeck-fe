@@ -1,28 +1,3 @@
-export interface ApiResponse<T> {
-  data?: T;
-  timestamp?: string;
-}
-
-export interface PageInfo {
-  number: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-  first?: boolean;
-  last?: boolean;
-}
-
-export interface PageResponse<T> {
-  data?: T[];
-  page?: PageInfo;
-  timestamp?: string;
-}
-
-export interface UnwrappedPage<T> {
-  items: T[];
-  page: PageInfo;
-}
-
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;

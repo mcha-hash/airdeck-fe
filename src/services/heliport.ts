@@ -4,7 +4,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { UnwrappedPage } from "@/lib/api/types";
 import type { components } from "@/types/api";
 
 export type Heliport = components["schemas"]["HeliportResponse"];
@@ -15,10 +14,6 @@ export type ClearanceRequest = components["schemas"]["ClearanceRequest"];
 export interface HeliportListParams {
   keyword?: string;
   status?: string;
-  page?: number;
-  size?: number;
-  sort?: string;
-  direction?: "ASC" | "DESC";
 }
 
 const BASE = "/api/v1/heliports";
@@ -36,8 +31,8 @@ export const heliportKeys = {
 
 export async function fetchHeliportList(
   params: HeliportListParams
-): Promise<UnwrappedPage<Heliport>> {
-  return apiClient.getPage<Heliport>(BASE, { query: { ...params } });
+): Promise<Heliport[]> {
+  return apiClient.get<Heliport[]>(BASE, { query: { ...params } });
 }
 
 export async function fetchHeliportDetail(id: string): Promise<Heliport> {
@@ -95,7 +90,7 @@ export async function deleteClearance(
 }
 
 export function useHeliportList(params: HeliportListParams) {
-  return useQuery<UnwrappedPage<Heliport>>({
+  return useQuery<Heliport[]>({
     queryKey: heliportKeys.list(params),
     queryFn: () => fetchHeliportList(params),
     placeholderData: (prev) => prev,

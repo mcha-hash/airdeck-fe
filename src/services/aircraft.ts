@@ -4,7 +4,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { UnwrappedPage } from "@/lib/api/types";
 import type { components } from "@/types/api";
 
 export type Aircraft = components["schemas"]["AircraftResponse"];
@@ -12,10 +11,6 @@ export type AircraftRequest = components["schemas"]["AircraftRequest"];
 
 export interface AircraftListParams {
   keyword?: string;
-  page?: number;
-  size?: number;
-  sort?: string;
-  direction?: "ASC" | "DESC";
 }
 
 const BASE = "/api/v1/aircraft";
@@ -30,8 +25,8 @@ export const aircraftKeys = {
 
 export async function fetchAircraftList(
   params: AircraftListParams
-): Promise<UnwrappedPage<Aircraft>> {
-  return apiClient.getPage<Aircraft>(BASE, { query: { ...params } });
+): Promise<Aircraft[]> {
+  return apiClient.get<Aircraft[]>(BASE, { query: { ...params } });
 }
 
 export async function fetchAircraftDetail(id: string): Promise<Aircraft> {
@@ -54,7 +49,7 @@ export async function deleteAircraft(id: string): Promise<void> {
 }
 
 export function useAircraftList(params: AircraftListParams) {
-  return useQuery<UnwrappedPage<Aircraft>>({
+  return useQuery<Aircraft[]>({
     queryKey: aircraftKeys.list(params),
     queryFn: () => fetchAircraftList(params),
     placeholderData: (prev) => prev,

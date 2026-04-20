@@ -12,7 +12,6 @@ import {
 } from "@/services/heliport";
 
 const getMock = jest.fn();
-const getPageMock = jest.fn();
 const postMock = jest.fn();
 const putMock = jest.fn();
 const deleteApiMock = jest.fn();
@@ -20,7 +19,6 @@ const deleteApiMock = jest.fn();
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
-    getPage: (...args: unknown[]) => getPageMock(...args),
     post: (...args: unknown[]) => postMock(...args),
     put: (...args: unknown[]) => putMock(...args),
     delete: (...args: unknown[]) => deleteApiMock(...args),
@@ -30,10 +28,10 @@ jest.mock("@/lib/api/client", () => ({
 describe("heliportKeys", () => {
   test("계층 구조", () => {
     expect(heliportKeys.all).toEqual(["heliport"]);
-    expect(heliportKeys.list({ page: 0 })).toEqual([
+    expect(heliportKeys.list({ keyword: "RK" })).toEqual([
       "heliport",
       "list",
-      { page: 0 },
+      { keyword: "RK" },
     ]);
     expect(heliportKeys.detail("h1")).toEqual(["heliport", "detail", "h1"]);
     expect(heliportKeys.clearances("h1")).toEqual([
@@ -49,20 +47,16 @@ describe("heliportKeys", () => {
 describe("heliport services", () => {
   beforeEach(() => {
     getMock.mockReset();
-    getPageMock.mockReset();
     postMock.mockReset();
     putMock.mockReset();
     deleteApiMock.mockReset();
   });
 
-  test("list 호출 경로/쿼리", async () => {
-    getPageMock.mockResolvedValue({
-      items: [],
-      page: { number: 0, size: 20, totalElements: 0, totalPages: 0 },
-    });
-    await fetchHeliportList({ keyword: "RK", page: 0, size: 20 });
-    expect(getPageMock).toHaveBeenCalledWith("/api/v1/heliports", {
-      query: { keyword: "RK", page: 0, size: 20 },
+  test("list 호출 경로/쿼리, 배열 반환", async () => {
+    getMock.mockResolvedValue([]);
+    await fetchHeliportList({ keyword: "RK", status: "ACTIVE" });
+    expect(getMock).toHaveBeenCalledWith("/api/v1/heliports", {
+      query: { keyword: "RK", status: "ACTIVE" },
     });
   });
 

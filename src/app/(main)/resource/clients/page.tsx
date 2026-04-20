@@ -17,8 +17,6 @@ import {
   type CompanyRequest,
 } from "@/services/company";
 
-const DEFAULT_PAGE_SIZE = 20;
-
 export default function ClientsPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Company | null>(null);
@@ -26,30 +24,23 @@ export default function ClientsPage() {
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
-  const [page, setPage] = React.useState<number>(0);
 
   const listQuery = useCompanyList({
     keyword: keyword || undefined,
     status,
-    page,
-    size: DEFAULT_PAGE_SIZE,
-    sort: "companyName",
-    direction: "ASC",
   });
 
   const createMutation = useCreateCompany();
   const updateMutation = useUpdateCompany();
   const deleteMutation = useDeleteCompany();
 
-  const items = listQuery.data?.items ?? [];
-  const pageInfo = listQuery.data?.page;
+  const items = listQuery.data ?? [];
 
   const handleFilter = (filters: ClientFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
     setStatus(
       !filters.status || filters.status === "All" ? undefined : filters.status
     );
-    setPage(0);
   };
 
   const handleSave = async (request: CompanyRequest, id?: string) => {
@@ -104,11 +95,6 @@ export default function ClientsPage() {
             isLoading={listQuery.isPending}
             isError={listQuery.isError}
             onRetry={() => listQuery.refetch()}
-            page={pageInfo?.number ?? 0}
-            pageSize={pageInfo?.size ?? DEFAULT_PAGE_SIZE}
-            totalPages={pageInfo?.totalPages}
-            totalElements={pageInfo?.totalElements}
-            onPageChange={setPage}
           />
         }
         rightPanel={

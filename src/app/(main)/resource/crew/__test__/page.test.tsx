@@ -2,7 +2,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CrewPage from "@/app/(main)/resource/crew/page";
 
-const getPageMock = jest.fn();
 const getMock = jest.fn();
 const postMock = jest.fn();
 const putMock = jest.fn();
@@ -12,7 +11,6 @@ const deleteMock = jest.fn();
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
-    getPage: (...args: unknown[]) => getPageMock(...args),
     post: (...args: unknown[]) => postMock(...args),
     put: (...args: unknown[]) => putMock(...args),
     patch: (...args: unknown[]) => patchMock(...args),
@@ -37,22 +35,19 @@ function renderPage() {
 
 describe("CrewPage", () => {
   beforeEach(() => {
-    getPageMock.mockReset();
+    getMock.mockReset();
   });
 
-  test("목록 로드 및 crewRole 필터 쿼리 전달", async () => {
-    getPageMock.mockResolvedValue({
-      items: [
-        {
-          id: "c1",
-          employeeNo: "EMP001",
-          crewName: "Kim",
-          crewRole: "PIC",
-          status: "ACTIVE",
-        },
-      ],
-      page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
-    });
+  test("목록 로드 및 crew-members 호출", async () => {
+    getMock.mockResolvedValue([
+      {
+        id: "c1",
+        employeeNo: "EMP001",
+        crewName: "Kim",
+        crewRole: "PIC",
+        status: "ACTIVE",
+      },
+    ]);
 
     renderPage();
 
@@ -60,22 +55,16 @@ describe("CrewPage", () => {
       expect(screen.getByText("EMP001")).toBeInTheDocument();
     });
 
-    expect(getPageMock).toHaveBeenCalledWith(
+    expect(getMock).toHaveBeenCalledWith(
       "/api/v1/crew-members",
       expect.objectContaining({
-        query: expect.objectContaining({
-          sort: "employeeNo",
-          direction: "ASC",
-        }),
+        query: expect.any(Object),
       })
     );
   });
 
   test("빈 목록이면 empty 상태 표시", async () => {
-    getPageMock.mockResolvedValue({
-      items: [],
-      page: { number: 0, size: 20, totalElements: 0, totalPages: 0 },
-    });
+    getMock.mockResolvedValue([]);
     renderPage();
     await waitFor(() => {
       expect(screen.getByTestId("crew-empty")).toBeInTheDocument();

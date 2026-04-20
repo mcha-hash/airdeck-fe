@@ -1,7 +1,6 @@
 import { aircraftKeys, fetchAircraftList, fetchAircraftDetail, createAircraft, updateAircraft, deleteAircraft } from "@/services/aircraft";
 
 const getMock = jest.fn();
-const getPageMock = jest.fn();
 const postMock = jest.fn();
 const putMock = jest.fn();
 const deleteMock = jest.fn();
@@ -9,7 +8,6 @@ const deleteMock = jest.fn();
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
-    getPage: (...args: unknown[]) => getPageMock(...args),
     post: (...args: unknown[]) => postMock(...args),
     put: (...args: unknown[]) => putMock(...args),
     delete: (...args: unknown[]) => deleteMock(...args),
@@ -20,10 +18,10 @@ describe("aircraftKeys (key factory)", () => {
   test("계층 구조가 일관된다", () => {
     expect(aircraftKeys.all).toEqual(["aircraft"]);
     expect(aircraftKeys.lists()).toEqual(["aircraft", "list"]);
-    expect(aircraftKeys.list({ page: 0, size: 20 })).toEqual([
+    expect(aircraftKeys.list({ keyword: "HL" })).toEqual([
       "aircraft",
       "list",
-      { page: 0, size: 20 },
+      { keyword: "HL" },
     ]);
     expect(aircraftKeys.details()).toEqual(["aircraft", "detail"]);
     expect(aircraftKeys.detail("abc")).toEqual(["aircraft", "detail", "abc"]);
@@ -33,24 +31,20 @@ describe("aircraftKeys (key factory)", () => {
 describe("aircraft service functions", () => {
   beforeEach(() => {
     getMock.mockReset();
-    getPageMock.mockReset();
     postMock.mockReset();
     putMock.mockReset();
     deleteMock.mockReset();
   });
 
-  test("fetchAircraftList: /api/v1/aircraft 에 query 파라미터 전달", async () => {
-    getPageMock.mockResolvedValue({
-      items: [{ id: "1", registrationNo: "HL-9201" }],
-      page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
-    });
+  test("fetchAircraftList: /api/v1/aircraft 에 keyword 전달, 배열 반환", async () => {
+    getMock.mockResolvedValue([{ id: "1", registrationNo: "HL-9201" }]);
 
-    const result = await fetchAircraftList({ keyword: "HL", page: 0, size: 20 });
+    const result = await fetchAircraftList({ keyword: "HL" });
 
-    expect(getPageMock).toHaveBeenCalledWith("/api/v1/aircraft", {
-      query: { keyword: "HL", page: 0, size: 20 },
+    expect(getMock).toHaveBeenCalledWith("/api/v1/aircraft", {
+      query: { keyword: "HL" },
     });
-    expect(result.items[0].registrationNo).toBe("HL-9201");
+    expect(result[0].registrationNo).toBe("HL-9201");
   });
 
   test("fetchAircraftDetail: /api/v1/aircraft/{id} 호출", async () => {

@@ -4,7 +4,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
-import type { UnwrappedPage } from "@/lib/api/types";
 import type { components } from "@/types/api";
 
 export type Passenger = components["schemas"]["PassengerResponse"];
@@ -14,10 +13,6 @@ export interface PassengerListParams {
   keyword?: string;
   companyId?: string;
   status?: string;
-  page?: number;
-  size?: number;
-  sort?: string;
-  direction?: "ASC" | "DESC";
 }
 
 const BASE = "/api/v1/passengers";
@@ -33,8 +28,8 @@ export const passengerKeys = {
 
 export async function fetchPassengerList(
   params: PassengerListParams
-): Promise<UnwrappedPage<Passenger>> {
-  return apiClient.getPage<Passenger>(BASE, { query: { ...params } });
+): Promise<Passenger[]> {
+  return apiClient.get<Passenger[]>(BASE, { query: { ...params } });
 }
 
 export async function fetchPassengerDetail(id: string): Promise<Passenger> {
@@ -59,7 +54,7 @@ export async function deletePassenger(id: string): Promise<void> {
 }
 
 export function usePassengerList(params: PassengerListParams) {
-  return useQuery<UnwrappedPage<Passenger>>({
+  return useQuery<Passenger[]>({
     queryKey: passengerKeys.list(params),
     queryFn: () => fetchPassengerList(params),
     placeholderData: (prev) => prev,
