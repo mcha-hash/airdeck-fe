@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TableOfContents, LayoutList, Plus, Calendar } from "lucide-react";
 
@@ -12,6 +11,8 @@ import { ReservationStatusCards } from "@/components/charter-reservation/reserva
 import type { Reservation } from "@/services/reservation";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { ReservationCard } from "./reservation-card";
+import { StatusBadge } from "@/components/common/status-badge";
+import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
 
 interface ReservationListPanelProps {
   reservations: Reservation[];
@@ -25,25 +26,6 @@ interface ReservationListPanelProps {
   isError?: boolean;
   companyMap?: Record<string, string>;
 }
-
-const purposeColors: Record<string, string> = {
-  VIP: "bg-lime-500/5 text-lime-600 border-lime-500/30",
-  Medical: "bg-pink-500/5 text-pink-600 border-pink-500/30",
-  Cargo: "bg-amber-500/5 text-amber-600 border-amber-500/30",
-  Survey: "bg-green-500/5 text-green-600 border-green-500/30",
-  Training: "bg-blue-500/5 text-blue-600 border-blue-500/30",
-  Charter: "bg-purple-500/5 text-purple-600 border-purple-500/30",
-  Emergency: "bg-red-500/5 text-red-600 border-red-500/30",
-};
-
-const statusColors: Record<string, string> = {
-  Confirmed: "bg-success text-success-foreground",
-  Requested: "bg-warning text-warning-foreground",
-  Quoting: "bg-accent text-accent-foreground",
-  Quoted: "bg-accent text-accent-foreground",
-  Holding: "bg-warning text-warning-foreground",
-  Canceled: "bg-destructive text-destructive-foreground",
-};
 
 function buildColumns(companyMap: Record<string, string>): ColumnDef<Reservation>[] {
   return [
@@ -61,24 +43,14 @@ function buildColumns(companyMap: Record<string, string>): ColumnDef<Reservation
     header: "Purpose",
     cell: (reservation) =>
       reservation.purpose ? (
-        <Badge
-          variant="outline"
-          className={`text-xs px-2 py-0.5 ${purposeColors[reservation.purpose] ?? ""}`}
-        >
-          {reservation.purpose}
-        </Badge>
+        <StatusBadge config={RESERVATION_PURPOSE} value={reservation.purpose} />
       ) : null,
   },
   {
     header: "Status",
     cell: (reservation) =>
       reservation.status ? (
-        <Badge
-          variant="outline"
-          className={`text-xs px-2 py-0.5 ${statusColors[reservation.status] ?? ""}`}
-        >
-          {reservation.status}
-        </Badge>
+        <StatusBadge config={RESERVATION_STATUS} value={reservation.status} />
       ) : null,
   },
   {

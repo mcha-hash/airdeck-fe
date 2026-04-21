@@ -4,12 +4,12 @@ import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ShieldCheck } from "lucide-react";
-import type { Role } from "@/types/mock-types";
+import type { RoleResponse } from "@/services/role";
 
 interface RoleCardProps {
-  role: Role;
+  role: RoleResponse;
   isSelected: boolean;
-  onSelect: (role: Role) => void;
+  onSelect: (role: RoleResponse) => void;
 }
 
 export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
@@ -27,12 +27,17 @@ export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-none">{role.name}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-bold leading-none">{role.displayName ?? role.name}</p>
+                {role.builtIn && (
+                  <Badge variant="secondary" className="text-[10px] h-4 px-1">Built-in</Badge>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{role.description}</p>
             </div>
           </div>
           <Badge variant="outline" className="text-[10px] h-5">
-            {role.permissions.length} Perms
+            Lv {role.permissionLevel ?? 0}
           </Badge>
         </div>
       </CardContent>

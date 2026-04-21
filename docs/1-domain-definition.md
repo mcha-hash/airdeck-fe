@@ -3,9 +3,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.0.0      |
+| 버전     | 2.1.0      |
 | 작성일    | 2026-04-20 |
-| 최종 수정일 | 2026-04-20 |
+| 최종 수정일 | 2026-04-21 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -20,9 +20,10 @@
 | 버전    | 날짜         | 작성자      | 변경 내용                                                                                                                                                        |
 | ----- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성                                                                                                                                                        |
-| 1.1.0 | 2026-04-16 | junghoon | PermitStatus 흐름 정비, PassengerInfo/Passenger 역할 구분, 권한 모델 보강(P007, Sales Rep), 비즈니스 규칙 섹션 신설, CrewScheduleEntry 엔티티 추가, FlightSegment↔FlightSchedule 참조 관계 명시 |
+| 1.1.0 | 2026-04-16 | junghoon | PermitStatus 흐름 정비, PassengerInfo/Passenger 역할 구분, 권한 모델 보강(P007, Sales Rep), 비즈니스 규칙 섹션 신설, CrewScheduleEntry¹ 엔티티 추가, FlightSegment↔FlightSchedule 참조 관계 명시 |
 | 1.2.0 | 2026-04-16 | junghoon | 문서 교차 검토 반영 — Heliport status 필드 추가, P003 설명 보완, Executed 자동 전환 조건 명시, 스케줄 수동 생성 명확화, CrewScheduleEntry 취소 시 삭제 규칙, planned→confirmed 전환 조건에 허가 추가 |
 | 2.0.0 | 2026-04-20 | junghoon | snake_case 20개 테이블 스키마로 전면 개편: 도메인 재분류 (Sales/Operation/Resource/System), Keycloak 인증 이관, 신규 엔티티 추가 (crew_experience, briefing_packet, weight_balance, operation_flightplan, weather_cache, file_metadata, heliport_clearance, system_event_log) |
+| 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 도메인 엔티티/필드 네이밍 정렬 (TitleCase/camelCase), 예약 상태 5단계로 통일, USER/ROLE/PERMISSION 레이어 제거 반영, 엔티티명 FE TS 기준 통합 (ReservationContract, OperationSchedule, AircraftInfo, CustomerCompany, CustomerPassenger 등) |
 
 
 ---
@@ -47,6 +48,12 @@ AirDeck은 헬리콥터 운항사의 핵심 운영 활동을 통합 관리하는
 - 조종사: 자신의 운항 스케줄, 브리핑, 운항 일지 확인
 - 영업팀: 고객 예약 관리, 계약 상태 추적
 - 경영진: 운항 현황 대시보드, 통계 분석
+
+---
+
+**주석:**
+- ¹ CrewScheduleEntry는 v2.0.0 ERD에서 `OperationCrew` 로 개명됨.
+- ² FlightSegment는 `ReservationSchedule`, FlightSchedule는 `OperationSchedule` 로 개명됨.
 
 ---
 
@@ -91,23 +98,23 @@ AirDeck은 헬리콥터 운항사의 핵심 운영 활동을 통합 관리하는
 - 거래처 등록 및 계약 상태 관리
 - 계약 접수 및 기간 단위 예약 관리
 - 비행 목적별 분류 및 계약 유형 관리 (단일편, 패키지, 월정액, 사용자정의)
-- 계약 상태 추적 (draft → confirmed → executing → completed)
+- 계약 상태 추적 (`DRAFT` → `CONFIRMED` → `EXECUTING` → `COMPLETED`)
 - 다중 스케줄 지원 (편도, 왕복, 다구간)
 - 탑승객 명부 관리 및 스냅샷 유지 (flight_passenger_manifest)
 - 운항 문서 메타데이터 중앙화 관리 (file_metadata)
 
-**상태 흐름**:
+**상태 흐름** (`ReservationContract.status`):
 
 ```
-draft (초안)
+DRAFT (초안)
     ↓
-confirmed (확정, 운항 가능)
+CONFIRMED (확정, 운항 가능)
     ↓
-executing (운항 진행 중)
+EXECUTING (운항 진행 중)
     ↓
-completed (완료)
+COMPLETED (완료)
 
-canceled (취소) ← 어느 단계에서든 가능
+CANCELED (취소) ← 어느 단계에서든 가능
 ```
 
 ---
@@ -187,7 +194,7 @@ canceled (취소) ← 어느 단계에서든 가능
 
 - file_metadata로 모든 운항 문서 메타데이터 중앙화 (파일명, 경로, 크기, 해시값, 상태)
 - 문서 타입별 분류 (briefing, fpl, wb, log)
-- 업로드 상태 추적 (pending, completed, failed)
+- 업로드 상태 추적 (`PENDING` / `COMPLETED` / `FAILED`)
 
 #### 2.5.3 Operational FPL (운항 비행계획서)
 
@@ -203,7 +210,7 @@ canceled (취소) ← 어느 단계에서든 가능
 
 - weight_balance 엔티티로 W&B 계산 이력 저장
 - 항공기 탑재 중량 및 무게중심 기록
-- 안전성 검증 상태 추적 (draft, calculated, approved, executed)
+- 안전성 검증 상태 추적 (`DRAFT` / `CALCULATED` / `APPROVED` / `EXECUTED`)
 
 #### 2.5.5 Daily Flight Log (일일 운항 일지)
 
@@ -232,10 +239,10 @@ canceled (취소) ← 어느 단계에서든 가능
 
 - 항공기 등록 및 정보 관리
 - 기종: AW139, H160, AW169, S-76D, Bell 429, BK117 D-3, AW189, H145, Bell 505
-- 상태 추적 (available, in-flight, maintenance, grounded)
+- 상태 추적 (AVAILABLE, IN_FLIGHT, MAINTENANCE, GROUNDED)
 - 정비 이력 관리
 
-**핵심 엔티티**: Aircraft
+**핵심 엔티티**: `AircraftInfo` (DB: `aircraft_info`)
 
 #### 2.6.2 Crew (승무원 관리)
 
@@ -246,17 +253,17 @@ canceled (취소) ← 어느 단계에서든 가능
 - 누적 비행시간 자동 관리
 - 역할: PIC (Pilot in Command), SIC (Second in Command), Crew
 
-**핵심 엔티티**: crew_member, crew_experience
+**핵심 엔티티**: `CrewMember`, `CrewExperience` (DB: `crew_member`, `crew_experience`)
 
 #### 2.6.3 Clients (고객사 관리)
 
 **경로**: `/resource/clients`
 
 - 거래처 정보 관리 (회사명, 사업자등록번호)
-- 거래 상태 추적 (active, suspended, inactive)
+- 거래 상태 추적 (ACTIVE, SUSPENDED, INACTIVE)
 - 대표자, 연락처, 주소 정보 관리
 
-**핵심 엔티티**: customer_company
+**핵심 엔티티**: `CustomerCompany` (DB: `customer_company`)
 
 #### 2.6.4 Heliports (헬기장 관리)
 
@@ -264,21 +271,21 @@ canceled (취소) ← 어느 단계에서든 가능
 
 - 운항 가능 헬기장 정보 관리 (위치, 좌표, 운영시간)
 - 헬기장 유형: heliport, hospital, private, offshore
-- 헬기장 상태: active (운영 중), inactive (비활성)
-- 이·착륙 허가 이력 관리 (heliport_clearance)
+- 헬기장 상태: ACTIVE (운영 중), INACTIVE (비활성)
+- 이·착륙 허가 이력 관리 (`HeliportClearance`)
 
-**핵심 엔티티**: heliport_info, heliport_clearance
+**핵심 엔티티**: `HeliportInfo`, `HeliportClearance` (DB: `heliport_info`, `heliport_clearance`)
 
 #### 2.6.5 Passengers (탑승객 관리)
 
 **경로**: `/resource/passengers`
 
 - 탑승객 마스터 정보 관리 (이름, 연락처, 그룹)
-- 개인정보보호 동의 상태 추적 (agreed, pending, withdrawn)
+- 개인정보보호 동의 상태 추적 (AGREED, PENDING, WITHDRAWN)
 - 데이터 만료 일자 관리
 - Soft delete 지원 (deleted_at)
 
-**핵심 엔티티**: customer_passenger
+**핵심 엔티티**: `CustomerPassenger` (DB: `customer_passenger`)
 
 ---
 
@@ -299,28 +306,28 @@ canceled (취소) ← 어느 단계에서든 가능
 - 기본 타임존 설정 (기본값: Asia/Seoul)
 - 날짜 형식 설정 (기본값: YYYY-MM-DD)
 - 알림 이메일 설정
-- app_setting 엔티티로 전역 설정값 관리
+- `AppSetting` 엔티티로 전역 설정값 관리
 
-**핵심 엔티티**: app_setting
+**핵심 엔티티**: `AppSetting` (DB: `app_setting`)
 
 #### 2.7.2 System Event Log (감시/감독 로그)
 
 **경로**: `/setting/audit`
 
 - 시스템 전체 이벤트 기록 추적 (create, update, delete, login 등)
-- 엔티티별 변경 이력 (system_event_log)
+- 엔티티별 변경 이력 (`SystemEventLog`)
 - 사용자 IP, 타임스탐프, 변경사항 JSON 기록
 
-**핵심 엔티티**: system_event_log
+**핵심 엔티티**: `SystemEventLog` (DB: `system_event_log`)
 
-#### 2.7.3 인증 & 권한 (Keycloak 이관)
+#### 2.7.3 인증 & 권한 (외부 인증 시스템)
 
-**경로**: 외부 인증 시스템 (Keycloak)
+**경로**: 백엔드 인증 서버 (`/api/v1/auth/*`)
 
-- 사용자 인증 및 세션 관리는 Keycloak에서 처리
+- 사용자 인증 및 세션 관리는 백엔드 경유 JWT 토큰으로 처리
 - 기본 역할: Administrator, Dispatcher, Pilot, Sales Rep, Viewer
-- 권한 (Permission) 설정은 Keycloak Realm/Client에서 관리
-- 응용 시스템은 JWT 토큰 검증으로 접근 제어 수행
+- 권한 설정은 BE 관리 (상세는 `src/types/api.ts` 의 `RoleResponse`/`UserInfoResponse` 참조)
+- FE는 JWT 토큰 검증으로 접근 제어 수행, 인증 흐름은 `docs/7-execution-plan.md` §Phase 0.4~0.6 참조
 
 ---
 
@@ -332,13 +339,13 @@ canceled (취소) ← 어느 단계에서든 가능
 customer_company (거래처)
 ├─ company_name, business_registration_number (고유)
 ├─ representative_name, phone, email
-└─ status (active/suspended/inactive)
+└─ status (ACTIVE/SUSPENDED/INACTIVE)
 
 customer_company → reservation_contract (1:*)
     reservation_contract (예약 계약)
     ├─ contract_number, contract_type (UK)
     ├─ contract_start_date, contract_end_date
-    ├─ status (draft→confirmed→executing→completed)
+    ├─ status (DRAFT→CONFIRMED→EXECUTING→COMPLETED / CANCELED)
     └─ estimated_cost, notes
     
     reservation_contract → reservation_schedule (1:*)
@@ -346,12 +353,12 @@ customer_company → reservation_contract (1:*)
         ├─ estimated_departure, estimated_arrival
         ├─ origin, destination (헬리포트 코드)
         ├─ estimated_passenger_count
-        ├─ status (pending→confirmed→executing→completed)
+        ├─ status (PENDING→CONFIRMED→EXECUTING→COMPLETED / CANCELED)
         └─ operation_schedule_id (예약→스케줄 매핑)
 
 customer_passenger (탑승객 마스터, 원본 데이터)
 ├─ name, contact, group (internal/external)
-├─ consent_status (agreed/pending/withdrawn)
+├─ consent_status (AGREED/PENDING/WITHDRAWN)
 ├─ data_expiry_date
 └─ deleted_at (soft delete)
 
@@ -376,7 +383,7 @@ operation_schedule (운항 스케줄)
 ├─ origin_heliport_id, destination_heliport_id (헬리포트 코드)
 ├─ estimated_departure, estimated_arrival
 ├─ actual_departure (ATD), actual_arrival (ATA)
-├─ status (pending→planned→confirmed→in_flight→finished / canceled)
+├─ status (PENDING→PLANNED→CONFIRMED→IN_FLIGHT→FINISHED / CANCELED)
 ├─ fuel_departure, fuel_arrival, fuel_consumption
 ├─ delay_reason, passenger_count
 └─ notes
@@ -392,7 +399,7 @@ operation_schedule → operation_flightplan (1:1)
     ├─ fpl_identifier, departure_airfield, destination_airfield
     ├─ aircraft_type, proposed_departure_time, proposed_cruise_level
     ├─ route, endurance_time, alternate_airfield, remarks
-    ├─ status (draft→filed→approved→active→closed)
+    ├─ status (DRAFT→FILED→APPROVED→ACTIVE→CLOSED)
     └─ file_metadata_id (파일 링크)
 
 operation_schedule → briefing_packet (1:1)
@@ -407,7 +414,7 @@ operation_schedule → weight_balance (1:*)
     ├─ wb_document_number
     ├─ total_weight, center_of_gravity
     ├─ max_allowable_weight, max_forward_cg, max_aft_cg
-    ├─ status (draft→calculated→approved→executed)
+    ├─ status (DRAFT→CALCULATED→APPROVED→EXECUTED)
     ├─ calculated_at
     └─ file_metadata_id (파일 링크)
 
@@ -439,7 +446,7 @@ aircraft_info (기체)
 ├─ manufacturer, year_of_manufacture
 ├─ max_passengers, max_takeoff_weight
 ├─ home_base_heliport_id (정박지)
-├─ status (available/in_flight/maintenance/grounded)
+├─ status (AVAILABLE/IN_FLIGHT/MAINTENANCE/GROUNDED)
 ├─ fuel_type, fuel_capacity
 ├─ last_maintenance_date, next_maintenance_date
 └─ notes
@@ -495,7 +502,7 @@ heliport_info ← operation_schedule (origin/destination FK)
 file_metadata (파일 메타데이터, 중앙화)
 ├─ file_name, file_path, file_type (pdf, docx 등)
 ├─ file_size (bytes), content_hash (중복 방지)
-├─ upload_status (pending/completed/failed)
+├─ upload_status (PENDING/COMPLETED/FAILED)
 ├─ document_type (briefing/fpl/wb/log)
 ├─ uploaded_by_user_id (JWT 토큰 사용자)
 ├─ uploaded_at
@@ -532,79 +539,79 @@ system_event_log (감시/감독 로그, 독립)
 ### 4.1 operation_schedule Status (운항 상태)
 
 ```
-pending (대기) ← operation_schedule 생성 시 기본 상태
+PENDING (대기) ← operation_schedule 생성 시 기본 상태
     ↓ (PIC, 항공기 등 필수 정보 충족 시)
-planned (계획)
+PLANNED (계획)
     ↓
-confirmed (확정)
+CONFIRMED (확정)
     ↓
-in_flight (비행중) ← actual_departure 기록 시 자동
+IN_FLIGHT (비행중) ← actual_departure 기록 시 자동
     ↓
-finished (완료) ← actual_arrival 기록 시 자동
+FINISHED (완료) ← actual_arrival 기록 시 자동
 
-canceled (취소) ← in_flight를 제외한 모든 상태에서 가능
+CANCELED (취소) ← IN_FLIGHT 를 제외한 모든 상태에서 가능
 ```
 
 **상태별 의미**:
 
-- pending: operation_schedule 생성 직후 기본 상태. 필수 정보(승무원, 항공기 등)가 미충족된 상태
-- planned: 항공기, PIC가 배정되어 운항 계획이 수립된 상태
-- confirmed: 항공기, 승무원, 비행계획서 승인 모두 완료된 상태
-- in_flight: actual_departure (ATD) 기록 시 자동 전환
-- finished: actual_arrival (ATA) 기록 시 자동 전환 → crew_member.total_flight_hours 자동 갱신
-- canceled: 운항이 취소된 최종 상태 (in_flight 상태에서는 불가)
+- `PENDING`: operation_schedule 생성 직후 기본 상태. 필수 정보(승무원, 항공기 등)가 미충족된 상태
+- `PLANNED`: 항공기, PIC가 배정되어 운항 계획이 수립된 상태
+- `CONFIRMED`: 항공기, 승무원, 비행계획서 승인 모두 완료된 상태
+- `IN_FLIGHT`: actual_departure (ATD) 기록 시 자동 전환
+- `FINISHED`: actual_arrival (ATA) 기록 시 자동 전환 → crew_member.total_flight_hours 자동 갱신
+- `CANCELED`: 운항이 취소된 최종 상태 (`IN_FLIGHT` 상태에서는 불가)
 
 ### 4.2 reservation_contract Status (계약 상태)
 
 ```
-draft (초안)
+DRAFT (초안)
     ↓
-confirmed (확정, 운항 가능)
+CONFIRMED (확정, 운항 가능)
     ↓
-executing (운항 진행 중)
+EXECUTING (운항 진행 중)
     ↓
-completed (완료) ← 모든 reservation_schedule 완료 시 자동
+COMPLETED (완료) ← 모든 reservation_schedule 완료 시 자동
 
-canceled (취소) ← 어느 단계에서든 가능
+CANCELED (취소) ← 어느 단계에서든 가능
 ```
 
 **상태별 의미**:
 
-- draft: 초안 상태, 내부 검토 중
-- confirmed: 확정된 계약, 디스패처가 operation_schedule 생성 가능
-- executing: 계약 내 운항이 진행 중
-- completed: 계약의 모든 일정이 완료된 최종 상태
-- canceled: 계약 취소 (고객 또는 운항사 판단)
+- `DRAFT`: 초안 상태, 내부 검토 중 (UI 서브상태 Requested/Quoting/Quoted/Holding 은 이 상태에서 표시)
+- `CONFIRMED`: 확정된 계약, 디스패처가 operation_schedule 생성 가능
+- `EXECUTING`: 계약 내 운항이 진행 중
+- `COMPLETED`: 계약의 모든 일정이 완료된 최종 상태
+- `CANCELED`: 계약 취소 (고객 또는 운항사 판단)
 
 ### 4.3 aircraft_info Status (항공기 상태)
 
 ```
-available (가용)
+AVAILABLE (가용)
     ↓
-in_flight (운행 중) → available (돌아옴)
+IN_FLIGHT (운행 중) → AVAILABLE (돌아옴)
     ↓ (정비 필요)
-maintenance (정비 중) → available (완료)
+MAINTENANCE (정비 중) → AVAILABLE (완료)
 
-grounded (운항 금지) ← 중대 결함
+GROUNDED (운항 금지) ← 중대 결함
     ↓ (수리 완료)
-available (가용)
+AVAILABLE (가용)
 ```
 
 **상태별 의미**:
 
-- available: 운항 가능 상태, operation_schedule 배정 가능
-- in_flight: 현재 운행 중
-- maintenance: 정기/비정기 정비 중
-- grounded: 안전상 이유로 운항 금지 상태
+- `AVAILABLE`: 운항 가능 상태, operation_schedule 배정 가능
+- `IN_FLIGHT`: 현재 운행 중
+- `MAINTENANCE`: 정기/비정기 정비 중
+- `GROUNDED`: 안전상 이유로 운항 금지 상태
 
 ### 4.4 customer_company Status (거래처 상태)
 
 ```
-active (계약 중)
+ACTIVE (계약 중)
     ↓
-suspended (거래 중단) ← 일시 중지
+SUSPENDED (거래 중단) ← 일시 중지
     ↓
-inactive (비활성)
+INACTIVE (비활성)
 ```
 
 **상태별 의미**:
@@ -633,8 +640,8 @@ inactive (비활성)
 ### 5.2 항공기 배정 규칙 (B-004 ~ B-005)
 
 **B-004: 상태 기반 배정 가능성**
-- aircraft_info.status가 'available'인 경우에만 operation_schedule 배정 가능
-- 'maintenance', 'grounded' 상태의 항공기는 배정 불가
+- aircraft_info.status가 `AVAILABLE`인 경우에만 operation_schedule 배정 가능
+- `MAINTENANCE`, `GROUNDED` 상태의 항공기는 배정 불가
 
 **B-005: 시간대별 중복 배정 금지**
 - 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 aircraft_info를 여러 operation_schedule에 배정할 수 없음
@@ -642,36 +649,36 @@ inactive (비활성)
 ### 5.3 예약 → 스케줄 전환 규칙 (B-006 ~ B-009)
 
 **B-006: Confirmed 상태에서만 스케줄 생성**
-- reservation_contract.status가 'confirmed'일 때, 디스패처가 operation_schedule을 생성 가능
+- reservation_contract.status가 `CONFIRMED`일 때, 디스패처가 operation_schedule을 생성 가능
 - reservation_schedule을 기반으로 operation_schedule이 생성되며, reservation_schedule_id로 추적
 
 **B-007: 스케줄 독립 생성 허용**
 - operation_schedule을 예약 없이 직접 생성할 수 있음 (reservation_schedule_id = NULL)
 
 **B-008: 예약 취소 시 스케줄 상태 변경**
-- reservation_contract.status가 'canceled'로 전환되면, 연관된 모든 operation_schedule은 'canceled' 상태로 변경
+- reservation_contract.status가 `CANCELED`로 전환되면, 연관된 모든 operation_schedule은 `CANCELED` 상태로 변경
 
 **B-009: 모든 스케줄 완료 시 계약 자동 완료**
-- reservation_contract의 모든 reservation_schedule이 완료되면, reservation_contract.status는 자동으로 'completed'로 전환 가능
+- reservation_contract의 모든 reservation_schedule이 완료되면, reservation_contract.status는 자동으로 `COMPLETED`로 전환 가능
 
 ### 5.4 운항 상태 전환 규칙 (B-010 ~ B-014)
 
 **B-010: Pending → Planned 자동 전환**
-- operation_schedule 생성 직후 상태는 'pending'
-- aircraft_info_id와 PIC(operation_crew.role='pic')가 모두 배정되면 자동으로 'planned'로 전환
+- operation_schedule 생성 직후 상태는 `PENDING`
+- aircraft_info_id와 PIC(operation_crew.role='pic')가 모두 배정되면 자동으로 `PLANNED`로 전환
 
 **B-011: Planned → Confirmed 조건부 전환**
-- 'planned'에서 'confirmed'로 전환하려면 운항 허가(비행계획서 승인 등)가 완료되어야 함
+- `PLANNED`에서 `CONFIRMED`로 전환하려면 운항 허가(비행계획서 승인 등)가 완료되어야 함
 
 **B-012: ATD 기록 시 In-Flight 전환**
-- operation_schedule.actual_departure (ATD)가 기록되면 status는 자동으로 'in_flight'로 전환
+- operation_schedule.actual_departure (ATD)가 기록되면 status는 자동으로 `IN_FLIGHT`로 전환
 
 **B-013: ATA 기록 시 Finished 전환**
-- operation_schedule.actual_arrival (ATA)가 기록되면 status는 자동으로 'finished'로 전환
+- operation_schedule.actual_arrival (ATA)가 기록되면 status는 자동으로 `FINISHED`로 전환
 - 이때 PIC 및 SIC의 crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
 
 **B-014: 취소 상태 전환**
-- operation_schedule은 'in_flight' 상태를 제외한 모든 상태에서 'canceled'로 전환 가능
+- operation_schedule은 `IN_FLIGHT` 상태를 제외한 모든 상태에서 `CANCELED`로 전환 가능
 
 ### 5.5 탑승객 정보 관리 규칙 (B-015 ~ B-017)
 
@@ -699,7 +706,7 @@ inactive (비활성)
 ### 5.7 데이터 무결성 규칙 (B-020 ~ B-022)
 
 **B-020: 비행시간 자동 갱신**
-- operation_schedule.status가 'finished'가 되면, PIC 및 SIC의 crew_member.total_flight_hours에 실제 비행시간(actual_arrival - actual_departure)을 추가
+- operation_schedule.status가 `FINISHED`가 되면, PIC 및 SIC의 crew_member.total_flight_hours에 실제 비행시간(actual_arrival - actual_departure)을 추가
 
 **B-021: 일일 운항 로그 중복 방지**
 - daily_operation_log는 operation_date 필드가 UNIQUE
@@ -710,13 +717,15 @@ inactive (비활성)
 
 ---
 
-## 6. 사용자 역할 및 권한 모델 (Keycloak)
+## 6. 사용자 역할 및 권한 모델
 
-AirDeck의 사용자 인증 및 권한 관리는 **Keycloak**을 통해 중앙 집중식으로 처리됩니다. 응용 시스템은 JWT 토큰 검증으로 접근 제어를 수행합니다.
+AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 통해 중앙 집중식으로 처리됩니다. 응용 시스템(FE)은 JWT 토큰 검증으로 접근 제어를 수행합니다.
+
+> **외부 시스템으로 위임됨**: 사용자/역할/권한 데이터는 ERD v2.0.0 에서 제거되었으며, 백엔드 인증 서버에서 전담 관리합니다. FE는 토큰 기반 인증만 담당합니다. 상세 권한 구조는 [도메인 정의서 섹션 5](./1-domain-definition.md#5-비즈니스-규칙) 참조.
 
 ### 6.1 기본 역할 (Role)
 
-Keycloak Realm에서 정의된 기본 역할:
+백엔드 인증 서버에서 정의된 기본 역할:
 
 | 역할 | 설명 |
 | --- | --- |
@@ -726,19 +735,20 @@ Keycloak Realm에서 정의된 기본 역할:
 | Sales Rep | 예약 및 고객사 정보 관리 |
 | Viewer | 대시보드 및 스케줄 조회 (읽기 전용) |
 
-### 6.2 Keycloak 기반 인증 흐름
+### 6.2 BE 경유 인증 흐름
 
-1. **로그인**: 사용자가 Keycloak 인증 페이지에서 자격증명 입력
-2. **토큰 발급**: Keycloak이 JWT 토큰(액세스 토큰, 리프레시 토큰) 발급
-3. **토큰 검증**: AirDeck 응용 시스템이 요청 헤더의 JWT 검증
-4. **권한 확인**: 토큰의 roles/claims에서 사용자 역할 확인 후 접근 제어
+1. **로그인**: 사용자가 FE 로그인 폼에서 자격증명 제출
+2. **토큰 발급**: 백엔드 `POST /api/v1/auth/login` 에서 JWT 토큰(액세스 토큰, 리프레시 토큰) 반환
+3. **토큰 저장**: FE가 localStorage에 토큰 저장
+4. **토큰 검증**: 모든 API 요청 시 `Authorization: Bearer <token>` 헤더에 포함
+5. **권한 확인**: BE가 토큰의 roles/permissionLevel에서 접근 제어 수행
 
 ### 6.3 권한 관리 원칙
 
-- **역할-기반 접근 제어 (RBAC)**: Keycloak Realm Roles 및 Client Roles로 권한 정의
-- **권한 할당**: 각 역할에 필요한 권한 조합을 Keycloak에서 설정
-- **JWT Claims**: 토큰에 포함된 roles, resource_access 정보로 응용 시스템 접근 제어
-- **권한 정보 비관리**: USER, ROLE, PERMISSION 테이블 제거 (Keycloak에서 관리)
+- **역할-기반 접근 제어 (RBAC)**: BE 에서 `Role` · `PermissionLevel` 정의
+- **JWT Claims**: 토큰에 포함된 `roles`, `permissionLevel` 정보로 접근 제어
+- **FE 보조 검증**: FE는 토큰 기반 UI 렌더링 제어 (메뉴 표시/숨김, CRUD 버튼 활성화/비활성화 등)
+- **관리 선택사항**: 감사 로그(`SystemEventLog`) 및 권한 세부 정책은 BE 전담
 
 ---
 
@@ -818,7 +828,7 @@ Keycloak Realm에서 정의된 기본 역할:
 ### 8.1 데이터 일관성
 
 - 항공기 상태(aircraft_info.status) 변경 시 향후 operation_schedule과 자동 검증
-- 승무원 비행시간(crew_member.total_flight_hours)은 operation_schedule.status='finished' 시에만 자동 갱신
+- 승무원 비행시간(crew_member.total_flight_hours)은 operation_schedule.status=`FINISHED` 시에만 자동 갱신
 - 탑승객 정보(flight_passenger_manifest)는 운항 시점의 스냅샷 → customer_passenger 원본 변경과 무관
 - crew_experience 자격 검증: qualification_status='qualified'인 경우만 operation_crew 배정 가능
 
@@ -829,9 +839,10 @@ Keycloak Realm에서 정의된 기본 역할:
 - 헬리포트 인가(heliport_clearance) 검증 필수: clearance_status='active' & valid_from ≤ now ≤ valid_until
 - 모든 변경 이력은 system_event_log에 기록 (감시 목적)
 
-### 8.3 접근 제어 (Keycloak 기반)
+### 8.3 접근 제어 (백엔드 인증 서버 기반)
 
-- 역할 기반 접근 제어 (RBAC): Keycloak JWT 토큰의 roles/claims로 인가
+- 역할 기반 접근 제어 (RBAC): 백엔드가 발급한 JWT 토큰의 `roles[]` / `permissionLevel` 로 인가
+- 인증 흐름: `POST /api/v1/auth/login` → access/refresh 토큰 → FE localStorage → `GET /api/v1/auth/me` 로 `UserInfoResponse` 조회
 - Pilot: 자신의 operation_schedule 조회만 가능 (생성/수정/삭제 불가)
 - Sales Rep: reservation_contract, customer_company 관리 가능
 - Dispatcher: operation_schedule, operation_crew, operation_flightplan 등 운항 관리
@@ -853,24 +864,24 @@ Keycloak Realm에서 정의된 기본 역할:
 ```
 1. 계약 접수 (reservation_contract 생성)
    - customer_company 선택, 계약 기간, 비용, 특수 요구사항 입력
-   - reservation_contract.status: draft
+   - reservation_contract.status: `DRAFT`
    
 2. 계약 확정 (Sales Rep / Dispatcher 승인)
    - 내부 검토 및 확정
-   - reservation_contract.status: confirmed
+   - reservation_contract.status: `CONFIRMED`
    
 3. 운항 스케줄 생성
    - reservation_contract 기반 reservation_schedule 생성 (편도, 왕복, 다구간)
-   - reservation_schedule.status: pending
+   - reservation_schedule.status: `PENDING`
    
 4. 실제 배차 (Dispatcher)
    - reservation_schedule 기반 operation_schedule 생성
    - aircraft_info, crew_member (PIC, SIC) 배정
-   - operation_schedule.status: pending → planned (필수 정보 충족 시)
+   - operation_schedule.status: `PENDING` → `PLANNED` (필수 정보 충족 시)
    
 5. 운항 허가 확정
    - operation_flightplan 작성 및 승인
-   - operation_schedule.status: confirmed
+   - operation_schedule.status: `CONFIRMED`
    
 6. 브리핑 및 문서 준비
    - briefing_packet 생성 (weather_cache, NOTAM 참조)
@@ -878,14 +889,14 @@ Keycloak Realm에서 정의된 기본 역할:
    - file_metadata로 모든 문서 등록
    
 7. 운항 실행
-   - actual_departure (ATD) 기록 → operation_schedule.status: in_flight
-   - actual_arrival (ATA) 기록 → operation_schedule.status: finished
+   - actual_departure (ATD) 기록 → operation_schedule.status: `IN_FLIGHT`
+   - actual_arrival (ATA) 기록 → operation_schedule.status: `FINISHED`
    
 8. 완료 및 기록
    - daily_operation_log 작성 (해당 날짜)
    - crew_member.total_flight_hours 자동 갱신
-   - reservation_schedule.status: completed
-   - 모든 reservation_schedule 완료 시 reservation_contract.status: completed
+   - reservation_schedule.status: `COMPLETED`
+   - 모든 reservation_schedule 완료 시 reservation_contract.status: `COMPLETED`
 ```
 
 ### 9.2 일일 운항 준비 프로세스

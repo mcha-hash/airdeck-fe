@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Plus,
@@ -20,6 +19,8 @@ import {
 import type { Company } from "@/services/company";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { ClientCard } from "./client-card";
+import { StatusBadge } from "@/components/common/status-badge";
+import { COMPANY_STATUS } from "@/lib/status";
 
 interface ClientsListPanelProps {
   clients: Company[];
@@ -45,9 +46,10 @@ const columns: ColumnDef<Company & { id: string }>[] = [
   {
     header: "Status",
     cell: (c) => (
-      <Badge variant="outline" className="text-xs px-2 py-0.5">
-        {c.status ?? "-"}
-      </Badge>
+      <StatusBadge
+        config={COMPANY_STATUS}
+        value={(c.status ?? "").toUpperCase()}
+      />
     ),
   },
 ];

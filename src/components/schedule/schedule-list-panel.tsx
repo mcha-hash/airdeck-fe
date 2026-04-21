@@ -16,7 +16,8 @@ import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { ScheduleCard } from "./schedule-card";
 import { ScheduleTimelineView } from "./schedule-timeline-view";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/common/status-badge";
+import { SCHEDULE_STATUS } from "@/lib/status";
 
 interface ScheduleListPanelProps {
   schedules: Schedule[];
@@ -29,15 +30,6 @@ interface ScheduleListPanelProps {
   isLoading?: boolean;
   isError?: boolean;
 }
-
-const statusColors: Record<string, string> = {
-  planned: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  confirmed: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  "in-flight": "bg-green-500/10 text-green-600 border-green-500/20",
-  finished: "bg-purple-500/10 text-purple-600 border-purple-500/20",
-  canceled: "bg-red-500/10 text-red-600 border-red-500/20",
-  pending: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-};
 
 const columns: ColumnDef<Schedule>[] = [
   {
@@ -75,14 +67,7 @@ const columns: ColumnDef<Schedule>[] = [
     header: "Status",
     cell: (schedule) =>
       schedule.status ? (
-        <Badge
-          variant="outline"
-          className={`text-xs px-2 py-0.5 ${
-            statusColors[schedule.status] ?? ""
-          }`}
-        >
-          {schedule.status}
-        </Badge>
+        <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
       ) : null,
   },
   {

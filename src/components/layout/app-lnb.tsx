@@ -159,13 +159,17 @@ export function AppLNB() {
   return (
     <Sidebar className="border-r border-border bg-card print:hidden">
       <SidebarHeader className="border-b border-border h-16">
-        <div className="flex h-12 items-center gap-3 px-6">
+        <Link
+          href="/dashboard"
+          aria-label="Go to dashboard"
+          className="flex h-12 items-center gap-3 px-6 transition-opacity hover:opacity-80"
+        >
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
             <BringToFront className="w-5 h-5 text-primary-foreground" />
           </div>
           <span className="text-md font-semibold ">ACROSS</span>
           <span className="text-md font-normal ">AIRDECK</span>
-        </div>
+        </Link>
       </SidebarHeader>
       <SidebarContent className="p-4">
         <nav className="space-y-1">

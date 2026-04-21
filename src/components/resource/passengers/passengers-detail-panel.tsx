@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,8 @@ import {
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, X, Trash2, Save, UserCircle } from "lucide-react";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+import { cn } from "@/lib/utils";
 import type { Passenger, PassengerRequest } from "@/services/passenger";
 
 interface PassengersDetailPanelProps {
@@ -55,9 +58,13 @@ export function PassengersDetailPanel({
   const [formData, setFormData] = React.useState<PassengerRequest>(() =>
     toRequest(passenger)
   );
+  const [errors, setErrors] = React.useState<
+    Partial<Record<keyof PassengerRequest, string>>
+  >({});
 
   React.useEffect(() => {
     setFormData(toRequest(passenger));
+    setErrors({});
   }, [passenger]);
 
   const isCreating = passenger === null;
@@ -65,6 +72,19 @@ export function PassengersDetailPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nextErrors: typeof errors = {};
+    if (!formData.passengerName?.trim()) {
+      nextErrors.passengerName = "필수 항목입니다.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("필수 항목을 입력해주세요.");
+      return;
+    }
+
+    setErrors({});
     await onSave(formData, passenger?.id);
   };
 
@@ -73,6 +93,9 @@ export function PassengersDetailPanel({
     value: PassengerRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
   return (
@@ -118,6 +141,7 @@ export function PassengersDetailPanel({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <ScrollArea className="flex-1 min-h-0">
@@ -126,14 +150,29 @@ export function PassengersDetailPanel({
               <h3 className="text-md font-semibold">Basic Info</h3>
               <div className="grid gap-3 grid-cols-2">
                 <div className="space-y-1.5 col-span-2">
-                  <Label htmlFor="passengerName">Passenger Name *</Label>
+                  <Label
+                    htmlFor="passengerName"
+                    className={cn(errors.passengerName && "text-destructive")}
+                  >
+                    Passenger Name *
+                  </Label>
                   <Input
                     id="passengerName"
                     value={formData.passengerName ?? ""}
                     onChange={(e) => update("passengerName", e.target.value)}
                     required
-                    className="h-9 text-sm"
+                    aria-invalid={!!errors.passengerName}
+                    className={cn(
+                      "h-9 text-sm",
+                      errors.passengerName &&
+                        "border-destructive focus-visible:ring-destructive/50"
+                    )}
                   />
+                  {errors.passengerName && (
+                    <p className="text-destructive text-xs">
+                      {errors.passengerName}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="nameEn">Name (EN)</Label>
@@ -146,12 +185,11 @@ export function PassengersDetailPanel({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="birthDate">Birth Date</Label>
-                  <Input
-                    id="birthDate"
-                    type="date"
+                  <DatePickerHybrid
                     value={formData.birthDate ?? ""}
-                    onChange={(e) => update("birthDate", e.target.value)}
+                    onChange={(v) => update("birthDate", v)}
                     className="h-9 text-sm"
+                    placeholder="YYYY-MM-DD"
                   />
                 </div>
                 <div className="space-y-1.5">

@@ -1,9 +1,10 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { UserCircle } from "lucide-react";
 import type { Passenger } from "@/services/passenger";
+import { StatusBadge } from "@/components/common/status-badge";
+import { PASSENGER_STATUS } from "@/lib/status";
 
 interface PassengerCardProps {
   passenger: Passenger;
@@ -35,9 +36,10 @@ export function PassengerCard({
             </p>
           </div>
           {passenger.status ? (
-            <Badge variant="outline" className="text-xs">
-              {passenger.status}
-            </Badge>
+            <StatusBadge
+              config={PASSENGER_STATUS}
+              value={(passenger.status ?? "").toUpperCase()}
+            />
           ) : null}
         </div>
         <div className="mt-2 text-xs text-muted-foreground">

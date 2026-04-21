@@ -35,13 +35,14 @@ export const authKeys = {
 
 /**
  * 로그인 — POST /api/v1/auth/login
- * 성공 시 토큰을 localStorage 에 저장
+ * 성공 시 토큰을 localStorage 에 저장.
+ * 실패 시 자동 토스트는 억제 (login-form 이 친화적 메시지로 직접 표시).
  */
 export async function login(body: TokenRequest): Promise<TokenResponse> {
   const tokens = await apiClient.post<TokenResponse>(
     "/api/v1/auth/login",
     body,
-    { skipAuth: true }
+    { skipAuth: true, skipErrorToast: true }
   );
   setTokens(tokens);
   return tokens;

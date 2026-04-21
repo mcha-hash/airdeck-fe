@@ -1,11 +1,11 @@
 # AirDeck 프로젝트 구조 설계 원칙
 
-| 항목     | 내용         |
-| ------ | ---------- |
-| 버전     | 1.1.0      |
-| 작성일    | 2026-04-16 |
+| 항목        | 내용       |
+| ----------- | ---------- |
+| 버전        | 1.4.0      |
+| 작성일      | 2026-04-16 |
 | 최종 수정일 | 2026-04-21 |
-| 작성자    | junghoon   |
+| 작성자      | junghoon   |
 
 ### 참조 문서
 
@@ -15,29 +15,34 @@
 
 ### 변경 이력
 
-| 버전    | 날짜         | 작성자      | 변경 내용                              |
-| ----- | ---------- | -------- | ---------------------------------- |
-| 1.0.0 | 2026-04-16 | junghoon | 최초 작성                              |
-| 1.1.0 | 2026-04-21 | junghoon | 토스트 알림(Sonner) 컨벤션 섹션 12 추가 |
+| 버전  | 날짜       | 작성자   | 변경 내용                                                                                   |
+| ----- | ---------- | -------- | ------------------------------------------------------------------------------------------- |
+| 1.0.0 | 2026-04-16 | junghoon | 최초 작성                                                                                   |
+| 1.1.0 | 2026-04-21 | junghoon | 토스트 알림(Sonner) 컨벤션 섹션 12 추가                                                     |
+| 1.2.0 | 2026-04-21 | junghoon | 상태 배지(`lib/status.ts` + `StatusBadge`) 컨벤션 섹션 13 추가, 4.4 공통 컴포넌트 목록 갱신 |
+| 1.3.0 | 2026-04-21 | junghoon | 확장 UI 컴포넌트(`ui/custom/`) 재사용 원칙 섹션 4.5 추가                                    |
+| 1.3.1 | 2026-04-21 | junghoon | 13.2 도메인별 상수 표에 `CREW_STATUS` · `COMPANY_STATUS` 추가                               |
+| 1.4.0 | 2026-04-21 | junghoon | 13.2 status 상수 키 전부 UPPERCASE 로 통일, `getStatusConfig` 내부 `.toUpperCase()` 정규화    |
+| 1.5.0 | 2026-04-21 | junghoon | §5.4 스토어 패턴 및 §7.2 타입 배치 예시를 FE TS 도메인 네이밍(OperationSchedule/ReservationContract/AircraftInfo)으로 정렬, §13.2 상태값 상수 예시 UPPERCASE 통일 |
 
 ---
 
 ## 1. 기술 스택
 
-| 분류       | 기술                             | 비고                          |
-| -------- | ------------------------------ | --------------------------- |
-| 프레임워크    | Next.js 16 (App Router)        | React 19, React Compiler 활성화 |
-| 언어       | TypeScript (Strict mode)       |                             |
-| 스타일링     | Tailwind CSS v4                | PostCSS, OKLCH 색상 체계        |
-| UI 라이브러리 | shadcn/ui (New York)           | Radix UI 기반                 |
-| 상태 관리    | Zustand 5                      |                             |
-| 아이콘      | Lucide React                   |                             |
-| 폰트       | Pretendard Variable            | 가변 폰트, weight 45~920        |
-| 지도       | Mapbox GL                      | 헬기장 위치 표시                   |
-| 날짜 처리    | date-fns                       |                             |
-| 알림       | Sonner                         | 토스트 알림                      |
-| 린트       | ESLint 9                       | React Compiler 플러그인 포함      |
-| 데이터 소스   | Mock Data (현재) → REST API (목표) |                             |
+| 분류          | 기술                               | 비고                            |
+| ------------- | ---------------------------------- | ------------------------------- |
+| 프레임워크    | Next.js 16 (App Router)            | React 19, React Compiler 활성화 |
+| 언어          | TypeScript (Strict mode)           |                                 |
+| 스타일링      | Tailwind CSS v4                    | PostCSS, OKLCH 색상 체계        |
+| UI 라이브러리 | shadcn/ui (New York)               | Radix UI 기반                   |
+| 상태 관리     | Zustand 5                          |                                 |
+| 아이콘        | Lucide React                       |                                 |
+| 폰트          | Pretendard Variable                | 가변 폰트, weight 45~920        |
+| 지도          | Mapbox GL                          | 헬기장 위치 표시                |
+| 날짜 처리     | date-fns                           |                                 |
+| 알림          | Sonner                             | 토스트 알림                     |
+| 린트          | ESLint 9                           | React Compiler 플러그인 포함    |
+| 데이터 소스   | Mock Data (현재) → REST API (목표) |                                 |
 
 ---
 
@@ -60,17 +65,17 @@ src/
 
 ### 2.2 각 디렉토리 역할
 
-| 디렉토리         | 역할                       | 규칙                                     |
-| ------------ | ------------------------ | -------------------------------------- |
-| `app/`       | 라우팅, 레이아웃, 페이지 진입점      | 비즈니스 로직 최소화, 컴포넌트 조합만 담당              |
-| `components/` | UI 컴포넌트                  | 기능별 하위 폴더로 분류                          |
-| `data/`      | Mock 데이터                 | `mock-*.ts` 네이밍, API 연동 시 제거 예정        |
-| `hooks/`     | 커스텀 React 훅              | `use-*.ts(x)` 네이밍                      |
-| `lib/`       | 프레임워크 무관 유틸리티            | React 의존 없는 순수 함수                      |
-| `services/`  | API 호출 레이어               | 모든 데이터 통신은 이 레이어를 통해 수행               |
-| `store/`     | Zustand 전역 상태            | 기능별 스토어 분리                             |
-| `types/`     | 공유 TypeScript 타입          | 여러 모듈에서 공유하는 타입만 배치                   |
-| `assets/`    | 폰트, 이미지 등 정적 자산         | `fonts/`, `images/` 하위 폴더로 분류          |
+| 디렉토리      | 역할                            | 규칙                                       |
+| ------------- | ------------------------------- | ------------------------------------------ |
+| `app/`        | 라우팅, 레이아웃, 페이지 진입점 | 비즈니스 로직 최소화, 컴포넌트 조합만 담당 |
+| `components/` | UI 컴포넌트                     | 기능별 하위 폴더로 분류                    |
+| `data/`       | Mock 데이터                     | `mock-*.ts` 네이밍, API 연동 시 제거 예정  |
+| `hooks/`      | 커스텀 React 훅                 | `use-*.ts(x)` 네이밍                       |
+| `lib/`        | 프레임워크 무관 유틸리티        | React 의존 없는 순수 함수                  |
+| `services/`   | API 호출 레이어                 | 모든 데이터 통신은 이 레이어를 통해 수행   |
+| `store/`      | Zustand 전역 상태               | 기능별 스토어 분리                         |
+| `types/`      | 공유 TypeScript 타입            | 여러 모듈에서 공유하는 타입만 배치         |
+| `assets/`     | 폰트, 이미지 등 정적 자산       | `fonts/`, `images/` 하위 폴더로 분류       |
 
 ---
 
@@ -116,11 +121,11 @@ src/app/
 
 ### 3.2 라우트 그룹 설계 원칙
 
-| 원칙 | 설명 |
-| -- | -- |
-| 괄호 그룹 | `(auth)`, `(main)` — URL에 영향 없이 레이아웃 분리 |
+| 원칙          | 설명                                                                                |
+| ------------- | ----------------------------------------------------------------------------------- |
+| 괄호 그룹     | `(auth)`, `(main)` — URL에 영향 없이 레이아웃 분리                                  |
 | 서브 레이아웃 | 서브탭이 있는 모듈(`documentation`, `resource`, `setting`)은 자체 `layout.tsx` 보유 |
-| page.tsx 역할 | 컴포넌트 조합만 담당, 비즈니스 로직은 컴포넌트로 위임 |
+| page.tsx 역할 | 컴포넌트 조합만 담당, 비즈니스 로직은 컴포넌트로 위임                               |
 
 ---
 
@@ -156,13 +161,13 @@ src/components/
 
 ### 4.2 컴포넌트 분류 규칙
 
-| 분류 | 위치 | 설명 |
-| -- | -- | -- |
-| shadcn/ui 원본 | `components/ui/` | CLI로 설치한 원본 컴포넌트. 직접 수정 지양 |
-| shadcn/ui 확장 | `components/ui/custom/` | shadcn/ui를 조합하거나 확장한 컴포넌트 |
-| 공통 컴포넌트 | `components/common/` | 2개 이상 모듈에서 재사용하는 비즈니스 컴포넌트 |
-| 레이아웃 컴포넌트 | `components/layout/` | Header, LNB, Theme 등 전역 레이아웃 |
-| 기능 컴포넌트 | `components/<feature>/` | 특정 도메인 모듈에 속하는 컴포넌트 |
+| 분류              | 위치                    | 설명                                           |
+| ----------------- | ----------------------- | ---------------------------------------------- |
+| shadcn/ui 원본    | `components/ui/`        | CLI로 설치한 원본 컴포넌트. 직접 수정 지양     |
+| shadcn/ui 확장    | `components/ui/custom/` | shadcn/ui를 조합하거나 확장한 컴포넌트         |
+| 공통 컴포넌트     | `components/common/`    | 2개 이상 모듈에서 재사용하는 비즈니스 컴포넌트 |
+| 레이아웃 컴포넌트 | `components/layout/`    | Header, LNB, Theme 등 전역 레이아웃            |
+| 기능 컴포넌트     | `components/<feature>/` | 특정 도메인 모듈에 속하는 컴포넌트             |
 
 ### 4.3 기능 모듈 컴포넌트 패턴
 
@@ -179,29 +184,49 @@ components/<feature>/
 
 **현재 적용 현황**:
 
-| 모듈 | card | list-panel | detail-panel | filters | timeline |
-| -- | -- | -- | -- | -- | -- |
-| charter-reservation | O | O | O | O | - |
-| schedule | O | O | O | O | O |
-| crew-schedule | O | O | O | O | O |
-| daily-flight-log | O | O | O | O | - |
-| resource/fleet | O | O | O | O | - |
-| resource/crew | O | O | O | O | - |
-| resource/clients | O | O | O | O | - |
-| resource/heliports | O | O | O | O | - |
-| resource/passengers | O | O | O | O | - |
-| setting/users | O | O | O | O | - |
-| setting/roles | O | O | O | - | - |
+| 모듈                | card | list-panel | detail-panel | filters | timeline |
+| ------------------- | ---- | ---------- | ------------ | ------- | -------- |
+| charter-reservation | O    | O          | O            | O       | -        |
+| schedule            | O    | O          | O            | O       | O        |
+| crew-schedule       | O    | O          | O            | O       | O        |
+| daily-flight-log    | O    | O          | O            | O       | -        |
+| resource/fleet      | O    | O          | O            | O       | -        |
+| resource/crew       | O    | O          | O            | O       | -        |
+| resource/clients    | O    | O          | O            | O       | -        |
+| resource/heliports  | O    | O          | O            | O       | -        |
+| resource/passengers | O    | O          | O            | O       | -        |
+| setting/users       | O    | O          | O            | O       | -        |
+| setting/roles       | O    | O          | O            | -       | -        |
 
 ### 4.4 공통 컴포넌트 목록
 
-| 컴포넌트 | 파일 | 용도 |
-| -- | -- | -- |
-| DynamicFilters | `common/dynamic-filters.tsx` | 필터 UI 통합 컴포넌트 (text, select, date-range) |
-| PageHeader | `common/page-header.tsx` | 페이지 상단 헤더 (제목 + 액션 버튼) |
-| StatusBadge | `common/status-badge.tsx` | 상태 배지 컴포넌트 |
-| ConfirmDialog | `common/confirm-dialog.tsx` | 확인/취소 다이얼로그 |
-| DataTable | `common/data-table.tsx` | 데이터 테이블 (Grid 뷰) |
+| 컴포넌트       | 파일                         | 용도                                                                                       |
+| -------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| DynamicFilters | `common/dynamic-filters.tsx` | 필터 UI 통합 컴포넌트 (text, select, date-range)                                           |
+| PageHeader     | `common/page-header.tsx`     | 페이지 상단 헤더 (제목 + 액션 버튼)                                                        |
+| StatusBadge    | `common/status-badge.tsx`    | 도메인 상태 배지 — `config` prop 으로 `@/lib/status` 상수 주입. 자세한 내용은 섹션 13 참조 |
+| ConfirmDialog  | `common/confirm-dialog.tsx`  | 확인/취소 다이얼로그                                                                       |
+| DataTable      | `common/data-table.tsx`      | 데이터 테이블 (Grid 뷰)                                                                    |
+
+### 4.5 확장 UI 컴포넌트 (`ui/custom/`)
+
+날짜·시간 입력, 확장된 카드 등 shadcn/ui 기본 컴포넌트를 조합·확장한 변형은 모두 `src/components/ui/custom/` 아래에 모여 있다. **도메인 컴포넌트에서 `<Input type="date">`/`<Input type="time">` 같은 네이티브 입력을 직접 사용하지 말고, 아래 목록의 확장 컴포넌트를 우선 재사용**한다 (UI/키보드 동작 일관성 확보).
+
+| 컴포넌트               | 파일                                    | 용도                                                                               | Props 핵심                                       |
+| ---------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `DatePickerHybrid`     | `ui/custom/date-picker-hybrid.tsx`      | Calendar + 년/월 Select + 수기 입력 혼합형 날짜 피커 (프로젝트 **기본 날짜 입력**) | `value: "YYYY-MM-DD"`, `onChange`, `placeholder` |
+| `DatePickerWithSelect` | `ui/custom/date-picker-with-select.tsx` | `CalendarWithSelects` 기반 Popover 날짜 피커 (수기 입력 미지원)                    | `value: "YYYY-MM-DD"`, `onChange`                |
+| `CalendarWithSelects`  | `ui/custom/calendar-with-selects.tsx`   | DayPicker + 년/월 Select 조합 캘린더. 위 두 DatePicker의 내부 캘린더로 사용        | `mode`, `selected`, `onSelect`                   |
+| `TimePickerHybrid`     | `ui/custom/time-picker-hybrid.tsx`      | Popover 내 시/분 Select 조합 시간 피커                                             | `value: "HH:mm"`, `onChange`                     |
+| `Card` (customized)    | `ui/custom/card-customized.tsx`         | hover 테두리·그림자 효과가 더해진 `Card` 변형 (리스트 카드용)                      | shadcn `Card` 호환 props                         |
+
+### 4.6 UI 재사용 원칙
+
+1. **날짜 입력**은 `DatePickerHybrid` 를 표준으로 사용. `<Input type="date">` 신규 도입 금지 (iOS/크롬 렌더 불일치).
+2. **시간 입력**은 `TimePickerHybrid` 를 표준으로 사용. `<Input type="time">` 신규 도입 금지.
+3. **카드형 리스트 아이템**은 `ui/custom/card-customized.tsx` 의 `Card` 를 우선 사용. 기본 `ui/card.tsx` 는 설명/정보용으로만.
+4. 유사 UI가 필요하면 먼저 `ui/custom/` 을 탐색 → 신규 추가 전에 기존 확장으로 충족되는지 확인.
+5. 신규 확장이 필요한 경우 `ui/custom/` 에 추가하고, 이 섹션 표에 한 줄 등록.
 
 ---
 
@@ -209,19 +234,19 @@ components/<feature>/
 
 ### 5.1 원칙
 
-| 원칙 | 설명 |
-| -- | -- |
-| Zustand 우선 | 전역 상태는 Zustand 스토어로 관리 |
-| Context API 지양 | 복잡한 상태에 Context API 사용 금지 (리렌더링 이슈) |
-| 기능별 분리 | 각 기능 도메인마다 독립적인 스토어 생성 |
-| 컴포넌트 로컬 상태 | 해당 컴포넌트에서만 쓰는 상태는 `useState` 사용 |
+| 원칙               | 설명                                                |
+| ------------------ | --------------------------------------------------- |
+| Zustand 우선       | 전역 상태는 Zustand 스토어로 관리                   |
+| Context API 지양   | 복잡한 상태에 Context API 사용 금지 (리렌더링 이슈) |
+| 기능별 분리        | 각 기능 도메인마다 독립적인 스토어 생성             |
+| 컴포넌트 로컬 상태 | 해당 컴포넌트에서만 쓰는 상태는 `useState` 사용     |
 
 ### 5.2 현재 스토어
 
-| 스토어 | 파일 | 역할 |
-| -- | -- | -- |
-| useDailyFlightLogStore | `store/use-daily-flight-log-store.ts` | 일일 운항 일지 CRUD 상태 |
-| useDocumentationStore | `store/use-documentation-store.ts` | Documentation 우측 패널 상태 |
+| 스토어                 | 파일                                  | 역할                         |
+| ---------------------- | ------------------------------------- | ---------------------------- |
+| useDailyFlightLogStore | `store/use-daily-flight-log-store.ts` | 일일 운항 일지 CRUD 상태     |
+| useDocumentationStore  | `store/use-documentation-store.ts`    | Documentation 우측 패널 상태 |
 
 ### 5.3 스토어 네이밍 규칙
 
@@ -240,7 +265,7 @@ components/<feature>/
 import { create } from "zustand";
 
 interface ScheduleStore {
-  items: FlightSchedule[];
+  items: OperationSchedule[];
   selectedId: string | null;
   setSelectedId: (id: string | null) => void;
   // ...
@@ -286,12 +311,12 @@ src/services/
 
 ### 6.3 서비스 레이어 원칙
 
-| 원칙 | 설명 |
-| -- | -- |
-| 중앙 집중 | 모든 API 호출은 `services/` 를 통해 수행 |
+| 원칙                    | 설명                                        |
+| ----------------------- | ------------------------------------------- |
+| 중앙 집중               | 모든 API 호출은 `services/` 를 통해 수행    |
 | 컴포넌트 직접 호출 금지 | 컴포넌트에서 `fetch`/`axios` 직접 사용 금지 |
-| 타입 안전성 | 요청/응답에 TypeScript 타입 적용 |
-| 에러 처리 | 서비스 레이어에서 공통 에러 처리 |
+| 타입 안전성             | 요청/응답에 TypeScript 타입 적용            |
+| 에러 처리               | 서비스 레이어에서 공통 에러 처리            |
 
 ---
 
@@ -307,11 +332,11 @@ src/types/
 
 ### 7.2 타입 배치 원칙
 
-| 범위 | 위치 | 예시 |
-| -- | -- | -- |
-| 여러 모듈에서 공유 | `types/<domain>.ts` | `Aircraft`, `Reservation` |
-| 특정 컴포넌트 전용 | 컴포넌트 파일 내부 또는 같은 폴더 | Props 타입 등 |
-| API 응답 타입 | `types/` 또는 `services/` | API 연동 시 확정 |
+| 범위               | 위치                              | 예시                               |
+| ------------------ | --------------------------------- | ---------------------------------- |
+| 여러 모듈에서 공유 | `types/<domain>.ts`               | `AircraftInfo`, `ReservationContract` |
+| 특정 컴포넌트 전용 | 컴포넌트 파일 내부 또는 같은 폴더 | Props 타입 등                      |
+| API 응답 타입      | `types/` 또는 `services/`         | API 연동 시 확정                   |
 
 ---
 
@@ -336,33 +361,33 @@ public/                             # Next.js 정적 파일 서빙
 └── window.svg
 ```
 
-| 디렉토리 | 용도 | 접근 방식 |
-| -- | -- | -- |
-| `src/assets/` | 빌드 시 번들링되는 자산 | `import`로 참조 |
-| `public/` | 빌드 없이 직접 서빙되는 정적 파일 | URL 경로로 접근 (`/file.svg`) |
+| 디렉토리      | 용도                              | 접근 방식                     |
+| ------------- | --------------------------------- | ----------------------------- |
+| `src/assets/` | 빌드 시 번들링되는 자산           | `import`로 참조               |
+| `public/`     | 빌드 없이 직접 서빙되는 정적 파일 | URL 경로로 접근 (`/file.svg`) |
 
 ---
 
 ## 9. 설정 파일
 
-| 파일 | 역할 |
-| -- | -- |
-| `next.config.ts` | Next.js 설정 (React Compiler 활성화) |
-| `tsconfig.json` | TypeScript 컴파일 설정 (Strict mode, 경로 별칭) |
-| `postcss.config.mjs` | PostCSS 설정 (Tailwind CSS v4) |
-| `eslint.config.mjs` | ESLint 설정 (React Compiler 플러그인) |
-| `components.json` | shadcn/ui CLI 설정 (스타일, 경로 매핑) |
-| `.env` / `.env.local` / `.env.example` | 환경 변수 (아래 9.1 참조) |
+| 파일                                   | 역할                                            |
+| -------------------------------------- | ----------------------------------------------- |
+| `next.config.ts`                       | Next.js 설정 (React Compiler 활성화)            |
+| `tsconfig.json`                        | TypeScript 컴파일 설정 (Strict mode, 경로 별칭) |
+| `postcss.config.mjs`                   | PostCSS 설정 (Tailwind CSS v4)                  |
+| `eslint.config.mjs`                    | ESLint 설정 (React Compiler 플러그인)           |
+| `components.json`                      | shadcn/ui CLI 설정 (스타일, 경로 매핑)          |
+| `.env` / `.env.local` / `.env.example` | 환경 변수 (아래 9.1 참조)                       |
 
 ### 9.1 환경 변수
 
 **파일 구성**
 
-| 파일 | 역할 | Git 추적 |
-| -- | -- | -- |
-| `.env` | 모든 환경 공통 기본값. 실제 값 보관 | 제외 |
-| `.env.local` | 개인 머신 전용 오버라이드. 비어 있어도 무방 | 제외 |
-| `.env.example` | 템플릿. 신규 개발자는 `cp .env.example .env` 로 시작 | 추적 |
+| 파일           | 역할                                                 | Git 추적 |
+| -------------- | ---------------------------------------------------- | -------- |
+| `.env`         | 모든 환경 공통 기본값. 실제 값 보관                  | 제외     |
+| `.env.local`   | 개인 머신 전용 오버라이드. 비어 있어도 무방          | 제외     |
+| `.env.example` | 템플릿. 신규 개발자는 `cp .env.example .env` 로 시작 | 추적     |
 
 - `.gitignore` 의 `.env*` 룰로 모든 `.env*` 파일이 자동 제외되며, `!.env.example` 예외로 템플릿만 추적됩니다.
 - Next.js 가 빌드/런타임에 자동 로드하며, 같은 키가 양쪽에 있으면 `.env.local` 이 `.env` 를 덮어씁니다.
@@ -370,14 +395,12 @@ public/                             # Next.js 정적 파일 서빙
 
 **현재 정의된 변수**
 
-| 키 | 용도 | 예시 / 비고 |
-| -- | -- | -- |
-| `NEXT_PUBLIC_API_BASE_URL` | 백엔드 REST API 베이스 URL | `http://192.168.0.16:8093` |
-| `NEXT_PUBLIC_AUTH_DISABLED` | `true` 이면 AuthProvider 가 Keycloak init 을 건너뜀 (BE/Keycloak 미연동 구간) | `true` / `false` |
-| `NEXT_PUBLIC_KEYCLOAK_URL` | Keycloak 서버 베이스 URL | 예: `https://auth.example.com` (BE 팀 제공) |
-| `NEXT_PUBLIC_KEYCLOAK_REALM` | Keycloak realm 이름 | (BE 팀 제공) |
-| `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | Keycloak public client ID | (BE 팀 제공) |
-| `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링) | Mapbox 계정에서 발급 |
+| 키                                | 용도                                                                          | 예시 / 비고                                 |
+| --------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
+| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL                                                    | `http://192.168.0.20:8093`                  |
+| `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링)                               | Mapbox 계정에서 발급                        |
+
+> ※ v2.2.0 에서 `keycloak-js` 가 제거되고 BE 경유 인증으로 전환되면서 `NEXT_PUBLIC_AUTH_DISABLED` · `NEXT_PUBLIC_KEYCLOAK_*` 환경변수는 모두 삭제되었다. 토큰은 `src/lib/auth/token-storage.ts` 가 localStorage 로 관리한다.
 
 **신규 변수 추가 절차**
 
@@ -411,16 +434,16 @@ import { Button } from "../../components/ui/button";
 
 ## 10. 파일 네이밍 규칙
 
-| 대상 | 규칙 | 예시 |
-| -- | -- | -- |
-| 파일/폴더 | `kebab-case` | `fleet-detail-panel.tsx` |
-| 컴포넌트 함수 | `PascalCase` | `FleetDetailPanel` |
-| 훅 파일 | `use-` 접두사 | `use-daily-flight-log-store.ts` |
-| Mock 데이터 | `mock-` 접두사 | `mock-data.ts` |
-| 타입 파일 | 도메인명 | `documentation.ts` |
-| 서비스 파일 | `-service` 접미사 | `schedule-service.ts` |
-| 테스트 파일 | `.test.ts(x)` 확장자 | `schedule-service.test.ts` |
-| 테스트 폴더 | `__test__/` | `services/__test__/` |
+| 대상          | 규칙                 | 예시                            |
+| ------------- | -------------------- | ------------------------------- |
+| 파일/폴더     | `kebab-case`         | `fleet-detail-panel.tsx`        |
+| 컴포넌트 함수 | `PascalCase`         | `FleetDetailPanel`              |
+| 훅 파일       | `use-` 접두사        | `use-daily-flight-log-store.ts` |
+| Mock 데이터   | `mock-` 접두사       | `mock-data.ts`                  |
+| 타입 파일     | 도메인명             | `documentation.ts`              |
+| 서비스 파일   | `-service` 접미사    | `schedule-service.ts`           |
+| 테스트 파일   | `.test.ts(x)` 확장자 | `schedule-service.test.ts`      |
+| 테스트 폴더   | `__test__/`          | `services/__test__/`            |
 
 ---
 
@@ -458,17 +481,17 @@ import { Button } from "../../components/ui/button";
 
 ### 12.1 구성
 
-| 항목 | 위치 | 비고 |
-| -- | -- | -- |
-| 라이브러리 | `sonner ^2.0.7` | `package.json` |
+| 항목        | 위치                 | 비고                                                                                    |
+| ----------- | -------------------- | --------------------------------------------------------------------------------------- |
+| 라이브러리  | `sonner ^2.0.7`      | `package.json`                                                                          |
 | 전역 마운트 | `src/app/layout.tsx` | `<Toaster position="top-right" richColors />` — 루트 레이아웃에서 **단 한 번**만 마운트 |
-| 커스텀 래퍼 | `src/lib/toast.ts` | `persistentToast` — 수동 닫기 전용 토스트 |
+| 커스텀 래퍼 | `src/lib/toast.ts`   | `persistentToast` — 수동 닫기 전용 토스트                                               |
 
 ### 12.2 두 가지 호출 방식
 
-| 호출 | 동작 | 사용 시점 |
-| -- | -- | -- |
-| `toast.*` (sonner 기본) | 자동 닫힘 (기본 duration) | 일반 성공/실패 피드백 |
+| 호출                                | 동작                                       | 사용 시점                                      |
+| ----------------------------------- | ------------------------------------------ | ---------------------------------------------- |
+| `toast.*` (sonner 기본)             | 자동 닫힘 (기본 duration)                  | 일반 성공/실패 피드백                          |
 | `persistentToast.*` (`@/lib/toast`) | `duration: Infinity` + `closeButton: true` | 사용자가 반드시 확인해야 하는 경고·차단성 에러 |
 
 `persistentToast` 는 `message / success / error / warning / info` 다섯 가지 variant 를 제공하며, sonner 기본 `toast.*` 와 동일한 네이밍을 따른다.
@@ -498,3 +521,85 @@ persistentToast.warning("세션이 곧 만료됩니다");
 - `<Toaster />` 를 다른 레이아웃/페이지에 **중복 마운트 금지** — 루트 `layout.tsx` 에만 둔다.
 - 위치/스타일(`top-right`, `richColors`)은 전역 고정. 개별 호출에서 덮어쓰지 말 것.
 - 구형 shadcn toast (`components/ui/{toast,toaster}.tsx`, `use-toast.ts`) 는 제거되었음. 재도입 금지.
+
+---
+
+## 13. 상태 배지 (Status Badge)
+
+도메인별 상태 값의 색상·아이콘·라벨 매핑은 모두 `src/lib/status.ts` 한 파일에 집중 관리한다. 개별 컴포넌트에서 로컬 `statusColors`/`statusInfo`/`statusBadge` 객체를 **중복 정의 금지**.
+
+### 13.1 구성
+
+| 항목          | 위치                                                                                      | 비고                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 상수·유틸     | `src/lib/status.ts`                                                                       | 도메인별 `*_STATUS` / `*_PURPOSE` 상수, `getStatusConfig`, `getTimelineBarClass` |
+| 렌더 컴포넌트 | `src/components/common/status-badge.tsx`                                                  | `{ config, value, className? }` prop API                                         |
+| 단위 테스트   | `src/lib/__test__/status.test.ts`, `src/components/common/__test__/status-badge.test.tsx` |                                                                                  |
+
+`StatusConfig` 타입:
+
+```typescript
+export interface StatusConfig {
+  label: string; // 영문 원문 (i18n 도입은 후속)
+  color: string; // "bg-X/10 text-Y border-Z/20" 순서 유지
+  icon?: ElementType; // lucide-react 아이콘 (선택)
+}
+```
+
+### 13.2 도메인별 상수
+
+**키 표기 규칙**: 모든 상수의 키는 **UPPERCASE 로 통일**한다. `getStatusConfig` / `getTimelineBarClass` 가 내부에서 `value.toUpperCase()` 로 자동 정규화하므로, 사용처는 BE 가 내려주는 원문(`confirmed`, `Confirmed`, `CONFIRMED` 등 어느 케이스든) 그대로 전달해도 매치된다.
+
+| 상수                  | 값 집합                                                                       | 아이콘 |
+| --------------------- | ----------------------------------------------------------------------------- | ------ |
+| `SCHEDULE_STATUS`     | `PENDING` / `PLANNED` / `CONFIRMED` / `IN-FLIGHT` / `FINISHED` / `CANCELED`   | -      |
+| `FLEET_STATUS`        | `AVAILABLE` / `IN_FLIGHT` / `MAINTENANCE` / `GROUNDED`                        | O      |
+| `RESERVATION_STATUS`  | `CONFIRMED` / `REQUESTED` / `QUOTING` / `QUOTED` / `HOLDING` / `CANCELED`     | -      |
+| `RESERVATION_PURPOSE` | `VIP` / `MEDICAL` / `CARGO` / `SURVEY` / `TRAINING` / `CHARTER` / `EMERGENCY` | -      |
+| `PASSENGER_STATUS`    | `ACTIVE` / `INACTIVE`                                                         | O      |
+| `HELIPORT_STATUS`     | `ACTIVE` / `INACTIVE`                                                         | -      |
+| `CREW_STATUS`         | `ACTIVE` / `INACTIVE`                                                         | O      |
+| `COMPANY_STATUS`      | `ACTIVE` / `INACTIVE`                                                         | -      |
+
+> 주의: `SCHEDULE_STATUS.IN-FLIGHT` 는 하이픈이 포함된 키이므로 `SCHEDULE_STATUS["IN-FLIGHT"]` 로만 접근 가능. `FLEET_STATUS.IN_FLIGHT` 는 별개 도메인 상수이며 언더스코어를 사용한다.
+
+### 13.3 사용 예시
+
+**카드/그리드 배지 렌더:**
+
+```tsx
+import { StatusBadge } from "@/components/common/status-badge";
+import { FLEET_STATUS } from "@/lib/status";
+
+<StatusBadge
+  config={FLEET_STATUS}
+  value={(aircraft.status ?? "").toUpperCase()}
+/>;
+```
+
+**타임라인 bar 색상 추출 (Schedule/Crew-schedule 전용):**
+
+```tsx
+import { getTimelineBarClass, SCHEDULE_STATUS } from "@/lib/status";
+
+const { bg, border } = getTimelineBarClass(SCHEDULE_STATUS, schedule.status);
+// <div className={cn("h-2 border", bg, border)} />
+```
+
+### 13.4 신규 도메인 상태 추가 절차
+
+```
+1. src/lib/status.ts 하단에 `export const <DOMAIN>_STATUS = { ... } as const satisfies Record<string, StatusConfig>;` 블록 추가
+2. 색상 클래스는 반드시 "bg-X/10 text-Y border-Z/20" 포맷 유지 (getTimelineBarClass 파싱 의존)
+3. 아이콘 필요 시 lucide-react 에서 import 하여 `icon` 필드에 할당
+4. 사용처에서 <StatusBadge config={<DOMAIN>_STATUS} value={x} /> 로 렌더
+5. 필요 시 src/lib/__test__/status.test.ts 에 검증 케이스 추가
+```
+
+### 13.5 주의 사항
+
+- **라벨은 영문 원문 유지**. 한국어 라벨·다국어는 i18n 도입 후 일괄 전환.
+- **색상 팔레트는 raw Tailwind 반투명** (`bg-green-500/10` 등) 로 통일. 시맨틱 토큰(`bg-success`/`bg-destructive` solid)은 금지 — 타 도메인과 시각 불일치 발생.
+- `color` 문자열 순서(`bg-` → `text-` → `border-`, 공백 분리)는 `getTimelineBarClass` 가 의존하므로 **반드시 유지**.
+- 같은 값을 의미적으로 공유하더라도(예: `ACTIVE`/`INACTIVE` 가 Heliport/Passenger 공통) **도메인별 상수로 분리**. 향후 도메인별 색상·아이콘 분기가 쉬움.
+- 구형 `statusColors`/`statusInfo` 로컬 매핑 패턴은 전 도메인에서 제거됨. 신규 도입 금지.

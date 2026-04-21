@@ -8,13 +8,13 @@ import {
   Plus,
   ShieldCheck,
 } from "lucide-react";
-import type { Role } from "@/types/mock-types";
+import type { RoleResponse } from "@/services/role";
 import { RoleCard } from "./role-card";
 
 interface RoleListPanelProps {
-  roles: Role[];
+  roles: RoleResponse[];
   selectedId: string | null;
-  onSelect: (role: Role) => void;
+  onSelect: (role: RoleResponse) => void;
   onCreate: () => void;
 }
 
@@ -47,7 +47,7 @@ export function RoleListPanel({
           ) : (
             roles.map((role) => (
               <RoleCard
-                key={role.id}
+                key={role.id ?? role.name}
                 role={role}
                 isSelected={selectedId === role.id}
                 onSelect={onSelect}

@@ -144,6 +144,9 @@ export function HeliportsDetailPanel({
   const [formData, setFormData] = React.useState<HeliportRequest>(() =>
     toRequest(heliport)
   );
+  const [errors, setErrors] = React.useState<
+    Partial<Record<keyof HeliportRequest, string>>
+  >({});
   const [mapError, setMapError] = React.useState<string | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(MAP_STYLES[0]);
   const [isClipMode, setIsClipMode] = React.useState(false);
@@ -156,6 +159,7 @@ export function HeliportsDetailPanel({
 
   React.useEffect(() => {
     setFormData(toRequest(heliport));
+    setErrors({});
   }, [heliport]);
 
   const isCreating = heliport === null;
@@ -163,6 +167,22 @@ export function HeliportsDetailPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nextErrors: typeof errors = {};
+    if (!formData.heliportCode?.trim()) {
+      nextErrors.heliportCode = "필수 항목입니다.";
+    }
+    if (!formData.heliportName?.trim()) {
+      nextErrors.heliportName = "필수 항목입니다.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("필수 항목을 입력해주세요.");
+      return;
+    }
+
+    setErrors({});
     await onSave(formData, heliport?.id);
   };
 
@@ -171,6 +191,9 @@ export function HeliportsDetailPanel({
     value: HeliportRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
   // 🟩 Refs to bridge React state and Mapbox listeners without re-mounting
@@ -463,6 +486,7 @@ export function HeliportsDetailPanel({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <ScrollArea className="flex-1 min-h-0">
@@ -471,25 +495,55 @@ export function HeliportsDetailPanel({
               <h3 className="text-md font-semibold">Identification</h3>
               <div className="grid gap-3 grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="heliportCode">Heliport Code *</Label>
+                  <Label
+                    htmlFor="heliportCode"
+                    className={cn(errors.heliportCode && "text-destructive")}
+                  >
+                    Heliport Code *
+                  </Label>
                   <Input
                     id="heliportCode"
                     value={formData.heliportCode ?? ""}
                     onChange={(e) => update("heliportCode", e.target.value)}
                     required
-                    className="h-9 text-sm font-mono"
+                    aria-invalid={!!errors.heliportCode}
+                    className={cn(
+                      "h-9 text-sm font-mono",
+                      errors.heliportCode &&
+                        "border-destructive focus-visible:ring-destructive/50"
+                    )}
                     placeholder="e.g. RKSS"
                   />
+                  {errors.heliportCode && (
+                    <p className="text-destructive text-xs">
+                      {errors.heliportCode}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="heliportName">Name *</Label>
+                  <Label
+                    htmlFor="heliportName"
+                    className={cn(errors.heliportName && "text-destructive")}
+                  >
+                    Name *
+                  </Label>
                   <Input
                     id="heliportName"
                     value={formData.heliportName ?? ""}
                     onChange={(e) => update("heliportName", e.target.value)}
                     required
-                    className="h-9 text-sm"
+                    aria-invalid={!!errors.heliportName}
+                    className={cn(
+                      "h-9 text-sm",
+                      errors.heliportName &&
+                        "border-destructive focus-visible:ring-destructive/50"
+                    )}
                   />
+                  {errors.heliportName && (
+                    <p className="text-destructive text-xs">
+                      {errors.heliportName}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="region">Region</Label>

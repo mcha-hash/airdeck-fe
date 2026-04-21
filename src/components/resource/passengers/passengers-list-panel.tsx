@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Plus,
@@ -20,6 +19,8 @@ import {
 import type { Passenger } from "@/services/passenger";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { PassengerCard } from "./passenger-card";
+import { StatusBadge } from "@/components/common/status-badge";
+import { PASSENGER_STATUS } from "@/lib/status";
 
 interface PassengersListPanelProps {
   passengers: Passenger[];
@@ -41,9 +42,10 @@ const columns: ColumnDef<Passenger & { id: string }>[] = [
   {
     header: "Status",
     cell: (p) => (
-      <Badge variant="outline" className="text-xs px-2 py-0.5">
-        {p.status ?? "-"}
-      </Badge>
+      <StatusBadge
+        config={PASSENGER_STATUS}
+        value={(p.status ?? "").toUpperCase()}
+      />
     ),
   },
 ];

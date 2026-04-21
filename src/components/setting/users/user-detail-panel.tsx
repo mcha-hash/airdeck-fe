@@ -1,16 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Loader2,
@@ -18,25 +13,22 @@ import {
   Trash2,
   Save,
   User as UserIcon,
-  Mail,
-  Shield,
-  Building2,
   Key,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import type { User } from "@/types/mock-types";
+import type { UserResponse, UserCreateRequest, UserUpdateRequest } from "@/services/user";
+import { useRoleList } from "@/services/role";
+import { useResetUserPassword } from "@/services/user";
+
+type UserFormField = "fullName" | "email" | "username" | "password";
 
 interface UserDetailPanelProps {
-  user: User | null;
+  user: UserResponse | null;
   onClose: () => void;
-  onSave: (user: Partial<User>) => void;
+  onSave: (data: UserCreateRequest | UserUpdateRequest, isCreating: boolean) => void;
   onDelete: (userId: string) => void;
 }
-
-const userRoles = ["Administrator", "Dispatcher", "Pilot", "Manager", "Viewer"];
 
 export function UserDetailPanel({
   user,
@@ -44,36 +36,107 @@ export function UserDetailPanel({
   onSave,
   onDelete,
 }: UserDetailPanelProps) {
+  const isCreating = user === null;
+
   const [isLoading, setIsLoading] = React.useState(false);
-  const [formData, setFormData] = React.useState<Partial<User>>({});
+  const [fullName, setFullName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [organization, setOrganization] = React.useState("");
+  const [enabled, setEnabled] = React.useState(true);
+  const [selectedRoles, setSelectedRoles] = React.useState<string[]>([]);
+  // 생성 전용 필드
+  const [username, setUsername] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [temporaryPassword, setTemporaryPassword] = React.useState(false);
+
+  const [errors, setErrors] = React.useState<
+    Partial<Record<UserFormField, string>>
+  >({});
+
+  const clearError = (field: UserFormField) => {
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  };
+
+  const { data: roles } = useRoleList();
+  const resetPassword = useResetUserPassword();
 
   React.useEffect(() => {
     if (user) {
-      setFormData(user);
+      setFullName(user.fullName ?? "");
+      setEmail(user.email ?? "");
+      setOrganization(user.organization ?? "");
+      setEnabled(user.enabled ?? true);
+      setSelectedRoles(user.roles ?? []);
+      setUsername(user.username ?? "");
     } else {
-      setFormData({
-        username: "",
-        name: "",
-        email: "",
-        role: "Viewer",
-        department: "",
-      });
+      setFullName("");
+      setEmail("");
+      setOrganization("");
+      setEnabled(true);
+      setSelectedRoles([]);
+      setUsername("");
+      setPassword("");
+      setTemporaryPassword(false);
     }
+    setErrors({});
   }, [user]);
+
+  const toggleRole = (name: string) => {
+    setSelectedRoles((prev) =>
+      prev.includes(name) ? prev.filter((r) => r !== name) : [...prev, name]
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nextErrors: Partial<Record<UserFormField, string>> = {};
+    if (!fullName.trim()) nextErrors.fullName = "필수 항목입니다.";
+    if (!email.trim()) nextErrors.email = "필수 항목입니다.";
+    if (!username.trim()) nextErrors.username = "필수 항목입니다.";
+    if (isCreating && !password.trim()) {
+      nextErrors.password = "필수 항목입니다.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("필수 항목을 입력해주세요.");
+      return;
+    }
+
+    setErrors({});
     setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    onSave(formData);
+    if (isCreating) {
+      const body: UserCreateRequest = {
+        username,
+        password,
+        fullName,
+        email,
+        organization,
+        enabled,
+        roles: selectedRoles,
+        temporaryPassword,
+      };
+      onSave(body, true);
+    } else {
+      const body: UserUpdateRequest = {
+        fullName,
+        email,
+        organization,
+        enabled,
+        roles: selectedRoles,
+      };
+      onSave(body, false);
+    }
     setIsLoading(false);
   };
 
-  const updateField = (field: keyof User, value: any) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const handleResetPassword = () => {
+    if (!user?.id) return;
+    const newPass = window.prompt("Enter new password:");
+    if (!newPass) return;
+    resetPassword.mutate({ id: user.id, body: { password: newPass, temporary: false } });
   };
-
-  const isCreating = user === null;
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
@@ -96,7 +159,7 @@ export function UserDetailPanel({
               size="sm"
               onClick={() => {
                 if (confirm("Are you sure you want to delete this user?")) {
-                  onDelete(user.id);
+                  onDelete(user.id!);
                   onClose();
                 }
               }}
@@ -111,7 +174,7 @@ export function UserDetailPanel({
       </div>
 
       {/* 2. Form Area */}
-      <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <form onSubmit={handleSubmit} noValidate className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <Tabs defaultValue="basic" className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList className="grid w-full grid-cols-2">
@@ -120,7 +183,7 @@ export function UserDetailPanel({
             </TabsList>
           </div>
 
-          <div className="flex-1 min-h-0 relative overflow-hidden mt-0">
+          <div className="flex-1 min-h-0 relative overflow-hidden">
             <ScrollArea className="h-full w-full">
               <div className="pl-4 pr-4 pb-4">
                 <TabsContent value="basic" className="space-y-4 mt-0">
@@ -132,56 +195,115 @@ export function UserDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="name" className="text-sm">Full Name *</Label>
+                        <Label
+                          htmlFor="fullName"
+                          className={cn(
+                            "text-sm",
+                            errors.fullName && "text-destructive"
+                          )}
+                        >
+                          Full Name *
+                        </Label>
                         <Input
-                          id="name"
-                          value={formData.name || ""}
-                          onChange={(e) => updateField("name", e.target.value)}
+                          id="fullName"
+                          value={fullName}
+                          onChange={(e) => {
+                            setFullName(e.target.value);
+                            clearError("fullName");
+                          }}
                           placeholder="e.g. John Doe"
                           required
-                          className="h-9 text-sm"
+                          aria-invalid={!!errors.fullName}
+                          className={cn(
+                            "h-9 text-sm",
+                            errors.fullName &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
                         />
+                        {errors.fullName && (
+                          <p className="text-destructive text-xs">
+                            {errors.fullName}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="email" className="text-sm">Email Address *</Label>
+                        <Label
+                          htmlFor="email"
+                          className={cn(
+                            "text-sm",
+                            errors.email && "text-destructive"
+                          )}
+                        >
+                          Email Address *
+                        </Label>
                         <Input
                           id="email"
                           type="email"
-                          value={formData.email || ""}
-                          onChange={(e) => updateField("email", e.target.value)}
+                          value={email}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            clearError("email");
+                          }}
                           placeholder="name@k-aviation.com"
                           required
-                          className="h-9 text-sm"
+                          aria-invalid={!!errors.email}
+                          className={cn(
+                            "h-9 text-sm",
+                            errors.email &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
                         />
+                        {errors.email && (
+                          <p className="text-destructive text-xs">
+                            {errors.email}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="department" className="text-sm">Department</Label>
+                        <Label htmlFor="organization" className="text-sm">Organization</Label>
                         <Input
-                          id="department"
-                          value={formData.department || ""}
-                          onChange={(e) => updateField("department", e.target.value)}
+                          id="organization"
+                          value={organization}
+                          onChange={(e) => setOrganization(e.target.value)}
                           placeholder="e.g. Operations"
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="role" className="text-sm">System Role *</Label>
-                        <Select
-                          value={formData.role || "Viewer"}
-                          onValueChange={(value) => updateField("role", value)}
-                        >
-                          <SelectTrigger className="h-9 text-sm">
-                            <SelectValue placeholder="Select role" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {userRoles.map((role) => (
-                              <SelectItem key={role} value={role}>
-                                {role}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <Label className="text-sm">Status</Label>
+                        <div className="flex items-center gap-2 pt-2">
+                          <Checkbox
+                            id="enabled"
+                            checked={enabled}
+                            onCheckedChange={(v) => setEnabled(Boolean(v))}
+                          />
+                          <label htmlFor="enabled" className="text-sm cursor-pointer">
+                            Enabled
+                          </label>
+                        </div>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Roles */}
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground">Roles</h3>
+                    <div className="space-y-2">
+                      {(roles ?? []).map((role) => (
+                        <div key={role.name} className="flex items-center gap-2">
+                          <Checkbox
+                            id={`role-${role.name}`}
+                            checked={selectedRoles.includes(role.name ?? "")}
+                            onCheckedChange={() => toggleRole(role.name ?? "")}
+                          />
+                          <label htmlFor={`role-${role.name}`} className="text-sm cursor-pointer">
+                            {role.displayName ?? role.name}
+                          </label>
+                        </div>
+                      ))}
+                      {(roles ?? []).length === 0 && (
+                        <p className="text-xs text-muted-foreground">Loading roles...</p>
+                      )}
                     </div>
                   </div>
                 </TabsContent>
@@ -194,20 +316,98 @@ export function UserDetailPanel({
                     </h3>
                     <div className="space-y-3">
                       <div className="space-y-1.5">
-                        <Label htmlFor="username" className="text-sm">Username *</Label>
+                        <Label
+                          htmlFor="username"
+                          className={cn(
+                            "text-sm",
+                            errors.username && "text-destructive"
+                          )}
+                        >
+                          Username *
+                        </Label>
                         <Input
                           id="username"
-                          value={formData.username || ""}
-                          onChange={(e) => updateField("username", e.target.value)}
+                          value={username}
+                          onChange={(e) => {
+                            setUsername(e.target.value);
+                            clearError("username");
+                          }}
                           placeholder="username"
                           required
                           disabled={!isCreating}
-                          className="h-9 text-sm font-mono"
+                          aria-invalid={!!errors.username}
+                          className={cn(
+                            "h-9 text-sm font-mono",
+                            errors.username &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
                         />
+                        {errors.username && (
+                          <p className="text-destructive text-xs">
+                            {errors.username}
+                          </p>
+                        )}
                       </div>
-                      <Button variant="outline" size="sm" type="button" className="text-xs">
-                        Reset Password
-                      </Button>
+
+                      {isCreating && (
+                        <>
+                          <div className="space-y-1.5">
+                            <Label
+                              htmlFor="password"
+                              className={cn(
+                                "text-sm",
+                                errors.password && "text-destructive"
+                              )}
+                            >
+                              Password *
+                            </Label>
+                            <Input
+                              id="password"
+                              type="password"
+                              value={password}
+                              onChange={(e) => {
+                                setPassword(e.target.value);
+                                clearError("password");
+                              }}
+                              placeholder="Initial password"
+                              required
+                              aria-invalid={!!errors.password}
+                              className={cn(
+                                "h-9 text-sm",
+                                errors.password &&
+                                  "border-destructive focus-visible:ring-destructive/50"
+                              )}
+                            />
+                            {errors.password && (
+                              <p className="text-destructive text-xs">
+                                {errors.password}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              id="temporaryPassword"
+                              checked={temporaryPassword}
+                              onCheckedChange={(v) => setTemporaryPassword(Boolean(v))}
+                            />
+                            <label htmlFor="temporaryPassword" className="text-sm cursor-pointer">
+                              Temporary Password (user must change on next login)
+                            </label>
+                          </div>
+                        </>
+                      )}
+
+                      {!isCreating && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          type="button"
+                          className="text-xs"
+                          onClick={handleResetPassword}
+                        >
+                          Reset Password
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </TabsContent>

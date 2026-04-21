@@ -1,48 +1,71 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { UserListPanel } from "@/components/setting/users/user-list-panel";
 import { UserDetailPanel } from "@/components/setting/users/user-detail-panel";
-import { mockUsers } from "@/data/mock-data";
-import type { User } from "@/types/mock-types";
+import type { UserResponse, UserCreateRequest, UserUpdateRequest } from "@/services/user";
+import {
+  useUserList,
+  useCreateUser,
+  useUpdateUser,
+  useDeleteUser,
+} from "@/services/user";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, AlertCircle, Loader2 } from "lucide-react";
 
 export default function UsersPage() {
+  const searchParams = useSearchParams();
+  const initialLoginId = searchParams.get("loginId");
+
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
-  const [selectedItem, setSelectedItem] = React.useState<User | null>(null);
+  const [selectedItem, setSelectedItem] = React.useState<UserResponse | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [filters, setFilters] = React.useState<Record<string, string>>({});
 
-  const [users, setUsers] = React.useState<User[]>(mockUsers);
-  const [filteredUsers, setFilteredUsers] = React.useState<User[]>(mockUsers);
+  const { data: users = [], isLoading, isError } = useUserList();
+  const createUser = useCreateUser();
+  const updateUser = useUpdateUser();
+  const deleteUser = useDeleteUser();
 
-  const handleFilter = (filters: {
-    name: string;
-    username: string;
-    role: string;
-  }) => {
-    let filtered = [...users];
+  // 쿼리(?loginId=...) 가 있으면 해당 user 를 자동 선택 (최초 1회)
+  const autoSelectedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (autoSelectedRef.current) return;
+    if (!initialLoginId || users.length === 0) return;
+    const matched = users.find((u) => u.username === initialLoginId);
+    if (matched) {
+      setSelectedItem(matched);
+      setIsCreating(false);
+      autoSelectedRef.current = true;
+    }
+  }, [initialLoginId, users]);
 
-    if (filters.name) {
-      filtered = filtered.filter((u) =>
-        u.name.toLowerCase().includes(filters.name.toLowerCase())
+  // 클라이언트 사이드 필터링
+  const filteredUsers = React.useMemo(() => {
+    let result = [...users];
+    if (filters.fullName) {
+      result = result.filter((u) =>
+        (u.fullName ?? "").toLowerCase().includes(filters.fullName.toLowerCase())
       );
     }
     if (filters.username) {
-      filtered = filtered.filter((u) =>
-        u.username.toLowerCase().includes(filters.username.toLowerCase())
+      result = result.filter((u) =>
+        (u.username ?? "").toLowerCase().includes(filters.username.toLowerCase())
       );
     }
     if (filters.role && filters.role !== "All") {
-      filtered = filtered.filter((u) => u.role === filters.role);
+      result = result.filter((u) => (u.roles ?? []).includes(filters.role));
     }
+    return result;
+  }, [users, filters]);
 
-    setFilteredUsers(filtered);
-  };
+  const handleFilter = (f: Record<string, string>) => setFilters(f);
 
-  const handleSelectItem = (item: User) => {
+  const handleSelectItem = (item: UserResponse) => {
     setSelectedItem(item);
     setIsCreating(false);
   };
@@ -57,27 +80,56 @@ export default function UsersPage() {
     setSelectedItem(null);
   };
 
-  const handleSave = (data: Partial<User>) => {
-    if (!data.id) {
-      const newUser = { ...data, id: `USR${Date.now()}` } as User;
-      const updated = [...users, newUser];
-      setUsers(updated);
-      setFilteredUsers(updated);
-    } else {
-      const updated = users.map((u) => (u.id === data.id ? { ...u, ...data } : u));
-      setUsers(updated);
-      setFilteredUsers(updated);
+  const handleSave = (data: UserCreateRequest | UserUpdateRequest, creating: boolean) => {
+    if (creating) {
+      createUser.mutate(data as UserCreateRequest, {
+        onSuccess: () => {
+          setIsCreating(false);
+          setSelectedItem(null);
+          toast.success("사용자가 등록되었습니다.");
+        },
+      });
+    } else if (selectedItem?.id) {
+      updateUser.mutate(
+        { id: selectedItem.id, body: data as UserUpdateRequest },
+        {
+          onSuccess: (updated) => {
+            setSelectedItem(updated);
+            toast.success("사용자 정보가 저장되었습니다.");
+          },
+        }
+      );
     }
-    setSelectedItem(null);
-    setIsCreating(false);
   };
 
   const handleDelete = (id: string) => {
-    const updated = users.filter((u) => u.id !== id);
-    setUsers(updated);
-    setFilteredUsers(updated);
-    setSelectedItem(null);
+    deleteUser.mutate(id, {
+      onSuccess: () => {
+        setSelectedItem(null);
+        setIsCreating(false);
+        toast.success("사용자가 삭제되었습니다.");
+      },
+    });
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center text-muted-foreground">
+          <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+          <p className="text-sm">Failed to load users</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
@@ -90,7 +142,7 @@ export default function UsersPage() {
           leftPanel={
             <UserListPanel
               users={filteredUsers}
-              selectedId={selectedItem?.id || null}
+              selectedId={selectedItem?.id ?? null}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
               onFilter={handleFilter}

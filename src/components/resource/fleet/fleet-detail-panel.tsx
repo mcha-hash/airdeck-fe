@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,15 +19,14 @@ import {
   Trash2,
   Save,
   Plane,
-  Wrench,
   Tag,
   Info,
-  ShieldAlert,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { Aircraft, AircraftRequest } from "@/services/aircraft";
+import { FLEET_STATUS, getStatusConfig } from "@/lib/status";
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
@@ -43,30 +43,6 @@ const aircraftStatuses = [
   "MAINTENANCE",
   "GROUNDED",
 ] as const;
-
-const statusInfo: Record<string, { color: string; icon: React.ElementType }> = {
-  AVAILABLE: {
-    color: "bg-green-500/10 text-green-600 border-green-500/20",
-    icon: Plane,
-  },
-  IN_FLIGHT: {
-    color: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-    icon: Plane,
-  },
-  MAINTENANCE: {
-    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-    icon: Wrench,
-  },
-  GROUNDED: {
-    color: "bg-red-500/10 text-red-600 border-red-500/20",
-    icon: ShieldAlert,
-  },
-};
-
-const FALLBACK = {
-  color: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  icon: Plane,
-};
 
 function toRequest(aircraft: Aircraft | null): AircraftRequest {
   if (!aircraft) {
@@ -96,9 +72,13 @@ export function FleetDetailPanel({
   const [formData, setFormData] = React.useState<AircraftRequest>(() =>
     toRequest(aircraft)
   );
+  const [errors, setErrors] = React.useState<
+    Partial<Record<keyof AircraftRequest, string>>
+  >({});
 
   React.useEffect(() => {
     setFormData(toRequest(aircraft));
+    setErrors({});
   }, [aircraft]);
 
   const isCreating = aircraft === null;
@@ -106,6 +86,19 @@ export function FleetDetailPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nextErrors: typeof errors = {};
+    if (!formData.registrationNo?.trim()) {
+      nextErrors.registrationNo = "필수 항목입니다.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("필수 항목을 입력해주세요.");
+      return;
+    }
+
+    setErrors({});
     await onSave(formData, aircraft?.id);
   };
 
@@ -114,11 +107,14 @@ export function FleetDetailPanel({
     value: AircraftRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
   const currentStatus = (formData.status ?? "AVAILABLE").toUpperCase();
-  const currentInfo = statusInfo[currentStatus] ?? FALLBACK;
-  const CurrentIcon = currentInfo.icon;
+  const currentInfo = getStatusConfig(FLEET_STATUS, currentStatus);
+  const CurrentIcon = currentInfo.icon ?? Plane;
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
@@ -163,6 +159,7 @@ export function FleetDetailPanel({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <Tabs
@@ -189,7 +186,10 @@ export function FleetDetailPanel({
                       <div className="space-y-1.5 col-span-2">
                         <Label
                           htmlFor="registrationNo"
-                          className="text-sm"
+                          className={cn(
+                            "text-sm",
+                            errors.registrationNo && "text-destructive"
+                          )}
                         >
                           Registration No *
                         </Label>
@@ -201,8 +201,18 @@ export function FleetDetailPanel({
                           }
                           placeholder="e.g. HL-9201"
                           required
-                          className="h-9 text-sm font-mono"
+                          aria-invalid={!!errors.registrationNo}
+                          className={cn(
+                            "h-9 text-sm font-mono",
+                            errors.registrationNo &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
                         />
+                        {errors.registrationNo && (
+                          <p className="text-destructive text-xs">
+                            {errors.registrationNo}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="aircraftType" className="text-sm">
@@ -294,8 +304,8 @@ export function FleetDetailPanel({
                         </SelectTrigger>
                         <SelectContent>
                           {aircraftStatuses.map((status) => {
-                            const info = statusInfo[status];
-                            const Icon = info.icon;
+                            const info = getStatusConfig(FLEET_STATUS, status);
+                            const Icon = info.icon ?? Plane;
                             return (
                               <SelectItem key={status} value={status}>
                                 <div className="flex items-center gap-2">

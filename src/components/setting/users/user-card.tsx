@@ -3,13 +3,13 @@
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User as UserIcon, Shield } from "lucide-react";
-import type { User } from "@/types/mock-types";
+import { User as UserIcon } from "lucide-react";
+import type { UserResponse } from "@/services/user";
 
 interface UserCardProps {
-  user: User;
+  user: UserResponse;
   isSelected: boolean;
-  onSelect: (user: User) => void;
+  onSelect: (user: UserResponse) => void;
 }
 
 export function UserCard({ user, isSelected, onSelect }: UserCardProps) {
@@ -27,15 +27,25 @@ export function UserCard({ user, isSelected, onSelect }: UserCardProps) {
               <UserIcon className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-none">{user.name}</p>
+              <p className="text-sm font-bold leading-none">{user.fullName}</p>
               <p className="text-xs text-muted-foreground mt-1">{user.email}</p>
             </div>
           </div>
-          <div className="text-right">
-            <Badge variant="secondary" className="text-[10px] h-5 uppercase">
-              {user.role}
-            </Badge>
-            <p className="text-[10px] text-muted-foreground mt-1 font-mono">{user.username}</p>
+          <div className="text-right space-y-1">
+            <div className="flex flex-wrap justify-end gap-1">
+              {(user.roles ?? []).slice(0, 1).map((r) => (
+                <Badge key={r} variant="secondary" className="text-[10px] h-5 uppercase">
+                  {r}
+                </Badge>
+              ))}
+              <Badge
+                variant={user.enabled ? "default" : "outline"}
+                className="text-[10px] h-5"
+              >
+                {user.enabled ? "Active" : "Disabled"}
+              </Badge>
+            </div>
+            <p className="text-[10px] text-muted-foreground font-mono">{user.username}</p>
           </div>
         </div>
       </CardContent>

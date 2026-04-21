@@ -5,7 +5,7 @@
       "Bash(node *)",
       "Bash(xargs grep *)",
       "Bash(xargs cat *)",
-      "WebFetch(domain:192.168.0.16)",
+      "WebFetch(domain:192.168.0.20)",
       "Bash(curl *)",
       "Bash(git *)"
     ]

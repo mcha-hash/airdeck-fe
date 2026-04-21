@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.0.0      |
+| 버전     | 2.1.0      |
 | 작성일    | 2026-04-16 |
-| 최종 수정일 | 2026-04-20 |
+| 최종 수정일 | 2026-04-21 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -20,6 +20,7 @@
 | ----- | ---------- | -------- | ----- |
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성 — 시스템 아키텍처 개요, 프론트엔드 레이어 아키텍처, 도메인 모듈 구조, ER 다이어그램, 상태 흐름도, 인증 흐름도, 비즈니스 프로세스, RBAC 권한 모델 |
 | 2.0.0 | 2026-04-20 | junghoon | snake_case 스키마 개편 적용: ER 다이어그램 엔티티명 교체 (AIRCRAFT→aircraft_info, RESERVATION→reservation_contract 등), 상태값 소문자 통일 (Requested→requested 등), Keycloak 인증 관계 유지, 신규 엔티티 추가 (briefing_packet, weight_balance, operation_flightplan, crew_experience, heliport_clearance 등), USER/ROLE/PERMISSION 제거 |
+| 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티명 정렬 (FE TS 도메인명), 상태값 UPPERCASE 통일 (pending/planned/confirmed/in_flight/finished/canceled), 인증 흐름도 Keycloak 제거·BE 경유 토큰 전환 반영 |
 
 ---
 
@@ -41,12 +42,12 @@ graph TB
     end
 
     subgraph Backend["Backend Layer (REST API)"]
-        API["REST API Server<br/>(http://192.168.0.16:8093)"]
+        API["REST API Server<br/>(http://192.168.0.20:8093)"]
         Database["Database<br/>(Relational)"]
     end
 
-    subgraph Auth["Authentication Server"]
-        Keycloak["Keycloak OAuth 2.0<br/>(Token Issuer)"]
+    subgraph Auth["Backend Auth (API Server)"]
+        AuthServer["Auth Endpoint<br/>(/api/v1/auth/*)"]
     end
 
     subgraph External["External APIs"]
@@ -58,13 +59,13 @@ graph TB
     AppRouter -->|Render| Components
     Components -->|State Management| Store
     Components -->|Data Fetch| Services
-    Services -->|REST + Access Token| API
-    Services -->|OAuth 2.0| Keycloak
-    Keycloak -->|Token| Services
+    Services -->|REST + Bearer Token| API
+    API -->|Token Auth| AuthServer
+    AuthServer -->|JWT Response| API
     API -->|Query/Write| Database
     Services -->|Fetch| Weather
     Services -->|Fetch| NOTAM
-    Browser -->|Redirect| Keycloak
+    Browser -->|Form Post| AuthServer
 
     style Client fill:#e1f5ff
     style Frontend fill:#f3e5f5
@@ -167,7 +168,7 @@ graph TB
         subgraph Schedule["✈️ Schedule (/schedule)"]
             SC1["Create Schedule"]
             SC2["Manage Schedules"]
-            SC3["Flight Status Flow<br/>(pending → finished)"]
+            SC3["OperationSchedule Status Flow<br/>(PENDING → FINISHED)"]
             SC4["Reservation → Schedule<br/>Conversion"]
         end
 
@@ -391,36 +392,36 @@ erDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> draft: 계약 작성
-    draft --> confirmed: 고객 승인
-    confirmed --> executing: 운항 진행
-    executing --> completed: 모든 운항 완료
+    [*] --> DRAFT: 계약 작성
+    DRAFT --> CONFIRMED: 고객 승인
+    CONFIRMED --> EXECUTING: 운항 진행
+    EXECUTING --> COMPLETED: 모든 운항 완료
     
-    draft --> canceled: 취소
-    confirmed --> canceled: 취소
-    executing --> canceled: 취소
+    DRAFT --> CANCELED: 취소
+    CONFIRMED --> CANCELED: 취소
+    EXECUTING --> CANCELED: 취소
     
-    canceled --> [*]
-    completed --> [*]
+    CANCELED --> [*]
+    COMPLETED --> [*]
 
-    note right of draft
+    note right of DRAFT
         계약 초안 작성
     end note
 
-    note right of confirmed
+    note right of CONFIRMED
         고객 확정
-        → operation_schedule 생성 가능
+        → OperationSchedule 생성 가능
     end note
 
-    note right of executing
+    note right of EXECUTING
         실제 운항 진행 중
     end note
 
-    note right of completed
+    note right of COMPLETED
         모든 운항 완료
     end note
 
-    note right of canceled
+    note right of CANCELED
         계약 취소
     end note
 ```
@@ -429,42 +430,42 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending: operation_schedule 생성
-    pending --> planned: 항공기, PIC 배정
-    planned --> confirmed: 모든 허가 완료
-    confirmed --> in_flight: ATD 기록 (실제 출발)
-    in_flight --> finished: ATA 기록 (실제 도착)
+    [*] --> PENDING: OperationSchedule 생성
+    PENDING --> PLANNED: 항공기, PIC 배정
+    PLANNED --> CONFIRMED: 모든 허가 완료
+    CONFIRMED --> IN_FLIGHT: ATD 기록 (실제 출발)
+    IN_FLIGHT --> FINISHED: ATA 기록 (실제 도착)
     
-    pending --> canceled: 취소
-    planned --> canceled: 취소
-    confirmed --> canceled: 취소
+    PENDING --> CANCELED: 취소
+    PLANNED --> CANCELED: 취소
+    CONFIRMED --> CANCELED: 취소
     
-    canceled --> [*]
-    finished --> [*]
+    CANCELED --> [*]
+    FINISHED --> [*]
 
-    note right of pending
+    note right of PENDING
         예약 또는 직접 생성
         기본 상태
     end note
 
-    note right of planned
+    note right of PLANNED
         항공기 배정 완료
         PIC 배정 필수
     end note
 
-    note right of confirmed
+    note right of CONFIRMED
         비행계획서 승인
         모든 준비 완료
     end note
 
-    note right of in_flight
+    note right of IN_FLIGHT
         실제 출발 (ATD 기록)
         운항 중
     end note
 
-    note right of finished
+    note right of FINISHED
         도착 완료 (ATA 기록)
-        crew_member.total_flight_hours 자동 갱신
+        CrewMember.total_flight_hours 자동 갱신
     end note
 ```
 
@@ -472,33 +473,33 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> available: 초기 상태
+    [*] --> AVAILABLE: 초기 상태
     
-    available --> in_flight: 운항 시작
-    in_flight --> available: 운항 완료
+    AVAILABLE --> IN_FLIGHT: 운항 시작
+    IN_FLIGHT --> AVAILABLE: 운항 완료
     
-    available --> maintenance: 정비 진입
-    maintenance --> available: 정비 완료
+    AVAILABLE --> MAINTENANCE: 정비 진입
+    MAINTENANCE --> AVAILABLE: 정비 완료
     
-    available --> grounded: 운항 중지
-    grounded --> available: 운항 재개
+    AVAILABLE --> GROUNDED: 운항 중지
+    GROUNDED --> AVAILABLE: 운항 재개
     
-    grounded --> [*]
-    available --> [*]
+    GROUNDED --> [*]
+    AVAILABLE --> [*]
 
-    note right of available
+    note right of AVAILABLE
         운항 가능
     end note
 
-    note right of in_flight
+    note right of IN_FLIGHT
         현재 운항 중
     end note
 
-    note right of maintenance
+    note right of MAINTENANCE
         정비/점검 중
     end note
 
-    note right of grounded
+    note right of GROUNDED
         운항 중지
         (사유: 정비, 규제 등)
     end note
@@ -508,46 +509,41 @@ stateDiagram-v2
 
 ## 6. 인증 흐름도
 
-Keycloak OAuth 2.0 기반 인증 시퀀스를 표현한 다이어그램입니다.
+BE 경유 JWT 토큰 기반 인증 시퀀스를 표현한 다이어그램입니다.
 
 ```mermaid
 sequenceDiagram
     participant User as 사용자<br/>(Browser)
     participant Frontend as Frontend<br/>(Next.js)
-    participant Keycloak as Keycloak<br/>(Auth Server)
     participant Backend as Backend<br/>(REST API)
 
     User->>Frontend: 1. 로그인 페이지 접근<br/>(/login)
     Frontend->>Frontend: 2. 로그인 상태 확인
     alt 미인증 상태
-        Frontend->>Keycloak: 3. OAuth 리다이렉트<br/>(redirect_uri, scope)
-        Keycloak->>User: 4. 로그인 폼 제공
-        User->>Keycloak: 5. 자격증명 제출<br/>(username, password)
-        Keycloak->>Keycloak: 6. 인증 확인
-        Keycloak->>Frontend: 7. Authorization Code 발급<br/>+ 리다이렉트
+        User->>Frontend: 3. 자격증명 입력<br/>(username, password)
+        Frontend->>Backend: 4. POST /api/v1/auth/login
+        Backend->>Backend: 5. 인증 확인
+        Backend->>Frontend: 6. Access Token<br/>+ Refresh Token 발급
     end
 
-    Frontend->>Keycloak: 8. Authorization Code<br/>→ Token 교환<br/>(client_id, client_secret, code)
-    Keycloak->>Frontend: 9. Access Token<br/>+ Refresh Token 발급
+    Frontend->>Frontend: 7. Token 로컬 저장<br/>(localStorage)
 
-    Frontend->>Frontend: 10. Token 로컬 저장<br/>(localStorage/sessionStorage)
-
-    User->>Frontend: 11. 보호된 페이지 접근<br/>(/dashboard, /schedule 등)
-    Frontend->>Backend: 12. API 요청<br/>+ Authorization Header<br/>(Bearer {Access Token})
-    Backend->>Backend: 13. Token 검증
+    User->>Frontend: 8. 보호된 페이지 접근<br/>(/dashboard, /schedule 등)
+    Frontend->>Backend: 9. API 요청<br/>+ Authorization Header<br/>(Bearer {Access Token})
+    Backend->>Backend: 10. Token 검증
 
     alt Token 유효
-        Backend->>Frontend: 14. 응답 반환 (200 OK)
-        Frontend->>User: 15. 페이지 렌더링
-    else Token 만료
-        Backend->>Frontend: 14. 오류 응답 (401)
-        Frontend->>Keycloak: 15. Refresh Token 사용<br/>→ 새 Access Token 요청
-        Keycloak->>Frontend: 16. 새 Access Token 발급
-        Frontend->>Backend: 17. 재시도 (새 Token)
-        Backend->>Frontend: 18. 응답 반환
+        Backend->>Frontend: 11. 응답 반환 (200 OK)
+        Frontend->>User: 12. 페이지 렌더링
+    else Token 만료 (401)
+        Backend->>Frontend: 11. 오류 응답 (401)
+        Frontend->>Backend: 12. POST /api/v1/auth/refresh<br/>+ Refresh Token
+        Backend->>Frontend: 13. 새 Access Token 발급
+        Frontend->>Backend: 14. 재시도 (새 Token)
+        Backend->>Frontend: 15. 응답 반환
     else Refresh Token 만료
-        Frontend->>Frontend: 15. 토큰 초기화
-        Frontend->>User: 16. 로그인 페이지로 리다이렉트
+        Frontend->>Frontend: 12. 토큰 초기화
+        Frontend->>User: 13. 로그인 페이지로 리다이렉트
     end
 ```
 
@@ -555,33 +551,33 @@ sequenceDiagram
 
 ## 7. 핵심 비즈니스 프로세스
 
-### 7.1 예약 → 스케줄 → 운항 완료 프로세스
+### 7.1 ReservationSchedule → OperationSchedule 전환 프로세스
 
 ```mermaid
 graph TD
     subgraph Reservation["📝 계약 단계<br/>(Charter Reservation 모듈)"]
-        R1["1. 계약 초안 작성<br/>status: draft"]
-        R2["2. 예약 스케줄 등록<br/>예상 출발/도착"]
-        R3["3. 고객 확정<br/>status: confirmed"]
+        R1["1. 예약 초안 작성<br/>status: DRAFT"]
+        R2["2. ReservationSchedule 등록<br/>예상 출발/도착"]
+        R3["3. 고객 확정<br/>status: CONFIRMED"]
     end
 
     subgraph Scheduling["🗓️ 배차 단계<br/>(Schedule 모듈)"]
-        S1["4. operation_schedule 생성<br/>status: pending"]
-        S2["5. 크루 배정<br/>operation_crew 배정"]
-        S3["6. 항공기 배정<br/>status → planned"]
-        S4["7. 모든 준비 완료<br/>status: confirmed"]
+        S1["4. OperationSchedule 생성<br/>status: PENDING"]
+        S2["5. OperationCrew 배정"]
+        S3["6. AircraftInfo 배정<br/>status → PLANNED"]
+        S4["7. 모든 준비 완료<br/>status: CONFIRMED"]
     end
 
     subgraph Operation["✈️ 운항 단계<br/>(Schedule + Documentation)"]
-        OP1["8. 브리핑 준비<br/>(Briefing, FPL, W&B)"]
-        OP2["9. ATD 기록<br/>status: in_flight"]
+        OP1["8. 브리핑 준비<br/>(BriefingPacket, OperationFlightplan, WeightBalance)"]
+        OP2["9. ATD 기록<br/>status: IN_FLIGHT"]
         OP3["10. 운항 진행<br/>실시간 모니터링"]
-        OP4["11. ATA 기록<br/>status: finished"]
+        OP4["11. ATA 기록<br/>status: FINISHED"]
     end
 
     subgraph Documentation["📋 기록 단계<br/>(Documentation 모듈)"]
-        D1["12. daily_operation_log 작성"]
-        D2["13. crew 비행시간 자동 갱신"]
+        D1["12. DailyOperationLog 작성"]
+        D2["13. CrewMember 비행시간 자동 갱신"]
         D3["14. 운항 완료"]
     end
 
@@ -609,21 +605,21 @@ graph LR
 
     subgraph PreFlight["🚁 비행 전"]
         P1["Briefing 실행<br/>(Weather, NOTAM)"]
-        P2["FPL 작성<br/>(Operational FPL)"]
-        P3["W&B 계산<br/>(Weight & Balance)"]
-        P4["Schedule 확정"]
+        P2["OperationFlightplan 작성"]
+        P3["WeightBalance 계산"]
+        P4["OperationSchedule 확정"]
     end
 
     subgraph Flight["✈️ 비행 중"]
-        F1["운항 시작<br/>(FlightStatus: in-flight)"]
+        F1["운항 시작<br/>(OperationSchedule.status: IN_FLIGHT)"]
         F2["실시간 모니터링"]
     end
 
     subgraph PostFlight["🛬 비행 후"]
-        PF1["Daily Flight Log<br/>작성 시작"]
+        PF1["DailyOperationLog<br/>작성 시작"]
         PF2["Flight Crew Route<br/>기록"]
         PF3["Weather & NOTAM<br/>기록"]
-        PF4["Daily Flight Log<br/>완료"]
+        PF4["DailyOperationLog<br/>완료"]
     end
 
     M1 --> M2 --> M3 --> P1
@@ -839,19 +835,19 @@ graph LR
     end
 
     subgraph Test["Test Environment"]
-        TL["Backend<br/>(192.168.0.16:8093)"]
-        TK["Keycloak<br/>(Auth Server)"]
+        TL["Backend<br/>(192.168.0.20:8093)"]
+        TK["Backend Auth API<br/>(/api/v1/auth/*)"]
     end
 
     subgraph Staging["Staging<br/>(프리뷰)"]
         SL["Frontend Build<br/>(Static)"]
-        SK["Keycloak<br/>(Auth Server)"]
+        SK["Backend Auth API<br/>(/api/v1/auth/*)"]
         SB["REST API<br/>(Test DB)"]
     end
 
     subgraph Prod["Production"]
         PL["Frontend<br/>(CDN + Static)"]
-        PK["Keycloak<br/>(Auth Server)"]
+        PK["Backend Auth API<br/>(/api/v1/auth/*)"]
         PB["REST API<br/>(Production DB)"]
     end
 
@@ -890,7 +886,7 @@ graph TB
     subgraph SL["Service Layer"]
         S1["API Client<br/>(HTTP)"]
         S2["Service Methods<br/>(CRUD)"]
-        S3["Authentication<br/>(Keycloak OAuth 2.0)"]
+        S3["Authentication<br/>(BE JWT via /api/v1/auth/*)"]
     end
 
     subgraph DL["Data Layer"]
@@ -935,10 +931,10 @@ graph TB
 
 ### API 통신 규약
 
-- **Base URL**: `http://192.168.0.16:8093/` (개발 환경)
-- **인증**: OAuth 2.0 (Keycloak) — Access Token 기반
+- **Base URL**: `http://192.168.0.20:8093/` (개발 환경)
+- **인증**: 백엔드 경유 JWT — `POST /api/v1/auth/login` → access/refresh token 발급, localStorage 저장, `Authorization: Bearer` 자동 부착
 - **요청/응답 형식**: JSON
-- **Token 갱신**: Refresh Token으로 자동 갱신
+- **Token 갱신**: 401 발생 시 `POST /api/v1/auth/refresh` 1회 자동 재시도 (`src/lib/api/client.ts`)
 
 ### 프론트엔드 주요 특징
 
@@ -953,7 +949,7 @@ graph TB
 | 단계 | 현재 상태 | 목표 상태 |
 |------|---------|---------|
 | 데이터 소스 | Mock Data | REST API |
-| 인증 | 미구현 | Keycloak OAuth 2.0 |
+| 인증 | BE 경유 JWT 구현 완료 (v2.2.0) | 권한 가드 UI 적용 (Phase 6) |
 | 캐싱 | 메모리 | 최적화된 캐시 전략 |
 | 모니터링 | 미구현 | Analytics + Error Tracking |
 

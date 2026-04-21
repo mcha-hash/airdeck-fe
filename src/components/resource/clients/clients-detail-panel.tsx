@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, X, Trash2, Save, Building2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { Company, CompanyRequest } from "@/services/company";
 
 interface ClientsDetailPanelProps {
@@ -54,9 +56,13 @@ export function ClientsDetailPanel({
   const [formData, setFormData] = React.useState<CompanyRequest>(() =>
     toRequest(client)
   );
+  const [errors, setErrors] = React.useState<
+    Partial<Record<keyof CompanyRequest, string>>
+  >({});
 
   React.useEffect(() => {
     setFormData(toRequest(client));
+    setErrors({});
   }, [client]);
 
   const isCreating = client === null;
@@ -64,6 +70,19 @@ export function ClientsDetailPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nextErrors: typeof errors = {};
+    if (!formData.companyName?.trim()) {
+      nextErrors.companyName = "필수 항목입니다.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("필수 항목을 입력해주세요.");
+      return;
+    }
+
+    setErrors({});
     await onSave(formData, client?.id);
   };
 
@@ -72,6 +91,9 @@ export function ClientsDetailPanel({
     value: CompanyRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
   return (
@@ -117,6 +139,7 @@ export function ClientsDetailPanel({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <ScrollArea className="flex-1 min-h-0">
@@ -125,14 +148,29 @@ export function ClientsDetailPanel({
               <h3 className="text-md font-semibold">Basic Info</h3>
               <div className="grid gap-3 grid-cols-2">
                 <div className="space-y-1.5 col-span-2">
-                  <Label htmlFor="companyName">Company Name *</Label>
+                  <Label
+                    htmlFor="companyName"
+                    className={cn(errors.companyName && "text-destructive")}
+                  >
+                    Company Name *
+                  </Label>
                   <Input
                     id="companyName"
                     value={formData.companyName ?? ""}
                     onChange={(e) => update("companyName", e.target.value)}
                     required
-                    className="h-9 text-sm"
+                    aria-invalid={!!errors.companyName}
+                    className={cn(
+                      "h-9 text-sm",
+                      errors.companyName &&
+                        "border-destructive focus-visible:ring-destructive/50"
+                    )}
                   />
+                  {errors.companyName && (
+                    <p className="text-destructive text-xs">
+                      {errors.companyName}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="businessNo">Business No</Label>

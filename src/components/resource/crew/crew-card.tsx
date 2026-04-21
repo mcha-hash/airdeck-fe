@@ -4,6 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { User } from "lucide-react";
 import type { Crew } from "@/services/crew";
+import { StatusBadge } from "@/components/common/status-badge";
+import { CREW_STATUS } from "@/lib/status";
 
 interface CrewCardProps {
   crew: Crew;
@@ -36,9 +38,12 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                 {crew.crewRole}
               </Badge>
             ) : null}
-            <span className="text-xs text-muted-foreground">
-              {crew.status ?? "-"}
-            </span>
+            {crew.status ? (
+              <StatusBadge
+                config={CREW_STATUS}
+                value={(crew.status ?? "").toUpperCase()}
+              />
+            ) : null}
           </div>
         </div>
         <div className="mt-2 text-xs text-muted-foreground">

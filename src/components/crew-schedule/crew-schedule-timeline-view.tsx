@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { CalendarWithSelects } from "@/components/ui/custom/calendar-with-selects";
 import { format, addDays, eachDayOfInterval } from "date-fns";
+import { SCHEDULE_STATUS, getTimelineBarClass } from "@/lib/status";
 
 interface CrewScheduleTimelineViewProps {
   crew: Crew[];
@@ -29,15 +30,6 @@ interface CrewScheduleTimelineViewProps {
   selectedId: string | null;
   onSelect: (crewMember: Crew) => void;
 }
-
-const statusColors: Record<string, { bg: string; border: string }> = {
-  planned: { bg: "bg-gray-500/10", border: "border-gray-500/30" },
-  confirmed: { bg: "bg-blue-500/10", border: "border-blue-500/30" },
-  "in-flight": { bg: "bg-green-500/10", border: "border-green-500/30" },
-  finished: { bg: "bg-purple-500/10", border: "border-purple-500/30" },
-  canceled: { bg: "bg-red-500/10", border: "border-red-500/30" },
-  pending: { bg: "bg-yellow-500/10", border: "border-yellow-500/30" },
-};
 
 function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
@@ -91,7 +83,7 @@ function FlightPopover({
             </div>
             <Badge
               className={cn(
-                statusColors[status]?.bg ?? "",
+                getTimelineBarClass(SCHEDULE_STATUS, status).bg,
                 "text-foreground border-none px-2 py-0 h-5 text-[10px] font-bold uppercase tracking-wider"
               )}
             >
@@ -298,8 +290,8 @@ export function CrewScheduleTimelineView({
                                 style={style}
                                 className={cn(
                                   "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg p-2 flex flex-col justify-center cursor-pointer transition-all border shadow-sm overflow-hidden hover:shadow-md",
-                                  statusColors[status]?.bg ?? "",
-                                  statusColors[status]?.border ?? ""
+                                  getTimelineBarClass(SCHEDULE_STATUS, status).bg,
+                                  getTimelineBarClass(SCHEDULE_STATUS, status).border
                                 )}
                               >
                                 {showText && (

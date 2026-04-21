@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.0.0      |
+| 버전     | 2.0.1      |
 | 작성일    | 2026-04-20 |
-| 최종 수정일 | 2026-04-20 |
+| 최종 수정일 | 2026-04-21 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -21,6 +21,7 @@
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성      |
 | 1.1.0 | 2026-04-17 | junghoon | 검토 기반 수정: 카디널리티, SystemSettings, ete 타입, 관계 누락, FK 정책 수정 |
 | 2.0.0 | 2026-04-20 | junghoon | snake_case 전면 개편, 20개 테이블 구조로 재설계 (USER/ROLE/PERMISSION 제거, briefing_packet/weight_balance 등 신규 테이블 추가) |
+| 2.0.1 | 2026-04-21 | junghoon | status/enum 값 대/소문자 정렬 (lowercase → UPPERCASE + underscore), BE 반환값 합의 반영 |
 
 ---
 
@@ -419,7 +420,7 @@ erDiagram
 | email | String | - | 이메일 주소 |
 | headquarters_address | String | - | 본사 주소 |
 | business_type | String | - | 사업 분야 |
-| status | String(Enum) | NOT NULL | 상태 (active, suspended, inactive) |
+| status | String(Enum) | NOT NULL | 상태 (ACTIVE, SUSPENDED, INACTIVE) |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
@@ -435,7 +436,7 @@ erDiagram
 | contract_type | String(Enum) | NOT NULL | 계약 유형 (single_trip, package, monthly, custom) |
 | contract_start_date | Date | NOT NULL | 계약 시작일 |
 | contract_end_date | Date | NOT NULL | 계약 종료일 |
-| status | String(Enum) | NOT NULL | 상태 (draft, confirmed, executing, completed, canceled) |
+| status | String(Enum) | NOT NULL | 상태 (DRAFT, CONFIRMED, EXECUTING, COMPLETED, CANCELED) |
 | estimated_cost | Decimal | - | 예상 비용 |
 | notes | String | - | 특수 요구사항 메모 |
 | created_at | DateTime | NOT NULL | 생성 일시 |
@@ -455,7 +456,7 @@ erDiagram
 | origin | String | NOT NULL | 출발지 (헬리포트 코드) |
 | destination | String | NOT NULL | 목적지 (헬리포트 코드) |
 | estimated_passenger_count | Int | - | 예상 탑승 인원 |
-| status | String(Enum) | NOT NULL | 상태 (pending, confirmed, executing, completed, canceled) |
+| status | String(Enum) | NOT NULL | 상태 (PENDING, CONFIRMED, EXECUTING, COMPLETED, CANCELED) |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
@@ -469,7 +470,7 @@ erDiagram
 | name | String | NOT NULL | 성명 |
 | contact | String | - | 연락처 |
 | group | String(Enum) | NOT NULL | 그룹 (internal, external) |
-| consent_status | String(Enum) | NOT NULL | 개인정보 동의 상태 (agreed, pending, withdrawn) |
+| consent_status | String(Enum) | NOT NULL | 개인정보 동의 상태 (AGREED, PENDING, WITHDRAWN) |
 | data_expiry_date | Date | - | 데이터 만료일 |
 | deleted_at | DateTime | - | 소프트 삭제 시각 (NULL = 활성) |
 | created_at | DateTime | NOT NULL | 생성 일시 |
@@ -503,7 +504,7 @@ erDiagram
 | max_passengers | Int | - | 최대 탑승 인원 |
 | max_takeoff_weight | Decimal | - | 최대이륙중량 (kg) |
 | home_base_heliport_id | String | FK → heliport_info | 정박지 헬리포트 코드 |
-| status | String(Enum) | NOT NULL | 상태 (available, in_flight, maintenance, grounded) |
+| status | String(Enum) | NOT NULL | 상태 (AVAILABLE, IN_FLIGHT, MAINTENANCE, GROUNDED) |
 | fuel_type | String | - | 연료 종류 (Jet-A1 등) |
 | fuel_capacity | Decimal | - | 연료 용량 (L) |
 | last_maintenance_date | DateTime | - | 마지막 정비일 |
@@ -528,7 +529,7 @@ erDiagram
 | license_type | String(Enum) | NOT NULL | 면허 종류 (ATPL, CPL, PPL 등) |
 | license_number | String | NOT NULL | 면허 번호 |
 | license_expiry_date | Date | NOT NULL | 면허 만료일 |
-| status | String(Enum) | NOT NULL | 상태 (active, on_leave, retired) |
+| status | String(Enum) | NOT NULL | 상태 (ACTIVE, ON_LEAVE, RETIRED) |
 | total_flight_hours | Int | - | 누적 비행 시간 |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
@@ -545,7 +546,7 @@ erDiagram
 | total_hours | Int | - | 해당 기종 누적 시간 |
 | total_landings | Int | - | 해당 기종 누적 착륙 회수 |
 | last_flight_date | Date | - | 마지막 운항 날짜 |
-| qualification_status | String(Enum) | NOT NULL | 자격 상태 (qualified, expired, suspended) |
+| qualification_status | String(Enum) | NOT NULL | 자격 상태 (QUALIFIED, EXPIRED, SUSPENDED) |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
@@ -559,7 +560,7 @@ erDiagram
 | heliport_code | String | UNIQUE, NOT NULL | 헬리포트 코드 (IATA 또는 자체) |
 | heliport_name | String | NOT NULL | 헬리포트명 |
 | heliport_type | String(Enum) | NOT NULL | 유형 (heliport, hospital, private, offshore) |
-| status | String(Enum) | NOT NULL | 상태 (active, inactive) |
+| status | String(Enum) | NOT NULL | 상태 (ACTIVE, INACTIVE) |
 | address | String | - | 주소 |
 | latitude | Decimal | - | 위도 (GPS) |
 | longitude | Decimal | - | 경도 (GPS) |
@@ -584,7 +585,7 @@ erDiagram
 | authorized_aircraft_types | String | - | 허가 기종 (쉼표 구분) |
 | valid_from | DateTime | NOT NULL | 유효 시작일시 |
 | valid_until | DateTime | NOT NULL | 유효 종료일시 |
-| clearance_status | String(Enum) | NOT NULL | 인가 상태 (active, expired, suspended) |
+| clearance_status | String(Enum) | NOT NULL | 인가 상태 (ACTIVE, EXPIRED, SUSPENDED) |
 | issued_by | String | - | 발급 기관 |
 | remarks | String | - | 비고 |
 | created_at | DateTime | NOT NULL | 생성 일시 |
@@ -606,7 +607,7 @@ erDiagram
 | estimated_flight_time | Int | - | 예정 비행 시간 (분) |
 | actual_departure | DateTime | - | 실제 출발 시각 (ATD) |
 | actual_arrival | DateTime | - | 실제 도착 시각 (ATA) |
-| status | String(Enum) | NOT NULL | 운항 상태 (pending, planned, confirmed, in_flight, finished, canceled) |
+| status | String(Enum) | NOT NULL | 운항 상태 (PENDING, PLANNED, CONFIRMED, IN_FLIGHT, FINISHED, CANCELED) |
 | fuel_departure | Decimal | - | 출발 시 연료량 (L) |
 | fuel_arrival | Decimal | - | 도착 시 연료량 (L) |
 | fuel_consumption | Decimal | - | 연료 소비량 (L) |
@@ -649,7 +650,7 @@ erDiagram
 | endurance_time | Int | - | 내구 시간 (분) |
 | alternate_airfield | String | - | 대체 비행장 |
 | remarks | String | - | 특수 비고 |
-| status | String(Enum) | NOT NULL | 상태 (draft, filed, approved, active, closed) |
+| status | String(Enum) | NOT NULL | 상태 (DRAFT, FILED, APPROVED, ACTIVE, CLOSED) |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
@@ -685,7 +686,7 @@ erDiagram
 | max_allowable_weight | Decimal | - | 최대 허용 중량 (kg) |
 | max_forward_cg | Decimal | - | 최대 전방 CG (cm) |
 | max_aft_cg | Decimal | - | 최대 후방 CG (cm) |
-| status | String(Enum) | NOT NULL | 상태 (draft, calculated, approved, executed) |
+| status | String(Enum) | NOT NULL | 상태 (DRAFT, CALCULATED, APPROVED, EXECUTED) |
 | calculated_at | DateTime | - | 계산 일시 |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
@@ -735,7 +736,7 @@ erDiagram
 | file_type | String | NOT NULL | 파일 타입 (pdf, docx 등) |
 | file_size | BigInt | NOT NULL | 파일 크기 (bytes) |
 | content_hash | String | - | 파일 해시값 (중복 방지) |
-| upload_status | String(Enum) | NOT NULL | 업로드 상태 (pending, completed, failed) |
+| upload_status | String(Enum) | NOT NULL | 업로드 상태 (PENDING, COMPLETED, FAILED) |
 | document_type | String(Enum) | NOT NULL | 문서 종류 (briefing, fpl, wb, log) |
 | uploaded_by_user_id | UUID | FK → (User 테이블, 인증 시스템 외부) | 업로드자 ID |
 | uploaded_at | DateTime | NOT NULL | 업로드 일시 |
@@ -804,7 +805,7 @@ erDiagram
 
 **규칙 B-001**: 기종 한정자격 보유 필수
 - operation_crew로 crew_member를 배정할 때, 해당 crew_member는 operation_schedule의 기체 기종에 대한 crew_experience 레코드를 반드시 보유해야 함
-- qualification_status가 'qualified'인 경우만 배정 가능
+- qualification_status가 QUALIFIED인 경우만 배정 가능
 
 **규칙 B-002**: 시간대별 중복 배정 금지
 - 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 crew_member를 여러 operation_schedule에 배정할 수 없음
@@ -816,8 +817,8 @@ erDiagram
 ### 5.2 항공기 배정 규칙
 
 **규칙 B-004**: 상태 기반 배정 가능성
-- aircraft_info.status가 'available'인 경우에만 operation_schedule 배정 가능
-- 'maintenance', 'grounded' 상태의 항공기는 배정 불가
+- aircraft_info.status가 AVAILABLE인 경우에만 operation_schedule 배정 가능
+- MAINTENANCE, GROUNDED 상태의 항공기는 배정 불가
 
 **규칙 B-005**: 시간대별 중복 배정 금지
 - 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 aircraft_info를 여러 operation_schedule에 배정할 수 없음
@@ -825,36 +826,36 @@ erDiagram
 ### 5.3 예약 → 스케줄 전환 규칙
 
 **규칙 B-006**: Confirmed 상태에서만 스케줄 생성
-- reservation_contract.status가 'confirmed'일 때, 디스패처가 operation_schedule을 생성 가능
+- reservation_contract.status가 CONFIRMED일 때, 디스패처가 operation_schedule을 생성 가능
 - reservation_schedule을 기반으로 operation_schedule이 생성되며, reservation_schedule_id로 추적
 
 **규칙 B-007**: 스케줄 독립 생성 허용
 - operation_schedule을 예약 없이 직접 생성할 수 있음 (reservation_schedule_id = NULL)
 
 **규칙 B-008**: 예약 취소 시 스케줄 상태 변경
-- reservation_contract.status가 'canceled'로 전환되면, 연관된 모든 operation_schedule은 'canceled' 상태로 변경
+- reservation_contract.status가 CANCELED로 전환되면, 연관된 모든 operation_schedule은 CANCELED 상태로 변경
 
 **규칙 B-009**: 모든 스케줄 완료 시 계약 자동 완료
-- reservation_contract의 모든 reservation_schedule이 완료되면, reservation_contract.status는 자동으로 'completed'로 전환 가능
+- reservation_contract의 모든 reservation_schedule이 완료되면, reservation_contract.status는 자동으로 COMPLETED로 전환 가능
 
 ### 5.4 운항 상태 전환 규칙
 
-**규칙 B-010**: Pending → Planned 자동 전환
-- operation_schedule 생성 직후 상태는 'pending'
-- aircraft_info_id와 PIC(operation_crew.role='pic')가 모두 배정되면 자동으로 'planned'로 전환
+**규칙 B-010**: PENDING → PLANNED 자동 전환
+- operation_schedule 생성 직후 상태는 PENDING
+- aircraft_info_id와 PIC(operation_crew.role=pic)가 모두 배정되면 자동으로 PLANNED로 전환
 
-**규칙 B-011**: Planned → Confirmed 조건부 전환
-- 'planned'에서 'confirmed'로 전환하려면 운항 허가(비행계획서 승인 등)가 완료되어야 함
+**규칙 B-011**: PLANNED → CONFIRMED 조건부 전환
+- PLANNED에서 CONFIRMED로 전환하려면 운항 허가(비행계획서 승인 등)가 완료되어야 함
 
-**규칙 B-012**: ATD 기록 시 In-Flight 전환
-- operation_schedule.actual_departure (ATD)가 기록되면 status는 자동으로 'in_flight'로 전환
+**규칙 B-012**: ATD 기록 시 IN_FLIGHT 전환
+- operation_schedule.actual_departure (ATD)가 기록되면 status는 자동으로 IN_FLIGHT로 전환
 
-**규칙 B-013**: ATA 기록 시 Finished 전환
-- operation_schedule.actual_arrival (ATA)가 기록되면 status는 자동으로 'finished'로 전환
+**규칙 B-013**: ATA 기록 시 FINISHED 전환
+- operation_schedule.actual_arrival (ATA)가 기록되면 status는 자동으로 FINISHED로 전환
 - 이때 PIC 및 SIC의 crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
 
 **규칙 B-014**: 취소 상태 전환
-- operation_schedule은 'in_flight' 상태를 제외한 모든 상태에서 'canceled'로 전환 가능
+- operation_schedule은 IN_FLIGHT 상태를 제외한 모든 상태에서 CANCELED로 전환 가능
 
 ### 5.5 탑승객 정보 관리 규칙
 
@@ -872,17 +873,17 @@ erDiagram
 ### 5.6 헬리포트 운영 규칙
 
 **규칙 B-018**: 비활성 헬리포트 차단
-- heliport_info.status가 'inactive'인 경우, 해당 헬리포트를 origin 또는 destination으로 사용하는 신규 예약/스케줄 생성 불가
+- heliport_info.status가 INACTIVE인 경우, 해당 헬리포트를 origin 또는 destination으로 사용하는 신규 예약/스케줄 생성 불가
 - 기존 스케줄은 영향받지 않음
 
 **규칙 B-019**: 인가 이력 검증
 - operation_schedule 생성 시, origin과 destination의 heliport_clearance가 현재 유효한지 검증
-- clearance_status='active'이고 valid_from ≤ now ≤ valid_until인 레코드 필수
+- clearance_status=ACTIVE이고 valid_from ≤ now ≤ valid_until인 레코드 필수
 
 ### 5.7 데이터 무결성 규칙
 
 **규칙 B-020**: 비행시간 자동 갱신
-- operation_schedule.status가 'finished'가 되면, PIC 및 SIC의 crew_member.total_flight_hours에 실제 비행시간(actual_arrival - actual_departure)을 추가
+- operation_schedule.status가 FINISHED가 되면, PIC 및 SIC의 crew_member.total_flight_hours에 실제 비행시간(actual_arrival - actual_departure)을 추가
 
 **규칙 B-021**: 일일 운항 로그 중복 방지
 - daily_operation_log는 operation_date 필드가 UNIQUE
@@ -913,12 +914,12 @@ erDiagram
 - PPL: Private Pilot
 
 **operation_status** (operation_schedule.status)
-- pending: 생성 직후, 기본 상태
-- planned: 기장, 항공기 배정 완료
-- confirmed: 모든 허가 완료, 비행계획서 승인
-- in_flight: 실제 출발 완료 (ATD 기록)
-- finished: 도착 완료 (ATA 기록)
-- canceled: 취소
+- PENDING: 생성 직후, 기본 상태
+- PLANNED: 기장, 항공기 배정 완료
+- CONFIRMED: 모든 허가 완료, 비행계획서 승인
+- IN_FLIGHT: 실제 출발 완료 (ATD 기록)
+- FINISHED: 도착 완료 (ATA 기록)
+- CANCELED: 취소
 
 **reservation_contract_type**
 - single_trip: 편도 운항
@@ -927,11 +928,11 @@ erDiagram
 - custom: 사용자 정의
 
 **reservation_contract_status**
-- draft: 초안
-- confirmed: 확정
-- executing: 운항 진행 중
-- completed: 완료
-- canceled: 취소
+- DRAFT: 초안
+- CONFIRMED: 확정
+- EXECUTING: 운항 진행 중
+- COMPLETED: 완료
+- CANCELED: 취소
 
 **heliport_type**
 - heliport: 공식 헬기장 (공항, 항공사 시설)
@@ -940,43 +941,43 @@ erDiagram
 - offshore: 해상 플랫폼 헬기장 (석유, 가스 시설)
 
 **heliport_status**
-- active: 운영 중
-- inactive: 비활성
+- ACTIVE: 운영 중
+- INACTIVE: 비활성
 
 **aircraft_status**
-- available: 운항 가능
-- in_flight: 운행 중
-- maintenance: 정기/비정기 정비 중
-- grounded: 안전상 이유로 운항 금지
+- AVAILABLE: 운항 가능
+- IN_FLIGHT: 운행 중
+- MAINTENANCE: 정기/비정기 정비 중
+- GROUNDED: 안전상 이유로 운항 금지
 
 **crew_status**
-- active: 운항 가능
-- on_leave: 휴가 중
-- retired: 퇴직
+- ACTIVE: 운항 가능
+- ON_LEAVE: 휴가 중
+- RETIRED: 퇴직
 
 **qualification_status**
-- qualified: 유효 자격
-- expired: 자격 만료
-- suspended: 자격 정지
+- QUALIFIED: 유효 자격
+- EXPIRED: 자격 만료
+- SUSPENDED: 자격 정지
 
 **customer_group** (customer_passenger.group)
 - internal: 내부 임직원
 - external: 외부 고객
 
 **consent_status**
-- agreed: 동의함
-- pending: 대기 중
-- withdrawn: 철회함
+- AGREED: 동의함
+- PENDING: 대기 중
+- WITHDRAWN: 철회함
 
 **customer_company_status**
-- active: 계약 중
-- suspended: 거래 중단
-- inactive: 비활성
+- ACTIVE: 계약 중
+- SUSPENDED: 거래 중단
+- INACTIVE: 비활성
 
 **upload_status** (file_metadata.upload_status)
-- pending: 업로드 진행 중
-- completed: 완료
-- failed: 실패
+- PENDING: 업로드 진행 중
+- COMPLETED: 완료
+- FAILED: 실패
 
 **document_type** (file_metadata.document_type)
 - briefing: 운항 브리핑 자료
@@ -1001,7 +1002,7 @@ erDiagram
 ```
 customer_company (거래처)
     ↓ (계약 체결)
-reservation_contract (예약 계약, status: confirmed)
+reservation_contract (예약 계약, status: CONFIRMED)
     ↓ (계약 내 개별편)
 reservation_schedule (예약 스케줄, N건)
     ├─ estimated_departure, estimated_arrival
@@ -1015,10 +1016,10 @@ reservation_schedule (예약 스케줄, N건)
             ├─ weight_balance (W&B 계산)
             │
             └─ → (실제 운항)
-                actual_departure 기록 → status: in_flight
-                actual_arrival 기록 → status: finished
+                actual_departure 기록 → status: IN_FLIGHT
+                actual_arrival 기록 → status: FINISHED
                     └─ crew_member.total_flight_hours 자동 갱신
-                    └─ reservation_contract.status: completed (모든 일정 완료 시)
+                    └─ reservation_contract.status: COMPLETED (모든 일정 완료 시)
 ```
 
 ### 7.2 승무원 배정 데이터 흐름
@@ -1031,13 +1032,13 @@ crew_member (승무원)
     ├─ crew_experience[] (기종별 경력)
     │   ├─ aircraft_type (자격 보유 기종)
     │   ├─ total_hours (기종별 누적 시간)
-    │   └─ qualification_status (qualified 필수)
+    │   └─ qualification_status (QUALIFIED 필수)
     │
     ├─ operation_crew로 배정
     │   ├─ operation_schedule과의 연결
-    │   └─ role (pic, sic, crew)
+    │   └─ role (PIC, SIC, CREW)
     │
-    └─ operation_schedule.status='finished' 시
+    └─ operation_schedule.status=FINISHED 시
         └─ total_flight_hours 자동 갱신
 ```
 
@@ -1046,12 +1047,12 @@ crew_member (승무원)
 ```
 heliport_info (헬리포트)
     ├─ heliport_code, heliport_name
-    ├─ status (active/inactive)
+    ├─ status (ACTIVE/INACTIVE)
     │
     ├─ heliport_clearance[] (이·착륙 인가 이력)
-    │   ├─ clearance_type (takeoff, landing, both)
+    │   ├─ clearance_type (TAKEOFF, LANDING, BOTH)
     │   ├─ valid_from, valid_until
-    │   └─ clearance_status (active 필수)
+    │   └─ clearance_status (ACTIVE 필수)
     │
     ├─ operation_schedule의 origin
     └─ operation_schedule의 destination
@@ -1059,7 +1060,7 @@ heliport_info (헬리포트)
 aircraft_info (기체)
     ├─ registration_mark, aircraft_type
     ├─ home_base_heliport_id
-    ├─ status (available 필수)
+    ├─ status (AVAILABLE 필수)
     │
     └─ operation_schedule에 배정
         ├─ 동일 시간대 중복 배정 금지
@@ -1071,7 +1072,7 @@ aircraft_info (기체)
 ```
 customer_passenger (탑승객 마스터, 원본 데이터)
     ├─ name, contact, group
-    ├─ consent_status (agreed/pending/withdrawn)
+    ├─ consent_status (AGREED/PENDING/WITHDRAWN)
     ├─ data_expiry_date
     └─ deleted_at (soft delete)
 
@@ -1214,7 +1215,7 @@ flight_cost {
 - [PRD](./2-prd.md) — 제품 요구사항 및 기술 스택
 - [사용자 시나리오](./3-user-scenario.md) — 사용자 관점의 기능 요구사항
 - [프로젝트 구조](./4-project-structure.md) — 코드 구조 및 구현 원칙
-- [백엔드 동기화](./100-backend-sync.md) — 백엔드 API 스펙 및 상태
+- [실행계획](./7-execution-plan.md) — Phase 별 백엔드 API 연동 체크리스트 및 진행 상황 (구 `100-backend-sync.md` 통합)
 
 ---
 

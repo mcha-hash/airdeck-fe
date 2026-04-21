@@ -4,35 +4,41 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
+import { useRoleList } from "@/services/role";
 
 interface UserFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+  onFilter: (filters: Record<string, string>) => void;
 }
 
-const userRoles = ["All", "Administrator", "Dispatcher", "Pilot", "Manager"] as const;
-
-const userFilterConfig: FilterFieldConfig[] = [
-  {
-    type: "text",
-    name: "name",
-    label: "User Name",
-    placeholder: "Search name",
-  },
-  {
-    type: "text",
-    name: "username",
-    label: "Username",
-    placeholder: "Search username",
-  },
-  {
-    type: "select",
-    name: "role",
-    label: "Role",
-    options: userRoles,
-    minWidth: "140px",
-  },
-];
-
 export function UserFilters({ onFilter }: UserFiltersProps) {
+  const { data: roles } = useRoleList();
+
+  const roleOptions = [
+    "All",
+    ...((roles ?? []).map((r) => r.name).filter(Boolean) as string[]),
+  ];
+
+  const userFilterConfig: FilterFieldConfig[] = [
+    {
+      type: "text",
+      name: "fullName",
+      label: "User Name",
+      placeholder: "Search name",
+    },
+    {
+      type: "text",
+      name: "username",
+      label: "Username",
+      placeholder: "Search username",
+    },
+    {
+      type: "select",
+      name: "role",
+      label: "Role",
+      options: roleOptions,
+      minWidth: "140px",
+    },
+  ];
+
   return <DynamicFilters filterConfig={userFilterConfig} onFilter={onFilter} />;
 }

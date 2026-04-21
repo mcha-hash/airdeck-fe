@@ -13,6 +13,8 @@ export interface ApiRequestInit extends Omit<RequestInit, "body"> {
   query?: Query;
   body?: unknown;
   skipAuth?: boolean;
+  /** 자동 `toast.error` 호출을 억제. 호출부에서 도메인 맥락의 메시지를 직접 표시할 때 사용. */
+  skipErrorToast?: boolean;
   /** 내부용: refresh 후 재시도 여부 플래그 (무한 루프 방지) */
   _retry?: boolean;
 }
@@ -114,7 +116,7 @@ export async function request<T>(
   path: string,
   init: ApiRequestInit = {}
 ): Promise<T> {
-  const { query, body, skipAuth = false, _retry = false, headers: initHeaders, ...rest } = init;
+  const { query, body, skipAuth = false, skipErrorToast = false, _retry = false, headers: initHeaders, ...rest } = init;
   const headers = new Headers(initHeaders);
 
   attachAuthHeader(headers, skipAuth);
@@ -157,7 +159,7 @@ export async function request<T>(
 
   if (!response.ok) {
     const message = extractErrorMessage(parsed, response.status);
-    toast.error(message);
+    if (!skipErrorToast) toast.error(message);
     throw new ApiError(response.status, message, parsed);
   }
 

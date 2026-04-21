@@ -3,7 +3,6 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Plus,
@@ -20,6 +19,8 @@ import {
 import type { Heliport } from "@/services/heliport";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { HeliportCard } from "./heliport-card";
+import { StatusBadge } from "@/components/common/status-badge";
+import { HELIPORT_STATUS } from "@/lib/status";
 
 interface HeliportsListPanelProps {
   heliports: Heliport[];
@@ -45,9 +46,10 @@ const columns: ColumnDef<Heliport & { id: string }>[] = [
   {
     header: "Status",
     cell: (h) => (
-      <Badge variant="outline" className="text-xs px-2 py-0.5">
-        {h.status ?? "-"}
-      </Badge>
+      <StatusBadge
+        config={HELIPORT_STATUS}
+        value={(h.status ?? "").toUpperCase()}
+      />
     ),
   },
 ];

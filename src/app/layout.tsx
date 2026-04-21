@@ -55,14 +55,18 @@ export default function RootLayout({
            * "antialiased"       : 폰트 렌더링을 부드럽게 표현하기 위한 안티앨리어싱 유틸리티
            */
           "min-h-screen bg-background font-sans antialiased",
-          pretendard.variable // 여기서 CSS 변수를 주입
+          pretendard.variable, // 여기서 CSS 변수를 주입
         )}
       >
         <ThemeProvider defaultTheme="light">
           <AuthProvider>
             <QueryProvider>
               {children}
-              <Toaster position="top-right" richColors />
+              <Toaster
+                position="top-right"
+                offset={{ top: 80, right: 16 }}
+                visibleToasts={7}
+              />
               <PersistentToastBadge />
             </QueryProvider>
           </AuthProvider>

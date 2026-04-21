@@ -9,21 +9,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { SCHEDULE_STATUS, getTimelineBarClass } from "@/lib/status";
 
 interface ScheduleTimelineViewProps {
   schedules: Schedule[];
   selectedId: string | null;
   onSelect: (schedule: Schedule) => void;
 }
-
-const statusColors: Record<string, { bg: string; border: string }> = {
-  planned: { bg: "bg-gray-500/10", border: "border-gray-500/30" },
-  confirmed: { bg: "bg-blue-500/10", border: "border-blue-500/30" },
-  "in-flight": { bg: "bg-green-500/10", border: "border-green-500/30" },
-  finished: { bg: "bg-purple-500/10", border: "border-purple-500/30" },
-  canceled: { bg: "bg-red-500/10", border: "border-red-500/30" },
-  pending: { bg: "bg-yellow-500/10", border: "border-yellow-500/30" },
-};
 
 function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
@@ -105,7 +97,7 @@ export function ScheduleTimelineView({
           <div className="relative flex-1 h-12">
             {list.map((schedule) => {
               const status = schedule.status ?? "planned";
-              const colors = statusColors[status] ?? statusColors.planned;
+              const colors = getTimelineBarClass(SCHEDULE_STATUS, status);
               const isSelected = selectedId === schedule.id;
               return (
                 <Popover key={schedule.id ?? Math.random()}>

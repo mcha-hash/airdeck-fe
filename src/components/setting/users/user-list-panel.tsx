@@ -11,22 +11,22 @@ import {
   TableOfContents,
 } from "lucide-react";
 import { UserFilters } from "./user-filters";
-import type { User } from "@/types/mock-types";
+import type { UserResponse } from "@/services/user";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { UserCard } from "./user-card";
 import { Badge } from "@/components/ui/badge";
 
 interface UserListPanelProps {
-  users: User[];
+  users: UserResponse[];
   selectedId: string | null;
   viewMode: "card" | "grid";
   onViewModeChange: (mode: "card" | "grid") => void;
-  onFilter: (filters: any) => void;
-  onSelect: (user: User) => void;
+  onFilter: (filters: Record<string, string>) => void;
+  onSelect: (user: UserResponse) => void;
   onCreate: () => void;
 }
 
-const columns: ColumnDef<User>[] = [
+const columns: ColumnDef<UserResponse>[] = [
   {
     header: "Username",
     accessorKey: "username",
@@ -34,7 +34,7 @@ const columns: ColumnDef<User>[] = [
   },
   {
     header: "Name",
-    accessorKey: "name",
+    accessorKey: "fullName",
     cellClassName: "font-semibold",
   },
   {
@@ -45,18 +45,24 @@ const columns: ColumnDef<User>[] = [
     header: "Role",
     cell: (user) => (
       <Badge variant="outline" className="text-[10px] px-2 py-0 h-5 uppercase">
-        {user.role}
+        {(user.roles ?? [])[0] ?? "-"}
       </Badge>
     ),
   },
   {
-    header: "Department",
-    accessorKey: "department",
+    header: "Organization",
+    accessorKey: "organization",
   },
   {
-    header: "Last Login",
-    accessorKey: "lastLogin",
-    cellClassName: "text-muted-foreground tabular-nums",
+    header: "Status",
+    cell: (user) => (
+      <Badge
+        variant={user.enabled ? "default" : "outline"}
+        className="text-[10px] h-5"
+      >
+        {user.enabled ? "Active" : "Disabled"}
+      </Badge>
+    ),
   },
 ];
 
@@ -117,10 +123,10 @@ export function UserListPanel({
             ))
           ) : (
             <DataTable
-              data={users}
-              columns={columns}
+              data={users as (UserResponse & { id: string })[]}
+              columns={columns as ColumnDef<UserResponse & { id: string }>[]}
               selectedId={selectedId}
-              onRowClick={onSelect}
+              onRowClick={onSelect as (item: UserResponse & { id: string }) => void}
             />
           )}
         </div>

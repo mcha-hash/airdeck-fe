@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,13 +14,26 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./theme-toggle";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Bell } from "lucide-react";
+import { Languages } from "lucide-react";
 
 export function AppHeader() {
+  const router = useRouter();
   const { user, logout } = useAuth();
   // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
   const displayName = user?.fullName || user?.loginId || "User";
   const initials = displayName.slice(0, 3).toUpperCase();
+
+  const handleProfile = () => {
+    if (user?.loginId) {
+      router.push(`/setting/users?loginId=${encodeURIComponent(user.loginId)}`);
+    } else {
+      router.push("/setting/users");
+    }
+  };
+
+  const handleSystem = () => {
+    router.push("/setting/system");
+  };
   const [currentDate, setCurrentDate] = useState("");
 
   useEffect(() => {
@@ -60,8 +74,8 @@ export function AppHeader() {
         <div className="flex items-center gap-4">
           <ThemeToggle />
 
-          <Button variant="ghost" size="icon">
-            <Bell className="w-5 h-5" />
+          <Button variant="ghost" size="icon" aria-label="Language toggle (예정)">
+            <Languages className="w-5 h-5" />
           </Button>
 
           <DropdownMenu>
@@ -75,8 +89,8 @@ export function AppHeader() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile</DropdownMenuItem>
-              <DropdownMenuItem>System</DropdownMenuItem>
+              <DropdownMenuItem onClick={handleProfile}>Profile</DropdownMenuItem>
+              <DropdownMenuItem onClick={handleSystem}>System</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => logout()}>
                 Logout

@@ -1,22 +1,31 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { RoleListPanel } from "@/components/setting/roles/role-list-panel";
 import { RoleDetailPanel } from "@/components/setting/roles/role-detail-panel";
-import { mockRoles } from "@/data/mock-data";
-import type { Role } from "@/types/mock-types";
+import type { RoleResponse, RoleRequest } from "@/services/role";
+import {
+  useRoleList,
+  useCreateRole,
+  useUpdateRole,
+  useDeleteRole,
+} from "@/services/role";
 import { Button } from "@/components/ui/button";
-import { Plus, ShieldCheck } from "lucide-react";
+import { Plus, ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
 
 export default function RolesPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
-  const [selectedItem, setSelectedItem] = React.useState<Role | null>(null);
+  const [selectedItem, setSelectedItem] = React.useState<RoleResponse | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
 
-  const [roles, setRoles] = React.useState<Role[]>(mockRoles);
+  const { data: roles = [], isLoading, isError } = useRoleList();
+  const createRole = useCreateRole();
+  const updateRole = useUpdateRole();
+  const deleteRole = useDeleteRole();
 
-  const handleSelectItem = (item: Role) => {
+  const handleSelectItem = (item: RoleResponse) => {
     setSelectedItem(item);
     setIsCreating(false);
   };
@@ -31,26 +40,56 @@ export default function RolesPage() {
     setSelectedItem(null);
   };
 
-  const handleSave = (data: Partial<Role>) => {
-    if (!data.id) {
-      const newRole = { ...data, id: `ROL${Date.now()}` } as Role;
-      const updated = [...roles, newRole];
-      setRoles(updated);
-    } else {
-      const updated = roles.map((r) =>
-        r.id === data.id ? { ...r, ...data } : r,
+  const handleSave = (data: RoleRequest, creating: boolean) => {
+    if (creating) {
+      createRole.mutate(data, {
+        onSuccess: () => {
+          setIsCreating(false);
+          setSelectedItem(null);
+          toast.success("역할이 등록되었습니다.");
+        },
+      });
+    } else if (selectedItem?.name) {
+      updateRole.mutate(
+        { name: selectedItem.name, body: data },
+        {
+          onSuccess: (updated) => {
+            setSelectedItem(updated);
+            toast.success("역할 정보가 저장되었습니다.");
+          },
+        }
       );
-      setRoles(updated);
     }
-    setSelectedItem(null);
-    setIsCreating(false);
   };
 
-  const handleDelete = (id: string) => {
-    const updated = roles.filter((r) => r.id !== id);
-    setRoles(updated);
-    setSelectedItem(null);
+  const handleDelete = (roleName: string) => {
+    deleteRole.mutate(roleName, {
+      onSuccess: () => {
+        setSelectedItem(null);
+        setIsCreating(false);
+        toast.success("역할이 삭제되었습니다.");
+      },
+    });
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center text-muted-foreground">
+          <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+          <p className="text-sm">Failed to load roles</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
@@ -63,7 +102,7 @@ export default function RolesPage() {
           leftPanel={
             <RoleListPanel
               roles={roles}
-              selectedId={selectedItem?.id || null}
+              selectedId={selectedItem?.id ?? null}
               onSelect={handleSelectItem}
               onCreate={handleCreate}
             />

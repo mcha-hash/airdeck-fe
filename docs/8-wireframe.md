@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.0.0      |
+| 버전        | 1.1.0      |
 | 작성일      | 2026-04-17 |
-| 최종 수정일 | 2026-04-17 |
+| 최종 수정일 | 2026-04-21 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -19,6 +19,7 @@
 | 버전  | 날짜       | 작성자   | 변경 내용 |
 | ----- | ---------- | -------- | ---------- |
 | 1.0.0 | 2026-04-17 | junghoon | 최초 작성  |
+| 1.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티명 정렬 (FE TS 도메인명), 상태값 UPPERCASE 통일, 예약 5단계 매핑 표 추가, UI 라벨 엔티티 참조 주석 정렬 |
 
 ---
 
@@ -274,9 +275,9 @@
 │  │              │ │              │ │   Waiting    │         │
 │  │   ✈ 5       │ │   🛫 2       │ │   📋 3       │         │
 │  │              │ │              │ │              │         │
-│  │ planned: 2   │ │ HL9201 SFC→USN│ │ Requested: 1 │         │
-│  │ confirmed: 1 │ │ HL9205 GMP→CJU│ │ Quoting: 1   │         │
-│  │ in-flight: 2 │ │              │ │ Holding: 1   │         │
+│  │ PLANNED: 2   │ │ HL9201 SFC→USN│ │ DRAFT: 3     │         │
+│  │ CONFIRMED: 1 │ │ HL9205 GMP→CJU│ │ (UI 서브:    │         │
+│  │ IN_FLIGHT: 2 │ │              │ │  Req/Quo/Hold)│        │
 │  └──────────────┘ └──────────────┘ └──────────────┘         │
 │                                                              │
 │  ┌──────────────────────┐ ┌─��────────────────────┐          │
@@ -295,13 +296,13 @@
 
 ### 3.2 위젯 명세
 
-| 위젯                   | 우선순위 | 데이터 소스                       |
-| ---------------------- | -------- | --------------------------------- |
-| Today Flights          | P0       | FlightSchedule (당일, 상태별 집계) |
-| In-Flight              | P0       | FlightSchedule (status=in-flight) |
-| Reservation Waiting    | P0       | Reservation (Requested~Holding)   |
-| Aircraft Status        | P1       | Aircraft (상태별 집계)             |
-| Completed / Canceled   | P1       | FlightSchedule (당일 finished/canceled) |
+| 위젯                   | 우선순위 | 데이터 소스                                      |
+| ---------------------- | -------- | ---------------------------------------------- |
+| Today Flights          | P0       | `OperationSchedule` (당일, 상태별 집계)         |
+| In-Flight              | P0       | `OperationSchedule` (status=`IN_FLIGHT`)       |
+| Reservation Waiting    | P0       | `ReservationContract` (status=`DRAFT`)          |
+| Aircraft Status        | P1       | `AircraftInfo` (상태별 집계)                     |
+| Completed / Canceled   | P1       | `OperationSchedule` (status=`FINISHED`/`CANCELED`) |
 
 ---
 
@@ -323,10 +324,10 @@
 │                                          [Clear] [Search]    │
 │                                                              │
 │ StatusCards:                                                  │
-│ ┌─────┐┌───────┐┌────────┐┌────────┐┌─────────┐┌────────┐  │
-│ │All  ││Request││Quoting ││Quoted  ││Holding  ││Confirm │  │
-│ │ 12  ││  3    ││  2     ││  1     ││  2      ││  4     │  │
-│ └─────┘└───────┘└────────┘└────────┘└─────────┘└────────┘  │
+│ ┌─────┐┌───────┐┌──────────┐┌──────────┐┌───────────┐       │
+│ │All  ││DRAFT  ││CONFIRMED ││EXECUTING ││COMPLETED │  ...  │
+│ │ 12  ││  3    ││  2       ││  1       ││  4       │       │
+│ └─────┘└───────┘└──────────┘└──────────┘└───────────┘       │
 │                                                              │
 │ [📇 Card] [📊 Grid]                  [+ New Reservation]    │
 │                                                              │
@@ -402,7 +403,21 @@
 ��─────────────────────────���───────────────┘
 ```
 
-### 4.3 Segments 탭
+### 4.3 ReservationContract 상태 전환 매핑
+
+예약 화면의 UI 라벨과 시스템 상태 (DB: `ReservationContract.status`) 매핑:
+
+| UI 라벨 (사용자 시각) | 시스템 상태 (API) | 설명 |
+| -- | -- | -- |
+| Requested / Quoting / Quoted / Holding | `DRAFT` | 내부 검토·견적 진행 (UI 서브상태로 추가 관리 가능) |
+| Confirmed | `CONFIRMED` | 고객 확정, OperationSchedule 생성 가능 |
+| Executing | `EXECUTING` | 운항 진행 중 |
+| Completed | `COMPLETED` | 운항 완료 |
+| Canceled | `CANCELED` | 취소됨 |
+
+---
+
+### 4.4 Segments 탭
 
 ```
 ┌─────────────────────────────────────────┐
@@ -420,18 +435,19 @@
 │ ┌─ Segment 1 ──────────────── [🗑] ┐    │
 │ │ Reg. Mark *       Dep. Date *    │    │
 │ │ [HL9201 ▾       ] [📅 04/20   ] │    │
-│ │                                  │    │
+│ │ (AircraftInfo)                   │    │
 │ │ Origin *          ETD *          │    │
 │ │ [SFC ▾          ] [⏰ 09:00   ] │    │
-│ │                                  │    │
+│ │ (HeliportInfo)                   │    │
 │ │ Destination *     ETA *          │    │
 │ │ [USN ▾          ] [⏰ 10:15   ] │    │
+│ │ (HeliportInfo)                   │    │
 ��� │                                  │    │
 │ │ ETE               PAX *         │    ���
 │ │ [1h 15m         ] [4           ] ��    │
 │ │                                  │    │
-│ │ Flight Status                    │    │
-│ │ [pending ▾                     ] │    │
+│ │ Flight Status (OperationSchedule.status) │
+│ │ [PENDING ▾                     ] │    │
 │ └──────────────────────────────────┘    │
 │                                         │
 │ ┌─ Segment 2 ──────────────── [🗑] ┐    ���
@@ -501,8 +517,8 @@ Confirmed 전환 시:
 Confirmed 상태에서:
 [스케줄 생성] 버튼 활성화
 
-모든 FlightSchedule 완료 시:
-PermitStatus → Executed 자동 전환 (백엔드 처리, UI 반영)
+모든 OperationSchedule 이 FINISHED 시:
+ReservationContract.status → COMPLETED 자동 전환 (백엔드 처리, UI 반영)
 ```
 
 ---
@@ -550,10 +566,10 @@ PermitStatus → Executed 자동 전환 (백엔드 처리, UI 반영)
 │HL9210│   (빈 행 — 운항 없음)                                  │
 └──────┴──────────────────────────────────────────────────────┘
 
-비행 바 색상:
-  planned:   회색      confirmed: 파랑
-  in-flight: 초록      finished:  보라
-  canceled:  빨강      pending:   노랑
+비행 바 색상 (OperationSchedule.status):
+  PLANNED:   회색      CONFIRMED: 파랑
+  IN_FLIGHT: 초록      FINISHED:  보라
+  CANCELED:  빨강      PENDING:   노랑
 
 비행 바 클릭 → 우측 DetailPanel 표시
 비행 바 호버 → Popover (비행 상세)
@@ -587,7 +603,7 @@ PermitStatus → Executed 자동 전환 (백엔드 처리, UI 반영)
 │                                         │
 │ ┌─ Flight Information ─────────────┐    │
 │ │ Aircraft ID *     Status *       │    │
-│ │ [HL9201 ▾       ] [● planned ▾] │    │
+│ │ [HL9201 ▾       ] [● PLANNED ▾] │    │
 │ │                                  │    │
 │ │ Origin *          Destination *  │    │
 │ │ [SFC ▾          ] [USN ▾      ] │    │
@@ -599,7 +615,7 @@ PermitStatus → Executed 자동 전환 (백엔드 처리, UI 반영)
 │ ┌─ Crew & Passengers ──────────────┐    │
 │ │ PIC (Captain) *   SIC (F/O)     │    │
 │ │ [Park ▾         ] [Choi ▾     ] │    │
-│ │                                  │    │
+│ │ (CrewMember)      (CrewMember)   │    │
 │ │ Passenger Count                  │    │
 │ │ [4                             ] │    │
 │ └──────────────────────────────────┘    │
@@ -627,8 +643,8 @@ PermitStatus → Executed 자동 전환 (백엔드 처리, UI 반영)
 │ │ [1h 15m                        ] │    │
 │ └───────────���──────────────────────┘    │
 │                                         │
-│ ⚠ ATD 입력 시 → in-flight 자동 전환     │
-│ ⚠ ATA 입력 시 → finished 자동 전환      │
+│ ⚠ ATD 입력 시 → IN_FLIGHT 자동 전환     │
+│ ⚠ ATA 입력 시 → FINISHED 자동 전환      │
 │                                         │
 ├──────���──────────────────────────────────┤
 │            [Cancel]  [Save Schedule]    │
@@ -753,7 +769,7 @@ Crew Schedule은 List-Detail 패턴이 아닌 **전체 화면 Timeline** 구조�
 └──────────────────────────────────────────────┘
 
 Duty Type 옵션:
-  flight   (파랑) - FlightSchedule 연동
+  flight   (파랑) - OperationSchedule 연동
   standby  (노랑) - 대기 근무
   off      (회색) - 휴무
   training (초록) - 교육
@@ -836,7 +852,7 @@ Duty Type 옵션:
 │ │SFC→USN   │Park ▾│Choi▾│Lee │Kim ▾��    │
 │ │USN→SFC   │Park ▾│Choi▾│Lee │Kim ▾│    │
 │ │          │      │     │    │     │    │
-│ │ (당일 FlightSchedule 기반 자동 생성) │    │
+│ │ (당일 OperationSchedule 기반 자동 생성)│    │
 │ └────���─────────────────────────────┘    │
 │                                         ��
 │ ┌─ Performance ────────────────────┐    │
@@ -1275,18 +1291,18 @@ PIC (Captain) *
 ### 10.2 상태 전환 버튼 패턴
 
 ```
-FlightStatus: [● confirmed]
+OperationSchedule.status: [● CONFIRMED]
 
 가능한 전환:
-  [→ Record ATD]     ← ATD 입력 시 in-flight 자동 전환
+  [→ Record ATD]     ← ATD 입력 시 IN_FLIGHT 자동 전환
   [→ Cancel]         ← 취소 (확인 다이얼로그)
 
 불가능한 전환 (숨김 또는 비활성):
-  [→ pending]        ← 역방향 불가
-  [→ planned]        ← 역방향 불가
+  [→ PENDING]        ← 역방향 불가
+  [→ PLANNED]        ← 역방향 불가
 
-in-flight 상태에서:
-  [→ Record ATA]     ← ATA 입력 시 finished 자동 전환
+IN_FLIGHT 상태에서:
+  [→ Record ATA]     ← ATA 입력 시 FINISHED 자동 전환
   [✕ Cancel]         ← 비활성 (비행 중 취소 불가)
 ```
 

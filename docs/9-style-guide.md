@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.0.0      |
+| 버전        | 1.1.0      |
 | 작성일      | 2026-04-17 |
-| 최종 수정일 | 2026-04-17 |
+| 최종 수정일 | 2026-04-21 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -16,6 +16,7 @@
 | 버전  | 날짜       | 작성자   | 변경 내용 |
 | ----- | ---------- | -------- | --------- |
 | 1.0.0 | 2026-04-17 | junghoon | 최초 작성 |
+| 1.1.0 | 2026-04-21 | junghoon | StatusBadge 색상 매핑을 ReservationContract 5단계 / OperationSchedule 6단계 UPPERCASE 기준으로 재정의 |
 
 ---
 
@@ -140,40 +141,45 @@ Tailwind의 `/숫자` 투명도 수식어를 통해 색상 토큰에 불투명�
 | Fault / Error / Destructive           | `bg-destructive`             | `text-destructive-foreground`     |
 | In Progress / Active / Info           | `bg-primary`                 | `text-primary-foreground`         |
 
-### PermitStatus 색상
+### ReservationContract.status 색상 (5단계)
+
+※ 개별 enum 값은 BE 확정에 따라 일부 변경될 수 있음.
 
 ```tsx
-const permitStatusColors: Record<string, string> = {
-  Approved:  "bg-success text-success-foreground",
-  Pending:   "bg-warning text-warning-foreground",
-  Rejected:  "bg-destructive text-destructive-foreground",
-  "In Review": "bg-accent text-accent-foreground",
+const reservationStatusColors: Record<string, string> = {
+  DRAFT:      "bg-gray-500/10 text-gray-600 border-gray-500/20",     // 요청 중, 견적 중
+  CONFIRMED:  "bg-green-500/10 text-green-600 border-green-500/20",  // 확정됨
+  EXECUTING:  "bg-blue-500/10 text-blue-600 border-blue-500/20",     // 운항 진행 중
+  COMPLETED:  "bg-purple-500/10 text-purple-600 border-purple-500/20", // 완료됨
+  CANCELED:   "bg-red-500/10 text-red-600 border-red-500/20",        // 취소됨
 };
 ```
 
-### FlightStatus 색상
+### OperationSchedule.status 색상 (6단계)
+
+※ 개별 enum 값은 BE 확정에 따라 일부 변경될 수 있음.
 
 ```tsx
-const statusColors: Record<FlightStatus, string> = {
-  planned:    "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  confirmed:  "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  "in-flight": "bg-green-500/10 text-green-600 border-green-500/20",
-  finished:   "bg-purple-500/10 text-purple-600 border-purple-500/20",
-  canceled:   "bg-red-500/10 text-red-600 border-red-500/20",
-  pending:    "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+const operationStatusColors: Record<string, string> = {
+  PENDING:    "bg-yellow-500/10 text-yellow-600 border-yellow-500/20", // 대기 중
+  PLANNED:    "bg-gray-500/10 text-gray-600 border-gray-500/20",       // 계획됨
+  CONFIRMED:  "bg-blue-500/10 text-blue-600 border-blue-500/20",       // 확정됨
+  IN_FLIGHT:  "bg-green-500/10 text-green-600 border-green-500/20",    // 운항 중
+  FINISHED:   "bg-purple-500/10 text-purple-600 border-purple-500/20", // 완료됨
+  CANCELED:   "bg-red-500/10 text-red-600 border-red-500/20",          // 취소됨
 };
 ```
 
 타임라인 뷰에서는 `bg`와 `border`가 분리된 객체 형태로도 사용된다.
 
 ```tsx
-const statusColors: Record<FlightStatus, { bg: string; border: string }> = {
-  planned:    { bg: "bg-gray-500/10",   border: "border-gray-500/30" },
-  confirmed:  { bg: "bg-blue-500/10",   border: "border-blue-500/30" },
-  "in-flight": { bg: "bg-green-500/10", border: "border-green-500/30" },
-  finished:   { bg: "bg-purple-500/10", border: "border-purple-500/30" },
-  canceled:   { bg: "bg-red-500/10",    border: "border-red-500/30" },
-  pending:    { bg: "bg-yellow-500/10", border: "border-yellow-500/30" },
+const operationStatusColors: Record<string, { bg: string; border: string }> = {
+  PENDING:    { bg: "bg-yellow-500/10",   border: "border-yellow-500/30" },
+  PLANNED:    { bg: "bg-gray-500/10",     border: "border-gray-500/30" },
+  CONFIRMED:  { bg: "bg-blue-500/10",     border: "border-blue-500/30" },
+  IN_FLIGHT:  { bg: "bg-green-500/10",    border: "border-green-500/30" },
+  FINISHED:   { bg: "bg-purple-500/10",   border: "border-purple-500/30" },
+  CANCELED:   { bg: "bg-red-500/10",      border: "border-red-500/30" },
 };
 ```
 

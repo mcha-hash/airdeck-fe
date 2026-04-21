@@ -3,14 +3,10 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Plus,
   Plane,
-  CheckCircle,
-  Wrench,
-  Ban,
   Loader2,
   LayoutList,
   TableOfContents,
@@ -23,6 +19,8 @@ import {
 import type { Aircraft } from "@/services/aircraft";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { FleetCard } from "./fleet-card";
+import { StatusBadge } from "@/components/common/status-badge";
+import { FLEET_STATUS } from "@/lib/status";
 
 interface FleetListPanelProps {
   aircrafts: Aircraft[];
@@ -36,30 +34,6 @@ interface FleetListPanelProps {
   isError?: boolean;
   onRetry?: () => void;
 }
-
-const statusBadge: Record<string, { color: string; icon: React.ElementType }> = {
-  AVAILABLE: {
-    color: "bg-green-500/10 text-green-600 border-green-500/20",
-    icon: CheckCircle,
-  },
-  IN_FLIGHT: {
-    color: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-    icon: Plane,
-  },
-  MAINTENANCE: {
-    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-    icon: Wrench,
-  },
-  GROUNDED: {
-    color: "bg-red-500/10 text-red-600 border-red-500/20",
-    icon: Ban,
-  },
-};
-
-const FALLBACK = {
-  color: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  icon: Plane,
-};
 
 const columns: ColumnDef<Aircraft>[] = [
   {
@@ -77,20 +51,12 @@ const columns: ColumnDef<Aircraft>[] = [
   },
   {
     header: "Status",
-    cell: (aircraft) => {
-      const info =
-        statusBadge[(aircraft.status ?? "").toUpperCase()] ?? FALLBACK;
-      const StatusIcon = info.icon;
-      return (
-        <Badge
-          variant="outline"
-          className={`text-xs px-2 py-0.5 flex items-center gap-1 ${info.color}`}
-        >
-          <StatusIcon className="h-3 w-3" />
-          {aircraft.status ?? "-"}
-        </Badge>
-      );
-    },
+    cell: (aircraft) => (
+      <StatusBadge
+        config={FLEET_STATUS}
+        value={(aircraft.status ?? "").toUpperCase()}
+      />
+    ),
   },
 ];
 

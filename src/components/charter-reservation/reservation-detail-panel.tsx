@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
 import {
   useReservationDetail,
@@ -125,12 +126,16 @@ export function ReservationDetailPanel({
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [scheduleForm, setScheduleForm] =
     React.useState<ReservationScheduleRequest>(emptyScheduleForm);
+  const [errors, setErrors] = React.useState<
+    Partial<Record<"companyId" | "startDate" | "endDate", string>>
+  >({});
 
   const detail = detailQuery.data;
 
   React.useEffect(() => {
     if (isCreating) {
       setForm(emptyForm);
+      setErrors({});
       return;
     }
     if (detail) {
@@ -147,19 +152,38 @@ export function ReservationDetailPanel({
         passengerCount: detail.passengerCount ?? 0,
         memo: detail.memo ?? "",
       });
+      setErrors({});
     }
   }, [detail, isCreating]);
 
   const update = (partial: Partial<FormState>) => {
     setForm((prev) => ({ ...prev, ...partial }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      (Object.keys(partial) as Array<keyof FormState>).forEach((key) => {
+        if (key in next) {
+          delete next[key as keyof typeof next];
+        }
+      });
+      return next;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.companyId || !form.startDate || !form.endDate) {
-      toast.error("Company, Start Date, End Date는 필수입니다.");
+
+    const nextErrors: typeof errors = {};
+    if (!form.companyId.trim()) nextErrors.companyId = "필수 항목입니다.";
+    if (!form.startDate.trim()) nextErrors.startDate = "필수 항목입니다.";
+    if (!form.endDate.trim()) nextErrors.endDate = "필수 항목입니다.";
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("필수 항목을 입력해주세요.");
       return;
     }
+
+    setErrors({});
 
     if (isCreating) {
       const body: ReservationCreateRequest = {
@@ -285,6 +309,7 @@ export function ReservationDetailPanel({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <Tabs
@@ -310,7 +335,13 @@ export function ReservationDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="companyId" className="text-sm">
+                        <Label
+                          htmlFor="companyId"
+                          className={cn(
+                            "text-sm",
+                            errors.companyId && "text-destructive"
+                          )}
+                        >
                           Company ID *
                         </Label>
                         <Input
@@ -321,30 +352,70 @@ export function ReservationDetailPanel({
                           }
                           placeholder="uuid"
                           required
-                          className="h-9 text-sm"
+                          aria-invalid={!!errors.companyId}
+                          className={cn(
+                            "h-9 text-sm",
+                            errors.companyId &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
                         />
+                        {errors.companyId && (
+                          <p className="text-destructive text-xs">
+                            {errors.companyId}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="startDate" className="text-sm">
+                        <Label
+                          htmlFor="startDate"
+                          className={cn(
+                            "text-sm",
+                            errors.startDate && "text-destructive"
+                          )}
+                        >
                           Start Date *
                         </Label>
                         <DatePickerHybrid
                           value={form.startDate}
                           onChange={(v) => update({ startDate: v })}
-                          className="h-8 text-sm"
+                          className={cn(
+                            "h-8 text-sm",
+                            errors.startDate &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
                           placeholder="YYYY-MM-DD"
                         />
+                        {errors.startDate && (
+                          <p className="text-destructive text-xs">
+                            {errors.startDate}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="endDate" className="text-sm">
+                        <Label
+                          htmlFor="endDate"
+                          className={cn(
+                            "text-sm",
+                            errors.endDate && "text-destructive"
+                          )}
+                        >
                           End Date *
                         </Label>
                         <DatePickerHybrid
                           value={form.endDate}
                           onChange={(v) => update({ endDate: v })}
-                          className="h-8 text-sm"
+                          className={cn(
+                            "h-8 text-sm",
+                            errors.endDate &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
                           placeholder="YYYY-MM-DD"
                         />
+                        {errors.endDate && (
+                          <p className="text-destructive text-xs">
+                            {errors.endDate}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

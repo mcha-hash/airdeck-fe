@@ -21,6 +21,7 @@ import {
   Users,
   Ban,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   useDeactivateCrew,
   type Crew,
@@ -70,9 +71,13 @@ export function CrewDetailPanel({
   const [formData, setFormData] = React.useState<CrewRequest>(() =>
     toRequest(crewMember)
   );
+  const [errors, setErrors] = React.useState<
+    Partial<Record<keyof CrewRequest, string>>
+  >({});
 
   React.useEffect(() => {
     setFormData(toRequest(crewMember));
+    setErrors({});
   }, [crewMember]);
 
   const isCreating = crewMember === null;
@@ -81,6 +86,22 @@ export function CrewDetailPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nextErrors: typeof errors = {};
+    if (!formData.employeeNo?.trim()) {
+      nextErrors.employeeNo = "필수 항목입니다.";
+    }
+    if (!formData.crewName?.trim()) {
+      nextErrors.crewName = "필수 항목입니다.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("필수 항목을 입력해주세요.");
+      return;
+    }
+
+    setErrors({});
     await onSave(formData, crewMember?.id);
   };
 
@@ -89,6 +110,9 @@ export function CrewDetailPanel({
     value: CrewRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
   const handleDeactivate = async () => {
@@ -165,6 +189,7 @@ export function CrewDetailPanel({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <ScrollArea className="flex-1 min-h-0">
@@ -173,24 +198,54 @@ export function CrewDetailPanel({
               <h3 className="text-md font-semibold">Basic Info</h3>
               <div className="grid gap-3 grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="employeeNo">Employee No *</Label>
+                  <Label
+                    htmlFor="employeeNo"
+                    className={cn(errors.employeeNo && "text-destructive")}
+                  >
+                    Employee No *
+                  </Label>
                   <Input
                     id="employeeNo"
                     value={formData.employeeNo ?? ""}
                     onChange={(e) => update("employeeNo", e.target.value)}
                     required
-                    className="h-9 text-sm font-mono"
+                    aria-invalid={!!errors.employeeNo}
+                    className={cn(
+                      "h-9 text-sm font-mono",
+                      errors.employeeNo &&
+                        "border-destructive focus-visible:ring-destructive/50"
+                    )}
                   />
+                  {errors.employeeNo && (
+                    <p className="text-destructive text-xs">
+                      {errors.employeeNo}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="crewName">Name *</Label>
+                  <Label
+                    htmlFor="crewName"
+                    className={cn(errors.crewName && "text-destructive")}
+                  >
+                    Name *
+                  </Label>
                   <Input
                     id="crewName"
                     value={formData.crewName ?? ""}
                     onChange={(e) => update("crewName", e.target.value)}
                     required
-                    className="h-9 text-sm"
+                    aria-invalid={!!errors.crewName}
+                    className={cn(
+                      "h-9 text-sm",
+                      errors.crewName &&
+                        "border-destructive focus-visible:ring-destructive/50"
+                    )}
                   />
+                  {errors.crewName && (
+                    <p className="text-destructive text-xs">
+                      {errors.crewName}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="crewRole">Role</Label>

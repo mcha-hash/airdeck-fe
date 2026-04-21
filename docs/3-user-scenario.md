@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 1.0.0      |
+| 버전     | 2.1.0      |
 | 작성일    | 2026-04-16 |
-| 최종 수정일 | 2026-04-16 |
+| 최종 수정일 | 2026-04-21 |
 | 작성자    | junghoon   |
 
 ### 변경 이력
@@ -12,6 +12,8 @@
 | 버전    | 날짜         | 작성자      | 변경 내용                          |
 | ----- | ---------- | -------- | ------------------------------ |
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성 — Dispatcher 역할 시나리오     |
+| 2.0.0 | 2026-04-21 | junghoon | Keycloak 제거(BE 경유 인증 전환) 반영, v2.1.0 응답 슬림화에 따른 필드 변경 반영, 미구현 기능 현황 표기 |
+| 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티/필드 네이밍 정렬, 예약 상태 5단계(DRAFT~CANCELED) 통일, OperationSchedule/ReservationSchedule/OperationCrew 등 구 네이밍 교체 |
 
 ### 참조 문서
 
@@ -51,6 +53,9 @@
 | P004          | manage_crew         | 승무원 관리                |
 | P007          | manage_documents    | 운항 문서 관리              |
 
+※ 현재 BE는 `RoleResponse`의 `permissionLevel(int32)` 정수 레벨만 노출하며, Permission ID 단위 매핑은 향후 도입 예정입니다. 
+위 표는 도메인 정의서의 개념적 권한 계획을 나타낸 참고치입니다.
+
 ### 접근 불가 기능
 
 - 사용자 관리 (`/setting/users`) — P005 필요
@@ -70,20 +75,23 @@
 
 ### 사전 조건
 
-- Keycloak에 Dispatcher 역할로 등록된 계정이 존재한다
+- 백엔드 사용자(user-controller)에 Dispatcher 역할로 등록된 계정이 존재한다
 - 시스템이 유지보수 모드가 아니다
 
 ### 정상 흐름
 
 ```
 1. 디스패처가 AirDeck URL에 접속한다
-2. 시스템이 Keycloak 로그인 페이지로 리다이렉트한다
-3. 디스패처가 아이디/비밀번호를 입력한다
-4. Keycloak이 인증을 완료하고 Access Token + Refresh Token을 발급한다
-5. 시스템이 대시보드(`/dashboard`)로 리다이렉트한다
-6. 대시보드에 다음 정보가 표시된다:
+2. 시스템이 토큰 저장소를 확인한다 (localStorage 기반)
+   - 토큰 없음 → `/login` 페이지로 리다이렉트
+   - 토큰 있음 → AuthProvider가 fetchMe()를 호출하여 사용자 정보 검증
+3. 디스패처가 `/login` 페이지에서 로그인 ID/비밀번호를 입력한다
+4. 백엔드 `POST /api/v1/auth/login` 이 JWT access token + refresh token을 발급한다
+5. 토큰이 localStorage에 저장되고 AuthProvider가 fetchMe()를 호출한다
+6. 사용자 정보(`fullName`, `loginId`, `roles` 등)가 로드되면 `/dashboard`로 리다이렉트한다
+7. 대시보드에 다음 정보가 표시된다 (※ 현재 구현 상태: 예정):
    - 당일 운항 스케줄 요약 (상태별 집계)
-   - 진행 중인 비행편 수 (in-flight 건수)
+   - 진행 중인 비행편 수 (`IN_FLIGHT` 건수)
    - 예약 대기 건수 (Requested ~ Holding)
    - 항공기 가용성 현황 (상태별 집계)
    - 완료/취소 운항 집계
@@ -95,37 +103,42 @@
 
 ```
 3a. 디스패처가 잘못된 비밀번호를 입력한다
-4a. Keycloak이 인증 실패 메시지를 표시한다
+4a. 백엔드가 401 응답을 반환하고, FE는 로그인 폼 상단에 실패 메시지를 표시한다
+    "로그인에 실패했습니다. 로그인 ID와 비밀번호를 확인해주세요."
 5a. 디스패처가 비밀번호를 재입력한다
-    → 정상 흐름 4로 복귀
+    → 정상 흐름 3으로 복귀
 ```
 
 #### EX-01-2: 계정 잠금
 
 ```
-3a. 디스패처가 비밀번호를 연속 5회 오류 입력한다
-4a. Keycloak이 계정을 잠금 처리한다
-5a. "계정이 잠겼습니다. 관리자에게 문의하세요" 메시지를 표시한다
+3a. 디스패처가 비밀번호를 오류로 여러 회 입력한다
+4a. 백엔드 계정 잠금 정책에 따라 계정이 잠길 수 있다
+5a. 시스템이 로그인 폼에 안내 메시지를 표시한다:
+    "계정이 잠겼습니다. 관리자에게 문의해주세요."
 6a. 디스패처가 Administrator에게 계정 잠금 해제를 요청한다
+※ 정확한 계정 잠금 정책(오류 횟수, 해제 방식 등)은 BE 설정에 위임됨
 ```
 
-#### EX-01-3: Access Token 만료
+#### EX-01-3: Access Token 만료 (자동 갱신)
 
 ```
-1a. 디스패처가 로그인 상태에서 장시간(30분+) 작업하지 않는다
-2a. API 호출 시 Access Token이 만료된 상태이다
-3a. 시스템이 Refresh Token으로 Access Token을 자동 갱신한다
-4a. API 호출이 정상 처리된다
-    → 디스패처는 만료를 인지하지 못한다
+1a. 디스패처가 로그인 상태에서 장시간(토큰 만료 주기 경과) 경우
+2a. API 호출 시 백엔드가 401 응답을 반환한다
+3a. FE의 apiClient가 자동으로 `POST /api/v1/auth/refresh`를 1회 호출한다
+4a. 백엔드가 새로운 access token을 발급하고 localStorage에 저장된다
+5a. 원래의 API 요청이 자동으로 재시도되어 정상 처리된다
+    → 디스패처는 갱신을 인지하지 못한다
 ```
 
-#### EX-01-4: Refresh Token 만료
+#### EX-01-4: Refresh Token 만료 (재로그인 필요)
 
 ```
-1a. 디스패처가 로그인 후 매우 장시간(8시간+) 경과한다
-2a. Refresh Token까지 만료된 상태에서 API 호출을 시도한다
-3a. 시스템이 로그인 페이지로 리다이렉트한다
-4a. 디스패처가 재로그인한다
+1a. 디스패처가 로그인 후 매우 장시간(refresh token 만료 주기 경과) 경우
+2a. API 호출 시 백엔드가 401을 반환한다
+3a. FE의 apiClient가 refresh를 시도하지만 실패한다 (refresh token 없음 또는 만료)
+4a. 토큰이 localStorage에서 정리되고 시스템이 `/login` 페이지로 리다이렉트한다
+5a. 디스패처가 다시 로그인한다
     → 진행 중이던 미저장 데이터는 유실된다
 ```
 
@@ -137,21 +150,23 @@
 3a. 대시보드로 돌아가는 링크가 제공된다
 ```
 
-#### EX-01-6: Keycloak 서버 장애
+#### EX-01-6: 백엔드 인증 API 연결 실패
 
 ```
-2a. Keycloak 서버에 연결할 수 없다
-3a. "인증 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요" 메시지를 표시한다
+2a. 백엔드 인증 API(`POST /api/v1/auth/login`) 서버에 연결할 수 없다
+3a. FE가 네트워크 오류를 감지하고 토스트 메시지를 표시한다:
+    "인증 서버에 연결할 수 없습니다. 네트워크 연결을 확인해주세요."
 4a. 디스패처가 일정 시간 후 재시도한다
 ```
 
 #### EX-01-7: 유지보수 모드
 
 ```
-1a. Administrator가 시스템을 유지보수 모드로 전환한 상태이다
+1a. Administrator가 시스템을 유지보수 모드로 전환한 상태이다 (구현 예정, Phase 5.3)
 2a. 디스패처가 로그인을 시도한다
 3a. "시스템 점검 중입니다" 안내 페이지가 표시된다
-4a. 점검 완료 예상 시간이 표시된다 (SystemSettings에 설정된 경우)
+4a. 점검 완료 예상 시간이 표시된다 (설정된 경우)
+※ 현재 BE의 settings-controller는 미구현 상태이므로 실제 동작은 향후 추가됨
 ```
 
 ### 사후 조건
@@ -174,43 +189,58 @@
 1. 디스패처가 LNB에서 "Charter Reservation"을 클릭한다
 2. 좌측 ListPanel에 예약 목록이 표시된다
    - 상단에 ReservationStatusCards (상태별 건수 집계)
-   - DynamicFilters (상태, 비행 목적, 고객사, 기간, 검색)
+   - DynamicFilters (상태, 계약 유형, 고객사, 기간, 검색)
    - 예약 카드 목록 (Card 또는 Grid 뷰)
 3. 디스패처가 우측 DetailPanel의 "새로 만들기" 버튼을 클릭한다
-4. 빈 예약 등록 폼이 표시된다
+4. 빈 예약 계약 등록 폼이 표시된다
 5. 디스패처가 다음 정보를 입력한다:
-   - 고객사 선택 (Client)
-   - 비행 목적 선택 (VIP / Medical / Cargo / Survey / Training / Charter / Emergency)
-   - 비행 세그먼트 추가:
-     - 출발지 (Heliport 선택)
-     - 목적지 (Heliport 선택)
+   - 고객사 선택 (CustomerCompany)
+   - 계약 유형 선택 (single_trip / package / monthly / custom)
+   - 계약 기간 설정 (contract_start_date, contract_end_date)
+   - 예약 스케줄 추가:
+     - 출발지 (HeliportInfo 코드)
+     - 목적지 (HeliportInfo 코드)
      - 희망 출발 일시
      - 희망 도착 일시
-     - 항공기 (선택 사항)
-   - 탑승객 명부 추가 (PassengerInfo)
+     - 예상 탑승 인원
+   - 탑승객 명부 추가 (CustomerPassenger)
    - 메모/비고
 6. 디스패처가 "저장" 버튼을 클릭한다
 7. 시스템이 필수 필드 유효성을 검증한다
-8. 예약이 PermitStatus: Requested 상태로 생성된다
-9. 좌측 목록에 새 예약이 추가되고, StatusCards의 Requested 건수가 +1 된다
+8. 예약 계약이 ReservationContract.status: DRAFT 상태로 생성된다
+9. 좌측 목록에 새 예약이 추가되고, StatusCards의 DRAFT 건수가 +1 된다
 10. 토스트 알림으로 "예약이 등록되었습니다"가 표시된다
+
+#### UI 서브 상태 (견적 프로세스)
+
+예약이 DRAFT 상태인 동안, UI 레벨에서 다음 서브 상태로 진행할 수 있다:
+- **Requested**: 초기 접수 상태
+- **Quoting**: 내부 검토 중 (가용 자원, 경로, 비용 검토)
+- **Quoted**: 견적 제시 완료 (고객에게 운항 가능 여부 및 가격 제시)
+- **Holding**: 고객 최종 승인 대기
+
+이 서브 상태들은 시스템 status가 DRAFT인 동안 UI에서만 구분하며, DB 저장은 되지 않는다.
 ```
 
 ### 정상 흐름: 예약 상태 진행
 
 ```
-1. 디스패처가 목록에서 Requested 상태의 예약을 선택한다
-2. 우측 DetailPanel에 예약 상세 정보가 표시된다
-3. 디스패처가 내부 검토를 시작하고 상태를 "Quoting"으로 변경한다
-   → 가용 자원, 경로, 비용을 검토
-4. 견적 작성 완료 후 상태를 "Quoted"로 변경한다
-   → 고객에게 운항 가능 여부 및 가격 제시
-5. 고객에게 견적을 전달하고 상태를 "Holding"으로 변경한다
-   → 고객 최종 승인 대기
-6. 고객이 승인하면 상태를 "Confirmed"로 변경한다
+1. 디스패처가 목록에서 DRAFT 상태의 예약을 선택한다
+2. 우측 DetailPanel에 예약 계약 상세 정보가 표시된다
+   - UI에서 현재 서브 상태 (Requested / Quoting / Quoted / Holding) 표시
+3. 디스패처가 내부 검토를 시작하고 서브 상태를 "Quoting"으로 진행한다
+   → 가용 자원, 경로, 비용을 검토 (DB는 여전히 DRAFT)
+4. 견적 작성 완료 후 서브 상태를 "Quoted"로 변경한다
+   → 고객에게 운항 가능 여부 및 가격 제시 (DB는 여전히 DRAFT)
+5. 고객에게 견적을 전달하고 서브 상태를 "Holding"으로 변경한다
+   → 고객 최종 승인 대기 (DB는 여전히 DRAFT)
+6. 고객이 승인하면 상태를 CONFIRMED로 변경한다 (시스템 상태 변경)
+   → ReservationContract.status: CONFIRMED (DB 저장)
    → 운항 허가 확정
-7. 디스패처가 "스케줄 생성" 버튼을 클릭하여 FlightSchedule을 생성한다
+7. 디스패처가 "스케줄 생성" 버튼을 클릭하여 OperationSchedule을 생성한다
    → SC-03 참조
+8. 운항이 진행되면 상태는 EXECUTING으로 변경된다
+9. 운항이 완료되면 상태는 COMPLETED로 변경된다
 ```
 
 ### 정상 흐름: 예약 목록 필터링
@@ -226,19 +256,19 @@
 5. 전체 예약 목록이 다시 표시된다
 ```
 
-### 정상 흐름: 다중 세그먼트 예약 (왕복)
+### 정상 흐름: 다중 스케줄 예약 (왕복)
 
 ```
-1. 디스패처가 신규 예약 등록 폼을 연다
-2. 첫 번째 세그먼트를 추가한다:
+1. 디스패처가 신규 예약 계약 등록 폼을 연다
+2. 첫 번째 예약 스케줄을 추가한다:
    - 출발지: 서울 헬리포트 → 목적지: 울산 병원 헬리포트
    - 출발 일시: 2026-04-20 09:00
-3. "세그먼트 추가" 버튼을 클릭한다
-4. 두 번째 세그먼트를 추가한다:
+3. "스케줄 추가" 버튼을 클릭한다
+4. 두 번째 예약 스케줄을 추가한다:
    - 출발지: 울산 병원 헬리포트 → 목적지: 서울 헬리포트
    - 출발 일시: 2026-04-20 15:00
-5. 탑승객 명부를 추가한다 (두 세그먼트에서 공유)
-6. 저장하면 2개의 FlightSegment를 가진 1건의 예약이 생성된다
+5. 탑승객 명부를 추가한다 (두 스케줄에서 공유)
+6. 저장하면 2개의 ReservationSchedule을 가진 1건의 ReservationContract가 생성된다 (DRAFT 상태)
 ```
 
 ### 예외 흐름
@@ -253,11 +283,11 @@
     → 정상 흐름 8로 복귀
 ```
 
-#### EX-02-2: 만료된 계약 고객사로 예약 시도
+#### EX-02-2: 비활성 고객사로 예약 시도
 
 ```
-5a. 디스패처가 계약 상태가 "expired"인 고객사를 선택한다
-6a. 시스템이 경고를 표시한다: "계약이 만료된 고객사입니다. 계속 진행하시겠습니까?"
+5a. 디스패처가 CustomerCompany.status가 INACTIVE 또는 SUSPENDED인 고객사를 선택한다
+6a. 시스템이 경고를 표시한다: "비활성 고객사입니다. 계속 진행하시겠습니까?"
 7a-1. 디스패처가 확인 → 예약이 생성되지만 경고 배지가 표시된다
 7a-2. 디스패처가 취소 → 고객사 재선택으로 돌아간다
 ```
@@ -291,28 +321,28 @@
 #### EX-02-6: 예약 상태 역행 시도
 
 ```
-3a. 디스패처가 "Quoted" 상태의 예약을 "Requested"로 되돌리려 한다
-4a. 상태 변경 드롭다운에 "Requested"가 비활성화되어 선택할 수 없다
-    → PermitStatus는 순방향 전환만 허용 (Canceled 제외)
+3a. 디스패처가 CONFIRMED 상태의 예약을 DRAFT로 되돌리려 한다
+4a. 상태 변경 드롭다운에 DRAFT가 비활성화되어 선택할 수 없다
+    → ReservationContract.status는 순방향 전환만 허용 (DRAFT→CONFIRMED→EXECUTING→COMPLETED 또는 CANCELED)
 ```
 
 #### EX-02-7: 예약 취소
 
 ```
-1a. 디스패처가 "Holding" 상태의 예약을 선택한다
+1a. 디스패처가 DRAFT 상태의 예약을 선택한다
 2a. "취소" 버튼을 클릭한다
 3a. 확인 다이얼로그가 표시된다: "예약을 취소하시겠습니까? 이 작업은 되돌릴 수 없습니다."
-4a-1. 디스패처가 확인 → PermitStatus가 "Canceled"로 변경된다
+4a-1. 디스패처가 확인 → ReservationContract.status가 CANCELED로 변경된다
 4a-2. 디스패처가 취소 → 이전 상태를 유지한다
 ```
 
-#### EX-02-8: Confirmed 상태의 예약 취소 (연관 스케줄 존재)
+#### EX-02-8: CONFIRMED 상태의 예약 취소 (연관 운항 스케줄 존재)
 
 ```
-1a. 디스패처가 "Confirmed" 상태의 예약을 취소하려 한다
-2a. 시스템이 연관된 FlightSchedule 목록을 표시한다
+1a. 디스패처가 CONFIRMED 상태의 예약을 취소하려 한다
+2a. 시스템이 연관된 OperationSchedule 목록을 표시한다
 3a. 확인 다이얼로그: "이 예약에 연관된 운항 스케줄 2건이 함께 취소됩니다. 계속하시겠습니까?"
-4a-1. 디스패처가 확인 → 예약과 연관 스케줄 모두 "Canceled" 처리
+4a-1. 디스패처가 확인 → 예약과 연관 OperationSchedule 모두 CANCELED 처리
 4a-2. 디스패처가 취소 → 변경 없음
 ```
 
@@ -358,63 +388,62 @@
 
 ### 사전 조건
 
-- 예약이 PermitStatus: Confirmed 상태이다
-- 예약에 하나 이상의 FlightSegment가 존재한다
+- ReservationContract가 CONFIRMED 상태이다
+- 예약에 하나 이상의 ReservationSchedule이 존재한다
 
 ### 정상 흐름
 
 ```
-1. 디스패처가 Charter Reservation에서 Confirmed 상태의 예약을 선택한다
+1. 디스패처가 Charter Reservation에서 CONFIRMED 상태의 예약을 선택한다
 2. 예약 상세에서 "스케줄 생성" 버튼을 클릭한다
-3. 시스템이 각 FlightSegment 기반의 FlightSchedule을 생성한다
-   - FlightSchedule.reservationId ← Reservation ID
-   - FlightSchedule.segmentId ← FlightSegment ID
-   - FlightStatus: pending (초기 상태)
-4. 예약 상세에서 "연관 스케줄" 섹션에 생성된 FlightSchedule 링크가 표시된다
+3. 시스템이 각 ReservationSchedule 기반의 OperationSchedule을 생성한다
+   - OperationSchedule.reservationScheduleId ← ReservationSchedule ID
+   - OperationSchedule.status: PENDING (초기 상태)
+4. 예약 상세에서 "연관 스케줄" 섹션에 생성된 OperationSchedule 링크가 표시된다
 5. 디스패처가 Schedule 페이지로 이동하여 생성된 스케줄을 확인한다
 6. 각 스케줄에 항공기와 승무원을 배정한다 → SC-04 참조
 ```
 
 ### 예외 흐름
 
-#### EX-03-1: Confirmed 이전 상태에서 스케줄 생성 시도
+#### EX-03-1: CONFIRMED 이전 상태에서 스케줄 생성 시도
 
 ```
-1a. 디스패처가 "Holding" 상태의 예약에서 스케줄 생성을 시도한다
+1a. 디스패처가 DRAFT 상태의 예약에서 스케줄 생성을 시도한다
 2a. 스케줄 생성 버튼이 비활성화 상태이다
-3a. 툴팁: "예약이 Confirmed 상태일 때만 스케줄을 생성할 수 있습니다"
+3a. 툴팁: "예약이 CONFIRMED 상태일 때만 스케줄을 생성할 수 있습니다"
 ```
 
 #### EX-03-2: 이미 스케줄이 생성된 예약
 
 ```
-1a. 디스패처가 이미 FlightSchedule이 생성된 Confirmed 예약을 다시 확인한다
+1a. 디스패처가 이미 OperationSchedule이 생성된 CONFIRMED 예약을 다시 확인한다
 2a. 스케줄 생성 버튼 대신 "연관 스케줄 보기" 링크가 표시된다
 3a. 중복 생성이 방지된다
 ```
 
-#### EX-03-3: FlightSegment 없는 예약이 Confirmed로 전환
+#### EX-03-3: ReservationSchedule 없는 예약이 CONFIRMED로 전환
 
 ```
-1a. 예약에 FlightSegment가 하나도 등록되지 않은 상태이다
-2a. Confirmed로 상태 전환을 시도한다
-3a. 시스템이 경고: "비행 세그먼트가 없는 예약은 확정할 수 없습니다. 최소 1개의 세그먼트를 추가해주세요."
+1a. 예약에 ReservationSchedule이 하나도 등록되지 않은 상태이다
+2a. CONFIRMED로 상태 전환을 시도한다
+3a. 시스템이 경고: "스케줄이 없는 예약은 확정할 수 없습니다. 최소 1개의 스케줄을 추가해주세요."
 4a. 상태 전환이 차단된다
 ```
 
-#### EX-03-4: 세그먼트의 헬기장이 삭제된 경우
+#### EX-03-4: 스케줄의 헬기장이 비활성화된 경우
 
 ```
-1a. 예약 확정 시 FlightSegment에 참조된 Heliport가 비활성화 상태이다
-2a. 시스템이 경고: "세그먼트 1의 목적지 헬기장(HL001)이 비활성화 상태입니다."
+1a. 예약 확정 시 ReservationSchedule에 참조된 HeliportInfo가 INACTIVE 상태이다
+2a. 시스템이 경고: "스케줄 1의 목적지 헬기장(ICN-H)이 비활성화 상태입니다."
 3a. 디스패처가 헬기장을 변경하거나 관리자에게 헬기장 활성화를 요청한다
 ```
 
 ### 사후 조건
 
-- 예약의 각 FlightSegment에 대응하는 FlightSchedule이 생성된다
-- FlightSchedule이 pending 상태로 Schedule 목록에 표시된다
-- FlightSchedule에 reservationId, segmentId 참조가 유지된다
+- 예약의 각 ReservationSchedule에 대응하는 OperationSchedule이 생성된다
+- OperationSchedule이 PENDING 상태로 Schedule 목록에 표시된다
+- OperationSchedule에 reservationScheduleId 참조가 유지된다
 
 ---
 
@@ -422,14 +451,14 @@
 
 ### 사전 조건
 
-- FlightSchedule이 존재한다 (예약 전환 또는 직접 생성)
-- 배정 가능한 항공기와 승무원이 시스템에 등록되어 있다
+- OperationSchedule이 존재한다 (예약 전환 또는 직접 생성)
+- 배정 가능한 AircraftInfo와 CrewMember가 시스템에 등록되어 있다
 
 ### 정상 흐름: 스케줄 조회 및 필터
 
 ```
 1. 디스패처가 LNB에서 "Schedule"을 클릭한다
-2. 좌측 ListPanel에 FlightSchedule 목록이 표시된다
+2. 좌측 ListPanel에 OperationSchedule 목록이 표시된다
    - Card / Grid / Timeline 뷰 전환 가능
    - DynamicFilters (상태, 항공기, 기간, 출발지/목적지 검색)
 3. 디스패처가 Timeline 뷰로 전환한다
@@ -441,18 +470,18 @@
 ### 정상 흐름: 항공기 및 승무원 배정
 
 ```
-1. 디스패처가 pending 상태의 스케줄을 선택한다
+1. 디스패처가 PENDING 상태의 스케줄을 선택한다
 2. DetailPanel에서 "편집" 모드로 전환한다
 3. 항공기를 배정한다:
-   - 항공기 선택 드롭다운에서 가용(available) 항공기만 표시된다
-   - maintenance, grounded 상태 항공기는 비활성화 표시
+   - 항공기 선택 드롭다운에서 가용(AVAILABLE) 항공기만 표시된다
+   - MAINTENANCE, GROUNDED 상태 항공기는 비활성화 표시
 4. PIC(기장)를 배정한다:
-   - 선택한 항공기 기종의 한정자격을 보유한 승무원만 표시된다
+   - 선택한 항공기 기종의 한정자격을 보유한(CrewExperience.qualificationStatus=QUALIFIED) 승무원만 표시된다
    - 해당 시간대에 이미 배정된 승무원은 비활성화 표시
 5. SIC(부기장)를 배정한다 (선택 사항):
    - PIC와 동일한 자격 필터 적용
-6. ETD(예정 출발), ETA(예정 도착), ETE(예상 소요시간)를 입력한다
-7. 저장하면 FlightStatus가 pending → planned으로 자동 전환된다
+6. estimated_departure(예정 출발), estimated_arrival(예정 도착)를 입력한다
+7. 저장하면 OperationSchedule.status가 PENDING → PLANNED로 자동 전환된다
    (필수 정보인 항공기, PIC가 모두 충족되었으므로)
 ```
 
@@ -462,36 +491,36 @@
 1. 디스패처가 DetailPanel의 "새로 만들기" 버튼을 클릭한다
 2. 빈 스케줄 등록 폼이 표시된다
 3. 다음 정보를 입력한다:
-   - 출발지 / 목적지 (Heliport 선택)
-   - 항공기 배정
-   - PIC / SIC 배정
-   - ETD / ETA / ETE
-   - 탑승객 수 및 명부
-4. 저장하면 FlightSchedule이 생성된다
-   - reservationId는 null (예약 없이 생성)
-   - 필수 정보 충족 시 planned, 미충족 시 pending
+   - 출발지 / 목적지 (HeliportInfo 선택)
+   - 항공기 배정 (AircraftInfo)
+   - PIC / SIC 배정 (CrewMember)
+   - estimated_departure / estimated_arrival
+   - 탑승객 수 및 명부 (CustomerPassenger)
+4. 저장하면 OperationSchedule이 생성된다
+   - reservationScheduleId는 null (예약 없이 생성)
+   - 필수 정보 충족 시 PLANNED, 미충족 시 PENDING
 ```
 
 ### 정상 흐름: 운항 상태 전환
 
 ```
-1. 운항 당일, 디스패처가 planned 상태의 스케줄을 선택한다
+1. 운항 당일, 디스패처가 PLANNED 상태의 스케줄을 선택한다
 2. 항공기, 승무원, 허가가 모두 확인되어 "확정" 버튼을 클릭한다
-   → FlightStatus: planned → confirmed
-3. 실제 출발 시, ATD(실제 출발 시각)를 기록한다
-   → FlightStatus: confirmed → in-flight (자동 전환)
-4. 실제 도착 시, ATA(실제 도착 시각)를 기록한다
-   → FlightStatus: in-flight → finished (자동 전환)
-5. 완료 시 해당 승무원의 누적 비행시간이 자동 갱신된다
+   → OperationSchedule.status: PLANNED → CONFIRMED
+3. 실제 출발 시, actual_departure(실제 출발 시각)를 기록한다
+   → OperationSchedule.status: CONFIRMED → IN_FLIGHT (자동 전환)
+4. 실제 도착 시, actual_arrival(실제 도착 시각)을 기록한다
+   → OperationSchedule.status: IN_FLIGHT → FINISHED (자동 전환)
+5. 완료 시 해당 승무원의 CrewMember.totalFlightHours가 자동 갱신된다
 ```
 
 ### 정상 흐름: 연료 관리
 
 ```
 1. 디스패처가 스케줄 상세에서 연료 섹션을 편집한다
-2. 출발 연료(Fuel on departure)를 입력한다
-3. 도착 연료(Fuel on arrival)를 입력한다
-4. 시스템이 자동으로 연료 소비량을 계산한다
+2. fuel_departure(출발 시 연료량)를 입력한다
+3. fuel_arrival(도착 시 연료량)를 입력한다
+4. 시스템이 자동으로 fuel_consumption(연료 소비량)을 계산한다
    소비량 = 출발 연료 - 도착 연료
 5. 저장한다
 ```
@@ -501,9 +530,9 @@
 #### EX-04-1: 한정자격 미보유 승무원 배정 시도
 
 ```
-4a. 디스패처가 AW139에 H160 한정자격만 보유한 조종사를 배정하려 한다
+4a. 디스패처가 AW139 항공기에 H160 기종 자격만 보유한 조종사를 배정하려 한다
 5a. 해당 조종사는 선택 드롭다운에서 비활성화 상태이다
-6a. 비활성화 항목에 호버 시 툴팁: "이 승무원은 AW139 한정자격을 보유하지 않았습니다"
+6a. 비활성화 항목에 호버 시 툴팁: "이 승무원은 AW139 기종 자격(CrewExperience.qualificationStatus=QUALIFIED)을 보유하지 않았습니다"
 ```
 
 #### EX-04-2: 승무원 중복 배정
@@ -517,67 +546,67 @@
 #### EX-04-3: 항공기 중복 배정
 
 ```
-3a. 디스패처가 같은 시간대에 이미 배정된 항공기를 선택하려 한다
+3a. 디스패처가 같은 시간대에 이미 배정된 AircraftInfo를 선택하려 한다
 4a. 해당 항공기가 비활성화 상태이다
-5a. 툴팁: "이 항공기는 09:00~11:00에 FS-041편에 배정되어 있습니다"
+5a. 툴팁: "이 항공기는 09:00~11:00에 다른 운항에 배정되어 있습니다"
 ```
 
 #### EX-04-4: 정비 중 항공기 배정 시도
 
 ```
-3a. 디스패처가 maintenance 상태의 항공기를 선택하려 한다
+3a. 디스패처가 MAINTENANCE 상태의 항공기를 선택하려 한다
 4a. 해당 항공기가 비활성화 + "정비 중" 배지가 표시된다
-5a. 디스패처가 다른 가용 항공기를 선택한다
+5a. 디스패처가 다른 AVAILABLE 항공기를 선택한다
 ```
 
-#### EX-04-5: grounded 항공기 배정 시도
+#### EX-04-5: GROUNDED 항공기 배정 시도
 
 ```
-3a. 디스패처가 grounded 상태의 항공기를 선택하려 한다
+3a. 디스패처가 GROUNDED 상태의 항공기를 선택하려 한다
 4a. 해당 항공기가 비활성화 + "운항 금지" 배지가 표시된다
-5a. 툴팁에 grounded 사유가 표시된다
+5a. 툴팁에 GROUNDED 사유가 표시된다
 ```
 
-#### EX-04-6: in-flight 상태에서 취소 시도
+#### EX-04-6: IN_FLIGHT 상태에서 취소 시도
 
 ```
-1a. 디스패처가 in-flight 상태의 스케줄을 선택한다
+1a. 디스패처가 IN_FLIGHT 상태의 스케줄을 선택한다
 2a. "취소" 버튼이 비활성화되어 있다
 3a. 툴팁: "비행 중인 스케줄은 취소할 수 없습니다"
 ```
 
-#### EX-04-7: 필수 정보 미충족 상태에서 confirmed 전환 시도
+#### EX-04-7: 필수 정보 미충족 상태에서 CONFIRMED 전환 시도
 
 ```
-1a. planned 상태의 스케줄에서 PIC가 미배정이다
+1a. PLANNED 상태의 스케줄에서 PIC가 미배정이다
 2a. 디스패처가 "확정" 버튼을 클릭한다
 3a. 시스템이 경고: "PIC가 배정되지 않은 스케줄은 확정할 수 없습니다"
 4a. 확정이 차단된다
 ```
 
-#### EX-04-7b: 항공기 미배정 상태에서 confirmed 전환 시도
+#### EX-04-7b: 항공기 미배정 상태에서 CONFIRMED 전환 시도
 
 ```
-1a. planned 상태의 스케줄에서 항공기가 미배정이다
+1a. PLANNED 상태의 스케줄에서 항공기가 미배정이다
 2a. 디스패처가 "확정" 버튼을 클릭한다
 3a. 시스템이 경고: "항공기가 배정되지 않은 스케줄은 확정할 수 없습니다"
 4a. 확정이 차단된다
 ```
 
-#### EX-04-7c: 운항 허가 미완료 상태에서 confirmed 전환 시도
+#### EX-04-7c: 비행계획서 미완료 상태에서 CONFIRMED 전환 시도
 
 ```
-1a. planned 상태의 스케줄에서 운항 허가가 완료되지 않았다
+1a. PLANNED 상태의 스케줄에서 OperationFlightplan이 완료되지 않았다
 2a. 디스패처가 "확정" 버튼을 클릭한다
-3a. 시스템이 경고: "운항 허가가 완료되지 않은 스케줄은 확정할 수 없습니다"
+3a. 시스템이 경고: "비행계획서가 완료되지 않은 스케줄은 확정할 수 없습니다"
 4a. 확정이 차단된다
 ```
 
 #### EX-04-8: 스케줄 삭제 시 연관 예약 존재
 
 ```
-1a. 디스패처가 예약 기반으로 생성된 스케줄을 삭제하려 한다
-2a. 확인 다이얼로그: "이 스케줄은 예약 R-001에서 생성되었습니다. 삭제하면 예약과의 연결이 끊어집니다. 계속하시겠습니까?"
+1a. 디스패처가 예약 기반으로 생성된 OperationSchedule을 삭제하려 한다
+2a. 확인 다이얼로그: "이 스케줄은 ReservationSchedule에서 생성되었습니다. 삭제하면 예약과의 연결이 끊어집니다. 계속하시겠습니까?"
 3a-1. 확인 → 스케줄이 삭제되지만 원본 예약은 유지된다
 3a-2. 취소 → 변경 없음
 ```
@@ -585,35 +614,34 @@
 #### EX-04-9: 항공기 상태 변경으로 인한 스케줄 영향
 
 ```
-1a. 정비팀이 내일 스케줄에 배정된 항공기를 grounded로 변경한다
-2a. 시스템이 해당 항공기의 미래 스케줄에 경고를 표시한다
+1a. 정비팀이 내일 스케줄에 배정된 항공기를 GROUNDED로 변경한다
+2a. 시스템이 해당 항공기의 미래 OperationSchedule에 경고를 표시한다
 3a. 디스패처가 경고를 확인하고 대체 항공기를 배정한다
 ```
 
-#### EX-04-10: ATD 없이 ATA 기록 시도
+#### EX-04-10: actual_departure 없이 actual_arrival 기록 시도
 
 ```
-1a. 디스패처가 confirmed 상태(출발 전)에서 ATA를 입력하려 한다
-2a. ATA 입력 필드가 비활성화되어 있다
-3a. 안내: "ATD를 먼저 기록해야 ATA를 입력할 수 있습니다"
+1a. 디스패처가 CONFIRMED 상태(출발 전)에서 actual_arrival을 입력하려 한다
+2a. actual_arrival 입력 필드가 비활성화되어 있다
+3a. 안내: "actual_departure를 먼저 기록해야 actual_arrival을 입력할 수 있습니다"
 ```
 
-#### EX-04-11: ATA가 ATD보다 이전 시각
+#### EX-04-11: actual_arrival이 actual_departure보다 이전 시각
 
 ```
-1a. ATD: 09:00, ATA: 08:30으로 입력을 시도한다
+1a. actual_departure: 09:00, actual_arrival: 08:30으로 입력을 시도한다
 2a. 인라인 에러: "도착 시각은 출발 시각 이후여야 합니다"
 ```
 
 #### EX-04-12: 지연 발생 시 사유 기록
 
 ```
-1a. ETD가 09:00인 스케줄이 아직 confirmed 상태이다 (현재 시각 09:15)
+1a. estimated_departure가 09:00인 스케줄이 아직 CONFIRMED 상태이다 (현재 시각 09:15)
 2a. 시스템이 해당 스케줄에 "지연" 배지를 자동 표시한다
-3a. 디스패처가 스케줄을 열고 지연 사유를 기록한다
-   - 사유 선택 (기상, 정비, 승객, 기타)
+3a. 디스패처가 스케줄을 열고 delay_reason(지연 사유)을 기록한다
    - 상세 사유 텍스트 입력
-4a. ATD를 실제 출발 시각(09:20)으로 기록한다
+4a. actual_departure를 실제 출발 시각(09:20)으로 기록한다
 ```
 
 ### 사후 조건
@@ -629,7 +657,7 @@
 ### 사전 조건
 
 - 승무원(CrewMember)이 시스템에 등록되어 있다
-- 운항 스케줄(FlightSchedule)이 존재한다
+- 운항 스케줄(OperationSchedule)이 존재한다
 
 ### 정상 흐름: 승무원 근무 일정 조회
 
@@ -652,17 +680,17 @@
 2. 근무 등록 폼이 표시된다
 3. 다음 정보를 입력한다:
    - 근무 유형: flight / standby / off / training / leave
-   - flight인 경우: 연관 FlightSchedule 선택
+   - flight인 경우: 연관 OperationSchedule 선택
    - 시작 시간 / 종료 시간
-4. 저장하면 CrewScheduleEntry가 생성된다
+4. 저장하면 OperationCrew가 생성된다
 5. 타임라인에 새 근무 블록이 표시된다
 ```
 
-### 정상 흐름: FlightSchedule 배정과 자동 연동
+### 정상 흐름: OperationSchedule 배정과 자동 연동
 
 ```
 1. 디스패처가 SC-04에서 스케줄에 PIC/SIC를 배정한다
-2. 시스템이 해당 승무원의 CrewScheduleEntry를 자동 생성한다
+2. 시스템이 해당 승무원의 OperationCrew를 자동 생성한다
    - dutyType: flight
    - flightScheduleId: 배정된 스케줄 ID
    - date: 운항 날짜
@@ -695,11 +723,11 @@
 5a. 저장이 차단된다
 ```
 
-#### EX-05-4: FlightSchedule 취소 시 근무 일정 연동
+#### EX-05-4: OperationSchedule 취소 시 근무 일정 연동
 
 ```
 1a. 디스패처가 SC-04에서 스케줄을 취소한다
-2a. 해당 스케줄에 연관된 CrewScheduleEntry가 자동 삭제된다
+2a. 해당 스케줄에 연관된 OperationCrew가 자동 삭제된다
 3a. 타임라인에서 해당 근무 블록이 사라진다
 4a. 승무원이 해당 시간대에 다시 가용 상태가 된다
 ```
@@ -715,15 +743,17 @@
 ### 사후 조건
 
 - 승무원의 근무 일정이 타임라인에 반영된다
-- FlightSchedule과 CrewScheduleEntry가 동기화된다
+- OperationSchedule과 OperationCrew가 동기화된다
 
 ---
 
 ## 7. SC-06: 운항 문서 관리
 
+**⚠️ 현재 구현 상태: 예정 (Phase 4)**
+
 ### 사전 조건
 
-- 운항 스케줄이 confirmed 이상 상태이다
+- 운항 스케줄이 `CONFIRMED` 이상 상태이다
 - 디스패처가 P007 (manage_documents) 권한을 보유한다
 
 ### 7-A: 브리핑 자료 작성
@@ -768,7 +798,7 @@
 2. 좌측에 FPL 목록이 표시된다
 3. "새로 만들기"를 클릭하거나 기존 FPL을 선택한다
 4. 다음 정보를 입력한다:
-   - 연관 운항편 선택 (FlightSchedule)
+   - 연관 운항편 선택 (OperationSchedule)
    - 항로 정보
    - 계획 고도
    - 예상 소요시간
@@ -782,7 +812,7 @@
 ##### EX-06-B1: 이미 FPL이 존재하는 운항편
 
 ```
-4a. 선택한 FlightSchedule에 이미 FPL이 존재한다
+4a. 선택한 OperationSchedule에 이미 FPL이 존재한다
 5a. 시스템이 알림: "이 운항편에 대한 FPL이 이미 존재합니다. 수정하시겠습니까?"
 6a-1. 수정 → 기존 FPL 편집 모드로 전환
 6a-2. 취소 → 다른 운항편 선택
@@ -845,7 +875,7 @@
    - 야간 당번 (nightDuty)
 
    [노선별 승무원 기록] (FlightCrewRoute)
-   - 노선명 (당일 FlightSchedule 기반)
+   - 노선명 (당일 OperationSchedule 기반)
    - PIC (기장)
    - SIC (부기장)
    - Mechanic (정비사)
@@ -869,7 +899,7 @@
 ##### EX-06-D1: 당일 운항 스케줄이 없는 경우
 
 ```
-3a. 당일 FlightSchedule이 0건이다
+3a. 당일 OperationSchedule이 0건이다
 4a. 노선별 승무원 기록 섹션이 "금일 운항 스케줄이 없습니다"로 표시된다
 5a. 근무 인원, 기상, NOTAM 섹션만 작성할 수 있다
 ```
@@ -949,9 +979,9 @@
 3. 신규 항공기를 등록한다:
    - 등록부호 (HL####)
    - 기종 (AW139, H160, AW169, S-76D, Bell 429, BK117 D-3, AW189, H145, Bell 505)
-   - 홈베이스 (Heliport 선택)
    - 상태: available (기본)
 4. 저장하면 항공기가 목록에 추가된다
+※ 홈베이스 필드는 v2.1.0에서 제거됨 (현재 BE 스펙 미포함)
 ```
 
 #### 예외 흐름
@@ -966,7 +996,7 @@
 ##### EX-07-A2: 운항 중인 항공기 상태 변경
 
 ```
-1a. 디스패처가 in-flight 상태의 항공기를 maintenance로 변경하려 한다
+1a. 디스패처가 `IN_FLIGHT` 상태의 항공기를 `MAINTENANCE` 로 변경하려 한다
 2a. 시스템이 차단: "현재 비행 중인 항공기는 상태를 변경할 수 없습니다"
 ```
 
@@ -1079,8 +1109,8 @@
 
 ```
 1. 디스패처가 Resource > Clients로 이동한다
-2. 고객사 목록이 조회 가능하다 (읽기 전용)
-   - 등록/수정/삭제 버튼이 표시되지 않는다
+2. 고객사 목록이 조회 가능하다
+   현재 UI는 CRUD 기능이 모두 노출되어 있으나, 권한 가드는 Phase 6 에서 적용 예정
 3. 고객사 상세를 클릭하면 계약 정보를 확인할 수 있다
    - 계약 상태, 운항 횟수, 누적 매출, 연락처
 ```
@@ -1090,9 +1120,10 @@
 ##### EX-07-E1: 고객사 수정 시도
 
 ```
-2a. 디스패처가 고객사 상세에서 정보를 수정하려 한다
-3a. 모든 필드가 읽기 전용이다 (편집 버튼 없음)
+2a. 디스패처가 고객사 상세에서 정보를 수정하려 한다 (Phase 6 이전)
+3a. 현재 UI는 수정이 가능하나, 향후 Dispatcher 권한에서는 읽기 전용으로 제한될 예정
 4a. 수정이 필요한 경우 Sales Rep 또는 Administrator에게 요청해야 한다
+※ 권한 기반 가드는 Phase 6에서 구현
 ```
 
 ### 사후 조건
@@ -1108,7 +1139,7 @@
 
 ### 사전 조건
 
-- 금일 운항 스케줄이 2건 이상 confirmed 상태로 존재한다
+- 금일 운항 스케줄이 2건 이상 `CONFIRMED` 상태로 존재한다
 - 승무원과 항공기가 배정 완료되어 있다
 
 ### 정상 흐름
@@ -1116,7 +1147,7 @@
 ```
 [07:00 — 출근 및 시스템 확인]
 1. 디스패처가 로그인하고 대시보드를 확인한다 → SC-01
-   - 금일 운항 3건 (confirmed 2건, planned 1건)
+   - 금일 운항 3건 (`CONFIRMED` 2건, `PLANNED` 1건)
    - 가용 항공기 4대
    - 예약 대기 2건
 
@@ -1137,27 +1168,27 @@
    → 조종사가 자신의 브리핑을 조회할 수 있게 된다
 
 [08:00 — 최종 확인]
-7. planned 상태의 스케줄 1건의 항공기/승무원을 최종 배정한다 → SC-04
-8. 모든 스케줄을 confirmed로 전환한다
+7. `PLANNED` 상태의 스케줄 1건의 항공기/승무원을 최종 배정한다 → SC-04
+8. 모든 스케줄을 `CONFIRMED` 로 전환한다
 9. W&B를 확인한다 → SC-06 (7-C)
 
 [09:00 — 첫 번째 운항 출발]
 10. 서울→울산 편의 ATD를 기록한다 (09:02)
-    → FlightStatus: confirmed → in-flight 자동 전환
+    → `OperationSchedule.status: CONFIRMED → IN_FLIGHT` 자동 전환
 11. 대시보드의 "진행 중인 비행편"이 1로 갱신된다
 
 [10:15 — 첫 번째 운항 도착]
 12. 서울→울산 편의 ATA를 기록한다 (10:12)
-    → FlightStatus: in-flight → finished 자동 전환
+    → `OperationSchedule.status: IN_FLIGHT → FINISHED` 자동 전환
 13. 연료 소비량을 기록한다
 14. 박기장, 최부기장의 비행시간이 자동 누적된다
 
 [10:30 — 신규 예약 접수]
 15. 고객으로부터 긴급 Medical 운송 요청이 들어온다 → SC-02
-    - PermitStatus: Requested로 예약 생성
-    - 긴급이므로 내부 검토를 빠르게 진행
-    - Quoting → Quoted → Holding → Confirmed로 빠르게 진행
-16. Confirmed 후 디스패처가 "스케줄 생성" 버튼을 클릭하여 FlightSchedule을 생성한다 → SC-03
+    - `ReservationContract.status: DRAFT` 로 예약 생성
+    - 긴급이므로 내부 검토(UI 서브상태: Requested → Quoting → Quoted → Holding)를 빠르게 진행
+    - 최종 확정 시 `status: CONFIRMED` 로 전환
+16. CONFIRMED 후 디스패처가 "스케줄 생성" 버튼을 클릭하여 OperationSchedule을 생성한다 → SC-03
 17. 긴급 스케줄에 항공기와 승무원을 배정한다 → SC-04
 
 [13:00 — 오후 운항 관리]
@@ -1165,8 +1196,8 @@
 19. 지연이 발생하면 사유를 기록한다 → SC-04 EX-04-12
 
 [16:00 — 일일 마무리]
-20. 모든 운항이 finished 상태인지 확인한다
-    → 예약의 모든 FlightSchedule이 finished가 되면 PermitStatus가 Executed로 자동 전환된다
+20. 모든 운항이 `FINISHED` 상태인지 확인한다
+    → 예약의 모든 OperationSchedule 이 `FINISHED` 가 되면 `ReservationContract.status` 가 `COMPLETED` 로 자동 전환된다 (`EXECUTING` → `COMPLETED`)
 21. Daily Flight Log를 완성한다 → SC-06 (7-D)
     - 운항 성과 기록
     - 특이사항 기록 (지연, 기상 변화 등)
@@ -1182,8 +1213,8 @@
 [08:00]
 1a. 기상 정보 확인 결과 시정이 VFR 최저 기준 미달이다
 2a. 디스패처가 해당 스케줄을 취소 처리한다
-    → FlightStatus: confirmed → canceled
-3a. 연관 승무원의 CrewScheduleEntry가 삭제된다 (해당 시간대가 비어 새 배정 가능)
+    → `OperationSchedule.status: CONFIRMED → CANCELED`
+3a. 연관 승무원의 OperationCrew가 삭제된다 (해당 시간대가 비어 새 배정 가능)
 4a. 고객에게 취소를 통보하고, 예약 상태를 조정한다
 5a. Daily Flight Log에 취소 사유(기상 악화)를 기록한다
 ```
@@ -1211,7 +1242,7 @@
     - 동일 기종 한정자격 보유
     - 해당 시간대 가용 (off/leave가 아닌 상태)
 3a-1. 대체 PIC 확보 → 스케줄의 PIC를 변경한다
-      CrewScheduleEntry도 자동 갱신
+      OperationCrew도 자동 갱신
 3a-2. 대체 PIC 없음 → 운항 지연 또는 취소 결정
       지연 시: ETD를 조정하고 지연 사유 기록
       취소 시: EX-08-1과 유사한 후속 조치

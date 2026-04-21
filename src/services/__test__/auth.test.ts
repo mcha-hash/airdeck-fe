@@ -74,7 +74,7 @@ describe("auth API 함수", () => {
     expect(apiPostMock).toHaveBeenCalledWith(
       "/api/v1/auth/login",
       { loginId: "admin", password: "1234" },
-      { skipAuth: true }
+      { skipAuth: true, skipErrorToast: true }
     );
     expect(result).toEqual(SAMPLE_TOKENS);
     // 토큰이 저장되었는지 확인
