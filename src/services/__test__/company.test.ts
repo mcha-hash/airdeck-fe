@@ -38,7 +38,7 @@ describe("company services", () => {
   test("list 경로, 배열 반환", async () => {
     getMock.mockResolvedValue([]);
     await fetchCompanyList({ keyword: "acme" });
-    expect(getMock).toHaveBeenCalledWith("/api/v1/companies", {
+    expect(getMock).toHaveBeenCalledWith("/api/v1/customer-companies", {
       query: { keyword: "acme" },
     });
   });
@@ -49,16 +49,16 @@ describe("company services", () => {
     deleteApiMock.mockResolvedValue(undefined);
 
     await createCompany({ companyName: "Acme" });
-    expect(postMock).toHaveBeenCalledWith("/api/v1/companies", {
+    expect(postMock).toHaveBeenCalledWith("/api/v1/customer-companies", {
       companyName: "Acme",
     });
 
     await updateCompany("co1", { companyName: "Acme Ltd" });
-    expect(putMock).toHaveBeenCalledWith("/api/v1/companies/co1", {
+    expect(putMock).toHaveBeenCalledWith("/api/v1/customer-companies/co1", {
       companyName: "Acme Ltd",
     });
 
     await deleteCompany("co1");
-    expect(deleteApiMock).toHaveBeenCalledWith("/api/v1/companies/co1");
+    expect(deleteApiMock).toHaveBeenCalledWith("/api/v1/customer-companies/co1");
   });
 });

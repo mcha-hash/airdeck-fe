@@ -36,43 +36,43 @@ describe("aircraft service functions", () => {
     deleteMock.mockReset();
   });
 
-  test("fetchAircraftList: /api/v1/aircraft 에 keyword 전달, 배열 반환", async () => {
+  test("fetchAircraftList: /api/v1/aircrafts 에 keyword 전달, 배열 반환", async () => {
     getMock.mockResolvedValue([{ id: "1", registrationNo: "HL-9201" }]);
 
     const result = await fetchAircraftList({ keyword: "HL" });
 
-    expect(getMock).toHaveBeenCalledWith("/api/v1/aircraft", {
+    expect(getMock).toHaveBeenCalledWith("/api/v1/aircrafts", {
       query: { keyword: "HL" },
     });
     expect(result[0].registrationNo).toBe("HL-9201");
   });
 
-  test("fetchAircraftDetail: /api/v1/aircraft/{id} 호출", async () => {
+  test("fetchAircraftDetail: /api/v1/aircrafts/{id} 호출", async () => {
     getMock.mockResolvedValue({ id: "42", registrationNo: "HL-9202" });
     const result = await fetchAircraftDetail("42");
-    expect(getMock).toHaveBeenCalledWith("/api/v1/aircraft/42");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/aircrafts/42");
     expect(result.id).toBe("42");
   });
 
   test("createAircraft: POST 본문 전달", async () => {
     postMock.mockResolvedValue({ id: "new", registrationNo: "HL-9999" });
     await createAircraft({ registrationNo: "HL-9999" });
-    expect(postMock).toHaveBeenCalledWith("/api/v1/aircraft", {
+    expect(postMock).toHaveBeenCalledWith("/api/v1/aircrafts", {
       registrationNo: "HL-9999",
     });
   });
 
-  test("updateAircraft: PUT /api/v1/aircraft/{id}", async () => {
+  test("updateAircraft: PUT /api/v1/aircrafts/{id}", async () => {
     putMock.mockResolvedValue({ id: "42", registrationNo: "HL-9200" });
     await updateAircraft("42", { registrationNo: "HL-9200" });
-    expect(putMock).toHaveBeenCalledWith("/api/v1/aircraft/42", {
+    expect(putMock).toHaveBeenCalledWith("/api/v1/aircrafts/42", {
       registrationNo: "HL-9200",
     });
   });
 
-  test("deleteAircraft: DELETE /api/v1/aircraft/{id}", async () => {
+  test("deleteAircraft: DELETE /api/v1/aircrafts/{id}", async () => {
     deleteMock.mockResolvedValue(undefined);
     await deleteAircraft("42");
-    expect(deleteMock).toHaveBeenCalledWith("/api/v1/aircraft/42");
+    expect(deleteMock).toHaveBeenCalledWith("/api/v1/aircrafts/42");
   });
 });

@@ -2,13 +2,13 @@
 
 | 항목        | 내용                                            |
 | ----------- | ----------------------------------------------- |
-| 버전        | 2.0.0                                           |
+| 버전        | 2.1.0                                           |
 | 작성일      | 2026-04-17                                      |
-| 최종 수정일 | 2026-04-20                                      |
+| 최종 수정일 | 2026-04-21                                      |
 | 작성자      | junghoon                                        |
 | 백엔드 베이스 URL | `http://192.168.0.16:8093`                |
 | Swagger     | `/swagger-ui/index.html` · 스펙 `/api-docs`     |
-| 인증        | Keycloak SSO (FE에서 직접 토큰 수령 → BE에 Bearer 전달) |
+| 인증        | BE 경유 (POST /auth/token), JWT access/refresh, localStorage 저장 |
 | 데이터 패칭 | TanStack Query                                  |
 | 타입 생성   | `openapi-typescript` 자동 생성                  |
 
@@ -44,7 +44,7 @@
 - [x] Impl: 루트에 `.env.local` 생성 (개인 머신 오버라이드용, 비어 있어도 무방)
 - [x] Impl: 루트에 `.env.example` 생성 (git 커밋용 템플릿)
 - [x] Impl: `.gitignore` 에 `!.env.example` 예외 추가 — `.env`/`.env.local` 만 추적 제외, 템플릿은 추적
-- [ ] Impl: Keycloak 실제 값(URL/realm/client-id) 수령 후 `.env` 갱신
+- [x] Impl: Keycloak 실제 값(URL/realm/client-id) 수령 후 `.env` 갱신 (2026-04-21: `http://192.168.0.20:8080`, realm=`master`, clientId=`k-aviation`, `NEXT_PUBLIC_AUTH_DISABLED=false`)
 - [x] Test: `process.env.NEXT_PUBLIC_API_BASE_URL` 값이 빌드 시 주입되는지 console 확인
 
 ### 0.3 OpenAPI 타입 자동 생성
@@ -60,12 +60,14 @@
 - [x] Impl: `public/silent-check-sso.html` 추가
 - [x] Impl: `getToken()`, `ensureFreshToken(minValidity=30)` 헬퍼
 - [x] Test: `__test__/keycloak.test.ts` — `ensureFreshToken` 만료 임박 시 `updateToken` 호출 mock 검증
+- **v2.2.0: BE 경유로 전환, keycloak-js 제거** — `src/lib/keycloak.ts` 삭제, `public/silent-check-sso.html` 삭제, `keycloak-js` 패키지 제거, 토큰 저장소 `src/lib/auth/token-storage.ts` 신설, `src/services/auth.ts` 신설 (login/refresh/logout/fetchMe/changePassword + TanStack Query 훅)
 
 ### 0.5 Auth Provider (`src/components/providers/auth-provider.tsx`)
 - [x] Impl: 앱 부팅 시 Keycloak init, 미인증이면 `keycloak.login()` 강제 리다이렉트
 - [x] Impl: `useAuth()` 훅 — `{ user, token, logout }` 반환
 - [x] Impl: `/api/v1/auth/me` 로 사용자 정보 조회하여 컨텍스트에 저장
 - [x] Test: `__test__/auth-provider.test.tsx` — 인증 상태별 렌더링 분기
+- **v2.2.0: BE 경유로 전환** — Keycloak 의존 제거. 토큰 있으면 `fetchMe()` 호출, 없으면 `/login` 리다이렉트 (단 `/login` 페이지에서는 리다이렉트 생략). `NEXT_PUBLIC_AUTH_DISABLED` 플래그 제거. `user` 타입을 `UserInfoResponse` (`fullName`, `loginId`, `roles` 등) 기반으로 교체.
 
 ### 0.6 API 클라이언트 (`src/lib/api/client.ts`)
 - [x] Impl: fetch 래퍼 — `baseURL` 주입, 매 요청 전 `await ensureFreshToken()` → `Authorization: Bearer` 자동 부착
@@ -73,6 +75,7 @@
 - [x] Impl: 에러 처리 — 4xx/5xx 토스트(`sonner`), 401 → `keycloak.login()` 재호출
 - [x] Impl: 공용 타입 `src/lib/api/types.ts` (`ApiError` 만)
 - [x] Test: `__test__/client.test.ts` — Bearer 헤더 부착, JSON/배열 반환, 401 분기, 쿼리 파라미터
+- **v2.2.0: BE 경유로 전환** — `ensureFreshToken` 제거. `getAccessToken()` 으로 헤더 부착. 401 시 `refreshAccessToken()` 내부 직접 fetch(순환 import 방지) 후 1회 재시도, 실패 시 `/login` 이동.
 
 ### 0.7 TanStack Query Provider (`src/components/providers/query-provider.tsx`)
 - [x] Impl: `QueryClient` 기본 옵션 — staleTime 30s, retry 1, refetchOnWindowFocus false
@@ -88,7 +91,7 @@
 
 ## Phase 1 — 자원(마스터데이터)
 
-### 1.1 기체 (`aircraft-controller`, 5 EP) — `/api/v1/aircraft-info` (BE 실경로)
+### 1.1 기체 (`aircraft-controller`, 5 EP) — `/api/v1/aircrafts` (BE 실경로)
 - [x] Impl: `src/services/aircraft.ts` — list/detail/create/update/delete + 키 팩토리 (list 는 `Promise<AircraftInfo[]>`)
 - [x] Impl: `src/app/(main)/resource/fleet/page.tsx` mock import 제거 → `useAircraftList`
 - [x] Impl: 카드/필터/상세 컴포넌트 데이터 소스 교체 (`AircraftInfoResponse`/`AircraftInfoRequest` 기반)
@@ -113,7 +116,7 @@
 - [x] Test: `services/__test__/crew.test.ts` — deactivate reason 쿼리, `{ content }` 언래핑, crew_experience 포함 검증
 - [x] Test: 페이지 목록 로드 + empty 상태
 
-### 1.4 탑승객 (`passenger-controller`, 5 EP) — `/api/v1/customer-passengers` (내부 customer_passenger)
+### 1.4 탑승객 (`passenger-controller`, 5 EP) — `/api/v1/customer-passengers` (내부 customer_passenger, PassengerResponse 에서 companyId/companyName 제거됨)
 - [x] Impl: `src/services/passenger.ts` — list/detail/CRUD + 키 팩토리
 - [x] Impl: 페이지/카드/필터/상세 mock → API (`CustomerPassengerResponse` 기반)
 - [x] Test: `services/__test__/passenger.test.ts` (3건)
@@ -164,7 +167,7 @@
 
 ## Phase 3 — 운항스케줄 (`schedule-controller`, 15 EP)
 
-### 3.1 운항스케줄 — `/api/v1/operation-schedules` (내부 operation_schedule)
+### 3.1 운항스케줄 — `/api/v1/operational-schedules` (내부 operation_schedule)
 - [x] Impl: `src/services/schedule.ts` — list/detail/create/update/delete + 키 팩토리 (LocalTime 변환 헬퍼 `formatLocalTime`/`parseLocalTime` 포함)
 - [x] Impl: 카드/리스트/필터 mock → API 교체 (`OperationScheduleResponse`/`OperationScheduleDetailResponse` 기반, Status 필터는 `pending/planned/confirmed/in_flight/finished/canceled`)
 - [x] Impl: 상태 변경(`PATCH /operation-schedules/{id}/status`) mutation — `useChangeScheduleStatus`, Ops 탭에서 cancelReason 포함 입력
@@ -187,9 +190,15 @@
 - [x] Test: mock 데이터 제거 후 회귀 — Jest 20 스위트 71건 통과
 
 ### 3.4 남은 후속작업 (Phase 5 이월)
-- `/schedules/timeline`/`/schedules/calendar` 를 활용한 Dashboard 전용 뷰 — Phase 5.2 대시보드에서 합류.
+- `/operational-schedules/timeline`/`/operational-schedules/calendar` 를 활용한 Dashboard 전용 뷰 — Phase 5.2 대시보드에서 합류.
 - 배정 충돌/가용성 검증 메시지 UI: BE 가 구조화된 에러 코드(`code`, `conflictType` 등)를 반환하면 상세 경고 영역 별도 구현.
 - 기체/헬기장 Selector: Phase 2 와 동일하게 UUID 직접 입력 유지. 공통 Picker 컴포넌트는 Phase 5 UI 정비 단계에서 추출.
+
+### 3.5 재동기화 필요 (v2.1.0)
+- [ ] BE 응답 슬림화에 따라 Schedule UI 를 `ScheduleFullResponse`(`/api/v1/operational-schedules/{id}/full`) 기반으로 재구성
+  - 현재 `services/schedule.ts` 의 `Schedule` 타입은 legacy denormalized 필드를 optional 로 확장해 컴파일만 통과시킨 임시 상태
+  - 목록은 슬림 `ScheduleResponse[]` + aircraft/heliport 별도 조회(Map) 혹은 BE 에 list용 join 엔드포인트 요청
+  - 영향 파일: `schedule-card.tsx`, `schedule-detail-panel.tsx`, `schedule-list-panel.tsx`, `schedule-timeline-view.tsx`, `crew-schedule-timeline-view.tsx`
 
 ---
 
@@ -287,7 +296,7 @@
 
 ## 미정 / 협의 필요
 
-- [ ] Keycloak realm/client/url 실제 값 수령 후 `.env` 적용
+- [x] Keycloak realm/client/url 실제 값 수령 후 `.env` 적용 (2026-04-21 완료)
 - [ ] Dashboard SSE 인증 방식 BE 와 합의 (`Authorization` 헤더 불가 → 쿼리 토큰 / fetch-stream)
 - [ ] 신규 엔티티(briefing_packet, operation_flightplan, weight_balance 등) API 경로 최종 확정 (제안: REST 리소스명 snake_case, 예: `/api/v1/briefing-packets`)
 - [ ] system_event_log 감사 로그 API 노출 정책 (필수 vs 선택)
@@ -311,3 +320,6 @@
 | --- | --- | --- |
 | 1.0.0 | 2026-04-17 | 초판 |
 | 2.0.0 | 2026-04-20 | snake_case 스키마 개편 반영: 엔티티명(aircraft_info, heliport_info, crew_member, customer_company, customer_passenger, reservation_contract, operation_schedule, daily_operation_log, app_setting 등), API 응답 타입명(AircraftInfoResponse, HeliportInfoResponse 등), API 경로 업데이트. 신규 엔티티(crew_experience, operation_crew, operation_flightplan, briefing_packet, weight_balance, weather_cache, file_metadata, system_event_log, heliport_clearance, flight_passenger_manifest) 추가. Keycloak 기반 인증 정리. |
+| 2.0.1 | 2026-04-21 | Phase 0 재검증 완료: Keycloak 실제 값(`192.168.0.20:8080` / realm `master` / client `k-aviation`) `.env` 적용, `NEXT_PUBLIC_AUTH_DISABLED=false` 전환. Phase 0 테스트 13건(5 suite) 통과 회귀 확인. 부속: mock `/login` 페이지(`(auth)/login`, `components/login`) 제거, `src/app/page.tsx` `/dashboard` 로 리다이렉트, Header dropdown Logout 에 `useAuth().logout` 연결. |
+| 2.1.0 | 2026-04-21 | `npm run gen:api` 재실행 반영. BE 경로 및 응답 스키마 재개편: (1) 경로 변경 — `/aircraft`→`/aircrafts`, `/passengers`→`/customer-passengers`, `/companies`→`/customer-companies`, `/reservations`→`/reservation-contracts`, `/schedules`→`/operational-schedules`. (2) 응답 슬림화 — `ScheduleResponse` 가 denormalized 필드(`aircraftRegistration`, `*HeliportCode`, `etd/eta/atd/ata`, `scheduleNo`, `flightDate`, `picName`, `delayYn`, `cancelReason` 등) 제거; 조인 데이터는 `ScheduleFullResponse`(/full) 로 분리. `ReservationResponse` 에서 `companyName` 제거. `PassengerResponse` 에서 `companyId/companyName` 제거. `AircraftResponse` 에서 `baseHeliportId/Name` 제거. `CrewResponse`(schedule crew) 에서 `crewName/employeeNo` 제거. (3) Phase 0-2 반영: 서비스 5종 BASE 경로 변경, 서비스 테스트 경로 업데이트, `charter-reservation/page.tsx` 에 `useCompanyList()` 기반 `companyMap` 도입하여 card/list 에서 companyId→companyName 조회, reservation-detail-panel schedules 탭을 슬림 필드(`id/scheduleDate/passengerCount/status`) 기반으로 재구성, fleet/passengers UI 에서 제거된 denormalized 필드 컬럼 대체. (4) Phase 3 이월: schedule/crew-schedule 컴포넌트는 `Schedule` 타입 임시 확장(services/schedule.ts)으로 컴파일만 통과, `/full` 기반 조회로 재동기화 필요. Jest 20 스위트 71건 통과. |
+| 2.2.0 | 2026-04-21 | 인증 흐름 BE 경유로 전환: `keycloak-js` 제거, `src/lib/keycloak.ts` 삭제, `public/silent-check-sso.html` 삭제, `NEXT_PUBLIC_AUTH_DISABLED/KEYCLOAK_*` 환경변수 제거. 신설: `src/lib/auth/token-storage.ts` (localStorage 기반 토큰 저장소), `src/services/auth.ts` (login/refresh/logout/fetchMe/changePassword + TanStack Query 훅 useMe/useLogin/useLogout). `auth-provider.tsx` 재작성 (토큰 기반 인증, `/login` 리다이렉트). `app/login/page.tsx` loginId/password 폼으로 재작성. `app-header.tsx` user.fullName/loginId 필드 적용. Jest 20 스위트 78건 통과. |

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,6 +16,10 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Bell } from "lucide-react";
 
 export function AppHeader() {
+  const { user, logout } = useAuth();
+  // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
+  const displayName = user?.fullName || user?.loginId || "User";
+  const initials = displayName.slice(0, 3).toUpperCase();
   const [currentDate, setCurrentDate] = useState("");
 
   useEffect(() => {
@@ -63,17 +68,19 @@ export function AppHeader() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full">
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
-                  {"Admin".slice(0, 3)}
+                  {initials}
                 </div>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem>Profile</DropdownMenuItem>
               <DropdownMenuItem>System</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Logout</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => logout()}>
+                Logout
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

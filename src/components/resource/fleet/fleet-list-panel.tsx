@@ -72,8 +72,8 @@ const columns: ColumnDef<Aircraft>[] = [
     cell: (a) => a.aircraftModel ?? a.aircraftType ?? "-",
   },
   {
-    header: "Base",
-    cell: (a) => a.baseHeliportName ?? "-",
+    header: "Max Pax",
+    cell: (a) => a.maxPassenger ?? "-",
   },
   {
     header: "Status",

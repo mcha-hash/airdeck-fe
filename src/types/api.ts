@@ -4,134 +4,62 @@
  */
 
 export interface paths {
-    "/api/v1/system/database/tables/{table}/rows/{id}": {
+    "/api/v1/users/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        /** 레코드 수정 */
-        put: operations["updateRow"];
-        post?: never;
-        /** 레코드 삭제 */
-        delete: operations["deleteRow"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/system/database/sample-files/{filename}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 샘플 JSON 파일 저장 */
-        put: operations["saveSampleFile"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 설정 목록 조회 */
-        get: operations["getSettings"];
-        /** 설정 일괄 수정 */
-        put: operations["updateSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 단일 설정 수정 */
-        put: operations["updateSingleSetting"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 운항스케줄 상세 조회 */
-        get: operations["getDetail"];
-        /** 운항스케줄 수정 */
+        /** 사용자 단건 조회 */
+        get: operations["get"];
+        /** 사용자 수정 (partial) */
         put: operations["update"];
         post?: never;
-        /** 운항스케줄 삭제 */
+        /** 사용자 삭제 */
         delete: operations["delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedules/{id}/wb": {
+    "/api/v1/users/{id}/password": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 중량배분(W&B) 조회 */
-        get: operations["getWeightBalance"];
-        /** 중량배분(W&B) 수정 */
-        put: operations["updateWeightBalance"];
-        /** 중량배분(W&B) 생성 */
-        post: operations["createWeightBalance"];
+        get?: never;
+        /** 비밀번호 재설정 */
+        put: operations["resetPassword"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedules/{id}/flightplan": {
+    "/api/v1/roles/{name}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 비행계획서(FPL) 조회 */
-        get: operations["getFlightplan"];
-        /** 비행계획서(FPL) 수정 */
-        put: operations["updateFlightplan"];
-        /** 비행계획서(FPL) 생성 */
-        post: operations["createFlightplan"];
-        delete?: never;
+        /** Role 단건 조회 */
+        get: operations["get_1"];
+        /** Role 수정 */
+        put: operations["update_1"];
+        post?: never;
+        /** Role 삭제 */
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/reservations/{id}": {
+    "/api/v1/reservation-contracts/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -139,18 +67,18 @@ export interface paths {
             cookie?: never;
         };
         /** 예약 상세 조회 */
-        get: operations["getDetail_1"];
+        get: operations["getDetail"];
         /** 예약 수정 */
-        put: operations["update_1"];
+        put: operations["update_2"];
         post?: never;
         /** 예약 삭제 */
-        delete: operations["delete_1"];
+        delete: operations["delete_2"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/reservations/{id}/schedules/{scheduleId}": {
+    "/api/v1/reservation-contracts/{id}/schedules/{scheduleId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -168,20 +96,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/passengers/{id}": {
+    "/api/v1/operational-schedules/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 탑승객 상세 조회 */
-        get: operations["getPassenger"];
-        /** 탑승객 수정 */
-        put: operations["updatePassenger"];
+        /** 운항스케줄 상세 조회 */
+        get: operations["getDetail_1"];
+        /** 운항스케줄 수정 */
+        put: operations["update_3"];
         post?: never;
-        /** 탑승객 삭제 */
-        delete: operations["deletePassenger"];
+        /** 운항스케줄 삭제 */
+        delete: operations["delete_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -224,20 +152,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/daily-log/{id}": {
+    "/api/v1/customer-passengers/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 일일운항로그 상세 조회 */
-        get: operations["getDailyLog"];
-        /** 일일운항로그 수정 */
-        put: operations["updateDailyLog"];
+        /** 탑승객 상세 조회 */
+        get: operations["getPassenger"];
+        /** 탑승객 수정 */
+        put: operations["updatePassenger"];
         post?: never;
-        /** 일일운항로그 삭제 */
-        delete: operations["deleteDailyLog"];
+        /** 탑승객 삭제 */
+        delete: operations["deletePassenger"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 거래처 상세 조회 */
+        get: operations["getCompany"];
+        /** 거래처 수정 */
+        put: operations["updateCompany"];
+        post?: never;
+        /** 거래처 삭제 */
+        delete: operations["deleteCompany"];
         options?: never;
         head?: never;
         patch?: never;
@@ -262,39 +209,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/companies/{id}": {
+    "/api/v1/crew-members/{crewId}/experiences/{expId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 거래처 상세 조회 */
-        get: operations["getCompany"];
-        /** 거래처 수정 */
-        put: operations["updateCompany"];
+        get?: never;
+        /** 승무원 경력 수정 (partial) */
+        put: operations["update_4"];
         post?: never;
-        /** 거래처 삭제 */
-        delete: operations["deleteCompany"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chat/messages/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 채팅 메시지 단건 조회 */
-        get: operations["get"];
-        /** 채팅 메시지 수정 (partial) */
-        put: operations["update_2"];
-        post?: never;
-        /** 채팅 메시지 단건 삭제 */
-        delete: operations["delete_2"];
+        /** 승무원 경력 삭제 (soft) */
+        delete: operations["delete_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -317,7 +244,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/aircraft/{id}": {
+    "/api/v1/aircrafts/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -336,137 +263,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/restart": {
+    "/api/v1/users": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** 시스템 재시작 */
-        post: operations["restart"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/system/database/tables/{table}/rows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 테이블 레코드 조회 */
-        get: operations["getRows"];
-        put?: never;
-        /** 레코드 추가 */
-        post: operations["insertRow"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/system/database/load": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 샘플 데이터 로드 (단일 테이블) */
-        post: operations["load"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/system/database/load-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 전체 샘플 데이터 로드 */
-        post: operations["loadAll"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/{key}/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 단일 설정 기본값 원복 */
-        post: operations["resetSingleSetting"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 설정 초기화 */
-        post: operations["resetSettings"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 설정 가져오기 */
-        post: operations["importSettings"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 운항스케줄 목록 조회 */
+        /** 사용자 목록 */
         get: operations["list"];
         put?: never;
-        /** 운항스케줄 생성 */
+        /** 사용자 생성 */
         post: operations["create"];
         delete?: never;
         options?: never;
@@ -474,88 +281,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedules/{id}/passengers": {
+    "/api/v1/roles": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 탑승객 명단 조회 */
-        get: operations["listPassengers"];
-        put?: never;
-        /** 탑승객 추가 */
-        post: operations["addPassenger"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}/passenger-list/send": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 탑승자 명단 이메일 발송 */
-        post: operations["sendPassengerList"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}/crew": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 배정 승무원 목록 */
-        get: operations["listCrew"];
-        put?: never;
-        /** 승무원 배정 */
-        post: operations["assignCrew"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}/briefing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 브리핑 패킷 조회 */
-        get: operations["getBriefing"];
-        put?: never;
-        /** 브리핑 패킷 생성 */
-        post: operations["createBriefing"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reservations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 예약 목록 조회 */
+        /** Role 목록 */
         get: operations["list_1"];
         put?: never;
-        /** 예약 생성 */
+        /** Role 생성 */
         post: operations["create_1"];
         delete?: never;
         options?: never;
@@ -563,7 +299,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/reservations/{id}/schedules": {
+    "/api/v1/reservation-contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 예약 목록 조회 */
+        get: operations["list_2"];
+        put?: never;
+        /** 예약 생성 */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservation-contracts/{id}/schedules": {
         parameters: {
             query?: never;
             header?: never;
@@ -581,7 +335,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/reservations/{id}/confirm": {
+    "/api/v1/reservation-contracts/{id}/confirm": {
         parameters: {
             query?: never;
             header?: never;
@@ -598,18 +352,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/passengers": {
+    "/api/v1/operational-schedules": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 탑승객 목록 조회 */
-        get: operations["getPassengers"];
+        /** 운항스케줄 목록 조회 */
+        get: operations["list_3"];
         put?: never;
-        /** 탑승객 등록 */
-        post: operations["createPassenger"];
+        /** 운항스케줄 생성 */
+        post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-schedules/{id}/passengers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 탑승객 명단 조회 */
+        get: operations["listPassengers"];
+        put?: never;
+        /** 탑승객 추가 */
+        post: operations["addPassenger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-schedules/{id}/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 배정 승무원 목록 */
+        get: operations["listCrew"];
+        put?: never;
+        /** 승무원 배정 */
+        post: operations["assignCrew"];
         delete?: never;
         options?: never;
         head?: never;
@@ -652,7 +442,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/files": {
+    "/api/v1/file-metadata": {
         parameters: {
             query?: never;
             header?: never;
@@ -663,7 +453,7 @@ export interface paths {
          * 파일 목록 조회
          * @description 전체 또는 entityType 필터로 저장된 파일 목록을 최신순 조회
          */
-        get: operations["list_2"];
+        get: operations["list_4"];
         put?: never;
         /** 파일 업로드 */
         post: operations["upload"];
@@ -690,43 +480,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/daily-log": {
+    "/api/v1/customer-passengers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 일일운항로그 목록 조회 */
-        get: operations["listDailyLogs"];
+        /** 탑승객 목록 조회 */
+        get: operations["getPassengers"];
         put?: never;
-        /** 일일운항로그 생성 */
-        post: operations["createDailyLog"];
+        /** 탑승객 등록 */
+        post: operations["createPassenger"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/crew-members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 승무원 목록 조회 (kpi + content) */
-        get: operations["getCrewMembers"];
-        put?: never;
-        /** 승무원 등록 */
-        post: operations["createCrewMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/companies": {
+    "/api/v1/customer-companies": {
         parameters: {
             query?: never;
             header?: never;
@@ -744,36 +516,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/chat/messages": {
+    "/api/v1/crew-members": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 채팅 메시지 목록 (검색 + KPI, 전체 반환) */
-        get: operations["list_3"];
+        /** 승무원 목록 조회 */
+        get: operations["getCrewMembers"];
         put?: never;
-        /** 채팅 메시지 생성 (작성자 미지정 시 IP 사용) */
-        post: operations["create_2"];
-        /** 채팅 메시지 전체 삭제 (ADMIN) */
-        delete: operations["clearAll"];
+        /** 승무원 등록 */
+        post: operations["createCrewMember"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/token": {
+    "/api/v1/crew-members/{crewId}/experiences": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** 승무원 경력 목록 */
+        get: operations["listByCrew"];
         put?: never;
-        /** 로그인 (JWT 발급) */
-        post: operations["token"];
+        /** 승무원 경력 추가 */
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -814,7 +586,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/aircraft": {
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 로그인 (JWT 발급) */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/aircrafts": {
         parameters: {
             query?: never;
             header?: never;
@@ -832,7 +621,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedules/{id}/times": {
+    "/api/v1/operational-schedules/{id}/times": {
         parameters: {
             query?: never;
             header?: never;
@@ -849,7 +638,7 @@ export interface paths {
         patch: operations["recordActualTimes"];
         trace?: never;
     };
-    "/api/v1/schedules/{id}/status": {
+    "/api/v1/operational-schedules/{id}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -864,40 +653,6 @@ export interface paths {
         head?: never;
         /** 운항스케줄 상태 변경 */
         patch: operations["changeStatus"];
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}/flightplan/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** 비행계획서 상태 변경 */
-        patch: operations["changeFlightplanStatus"];
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}/briefing/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** 브리핑 PIC 확인 */
-        patch: operations["confirmBriefing"];
         trace?: never;
     };
     "/api/v1/crew-members/{id}/deactivate": {
@@ -917,49 +672,15 @@ export interface paths {
         patch: operations["deactivateCrewMember"];
         trace?: never;
     };
-    "/api/v1/chat/messages/{id}/reopen": {
+    "/api/v1/weight-balances": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** 채팅 메시지 재오픈 (OPEN) */
-        patch: operations["reopen"];
-        trace?: never;
-    };
-    "/api/v1/chat/messages/{id}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** 채팅 메시지 종료 (CLOSED) */
-        patch: operations["close"];
-        trace?: never;
-    };
-    "/api/v1/system/info": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 시스템 정보 조회 */
-        get: operations["info"];
+        /** W&B 전체 목록 */
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -968,15 +689,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/health": {
+    "/api/v1/weight-balances/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 헬스 체크 */
-        get: operations["health"];
+        /** W&B 단건 */
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -985,15 +706,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/docs/icd": {
+    "/api/v1/weather-caches": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** ICD 자동 생성 다운로드 */
-        get: operations["downloadIcd"];
+        /** 기상 캐시 전체 */
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1002,15 +723,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/docs/erd": {
+    "/api/v1/weather-caches/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** ERD drawio 자동 생성 다운로드 */
-        get: operations["downloadErd"];
+        /** 단건 */
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1019,15 +740,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/docs/db": {
+    "/api/v1/system-event-logs": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** DB 스키마 자동 생성 다운로드 */
-        get: operations["downloadDb"];
+        /** 시스템 이벤트 로그 목록 */
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1036,15 +757,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/database/tables": {
+    "/api/v1/system-event-logs/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 테이블 목록 조회 (건수, 샘플 데이터 유무) */
-        get: operations["getTables"];
+        /** 단건 */
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1053,15 +774,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/database/sample-files": {
+    "/api/v1/reservation-schedules": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 샘플 JSON 파일 목록 조회 */
-        get: operations["getSampleFiles"];
+        /** 예약 스케줄 목록 */
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1070,15 +791,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/api-spec": {
+    "/api/v1/reservation-schedules/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** OpenAPI JSON 다운로드 */
-        get: operations["downloadApiSpec"];
+        /** 단건 */
+        get: operations["get_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1087,15 +808,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/api-spec/md": {
+    "/api/v1/operational-schedules/{id}/full": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** CLIMarkdown 다운로드 */
-        get: operations["downloadCliMarkdown"];
+        /**
+         * 운항스케줄 허브 통합 조회 (aggregate view)
+         * @description operational_schedule 를 허브로 한 10 FK 관계 전체를 단일 응답으로 반환. Outbound: aircraft, departure/arrival heliport, reservation→contract→company. Inbound: crew, manifest(+passengers), flightplan, weight_balances, briefing, daily_logs.
+         */
+        get: operations["getFull"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1104,75 +828,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/settings/restart-pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 재시작 대기 상태 확인 */
-        get: operations["isRestartPending"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/grouped": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 설정 그룹별 조회 */
-        get: operations["getGroupedSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/settings/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 설정 내보내기 */
-        get: operations["exportSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}/briefing/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 브리핑 PDF 데이터 조회 */
-        get: operations["getBriefingPdf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules/timeline": {
+    "/api/v1/operational-schedules/timeline": {
         parameters: {
             query?: never;
             header?: never;
@@ -1189,7 +845,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedules/calendar": {
+    "/api/v1/operational-schedules/calendar": {
         parameters: {
             query?: never;
             header?: never;
@@ -1198,6 +854,74 @@ export interface paths {
         };
         /** 캘린더 조회 */
         get: operations["getCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-flightplans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FPL 목록 */
+        get: operations["list_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-flightplans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FPL 단건 */
+        get: operations["get_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-crews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 운항 승무원 배정 전체 */
+        get: operations["list_10"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operational-crews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 단건 */
+        get: operations["get_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1291,7 +1015,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/files/{id}": {
+    "/api/v1/heliport-clearances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 인가 이력 전체 */
+        get: operations["list_11"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/heliport-clearances/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 단건 */
+        get: operations["get_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/flight-passenger-manifests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 탑승객 명단 header 목록 */
+        get: operations["list_12"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/flight-passenger-manifests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 단건 */
+        get: operations["get_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/file-metadata/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1303,13 +1095,13 @@ export interface paths {
         put?: never;
         post?: never;
         /** 파일 삭제 */
-        delete: operations["delete_3"];
+        delete: operations["delete_5"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/files/by-entity": {
+    "/api/v1/file-metadata/by-entity": {
         parameters: {
             query?: never;
             header?: never;
@@ -1380,91 +1172,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dashboard/today": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 금일 운항 목록 */
-        get: operations["getTodayFlights"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dashboard/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** KPI 요약 조회 */
-        get: operations["getSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dashboard/sse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** SSE 실시간 구독 */
-        get: operations["subscribe"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dashboard/alerts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 만료 알림 조회 */
-        get: operations["getAlerts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dashboard/aircraft-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 기체 현황 조회 */
-        get: operations["getAircraftStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/crew-members/{id}/flight-hours": {
         parameters: {
             query?: never;
@@ -1499,15 +1206,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/chat/whoami": {
+    "/api/v1/crew-experiences": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 현재 요청자 식별 (본인 말풍선 판별용) */
-        get: operations["whoami"];
+        /** 비행 경력 전체 목록 (flat) */
+        get: operations["listAll"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1516,15 +1223,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/chat/events": {
+    "/api/v1/crew-experiences/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 채팅 실시간 이벤트 스트림 (SSE) */
-        get: operations["subscribe_1"];
+        /** 비행 경력 단건 (flat) */
+        get: operations["getOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/briefing-packets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 브리핑 패킷 목록 */
+        get: operations["list_13"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/briefing-packets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 브리핑 패킷 단건 */
+        get: operations["get_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1550,92 +1291,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 활성 세션 목록 */
-        get: operations["getActiveSessions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/sessions/count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 활성 세션 수 조회 */
-        get: operations["getSessionCount"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/server-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 서버 상태 조회 */
-        get: operations["getServerStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/system/database/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** 테이블 리셋 (단일) */
-        delete: operations["reset"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/system/database/reset-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** 전체 테이블 리셋 */
-        delete: operations["resetAll"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schedules/{id}/passengers/{passengerId}": {
+    "/api/v1/operational-schedules/{id}/passengers/{passengerId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1652,7 +1308,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schedules/{id}/crew/{crewId}": {
+    "/api/v1/operational-schedules/{id}/crew/{crewId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1669,255 +1325,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/sessions/{sessionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** 세션 종료 */
-        delete: operations["terminateSession"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/sessions/user/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** 사용자 세션 일괄 종료 */
-        delete: operations["terminateUserSessions"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AppSettingUpdateRequest: {
-            settings?: components["schemas"]["SettingItem"][];
+        UserUpdateRequest: {
+            fullName?: string;
+            email?: string;
+            organization?: string;
+            enabled?: boolean;
+            roles?: string[];
         };
-        SettingItem: {
-            settingKey: string;
-            settingValue?: string;
-        };
-        AppSettingResponse: {
-            /** Format: uuid */
+        UserResponse: {
             id?: string;
-            settingKey?: string;
-            settingValue?: string;
-            settingType?: string;
-            category?: string;
+            username?: string;
+            fullName?: string;
+            email?: string;
+            organization?: string;
+            enabled?: boolean;
+            emailVerified?: boolean;
+            roles?: string[];
+            /** Format: int64 */
+            createdTimestamp?: number;
+        };
+        PasswordResetRequest: {
+            password: string;
+            temporary?: boolean;
+        };
+        RoleRequest: {
+            name: string;
+            displayName?: string;
             description?: string;
             /** Format: int32 */
-            sortOrder?: number;
-            updatedBy?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+            permissionLevel?: number;
         };
-        SettingsSingleUpdateRequest: {
-            settingValue?: string;
-        };
-        LocalTime: {
-            /** Format: int32 */
-            hour?: number;
-            /** Format: int32 */
-            minute?: number;
-            /** Format: int32 */
-            second?: number;
-            /** Format: int32 */
-            nano?: number;
-        };
-        ScheduleUpdateRequest: {
-            /** Format: uuid */
-            aircraftId?: string;
-            /** Format: uuid */
-            departureHeliportId?: string;
-            /** Format: uuid */
-            arrivalHeliportId?: string;
-            /** Format: date */
-            flightDate?: string;
-            etd?: components["schemas"]["LocalTime"];
-            eta?: components["schemas"]["LocalTime"];
-            callsign?: string;
-            routeDescription?: string;
-            memo?: string;
-        };
-        ScheduleResponse: {
-            /** Format: uuid */
+        RoleResponse: {
             id?: string;
-            scheduleNo?: string;
-            /** Format: uuid */
-            aircraftId?: string;
-            aircraftRegistration?: string;
-            /** Format: uuid */
-            departureHeliportId?: string;
-            departureHeliportName?: string;
-            departureHeliportCode?: string;
-            /** Format: uuid */
-            arrivalHeliportId?: string;
-            arrivalHeliportName?: string;
-            arrivalHeliportCode?: string;
-            /** Format: date */
-            flightDate?: string;
-            etd?: components["schemas"]["LocalTime"];
-            eta?: components["schemas"]["LocalTime"];
-            atd?: components["schemas"]["LocalTime"];
-            ata?: components["schemas"]["LocalTime"];
+            name?: string;
+            displayName?: string;
+            description?: string;
             /** Format: int32 */
-            flightTimeMinutes?: number;
-            status?: string;
-            cancelReason?: string;
-            delayYn?: boolean;
-            /** Format: int32 */
-            delayMinutes?: number;
-            /** Format: int32 */
-            passengerCount?: number;
-            callsign?: string;
-            routeDescription?: string;
-            memo?: string;
-            picName?: string;
-            createdBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        WeightBalanceUpdateRequest: {
-            fuelWeight?: number;
-            baggageWeight?: number;
-            cargoWeight?: number;
-            wbStatus?: string;
-        };
-        WeightBalanceResponse: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            scheduleId?: string;
-            /** Format: uuid */
-            aircraftId?: string;
-            registrationNo?: string;
-            basicEmptyWeight?: number;
-            crewWeight?: number;
-            passengerWeight?: number;
-            baggageWeight?: number;
-            cargoWeight?: number;
-            fuelWeight?: number;
-            zeroFuelWeight?: number;
-            takeoffWeight?: number;
-            landingWeight?: number;
-            maxTakeoffWeight?: number;
-            cgPosition?: number;
-            cgLimitForward?: number;
-            cgLimitAft?: number;
-            totalMoment?: number;
-            cgUnit?: string;
-            withinLimits?: boolean;
-            calculatedBy?: string;
-            /** Format: int32 */
-            version?: number;
-            wbStatus?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        FlightplanUpdateRequest: {
-            flightRules?: string;
-            flightType?: string;
-            departureAerodrome?: string;
-            departureTime?: components["schemas"]["LocalTime"];
-            cruisingSpeed?: string;
-            cruisingLevel?: string;
-            route?: string;
-            destinationAerodrome?: string;
-            totalEet?: string;
-            alternateAerodrome?: string;
-            otherInfo?: string;
-            endurance?: string;
-            /** Format: int32 */
-            personsOnBoard?: number;
-            emergencyEquipment?: string;
-            remarks?: string;
-            pilotInCommand?: string;
-            /** Format: date */
-            dof?: string;
-            regMark?: string;
-            selcalCode?: string;
-            operator?: string;
-            departureAlternate?: string;
-            secondAlternate?: string;
-            sarTime?: string;
-            supplementaryInfo?: string;
-            status?: string;
-            takeoffFuel?: number;
-            enrouteFuel?: number;
-            reserveFuel?: number;
-            finalReserveFuel?: number;
-            diversionFuel?: number;
-        };
-        FlightplanResponse: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            scheduleId?: string;
-            fplNo?: string;
-            flightRules?: string;
-            flightType?: string;
-            /** Format: uuid */
-            aircraftId?: string;
-            registrationNo?: string;
-            departureAerodrome?: string;
-            departureTime?: components["schemas"]["LocalTime"];
-            cruisingSpeed?: string;
-            cruisingLevel?: string;
-            route?: string;
-            destinationAerodrome?: string;
-            totalEet?: string;
-            alternateAerodrome?: string;
-            otherInfo?: string;
-            endurance?: string;
-            /** Format: int32 */
-            personsOnBoard?: number;
-            emergencyEquipment?: string;
-            remarks?: string;
-            filedBy?: string;
-            /** Format: date-time */
-            filedAt?: string;
-            status?: string;
-            approvalNo?: string;
-            departureAlternate?: string;
-            secondAlternate?: string;
-            sarTime?: string;
-            pilotInCommand?: string;
-            supplementaryInfo?: string;
-            /** Format: date */
-            dof?: string;
-            regMark?: string;
-            selcalCode?: string;
-            operator?: string;
-            takeoffFuel?: number;
-            enrouteFuel?: number;
-            reserveFuel?: number;
-            finalReserveFuel?: number;
-            diversionFuel?: number;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+            permissionLevel?: number;
+            builtIn?: boolean;
         };
         ReservationUpdateRequest: {
             /** Format: uuid */
@@ -1942,7 +1391,6 @@ export interface components {
             contractNo?: string;
             /** Format: uuid */
             companyId?: string;
-            companyName?: string;
             contractType?: string;
             status?: string;
             /** Format: date */
@@ -1958,16 +1406,29 @@ export interface components {
             /** Format: int32 */
             passengerCount?: number;
             memo?: string;
+            createdBy?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        LocalTime: {
+            /** Format: int32 */
+            hour?: number;
+            /** Format: int32 */
+            minute?: number;
+            /** Format: int32 */
+            second?: number;
+            /** Format: int32 */
+            nano?: number;
         };
         ScheduleCreateRequest: {
             /** Format: date */
             scheduleDate: string;
             /** Format: uuid */
-            departureHeliportId: string;
+            departureHeliportId?: string;
             /** Format: uuid */
-            arrivalHeliportId: string;
+            arrivalHeliportId?: string;
             /** Format: uuid */
             aircraftId?: string;
             preferredEtd?: components["schemas"]["LocalTime"];
@@ -1976,62 +1437,39 @@ export interface components {
             passengerCount?: number;
             memo?: string;
         };
-        PassengerRequest: {
-            /** Format: uuid */
-            companyId?: string;
-            passengerName: string;
-            nameEn?: string;
-            /** Format: date */
-            birthDate?: string;
-            gender?: string;
-            nationality?: string;
-            idType?: string;
-            idNumber?: string;
-            phone?: string;
-            email?: string;
-            weightKg?: number;
-            emergencyContact?: string;
-            emergencyPhone?: string;
-            status?: string;
-            position?: string;
-            address?: string;
-            internalExternal?: string;
-            privacyConsent?: boolean;
-            /** Format: date */
-            privacyExpiryDate?: string;
-            memo?: string;
-        };
-        PassengerResponse: {
+        ScheduleResponse: {
             /** Format: uuid */
             id?: string;
             /** Format: uuid */
-            companyId?: string;
-            companyName?: string;
-            passengerName?: string;
-            nameEn?: string;
+            contractId?: string;
             /** Format: date */
-            birthDate?: string;
-            gender?: string;
-            nationality?: string;
-            idType?: string;
-            idNumber?: string;
-            phone?: string;
-            email?: string;
-            weightKg?: number;
-            emergencyContact?: string;
-            emergencyPhone?: string;
+            scheduleDate?: string;
+            preferredEtd?: components["schemas"]["LocalTime"];
+            preferredEta?: components["schemas"]["LocalTime"];
+            /** Format: int32 */
+            passengerCount?: number;
             status?: string;
-            position?: string;
-            address?: string;
-            internalExternal?: string;
-            privacyConsent?: boolean;
-            /** Format: date */
-            privacyExpiryDate?: string;
             memo?: string;
+            createdBy?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        ScheduleUpdateRequest: {
+            /** Format: uuid */
+            aircraftId?: string;
+            /** Format: uuid */
+            departureHeliportId?: string;
+            /** Format: uuid */
+            arrivalHeliportId?: string;
+            /** Format: date */
+            flightDate?: string;
+            etd?: components["schemas"]["LocalTime"];
+            eta?: components["schemas"]["LocalTime"];
+            callsign?: string;
+            routeDescription?: string;
+            memo?: string;
         };
         HeliportRequest: {
             heliportCode: string;
@@ -2114,45 +1552,87 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        DailyLogUpdateRequest: {
-            weatherSummary?: string;
-            issues?: string;
-            remarks?: string;
-            dutyDispatcher?: string;
-            dutyManager?: string;
-            standbyCrew?: string;
-            notamInfo?: string;
-            handoverNotes?: string;
-            logStatus?: string;
+        PassengerRequest: {
+            /** Format: uuid */
+            companyId?: string;
+            passengerName: string;
+            nameEn?: string;
+            /** Format: date */
+            birthDate?: string;
+            gender?: string;
+            nationality?: string;
+            idType?: string;
+            idNumber?: string;
+            phone?: string;
+            email?: string;
+            weightKg?: number;
+            emergencyContact?: string;
+            emergencyPhone?: string;
+            status?: string;
+            position?: string;
+            address?: string;
+            internalExternal?: string;
+            privacyConsent?: boolean;
+            /** Format: date */
+            privacyExpiryDate?: string;
+            memo?: string;
         };
-        DailyLogResponse: {
+        PassengerResponse: {
             /** Format: uuid */
             id?: string;
+            passengerName?: string;
+            nameEn?: string;
             /** Format: date */
-            logDate?: string;
-            /** Format: int32 */
-            totalFlights?: number;
-            /** Format: int32 */
-            completedFlights?: number;
-            /** Format: int32 */
-            cancelledFlights?: number;
-            /** Format: int32 */
-            delayedFlights?: number;
-            totalFlightTime?: number;
-            /** Format: int32 */
-            totalPassengers?: number;
-            totalFuelConsumed?: number;
-            weatherSummary?: string;
-            issues?: string;
-            remarks?: string;
-            createdBy?: string;
-            logStatus?: string;
-            dutyDispatcher?: string;
-            dutyManager?: string;
-            standbyCrew?: string;
-            notamInfo?: string;
-            handoverNotes?: string;
-            updatedBy?: string;
+            birthDate?: string;
+            gender?: string;
+            nationality?: string;
+            idType?: string;
+            idNumber?: string;
+            phone?: string;
+            email?: string;
+            weightKg?: number;
+            emergencyContact?: string;
+            emergencyPhone?: string;
+            status?: string;
+            position?: string;
+            address?: string;
+            internalExternal?: string;
+            privacyConsent?: boolean;
+            /** Format: date */
+            privacyExpiryDate?: string;
+            memo?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        CompanyRequest: {
+            companyName: string;
+            businessNo?: string;
+            ceoName?: string;
+            address?: string;
+            phone?: string;
+            email?: string;
+            contactPerson?: string;
+            contactPhone?: string;
+            category?: string;
+            status?: string;
+            memo?: string;
+        };
+        CompanyResponse: {
+            /** Format: uuid */
+            id?: string;
+            companyName?: string;
+            businessNo?: string;
+            ceoName?: string;
+            address?: string;
+            phone?: string;
+            email?: string;
+            contactPerson?: string;
+            contactPhone?: string;
+            category?: string;
+            status?: string;
+            memo?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -2202,125 +1682,51 @@ export interface components {
             userId?: string;
             /** Format: date */
             hireDate?: string;
+            /** Format: date-time */
+            deletedAt?: string;
+            deactivateReason?: string;
             weightKg?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
         };
-        CompanyRequest: {
-            companyName: string;
-            businessNo?: string;
-            ceoName?: string;
-            address?: string;
-            phone?: string;
-            email?: string;
-            contactPerson?: string;
-            contactPhone?: string;
-            category?: string;
-            status?: string;
-            memo?: string;
+        CrewExperienceRequest: {
+            aircraftType?: string;
+            experienceType?: string;
+            organization?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            flightHours?: number;
+            description?: string;
+            verified?: boolean;
+            /** Format: int32 */
+            landingCount?: number;
+            missionFlightHours?: string;
         };
-        CompanyResponse: {
+        CrewExperienceResponse: {
             /** Format: uuid */
             id?: string;
-            companyName?: string;
-            businessNo?: string;
-            ceoName?: string;
-            address?: string;
-            phone?: string;
-            email?: string;
-            contactPerson?: string;
-            contactPhone?: string;
-            category?: string;
-            status?: string;
-            memo?: string;
+            /** Format: uuid */
+            crewMemberId?: string;
+            aircraftType?: string;
+            experienceType?: string;
+            organization?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            flightHours?: number;
+            description?: string;
+            verified?: boolean;
+            /** Format: int32 */
+            landingCount?: number;
+            missionFlightHours?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
-            updatedAt?: string;
-        };
-        /** @description 채팅 메시지 요청 */
-        ChatMessageRequest: {
-            /**
-             * @description 본문(필수)
-             * @example 스케줄 편집 권한을 달라고 요청합니다.
-             */
-            content: string;
-            /**
-             * @description 제목(선택)
-             * @example 권한 요청
-             */
-            subject?: string;
-            /**
-             * @description 카테고리(자유)
-             * @example REQUEST
-             */
-            category?: string;
-            /**
-             * @description 상태(OPEN|CLOSED) — 수정 시에만 사용
-             * @example CLOSED
-             */
-            status?: string;
-            /**
-             * @description 작성자 이름(선택). JWT 가 있으면 JWT 값이 우선
-             * @example operator
-             */
-            userName?: string;
-            /** @description 작성자 ID(선택). JWT 가 있으면 JWT 값이 우선 */
-            userId?: string;
-        };
-        /** @description 고객센터 채팅 메시지 */
-        ChatMessage: {
-            /**
-             * @description 메시지 UUID
-             * @example 3f5c2a8e-1234-5678-90ab-cdef01234567
-             */
-            id?: string;
-            /**
-             * @description 작성자 ID (JWT sub 또는 요청 body 값)
-             * @example operator
-             */
-            userId?: string;
-            /**
-             * @description 작성자 이름
-             * @example 홍길동
-             */
-            userName?: string;
-            /**
-             * @description 작성자 역할
-             * @example OPERATOR
-             */
-            userRole?: string;
-            /**
-             * @description 제목(선택)
-             * @example 대시보드 반영 지연 문의
-             */
-            subject?: string;
-            /**
-             * @description 카테고리(자유)
-             * @example BUG
-             */
-            category?: string;
-            /**
-             * @description 본문
-             * @example KPI 숫자가 20분째 갱신되지 않습니다.
-             */
-            content?: string;
-            /**
-             * @description 상태: OPEN | CLOSED
-             * @example OPEN
-             */
-            status?: string;
-            /**
-             * Format: date-time
-             * @description 생성 시각
-             */
-            createdAt?: string;
-            /**
-             * Format: date-time
-             * @description 수정 시각
-             */
             updatedAt?: string;
         };
         PasswordChangeRequest: {
@@ -2386,9 +1792,6 @@ export interface components {
             insuranceExpiry?: string;
             aocNo?: string;
             status?: string;
-            /** Format: uuid */
-            baseHeliportId?: string;
-            baseHeliportName?: string;
             totalFlightHours?: number;
             memo?: string;
             /** Format: date-time */
@@ -2396,110 +1799,15 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        SettingsResetRequest: {
-            category?: string;
-            confirmReset?: boolean;
-        };
-        WeightBalanceCreateRequest: {
-            fuelWeight?: number;
-            baggageWeight?: number;
-            cargoWeight?: number;
-        };
-        PassengerAddRequest: {
-            /** Format: uuid */
-            passengerId?: string;
-            passengerName: string;
-            passengerWeight?: number;
-            baggageWeight?: number;
-            seatNo?: string;
-        };
-        FlightplanCreateRequest: {
-            flightRules?: string;
-            flightType?: string;
-            departureAerodrome?: string;
-            departureTime?: components["schemas"]["LocalTime"];
-            cruisingSpeed?: string;
-            cruisingLevel?: string;
-            route?: string;
-            destinationAerodrome?: string;
-            totalEet?: string;
-            alternateAerodrome?: string;
-            otherInfo?: string;
-            endurance?: string;
-            /** Format: int32 */
-            personsOnBoard?: number;
-            emergencyEquipment?: string;
-            remarks?: string;
-            pilotInCommand?: string;
-            /** Format: date */
-            dof?: string;
-            regMark?: string;
-            selcalCode?: string;
-            operator?: string;
-            departureAlternate?: string;
-            secondAlternate?: string;
-            sarTime?: string;
-            supplementaryInfo?: string;
-            takeoffFuel?: number;
-            enrouteFuel?: number;
-            reserveFuel?: number;
-            finalReserveFuel?: number;
-            diversionFuel?: number;
-        };
-        CrewAssignRequest: {
-            /** Format: uuid */
-            crewId: string;
-            role: string;
-        };
-        CrewResponse: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            crewId?: string;
-            crewName?: string;
-            employeeNo?: string;
-            role?: string;
-            /** Format: date-time */
-            assignedAt?: string;
-        };
-        BriefingCreateRequest: {
-            briefingType?: string;
-            riskAssessment?: string;
-            crewBriefing?: string;
-            passengerBriefing?: string;
-            specialInstructions?: string;
-            riskLevel?: string;
-        };
-        BriefingResponse: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            scheduleId?: string;
-            briefingNo?: string;
-            briefingType?: string;
-            weatherInfo?: string;
-            notamInfo?: string;
-            routeInfo?: string;
-            riskAssessment?: string;
-            crewBriefing?: string;
-            passengerBriefing?: string;
-            specialInstructions?: string;
-            riskLevel?: string;
-            documentPaths?: string;
-            briefedBy?: string;
-            /** Format: date-time */
-            briefedAt?: string;
-            status?: string;
-            approvedBy?: string;
-            heliportStatusSnapshot?: string;
-            fuelAvailability?: boolean;
-            aircraftStatus?: string;
-            picId?: string;
-            picConfirmed?: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
+        UserCreateRequest: {
+            username: string;
+            password: string;
+            fullName?: string;
+            email?: string;
+            organization?: string;
+            enabled?: boolean;
+            roles?: string[];
+            temporaryPassword?: boolean;
         };
         ReservationCreateRequest: {
             /** Format: uuid */
@@ -2517,6 +1825,31 @@ export interface components {
             /** Format: int32 */
             passengerCount?: number;
             memo?: string;
+        };
+        PassengerAddRequest: {
+            /** Format: uuid */
+            passengerId?: string;
+            passengerName: string;
+            passengerWeight?: number;
+            baggageWeight?: number;
+            seatNo?: string;
+        };
+        CrewAssignRequest: {
+            /** Format: uuid */
+            crewId: string;
+            role: string;
+        };
+        CrewResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+            /** Format: uuid */
+            crewId?: string;
+            role?: string;
+            /** Format: date-time */
+            assignedAt?: string;
+            assignedBy?: string;
         };
         FileUploadResponse: {
             /** Format: uuid */
@@ -2542,21 +1875,8 @@ export interface components {
             submittedAt?: string;
             referenceNo?: string;
         };
-        DailyLogCreateRequest: {
-            /** Format: date */
-            logDate: string;
-            weatherSummary?: string;
-            issues?: string;
-            remarks?: string;
-            dutyDispatcher?: string;
-            dutyManager?: string;
-            standbyCrew?: string;
-            notamInfo?: string;
-            handoverNotes?: string;
-        };
-        TokenRequest: {
-            loginId: string;
-            password: string;
+        RefreshRequest: {
+            refreshToken: string;
         };
         TokenResponse: {
             access_token?: string;
@@ -2565,8 +1885,9 @@ export interface components {
             expires_in?: number;
             token_type?: string;
         };
-        RefreshRequest: {
-            refreshToken: string;
+        TokenRequest: {
+            loginId: string;
+            password: string;
         };
         ActualTimesRequest: {
             atd?: components["schemas"]["LocalTime"];
@@ -2576,62 +1897,102 @@ export interface components {
             status: string;
             cancelReason?: string;
         };
-        FlightplanStatusRequest: {
-            status: string;
-        };
-        MemoryInfo: {
-            /** Format: int64 */
-            maxMemoryMb?: number;
-            /** Format: int64 */
-            totalMemoryMb?: number;
-            /** Format: int64 */
-            freeMemoryMb?: number;
-            /** Format: int64 */
-            usedMemoryMb?: number;
-        };
-        SystemInfoResponse: {
-            applicationName?: string;
-            version?: string;
-            releaseDate?: string;
-            javaVersion?: string;
-            jvmName?: string;
-            jvmVendor?: string;
-            memory?: components["schemas"]["MemoryInfo"];
-            osName?: string;
-            osArch?: string;
+        WeightBalanceResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+            basicEmptyWeight?: number;
+            crewWeight?: number;
+            passengerWeight?: number;
+            baggageWeight?: number;
+            cargoWeight?: number;
+            fuelWeight?: number;
+            zeroFuelWeight?: number;
+            takeoffWeight?: number;
+            landingWeight?: number;
+            maxTakeoffWeight?: number;
+            cgPosition?: number;
+            cgLimitForward?: number;
+            cgLimitAft?: number;
+            totalMoment?: number;
+            cgUnit?: string;
+            withinLimits?: boolean;
+            calculatedBy?: string;
             /** Format: int32 */
-            availableProcessors?: number;
-            /** Format: int64 */
-            uptimeMillis?: number;
-            springProfilesActive?: string;
+            version?: number;
+            wbStatus?: string;
+            /** Format: uuid */
+            fileMetadataId?: string;
             /** Format: date-time */
-            timestamp?: string;
-        };
-        ComponentStatus: {
-            status?: string;
-            message?: string;
-        };
-        HealthResponse: {
-            status?: string;
-            database?: components["schemas"]["ComponentStatus"];
-            redis?: components["schemas"]["ComponentStatus"];
-            keycloak?: components["schemas"]["ComponentStatus"];
+            createdAt?: string;
             /** Format: date-time */
-            timestamp?: string;
+            updatedAt?: string;
         };
-        SettingEntry: {
-            key?: string;
-            value?: string;
-            type?: string;
+        WeatherCache: {
+            /** Format: uuid */
+            id?: string;
+            icaoCode?: string;
+            dataType?: string;
+            rawText?: string;
+            /** Format: date-time */
+            observedAt?: string;
+            /** Format: date-time */
+            fetchedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        SystemEventLog: {
+            /** Format: uuid */
+            id?: string;
+            eventType?: string;
+            eventCategory?: string;
+            severity?: string;
+            sourceTable?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            title?: string;
             description?: string;
-            encrypted?: boolean;
-            restartRequired?: boolean;
-            /** Format: int32 */
-            sortOrder?: number;
+            oldValue?: string;
+            newValue?: string;
+            ipAddress?: string;
+            userAgent?: string;
+            actionBy?: string;
+            /** Format: date-time */
+            actionAt?: string;
+            isRead?: boolean;
+            /** Format: date-time */
+            readAt?: string;
+            targetUsers?: string;
+            isDeleted?: boolean;
         };
-        SettingsGroupResponse: {
-            category?: string;
-            entries?: components["schemas"]["SettingEntry"][];
+        ReservationDetailResponse: {
+            /** Format: uuid */
+            id?: string;
+            contractNo?: string;
+            /** Format: uuid */
+            companyId?: string;
+            contractType?: string;
+            status?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            contactPerson?: string;
+            contactPhone?: string;
+            contactCategory?: string;
+            purpose?: string;
+            region?: string;
+            internalExternal?: string;
+            /** Format: int32 */
+            passengerCount?: number;
+            memo?: string;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            schedules?: components["schemas"]["ScheduleResponse"][];
         };
         ScheduleListRequest: {
             /** Format: date */
@@ -2654,16 +2015,111 @@ export interface components {
             hasWb?: boolean;
             hasBriefing?: boolean;
         };
-        BriefingPdfResponse: {
-            briefing?: components["schemas"]["BriefingResponse"];
-            flightplan?: components["schemas"]["FlightplanResponse"];
-            weightBalance?: components["schemas"]["WeightBalanceResponse"];
-            scheduleNo?: string;
-            aircraftRegistrationNo?: string;
+        AircraftSummary: {
+            /** Format: uuid */
+            id?: string;
+            registrationNo?: string;
+            aircraftType?: string;
             aircraftModel?: string;
-            departureHeliportName?: string;
-            arrivalHeliportName?: string;
-            flightDate?: string;
+            /** Format: int32 */
+            maxPassenger?: number;
+            maxWeightKg?: number;
+        };
+        BriefingSummary: {
+            /** Format: uuid */
+            id?: string;
+            briefingNo?: string;
+            weatherInfo?: string;
+            /** Format: uuid */
+            weatherCacheId?: string;
+            /** Format: uuid */
+            fileMetadataId?: string;
+        };
+        CompanySummary: {
+            /** Format: uuid */
+            id?: string;
+            companyName?: string;
+            businessNo?: string;
+        };
+        ContractSummary: {
+            /** Format: uuid */
+            id?: string;
+            contractNo?: string;
+            status?: string;
+            company?: components["schemas"]["CompanySummary"];
+        };
+        DailyLogSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            logDate?: string;
+            logStatus?: string;
+            /** Format: int32 */
+            totalFlights?: number;
+            /** Format: uuid */
+            fileMetadataId?: string;
+        };
+        FlightplanSummary: {
+            /** Format: uuid */
+            id?: string;
+            flightRules?: string;
+            departureAerodrome?: string;
+            destinationAerodrome?: string;
+            cruisingLevel?: string;
+            status?: string;
+            /** Format: uuid */
+            fileMetadataId?: string;
+        };
+        HeliportSummary: {
+            /** Format: uuid */
+            id?: string;
+            heliportCode?: string;
+            heliportName?: string;
+            region?: string;
+            latitude?: number;
+            longitude?: number;
+        };
+        ManifestSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            passengerCount?: number;
+            totalWeight?: number;
+            passengers?: components["schemas"]["PassengerResponse"][];
+        };
+        ReservationSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            scheduleDate?: string;
+            preferredEtd?: components["schemas"]["LocalTime"];
+            preferredEta?: components["schemas"]["LocalTime"];
+            status?: string;
+            contract?: components["schemas"]["ContractSummary"];
+        };
+        ScheduleFullResponse: {
+            core?: components["schemas"]["ScheduleResponse"];
+            aircraft?: components["schemas"]["AircraftSummary"];
+            departureHeliport?: components["schemas"]["HeliportSummary"];
+            arrivalHeliport?: components["schemas"]["HeliportSummary"];
+            reservationSchedule?: components["schemas"]["ReservationSummary"];
+            crew?: components["schemas"]["CrewResponse"][];
+            manifest?: components["schemas"]["ManifestSummary"];
+            flightplan?: components["schemas"]["FlightplanSummary"];
+            weightBalances?: components["schemas"]["WeightBalanceSummary"][];
+            briefingPacket?: components["schemas"]["BriefingSummary"];
+            dailyLogs?: components["schemas"]["DailyLogSummary"][];
+        };
+        WeightBalanceSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            version?: number;
+            takeoffWeight?: number;
+            cgPosition?: number;
+            wbStatus?: string;
+            /** Format: uuid */
+            fileMetadataId?: string;
         };
         TimelineItem: {
             /** Format: uuid */
@@ -2702,31 +2158,54 @@ export interface components {
             count?: number;
             schedules?: components["schemas"]["CalendarItem"][];
         };
-        ReservationDetailResponse: {
+        FlightplanResponse: {
             /** Format: uuid */
             id?: string;
-            contractNo?: string;
             /** Format: uuid */
-            companyId?: string;
-            companyName?: string;
-            contractType?: string;
-            status?: string;
-            /** Format: date */
-            startDate?: string;
-            /** Format: date */
-            endDate?: string;
-            contactPerson?: string;
-            contactPhone?: string;
-            contactCategory?: string;
-            purpose?: string;
-            region?: string;
-            internalExternal?: string;
+            scheduleId?: string;
+            fplNo?: string;
+            flightRules?: string;
+            flightType?: string;
+            departureAerodrome?: string;
+            departureTime?: components["schemas"]["LocalTime"];
+            cruisingSpeed?: string;
+            cruisingLevel?: string;
+            route?: string;
+            destinationAerodrome?: string;
+            totalEet?: string;
+            alternateAerodrome?: string;
+            otherInfo?: string;
+            endurance?: string;
             /** Format: int32 */
-            passengerCount?: number;
-            memo?: string;
+            personsOnBoard?: number;
+            emergencyEquipment?: string;
+            remarks?: string;
+            filedBy?: string;
+            /** Format: date-time */
+            filedAt?: string;
+            status?: string;
+            approvalNo?: string;
+            departureAlternate?: string;
+            secondAlternate?: string;
+            sarTime?: string;
+            pilotInCommand?: string;
+            supplementaryInfo?: string;
+            /** Format: date */
+            dof?: string;
+            regMark?: string;
+            selcalCode?: string;
+            operator?: string;
+            takeoffFuel?: number;
+            enrouteFuel?: number;
+            reserveFuel?: number;
+            finalReserveFuel?: number;
+            diversionFuel?: number;
+            /** Format: uuid */
+            fileMetadataId?: string;
             /** Format: date-time */
             createdAt?: string;
-            schedules?: components["schemas"]["ScheduleResponse"][];
+            /** Format: date-time */
+            updatedAt?: string;
         };
         FlightStatisticsResponse: {
             groupBy?: string;
@@ -2846,6 +2325,38 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        FlightPassengerManifestResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+            manifestNo?: string;
+            status?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            issuedBy?: string;
+            /** Format: int32 */
+            totalPassengers?: number;
+            totalWeightKg?: number;
+            /** Format: uuid */
+            fileMetadataId?: string;
+            passengers?: components["schemas"]["ManifestPassengerEntry"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ManifestPassengerEntry: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            passengerId?: string;
+            passengerName?: string;
+            passengerWeight?: number;
+            baggageWeight?: number;
+            seatNo?: string;
+            boardingStatus?: string;
+        };
         WeatherResponse: {
             icaoCode?: string;
             dataType?: string;
@@ -2884,98 +2395,6 @@ export interface components {
             fetchedAt?: string;
             cached?: boolean;
         };
-        TodayFlightResponse: {
-            /** Format: uuid */
-            scheduleId?: string;
-            scheduleNo?: string;
-            aircraftRegistrationNo?: string;
-            aircraftModel?: string;
-            departureHeliport?: string;
-            arrivalHeliport?: string;
-            etd?: components["schemas"]["LocalTime"];
-            eta?: components["schemas"]["LocalTime"];
-            atd?: components["schemas"]["LocalTime"];
-            ata?: components["schemas"]["LocalTime"];
-            status?: string;
-            callsign?: string;
-            /** Format: int32 */
-            passengerCount?: number;
-        };
-        DashboardSummaryResponse: {
-            /** Format: int32 */
-            todayFlights?: number;
-            /** Format: int32 */
-            completedFlights?: number;
-            /** Format: int32 */
-            delayedFlights?: number;
-            /** Format: int32 */
-            cancelledFlights?: number;
-            /** Format: int32 */
-            scheduledFlights?: number;
-            /** Format: int64 */
-            totalFlightMinutes?: number;
-            /** Format: int64 */
-            pendingReservations?: number;
-        };
-        SseEmitter: {
-            /** Format: int64 */
-            timeout?: number;
-        };
-        AlertItem: {
-            alertType?: string;
-            entityType?: string;
-            entityName?: string;
-            description?: string;
-            /** Format: date */
-            expiryDate?: string;
-            /** Format: int64 */
-            daysRemaining?: number;
-            severity?: string;
-        };
-        AlertResponse: {
-            /** Format: int32 */
-            totalAlerts?: number;
-            alerts?: components["schemas"]["AlertItem"][];
-        };
-        AircraftStatusItem: {
-            registrationNo?: string;
-            aircraftModel?: string;
-            status?: string;
-        };
-        AircraftStatusResponse: {
-            /** Format: int32 */
-            totalAircraft?: number;
-            /** Format: int32 */
-            flyingCount?: number;
-            /** Format: int32 */
-            groundCount?: number;
-            /** Format: int32 */
-            maintenanceCount?: number;
-            aircraft?: components["schemas"]["AircraftStatusItem"][];
-        };
-        CrewExperienceResponse: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            crewMemberId?: string;
-            aircraftType?: string;
-            experienceType?: string;
-            organization?: string;
-            /** Format: date */
-            startDate?: string;
-            /** Format: date */
-            endDate?: string;
-            flightHours?: number;
-            description?: string;
-            verified?: boolean;
-            /** Format: int32 */
-            landingCount?: number;
-            missionFlightHours?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
         CrewMemberDetailResponse: {
             /** Format: uuid */
             id?: string;
@@ -2998,6 +2417,9 @@ export interface components {
             userId?: string;
             /** Format: date */
             hireDate?: string;
+            /** Format: date-time */
+            deletedAt?: string;
+            deactivateReason?: string;
             weightKg?: number;
             experiences?: components["schemas"]["CrewExperienceResponse"][];
             licenseExpiringSoon?: boolean;
@@ -3016,6 +2438,41 @@ export interface components {
             totalHours?: number;
             period?: string;
         };
+        BriefingResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+            briefingNo?: string;
+            briefingType?: string;
+            weatherInfo?: string;
+            notamInfo?: string;
+            routeInfo?: string;
+            riskAssessment?: string;
+            crewBriefing?: string;
+            passengerBriefing?: string;
+            specialInstructions?: string;
+            riskLevel?: string;
+            documentPaths?: string;
+            briefedBy?: string;
+            /** Format: date-time */
+            briefedAt?: string;
+            status?: string;
+            approvedBy?: string;
+            heliportStatusSnapshot?: string;
+            fuelAvailability?: boolean;
+            aircraftStatus?: string;
+            picId?: string;
+            picConfirmed?: boolean;
+            /** Format: uuid */
+            fileMetadataId?: string;
+            /** Format: uuid */
+            weatherCacheId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         UserInfoResponse: {
             keycloakUserId?: string;
             loginId?: string;
@@ -3026,36 +2483,6 @@ export interface components {
             position?: string;
             themeSetting?: string;
         };
-        ActiveSessionResponse: {
-            sessionId?: string;
-            userId?: string;
-            username?: string;
-            ipAddress?: string;
-            /** Format: date-time */
-            loginAt?: string;
-            /** Format: date-time */
-            lastActivityAt?: string;
-            userAgent?: string;
-            active?: boolean;
-        };
-        ServerStatusResponse: {
-            /** Format: int64 */
-            uptimeSeconds?: number;
-            /** Format: int64 */
-            totalMemoryMb?: number;
-            /** Format: int64 */
-            usedMemoryMb?: number;
-            /** Format: int64 */
-            freeMemoryMb?: number;
-            /** Format: int32 */
-            activeThreads?: number;
-            /** Format: int32 */
-            activeSessions?: number;
-            /** Format: int32 */
-            serverPort?: number;
-            javaVersion?: string;
-            profile?: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -3065,163 +2492,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    updateRow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                table: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: Record<string, never>;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    deleteRow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                table: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    saveSampleFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                filename: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": string;
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    getSettings: {
-        parameters: {
-            query?: {
-                category?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AppSettingResponse"][];
-                };
-            };
-        };
-    };
-    updateSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AppSettingUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AppSettingResponse"][];
-                };
-            };
-        };
-    };
-    updateSingleSetting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettingsSingleUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AppSettingResponse"];
-                };
-            };
-        };
-    };
-    getDetail: {
+    get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3238,7 +2509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ScheduleDetailResponse"];
+                    "*/*": components["schemas"]["UserResponse"];
                 };
             };
         };
@@ -3254,7 +2525,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ScheduleUpdateRequest"];
+                "application/json": components["schemas"]["UserUpdateRequest"];
             };
         };
         responses: {
@@ -3264,7 +2535,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ScheduleResponse"];
+                    "*/*": components["schemas"]["UserResponse"];
                 };
             };
         };
@@ -3289,12 +2560,36 @@ export interface operations {
             };
         };
     };
-    getWeightBalance: {
+    resetPassword: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
             };
             cookie?: never;
         };
@@ -3306,23 +2601,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["WeightBalanceResponse"];
+                    "*/*": components["schemas"]["RoleResponse"];
                 };
             };
         };
     };
-    updateWeightBalance: {
+    update_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                name: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WeightBalanceUpdateRequest"];
+                "application/json": components["schemas"]["RoleRequest"];
             };
         };
         responses: {
@@ -3332,43 +2627,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["WeightBalanceResponse"];
+                    "*/*": components["schemas"]["RoleResponse"];
                 };
             };
         };
     };
-    createWeightBalance: {
+    delete_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeightBalanceCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["WeightBalanceResponse"];
-                };
-            };
-        };
-    };
-    getFlightplan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
+                name: string;
             };
             cookie?: never;
         };
@@ -3379,65 +2648,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["FlightplanResponse"];
-                };
+                content?: never;
             };
         };
     };
-    updateFlightplan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FlightplanUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["FlightplanResponse"];
-                };
-            };
-        };
-    };
-    createFlightplan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FlightplanCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["FlightplanResponse"];
-                };
-            };
-        };
-    };
-    getDetail_1: {
+    getDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -3459,7 +2674,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3485,7 +2700,7 @@ export interface operations {
             };
         };
     };
-    delete_1: {
+    delete_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3553,7 +2768,7 @@ export interface operations {
             };
         };
     };
-    getPassenger: {
+    getDetail_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3570,12 +2785,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PassengerResponse"];
+                    "*/*": components["schemas"]["ScheduleDetailResponse"];
                 };
             };
         };
     };
-    updatePassenger: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -3586,7 +2801,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PassengerRequest"];
+                "application/json": components["schemas"]["ScheduleUpdateRequest"];
             };
         };
         responses: {
@@ -3596,12 +2811,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PassengerResponse"];
+                    "*/*": components["schemas"]["ScheduleResponse"];
                 };
             };
         };
     };
-    deletePassenger: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -3737,7 +2952,7 @@ export interface operations {
             };
         };
     };
-    getDailyLog: {
+    getPassenger: {
         parameters: {
             query?: never;
             header?: never;
@@ -3754,12 +2969,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["DailyLogResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"];
                 };
             };
         };
     };
-    updateDailyLog: {
+    updatePassenger: {
         parameters: {
             query?: never;
             header?: never;
@@ -3770,7 +2985,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DailyLogUpdateRequest"];
+                "application/json": components["schemas"]["PassengerRequest"];
             };
         };
         responses: {
@@ -3780,80 +2995,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["DailyLogResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"];
                 };
             };
         };
     };
-    deleteDailyLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getCrewMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CrewMemberDetailResponse"];
-                };
-            };
-        };
-    };
-    updateCrewMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CrewMemberRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CrewMemberResponse"];
-                };
-            };
-        };
-    };
-    deleteCrewMember: {
+    deletePassenger: {
         parameters: {
             query?: never;
             header?: never;
@@ -3941,7 +3088,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    getCrewMember: {
         parameters: {
             query?: never;
             header?: never;
@@ -3958,12 +3105,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ChatMessage"];
+                    "*/*": components["schemas"]["CrewMemberDetailResponse"];
                 };
             };
         };
     };
-    update_2: {
+    updateCrewMember: {
         parameters: {
             query?: never;
             header?: never;
@@ -3974,7 +3121,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChatMessageRequest"];
+                "application/json": components["schemas"]["CrewMemberRequest"];
             };
         };
         responses: {
@@ -3984,17 +3131,65 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ChatMessage"];
+                    "*/*": components["schemas"]["CrewMemberResponse"];
                 };
             };
         };
     };
-    delete_2: {
+    deleteCrewMember: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                crewId: string;
+                expId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrewExperienceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrewExperienceResponse"];
+                };
+            };
+        };
+    };
+    delete_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                crewId: string;
+                expId: string;
             };
             cookie?: never;
         };
@@ -4099,207 +3294,10 @@ export interface operations {
             };
         };
     };
-    restart: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    getRows: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                table: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    insertRow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                table: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: Record<string, never>;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    load: {
-        parameters: {
-            query: {
-                table: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    loadAll: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    }[];
-                };
-            };
-        };
-    };
-    resetSingleSetting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AppSettingResponse"];
-                };
-            };
-        };
-    };
-    resetSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettingsResetRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AppSettingResponse"][];
-                };
-            };
-        };
-    };
-    importSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AppSettingResponse"][];
-                };
-            };
-        };
-    };
     list: {
         parameters: {
-            query: {
-                request: components["schemas"]["ScheduleListRequest"];
+            query?: {
+                keyword?: string;
             };
             header?: never;
             path?: never;
@@ -4313,7 +3311,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ScheduleResponse"][];
+                    "*/*": components["schemas"]["UserResponse"][];
                 };
             };
         };
@@ -4327,7 +3325,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ScheduleCreateRequest"];
+                "application/json": components["schemas"]["UserCreateRequest"];
             };
         };
         responses: {
@@ -4337,180 +3335,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ScheduleResponse"];
-                };
-            };
-        };
-    };
-    listPassengers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PassengerResponse"][];
-                };
-            };
-        };
-    };
-    addPassenger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PassengerAddRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PassengerResponse"];
-                };
-            };
-        };
-    };
-    sendPassengerList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    listCrew: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CrewResponse"][];
-                };
-            };
-        };
-    };
-    assignCrew: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CrewAssignRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CrewResponse"];
-                };
-            };
-        };
-    };
-    getBriefing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BriefingResponse"];
-                };
-            };
-        };
-    };
-    createBriefing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BriefingCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BriefingResponse"];
+                    "*/*": components["schemas"]["UserResponse"];
                 };
             };
         };
     };
     list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoleResponse"][];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RoleResponse"];
+                };
+            };
+        };
+    };
+    list_2: {
         parameters: {
             query?: {
                 status?: string;
@@ -4535,7 +3409,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -4627,15 +3501,59 @@ export interface operations {
             };
         };
     };
-    getPassengers: {
+    list_3: {
         parameters: {
-            query?: {
-                keyword?: string;
-                companyId?: string;
-                status?: string;
+            query: {
+                request: components["schemas"]["ScheduleListRequest"];
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"][];
+                };
+            };
+        };
+    };
+    create_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    listPassengers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4651,16 +3569,18 @@ export interface operations {
             };
         };
     };
-    createPassenger: {
+    addPassenger: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PassengerRequest"];
+                "application/json": components["schemas"]["PassengerAddRequest"];
             };
         };
         responses: {
@@ -4671,6 +3591,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PassengerResponse"];
+                };
+            };
+        };
+    };
+    listCrew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrewResponse"][];
+                };
+            };
+        };
+    };
+    assignCrew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrewAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrewResponse"];
                 };
             };
         };
@@ -4770,7 +3738,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_4: {
         parameters: {
             query?: {
                 /** @description 문서 타입 필터 (FLIGHTPLAN, WEIGHT_BALANCE, BRIEFING, DAILY_LOG, PASSENGER_MANIFEST) */
@@ -4849,59 +3817,12 @@ export interface operations {
             };
         };
     };
-    listDailyLogs: {
-        parameters: {
-            query?: {
-                startDate?: string;
-                endDate?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DailyLogResponse"][];
-                };
-            };
-        };
-    };
-    createDailyLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DailyLogCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DailyLogResponse"];
-                };
-            };
-        };
-    };
-    getCrewMembers: {
+    getPassengers: {
         parameters: {
             query?: {
                 keyword?: string;
+                companyId?: string;
                 status?: string;
-                crewRole?: string;
             };
             header?: never;
             path?: never;
@@ -4915,14 +3836,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "*/*": components["schemas"]["PassengerResponse"][];
                 };
             };
         };
     };
-    createCrewMember: {
+    createPassenger: {
         parameters: {
             query?: never;
             header?: never;
@@ -4931,7 +3850,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CrewMemberRequest"];
+                "application/json": components["schemas"]["PassengerRequest"];
             };
         };
         responses: {
@@ -4941,7 +3860,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CrewMemberResponse"];
+                    "*/*": components["schemas"]["PassengerResponse"];
                 };
             };
         };
@@ -4993,13 +3912,12 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    getCrewMembers: {
         parameters: {
             query?: {
                 keyword?: string;
-                category?: string;
                 status?: string;
-                userId?: string;
+                crewRole?: string;
             };
             header?: never;
             path?: never;
@@ -5013,14 +3931,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "*/*": components["schemas"]["CrewMemberResponse"][];
                 };
             };
         };
     };
-    create_2: {
+    createCrewMember: {
         parameters: {
             query?: never;
             header?: never;
@@ -5029,7 +3945,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChatMessageRequest"];
+                "application/json": components["schemas"]["CrewMemberRequest"];
             };
         };
         responses: {
@@ -5039,16 +3955,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ChatMessage"];
+                    "*/*": components["schemas"]["CrewMemberResponse"];
                 };
             };
         };
     };
-    clearAll: {
+    listByCrew: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                crewId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -5059,23 +3977,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "*/*": components["schemas"]["CrewExperienceResponse"][];
                 };
             };
         };
     };
-    token: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                crewId: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TokenRequest"];
+                "application/json": components["schemas"]["CrewExperienceRequest"];
             };
         };
         responses: {
@@ -5085,7 +4003,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TokenResponse"];
+                    "*/*": components["schemas"]["CrewExperienceResponse"];
                 };
             };
         };
@@ -5133,6 +4051,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TokenResponse"];
+                };
             };
         };
     };
@@ -5234,54 +4176,6 @@ export interface operations {
             };
         };
     };
-    changeFlightplanStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FlightplanStatusRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["FlightplanResponse"];
-                };
-            };
-        };
-    };
-    confirmBriefing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BriefingResponse"];
-                };
-            };
-        };
-    };
     deactivateCrewMember: {
         parameters: {
             query?: {
@@ -5306,7 +4200,27 @@ export interface operations {
             };
         };
     };
-    reopen: {
+    list_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WeightBalanceResponse"][];
+                };
+            };
+        };
+    };
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -5323,12 +4237,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ChatMessage"];
+                    "*/*": components["schemas"]["WeightBalanceResponse"];
                 };
             };
         };
     };
-    close: {
+    list_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WeatherCache"][];
+                };
+            };
+        };
+    };
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -5345,12 +4279,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ChatMessage"];
+                    "*/*": components["schemas"]["WeatherCache"];
                 };
             };
         };
     };
-    info: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -5365,238 +4299,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SystemInfoResponse"];
+                    "*/*": components["schemas"]["SystemEventLog"][];
                 };
             };
         };
     };
-    health: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
-    downloadIcd: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    downloadErd: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    downloadDb: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    getTables: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    }[];
-                };
-            };
-        };
-    };
-    getSampleFiles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    }[];
-                };
-            };
-        };
-    };
-    downloadApiSpec: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    downloadCliMarkdown: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    isRestartPending: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": boolean;
-                };
-            };
-        };
-    };
-    getGroupedSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["SettingsGroupResponse"][];
-                };
-            };
-        };
-    };
-    exportSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-    };
-    getBriefingPdf: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -5613,7 +4321,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["BriefingPdfResponse"];
+                    "*/*": components["schemas"]["SystemEventLog"];
+                };
+            };
+        };
+    };
+    list_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"][];
+                };
+            };
+        };
+    };
+    get_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    getFull: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleFullResponse"];
                 };
             };
         };
@@ -5660,6 +4432,90 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CalendarResponse"][];
+                };
+            };
+        };
+    };
+    list_9: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightplanResponse"][];
+                };
+            };
+        };
+    };
+    get_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightplanResponse"];
+                };
+            };
+        };
+    };
+    list_10: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrewResponse"][];
+                };
+            };
+        };
+    };
+    get_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrewResponse"];
                 };
             };
         };
@@ -5780,6 +4636,90 @@ export interface operations {
             };
         };
     };
+    list_11: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClearanceResponse"][];
+                };
+            };
+        };
+    };
+    get_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClearanceResponse"];
+                };
+            };
+        };
+    };
+    list_12: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightPassengerManifestResponse"][];
+                };
+            };
+        };
+    };
+    get_9: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightPassengerManifestResponse"];
+                };
+            };
+        };
+    };
     download: {
         parameters: {
             query?: never;
@@ -5802,7 +4742,7 @@ export interface operations {
             };
         };
     };
-    delete_3: {
+    delete_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -5916,106 +4856,6 @@ export interface operations {
             };
         };
     };
-    getTodayFlights: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["TodayFlightResponse"][];
-                };
-            };
-        };
-    };
-    getSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["DashboardSummaryResponse"];
-                };
-            };
-        };
-    };
-    subscribe: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": components["schemas"]["SseEmitter"];
-                };
-            };
-        };
-    };
-    getAlerts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AlertResponse"];
-                };
-            };
-        };
-    };
-    getAircraftStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["AircraftStatusResponse"];
-                };
-            };
-        };
-    };
     getFlightHours: {
         parameters: {
             query?: {
@@ -6068,7 +4908,7 @@ export interface operations {
             };
         };
     };
-    whoami: {
+    listAll: {
         parameters: {
             query?: never;
             header?: never;
@@ -6083,14 +4923,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "*/*": components["schemas"]["CrewExperienceResponse"][];
                 };
             };
         };
     };
-    subscribe_1: {
+    getOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrewExperienceResponse"];
+                };
+            };
+        };
+    };
+    list_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -6105,7 +4965,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": components["schemas"]["SseEmitter"];
+                    "*/*": components["schemas"]["BriefingResponse"][];
+                };
+            };
+        };
+    };
+    get_10: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BriefingResponse"];
                 };
             };
         };
@@ -6126,112 +5008,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["UserInfoResponse"];
-                };
-            };
-        };
-    };
-    getActiveSessions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ActiveSessionResponse"][];
-                };
-            };
-        };
-    };
-    getSessionCount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": number;
-                };
-            };
-        };
-    };
-    getServerStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ServerStatusResponse"];
-                };
-            };
-        };
-    };
-    reset: {
-        parameters: {
-            query: {
-                table: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    resetAll: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    }[];
                 };
             };
         };
@@ -6275,48 +5051,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    terminateSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    terminateUserSessions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": number;
-                };
             };
         };
     };

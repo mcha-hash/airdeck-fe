@@ -41,7 +41,7 @@ describe("passenger services", () => {
       keyword: "kim",
       companyId: "c1",
     });
-    expect(getMock).toHaveBeenCalledWith("/api/v1/passengers", {
+    expect(getMock).toHaveBeenCalledWith("/api/v1/customer-passengers", {
       query: { keyword: "kim", companyId: "c1" },
     });
   });
@@ -52,16 +52,16 @@ describe("passenger services", () => {
     deleteApiMock.mockResolvedValue(undefined);
 
     await createPassenger({ passengerName: "Kim" });
-    expect(postMock).toHaveBeenCalledWith("/api/v1/passengers", {
+    expect(postMock).toHaveBeenCalledWith("/api/v1/customer-passengers", {
       passengerName: "Kim",
     });
 
     await updatePassenger("p1", { passengerName: "Kim Updated" });
-    expect(putMock).toHaveBeenCalledWith("/api/v1/passengers/p1", {
+    expect(putMock).toHaveBeenCalledWith("/api/v1/customer-passengers/p1", {
       passengerName: "Kim Updated",
     });
 
     await deletePassenger("p1");
-    expect(deleteApiMock).toHaveBeenCalledWith("/api/v1/passengers/p1");
+    expect(deleteApiMock).toHaveBeenCalledWith("/api/v1/customer-passengers/p1");
   });
 });

@@ -5,7 +5,6 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/custom/card-customized";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -18,16 +17,16 @@ import {
   User,
   AlertTriangle,
 } from "lucide-react";
-import type { FlightSchedule, FlightStatus } from "@/types/mock-types";
+import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { cn } from "@/lib/utils";
 
 interface ScheduleCardProps {
-  schedule: FlightSchedule;
+  schedule: Schedule;
   isSelected: boolean;
-  onSelect: (schedule: FlightSchedule) => void;
+  onSelect: (schedule: Schedule) => void;
 }
 
-const statusColors: Record<FlightStatus, string> = {
+const statusColors: Record<string, string> = {
   planned: "bg-gray-500/10 text-gray-600 border-gray-500/20",
   confirmed: "bg-blue-500/10 text-blue-600 border-blue-500/20",
   "in-flight": "bg-green-500/10 text-green-600 border-green-500/20",
@@ -36,56 +35,43 @@ const statusColors: Record<FlightStatus, string> = {
   pending: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
 };
 
-const InfoRow = ({
-  icon: Icon,
-  label,
-  value,
-  className,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: React.ReactNode;
-  className?: string;
-}) => (
-  <div className={cn("flex items-center gap-2 text-sm", className)}>
-    <Icon className="h-4 w-4 text-muted-foreground" />
-    <span className="font-medium text-foreground">{label}:</span>
-    <span className="text-muted-foreground">{value}</span>
-  </div>
-);
-
 export function ScheduleCard({
   schedule,
   isSelected,
   onSelect,
 }: ScheduleCardProps) {
+  const status = schedule.status ?? "";
+  const etd = formatLocalTime(schedule.etd);
+  const eta = formatLocalTime(schedule.eta);
+  const atd = formatLocalTime(schedule.atd);
+  const ata = formatLocalTime(schedule.ata);
+
   return (
     <Card
+      data-testid={`schedule-card-${schedule.id ?? ""}`}
       className={cn(
-        `cursor-pointer transition-all hover:shadow-md group`,
+        "cursor-pointer transition-all hover:shadow-md group",
         isSelected && "border-primary bg-primary/5 shadow-md"
       )}
       onClick={() => onSelect(schedule)}
     >
       <CardHeader className="p-0">
-        {" "}
-        {/* Adjusted to remove padding, etc. */}
         <div className="flex items-center justify-between p-3 space-y-0">
           <div className="flex items-center gap-2">
             <Plane className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="font-bold text-base text-foreground">
-              {schedule.aircraftId}
+              {schedule.aircraftRegistration || schedule.scheduleNo || "-"}
             </span>
             <span className="font-mono text-sm text-muted-foreground">
-              {schedule.origin}
+              {schedule.departureHeliportCode ?? "-"}
             </span>
             <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="font-mono text-sm text-muted-foreground">
-              {schedule.destination}
+              {schedule.arrivalHeliportCode ?? "-"}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {schedule.isDelayed && (
+            {schedule.delayYn && (
               <Badge
                 variant="outline"
                 className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
@@ -94,12 +80,14 @@ export function ScheduleCard({
                 Delayed
               </Badge>
             )}
-            <Badge
-              variant="outline"
-              className={cn("text-xs", statusColors[schedule.status] || "")}
-            >
-              {schedule.status}
-            </Badge>
+            {status && (
+              <Badge
+                variant="outline"
+                className={cn("text-xs", statusColors[status] ?? "")}
+              >
+                {status}
+              </Badge>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -113,14 +101,10 @@ export function ScheduleCard({
           <div className="flex items-center gap-2" title="Scheduled Time">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <div>
-              <span className="font-semibold text-foreground">
-                {schedule.etd}
-              </span>
+              <span className="font-semibold text-foreground">{etd || "-"}</span>
               <span className="text-muted-foreground"> (ETD)</span>
               <span className="mx-1 text-muted-foreground">-</span>
-              <span className="font-semibold text-foreground">
-                {schedule.eta}
-              </span>
+              <span className="font-semibold text-foreground">{eta || "-"}</span>
               <span className="text-muted-foreground"> (ETA)</span>
             </div>
           </div>
@@ -131,20 +115,20 @@ export function ScheduleCard({
               <span
                 className={cn(
                   "font-semibold",
-                  schedule.atd ? "text-foreground" : "text-muted-foreground"
+                  atd ? "text-foreground" : "text-muted-foreground"
                 )}
               >
-                {schedule.atd || "N/A"}
+                {atd || "N/A"}
               </span>
               <span className="text-muted-foreground"> (ATD)</span>
               <span className="mx-1 text-muted-foreground">-</span>
               <span
                 className={cn(
                   "font-semibold",
-                  schedule.ata ? "text-foreground" : "text-muted-foreground"
+                  ata ? "text-foreground" : "text-muted-foreground"
                 )}
               >
-                {schedule.ata || "N/A"}
+                {ata || "N/A"}
               </span>
               <span className="text-muted-foreground"> (ATA)</span>
             </div>
@@ -153,36 +137,38 @@ export function ScheduleCard({
           <div className="flex items-center gap-2" title="Date">
             <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="font-medium text-foreground">
-              {schedule.scheduledDate}
+              {schedule.flightDate ?? "-"}
             </span>
           </div>
 
           <div className="flex items-center gap-2" title="PIC / PAX">
             <User className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="font-medium text-foreground">
-              {schedule.pic || "N/A"}
+              {schedule.picName ?? "N/A"}
             </span>
             <Separator orientation="vertical" className="h-4" />
             <Users className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-medium text-foreground">{schedule.pax}</span>
+            <span className="font-medium text-foreground">
+              {schedule.passengerCount ?? 0}
+            </span>
           </div>
         </div>
 
-        {schedule.isDelayed && schedule.delayReason && (
+        {schedule.delayYn && schedule.delayMinutes ? (
           <div className="mt-2 flex items-start gap-2 rounded-md bg-yellow-500/5 p-2 border border-yellow-500/10">
             <AlertTriangle className="h-3.5 w-3.5 text-yellow-600 mt-0.5" />
             <div className="text-yellow-700">
               <span className="font-semibold">Delay: </span>
-              {schedule.delayReason} ({schedule.delayMinutes} min)
+              {schedule.delayMinutes} min
             </div>
           </div>
-        )}
-        {schedule.status === "canceled" && schedule.cancellationReason && (
+        ) : null}
+        {status === "canceled" && schedule.cancelReason && (
           <div className="mt-2 flex items-start gap-2 rounded-md bg-red-500/5 p-2 border border-red-500/10">
             <AlertTriangle className="h-3.5 w-3.5 text-red-600 mt-0.5" />
             <div className="text-red-700">
               <span className="font-semibold">Cancellation: </span>
-              {schedule.cancellationReason}
+              {schedule.cancelReason}
             </div>
           </div>
         )}

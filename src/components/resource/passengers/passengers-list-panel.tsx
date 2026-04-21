@@ -36,7 +36,7 @@ interface PassengersListPanelProps {
 
 const columns: ColumnDef<Passenger & { id: string }>[] = [
   { header: "Name", cell: (p) => p.passengerName ?? "-" },
-  { header: "Company", cell: (p) => p.companyName ?? "-" },
+  { header: "Name(EN)", cell: (p) => p.nameEn ?? "-" },
   { header: "Phone", cell: (p) => p.phone ?? "-" },
   {
     header: "Status",

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plane, MapPin, CheckCircle, Wrench, Ban } from "lucide-react";
+import { Plane, CheckCircle, Wrench, Ban } from "lucide-react";
 import type { Aircraft } from "@/services/aircraft";
 
 interface FleetCardProps {
@@ -70,13 +70,15 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
             {aircraft.status ?? "-"}
           </Badge>
         </div>
-        <div className="mt-3 flex items-center justify-start text-xs text-muted-foreground">
-          <div className="flex items-center gap-2" title="Base Heliport">
-            <MapPin className="h-3.5 w-3.5" />
+        <div className="mt-3 flex items-center justify-start text-xs text-muted-foreground gap-3">
+          {aircraft.aircraftType && (
             <span className="font-medium text-foreground">
-              {aircraft.baseHeliportName ?? "-"}
+              {aircraft.aircraftType}
             </span>
-          </div>
+          )}
+          {typeof aircraft.maxPassenger === "number" && (
+            <span>Max Pax: {aircraft.maxPassenger}</span>
+          )}
         </div>
       </CardContent>
     </Card>

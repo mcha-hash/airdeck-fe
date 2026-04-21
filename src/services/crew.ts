@@ -39,7 +39,11 @@ export const crewKeys = {
 export async function fetchCrewList(
   params: CrewListParams
 ): Promise<Crew[]> {
-  return apiClient.get<Crew[]>(BASE, { query: { ...params } });
+  const raw = await apiClient.get<{ content?: Crew[] } | Crew[]>(BASE, {
+    query: { ...params },
+  });
+  if (Array.isArray(raw)) return raw;
+  return raw?.content ?? [];
 }
 
 export async function fetchCrewDetail(id: string): Promise<Crew> {

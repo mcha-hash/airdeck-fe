@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,38 +16,50 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Loader2,
-  X,
-  Plus,
   Trash2,
-  Calendar,
   Save,
   X as CloseIcon,
   Plane,
   Clock,
   Users,
-  Fuel,
-  AlertTriangle,
   Info,
-  CalendarDays,
-  CheckCircle2,
-  PlaneLanding,
-  Ban,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { FlightSchedule, FlightStatus } from "@/types/mock-types";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
+import {
+  useScheduleDetail,
+  useScheduleCrews,
+  useSchedulePassengers,
+  useCreateSchedule,
+  useUpdateSchedule,
+  useDeleteSchedule,
+  useChangeScheduleStatus,
+  useRecordActualTimes,
+  useAssignCrew,
+  useRemoveCrew,
+  useAddSchedulePassenger,
+  useRemoveSchedulePassenger,
+  formatLocalTime,
+  parseLocalTime,
+  type Schedule,
+  type ScheduleCreateRequest,
+  type ScheduleUpdateRequest,
+  type CrewAssignRequest,
+  type PassengerAddRequest,
+} from "@/services/schedule";
 
 interface ScheduleDetailPanelProps {
-  schedule: FlightSchedule | null;
-  onSave: (data: Partial<FlightSchedule>) => void;
+  scheduleId: string | null;
+  isCreating: boolean;
+  onSaved: (id: string) => void;
   onClose: () => void;
-  onDelete: (id: string) => void;
+  onDeleted: () => void;
 }
 
-const flightStatuses: readonly FlightStatus[] = [
+const statuses = [
   "planned",
   "confirmed",
   "in-flight",
@@ -55,82 +68,217 @@ const flightStatuses: readonly FlightStatus[] = [
   "pending",
 ];
 
-const getFlightStatusIcon = (status: string) => {
-  switch (status) {
-    case "planned":
-      return <CalendarDays className="h-4 w-4 text-primary" />;
-    case "confirmed":
-      return <CheckCircle2 className="h-4 w-4 text-success" />;
-    case "in-flight":
-      return <Plane className="h-4 w-4 text-primary" />;
-    case "finished":
-      return <PlaneLanding className="h-4 w-4 text-success" />;
-    case "canceled":
-      return <Ban className="h-4 w-4 text-destructive" />;
-    case "pending":
-      return <Clock className="h-4 w-4 text-warning" />;
-    default:
-      return null;
-  }
+type FormState = {
+  aircraftId: string;
+  departureHeliportId: string;
+  arrivalHeliportId: string;
+  flightDate: string;
+  etd: string;
+  eta: string;
+  callsign: string;
+  routeDescription: string;
+  memo: string;
+  passengerCount: number;
+};
+
+const emptyForm: FormState = {
+  aircraftId: "",
+  departureHeliportId: "",
+  arrivalHeliportId: "",
+  flightDate: "",
+  etd: "",
+  eta: "",
+  callsign: "",
+  routeDescription: "",
+  memo: "",
+  passengerCount: 0,
 };
 
 export function ScheduleDetailPanel({
-  schedule,
-  onSave,
+  scheduleId,
+  isCreating,
+  onSaved,
   onClose,
-  onDelete,
+  onDeleted,
 }: ScheduleDetailPanelProps) {
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [formData, setFormData] = React.useState<Partial<FlightSchedule>>({});
+  const detailQuery = useScheduleDetail(isCreating ? null : scheduleId);
+  const crewsQuery = useScheduleCrews(isCreating ? null : scheduleId);
+  const passengersQuery = useSchedulePassengers(
+    isCreating ? null : scheduleId
+  );
+
+  const createMutation = useCreateSchedule();
+  const updateMutation = useUpdateSchedule();
+  const deleteMutation = useDeleteSchedule();
+  const statusMutation = useChangeScheduleStatus();
+  const timesMutation = useRecordActualTimes();
+  const assignCrewMutation = useAssignCrew(scheduleId ?? "");
+  const removeCrewMutation = useRemoveCrew(scheduleId ?? "");
+  const addPassengerMutation = useAddSchedulePassenger(scheduleId ?? "");
+  const removePassengerMutation = useRemoveSchedulePassenger(
+    scheduleId ?? ""
+  );
+
+  const [form, setForm] = React.useState<FormState>(emptyForm);
+  const [atd, setAtd] = React.useState("");
+  const [ata, setAta] = React.useState("");
+  const [nextStatus, setNextStatus] = React.useState("planned");
+  const [cancelReason, setCancelReason] = React.useState("");
+  const [crewForm, setCrewForm] = React.useState<CrewAssignRequest>({
+    crewId: "",
+    role: "PIC",
+  });
+  const [passengerForm, setPassengerForm] = React.useState<PassengerAddRequest>(
+    { passengerName: "" }
+  );
+
+  const schedule = detailQuery.data?.schedule as Schedule | undefined;
 
   React.useEffect(() => {
-    if (schedule) {
-      setFormData(schedule);
-    } else {
-      const today = new Date().toISOString().split("T")[0];
-      setFormData({
-        scheduledDate: today,
-        status: "planned",
-        aircraftId: "",
-        origin: "",
-        destination: "",
-        pic: "",
-        sic: "",
-        pax: 0,
-        etd: "",
-        eta: "",
-        atd: "",
-        ata: "",
-        ete: "",
-        departureFuel: 0,
-        arrivalFuel: 0,
-        fuelConsumed: 0,
-        delayMinutes: 0,
-        delayReason: "",
-        cancellationReason: "",
-        flightRemarks: "",
-      });
+    if (isCreating) {
+      setForm(emptyForm);
+      setAtd("");
+      setAta("");
+      setNextStatus("planned");
+      return;
     }
-  }, [schedule]);
+    if (schedule) {
+      setForm({
+        aircraftId: schedule.aircraftId ?? "",
+        departureHeliportId: schedule.departureHeliportId ?? "",
+        arrivalHeliportId: schedule.arrivalHeliportId ?? "",
+        flightDate: schedule.flightDate ?? "",
+        etd: formatLocalTime(schedule.etd),
+        eta: formatLocalTime(schedule.eta),
+        callsign: schedule.callsign ?? "",
+        routeDescription: schedule.routeDescription ?? "",
+        memo: schedule.memo ?? "",
+        passengerCount: schedule.passengerCount ?? 0,
+      });
+      setAtd(formatLocalTime(schedule.atd));
+      setAta(formatLocalTime(schedule.ata));
+      setNextStatus(schedule.status ?? "planned");
+    }
+  }, [schedule, isCreating]);
+
+  const update = (partial: Partial<FormState>) =>
+    setForm((prev) => ({ ...prev, ...partial }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    onSave(formData);
-    setIsLoading(false);
+    if (
+      !form.flightDate ||
+      !form.departureHeliportId ||
+      !form.arrivalHeliportId
+    ) {
+      toast.error("Flight Date, Departure/Arrival Heliport 는 필수입니다.");
+      return;
+    }
+
+    if (isCreating) {
+      const body: ScheduleCreateRequest = {
+        scheduleDate: form.flightDate,
+        departureHeliportId: form.departureHeliportId,
+        arrivalHeliportId: form.arrivalHeliportId,
+        aircraftId: form.aircraftId || undefined,
+        preferredEtd: parseLocalTime(form.etd),
+        preferredEta: parseLocalTime(form.eta),
+        passengerCount: form.passengerCount || undefined,
+        memo: form.memo || undefined,
+      };
+      const created = await createMutation.mutateAsync(body);
+      if (created.id) {
+        toast.success("스케줄이 생성되었습니다.");
+        onSaved(created.id);
+      }
+    } else if (scheduleId) {
+      const body: ScheduleUpdateRequest = {
+        aircraftId: form.aircraftId || undefined,
+        departureHeliportId: form.departureHeliportId || undefined,
+        arrivalHeliportId: form.arrivalHeliportId || undefined,
+        flightDate: form.flightDate || undefined,
+        etd: parseLocalTime(form.etd),
+        eta: parseLocalTime(form.eta),
+        callsign: form.callsign || undefined,
+        routeDescription: form.routeDescription || undefined,
+        memo: form.memo || undefined,
+      };
+      await updateMutation.mutateAsync({ id: scheduleId, body });
+      toast.success("스케줄이 수정되었습니다.");
+      onSaved(scheduleId);
+    }
   };
 
-  const updateField = (field: keyof FlightSchedule, value: any) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const handleDelete = async () => {
+    if (!scheduleId) return;
+    if (!confirm("스케줄을 삭제하시겠습니까?")) return;
+    await deleteMutation.mutateAsync(scheduleId);
+    toast.success("스케줄이 삭제되었습니다.");
+    onDeleted();
   };
 
-  const isCreating = schedule === null;
+  const handleChangeStatus = async () => {
+    if (!scheduleId) return;
+    await statusMutation.mutateAsync({
+      id: scheduleId,
+      body: {
+        status: nextStatus,
+        cancelReason: nextStatus === "canceled" ? cancelReason : undefined,
+      },
+    });
+    toast.success(`상태가 ${nextStatus} 로 변경되었습니다.`);
+  };
+
+  const handleRecordTimes = async () => {
+    if (!scheduleId) return;
+    await timesMutation.mutateAsync({
+      id: scheduleId,
+      body: {
+        atd: parseLocalTime(atd),
+        ata: parseLocalTime(ata),
+      },
+    });
+    toast.success("운항 시간이 기록되었습니다.");
+  };
+
+  const handleAssignCrew = async () => {
+    if (!crewForm.crewId || !crewForm.role) {
+      toast.error("Crew ID 와 Role 은 필수입니다.");
+      return;
+    }
+    await assignCrewMutation.mutateAsync(crewForm);
+    setCrewForm({ crewId: "", role: "PIC" });
+    toast.success("승무원이 배정되었습니다.");
+  };
+
+  const handleRemoveCrew = async (crewId: string) => {
+    if (!confirm("승무원 배정을 해제하시겠습니까?")) return;
+    await removeCrewMutation.mutateAsync(crewId);
+    toast.success("승무원이 해제되었습니다.");
+  };
+
+  const handleAddPassenger = async () => {
+    if (!passengerForm.passengerName) {
+      toast.error("Passenger Name 은 필수입니다.");
+      return;
+    }
+    await addPassengerMutation.mutateAsync(passengerForm);
+    setPassengerForm({ passengerName: "" });
+    toast.success("탑승객이 추가되었습니다.");
+  };
+
+  const handleRemovePassenger = async (passengerId: string) => {
+    if (!confirm("탑승객을 제거하시겠습니까?")) return;
+    await removePassengerMutation.mutateAsync(passengerId);
+    toast.success("탑승객이 제거되었습니다.");
+  };
+
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const crews = crewsQuery.data ?? [];
+  const passengers = passengersQuery.data ?? [];
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      {/* 1. Header */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
@@ -138,21 +286,20 @@ export function ScheduleDetailPanel({
             {isCreating ? "New Schedule" : "Edit Schedule"}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Create a new flight schedule" : `Schedule ID: ${schedule.id}`}
+            {isCreating
+              ? "Create a new flight schedule"
+              : schedule?.scheduleNo ?? "-"}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {!isCreating && (
+          {!isCreating && scheduleId && (
             <Button
               type="button"
               variant="destructive"
               size="sm"
-              onClick={() => {
-                if (confirm("Are you sure you want to delete this schedule?")) {
-                  onDelete(schedule.id);
-                  onClose();
-                }
-              }}
+              onClick={handleDelete}
+              data-testid="schedule-delete-button"
+              disabled={deleteMutation.isPending}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -163,14 +310,26 @@ export function ScheduleDetailPanel({
         </div>
       </div>
 
-      {/* 2. Form Area */}
-      <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <Tabs defaultValue="basic" className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <form
+        onSubmit={handleSubmit}
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <Tabs
+          defaultValue="basic"
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
           <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="basic">Basic Info</TabsTrigger>
-              <TabsTrigger value="timings">Timings</TabsTrigger>
-              <TabsTrigger value="ops">Operations</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="basic">Basic</TabsTrigger>
+              <TabsTrigger value="ops" disabled={isCreating}>
+                Ops
+              </TabsTrigger>
+              <TabsTrigger value="crew" disabled={isCreating}>
+                Crew ({crews.length})
+              </TabsTrigger>
+              <TabsTrigger value="pax" disabled={isCreating}>
+                Pax ({passengers.length})
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -178,7 +337,6 @@ export function ScheduleDetailPanel({
             <ScrollArea className="h-full w-full">
               <div className="pl-4 pr-4 pb-4">
                 <TabsContent value="basic" className="space-y-4 mt-0">
-                  {/* Flight Information */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Plane className="h-4 w-4 text-primary" />
@@ -186,308 +344,400 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="aircraftId" className="text-sm">Aircraft ID *</Label>
+                        <Label htmlFor="aircraftId" className="text-sm">
+                          Aircraft ID (uuid)
+                        </Label>
                         <Input
                           id="aircraftId"
-                          value={formData.aircraftId || ""}
-                          onChange={(e) => updateField("aircraftId", e.target.value)}
-                          placeholder="HLXXXX"
-                          required
+                          value={form.aircraftId}
+                          onChange={(e) =>
+                            update({ aircraftId: e.target.value })
+                          }
+                          placeholder="uuid"
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="status" className="text-sm">Status *</Label>
+                        <Label htmlFor="flightDate" className="text-sm">
+                          Flight Date *
+                        </Label>
+                        <DatePickerHybrid
+                          value={form.flightDate}
+                          onChange={(v) => update({ flightDate: v })}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">Departure Heliport *</Label>
+                        <Input
+                          value={form.departureHeliportId}
+                          onChange={(e) =>
+                            update({ departureHeliportId: e.target.value })
+                          }
+                          placeholder="uuid"
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">Arrival Heliport *</Label>
+                        <Input
+                          value={form.arrivalHeliportId}
+                          onChange={(e) =>
+                            update({ arrivalHeliportId: e.target.value })
+                          }
+                          placeholder="uuid"
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">ETD</Label>
+                        <TimePickerHybrid
+                          value={form.etd}
+                          onChange={(v) => update({ etd: v })}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">ETA</Label>
+                        <TimePickerHybrid
+                          value={form.eta}
+                          onChange={(v) => update({ eta: v })}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">Callsign</Label>
+                        <Input
+                          value={form.callsign}
+                          onChange={(e) =>
+                            update({ callsign: e.target.value })
+                          }
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">Passenger Count</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={form.passengerCount}
+                          onChange={(e) =>
+                            update({
+                              passengerCount:
+                                Number.parseInt(e.target.value, 10) || 0,
+                            })
+                          }
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5 col-span-2">
+                        <Label className="text-sm">Route Description</Label>
+                        <Input
+                          value={form.routeDescription}
+                          onChange={(e) =>
+                            update({ routeDescription: e.target.value })
+                          }
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <Info className="h-4 w-4 text-primary" />
+                      Memo
+                    </h3>
+                    <Textarea
+                      value={form.memo}
+                      onChange={(e) => update({ memo: e.target.value })}
+                      rows={4}
+                      className="resize-none text-sm"
+                    />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="ops" className="space-y-4 mt-0">
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-primary" />
+                      Actual Times (ATD/ATA)
+                    </h3>
+                    <div className="grid gap-3 grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">ATD</Label>
+                        <TimePickerHybrid
+                          value={atd}
+                          onChange={setAtd}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">ATA</Label>
+                        <TimePickerHybrid
+                          value={ata}
+                          onChange={setAta}
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleRecordTimes}
+                      disabled={timesMutation.isPending}
+                      data-testid="record-times-button"
+                    >
+                      Record Times
+                    </Button>
+                  </div>
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <Plane className="h-4 w-4 text-primary" />
+                      Change Status
+                    </h3>
+                    <div className="grid gap-3 grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">Status</Label>
                         <Select
-                          value={formData.status || "planned"}
-                          onValueChange={(value) => updateField("status", value)}
+                          value={nextStatus}
+                          onValueChange={setNextStatus}
                         >
                           <SelectTrigger className="h-9 text-sm">
-                            <SelectValue>
-                              <div className="flex items-center gap-2">
-                                {formData.status && getFlightStatusIcon(formData.status)}
-                                <span>{formData.status ? formData.status.charAt(0).toUpperCase() + formData.status.slice(1) : "Select status"}</span>
-                              </div>
-                            </SelectValue>
+                            <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {flightStatuses.map((status) => (
-                              <SelectItem key={status} value={status}>
-                                <div className="flex items-center gap-2">
-                                  {getFlightStatusIcon(status)}
-                                  <span>{status.charAt(0).toUpperCase() + status.slice(1)}</span>
-                                </div>
+                            {statuses.map((s) => (
+                              <SelectItem key={s} value={s}>
+                                {s}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="origin" className="text-sm">Origin *</Label>
-                        <Input
-                          id="origin"
-                          value={formData.origin || ""}
-                          onChange={(e) => updateField("origin", e.target.value)}
-                          placeholder="GMP"
-                          required
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="destination" className="text-sm">Destination *</Label>
-                        <Input
-                          id="destination"
-                          value={formData.destination || ""}
-                          onChange={(e) => updateField("destination", e.target.value)}
-                          placeholder="PUS"
-                          required
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="scheduledDate" className="text-sm">Scheduled Date *</Label>
-                        <DatePickerHybrid
-                          value={formData.scheduledDate || ""}
-                          onChange={(date) => updateField("scheduledDate", date)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="routeCode" className="text-sm">Route Code</Label>
-                        <Input
-                          id="routeCode"
-                          value={formData.routeCode || ""}
-                          onChange={(e) => updateField("routeCode", e.target.value)}
-                          placeholder="RT-001"
-                          className="h-9 text-sm"
-                        />
-                      </div>
+                      {nextStatus === "canceled" && (
+                        <div className="space-y-1.5">
+                          <Label className="text-sm">Cancel Reason</Label>
+                          <Input
+                            value={cancelReason}
+                            onChange={(e) => setCancelReason(e.target.value)}
+                            className="h-9 text-sm"
+                          />
+                        </div>
+                      )}
                     </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleChangeStatus}
+                      disabled={statusMutation.isPending}
+                      data-testid="change-status-button"
+                    >
+                      Apply Status
+                    </Button>
                   </div>
+                </TabsContent>
 
-                  {/* Crew & Passengers */}
+                <TabsContent value="crew" className="space-y-3 mt-0">
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
-                      Crew & Passengers
+                      Assign Crew
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="pic" className="text-sm">PIC (Captain)</Label>
+                        <Label className="text-sm">Crew ID (uuid) *</Label>
                         <Input
-                          id="pic"
-                          value={formData.pic || ""}
-                          onChange={(e) => updateField("pic", e.target.value)}
-                          placeholder="Capt. Name"
+                          value={crewForm.crewId}
+                          onChange={(e) =>
+                            setCrewForm({
+                              ...crewForm,
+                              crewId: e.target.value,
+                            })
+                          }
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="sic" className="text-sm">SIC (First Officer)</Label>
+                        <Label className="text-sm">Role *</Label>
                         <Input
-                          id="sic"
-                          value={formData.sic || ""}
-                          onChange={(e) => updateField("sic", e.target.value)}
-                          placeholder="FO Name"
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="pax" className="text-sm">Passenger Count</Label>
-                        <Input
-                          id="pax"
-                          type="number"
-                          value={formData.pax ?? 0}
-                          onChange={(e) => updateField("pax", parseInt(e.target.value) || 0)}
-                          min="0"
+                          value={crewForm.role}
+                          onChange={(e) =>
+                            setCrewForm({ ...crewForm, role: e.target.value })
+                          }
+                          placeholder="PIC / SIC / Loadmaster"
                           className="h-9 text-sm"
                         />
                       </div>
                     </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleAssignCrew}
+                      disabled={assignCrewMutation.isPending}
+                      data-testid="assign-crew-button"
+                    >
+                      Assign Crew
+                    </Button>
                   </div>
+
+                  {crews.length === 0 ? (
+                    <div
+                      className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
+                      data-testid="crew-empty"
+                    >
+                      No crew assigned
+                    </div>
+                  ) : (
+                    crews.map((c) => (
+                      <div
+                        key={c.id}
+                        className="rounded-lg border p-3 flex items-center justify-between bg-card"
+                        data-testid={`crew-row-${c.id}`}
+                      >
+                        <div className="text-sm">
+                          <div className="font-semibold">
+                            {c.crewName ?? c.employeeNo ?? c.crewId}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {c.role} · {c.employeeNo ?? "-"}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => c.crewId && handleRemoveCrew(c.crewId)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))
+                  )}
                 </TabsContent>
 
-                <TabsContent value="timings" className="space-y-4 mt-0">
+                <TabsContent value="pax" className="space-y-3 mt-0">
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-primary" />
-                      Flight Timings
-                    </h3>
-                    <div className="grid gap-4 grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label className="text-sm">ETD (Estimated Departure)</Label>
-                        <TimePickerHybrid
-                          value={formData.etd || ""}
-                          onChange={(time) => updateField("etd", time)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-sm">ETA (Estimated Arrival)</Label>
-                        <TimePickerHybrid
-                          value={formData.eta || ""}
-                          onChange={(time) => updateField("eta", time)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <Separator className="col-span-2" />
-                      <div className="space-y-1.5">
-                        <Label className="text-sm">ATD (Actual Departure)</Label>
-                        <TimePickerHybrid
-                          value={formData.atd || ""}
-                          onChange={(time) => updateField("atd", time)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-sm">ATA (Actual Arrival)</Label>
-                        <TimePickerHybrid
-                          value={formData.ata || ""}
-                          onChange={(time) => updateField("ata", time)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="ete" className="text-sm">ETE (Estimated Time Enroute)</Label>
-                        <Input
-                          id="ete"
-                          value={formData.ete || ""}
-                          onChange={(e) => updateField("ete", e.target.value)}
-                          placeholder="01:30"
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="ops" className="space-y-4 mt-0">
-                  {/* Fuel Information */}
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Fuel className="h-4 w-4 text-primary" />
-                      Fuel Information (lbs/kg)
-                    </h3>
-                    <div className="grid gap-3 grid-cols-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="departureFuel" className="text-sm">Departure</Label>
-                        <Input
-                          id="departureFuel"
-                          type="number"
-                          value={formData.departureFuel ?? 0}
-                          onChange={(e) => updateField("departureFuel", parseInt(e.target.value) || 0)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="arrivalFuel" className="text-sm">Arrival</Label>
-                        <Input
-                          id="arrivalFuel"
-                          type="number"
-                          value={formData.arrivalFuel ?? 0}
-                          onChange={(e) => updateField("arrivalFuel", parseInt(e.target.value) || 0)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="fuelConsumed" className="text-sm">Consumed</Label>
-                        <Input
-                          id="fuelConsumed"
-                          type="number"
-                          value={formData.fuelConsumed ?? 0}
-                          onChange={(e) => updateField("fuelConsumed", parseInt(e.target.value) || 0)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Irregular Operations */}
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-warning" />
-                      Irregular Operations
+                      <Users className="h-4 w-4 text-primary" />
+                      Add Passenger
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="delayMinutes" className="text-sm">Delay (minutes)</Label>
+                        <Label className="text-sm">Passenger Name *</Label>
                         <Input
-                          id="delayMinutes"
-                          type="number"
-                          value={formData.delayMinutes ?? 0}
-                          onChange={(e) => updateField("delayMinutes", parseInt(e.target.value) || 0)}
+                          value={passengerForm.passengerName}
+                          onChange={(e) =>
+                            setPassengerForm({
+                              ...passengerForm,
+                              passengerName: e.target.value,
+                            })
+                          }
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="delayReason" className="text-sm">Delay Reason</Label>
+                        <Label className="text-sm">Seat No</Label>
                         <Input
-                          id="delayReason"
-                          value={formData.delayReason || ""}
-                          onChange={(e) => updateField("delayReason", e.target.value)}
-                          placeholder="e.g. Weather"
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5 col-span-2">
-                        <Label htmlFor="cancellationReason" className="text-sm">Cancellation Reason</Label>
-                        <Input
-                          id="cancellationReason"
-                          value={formData.cancellationReason || ""}
-                          onChange={(e) => updateField("cancellationReason", e.target.value)}
-                          placeholder="Reason if canceled"
+                          value={passengerForm.seatNo ?? ""}
+                          onChange={(e) =>
+                            setPassengerForm({
+                              ...passengerForm,
+                              seatNo: e.target.value,
+                            })
+                          }
                           className="h-9 text-sm"
                         />
                       </div>
                     </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleAddPassenger}
+                      disabled={addPassengerMutation.isPending}
+                      data-testid="add-passenger-button"
+                    >
+                      Add Passenger
+                    </Button>
                   </div>
 
-                  {/* Remarks */}
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Info className="h-4 w-4 text-primary" />
-                      Remarks
-                    </h3>
-                    <div className="space-y-1.5">
-                      <Textarea
-                        id="flightRemarks"
-                        value={formData.flightRemarks || ""}
-                        onChange={(e) => updateField("flightRemarks", e.target.value)}
-                        placeholder="Additional notes for this flight..."
-                        rows={4}
-                        className="resize-none text-sm"
-                      />
+                  {passengers.length === 0 ? (
+                    <div
+                      className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
+                      data-testid="passenger-empty"
+                    >
+                      No passengers
                     </div>
-                  </div>
+                  ) : (
+                    passengers.map((p) => (
+                      <div
+                        key={p.id}
+                        className="rounded-lg border p-3 flex items-center justify-between bg-card"
+                        data-testid={`passenger-row-${p.id}`}
+                      >
+                        <div className="text-sm">
+                          <div className="font-semibold">
+                            {p.passengerName ?? "-"}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {p.nameEn ?? ""}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => p.id && handleRemovePassenger(p.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))
+                  )}
                 </TabsContent>
               </div>
             </ScrollArea>
           </div>
         </Tabs>
 
-        {/* 3. Footer */}
-        <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={isLoading}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save className="mr-2 h-4 w-4" />
-                Save Schedule
-              </>
+        <div className="border-t border-border p-4 bg-background flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {schedule?.status && (
+              <Badge variant="outline">{schedule.status}</Badge>
             )}
-          </Button>
+            {schedule?.delayYn && (
+              <span className="text-yellow-600">
+                Delayed {schedule.delayMinutes ?? 0}m
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Separator orientation="vertical" className="h-6" />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={isSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSaving}
+              data-testid="schedule-save-button"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="mr-2 h-4 w-4" />
+                  Save
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       </form>
     </div>

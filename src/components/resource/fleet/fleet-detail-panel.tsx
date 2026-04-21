@@ -81,7 +81,6 @@ function toRequest(aircraft: Aircraft | null): AircraftRequest {
     manufactureDate: aircraft.manufactureDate,
     maxPassenger: aircraft.maxPassenger,
     status: aircraft.status,
-    baseHeliportId: aircraft.baseHeliportId,
     memo: aircraft.memo,
   };
 }

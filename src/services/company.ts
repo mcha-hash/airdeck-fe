@@ -14,7 +14,7 @@ export interface CompanyListParams {
   status?: string;
 }
 
-const BASE = "/api/v1/companies";
+const BASE = "/api/v1/customer-companies";
 
 export const companyKeys = {
   all: ["company"] as const,

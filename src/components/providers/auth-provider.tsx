@@ -8,26 +8,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import {
-  getKeycloak,
-  getToken,
-  initKeycloak,
-  login,
-  logout as keycloakLogout,
-} from "@/lib/keycloak";
-import { apiClient } from "@/lib/api/client";
+  fetchMe,
+  logout as authLogout,
+  getAccessToken,
+  type AuthUser,
+} from "@/services/auth";
 
-export interface AuthUser {
-  id: string;
-  username: string;
-  email?: string;
-  name?: string;
-  roles?: string[];
-}
+export type { AuthUser };
 
 interface AuthContextValue {
   user: AuthUser | null;
-  token: string | undefined;
   isReady: boolean;
   isAuthenticated: boolean;
   logout: () => Promise<void>;
@@ -42,35 +34,34 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [isReady, setIsReady] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [token, setToken] = useState<string | undefined>(undefined);
+  const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     let cancelled = false;
 
-    // BE/Keycloak 미연동 구간에서는 NEXT_PUBLIC_AUTH_DISABLED=true 로 두어
-    // Keycloak init 을 통째로 건너뛴다. (3rd party iframe timeout 방지)
-    if (process.env.NEXT_PUBLIC_AUTH_DISABLED === "true") {
-      setIsReady(true);
-      return;
-    }
-
     (async () => {
       try {
-        const authenticated = await initKeycloak();
-        if (cancelled) return;
+        const token = getAccessToken();
 
-        if (!authenticated) {
-          await login();
+        if (!token) {
+          if (pathname !== "/login") {
+            router.replace("/login");
+          }
           return;
         }
 
-        const me = await apiClient
-          .get<AuthUser>("/api/v1/auth/me")
-          .catch(() => null);
+        const me = await fetchMe().catch(() => null);
         if (cancelled) return;
 
+        if (!me) {
+          if (pathname !== "/login") {
+            router.replace("/login");
+          }
+          return;
+        }
+
         setUser(me);
-        setToken(getToken());
       } finally {
         if (!cancelled) setIsReady(true);
       }
@@ -79,30 +70,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => {
       cancelled = true;
     };
+    // 초기 마운트 1회만 실행 (pathname 변경 시엔 /login 페이지 내부에서 처리)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
-      token,
       isReady,
       isAuthenticated: Boolean(user),
       logout: async () => {
-        try {
-          await apiClient.post("/api/v1/auth/logout").catch(() => undefined);
-        } finally {
-          await keycloakLogout(
-            typeof window !== "undefined" ? window.location.origin : undefined
-          );
-        }
+        await authLogout();
+        router.replace("/login");
       },
     }),
-    [user, token, isReady]
+    [user, isReady, router]
   );
-
-  if (!isReady) {
-    return null;
-  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -115,9 +98,4 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-export function __setAuthContextForTest(value: AuthContextValue | null) {
-  // test helper — allow stubbing context without full provider
-  return value;
-}
-
-export { AuthContext, getKeycloak };
+export { AuthContext };

@@ -12,23 +12,25 @@ import {
   GanttChartSquare,
 } from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
-import type { FlightSchedule, FlightStatus } from "@/types/mock-types";
+import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { ScheduleCard } from "./schedule-card";
 import { ScheduleTimelineView } from "./schedule-timeline-view";
 import { Badge } from "@/components/ui/badge";
 
 interface ScheduleListPanelProps {
-  schedules: FlightSchedule[];
+  schedules: Schedule[];
   selectedId: string | null;
   viewMode: "card" | "grid" | "timeline";
   onViewModeChange: (mode: "card" | "grid" | "timeline") => void;
-  onFilter: (filters: any) => void;
-  onSelect: (schedule: FlightSchedule) => void;
+  onFilter: (filters: Record<string, any>) => void;
+  onSelect: (schedule: Schedule) => void;
   onCreate: () => void;
+  isLoading?: boolean;
+  isError?: boolean;
 }
 
-const statusColors: Record<FlightStatus, string> = {
+const statusColors: Record<string, string> = {
   planned: "bg-gray-500/10 text-gray-600 border-gray-500/20",
   confirmed: "bg-blue-500/10 text-blue-600 border-blue-500/20",
   "in-flight": "bg-green-500/10 text-green-600 border-green-500/20",
@@ -37,29 +39,33 @@ const statusColors: Record<FlightStatus, string> = {
   pending: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
 };
 
-const columns: ColumnDef<FlightSchedule>[] = [
+const columns: ColumnDef<Schedule>[] = [
   {
-    header: "Flight No.",
-    accessorKey: "aircraftId",
+    header: "Schedule No.",
+    accessorKey: "scheduleNo",
     cellClassName: "whitespace-nowrap",
   },
   {
     header: "Aircraft",
-    accessorKey: "aircraftId",
+    accessorKey: "aircraftRegistration",
   },
   {
     header: "Route",
-    cell: (schedule) => `${schedule.origin} → ${schedule.destination}`,
+    cell: (schedule) =>
+      `${schedule.departureHeliportCode ?? "-"} → ${
+        schedule.arrivalHeliportCode ?? "-"
+      }`,
     cellClassName: "font-medium",
   },
   {
     header: "Schedule",
     cell: (schedule) => (
       <div>
-        {schedule.scheduledDate}
+        {schedule.flightDate ?? "-"}
         <br />
         <span className="text-xs">
-          {schedule.etd} ~ {schedule.eta}
+          {formatLocalTime(schedule.etd) || "-"} ~{" "}
+          {formatLocalTime(schedule.eta) || "-"}
         </span>
       </div>
     ),
@@ -67,18 +73,21 @@ const columns: ColumnDef<FlightSchedule>[] = [
   },
   {
     header: "Status",
-    cell: (schedule) => (
-      <Badge
-        variant="outline"
-        className={`text-xs px-2 py-0.5 ${statusColors[schedule.status] || ""}`}
-      >
-        {schedule.status}
-      </Badge>
-    ),
+    cell: (schedule) =>
+      schedule.status ? (
+        <Badge
+          variant="outline"
+          className={`text-xs px-2 py-0.5 ${
+            statusColors[schedule.status] ?? ""
+          }`}
+        >
+          {schedule.status}
+        </Badge>
+      ) : null,
   },
   {
     header: "Pax",
-    accessorKey: "pax",
+    cell: (schedule) => schedule.passengerCount ?? 0,
     cellClassName: "text-center",
   },
 ];
@@ -91,11 +100,31 @@ export function ScheduleListPanel({
   onFilter,
   onSelect,
   onCreate,
+  isLoading = false,
+  isError = false,
 }: ScheduleListPanelProps) {
   const renderContent = () => {
+    if (isLoading) {
+      return (
+        <Card className="p-8" data-testid="schedule-list-loading">
+          <div className="text-center text-muted-foreground">
+            <p className="text-sm">Loading schedules...</p>
+          </div>
+        </Card>
+      );
+    }
+    if (isError) {
+      return (
+        <Card className="p-8" data-testid="schedule-list-error">
+          <div className="text-center text-destructive">
+            <p className="text-sm">Failed to load schedules</p>
+          </div>
+        </Card>
+      );
+    }
     if (schedules.length === 0) {
       return (
-        <Card className="p-8">
+        <Card className="p-8" data-testid="schedule-list-empty">
           <div className="text-center text-muted-foreground">
             <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
             <p className="text-sm">No schedules found</p>
@@ -121,14 +150,15 @@ export function ScheduleListPanel({
       case "grid":
         return (
           <DataTable
-            data={schedules}
+            data={schedules.filter(
+              (s): s is Schedule & { id: string } => Boolean(s.id)
+            )}
             columns={columns}
             selectedId={selectedId}
             onRowClick={onSelect}
           />
         );
       case "timeline":
-        // 🟩 타임라인은 내부에서 가로 스크롤을 직접 처리하므로 래퍼 div 추가
         return (
           <div className="w-full min-w-0 overflow-visible">
             <ScheduleTimelineView
@@ -181,9 +211,7 @@ export function ScheduleListPanel({
         </div>
       </div>
       {viewMode === "timeline" ? (
-        // 타임라인 모드일 때는 ScrollArea를 우회하거나 가로 스크롤을 허용하는 일반 div 사용
-        // 타임라인 내부에 자체 가로 스크롤이 있으므로 여기서는 세로 흐름만 제어
-        <div className="flex-1 min-h-0 overflow-y-auto pr-4">
+        <div className="flex-1 min-h-0 overflow-auto pr-4">
           {renderContent()}
         </div>
       ) : (

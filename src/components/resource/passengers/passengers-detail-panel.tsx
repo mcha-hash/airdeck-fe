@@ -29,7 +29,6 @@ function toRequest(p: Passenger | null): PassengerRequest {
     return { passengerName: "", status: "ACTIVE" };
   }
   return {
-    companyId: p.companyId,
     passengerName: p.passengerName ?? "",
     nameEn: p.nameEn,
     birthDate: p.birthDate,

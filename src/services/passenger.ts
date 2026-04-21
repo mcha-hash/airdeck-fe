@@ -15,7 +15,7 @@ export interface PassengerListParams {
   status?: string;
 }
 
-const BASE = "/api/v1/passengers";
+const BASE = "/api/v1/customer-passengers";
 
 export const passengerKeys = {
   all: ["passenger"] as const,

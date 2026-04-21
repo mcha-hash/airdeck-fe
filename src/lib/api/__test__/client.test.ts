@@ -1,14 +1,18 @@
+// api client 단위 테스트 — token-storage mock 기반
 import { request } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
-const ensureFreshTokenMock = jest.fn();
-const loginMock = jest.fn();
-const getTokenMock = jest.fn();
+// @/lib/auth/token-storage mock
+const getAccessTokenMock = jest.fn<string | null, []>();
+const getRefreshTokenMock = jest.fn<string | null, []>();
+const setTokensMock = jest.fn();
+const clearTokensMock = jest.fn();
 
-jest.mock("@/lib/keycloak", () => ({
-  ensureFreshToken: (...args: unknown[]) => ensureFreshTokenMock(...args),
-  getToken: (...args: unknown[]) => getTokenMock(...args),
-  login: (...args: unknown[]) => loginMock(...args),
+jest.mock("@/lib/auth/token-storage", () => ({
+  getAccessToken: () => getAccessTokenMock(),
+  getRefreshToken: () => getRefreshTokenMock(),
+  setTokens: (...args: unknown[]) => setTokensMock(...args),
+  clearTokens: () => clearTokensMock(),
 }));
 
 jest.mock("sonner", () => ({
@@ -16,6 +20,7 @@ jest.mock("sonner", () => ({
     error: jest.fn(),
   },
 }));
+
 
 describe("api client", () => {
   const originalFetch = global.fetch;
@@ -26,10 +31,13 @@ describe("api client", () => {
       ...originalEnv,
       NEXT_PUBLIC_API_BASE_URL: "http://api.test",
     };
-    ensureFreshTokenMock.mockReset();
-    loginMock.mockReset();
-    getTokenMock.mockReset();
-    ensureFreshTokenMock.mockResolvedValue("fresh-token");
+    getAccessTokenMock.mockReset();
+    getRefreshTokenMock.mockReset();
+    setTokensMock.mockReset();
+    clearTokensMock.mockReset();
+    // 기본: access token 있음
+    getAccessTokenMock.mockReturnValue("current-token");
+    getRefreshTokenMock.mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -61,7 +69,7 @@ describe("api client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0];
     const headers = init.headers as Headers;
-    expect(headers.get("Authorization")).toBe("Bearer fresh-token");
+    expect(headers.get("Authorization")).toBe("Bearer current-token");
   });
 
   test("응답 JSON 을 그대로 반환한다", async () => {
@@ -83,12 +91,58 @@ describe("api client", () => {
     expect(result[0].id).toBe(1);
   });
 
-  test("401 응답 시 keycloak.login 으로 재인증을 호출한다", async () => {
+  test("401 응답 + refreshToken 없으면 clearTokens 호출 + ApiError(401) throw", async () => {
     mockFetchOnce(401, { message: "unauthorized" });
-    loginMock.mockResolvedValue(undefined);
+    getRefreshTokenMock.mockReturnValue(null);
 
     await expect(request("/api/v1/aircraft")).rejects.toBeInstanceOf(ApiError);
-    expect(loginMock).toHaveBeenCalledTimes(1);
+    expect(clearTokensMock).toHaveBeenCalled();
+  });
+
+  test("401 응답 + refreshToken 있으면 refresh 후 재시도, 성공 시 결과 반환", async () => {
+    const newTokens = {
+      access_token: "new-token",
+      refresh_token: "new-ref",
+      expires_in: 3600,
+      token_type: "Bearer",
+    };
+    getRefreshTokenMock.mockReturnValue("ref-token");
+
+    let callCount = 0;
+    global.fetch = jest.fn().mockImplementation(async (url: string) => {
+      callCount++;
+      // /auth/refresh 요청
+      if (String(url).includes("/auth/refresh")) {
+        return {
+          status: 200,
+          ok: true,
+          headers: new Headers({ "content-type": "application/json" }),
+          json: async () => newTokens,
+          text: async () => JSON.stringify(newTokens),
+        };
+      }
+      // 최초 요청은 401, 재시도는 200
+      if (callCount === 1) {
+        return {
+          status: 401,
+          ok: false,
+          headers: new Headers({ "content-type": "application/json" }),
+          json: async () => ({ message: "unauthorized" }),
+          text: async () => "unauthorized",
+        };
+      }
+      return {
+        status: 200,
+        ok: true,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ id: 99 }),
+        text: async () => '{"id":99}',
+      };
+    }) as unknown as typeof fetch;
+
+    const result = await request<{ id: number }>("/api/v1/aircraft/99");
+    expect(result).toEqual({ id: 99 });
+    expect(setTokensMock).toHaveBeenCalledWith(newTokens);
   });
 
   test("쿼리 파라미터를 URL에 붙인다", async () => {

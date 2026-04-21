@@ -4,13 +4,12 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
-import type { FlightStatus } from "@/types/mock-types";
 
 interface ScheduleFiltersProps {
   onFilter: (filters: Record<string, any>) => void;
 }
 
-const flightStatuses: readonly (FlightStatus | "All")[] = [
+export const scheduleStatuses = [
   "All",
   "planned",
   "confirmed",
@@ -23,8 +22,8 @@ const flightStatuses: readonly (FlightStatus | "All")[] = [
 const scheduleFilterConfig: FilterFieldConfig[] = [
   {
     type: "text",
-    name: "aircraftId",
-    label: "Aircraft ID",
+    name: "aircraftRegistration",
+    label: "Aircraft Reg.",
     placeholder: "e.g., HL9201",
   },
   {
@@ -43,7 +42,7 @@ const scheduleFilterConfig: FilterFieldConfig[] = [
     type: "select",
     name: "status",
     label: "Status",
-    options: flightStatuses,
+    options: scheduleStatuses,
     minWidth: "120px",
   },
   {

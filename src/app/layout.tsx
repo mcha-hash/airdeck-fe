@@ -6,6 +6,7 @@ import { ThemeProvider } from "../components/layout/theme-provider";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { PersistentToastBadge } from "@/components/common/persistent-toast-badge";
 
 const pretendard = localFont({
   src: "../assets/fonts/PretendardVariable.woff2",
@@ -62,6 +63,7 @@ export default function RootLayout({
             <QueryProvider>
               {children}
               <Toaster position="top-right" richColors />
+              <PersistentToastBadge />
             </QueryProvider>
           </AuthProvider>
         </ThemeProvider>

@@ -1,61 +1,55 @@
+// AuthProvider 단위 테스트 — auth service mock 기반
 import { render, screen, waitFor } from "@testing-library/react";
 import { AuthProvider, useAuth } from "@/components/providers/auth-provider";
 
-const initKeycloakMock = jest.fn();
-const loginMock = jest.fn();
-const getTokenMock = jest.fn();
+// next/navigation mock
+const replaceMock = jest.fn();
+let currentPathname = "/dashboard";
 
-jest.mock("@/lib/keycloak", () => ({
-  initKeycloak: (...args: unknown[]) => initKeycloakMock(...args),
-  login: (...args: unknown[]) => loginMock(...args),
-  logout: jest.fn(),
-  getKeycloak: jest.fn(),
-  getToken: (...args: unknown[]) => getTokenMock(...args),
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: replaceMock }),
+  usePathname: () => currentPathname,
 }));
 
-const apiGetMock = jest.fn();
-const apiPostMock = jest.fn();
+// @/services/auth mock
+const getAccessTokenMock = jest.fn<string | null, []>();
+const fetchMeMock = jest.fn();
+const logoutMock = jest.fn();
 
-jest.mock("@/lib/api/client", () => ({
-  apiClient: {
-    get: (...args: unknown[]) => apiGetMock(...args),
-    post: (...args: unknown[]) => apiPostMock(...args),
-  },
+jest.mock("@/services/auth", () => ({
+  getAccessToken: () => getAccessTokenMock(),
+  fetchMe: (...args: unknown[]) => fetchMeMock(...args),
+  logout: (...args: unknown[]) => logoutMock(...args),
 }));
+
+// auth-provider 내부에서 token-storage 도 직접 쓰지 않으므로 별도 mock 불필요
 
 function Consumer() {
   const { user, isAuthenticated } = useAuth();
   return (
     <div>
-      <span data-testid="username">{user?.username ?? "none"}</span>
+      <span data-testid="fullname">{user?.fullName ?? "none"}</span>
+      <span data-testid="loginid">{user?.loginId ?? "none"}</span>
       <span data-testid="status">{isAuthenticated ? "yes" : "no"}</span>
     </div>
   );
 }
 
 describe("AuthProvider", () => {
-  const originalEnv = process.env;
-
   beforeEach(() => {
-    initKeycloakMock.mockReset();
-    loginMock.mockReset();
-    getTokenMock.mockReset();
-    apiGetMock.mockReset();
-    apiPostMock.mockReset();
-    // 이 테스트는 Keycloak init 경로를 검증하므로 우회 플래그 해제
-    process.env = { ...originalEnv, NEXT_PUBLIC_AUTH_DISABLED: "false" };
+    replaceMock.mockReset();
+    getAccessTokenMock.mockReset();
+    fetchMeMock.mockReset();
+    logoutMock.mockReset();
+    currentPathname = "/dashboard";
   });
 
-  afterAll(() => {
-    process.env = originalEnv;
-  });
-
-  test("인증 성공 시 /api/v1/auth/me 결과를 컨텍스트로 노출", async () => {
-    initKeycloakMock.mockResolvedValue(true);
-    getTokenMock.mockReturnValue("tkn");
-    apiGetMock.mockResolvedValue({
-      id: "u1",
-      username: "junghoon",
+  test("토큰 있고 /auth/me 성공 → user 컨텍스트 노출", async () => {
+    getAccessTokenMock.mockReturnValue("valid-token");
+    fetchMeMock.mockResolvedValue({
+      keycloakUserId: "uid1",
+      loginId: "junghoon",
+      fullName: "정훈",
       roles: ["ADMIN"],
     });
 
@@ -66,15 +60,14 @@ describe("AuthProvider", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId("username")).toHaveTextContent("junghoon");
+      expect(screen.getByTestId("fullname")).toHaveTextContent("정훈");
     });
+    expect(screen.getByTestId("loginid")).toHaveTextContent("junghoon");
     expect(screen.getByTestId("status")).toHaveTextContent("yes");
-    expect(apiGetMock).toHaveBeenCalledWith("/api/v1/auth/me");
   });
 
-  test("미인증 시 keycloak.login 으로 리다이렉트", async () => {
-    initKeycloakMock.mockResolvedValue(false);
-    loginMock.mockResolvedValue(undefined);
+  test("토큰 없음 → /login 으로 replace 호출", async () => {
+    getAccessTokenMock.mockReturnValue(null);
 
     render(
       <AuthProvider>
@@ -83,8 +76,26 @@ describe("AuthProvider", () => {
     );
 
     await waitFor(() => {
-      expect(loginMock).toHaveBeenCalledTimes(1);
+      expect(replaceMock).toHaveBeenCalledWith("/login");
     });
-    expect(apiGetMock).not.toHaveBeenCalled();
+    expect(fetchMeMock).not.toHaveBeenCalled();
+  });
+
+  test("/login 페이지에서 토큰 없어도 replace 호출 안 함", async () => {
+    currentPathname = "/login";
+    getAccessTokenMock.mockReturnValue(null);
+
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>
+    );
+
+    // isReady 가 true 가 될 때까지 대기
+    await waitFor(() => {
+      // AuthProvider 가 isReady=true 로 렌더 완료되면 children 가 나타남
+      expect(screen.queryByTestId("status")).not.toBeNull();
+    });
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 });

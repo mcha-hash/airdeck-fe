@@ -53,12 +53,23 @@ describe("crew services", () => {
     deleteApiMock.mockReset();
   });
 
-  test("list 호출, 배열 반환", async () => {
-    getMock.mockResolvedValue([]);
-    await fetchCrewList({ keyword: "Kim", crewRole: "PIC" });
+  test("list 호출: { content: [...] } 응답의 content 를 배열로 풀어준다", async () => {
+    getMock.mockResolvedValue({
+      kpi: { activeCount: 1, totalCount: 1, totalFlightHoursSum: 0 },
+      content: [{ id: "c1", crewName: "Kim" }],
+    });
+    const result = await fetchCrewList({ keyword: "Kim", crewRole: "PIC" });
     expect(getMock).toHaveBeenCalledWith("/api/v1/crew-members", {
       query: { keyword: "Kim", crewRole: "PIC" },
     });
+    expect(result).toHaveLength(1);
+    expect(result[0].crewName).toBe("Kim");
+  });
+
+  test("list 호출: 배열 응답도 그대로 반환", async () => {
+    getMock.mockResolvedValue([{ id: "c2" }]);
+    const result = await fetchCrewList({});
+    expect(result).toHaveLength(1);
   });
 
   test("CRUD 호출", async () => {

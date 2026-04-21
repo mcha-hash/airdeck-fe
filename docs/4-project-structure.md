@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 1.0.0      |
+| 버전     | 1.1.0      |
 | 작성일    | 2026-04-16 |
-| 최종 수정일 | 2026-04-16 |
+| 최종 수정일 | 2026-04-21 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -15,9 +15,10 @@
 
 ### 변경 이력
 
-| 버전    | 날짜         | 작성자      | 변경 내용 |
-| ----- | ---------- | -------- | ----- |
-| 1.0.0 | 2026-04-16 | junghoon | 최초 작성 |
+| 버전    | 날짜         | 작성자      | 변경 내용                              |
+| ----- | ---------- | -------- | ---------------------------------- |
+| 1.0.0 | 2026-04-16 | junghoon | 최초 작성                              |
+| 1.1.0 | 2026-04-21 | junghoon | 토스트 알림(Sonner) 컨벤션 섹션 12 추가 |
 
 ---
 
@@ -450,3 +451,50 @@ import { Button } from "../../components/ui/button";
 6. LNB 메뉴 등록
    └── components/layout/app-lnb.tsx에 메뉴 항목 추가
 ```
+
+---
+
+## 12. 토스트 알림 (Sonner)
+
+### 12.1 구성
+
+| 항목 | 위치 | 비고 |
+| -- | -- | -- |
+| 라이브러리 | `sonner ^2.0.7` | `package.json` |
+| 전역 마운트 | `src/app/layout.tsx` | `<Toaster position="top-right" richColors />` — 루트 레이아웃에서 **단 한 번**만 마운트 |
+| 커스텀 래퍼 | `src/lib/toast.ts` | `persistentToast` — 수동 닫기 전용 토스트 |
+
+### 12.2 두 가지 호출 방식
+
+| 호출 | 동작 | 사용 시점 |
+| -- | -- | -- |
+| `toast.*` (sonner 기본) | 자동 닫힘 (기본 duration) | 일반 성공/실패 피드백 |
+| `persistentToast.*` (`@/lib/toast`) | `duration: Infinity` + `closeButton: true` | 사용자가 반드시 확인해야 하는 경고·차단성 에러 |
+
+`persistentToast` 는 `message / success / error / warning / info` 다섯 가지 variant 를 제공하며, sonner 기본 `toast.*` 와 동일한 네이밍을 따른다.
+
+### 12.3 사용 예시
+
+```typescript
+// 일반 피드백: sonner 기본 사용
+import { toast } from "sonner";
+
+toast.success("예약이 생성되었습니다");
+toast.error("저장에 실패했습니다");
+```
+
+```typescript
+// 영구 표시: 커스텀 래퍼 사용
+import { persistentToast } from "@/lib/toast";
+
+persistentToast.error("권한이 없어 저장할 수 없습니다");
+persistentToast.warning("세션이 곧 만료됩니다");
+```
+
+### 12.4 주의 사항
+
+- `src/lib/api/client.ts` 의 `apiClient` 는 HTTP 실패 시 `toast.error(message)` 를 **자동으로 호출**한다. 호출부(서비스/컴포넌트)에서 동일 에러를 `toast.error` 로 **중복 호출 금지**.
+- 도메인 맥락을 담아야 할 때는 `try/catch` 에서 `error.message` 를 가공해 `persistentToast` 로 승격하여 표시한다.
+- `<Toaster />` 를 다른 레이아웃/페이지에 **중복 마운트 금지** — 루트 `layout.tsx` 에만 둔다.
+- 위치/스타일(`top-right`, `richColors`)은 전역 고정. 개별 호출에서 덮어쓰지 말 것.
+- 구형 shadcn toast (`components/ui/{toast,toaster}.tsx`, `use-toast.ts`) 는 제거되었음. 재도입 금지.

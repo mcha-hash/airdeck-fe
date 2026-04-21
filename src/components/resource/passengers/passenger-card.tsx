@@ -31,7 +31,7 @@ export function PassengerCard({
               {passenger.passengerName ?? "-"}
             </h3>
             <p className="text-xs text-muted-foreground">
-              {passenger.companyName ?? "개인"}
+              {passenger.internalExternal === "INTERNAL" ? "내부" : passenger.nationality ?? "-"}
             </p>
           </div>
           {passenger.status ? (

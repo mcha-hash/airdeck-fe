@@ -1,0 +1,122 @@
+%% ========================================
+%% 테이블 목록 및 설명
+%% ========================================
+%% aircraft_info              : 기체 정보
+%% app_setting                : 시스템 설정
+%% briefing_packet            : 운항 브리핑 자료 (기상/NOTAM/지도 요약)
+%% crew_experience            : 승무원 기종별 비행 경력
+%% crew_member                : 승무원 정보 (기장, 부기장, 기술진)
+%% customer_company           : 거래처 (전세 예약 고객사, 법인/단체)
+%% customer_passenger         : 탑승객 마스터 (내·외부 인물 정보)
+%% daily_operation_log        : 일일 운항 로그 (하루 운항 실적 요약)
+%% file_metadata              : 파일 메타데이터 (업로드 문서 정보)
+%% flight_passenger_manifest  : 운항별 탑승객 명단
+%% heliport_clearance         : 헬리포트 인가 (이·착륙 허가 이력)
+%% heliport_info              : 헬리포트 (이·착륙장) 정보
+%% operation_crew             : 운항 승무원 배정 (스케줄-승무원 매핑)
+%% operation_flightplan       : 비행 계획서 (FPL — 국제 양식 기반)
+%% operation_schedule         : 실제 운항 스케줄 (예약에서 확정되어 배차된 편)
+%% reservation_contract       : 전세 예약 계약 (기간 단위, 여러 스케줄을 묶음)
+%% reservation_schedule       : 예약 스케줄 (계약 내 개별 운항 편)
+%% system_event_log           : 감사 로그 (시스템 이벤트 기록)
+%% weather_cache              : 외부 기상 API 응답 캐시
+%% weight_balance             : 중량 및 평형 (W&B) — 이륙 안전 계산 (문서 형태로 저장)
+%% ========================================
+
+erDiagram
+    %% 테이블별 설명(엔티티 내부 표시)
+    aircraft_info {
+        string desc "기체 정보"
+    }
+    app_setting {
+        string desc "시스템 설정 - 관계없음"
+    }
+    briefing_packet {
+        string desc "운항 브리핑(기상/NOTAM/지도 요약)"
+    }
+    crew_experience {
+        string desc "승무원 기종별 비행 경력"
+    }
+    crew_member {
+        string desc "승무원(기장/부기장/기술진)"
+    }
+    customer_company {
+        string desc "거래처(법인/단체)"
+    }
+    customer_passenger {
+        string desc "탑승객 마스터"
+    }
+    daily_operation_log {
+        string desc "일일 운항 실적 요약"
+    }
+    file_metadata {
+        string desc "업로드 문서 메타데이터"
+    }
+    flight_passenger_manifest {
+        string desc "운항별 탑승객 명단"
+    }
+    heliport_clearance {
+        string desc "헬리포트 이착륙 허가 이력"
+    }
+    heliport_info {
+        string desc "헬리포트(이착륙장) 정보"
+    }
+    operation_crew {
+        string desc "스케줄-승무원 매핑"
+    }
+    operation_flightplan {
+        string desc "비행 계획서(FPL)"
+    }
+    operation_schedule {
+        string desc "실제 운항 스케줄(확정 배차 편)"
+    }
+    reservation_contract {
+        string desc "전세 예약 계약(기간 단위)"
+    }
+    reservation_schedule {
+        string desc "계약 내 개별 예약 편"
+    }
+    system_event_log {
+        string desc "감사 로그 - 관계없음"
+    }
+    weather_cache {
+        string desc "외부 기상 API 응답 캐시"
+    }
+    weight_balance {
+        string desc "중량 및 평형(W&B)"
+    }
+
+    %% 예약 관련
+    customer_company ||--o{ reservation_contract : "계약 체결"
+    reservation_contract ||--o{ reservation_schedule : "1:N"
+    reservation_schedule ||--|| operation_schedule : "1:1 확정"
+
+    %% 탑승객 관련
+    customer_passenger }o--o{ flight_passenger_manifest : "N:M 탑승"
+    operation_schedule ||--|| flight_passenger_manifest : "1:1"
+
+    %% 승무원 관련
+    crew_member ||--o{ crew_experience : "1:N 경력"
+    crew_member ||--o{ operation_crew : "1:N 배정"
+    operation_schedule ||--o{ operation_crew : "1:N 복수배정"
+
+    %% 헬리포트 관련
+    heliport_info ||--o{ heliport_clearance : "1:N 인가이력"
+    heliport_info ||--o{ operation_schedule : "출발지 FK"
+    heliport_info ||--o{ operation_schedule : "도착지 FK"
+
+    %% 기체
+    aircraft_info ||--o{ operation_schedule : "기체 배정"
+
+    %% 운항 부속 문서
+    operation_schedule ||--|| operation_flightplan : "1:1 FPL"
+    operation_schedule ||--o{ weight_balance : "1:N W&B 이력"
+    operation_schedule ||--|| briefing_packet : "1:1 브리핑"
+    operation_schedule }o--|| daily_operation_log : "N:1 일일로그"
+    weather_cache ||--o{ briefing_packet : "기상 스냅샷"
+
+    %% 파일 메타데이터 (모든 문서 1:1)
+    file_metadata ||--|| briefing_packet : "1:1"
+    file_metadata ||--|| operation_flightplan : "1:1"
+    file_metadata ||--|| weight_balance : "1:1"
+    file_metadata ||--|| daily_operation_log : "1:1"

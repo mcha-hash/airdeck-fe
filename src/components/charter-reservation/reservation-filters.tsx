@@ -4,18 +4,27 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
-import { flightPurposes, permitStatuses } from "../../data/mock-data";
 
 interface ReservationFiltersProps {
   onFilter: (filters: Record<string, any>) => void;
 }
 
+export const reservationStatuses = [
+  "All",
+  "Requested",
+  "Quoting",
+  "Quoted",
+  "Holding",
+  "Confirmed",
+  "Canceled",
+];
+
 const reservationFilterConfig: FilterFieldConfig[] = [
   {
     type: "text",
-    name: "reservationNo",
-    label: "Reservation No.",
-    placeholder: "RES-2024-001",
+    name: "contractNo",
+    label: "Contract No.",
+    placeholder: "R-2026-001",
   },
   {
     type: "text",
@@ -25,16 +34,9 @@ const reservationFilterConfig: FilterFieldConfig[] = [
   },
   {
     type: "select",
-    name: "flightPurpose",
-    label: "Purpose",
-    options: flightPurposes,
-    minWidth: "120px",
-  },
-  {
-    type: "select",
-    name: "permitStatus",
+    name: "status",
     label: "Status",
-    options: permitStatuses,
+    options: reservationStatuses,
     minWidth: "120px",
   },
   {

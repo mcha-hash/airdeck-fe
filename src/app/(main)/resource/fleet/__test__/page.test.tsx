@@ -48,7 +48,7 @@ describe("FleetPage", () => {
         id: "a1",
         registrationNo: "HL-9201",
         aircraftModel: "AW139",
-        baseHeliportName: "GMP",
+        aircraftType: "AW139",
         status: "AVAILABLE",
       },
     ]);
@@ -58,10 +58,9 @@ describe("FleetPage", () => {
     await waitFor(() => {
       expect(screen.getByText("HL-9201")).toBeInTheDocument();
     });
-    expect(screen.getByText("AW139")).toBeInTheDocument();
-    expect(screen.getByText("GMP")).toBeInTheDocument();
+    expect(screen.getAllByText("AW139").length).toBeGreaterThan(0);
     expect(getMock).toHaveBeenCalledWith(
-      "/api/v1/aircraft",
+      "/api/v1/aircrafts",
       expect.objectContaining({
         query: expect.any(Object),
       })
@@ -109,7 +108,7 @@ describe("FleetPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save Aircraft/i }));
 
     await waitFor(() => {
-      expect(postMock).toHaveBeenCalledWith("/api/v1/aircraft", {
+      expect(postMock).toHaveBeenCalledWith("/api/v1/aircrafts", {
         registrationNo: "HL-9999",
         status: "AVAILABLE",
       });

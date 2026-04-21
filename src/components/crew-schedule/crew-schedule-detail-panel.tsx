@@ -2,6 +2,18 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import {
+  Loader2,
+  X,
+  User,
+  Info,
+  Star,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import type { Crew } from "@/services/crew";
+import { useUpdateCrew } from "@/services/crew";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -11,80 +23,48 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Loader2,
-  X,
-  Trash2,
-  Save,
-  User,
-  Star,
-  Clock,
-  Info,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn } from "@/lib/utils";
-import type { CrewMember } from "@/types/mock-types";
 
 interface CrewScheduleDetailPanelProps {
-  crewMember: CrewMember | null;
+  crewMember: Crew | null;
   onClose: () => void;
-  onSave: (crewMember: Partial<CrewMember>) => void;
-  onDelete: (crewMemberId: string) => void;
 }
 
-const crewRoles: readonly CrewMember["role"][] = ["pic", "sic", "crew"];
-
-const roleColors: Record<string, string> = {
-  pic: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  sic: "bg-green-500/10 text-green-600 border-green-500/20",
-  crew: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-};
+const crewRoles = ["PIC", "SIC", "LOADMASTER", "MAINTENANCE"];
 
 export function CrewScheduleDetailPanel({
   crewMember,
   onClose,
-  onSave,
-  onDelete,
 }: CrewScheduleDetailPanelProps) {
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [formData, setFormData] = React.useState<any>({});
+  const updateMutation = useUpdateCrew();
+  const [crewName, setCrewName] = React.useState("");
+  const [crewRole, setCrewRole] = React.useState("PIC");
 
   React.useEffect(() => {
     if (crewMember) {
-      setFormData({
-        ...crewMember,
-        qualifications: Array.isArray(crewMember.qualifications) 
-          ? crewMember.qualifications.join(", ") 
-          : "",
-      });
+      setCrewName(crewMember.crewName ?? "");
+      setCrewRole(crewMember.crewRole ?? "PIC");
     }
   }, [crewMember]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    const dataToSave = {
-      ...formData,
-      qualifications: typeof formData.qualifications === 'string' 
-        ? formData.qualifications.split(',').map((q: string) => q.trim()).filter(Boolean)
-        : [],
-    };
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    onSave(dataToSave);
-    setIsLoading(false);
-  };
-
-  const updateField = (field: string, value: any) => {
-    setFormData((prev: any) => ({ ...prev, [field]: value }));
-  };
-
   if (!crewMember) return null;
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!crewMember.id) return;
+    await updateMutation.mutateAsync({
+      id: crewMember.id,
+      body: {
+        employeeNo: crewMember.employeeNo ?? "",
+        crewName,
+        crewRole,
+      },
+    });
+    toast.success("승무원 정보가 수정되었습니다.");
+    onClose();
+  };
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
-      {/* 1. Header */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
@@ -92,122 +72,90 @@ export function CrewScheduleDetailPanel({
             Crew Profile
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5 font-mono uppercase tracking-widest">
-            ID: {crewMember.employeeId}
+            ID: {crewMember.employeeNo ?? "-"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <X className="h-4 w-4" />
+        </Button>
       </div>
 
-      {/* 2. Form Area */}
-      <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <Tabs defaultValue="basic" className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="basic">Basic Info</TabsTrigger>
-              <TabsTrigger value="experience">Experience</TabsTrigger>
-            </TabsList>
-          </div>
-
-          <div className="flex-1 min-h-0 relative overflow-hidden mt-0">
-            <ScrollArea className="h-full w-full">
-              <div className="pl-4 pr-4 pb-4">
-                <TabsContent value="basic" className="space-y-4 mt-0">
-                  <div className="rounded-lg border p-3 space-y-3 bg-card shadow-sm">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Info className="h-4 w-4 text-primary" />
-                      Personnel Details
-                    </h3>
-                    <div className="grid gap-3 grid-cols-2">
-                      <div className="space-y-1.5 col-span-2">
-                        <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Full Name</Label>
-                        <Input
-                          value={formData.name || ""}
-                          onChange={(e) => updateField("name", e.target.value)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Role</Label>
-                        <Select
-                          value={formData.role || "crew"}
-                          onValueChange={(value) => updateField("role", value)}
-                        >
-                          <SelectTrigger className="h-9 text-sm">
-                            <SelectValue>
-                              <Badge variant="outline" className={cn(roleColors[formData.role || "crew"], "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
-                                {formData.role}
-                              </Badge>
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            {crewRoles.map((role) => (
-                              <SelectItem key={role} value={role}>
-                                <Badge variant="outline" className={cn(roleColors[role], "border-none px-2 py-0 h-5 text-[10px] uppercase")}>
-                                  {role}
-                                </Badge>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Contact</Label>
-                        <Input
-                          value={formData.contactInfo || ""}
-                          onChange={(e) => updateField("contactInfo", e.target.value)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="experience" className="space-y-4 mt-0">
-                  <div className="rounded-lg border p-3 space-y-3 bg-card shadow-sm">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Star className="h-4 w-4 text-primary" />
-                      Qualifications
-                    </h3>
-                    <div className="space-y-3">
-                      <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Certs & Ratings</Label>
-                        <Input
-                          value={formData.qualifications || ""}
-                          onChange={(e) => updateField("qualifications", e.target.value)}
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Flight Hours</Label>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            type="number"
-                            value={formData.flightHours ?? 0}
-                            onChange={(e) => updateField("flightHours", parseInt(e.target.value) || 0)}
-                            className="h-9 text-sm w-32"
-                          />
-                          <span className="text-xs text-muted-foreground font-medium uppercase">Logged Hours</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </TabsContent>
+      <form
+        onSubmit={handleSave}
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <ScrollArea className="flex-1 min-h-0">
+          <div className="p-4 space-y-4">
+            <div className="rounded-lg border p-3 space-y-3 bg-card">
+              <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                <Info className="h-4 w-4 text-primary" />
+                Personnel
+              </h3>
+              <div className="grid gap-3 grid-cols-2">
+                <div className="space-y-1.5 col-span-2">
+                  <Label className="text-sm">Crew Name</Label>
+                  <Input
+                    value={crewName}
+                    onChange={(e) => setCrewName(e.target.value)}
+                    className="h-9 text-sm"
+                    data-testid="crew-name-input"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-sm">Role</Label>
+                  <Select value={crewRole} onValueChange={setCrewRole}>
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {crewRoles.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {r}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-sm">Employee No.</Label>
+                  <Input
+                    value={crewMember.employeeNo ?? ""}
+                    readOnly
+                    disabled
+                    className="h-9 text-sm"
+                  />
+                </div>
               </div>
-            </ScrollArea>
-          </div>
-        </Tabs>
+            </div>
 
-        {/* 3. Footer */}
+            <div className="rounded-lg border p-3 space-y-3 bg-card">
+              <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                <Star className="h-4 w-4 text-primary" />
+                Status
+              </h3>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline">{crewMember.status ?? "ACTIVE"}</Badge>
+                <span className="text-xs text-muted-foreground">
+                  Detailed assignment history is shown in /schedule detail
+                  panel.
+                </span>
+              </div>
+            </div>
+          </div>
+        </ScrollArea>
+
         <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isLoading}>
-            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          <Button
+            type="submit"
+            disabled={updateMutation.isPending}
+            data-testid="crew-save-button"
+          >
+            {updateMutation.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : null}
             Save Changes
           </Button>
         </div>

@@ -13,7 +13,7 @@ export interface AircraftListParams {
   keyword?: string;
 }
 
-const BASE = "/api/v1/aircraft";
+const BASE = "/api/v1/aircrafts";
 
 export const aircraftKeys = {
   all: ["aircraft"] as const,

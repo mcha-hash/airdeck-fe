@@ -39,15 +39,18 @@ describe("CrewPage", () => {
   });
 
   test("목록 로드 및 crew-members 호출", async () => {
-    getMock.mockResolvedValue([
-      {
-        id: "c1",
-        employeeNo: "EMP001",
-        crewName: "Kim",
-        crewRole: "PIC",
-        status: "ACTIVE",
-      },
-    ]);
+    getMock.mockResolvedValue({
+      kpi: { activeCount: 1, totalCount: 1, totalFlightHoursSum: 0 },
+      content: [
+        {
+          id: "c1",
+          employeeNo: "EMP001",
+          crewName: "Kim",
+          crewRole: "PIC",
+          status: "ACTIVE",
+        },
+      ],
+    });
 
     renderPage();
 
@@ -64,7 +67,10 @@ describe("CrewPage", () => {
   });
 
   test("빈 목록이면 empty 상태 표시", async () => {
-    getMock.mockResolvedValue([]);
+    getMock.mockResolvedValue({
+      kpi: { activeCount: 0, totalCount: 0, totalFlightHoursSum: 0 },
+      content: [],
+    });
     renderPage();
     await waitFor(() => {
       expect(screen.getByTestId("crew-empty")).toBeInTheDocument();

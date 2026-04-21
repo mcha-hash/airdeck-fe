@@ -3,184 +3,120 @@ import * as React from "react";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
-import { ReservationFilters } from "@/components/charter-reservation/reservation-filters";
-import { ReservationStatusCards } from "../../../components/charter-reservation/reservation-status-cards";
-import { Reservation } from "../../../types/mock-types";
-import { mockReservations, permitStatuses } from "../../../data/mock-data";
-import { Card, CardContent } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
-import { Calendar } from "@/components/ui/calendar";
-import { Separator } from "@/components/ui/separator";
 import { ReservationListPanel } from "@/components/charter-reservation/reservation-list-panel";
 import { ReservationDetailPanel } from "@/components/charter-reservation/reservation-detail-panel";
-
+import { Plus } from "lucide-react";
 import {
-  TableOfContents,
-  LayoutList,
-  Plus,
-  Users,
-  Plane,
-  MapPin,
-  ArrowRight,
-  Clock,
-} from "lucide-react";
-const flightPurposeColors: Record<string, string> = {
-  VIP: "bg-primary/15 text-primary border-primary/30",
-  Medical:
-    "bg-status-canceled/15 text-status-canceled border-status-canceled/30",
-  Cargo: "bg-status-pending/15 text-status-pending border-status-pending/30",
-  Survey: "bg-status-planned/15 text-status-planned border-status-planned/30",
-  Training: "bg-blue-500/15 text-blue-600 border-blue-500/30",
-  Charter: "bg-purple-500/15 text-purple-600 border-purple-500/30",
-  Emergency: "bg-red-500/15 text-red-600 border-red-500/30",
-};
-const permitStatusColors: Record<string, string> = {
-  Approved:
-    "bg-status-confirmed/15 text-status-confirmed border-status-confirmed/30",
-  Pending: "bg-status-pending/15 text-status-pending border-status-pending/30",
-  Rejected:
-    "bg-status-canceled/15 text-status-canceled border-status-canceled/30",
-  "In Review": "bg-blue-500/15 text-blue-600 border-blue-500/30",
-};
+  useReservationList,
+  type Reservation,
+} from "@/services/reservation";
+import { useCompanyList } from "@/services/company";
+
+interface ReservationFilters {
+  contractNo?: string;
+  companyName?: string;
+  status?: string;
+  dateRange?: { from: Date | undefined; to: Date | undefined };
+}
+
+function toYmd(date: Date | undefined): string | undefined {
+  if (!date) return undefined;
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export default function ReservationPage() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
-  const [reservations, setReservations] =
-    React.useState<Reservation[]>(mockReservations);
-
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
-  const [filteredReservations, setFilteredReservations] =
-    React.useState<Reservation[]>(mockReservations);
-
-  //선택된 예약 및 생성 모드 상태 추가
-  const [selectedReservation, setSelectedReservation] =
-    React.useState<Reservation | null>(null);
+  const [filters, setFilters] = React.useState<ReservationFilters>({});
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
 
-  const handleFilter = (filters: {
-    reservationNo: string;
-    companyName: string;
-    flightPurpose: string;
-    permitStatus: string;
-    dateRange: { from: Date | undefined; to: Date | undefined };
-  }) => {
-    let filtered = [...reservations];
+  const listParams = React.useMemo(() => {
+    const params: { status?: string; startDate?: string; endDate?: string } = {};
+    if (filters.status && filters.status !== "All") {
+      params.status = filters.status;
+    }
+    const start = toYmd(filters.dateRange?.from);
+    const end = toYmd(filters.dateRange?.to);
+    if (start) params.startDate = start;
+    if (end) params.endDate = end;
+    return params;
+  }, [filters.status, filters.dateRange]);
 
-    if (filters.reservationNo) {
-      filtered = filtered.filter((r) =>
-        r.reservationNo
+  const listQuery = useReservationList(listParams);
+  const companyQuery = useCompanyList({});
+
+  const companyMap = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of companyQuery.data ?? []) {
+      if (c.id && c.companyName) map[c.id] = c.companyName;
+    }
+    return map;
+  }, [companyQuery.data]);
+
+  const filteredReservations: Reservation[] = React.useMemo(() => {
+    const raw = listQuery.data ?? [];
+    return raw.filter((r) => {
+      if (
+        filters.contractNo &&
+        !(r.contractNo ?? "")
           .toLowerCase()
-          .includes(filters.reservationNo.toLowerCase())
-      );
-    }
-
-    if (filters.companyName) {
-      filtered = filtered.filter((r) =>
-        r.companyName.toLowerCase().includes(filters.companyName.toLowerCase())
-      );
-    }
-
-    if (filters.flightPurpose && filters.flightPurpose !== "All") {
-      filtered = filtered.filter(
-        (r) => r.flightPurpose === filters.flightPurpose
-      );
-    }
-
-    if (filters.permitStatus && filters.permitStatus !== "All") {
-      filtered = filtered.filter(
-        (r) => r.permitStatus === filters.permitStatus
-      );
-    }
-
-    if (filters.dateRange.from || filters.dateRange.to) {
-      filtered = filtered.filter((r) => {
-        const reservationDate = new Date(r.reservationDate);
-        if (filters.dateRange.from && reservationDate < filters.dateRange.from)
+          .includes(filters.contractNo.toLowerCase())
+      ) {
+        return false;
+      }
+      if (filters.companyName) {
+        const name = (r.companyId && companyMap[r.companyId]) ?? "";
+        if (!name.toLowerCase().includes(filters.companyName.toLowerCase())) {
           return false;
-        if (filters.dateRange.to && reservationDate > filters.dateRange.to)
-          return false;
-        return true;
-      });
-    }
+        }
+      }
+      return true;
+    });
+  }, [listQuery.data, filters.contractNo, filters.companyName, companyMap]);
 
-    setFilteredReservations(filtered);
+  const handleFilter = (next: Record<string, any>) => {
+    setFilters(next as ReservationFilters);
   };
 
-  // 예약 선택 핸들러
-  const handleSelectReservation = (reservation: Reservation) => {
-    setSelectedReservation(reservation);
-    setIsCreating(false);
+  const handleSelect = (reservation: Reservation) => {
+    if (reservation.id) {
+      setSelectedId(reservation.id);
+      setIsCreating(false);
+    }
   };
 
-  // 생성 모드 진입 핸들러
   const handleCreate = () => {
-    setSelectedReservation(null);
+    setSelectedId(null);
     setIsCreating(true);
   };
 
-  const handleCloseDetail = () => {
+  const handleClose = () => {
+    setSelectedId(null);
     setIsCreating(false);
-    setSelectedReservation(null);
   };
 
-  // 삭제 핸들러
-  const handleDelete = (id: string) => {
-    setReservations((prev) => prev.filter((r) => r.id !== id));
-    setFilteredReservations((prev) => prev.filter((r) => r.id !== id));
-    if (selectedReservation?.id === id) {
-      setSelectedReservation(null);
-    }
+  const handleSaved = (id: string) => {
+    setSelectedId(id);
+    setIsCreating(false);
   };
 
-  // 저장 핸들러
-  const handleSave = (data: Partial<Reservation>) => {
-    if (selectedReservation) {
-      const updated = reservations.map((r) =>
-        r.id === selectedReservation.id ? { ...r, ...data } : r
-      );
-      setReservations(updated);
-      setFilteredReservations(updated);
-      setSelectedReservation({
-        ...selectedReservation,
-        ...data,
-      } as Reservation);
-    } else {
-      // 새 예약 생성 로직 (ID 생성 등은 실제 백엔드 로직에 맞게 수정 필요)
-      const newReservation: Reservation = {
-        id: `RES${String(reservations.length + 1).padStart(3, "0")}`,
-        reservationNo: data.reservationNo || "",
-        reservationDate:
-          data.reservationDate || new Date().toISOString().split("T")[0],
-        // ... (나머지 필드 초기화)
-        flightPeriodStart: data.flightPeriodStart || "",
-        flightPeriodEnd: data.flightPeriodEnd || "",
-        companyName: data.companyName || "",
-        contactName: data.contactName || "",
-        contactPhone: data.contactPhone || "",
-        consultationAgent: data.consultationAgent || "",
-        flightPurpose: data.flightPurpose || "",
-        userType: data.userType || "external",
-        permitStatus: data.permitStatus || "Pending",
-        department: data.department || "",
-        flightRegion: data.flightRegion || "",
-        consultationNotes: data.consultationNotes || "",
-        attachments: data.attachments || [],
-        flightSegments: data.flightSegments || [],
-        passengers: data.passengers || [],
-      };
-      setReservations([...reservations, newReservation]);
-      setFilteredReservations([...filteredReservations, newReservation]);
-      setIsCreating(false);
-      setSelectedReservation(newReservation);
-    }
+  const handleDeleted = () => {
+    setSelectedId(null);
+    setIsCreating(false);
   };
+
+  const showDetail = selectedId !== null || isCreating;
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
         title="Charter reservation"
         description="Integrated management of regular/charter reservations"
-      ></PageHeader>
+      />
       <div className="flex-1 overflow-hidden">
         <ResizablePanel
           leftPanelWidth={leftPanelWidth}
@@ -190,22 +126,25 @@ export default function ReservationPage() {
           leftPanel={
             <ReservationListPanel
               reservations={filteredReservations}
-              selectedId={selectedReservation?.id || null}
+              selectedId={selectedId}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
               onFilter={handleFilter}
-              onSelect={handleSelectReservation}
+              onSelect={handleSelect}
               onCreate={handleCreate}
+              isLoading={listQuery.isLoading}
+              isError={listQuery.isError}
+              companyMap={companyMap}
             />
           }
-          // 🟩 오른쪽 패널: Detail Panel Component 또는 Placeholder
           rightPanel={
-            selectedReservation || isCreating ? (
+            showDetail ? (
               <ReservationDetailPanel
-                reservation={isCreating ? null : selectedReservation}
-                onSave={handleSave}
-                onClose={handleCloseDetail}
-                onDelete={handleDelete}
+                reservationId={selectedId}
+                isCreating={isCreating}
+                onSaved={handleSaved}
+                onClose={handleClose}
+                onDeleted={handleDeleted}
               />
             ) : (
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
