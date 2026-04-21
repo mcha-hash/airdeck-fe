@@ -1,0 +1,42 @@
+# 의존성·빌드 산출물 (컨테이너 내부에서 다시 생성됨)
+node_modules
+.next
+.swc
+out
+dist
+coverage
+
+# VCS
+.git
+.gitignore
+.gitattributes
+
+# 개발 환경·에디터
+.vscode
+.idea
+.claude
+*.log
+
+# 문서·마크다운 (런타임 불필요)
+docs
+*.md
+!package.json
+!package-lock.json
+
+# 환경변수 파일은 제외하고 --build-arg 로 명시 주입
+.env
+.env.*
+!.env.example
+
+# 테스트 관련
+jest.config.*
+__test__
+**/__test__
+**/__mocks__
+
+# 기타
+*.tar
+*.tar.gz
+airdeck-fe.tar*
+Dockerfile
+.dockerignore

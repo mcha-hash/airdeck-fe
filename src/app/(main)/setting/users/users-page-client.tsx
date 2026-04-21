@@ -1,0 +1,180 @@
+"use client";
+
+import * as React from "react";
+import { useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { UserListPanel } from "@/components/setting/users/user-list-panel";
+import { UserDetailPanel } from "@/components/setting/users/user-detail-panel";
+import type { UserResponse, UserCreateRequest, UserUpdateRequest } from "@/services/user";
+import {
+  useUserList,
+  useCreateUser,
+  useUpdateUser,
+  useDeleteUser,
+} from "@/services/user";
+import { Button } from "@/components/ui/button";
+import { Plus, AlertCircle, Loader2 } from "lucide-react";
+
+export default function UsersPageClient() {
+  const searchParams = useSearchParams();
+  const initialLoginId = searchParams.get("loginId");
+
+  const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
+  const [selectedItem, setSelectedItem] = React.useState<UserResponse | null>(null);
+  const [isCreating, setIsCreating] = React.useState(false);
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [filters, setFilters] = React.useState<Record<string, string>>({});
+
+  const { data: users = [], isLoading, isError } = useUserList();
+  const createUser = useCreateUser();
+  const updateUser = useUpdateUser();
+  const deleteUser = useDeleteUser();
+
+  // 쿼리(?loginId=...) 가 있으면 해당 user 를 자동 선택 (최초 1회)
+  const autoSelectedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (autoSelectedRef.current) return;
+    if (!initialLoginId || users.length === 0) return;
+    const matched = users.find((u) => u.username === initialLoginId);
+    if (matched) {
+      setSelectedItem(matched);
+      setIsCreating(false);
+      autoSelectedRef.current = true;
+    }
+  }, [initialLoginId, users]);
+
+  // 클라이언트 사이드 필터링
+  const filteredUsers = React.useMemo(() => {
+    let result = [...users];
+    if (filters.fullName) {
+      result = result.filter((u) =>
+        (u.fullName ?? "").toLowerCase().includes(filters.fullName.toLowerCase())
+      );
+    }
+    if (filters.username) {
+      result = result.filter((u) =>
+        (u.username ?? "").toLowerCase().includes(filters.username.toLowerCase())
+      );
+    }
+    if (filters.role && filters.role !== "All") {
+      result = result.filter((u) => (u.roles ?? []).includes(filters.role));
+    }
+    return result;
+  }, [users, filters]);
+
+  const handleFilter = (f: Record<string, string>) => setFilters(f);
+
+  const handleSelectItem = (item: UserResponse) => {
+    setSelectedItem(item);
+    setIsCreating(false);
+  };
+
+  const handleCreate = () => {
+    setSelectedItem(null);
+    setIsCreating(true);
+  };
+
+  const handleCloseDetail = () => {
+    setIsCreating(false);
+    setSelectedItem(null);
+  };
+
+  const handleSave = (data: UserCreateRequest | UserUpdateRequest, creating: boolean) => {
+    if (creating) {
+      createUser.mutate(data as UserCreateRequest, {
+        onSuccess: () => {
+          setIsCreating(false);
+          setSelectedItem(null);
+          toast.success("사용자가 등록되었습니다.");
+        },
+      });
+    } else if (selectedItem?.id) {
+      updateUser.mutate(
+        { id: selectedItem.id, body: data as UserUpdateRequest },
+        {
+          onSuccess: (updated) => {
+            setSelectedItem(updated);
+            toast.success("사용자 정보가 저장되었습니다.");
+          },
+        }
+      );
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    deleteUser.mutate(id, {
+      onSuccess: () => {
+        setSelectedItem(null);
+        setIsCreating(false);
+        toast.success("사용자가 삭제되었습니다.");
+      },
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center text-muted-foreground">
+          <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+          <p className="text-sm">Failed to load users</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
+      <div className="flex-1 overflow-hidden">
+        <ResizablePanel
+          leftPanelWidth={leftPanelWidth}
+          onResize={setLeftPanelWidth}
+          minWidth={30}
+          maxWidth={70}
+          leftPanel={
+            <UserListPanel
+              users={filteredUsers}
+              selectedId={selectedItem?.id ?? null}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              onFilter={handleFilter}
+              onSelect={handleSelectItem}
+              onCreate={handleCreate}
+            />
+          }
+          rightPanel={
+            selectedItem || isCreating ? (
+              <UserDetailPanel
+                user={isCreating ? null : selectedItem}
+                onClose={handleCloseDetail}
+                onSave={handleSave}
+                onDelete={handleDelete}
+              />
+            ) : (
+              <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
+                <div className="text-center text-muted-foreground">
+                  <p className="text-sm font-medium mb-2">No User Selected</p>
+                  <p className="text-xs mb-4">
+                    Select a user from the list to manage their account
+                  </p>
+                  <Button onClick={handleCreate} variant="outline" size="sm">
+                    <Plus className="mr-2 h-4 w-4" />
+                    Create New User
+                  </Button>
+                </div>
+              </div>
+            )
+          }
+        />
+      </div>
+    </div>
+  );
+}
