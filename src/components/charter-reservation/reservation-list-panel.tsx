@@ -10,6 +10,9 @@ import { ReservationFilters } from "@/components/charter-reservation/reservation
 import { ReservationStatusCards } from "@/components/charter-reservation/reservation-status-cards";
 import type { Reservation } from "@/services/reservation";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { SkeletonCard } from "@/components/common/skeleton-card";
+import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ReservationCard } from "./reservation-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
@@ -121,11 +124,13 @@ export function ReservationListPanel({
       <ScrollArea className="flex-1 min-h-0 pr-4">
         <div className="space-y-2 pb-0">
           {isLoading ? (
-            <Card className="p-8" data-testid="reservation-list-loading">
-              <div className="text-center text-muted-foreground">
-                <p className="text-sm">Loading reservations...</p>
-              </div>
-            </Card>
+            <div data-testid="reservation-list-loading">
+              {viewMode === "grid" ? (
+                <SkeletonTable columns={columns.length} />
+              ) : (
+                <SkeletonCard count={4} />
+              )}
+            </div>
           ) : isError ? (
             <Card className="p-8" data-testid="reservation-list-error">
               <div className="text-center text-destructive">
@@ -140,18 +145,23 @@ export function ReservationListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            reservations.map((reservation) => (
-              <ReservationCard
-                key={reservation.id}
-                reservation={reservation}
-                isSelected={selectedId === reservation.id}
-                onSelect={onSelect}
-                companyName={
-                  (reservation.companyId && companyMap[reservation.companyId]) ||
-                  undefined
-                }
-              />
-            ))
+            <PaginatedList
+              items={reservations}
+              pageSize={20}
+              renderItem={(reservation) => (
+                <ReservationCard
+                  key={reservation.id}
+                  reservation={reservation}
+                  isSelected={selectedId === reservation.id}
+                  onSelect={onSelect}
+                  companyName={
+                    (reservation.companyId &&
+                      companyMap[reservation.companyId]) ||
+                    undefined
+                  }
+                />
+              )}
+            />
           ) : (
             <DataTable
               data={reservations.filter(

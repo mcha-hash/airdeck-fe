@@ -14,6 +14,9 @@ import {
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { SkeletonCard } from "@/components/common/skeleton-card";
+import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ScheduleCard } from "./schedule-card";
 import { ScheduleTimelineView } from "./schedule-timeline-view";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -91,11 +94,13 @@ export function ScheduleListPanel({
   const renderContent = () => {
     if (isLoading) {
       return (
-        <Card className="p-8" data-testid="schedule-list-loading">
-          <div className="text-center text-muted-foreground">
-            <p className="text-sm">Loading schedules...</p>
-          </div>
-        </Card>
+        <div data-testid="schedule-list-loading">
+          {viewMode === "grid" ? (
+            <SkeletonTable columns={columns.length} />
+          ) : (
+            <SkeletonCard count={4} />
+          )}
+        </div>
       );
     }
     if (isError) {
@@ -121,16 +126,18 @@ export function ScheduleListPanel({
     switch (viewMode) {
       case "card":
         return (
-          <div className="space-y-2 pb-0">
-            {schedules.map((schedule) => (
+          <PaginatedList
+            items={schedules}
+            pageSize={20}
+            renderItem={(schedule) => (
               <ScheduleCard
                 key={schedule.id}
                 schedule={schedule}
                 isSelected={selectedId === schedule.id}
                 onSelect={onSelect}
               />
-            ))}
-          </div>
+            )}
+          />
         );
       case "grid":
         return (
