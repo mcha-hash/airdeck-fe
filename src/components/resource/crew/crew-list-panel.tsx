@@ -11,7 +11,9 @@ import {
   LayoutList,
   TableOfContents,
   AlertTriangle,
+  Plane,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   CrewFilters,
   type CrewFilterValues,
@@ -51,6 +53,27 @@ const columns: ColumnDef<Crew & { id: string }>[] = [
         value={(c.status ?? "").toUpperCase()}
       />
     ),
+  },
+  {
+    header: "Flight",
+    cell: (c) => {
+      const hours = c.totalFlightHours ?? 0;
+      const hasHistory = hours > 0;
+      return (
+        <span
+          className={cn(
+            "font-mono inline-flex items-center gap-1",
+            hasHistory
+              ? "text-amber-700 dark:text-amber-400 font-semibold"
+              : "text-muted-foreground"
+          )}
+          title={hasHistory ? "비행 이력 있음 — 삭제 불가" : "비행 이력 없음"}
+        >
+          {hasHistory ? <Plane className="h-3 w-3" /> : null}
+          {hours.toFixed(1)}h
+        </span>
+      );
+    },
   },
 ];
 

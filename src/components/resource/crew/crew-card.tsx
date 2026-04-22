@@ -2,10 +2,11 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User } from "lucide-react";
+import { User, Plane } from "lucide-react";
 import type { Crew } from "@/services/crew";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CREW_STATUS } from "@/lib/status";
+import { cn } from "@/lib/utils";
 
 interface CrewCardProps {
   crew: Crew;
@@ -14,6 +15,8 @@ interface CrewCardProps {
 }
 
 export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
+  const hours = crew.totalFlightHours ?? 0;
+  const hasHistory = hours > 0;
   return (
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md ${
@@ -44,10 +47,27 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                 value={(crew.status ?? "").toUpperCase()}
               />
             ) : null}
+            {hasHistory ? (
+              <Badge
+                variant="outline"
+                className="text-[10px] gap-1 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                title="비행 이력 있음 — 삭제 불가, 비활성화 권장"
+              >
+                <Plane className="h-2.5 w-2.5" />
+                이력 있음
+              </Badge>
+            ) : null}
           </div>
         </div>
-        <div className="mt-2 text-xs text-muted-foreground">
-          총 비행시간: {crew.totalFlightHours ?? 0}h
+        <div
+          className={cn(
+            "mt-2 text-xs",
+            hasHistory
+              ? "text-amber-700 dark:text-amber-400 font-medium"
+              : "text-muted-foreground"
+          )}
+        >
+          총 비행시간: {hours.toFixed(1)}h
         </div>
       </CardContent>
     </Card>

@@ -52,6 +52,7 @@ import {
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { nextScheduleStatuses } from "@/lib/validation";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -115,6 +116,9 @@ export function ScheduleDetailPanel({
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [atd, setAtd] = React.useState("");
   const [ata, setAta] = React.useState("");
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [unassignTarget, setUnassignTarget] = React.useState<string | null>(null);
+  const [removePassengerTarget, setRemovePassengerTarget] = React.useState<string | null>(null);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
   const [crewForm, setCrewForm] = React.useState<CrewAssignRequest>({
@@ -217,12 +221,9 @@ export function ScheduleDetailPanel({
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!scheduleId) return;
-    if (!confirm("스케줄을 삭제하시겠습니까?")) return;
-    await deleteMutation.mutateAsync(scheduleId);
-    toast.success("스케줄이 삭제되었습니다.");
-    onDeleted();
+    setDeleteOpen(true);
   };
 
   const handleChangeStatus = async () => {
@@ -259,10 +260,8 @@ export function ScheduleDetailPanel({
     toast.success("승무원이 배정되었습니다.");
   };
 
-  const handleRemoveCrew = async (crewId: string) => {
-    if (!confirm("승무원 배정을 해제하시겠습니까?")) return;
-    await removeCrewMutation.mutateAsync(crewId);
-    toast.success("승무원이 해제되었습니다.");
+  const handleRemoveCrew = (crewId: string) => {
+    setUnassignTarget(crewId);
   };
 
   const handleAddPassenger = async () => {
@@ -275,10 +274,8 @@ export function ScheduleDetailPanel({
     toast.success("탑승객이 추가되었습니다.");
   };
 
-  const handleRemovePassenger = async (passengerId: string) => {
-    if (!confirm("탑승객을 제거하시겠습니까?")) return;
-    await removePassengerMutation.mutateAsync(passengerId);
-    toast.success("탑승객이 제거되었습니다.");
+  const handleRemovePassenger = (passengerId: string) => {
+    setRemovePassengerTarget(passengerId);
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -288,6 +285,46 @@ export function ScheduleDetailPanel({
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="스케줄 삭제"
+        description="이 스케줄을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        type="danger"
+        confirmText="삭제"
+        onConfirm={async () => {
+          if (!scheduleId) return;
+          await deleteMutation.mutateAsync(scheduleId);
+          toast.success("스케줄이 삭제되었습니다.");
+          onDeleted();
+        }}
+      />
+      <ConfirmationModal
+        open={!!unassignTarget}
+        onOpenChange={(o) => { if (!o) setUnassignTarget(null); }}
+        title="승무원 배정 해제"
+        description="이 승무원의 배정을 해제하시겠습니까?"
+        type="warning"
+        confirmText="해제"
+        onConfirm={async () => {
+          if (!unassignTarget) return;
+          await removeCrewMutation.mutateAsync(unassignTarget);
+          toast.success("승무원이 해제되었습니다.");
+        }}
+      />
+      <ConfirmationModal
+        open={!!removePassengerTarget}
+        onOpenChange={(o) => { if (!o) setRemovePassengerTarget(null); }}
+        title="탑승객 제거"
+        description="이 탑승객을 제거하시겠습니까?"
+        type="warning"
+        confirmText="제거"
+        onConfirm={async () => {
+          if (!removePassengerTarget) return;
+          await removePassengerMutation.mutateAsync(removePassengerTarget);
+          toast.success("탑승객이 제거되었습니다.");
+        }}
+      />
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">

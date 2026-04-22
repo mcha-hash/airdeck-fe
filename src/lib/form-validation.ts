@@ -69,27 +69,28 @@ export const scheduleSchema = z
   );
 
 // Crew
-const optionalDate = z.union([isoDateString, z.literal("")]).optional();
+// BE 응답에서 optional 필드가 null 로 내려오는 경우가 있어 .nullish() 로 null/undefined 모두 허용
+const optionalDate = z.union([isoDateString, z.literal("")]).nullish();
 const optionalEmail = z
   .union([z.string().email("이메일 형식이 아닙니다."), z.literal("")])
-  .optional();
+  .nullish();
 
 export const crewSchema = z.object({
   employeeNo: nonEmptyString,
   crewName: nonEmptyString,
-  nameEn: z.string().optional(),
-  crewRole: z.string().optional(),
-  licenseType: z.string().optional(),
-  licenseNo: z.string().optional(),
+  nameEn: z.string().nullish(),
+  crewRole: z.string().nullish(),
+  licenseType: z.string().nullish(),
+  licenseNo: z.string().nullish(),
   licenseExpiry: optionalDate,
   medicalExpiry: optionalDate,
-  phone: z.string().optional(),
+  phone: z.string().nullish(),
   email: optionalEmail,
   birthDate: optionalDate,
-  totalFlightHours: z.number().min(0).optional(),
-  status: z.string().optional(),
+  totalFlightHours: z.number().min(0).nullish(),
+  status: z.string().nullish(),
   hireDate: optionalDate,
-  weightKg: z.number().min(0).optional(),
+  weightKg: z.number().min(0).nullish(),
 });
 
 // DailyFlightLog (FE-only store 기반, Phase 4 BE 연동 전)

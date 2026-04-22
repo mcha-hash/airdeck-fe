@@ -142,6 +142,17 @@ export function useDeleteCrew() {
   });
 }
 
+export function useFlightHours(
+  id: string | null | undefined,
+  period?: string
+) {
+  return useQuery<FlightHours>({
+    queryKey: crewKeys.flightHours(id ?? "", period),
+    queryFn: () => fetchFlightHours(id as string, period),
+    enabled: Boolean(id),
+  });
+}
+
 export function useDeactivateCrew() {
   const qc = useQueryClient();
   return useMutation({

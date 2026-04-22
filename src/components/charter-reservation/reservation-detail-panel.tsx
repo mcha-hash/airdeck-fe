@@ -41,6 +41,7 @@ import {
   type ReservationScheduleRequest,
 } from "@/services/reservation";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 interface ReservationDetailPanelProps {
   reservationId: string | null;
@@ -128,6 +129,8 @@ export function ReservationDetailPanel({
   const [scheduleForm, setScheduleForm] =
     React.useState<ReservationScheduleRequest>(emptyScheduleForm);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [deleteReservationOpen, setDeleteReservationOpen] = React.useState(false);
+  const [deleteCharterOpen, setDeleteCharterOpen] = React.useState<string | null>(null);
 
   const detail = detailQuery.data;
 
@@ -219,12 +222,9 @@ export function ReservationDetailPanel({
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!reservationId) return;
-    if (!confirm("예약을 삭제하시겠습니까?")) return;
-    await deleteMutation.mutateAsync(reservationId);
-    toast.success("예약이 삭제되었습니다.");
-    onDeleted();
+    setDeleteReservationOpen(true);
   };
 
   const handleConfirm = async () => {
@@ -247,10 +247,8 @@ export function ReservationDetailPanel({
     toast.success("일정이 추가되었습니다.");
   };
 
-  const handleDeleteSchedule = async (scheduleId: string) => {
-    if (!confirm("일정을 삭제하시겠습니까?")) return;
-    await deleteScheduleMutation.mutateAsync(scheduleId);
-    toast.success("일정이 삭제되었습니다.");
+  const handleDeleteSchedule = (scheduleId: string) => {
+    setDeleteCharterOpen(scheduleId);
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -258,6 +256,33 @@ export function ReservationDetailPanel({
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
+      <ConfirmationModal
+        open={deleteReservationOpen}
+        onOpenChange={setDeleteReservationOpen}
+        title="예약 삭제"
+        description="이 예약을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        type="danger"
+        confirmText="삭제"
+        onConfirm={async () => {
+          if (!reservationId) return;
+          await deleteMutation.mutateAsync(reservationId);
+          toast.success("예약이 삭제되었습니다.");
+          onDeleted();
+        }}
+      />
+      <ConfirmationModal
+        open={!!deleteCharterOpen}
+        onOpenChange={(o) => { if (!o) setDeleteCharterOpen(null); }}
+        title="일정 삭제"
+        description="이 일정을 삭제하시겠습니까?"
+        type="danger"
+        confirmText="삭제"
+        onConfirm={async () => {
+          if (!deleteCharterOpen) return;
+          await deleteScheduleMutation.mutateAsync(deleteCharterOpen);
+          toast.success("일정이 삭제되었습니다.");
+        }}
+      />
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">

@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Loader2,
   X,
@@ -20,14 +21,19 @@ import {
   Save,
   Users,
   Ban,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   useDeactivateCrew,
+  useFlightHours,
   type Crew,
   type CrewRequest,
 } from "@/services/crew";
 import { crewSchema, flattenIssues } from "@/lib/form-validation";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { PromptDialog } from "@/components/common/prompt-dialog";
+import { CrewExperienceSection } from "@/components/resource/crew/crew-experience-section";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -56,9 +62,23 @@ function toRequest(c: Crew | null): CrewRequest {
     birthDate: c.birthDate,
     totalFlightHours: c.totalFlightHours,
     status: c.status ?? "ACTIVE",
+    userId: c.userId,
     hireDate: c.hireDate,
     weightKg: c.weightKg,
   };
+}
+
+// input[type=date] 값 — ISO datetime 이 내려오는 경우에도 앞 10자만 사용
+function dateValue(v: string | null | undefined): string {
+  if (!v) return "";
+  return v.length >= 10 ? v.slice(0, 10) : v;
+}
+
+// number input → number | undefined (빈 문자열/NaN 방어)
+function numberValue(s: string): number | undefined {
+  if (s.trim() === "") return undefined;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export function CrewDetailPanel({
@@ -73,6 +93,8 @@ export function CrewDetailPanel({
     toRequest(crewMember)
   );
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deactivateOpen, setDeactivateOpen] = React.useState(false);
 
   React.useEffect(() => {
     setFormData(toRequest(crewMember));
@@ -82,6 +104,11 @@ export function CrewDetailPanel({
   const isCreating = crewMember === null;
   const isBusy = isSaving || isDeleting;
   const deactivate = useDeactivateCrew();
+
+  // 비행 이력 조회 — 이력이 있으면 삭제 불가
+  const flightHoursQuery = useFlightHours(crewMember?.id);
+  const loggedHours = flightHoursQuery.data?.totalHours ?? 0;
+  const hasFlightHistory = loggedHours > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,24 +138,49 @@ export function CrewDetailPanel({
     }
   };
 
-  const handleDeactivate = async () => {
+  const handleDeactivate = () => {
     if (!crewMember?.id) return;
-    const reason = prompt("비활성화 사유를 입력하세요.");
-    if (reason === null) return;
-    try {
-      await deactivate.mutateAsync({
-        id: crewMember.id,
-        reason: reason || undefined,
-      });
-      toast.success("승무원이 비활성화되었습니다.");
-      onClose();
-    } catch {
-      // noop
-    }
+    setDeactivateOpen(true);
   };
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="승무원 삭제"
+        description="이 승무원을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        type="danger"
+        confirmText="삭제"
+        onConfirm={async () => {
+          await onDelete(crewMember!.id as string);
+          onClose();
+        }}
+      />
+      <PromptDialog
+        open={deactivateOpen}
+        onOpenChange={setDeactivateOpen}
+        title="승무원 비활성화"
+        description="비활성화 사유를 입력하세요. (선택)"
+        label="사유"
+        placeholder="예: 퇴사, 휴직..."
+        inputType="text"
+        required={false}
+        confirmText="비활성화"
+        onConfirm={async (value) => {
+          try {
+            await deactivate.mutateAsync({
+              id: crewMember!.id as string,
+              reason: value || undefined,
+            });
+            toast.success("승무원이 비활성화되었습니다.");
+            onClose();
+          } catch {
+            // apiClient 가 이미 서버 메시지로 toast.error 호출
+          }
+        }}
+      />
+      {/* 상단 헤더 */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -150,6 +202,7 @@ export function CrewDetailPanel({
                 size="sm"
                 disabled={isBusy || deactivate.isPending}
                 onClick={handleDeactivate}
+                title="비활성화 (비행 이력은 그대로 유지)"
               >
                 {deactivate.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -161,13 +214,13 @@ export function CrewDetailPanel({
                 type="button"
                 variant="destructive"
                 size="sm"
-                disabled={isBusy}
-                onClick={async () => {
-                  if (confirm("이 승무원을 삭제하시겠습니까?")) {
-                    await onDelete(crewMember.id as string);
-                    onClose();
-                  }
-                }}
+                disabled={isBusy || hasFlightHistory}
+                onClick={() => setDeleteOpen(true)}
+                title={
+                  hasFlightHistory
+                    ? "비행 이력이 있어 삭제할 수 없습니다. 비활성화를 사용하세요."
+                    : "완전 삭제 (연관 데이터가 있으면 실패할 수 있음)"
+                }
               >
                 {isDeleting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -188,134 +241,364 @@ export function CrewDetailPanel({
         noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
-        <ScrollArea className="flex-1 min-h-0">
-          <div className="p-4 space-y-4">
-            <div className="rounded-lg border p-3 space-y-3 bg-card">
-              <h3 className="text-md font-semibold">Basic Info</h3>
-              <div className="grid gap-3 grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="employeeNo"
-                    className={cn(errors.employeeNo && "text-destructive")}
-                  >
-                    Employee No *
-                  </Label>
-                  <Input
-                    id="employeeNo"
-                    value={formData.employeeNo ?? ""}
-                    onChange={(e) => update("employeeNo", e.target.value)}
-                    required
-                    aria-invalid={!!errors.employeeNo}
-                    className={cn(
-                      "h-9 text-sm font-mono",
-                      errors.employeeNo &&
-                        "border-destructive focus-visible:ring-destructive/50"
-                    )}
-                  />
-                  {errors.employeeNo && (
-                    <p className="text-destructive text-xs">
-                      {errors.employeeNo}
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="crewName"
-                    className={cn(errors.crewName && "text-destructive")}
-                  >
-                    Name *
-                  </Label>
-                  <Input
-                    id="crewName"
-                    value={formData.crewName ?? ""}
-                    onChange={(e) => update("crewName", e.target.value)}
-                    required
-                    aria-invalid={!!errors.crewName}
-                    className={cn(
-                      "h-9 text-sm",
-                      errors.crewName &&
-                        "border-destructive focus-visible:ring-destructive/50"
-                    )}
-                  />
-                  {errors.crewName && (
-                    <p className="text-destructive text-xs">
-                      {errors.crewName}
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="crewRole">Role</Label>
-                  <Select
-                    value={formData.crewRole ?? ""}
-                    onValueChange={(v) => update("crewRole", v)}
-                  >
-                    <SelectTrigger className="h-9 text-sm">
-                      <SelectValue placeholder="Select role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="PIC">PIC</SelectItem>
-                      <SelectItem value="SIC">SIC</SelectItem>
-                      <SelectItem value="CABIN">CABIN</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="licenseType">License Type</Label>
-                  <Input
-                    id="licenseType"
-                    value={formData.licenseType ?? ""}
-                    onChange={(e) => update("licenseType", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="licenseNo">License No</Label>
-                  <Input
-                    id="licenseNo"
-                    value={formData.licenseNo ?? ""}
-                    onChange={(e) => update("licenseNo", e.target.value)}
-                    className="h-9 text-sm font-mono"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="phone">Phone</Label>
-                  <Input
-                    id="phone"
-                    value={formData.phone ?? ""}
-                    onChange={(e) => update("phone", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email ?? ""}
-                    onChange={(e) => update("email", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="status">Status</Label>
-                  <Select
-                    value={formData.status ?? "ACTIVE"}
-                    onValueChange={(v) => update("status", v)}
-                  >
-                    <SelectTrigger className="h-9 text-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                      <SelectItem value="INACTIVE">INACTIVE</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
+        <Tabs
+          defaultValue="profile"
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
+          {/* TabsList */}
+          <div className="flex-none px-4 pt-3 pb-2">
+            <TabsList
+              className={cn("grid w-full", isCreating ? "grid-cols-1" : "grid-cols-3")}
+            >
+              <TabsTrigger value="profile">Profile</TabsTrigger>
+              {!isCreating && (
+                <TabsTrigger value="experience">Experience</TabsTrigger>
+              )}
+              {!isCreating && (
+                <TabsTrigger value="system">System</TabsTrigger>
+              )}
+            </TabsList>
           </div>
-        </ScrollArea>
 
+          {/* 스크롤 영역 — 경고 배너 포함 */}
+          <ScrollArea className="flex-1 min-h-0">
+            <div className="px-4 pb-4 space-y-4">
+              {/* 비행 이력 경고 — 모든 탭에서 항상 보임 */}
+              {hasFlightHistory ? (
+                <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  <AlertTriangle className="h-4 w-4 mt-0.5 flex-none" />
+                  <div className="text-xs leading-relaxed">
+                    <p className="font-medium">
+                      비행 이력 있음 · 누적 {loggedHours.toFixed(1)}h
+                    </p>
+                    <p className="mt-0.5">
+                      과거 비행 기록이 존재해 삭제할 수 없습니다. 운용을 중단하려면
+                      상단 <span className="font-semibold">비활성화</span> 버튼을 사용하세요.
+                    </p>
+                    {typeof flightHoursQuery.data?.monthlyHours === "number" ||
+                    typeof flightHoursQuery.data?.weeklyHours === "number" ? (
+                      <p className="mt-1 font-mono text-[11px] opacity-80">
+                        Weekly {flightHoursQuery.data?.weeklyHours?.toFixed(1) ?? "-"}h
+                        {" · "}
+                        Monthly {flightHoursQuery.data?.monthlyHours?.toFixed(1) ?? "-"}h
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Profile 탭 */}
+              <TabsContent value="profile" className="mt-0 space-y-4">
+                {/* Basic Info */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Basic Info</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="employeeNo"
+                        className={cn(errors.employeeNo && "text-destructive")}
+                      >
+                        Employee No *
+                      </Label>
+                      <Input
+                        id="employeeNo"
+                        value={formData.employeeNo ?? ""}
+                        onChange={(e) => update("employeeNo", e.target.value)}
+                        required
+                        aria-invalid={!!errors.employeeNo}
+                        className={cn(
+                          "h-9 text-sm font-mono",
+                          errors.employeeNo &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
+                      />
+                      {errors.employeeNo && (
+                        <p className="text-destructive text-xs">
+                          {errors.employeeNo}
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="crewName"
+                        className={cn(errors.crewName && "text-destructive")}
+                      >
+                        Name (KR) *
+                      </Label>
+                      <Input
+                        id="crewName"
+                        value={formData.crewName ?? ""}
+                        onChange={(e) => update("crewName", e.target.value)}
+                        required
+                        aria-invalid={!!errors.crewName}
+                        className={cn(
+                          "h-9 text-sm",
+                          errors.crewName &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
+                      />
+                      {errors.crewName && (
+                        <p className="text-destructive text-xs">
+                          {errors.crewName}
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="nameEn">Name (EN)</Label>
+                      <Input
+                        id="nameEn"
+                        value={formData.nameEn ?? ""}
+                        onChange={(e) =>
+                          update("nameEn", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="userId">User ID</Label>
+                      <Input
+                        id="userId"
+                        value={formData.userId ?? ""}
+                        onChange={(e) =>
+                          update("userId", e.target.value || undefined)
+                        }
+                        placeholder="계정 연결 (선택)"
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="birthDate">Birth Date</Label>
+                      <Input
+                        id="birthDate"
+                        type="date"
+                        value={dateValue(formData.birthDate)}
+                        onChange={(e) =>
+                          update("birthDate", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="hireDate">Hire Date</Label>
+                      <Input
+                        id="hireDate"
+                        type="date"
+                        value={dateValue(formData.hireDate)}
+                        onChange={(e) =>
+                          update("hireDate", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="phone">Phone</Label>
+                      <Input
+                        id="phone"
+                        value={formData.phone ?? ""}
+                        onChange={(e) =>
+                          update("phone", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="email"
+                        className={cn(errors.email && "text-destructive")}
+                      >
+                        Email
+                      </Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={formData.email ?? ""}
+                        onChange={(e) =>
+                          update("email", e.target.value || undefined)
+                        }
+                        aria-invalid={!!errors.email}
+                        className={cn(
+                          "h-9 text-sm",
+                          errors.email &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
+                      />
+                      {errors.email && (
+                        <p className="text-destructive text-xs">{errors.email}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Role & License */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Role & License</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="crewRole">Role</Label>
+                      <Select
+                        value={formData.crewRole ?? ""}
+                        onValueChange={(v) => update("crewRole", v)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="PIC">PIC</SelectItem>
+                          <SelectItem value="SIC">SIC</SelectItem>
+                          <SelectItem value="CABIN">CABIN</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="licenseType">License Type</Label>
+                      <Input
+                        id="licenseType"
+                        value={formData.licenseType ?? ""}
+                        onChange={(e) =>
+                          update("licenseType", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5 col-span-2">
+                      <Label htmlFor="licenseNo">License No</Label>
+                      <Input
+                        id="licenseNo"
+                        value={formData.licenseNo ?? ""}
+                        onChange={(e) =>
+                          update("licenseNo", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="licenseExpiry">License Expiry</Label>
+                      <Input
+                        id="licenseExpiry"
+                        type="date"
+                        value={dateValue(formData.licenseExpiry)}
+                        onChange={(e) =>
+                          update("licenseExpiry", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="medicalExpiry">Medical Expiry</Label>
+                      <Input
+                        id="medicalExpiry"
+                        type="date"
+                        value={dateValue(formData.medicalExpiry)}
+                        onChange={(e) =>
+                          update("medicalExpiry", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stats & Status */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Stats & Status</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="totalFlightHours">Total Flight Hours</Label>
+                      <Input
+                        id="totalFlightHours"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.totalFlightHours ?? ""}
+                        onChange={(e) =>
+                          update("totalFlightHours", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="weightKg">Weight (kg)</Label>
+                      <Input
+                        id="weightKg"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.weightKg ?? ""}
+                        onChange={(e) =>
+                          update("weightKg", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5 col-span-2">
+                      <Label htmlFor="status">Status</Label>
+                      <Select
+                        value={formData.status ?? "ACTIVE"}
+                        onValueChange={(v) => update("status", v)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ACTIVE">ACTIVE</SelectItem>
+                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {/* Experience 탭 — 신규 생성 시 숨김 */}
+              {!isCreating && (
+                <TabsContent value="experience" className="mt-0 space-y-4">
+                  <CrewExperienceSection crewId={crewMember.id as string} />
+                </TabsContent>
+              )}
+
+              {/* System 탭 — 신규 생성 시 숨김 */}
+              {!isCreating && crewMember && (
+                <TabsContent value="system" className="mt-0 space-y-4">
+                  <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                    <h3 className="text-md font-semibold">System Info</h3>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      <dt className="text-muted-foreground">Created</dt>
+                      <dd className="font-mono">
+                        {crewMember.createdAt
+                          ? new Date(crewMember.createdAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                      <dt className="text-muted-foreground">Updated</dt>
+                      <dd className="font-mono">
+                        {crewMember.updatedAt
+                          ? new Date(crewMember.updatedAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                      {crewMember.deletedAt ? (
+                        <>
+                          <dt className="text-muted-foreground">Deleted</dt>
+                          <dd className="font-mono">
+                            {new Date(crewMember.deletedAt).toLocaleString()}
+                          </dd>
+                        </>
+                      ) : null}
+                      {crewMember.deactivateReason ? (
+                        <>
+                          <dt className="text-muted-foreground">Deactivate Reason</dt>
+                          <dd className="break-words">
+                            {crewMember.deactivateReason}
+                          </dd>
+                        </>
+                      ) : null}
+                    </dl>
+                  </div>
+                </TabsContent>
+              )}
+            </div>
+          </ScrollArea>
+        </Tabs>
+
+        {/* 하단 버튼 */}
         <div className="border-t border-border p-4 flex items-center justify-end gap-2">
           <Button
             type="button"

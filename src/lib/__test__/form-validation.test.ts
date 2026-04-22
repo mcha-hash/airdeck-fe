@@ -115,6 +115,26 @@ describe("crewSchema", () => {
     });
     expect(result.success).toBe(true);
   });
+
+  test("BE 응답의 null optional 필드 허용", () => {
+    const result = crewSchema.safeParse({
+      employeeNo: "E001",
+      crewName: "홍길동",
+      nameEn: null,
+      crewRole: null,
+      licenseType: null,
+      licenseNo: null,
+      licenseExpiry: null,
+      medicalExpiry: null,
+      phone: null,
+      email: null,
+      birthDate: null,
+      totalFlightHours: null,
+      hireDate: null,
+      weightKg: null,
+    });
+    expect(result.success).toBe(true);
+  });
 });
 
 describe("dailyFlightLogSchema", () => {

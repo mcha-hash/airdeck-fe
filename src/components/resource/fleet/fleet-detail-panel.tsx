@@ -13,20 +13,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Loader2,
-  X,
-  Trash2,
-  Save,
-  Plane,
-  Tag,
-  Info,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Loader2, X, Trash2, Save, Plane } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { Aircraft, AircraftRequest } from "@/services/aircraft";
 import { FLEET_STATUS, getStatusConfig } from "@/lib/status";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
@@ -44,20 +38,46 @@ const aircraftStatuses = [
   "GROUNDED",
 ] as const;
 
+function dateValue(v: string | null | undefined): string {
+  if (!v) return "";
+  return v.length >= 10 ? v.slice(0, 10) : v;
+}
+
+function numberValue(s: string): number | undefined {
+  if (s.trim() === "") return undefined;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 function toRequest(aircraft: Aircraft | null): AircraftRequest {
   if (!aircraft) {
     return { registrationNo: "", status: "AVAILABLE" };
   }
   return {
     registrationNo: aircraft.registrationNo ?? "",
-    aircraftType: aircraft.aircraftType,
-    aircraftModel: aircraft.aircraftModel,
-    manufacturer: aircraft.manufacturer,
-    serialNo: aircraft.serialNo,
-    manufactureDate: aircraft.manufactureDate,
-    maxPassenger: aircraft.maxPassenger,
-    status: aircraft.status,
-    memo: aircraft.memo,
+    aircraftType: aircraft.aircraftType ?? undefined,
+    aircraftModel: aircraft.aircraftModel ?? undefined,
+    manufacturer: aircraft.manufacturer ?? undefined,
+    serialNo: aircraft.serialNo ?? undefined,
+    manufactureDate: aircraft.manufactureDate ?? undefined,
+    maxPassenger: aircraft.maxPassenger ?? undefined,
+    maxWeightKg: aircraft.maxWeightKg ?? undefined,
+    emptyWeightKg: aircraft.emptyWeightKg ?? undefined,
+    maxZeroFuelWeight: aircraft.maxZeroFuelWeight ?? undefined,
+    maxLandingWeight: aircraft.maxLandingWeight ?? undefined,
+    fuelCapacityLiter: aircraft.fuelCapacityLiter ?? undefined,
+    cruiseSpeedKt: aircraft.cruiseSpeedKt ?? undefined,
+    rangeNm: aircraft.rangeNm ?? undefined,
+    emptyWeightCg: aircraft.emptyWeightCg ?? undefined,
+    cgForwardLimit: aircraft.cgForwardLimit ?? undefined,
+    cgAftLimit: aircraft.cgAftLimit ?? undefined,
+    totalFlightHours: aircraft.totalFlightHours ?? undefined,
+    registrationExpiry: aircraft.registrationExpiry ?? undefined,
+    insuranceExpiry: aircraft.insuranceExpiry ?? undefined,
+    aocNo: aircraft.aocNo ?? undefined,
+    baseHeliportId: undefined,
+    status: aircraft.status ?? "AVAILABLE",
+    memo: aircraft.memo ?? undefined,
   };
 }
 
@@ -75,6 +95,7 @@ export function FleetDetailPanel({
   const [errors, setErrors] = React.useState<
     Partial<Record<keyof AircraftRequest, string>>
   >({});
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
 
   React.useEffect(() => {
     setFormData(toRequest(aircraft));
@@ -118,6 +139,20 @@ export function FleetDetailPanel({
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="항공기 삭제"
+        description="이 항공기를 삭제하시겠습니까?"
+        type="danger"
+        confirmText="삭제"
+        onConfirm={async () => {
+          await onDelete(aircraft!.id as string);
+          onClose();
+        }}
+      />
+
+      {/* 헤더 */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
@@ -137,12 +172,7 @@ export function FleetDetailPanel({
               variant="destructive"
               size="sm"
               disabled={isBusy}
-              onClick={async () => {
-                if (confirm("Are you sure you want to delete this aircraft?")) {
-                  await onDelete(aircraft.id as string);
-                  onClose();
-                }
-              }}
+              onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -163,124 +193,148 @@ export function FleetDetailPanel({
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <Tabs
-          defaultValue="basic"
+          defaultValue="profile"
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
-          <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="basic">Basic Info</TabsTrigger>
-              <TabsTrigger value="status">Operations</TabsTrigger>
+          {/* TabsList */}
+          <div className="flex-none px-4 pt-3 pb-2">
+            <TabsList
+              className={cn(
+                "grid w-full",
+                isCreating ? "grid-cols-3" : "grid-cols-4"
+              )}
+            >
+              <TabsTrigger value="profile">Profile</TabsTrigger>
+              <TabsTrigger value="specs">Specs</TabsTrigger>
+              <TabsTrigger value="certifications">Certifications</TabsTrigger>
+              {!isCreating ? (
+                <TabsTrigger value="system">System</TabsTrigger>
+              ) : null}
             </TabsList>
           </div>
 
-          <div className="flex-1 min-h-0 relative overflow-hidden mt-0">
-            <ScrollArea className="h-full w-full">
-              <div className="pl-4 pr-4 pb-4">
-                <TabsContent value="basic" className="space-y-4 mt-0">
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Tag className="h-4 w-4 text-primary" />
-                      Identification
-                    </h3>
-                    <div className="grid gap-3 grid-cols-2">
-                      <div className="space-y-1.5 col-span-2">
-                        <Label
-                          htmlFor="registrationNo"
-                          className={cn(
-                            "text-sm",
-                            errors.registrationNo && "text-destructive"
-                          )}
-                        >
-                          Registration No *
-                        </Label>
-                        <Input
-                          id="registrationNo"
-                          value={formData.registrationNo ?? ""}
-                          onChange={(e) =>
-                            updateField("registrationNo", e.target.value)
-                          }
-                          placeholder="e.g. HL-9201"
-                          required
-                          aria-invalid={!!errors.registrationNo}
-                          className={cn(
-                            "h-9 text-sm font-mono",
-                            errors.registrationNo &&
-                              "border-destructive focus-visible:ring-destructive/50"
-                          )}
-                        />
-                        {errors.registrationNo && (
-                          <p className="text-destructive text-xs">
-                            {errors.registrationNo}
-                          </p>
+          <ScrollArea className="flex-1 min-h-0">
+            <div className="px-4 pb-4 space-y-4">
+              {/* Profile 탭 */}
+              <TabsContent value="profile" className="mt-0 space-y-4">
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Aircraft Profile</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    {/* registrationNo */}
+                    <div className="space-y-1.5 col-span-2">
+                      <Label
+                        htmlFor="registrationNo"
+                        className={cn(
+                          "text-sm",
+                          errors.registrationNo && "text-destructive"
                         )}
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="aircraftType" className="text-sm">
-                          Aircraft Type
-                        </Label>
-                        <Input
-                          id="aircraftType"
-                          value={formData.aircraftType ?? ""}
-                          onChange={(e) =>
-                            updateField("aircraftType", e.target.value)
-                          }
-                          placeholder="e.g. Helicopter"
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="aircraftModel" className="text-sm">
-                          Aircraft Model
-                        </Label>
-                        <Input
-                          id="aircraftModel"
-                          value={formData.aircraftModel ?? ""}
-                          onChange={(e) =>
-                            updateField("aircraftModel", e.target.value)
-                          }
-                          placeholder="e.g. AW139"
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="manufacturer" className="text-sm">
-                          Manufacturer
-                        </Label>
-                        <Input
-                          id="manufacturer"
-                          value={formData.manufacturer ?? ""}
-                          onChange={(e) =>
-                            updateField("manufacturer", e.target.value)
-                          }
-                          className="h-9 text-sm"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="serialNo" className="text-sm">
-                          Serial No
-                        </Label>
-                        <Input
-                          id="serialNo"
-                          value={formData.serialNo ?? ""}
-                          onChange={(e) =>
-                            updateField("serialNo", e.target.value)
-                          }
-                          className="h-9 text-sm font-mono"
-                        />
-                      </div>
+                      >
+                        Registration No *
+                      </Label>
+                      <Input
+                        id="registrationNo"
+                        value={formData.registrationNo ?? ""}
+                        onChange={(e) =>
+                          updateField("registrationNo", e.target.value)
+                        }
+                        placeholder="e.g. HL-9201"
+                        required
+                        aria-invalid={!!errors.registrationNo}
+                        className={cn(
+                          "h-9 text-sm font-mono",
+                          errors.registrationNo &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
+                      />
+                      {errors.registrationNo && (
+                        <p className="text-destructive text-xs">
+                          {errors.registrationNo}
+                        </p>
+                      )}
                     </div>
-                  </div>
-                </TabsContent>
 
-                <TabsContent value="status" className="space-y-4 mt-0">
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
-                      <Info className="h-4 w-4 text-primary" />
-                      Operational Status
-                    </h3>
+                    {/* aircraftType */}
                     <div className="space-y-1.5">
+                      <Label htmlFor="aircraftType" className="text-sm">
+                        Aircraft Type
+                      </Label>
+                      <Input
+                        id="aircraftType"
+                        value={formData.aircraftType ?? ""}
+                        onChange={(e) =>
+                          updateField("aircraftType", e.target.value || undefined)
+                        }
+                        placeholder="e.g. Helicopter"
+                        className="h-9 text-sm"
+                      />
+                    </div>
+
+                    {/* aircraftModel */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="aircraftModel" className="text-sm">
+                        Aircraft Model
+                      </Label>
+                      <Input
+                        id="aircraftModel"
+                        value={formData.aircraftModel ?? ""}
+                        onChange={(e) =>
+                          updateField("aircraftModel", e.target.value || undefined)
+                        }
+                        placeholder="e.g. AW139"
+                        className="h-9 text-sm"
+                      />
+                    </div>
+
+                    {/* manufacturer */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="manufacturer" className="text-sm">
+                        Manufacturer
+                      </Label>
+                      <Input
+                        id="manufacturer"
+                        value={formData.manufacturer ?? ""}
+                        onChange={(e) =>
+                          updateField("manufacturer", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+
+                    {/* serialNo */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="serialNo" className="text-sm">
+                        Serial No
+                      </Label>
+                      <Input
+                        id="serialNo"
+                        value={formData.serialNo ?? ""}
+                        onChange={(e) =>
+                          updateField("serialNo", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* manufactureDate */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="manufactureDate" className="text-sm">
+                        Manufacture Date
+                      </Label>
+                      <Input
+                        id="manufactureDate"
+                        type="date"
+                        value={dateValue(formData.manufactureDate)}
+                        onChange={(e) =>
+                          updateField("manufactureDate", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+
+                    {/* status */}
+                    <div className="space-y-1.5 col-span-2">
                       <Label htmlFor="status" className="text-sm">
-                        Current Status
+                        Status
                       </Label>
                       <Select
                         value={currentStatus}
@@ -327,24 +381,347 @@ export function FleetDetailPanel({
                       </Select>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <Label htmlFor="memo" className="text-sm">
-                        Memo
+                    {/* baseHeliportId */}
+                    <div className="space-y-1.5 col-span-2">
+                      <Label htmlFor="baseHeliportId" className="text-sm">
+                        Base Heliport ID
                       </Label>
                       <Input
-                        id="memo"
-                        value={formData.memo ?? ""}
-                        onChange={(e) => updateField("memo", e.target.value)}
-                        className="h-9 text-sm"
+                        id="baseHeliportId"
+                        value={formData.baseHeliportId ?? ""}
+                        onChange={(e) =>
+                          updateField("baseHeliportId", e.target.value || undefined)
+                        }
+                        placeholder="Heliport UUID"
+                        className="h-9 text-sm font-mono"
                       />
                     </div>
                   </div>
+                </div>
+              </TabsContent>
+
+              {/* Specs 탭 */}
+              <TabsContent value="specs" className="mt-0 space-y-4">
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Specifications</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    {/* maxPassenger */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="maxPassenger" className="text-sm">
+                        Max Passenger
+                      </Label>
+                      <Input
+                        id="maxPassenger"
+                        type="number"
+                        min={0}
+                        step="1"
+                        value={formData.maxPassenger ?? ""}
+                        onChange={(e) =>
+                          updateField("maxPassenger", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* maxWeightKg */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="maxWeightKg" className="text-sm">
+                        Max Weight (kg)
+                      </Label>
+                      <Input
+                        id="maxWeightKg"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.maxWeightKg ?? ""}
+                        onChange={(e) =>
+                          updateField("maxWeightKg", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* emptyWeightKg */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="emptyWeightKg" className="text-sm">
+                        Empty Weight (kg)
+                      </Label>
+                      <Input
+                        id="emptyWeightKg"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.emptyWeightKg ?? ""}
+                        onChange={(e) =>
+                          updateField("emptyWeightKg", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* maxZeroFuelWeight */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="maxZeroFuelWeight" className="text-sm">
+                        Max Zero Fuel Weight (kg)
+                      </Label>
+                      <Input
+                        id="maxZeroFuelWeight"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.maxZeroFuelWeight ?? ""}
+                        onChange={(e) =>
+                          updateField("maxZeroFuelWeight", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* maxLandingWeight */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="maxLandingWeight" className="text-sm">
+                        Max Landing Weight (kg)
+                      </Label>
+                      <Input
+                        id="maxLandingWeight"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.maxLandingWeight ?? ""}
+                        onChange={(e) =>
+                          updateField("maxLandingWeight", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* fuelCapacityLiter */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fuelCapacityLiter" className="text-sm">
+                        Fuel Capacity (L)
+                      </Label>
+                      <Input
+                        id="fuelCapacityLiter"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.fuelCapacityLiter ?? ""}
+                        onChange={(e) =>
+                          updateField("fuelCapacityLiter", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* cruiseSpeedKt */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cruiseSpeedKt" className="text-sm">
+                        Cruise Speed (kt)
+                      </Label>
+                      <Input
+                        id="cruiseSpeedKt"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.cruiseSpeedKt ?? ""}
+                        onChange={(e) =>
+                          updateField("cruiseSpeedKt", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* rangeNm */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rangeNm" className="text-sm">
+                        Range (NM)
+                      </Label>
+                      <Input
+                        id="rangeNm"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.rangeNm ?? ""}
+                        onChange={(e) =>
+                          updateField("rangeNm", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* emptyWeightCg */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="emptyWeightCg" className="text-sm">
+                        Empty Weight CG
+                      </Label>
+                      <Input
+                        id="emptyWeightCg"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.emptyWeightCg ?? ""}
+                        onChange={(e) =>
+                          updateField("emptyWeightCg", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* cgForwardLimit */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cgForwardLimit" className="text-sm">
+                        CG Forward Limit
+                      </Label>
+                      <Input
+                        id="cgForwardLimit"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.cgForwardLimit ?? ""}
+                        onChange={(e) =>
+                          updateField("cgForwardLimit", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* cgAftLimit */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cgAftLimit" className="text-sm">
+                        CG Aft Limit
+                      </Label>
+                      <Input
+                        id="cgAftLimit"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.cgAftLimit ?? ""}
+                        onChange={(e) =>
+                          updateField("cgAftLimit", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* totalFlightHours */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="totalFlightHours" className="text-sm">
+                        Total Flight Hours
+                      </Label>
+                      <Input
+                        id="totalFlightHours"
+                        type="number"
+                        min={0}
+                        step="0.1"
+                        value={formData.totalFlightHours ?? ""}
+                        onChange={(e) =>
+                          updateField("totalFlightHours", numberValue(e.target.value))
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {/* Certifications 탭 */}
+              <TabsContent value="certifications" className="mt-0 space-y-4">
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Certifications</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    {/* registrationExpiry */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="registrationExpiry" className="text-sm">
+                        Registration Expiry
+                      </Label>
+                      <Input
+                        id="registrationExpiry"
+                        type="date"
+                        value={dateValue(formData.registrationExpiry)}
+                        onChange={(e) =>
+                          updateField("registrationExpiry", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+
+                    {/* insuranceExpiry */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="insuranceExpiry" className="text-sm">
+                        Insurance Expiry
+                      </Label>
+                      <Input
+                        id="insuranceExpiry"
+                        type="date"
+                        value={dateValue(formData.insuranceExpiry)}
+                        onChange={(e) =>
+                          updateField("insuranceExpiry", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm"
+                      />
+                    </div>
+
+                    {/* aocNo */}
+                    <div className="space-y-1.5 col-span-2">
+                      <Label htmlFor="aocNo" className="text-sm">
+                        AOC No
+                      </Label>
+                      <Input
+                        id="aocNo"
+                        value={formData.aocNo ?? ""}
+                        onChange={(e) =>
+                          updateField("aocNo", e.target.value || undefined)
+                        }
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+
+                    {/* memo */}
+                    <div className="space-y-1.5 col-span-2">
+                      <Label htmlFor="memo" className="text-sm">
+                        Memo
+                      </Label>
+                      <Textarea
+                        id="memo"
+                        rows={4}
+                        value={formData.memo ?? ""}
+                        onChange={(e) =>
+                          updateField("memo", e.target.value || undefined)
+                        }
+                        className="text-sm resize-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {/* System 탭 — 신규 생성 시 숨김 */}
+              {!isCreating && aircraft ? (
+                <TabsContent value="system" className="mt-0 space-y-4">
+                  <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                    <h3 className="text-md font-semibold">System Info</h3>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      <dt className="text-muted-foreground">Created</dt>
+                      <dd className="font-mono">
+                        {aircraft.createdAt
+                          ? new Date(aircraft.createdAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                      <dt className="text-muted-foreground">Updated</dt>
+                      <dd className="font-mono">
+                        {aircraft.updatedAt
+                          ? new Date(aircraft.updatedAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                    </dl>
+                  </div>
                 </TabsContent>
-              </div>
-            </ScrollArea>
-          </div>
+              ) : null}
+            </div>
+          </ScrollArea>
         </Tabs>
 
+        {/* 하단 고정 버튼 */}
         <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
           <Button
             type="button"

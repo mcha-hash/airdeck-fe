@@ -61,7 +61,7 @@ export default function CrewPage() {
         toast.success("승무원이 등록되었습니다.");
       }
     } catch {
-      // noop
+      // apiClient 가 이미 서버 메시지로 toast.error 호출. 성공 분기 중단만 하면 됨.
     }
   };
 
@@ -71,7 +71,8 @@ export default function CrewPage() {
       if (selectedItem?.id === id) setSelectedItem(null);
       toast.success("승무원이 삭제되었습니다.");
     } catch {
-      // noop
+      // apiClient 가 이미 BE 의 error.message 로 toast.error 호출
+      // (예: CREW_002 — "비행 이력이 존재하여 삭제할 수 없습니다. 비활성화를 사용해주세요.")
     }
   };
 

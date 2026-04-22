@@ -13,9 +13,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { Loader2, X, Trash2, Save, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Company, CompanyRequest } from "@/services/company";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 interface ClientsDetailPanelProps {
   client: Company | null;
@@ -67,6 +70,7 @@ export function ClientsDetailPanel({
 
   const isCreating = client === null;
   const isBusy = isSaving || isDeleting;
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,12 +121,7 @@ export function ClientsDetailPanel({
               variant="destructive"
               size="sm"
               disabled={isBusy}
-              onClick={async () => {
-                if (confirm("이 거래처를 삭제하시겠습니까?")) {
-                  await onDelete(client.id as string);
-                  onClose();
-                }
-              }}
+              onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -142,128 +141,191 @@ export function ClientsDetailPanel({
         noValidate
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
-        <ScrollArea className="flex-1 min-h-0">
-          <div className="p-4 space-y-4">
-            <div className="rounded-lg border p-3 space-y-3 bg-card">
-              <h3 className="text-md font-semibold">Basic Info</h3>
-              <div className="grid gap-3 grid-cols-2">
-                <div className="space-y-1.5 col-span-2">
-                  <Label
-                    htmlFor="companyName"
-                    className={cn(errors.companyName && "text-destructive")}
-                  >
-                    Company Name *
-                  </Label>
-                  <Input
-                    id="companyName"
-                    value={formData.companyName ?? ""}
-                    onChange={(e) => update("companyName", e.target.value)}
-                    required
-                    aria-invalid={!!errors.companyName}
-                    className={cn(
-                      "h-9 text-sm",
-                      errors.companyName &&
-                        "border-destructive focus-visible:ring-destructive/50"
-                    )}
-                  />
-                  {errors.companyName && (
-                    <p className="text-destructive text-xs">
-                      {errors.companyName}
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="businessNo">Business No</Label>
-                  <Input
-                    id="businessNo"
-                    value={formData.businessNo ?? ""}
-                    onChange={(e) => update("businessNo", e.target.value)}
-                    className="h-9 text-sm font-mono"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ceoName">CEO Name</Label>
-                  <Input
-                    id="ceoName"
-                    value={formData.ceoName ?? ""}
-                    onChange={(e) => update("ceoName", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="phone">Phone</Label>
-                  <Input
-                    id="phone"
-                    value={formData.phone ?? ""}
-                    onChange={(e) => update("phone", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email ?? ""}
-                    onChange={(e) => update("email", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="contactPerson">Contact Person</Label>
-                  <Input
-                    id="contactPerson"
-                    value={formData.contactPerson ?? ""}
-                    onChange={(e) => update("contactPerson", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="contactPhone">Contact Phone</Label>
-                  <Input
-                    id="contactPhone"
-                    value={formData.contactPhone ?? ""}
-                    onChange={(e) => update("contactPhone", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5 col-span-2">
-                  <Label htmlFor="address">Address</Label>
-                  <Input
-                    id="address"
-                    value={formData.address ?? ""}
-                    onChange={(e) => update("address", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="category">Category</Label>
-                  <Input
-                    id="category"
-                    value={formData.category ?? ""}
-                    onChange={(e) => update("category", e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="status">Status</Label>
-                  <Select
-                    value={formData.status ?? "ACTIVE"}
-                    onValueChange={(v) => update("status", v)}
-                  >
-                    <SelectTrigger className="h-9 text-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                      <SelectItem value="INACTIVE">INACTIVE</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
+        <Tabs
+          defaultValue="profile"
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
+          <div className="flex-none px-4 pt-3 pb-2">
+            <TabsList
+              className={cn("grid w-full", isCreating ? "grid-cols-1" : "grid-cols-2")}
+            >
+              <TabsTrigger value="profile">Profile</TabsTrigger>
+              {!isCreating ? <TabsTrigger value="system">System</TabsTrigger> : null}
+            </TabsList>
           </div>
-        </ScrollArea>
+
+          <ScrollArea className="flex-1 min-h-0">
+            <div className="px-4 pb-4 space-y-4">
+              <TabsContent value="profile" className="mt-0 space-y-4">
+                {/* Basic Info */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Basic Info</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5 col-span-2">
+                      <Label
+                        htmlFor="companyName"
+                        className={cn(errors.companyName && "text-destructive")}
+                      >
+                        Company Name *
+                      </Label>
+                      <Input
+                        id="companyName"
+                        value={formData.companyName ?? ""}
+                        onChange={(e) => update("companyName", e.target.value)}
+                        required
+                        aria-invalid={!!errors.companyName}
+                        className={cn(
+                          "h-9 text-sm",
+                          errors.companyName &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
+                      />
+                      {errors.companyName && (
+                        <p className="text-destructive text-xs">
+                          {errors.companyName}
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="businessNo">Business No</Label>
+                      <Input
+                        id="businessNo"
+                        value={formData.businessNo ?? ""}
+                        onChange={(e) => update("businessNo", e.target.value)}
+                        className="h-9 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ceoName">CEO Name</Label>
+                      <Input
+                        id="ceoName"
+                        value={formData.ceoName ?? ""}
+                        onChange={(e) => update("ceoName", e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="category">Category</Label>
+                      <Input
+                        id="category"
+                        value={formData.category ?? ""}
+                        onChange={(e) => update("category", e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="status">Status</Label>
+                      <Select
+                        value={formData.status ?? "ACTIVE"}
+                        onValueChange={(v) => update("status", v)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ACTIVE">ACTIVE</SelectItem>
+                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Contact Info */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Contact Info</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="phone">Phone</Label>
+                      <Input
+                        id="phone"
+                        value={formData.phone ?? ""}
+                        onChange={(e) => update("phone", e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="email">Email</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={formData.email ?? ""}
+                        onChange={(e) => update("email", e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="contactPerson">Contact Person</Label>
+                      <Input
+                        id="contactPerson"
+                        value={formData.contactPerson ?? ""}
+                        onChange={(e) => update("contactPerson", e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="contactPhone">Contact Phone</Label>
+                      <Input
+                        id="contactPhone"
+                        value={formData.contactPhone ?? ""}
+                        onChange={(e) => update("contactPhone", e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5 col-span-2">
+                      <Label htmlFor="address">Address</Label>
+                      <Input
+                        id="address"
+                        value={formData.address ?? ""}
+                        onChange={(e) => update("address", e.target.value)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Memo */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Memo</h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5 col-span-2">
+                      <Label htmlFor="memo">Memo</Label>
+                      <Textarea
+                        id="memo"
+                        rows={4}
+                        value={formData.memo ?? ""}
+                        onChange={(e) => update("memo", e.target.value)}
+                        className="text-sm resize-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {!isCreating && client ? (
+                <TabsContent value="system" className="mt-0 space-y-4">
+                  <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                    <h3 className="text-md font-semibold">System Info</h3>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      <dt className="text-muted-foreground">Created</dt>
+                      <dd className="font-mono">
+                        {client.createdAt
+                          ? new Date(client.createdAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                      <dt className="text-muted-foreground">Updated</dt>
+                      <dd className="font-mono">
+                        {client.updatedAt
+                          ? new Date(client.updatedAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                    </dl>
+                  </div>
+                </TabsContent>
+              ) : null}
+            </div>
+          </ScrollArea>
+        </Tabs>
 
         <div className="border-t border-border p-4 flex items-center justify-end gap-2">
           <Button
@@ -289,6 +351,21 @@ export function ClientsDetailPanel({
           </Button>
         </div>
       </form>
+
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        type="danger"
+        title="거래처 삭제"
+        description="이 거래처를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        confirmText="삭제"
+        cancelText="취소"
+        onConfirm={async () => {
+          if (!client?.id) return;
+          await onDelete(client.id);
+          onClose();
+        }}
+      />
     </div>
   );
 }

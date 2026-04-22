@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { RoleResponse, RoleRequest } from "@/services/role";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 interface RoleDetailPanelProps {
   role: RoleResponse | null;
@@ -44,6 +45,7 @@ export function RoleDetailPanel({
   const isBuiltIn = role?.builtIn === true;
 
   const [isLoading, setIsLoading] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [displayName, setDisplayName] = React.useState("");
   const [description, setDescription] = React.useState("");
@@ -88,6 +90,17 @@ export function RoleDetailPanel({
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="역할 삭제"
+        description="이 역할을 삭제하시겠습니까?"
+        type="danger"
+        confirmText="삭제"
+        onConfirm={() => {
+          onDelete(role!.name!);
+        }}
+      />
       {/* 1. Header */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
@@ -106,9 +119,7 @@ export function RoleDetailPanel({
               variant="destructive"
               size="sm"
               disabled={isBuiltIn}
-              onClick={() => {
-                if (confirm("Delete this role?")) onDelete(role.name!);
-              }}
+              onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className="h-4 w-4" />
             </Button>

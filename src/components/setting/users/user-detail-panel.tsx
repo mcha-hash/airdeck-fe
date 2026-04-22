@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 import type { UserResponse, UserCreateRequest, UserUpdateRequest } from "@/services/user";
 import { useRoleList } from "@/services/role";
 import { useResetUserPassword } from "@/services/user";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { PromptDialog } from "@/components/common/prompt-dialog";
 
 type UserFormField = "fullName" | "email" | "username" | "password";
 
@@ -39,6 +41,8 @@ export function UserDetailPanel({
   const isCreating = user === null;
 
   const [isLoading, setIsLoading] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [resetPasswordOpen, setResetPasswordOpen] = React.useState(false);
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [organization, setOrganization] = React.useState("");
@@ -133,13 +137,36 @@ export function UserDetailPanel({
 
   const handleResetPassword = () => {
     if (!user?.id) return;
-    const newPass = window.prompt("Enter new password:");
-    if (!newPass) return;
-    resetPassword.mutate({ id: user.id, body: { password: newPass, temporary: false } });
+    setResetPasswordOpen(true);
   };
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="사용자 삭제"
+        description="이 사용자를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        type="danger"
+        confirmText="삭제"
+        onConfirm={() => {
+          onDelete(user!.id!);
+          onClose();
+        }}
+      />
+      <PromptDialog
+        open={resetPasswordOpen}
+        onOpenChange={setResetPasswordOpen}
+        title="비밀번호 재설정"
+        description="새 비밀번호를 입력하세요."
+        label="새 비밀번호"
+        inputType="password"
+        required={true}
+        confirmText="재설정"
+        onConfirm={(value) => {
+          resetPassword.mutate({ id: user!.id!, body: { password: value, temporary: false } });
+        }}
+      />
       {/* 1. Header */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
@@ -157,12 +184,7 @@ export function UserDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
-              onClick={() => {
-                if (confirm("Are you sure you want to delete this user?")) {
-                  onDelete(user.id!);
-                  onClose();
-                }
-              }}
+              onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
