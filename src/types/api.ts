@@ -59,6 +59,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservation-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 예약 스케줄 단건 조회 */
+        get: operations["get_2"];
+        /** 예약 스케줄 수정 — LINKED 상태는 수정 불가 */
+        put: operations["update_2"];
+        post?: never;
+        /** 예약 스케줄 삭제 — LINKED 상태는 삭제 불가 */
+        delete: operations["delete_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reservation-contracts/{id}": {
         parameters: {
             query?: never;
@@ -69,10 +88,10 @@ export interface paths {
         /** 예약 상세 조회 */
         get: operations["getDetail"];
         /** 예약 수정 */
-        put: operations["update_2"];
+        put: operations["update_3"];
         post?: never;
         /** 예약 삭제 */
-        delete: operations["delete_2"];
+        delete: operations["delete_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -106,10 +125,10 @@ export interface paths {
         /** 운항스케줄 상세 조회 */
         get: operations["getDetail_1"];
         /** 운항스케줄 수정 */
-        put: operations["update_3"];
+        put: operations["update_4"];
         post?: never;
         /** 운항스케줄 삭제 */
-        delete: operations["delete_3"];
+        delete: operations["delete_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -218,10 +237,10 @@ export interface paths {
         };
         get?: never;
         /** 승무원 경력 수정 (partial) */
-        put: operations["update_4"];
+        put: operations["update_5"];
         post?: never;
         /** 승무원 경력 삭제 (soft) */
-        delete: operations["delete_4"];
+        delete: operations["delete_5"];
         options?: never;
         head?: never;
         patch?: never;
@@ -239,6 +258,25 @@ export interface paths {
         put: operations["changePassword"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AppSetting 단건 조회 (key) */
+        get: operations["getByKey"];
+        /** AppSetting 수정 (key 기준, partial update) — 없으면 404 */
+        put: operations["updateByKey"];
+        post?: never;
+        /** AppSetting 삭제 (key 기준) */
+        delete: operations["deleteByKey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -299,6 +337,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservation-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 예약 스케줄 목록 (전체) */
+        get: operations["list_2"];
+        put?: never;
+        /** 예약 스케줄 생성 — contractId 필수 */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reservation-contracts": {
         parameters: {
             query?: never;
@@ -307,10 +363,10 @@ export interface paths {
             cookie?: never;
         };
         /** 예약 목록 조회 */
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         /** 예약 생성 */
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -360,10 +416,10 @@ export interface paths {
             cookie?: never;
         };
         /** 운항스케줄 목록 조회 */
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         /** 운항스케줄 생성 */
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -453,7 +509,7 @@ export interface paths {
          * 파일 목록 조회
          * @description 전체 또는 entityType 필터로 저장된 파일 목록을 최신순 조회
          */
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         /** 파일 업로드 */
         post: operations["upload"];
@@ -545,7 +601,7 @@ export interface paths {
         get: operations["listByCrew"];
         put?: never;
         /** 승무원 경력 추가 */
-        post: operations["create_4"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -561,7 +617,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 토큰 갱신 */
+        /** 토큰 갱신 (쿠키 우선, body 호환) */
         post: operations["refresh"];
         delete?: never;
         options?: never;
@@ -578,7 +634,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 로그아웃 */
+        /** 로그아웃 (HttpOnly Cookie 삭제) */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -595,8 +651,26 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 로그인 (JWT 발급) */
+        /** 로그인 (JWT 발급 — body + HttpOnly Cookie) */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AppSetting 목록 — 카테고리·정렬 순 */
+        get: operations["list_6"];
+        put?: never;
+        /** AppSetting 생성 */
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -680,7 +754,7 @@ export interface paths {
             cookie?: never;
         };
         /** W&B 전체 목록 */
-        get: operations["list_5"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -697,7 +771,7 @@ export interface paths {
             cookie?: never;
         };
         /** W&B 단건 */
-        get: operations["get_2"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -714,7 +788,7 @@ export interface paths {
             cookie?: never;
         };
         /** 기상 캐시 전체 */
-        get: operations["list_6"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -731,7 +805,7 @@ export interface paths {
             cookie?: never;
         };
         /** 단건 */
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -748,7 +822,7 @@ export interface paths {
             cookie?: never;
         };
         /** 시스템 이벤트 로그 목록 */
-        get: operations["list_7"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -758,40 +832,6 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/system-event-logs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 단건 */
-        get: operations["get_4"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reservation-schedules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 예약 스케줄 목록 */
-        get: operations["list_8"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reservation-schedules/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -870,7 +910,7 @@ export interface paths {
             cookie?: never;
         };
         /** FPL 목록 */
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -904,7 +944,7 @@ export interface paths {
             cookie?: never;
         };
         /** 운항 승무원 배정 전체 */
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1023,7 +1063,7 @@ export interface paths {
             cookie?: never;
         };
         /** 인가 이력 전체 */
-        get: operations["list_11"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1057,7 +1097,7 @@ export interface paths {
             cookie?: never;
         };
         /** 탑승객 명단 header 목록 */
-        get: operations["list_12"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1095,7 +1135,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** 파일 삭제 */
-        delete: operations["delete_5"];
+        delete: operations["delete_6"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1248,7 +1288,7 @@ export interface paths {
             cookie?: never;
         };
         /** 브리핑 패킷 목록 */
-        get: operations["list_13"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1368,50 +1408,6 @@ export interface components {
             permissionLevel?: number;
             builtIn?: boolean;
         };
-        ReservationUpdateRequest: {
-            /** Format: uuid */
-            companyId?: string;
-            /** Format: date */
-            startDate?: string;
-            /** Format: date */
-            endDate?: string;
-            contactPerson?: string;
-            contactPhone?: string;
-            contactCategory?: string;
-            purpose?: string;
-            region?: string;
-            internalExternal?: string;
-            /** Format: int32 */
-            passengerCount?: number;
-            memo?: string;
-        };
-        ReservationResponse: {
-            /** Format: uuid */
-            id?: string;
-            contractNo?: string;
-            /** Format: uuid */
-            companyId?: string;
-            contractType?: string;
-            status?: string;
-            /** Format: date */
-            startDate?: string;
-            /** Format: date */
-            endDate?: string;
-            contactPerson?: string;
-            contactPhone?: string;
-            contactCategory?: string;
-            purpose?: string;
-            region?: string;
-            internalExternal?: string;
-            /** Format: int32 */
-            passengerCount?: number;
-            memo?: string;
-            createdBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
         LocalTime: {
             /** Format: int32 */
             hour?: number;
@@ -1449,6 +1445,50 @@ export interface components {
             /** Format: int32 */
             passengerCount?: number;
             status?: string;
+            memo?: string;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ReservationUpdateRequest: {
+            /** Format: uuid */
+            companyId?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            contactPerson?: string;
+            contactPhone?: string;
+            contactCategory?: string;
+            purpose?: string;
+            region?: string;
+            internalExternal?: string;
+            /** Format: int32 */
+            passengerCount?: number;
+            memo?: string;
+        };
+        ReservationResponse: {
+            /** Format: uuid */
+            id?: string;
+            contractNo?: string;
+            /** Format: uuid */
+            companyId?: string;
+            contractType?: string;
+            status?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            contactPerson?: string;
+            contactPhone?: string;
+            contactCategory?: string;
+            purpose?: string;
+            region?: string;
+            internalExternal?: string;
+            /** Format: int32 */
+            passengerCount?: number;
             memo?: string;
             createdBy?: string;
             /** Format: date-time */
@@ -1733,6 +1773,27 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        AppSettingRequest: {
+            settingKey: string;
+            settingValue?: string;
+            settingType?: string;
+            category?: string;
+            label?: string;
+            description?: string;
+            /** Format: int32 */
+            sortOrder?: number;
+        };
+        AppSettingResponse: {
+            id?: string;
+            settingKey?: string;
+            settingValue?: string;
+            settingType?: string;
+            category?: string;
+            label?: string;
+            description?: string;
+            /** Format: int32 */
+            sortOrder?: number;
+        };
         AircraftRequest: {
             registrationNo: string;
             aircraftType?: string;
@@ -1808,6 +1869,17 @@ export interface components {
             enabled?: boolean;
             roles?: string[];
             temporaryPassword?: boolean;
+        };
+        ScheduleCreateFlatRequest: {
+            /** Format: uuid */
+            contractId: string;
+            /** Format: date */
+            scheduleDate: string;
+            preferredEtd?: components["schemas"]["LocalTime"];
+            preferredEta?: components["schemas"]["LocalTime"];
+            /** Format: int32 */
+            passengerCount?: number;
+            memo?: string;
         };
         ReservationCreateRequest: {
             /** Format: uuid */
@@ -2652,6 +2724,74 @@ export interface operations {
             };
         };
     };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    update_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    delete_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getDetail: {
         parameters: {
             query?: never;
@@ -2674,7 +2814,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2700,7 +2840,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2790,7 +2930,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -2816,7 +2956,7 @@ export interface operations {
             };
         };
     };
-    delete_3: {
+    delete_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3156,7 +3296,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -3183,7 +3323,7 @@ export interface operations {
             };
         };
     };
-    delete_4: {
+    delete_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -3216,6 +3356,74 @@ export interface operations {
                 "application/json": components["schemas"]["PasswordChangeRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppSettingResponse"];
+                };
+            };
+        };
+    };
+    updateByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSettingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppSettingResponse"];
+                };
+            };
+        };
+    };
+    deleteByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -3386,6 +3594,50 @@ export interface operations {
     };
     list_2: {
         parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"][];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleCreateFlatRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
             query?: {
                 status?: string;
                 companyId?: string;
@@ -3409,7 +3661,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -3501,7 +3753,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query: {
                 request: components["schemas"]["ScheduleListRequest"];
@@ -3523,7 +3775,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3738,7 +3990,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: {
                 /** @description 문서 타입 필터 (FLIGHTPLAN, WEIGHT_BALANCE, BRIEFING, DAILY_LOG, PASSENGER_MANIFEST) */
@@ -3982,7 +4234,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -4015,7 +4267,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["RefreshRequest"];
             };
@@ -4039,7 +4291,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["RefreshRequest"];
             };
@@ -4074,6 +4326,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
+    list_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppSettingResponse"][];
+                };
+            };
+        };
+    };
+    create_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSettingRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppSettingResponse"];
                 };
             };
         };
@@ -4200,7 +4496,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -4216,48 +4512,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WeightBalanceResponse"][];
-                };
-            };
-        };
-    };
-    get_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["WeightBalanceResponse"];
-                };
-            };
-        };
-    };
-    list_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["WeatherCache"][];
                 };
             };
         };
@@ -4279,12 +4533,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["WeatherCache"];
+                    "*/*": components["schemas"]["WeightBalanceResponse"];
                 };
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -4299,7 +4553,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SystemEventLog"][];
+                    "*/*": components["schemas"]["WeatherCache"][];
                 };
             };
         };
@@ -4321,12 +4575,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SystemEventLog"];
+                    "*/*": components["schemas"]["WeatherCache"];
                 };
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -4341,7 +4595,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ScheduleResponse"][];
+                    "*/*": components["schemas"]["SystemEventLog"][];
                 };
             };
         };
@@ -4363,7 +4617,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ScheduleResponse"];
+                    "*/*": components["schemas"]["SystemEventLog"];
                 };
             };
         };
@@ -4436,7 +4690,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -4478,7 +4732,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -4636,7 +4890,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -4678,7 +4932,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -4742,7 +4996,7 @@ export interface operations {
             };
         };
     };
-    delete_5: {
+    delete_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -4950,7 +5204,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_14: {
         parameters: {
             query?: never;
             header?: never;
