@@ -51,6 +51,7 @@ import {
   type PassengerAddRequest,
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
+import { nextScheduleStatuses } from "@/lib/validation";
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -59,15 +60,6 @@ interface ScheduleDetailPanelProps {
   onClose: () => void;
   onDeleted: () => void;
 }
-
-const statuses = [
-  "planned",
-  "confirmed",
-  "in-flight",
-  "finished",
-  "canceled",
-  "pending",
-];
 
 type FormState = {
   aircraftId: string;
@@ -123,7 +115,7 @@ export function ScheduleDetailPanel({
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [atd, setAtd] = React.useState("");
   const [ata, setAta] = React.useState("");
-  const [nextStatus, setNextStatus] = React.useState("planned");
+  const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
   const [crewForm, setCrewForm] = React.useState<CrewAssignRequest>({
     crewId: "",
@@ -140,7 +132,7 @@ export function ScheduleDetailPanel({
       setForm(emptyForm);
       setAtd("");
       setAta("");
-      setNextStatus("planned");
+      setNextStatus("PLANNED");
       return;
     }
     if (schedule) {
@@ -158,7 +150,11 @@ export function ScheduleDetailPanel({
       });
       setAtd(formatLocalTime(schedule.atd));
       setAta(formatLocalTime(schedule.ata));
-      setNextStatus(schedule.status ?? "planned");
+      setNextStatus(
+        schedule.status
+          ? schedule.status.toUpperCase().replace(/-/g, "_")
+          : "PLANNED"
+      );
     }
   }, [schedule, isCreating]);
 
@@ -235,7 +231,7 @@ export function ScheduleDetailPanel({
       id: scheduleId,
       body: {
         status: nextStatus,
-        cancelReason: nextStatus === "canceled" ? cancelReason : undefined,
+        cancelReason: nextStatus === "CANCELED" ? cancelReason : undefined,
       },
     });
     toast.success(`상태가 ${nextStatus} 로 변경되었습니다.`);
@@ -288,6 +284,7 @@ export function ScheduleDetailPanel({
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const crews = crewsQuery.data ?? [];
   const passengers = passengersQuery.data ?? [];
+  const allowedNextStatuses = nextScheduleStatuses(schedule?.status);
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -518,15 +515,21 @@ export function ScheduleDetailPanel({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {statuses.map((s) => (
-                              <SelectItem key={s} value={s}>
-                                {s}
+                            {allowedNextStatuses.length === 0 ? (
+                              <SelectItem value={nextStatus} disabled>
+                                {nextStatus} (terminal)
                               </SelectItem>
-                            ))}
+                            ) : (
+                              allowedNextStatuses.map((s) => (
+                                <SelectItem key={s} value={s}>
+                                  {s}
+                                </SelectItem>
+                              ))
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
-                      {nextStatus === "canceled" && (
+                      {nextStatus === "CANCELED" && (
                         <div className="space-y-1.5">
                           <Label className="text-sm">Cancel Reason</Label>
                           <Input
