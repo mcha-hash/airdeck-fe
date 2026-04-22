@@ -30,6 +30,10 @@ import {
   SidebarContent,
   SidebarHeader,
 } from "@/components/ui/sidebar";
+import {
+  usePermissions,
+  resolveModuleFromHref,
+} from "@/hooks/use-permissions";
 
 type NavItemChild = {
   title: string;
@@ -155,6 +159,23 @@ const navItems: NavItem[] = [
 
 export function AppLNB() {
   const pathname = usePathname();
+  const { canRead } = usePermissions();
+
+  const visibleNavItems = navItems
+    .map((item) => {
+      const itemModule = resolveModuleFromHref(item.href);
+      if (itemModule && !canRead(itemModule)) return null;
+      if (!item.children) return item;
+      const visibleChildren = item.children.filter((child) => {
+        const childModule = resolveModuleFromHref(child.href);
+        return !childModule || canRead(childModule);
+      });
+      if (visibleChildren.length === 0 && itemModule && !canRead(itemModule)) {
+        return null;
+      }
+      return { ...item, children: visibleChildren };
+    })
+    .filter((item): item is NavItem => item !== null);
 
   return (
     <Sidebar className="border-r border-border bg-card print:hidden">
@@ -173,7 +194,7 @@ export function AppLNB() {
       </SidebarHeader>
       <SidebarContent className="p-4">
         <nav className="space-y-1">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const hasChildren =
               Array.isArray(item.children) && item.children.length > 0;
             const children: NavItemChild[] = hasChildren
