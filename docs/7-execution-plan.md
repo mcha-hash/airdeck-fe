@@ -2,7 +2,7 @@
 
 | 항목              | 내용                                                              |
 | ----------------- | ----------------------------------------------------------------- |
-| 버전              | 2.2.0                                                             |
+| 버전              | 2.3.0                                                             |
 | 작성일            | 2026-04-16                                                        |
 | 최종 수정일       | 2026-04-22                                                        |
 | 작성자            | junghoon                                                          |
@@ -41,7 +41,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 - 프론트엔드 UI/UX 약 70~80% 완성 (shadcn/ui + Tailwind).
 - 백엔드 Swagger 제공됨, 베이스 URL `http://192.168.0.20:8093`.
-- **Phase 0 인프라 완료** · **Phase 1 자원 5종 완료** · **Phase 2 예약 완료** · **Phase 3 운항스케줄 완료** · **Phase 5 사용자/역할 완료**, 시스템 설정은 BE 미구현으로 placeholder.
+- **Phase 0 인프라 완료** · **Phase 1 자원 5종 완료** · **Phase 2 예약 완료** · **Phase 3 운항스케줄 완료** · **Phase 5 사용자/역할/시스템 설정 완료** (Phase 5.3 BE `app-setting-controller` 연동 완료, 2026-04-22).
 - 최신 회귀: **Jest 26 스위트 109 건 통과** (2026-04-21, 상태 배지 공통화 리팩토링 반영).
 
 ### 1.2 실행 원칙
@@ -89,7 +89,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 2     | 예약 (`reservation-controller`)                | **완료**      | 예약 본체 + 예약-스케줄 서브리소스                                  |
 | 3     | 운항스케줄 (`schedule-controller`)             | **완료**      | 슬림 응답 기준 안정화                                               |
 | 4     | 문서 (일일로그/브리핑/FPL/W&B/파일/외부데이터) | 예정          | BE 일부 신규 엔티티 경로 확정 필요                                  |
-| 5     | 설정 / 대시보드 / 인증 / 마무리                | 부분 완료     | 사용자/역할 완료, 시스템설정 placeholder, 대시보드·운항이력 예정    |
+| 5     | 설정 / 대시보드 / 인증 / 마무리                | 부분 완료     | 사용자/역할/시스템설정 완료, 대시보드·운항이력 예정                 |
 | 6     | 공통 기능 & UX 개선                            | 예정          | 폼 유효성/페이지네이션/정렬/로딩 상태/비즈니스 규칙 완전 구현       |
 | 7     | 통합 테스트 & 안정화                           | 예정          | E2E / 회귀 / 성능 / 배포                                            |
 
@@ -344,14 +344,12 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [x] Impl: `builtIn: true` 역할 Delete 비활성 + "Built-in" 뱃지, 수정 시 `name` 불변
 - [x] Test: `services/__test__/role.test.ts` (5건) + 페이지 (3건)
 
-### 5.3 시스템 설정 (`settings-controller`, 9 EP) — `/setting/system` (`app_setting`)
+### 5.3 시스템 설정 (`app-setting-controller`, 5 EP) — `/setting/system` (`app_setting`) [완료]
 
-> **BE 미구현 — FE placeholder 적용됨**. `system-settings-form.tsx` 는 "Backend Not Ready" 카드로 교체됨. 아래 항목은 BE 구현 후 재개.
-
-- [ ] Impl: `src/services/settings.ts` — list/grouped/update(single & batch)/reset/export/import/restart-pending
-- [ ] Impl: 그룹별 폼 API 교체 (`AppSettingResponse`), placeholder 제거
-- [ ] Impl: 재시작 대기 배너
-- [ ] Test: 단일/일괄 수정 mutation
+- [x] Impl: `src/services/settings.ts` — list/detail/update (BE EP: GET 목록, GET/PUT `{key}`). grouped/batch/reset/export/import/restart-pending 은 BE 미제공으로 생략
+- [x] Impl: `category` 기반 동적 그룹 폼 (`AppSettingResponse`), placeholder 제거, `settingType` 별 Input/Switch/number 분기
+- [N/A] Impl: 재시작 대기 배너 — BE 스키마에 `requiresRestart` 필드 없음, 생략
+- [x] Test: 서비스 4건 (key factory / list / detail / update) + 페이지 4건 (정상/에러/빈/Save PUT 호출)
 
 ### 5.4 대시보드 (`dashboard-controller`, 5 EP) — `/dashboard`
 
@@ -524,7 +522,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 2     | 예약                      | **완료** 4/21                 | Jest 17 스위트 56건                 |
 | 3     | 운항스케줄                | **완료** 4/21                 | 슬림 응답 기준 안정화               |
 | 4     | 문서                      | 5/29~6/18 예정                | 일부 엔티티 경로 BE 확정 필요       |
-| 5     | 설정/대시보드/인증/마무리 | 5.1·5.2 완료 4/21, 나머지 6월 | system settings BE 대기             |
+| 5     | 설정/대시보드/인증/마무리 | 5.1·5.2·5.3 완료 4/21~22, 나머지 6월 | 대시보드·운항이력·감사로그 예정     |
 | 6     | 공통 기능 & UX            | 6/19~7/2 예정                 | 검증/페이지네이션/비즈니스 규칙     |
 | 7     | 통합 테스트 & 안정화      | 7/3~7/18 예정                 | MVP 출시 예정                       |
 
@@ -535,7 +533,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 4/16 (W1)       | Phase 0 완료, Keycloak init·API client·QueryProvider             |
 | 4/20~21 (W1)    | Phase 1~2 완료, v2.0~2.3 스키마 개편 수용                        |
 | 4/21 (W1)       | Phase 3 기본 완료, Phase 5 사용자/역할 완료, Status 배지 공통화  |
-| 4/22~5/7 (W2~3) | Phase 6 공통 UX 선행 (form-validation/paginated-list/validation/use-permissions), Phase 5.3 BE 진입 전 대기 |
+| 4/22~5/7 (W2~3) | Phase 6 공통 UX 선행 (form-validation/paginated-list/validation/use-permissions) 완료, Phase 5.3 시스템 설정 BE 연동 완료 (2026-04-22) |
 | 5/8~28          | Phase 4 문서 도메인 전체 (Daily Flight Log/Briefing/FPL/WB/File) |
 | 5/29~6/18       | Phase 5 나머지 (Dashboard/History/감사로그), mock 잔여 정리      |
 | 6/19~7/2        | Phase 6 공통 UX                                                  |
@@ -553,7 +551,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | R4  | 페이지 로딩 > 3초             | 중간 | 중간 | Phase 7 조기 Lighthouse, 번들 분석, lazy loading                            | Phase 7 |
 | R5  | 크로스 브라우저 호환성        | 낮음 | 중간 | Phase 7 수동 테스트, polyfill                                               | Phase 7 |
 | R6  | 테스트 커버리지 부족          | 중간 | 중간 | Phase 6~7 집중, 60% 목표                                                    | 진행 중 |
-| R7  | settings-controller BE 미구현 | 중간 | 중간 | FE placeholder 유지, BE 완성 후 Phase 5.3 재개                              | 대기    |
+| R7  | settings-controller BE 미구현 | 중간 | 중간 | BE `app-setting-controller` 배포(2026-04-22) 후 Phase 5.3 연동 완료         | 해소    |
 
 ---
 
@@ -637,7 +635,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [ ] Dashboard SSE 인증 방식 (`Authorization` 헤더 불가 → 쿼리 토큰 / fetch-stream 중 택일) — BE 협의
 - [ ] 신규 엔티티(briefing_packet, operation_flightplan, weight_balance 등) API 경로 최종 확정 (제안: REST 리소스명 snake_case, 예: `/api/v1/briefing-packets`)
 - [ ] `system_event_log` 감사 로그 API 노출 정책 (필수 vs 선택)
-- [ ] `settings-controller` 백엔드 구현 완료 시점 (현재 FE placeholder)
+- [x] `settings-controller` 백엔드 구현 완료 — `app-setting-controller` 5 EP (CRUD) 배포, FE 연동 완료 (2026-04-22)
 - [x] `src/lib/status.ts` 를 docs 확정 포맷과 동기화 — `SCHEDULE_STATUS.IN-FLIGHT` → `IN_FLIGHT` (하이픈→언더스코어), `RESERVATION_STATUS` 7단계(`REQUESTED/QUOTING/QUOTED/HOLDING` 등) → 5단계(`DRAFT/CONFIRMED/EXECUTING/COMPLETED/CANCELED`) 재정렬 **(2026-04-21 완료)**
 
 ---
@@ -657,6 +655,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 2.0.0 | 2026-04-21 | junghoon | **backend-sync 통합**. Phase 구조를 backend-sync 기준(0~5)으로 정비, 기존 Phase 4/5(공통 UX/통합 테스트)를 Phase 6/7로 재번호. 100-backend-sync.md 는 이관 stub 으로 슬림화.       |
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티/필드 네이밍 정렬, 예약 5단계·운항 6단계 상태 포맷(UPPERCASE) 통일, §10 에 status.ts 동기화 후속 이슈 추가                                                       |
 | 2.2.0 | 2026-04-22 | junghoon | Phase 3.5 (ScheduleFullResponse 재동기화) 완전 스킵 — BE `/operational-schedules/{id}/full` 엔드포인트 삭제 예정에 따라 §3.5·R7·주간 마일스톤·DoD 에서 재동기화 관련 내용 전부 제거. Phase 3 "기본 완료" → "완료" 승격. |
+| 2.3.0 | 2026-04-22 | junghoon | Phase 5.3 시스템 설정 BE 연동 완료 — `app-setting-controller` 5 EP(CRUD) 배포에 따라 `src/services/settings.ts` 신설(list/detail/update), `system-settings-form.tsx` placeholder 제거 후 `category` 기반 동적 그룹 폼으로 재작성, `settingType` 별 Input/Switch/number 분기. 재시작 배너는 BE 스키마에 `requiresRestart` 없음으로 생략. R7 해소, §10 settings-controller 항목 완료. Jest 33 스위트 169건 (+8). |
 
 ---
 
