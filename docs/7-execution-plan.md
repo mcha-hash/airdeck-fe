@@ -2,9 +2,9 @@
 
 | 항목              | 내용                                                              |
 | ----------------- | ----------------------------------------------------------------- |
-| 버전              | 2.1.0                                                             |
+| 버전              | 2.2.0                                                             |
 | 작성일            | 2026-04-16                                                        |
-| 최종 수정일       | 2026-04-21                                                        |
+| 최종 수정일       | 2026-04-22                                                        |
 | 작성자            | junghoon                                                          |
 | 백엔드 베이스 URL | `http://192.168.0.20:8093`                                        |
 | Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                       |
@@ -41,7 +41,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 - 프론트엔드 UI/UX 약 70~80% 완성 (shadcn/ui + Tailwind).
 - 백엔드 Swagger 제공됨, 베이스 URL `http://192.168.0.20:8093`.
-- **Phase 0 인프라 완료** · **Phase 1 자원 5종 완료** · **Phase 2 예약 완료** · **Phase 3 운항스케줄 기본 완료** (슬림 응답 재동기화 이월) · **Phase 5 사용자/역할 완료**, 시스템 설정은 BE 미구현으로 placeholder.
+- **Phase 0 인프라 완료** · **Phase 1 자원 5종 완료** · **Phase 2 예약 완료** · **Phase 3 운항스케줄 완료** · **Phase 5 사용자/역할 완료**, 시스템 설정은 BE 미구현으로 placeholder.
 - 최신 회귀: **Jest 26 스위트 109 건 통과** (2026-04-21, 상태 배지 공통화 리팩토링 반영).
 
 ### 1.2 실행 원칙
@@ -87,7 +87,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 0     | 인프라 구축                                    | **완료**      | 의존성·환경변수·OpenAPI·API 클라이언트·Auth Provider·TanStack Query |
 | 1     | 자원(마스터데이터)                             | **완료**      | 기체/헬기장/승무원/탑승객/거래처                                    |
 | 2     | 예약 (`reservation-controller`)                | **완료**      | 예약 본체 + 예약-스케줄 서브리소스                                  |
-| 3     | 운항스케줄 (`schedule-controller`)             | **기본 완료** | ScheduleFullResponse 기반 재동기화 이월 (3.5)                       |
+| 3     | 운항스케줄 (`schedule-controller`)             | **완료**      | 슬림 응답 기준 안정화                                               |
 | 4     | 문서 (일일로그/브리핑/FPL/W&B/파일/외부데이터) | 예정          | BE 일부 신규 엔티티 경로 확정 필요                                  |
 | 5     | 설정 / 대시보드 / 인증 / 마무리                | 부분 완료     | 사용자/역할 완료, 시스템설정 placeholder, 대시보드·운항이력 예정    |
 | 6     | 공통 기능 & UX 개선                            | 예정          | 폼 유효성/페이지네이션/정렬/로딩 상태/비즈니스 규칙 완전 구현       |
@@ -266,13 +266,6 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - 대시보드 타임라인/캘린더 합류 — **Phase 5.2**
 - 배정 충돌 UI — BE 구조화 에러 코드 제공 후
 - 기체/헬기장 Selector — **Phase 6**
-
-### 3.5 재동기화 필요 (v2.1.0 이슈)
-
-- [ ] BE 응답 슬림화에 따라 Schedule UI 를 `ScheduleFullResponse` (`/api/v1/operational-schedules/{id}/full`) 기반으로 재구성
-  - 현재 `services/schedule.ts` 의 `Schedule` 타입은 legacy denormalized 필드를 optional 로 확장한 임시 상태
-  - 목록은 슬림 `ScheduleResponse[]` + aircraft/heliport 별도 조회(Map) 또는 list 전용 join 엔드포인트 BE 요청
-  - 영향 파일: `schedule-card.tsx`, `schedule-detail-panel.tsx`, `schedule-list-panel.tsx`, `schedule-timeline-view.tsx`, `crew-schedule-timeline-view.tsx`
 
 ---
 
@@ -529,7 +522,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 0     | 인프라 구축               | **완료** 4/21                 | keycloak-js 제거, BE 경유 인증 전환 |
 | 1     | 자원(마스터데이터)        | **완료** 4/20                 | Jest 45건                           |
 | 2     | 예약                      | **완료** 4/21                 | Jest 17 스위트 56건                 |
-| 3     | 운항스케줄                | **기본 완료** 4/21            | 3.5 재동기화 이월                   |
+| 3     | 운항스케줄                | **완료** 4/21                 | 슬림 응답 기준 안정화               |
 | 4     | 문서                      | 5/29~6/18 예정                | 일부 엔티티 경로 BE 확정 필요       |
 | 5     | 설정/대시보드/인증/마무리 | 5.1·5.2 완료 4/21, 나머지 6월 | system settings BE 대기             |
 | 6     | 공통 기능 & UX            | 6/19~7/2 예정                 | 검증/페이지네이션/비즈니스 규칙     |
@@ -542,7 +535,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 4/16 (W1)       | Phase 0 완료, Keycloak init·API client·QueryProvider             |
 | 4/20~21 (W1)    | Phase 1~2 완료, v2.0~2.3 스키마 개편 수용                        |
 | 4/21 (W1)       | Phase 3 기본 완료, Phase 5 사용자/역할 완료, Status 배지 공통화  |
-| 4/22~5/7 (W2~3) | Phase 3.5 재동기화, Phase 5.3 BE 진입 전 대기                    |
+| 4/22~5/7 (W2~3) | Phase 6 공통 UX 선행 (form-validation/paginated-list/validation/use-permissions), Phase 5.3 BE 진입 전 대기 |
 | 5/8~28          | Phase 4 문서 도메인 전체 (Daily Flight Log/Briefing/FPL/WB/File) |
 | 5/29~6/18       | Phase 5 나머지 (Dashboard/History/감사로그), mock 잔여 정리      |
 | 6/19~7/2        | Phase 6 공통 UX                                                  |
@@ -560,8 +553,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | R4  | 페이지 로딩 > 3초             | 중간 | 중간 | Phase 7 조기 Lighthouse, 번들 분석, lazy loading                            | Phase 7 |
 | R5  | 크로스 브라우저 호환성        | 낮음 | 중간 | Phase 7 수동 테스트, polyfill                                               | Phase 7 |
 | R6  | 테스트 커버리지 부족          | 중간 | 중간 | Phase 6~7 집중, 60% 목표                                                    | 진행 중 |
-| R7  | Phase 3 재동기화 지연         | 중간 | 높음 | `ScheduleFullResponse` 기반 재작업 우선순위화, list join 엔드포인트 BE 요청 | 활성    |
-| R8  | settings-controller BE 미구현 | 중간 | 중간 | FE placeholder 유지, BE 완성 후 Phase 5.3 재개                              | 대기    |
+| R7  | settings-controller BE 미구현 | 중간 | 중간 | FE placeholder 유지, BE 완성 후 Phase 5.3 재개                              | 대기    |
 
 ---
 
@@ -599,7 +591,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 0     | 로그인/로그아웃, API 클라이언트 Unit, Query Provider, 토스트 통합            |
 | 1     | 자원 5종 API 연동 + 테스트, mock 제거                                        |
 | 2     | 예약 CRUD + 확정 + 스케줄 서브리소스                                         |
-| 3     | 스케줄 CRUD + 상태·시간 PATCH + 승무원/탑승객 배정 + 재동기화(3.5)           |
+| 3     | 스케줄 CRUD + 상태·시간 PATCH + 승무원/탑승객 배정                         |
 | 4     | 문서 4개 화면 + 파일/외부데이터                                              |
 | 5     | 사용자/역할/설정/대시보드/운항이력/인증/감사로그, mock 완전 제거             |
 | 6     | 검증/페이지네이션/정렬/Skeleton/비즈니스 규칙 완전 구현                      |
@@ -646,7 +638,6 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [ ] 신규 엔티티(briefing_packet, operation_flightplan, weight_balance 등) API 경로 최종 확정 (제안: REST 리소스명 snake_case, 예: `/api/v1/briefing-packets`)
 - [ ] `system_event_log` 감사 로그 API 노출 정책 (필수 vs 선택)
 - [ ] `settings-controller` 백엔드 구현 완료 시점 (현재 FE placeholder)
-- [ ] `ScheduleFullResponse` 기반 list join 엔드포인트 제공 여부 (Phase 3.5)
 - [x] `src/lib/status.ts` 를 docs 확정 포맷과 동기화 — `SCHEDULE_STATUS.IN-FLIGHT` → `IN_FLIGHT` (하이픈→언더스코어), `RESERVATION_STATUS` 7단계(`REQUESTED/QUOTING/QUOTED/HOLDING` 등) → 5단계(`DRAFT/CONFIRMED/EXECUTING/COMPLETED/CANCELED`) 재정렬 **(2026-04-21 완료)**
 
 ---
@@ -665,6 +656,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | —     | 2026-04-21 | junghoon | (구 backend-sync v2.3.0) 설정 화면 user/role API 연동, system settings placeholder 전환, Jest 24 스위트 97건                                                                       |
 | 2.0.0 | 2026-04-21 | junghoon | **backend-sync 통합**. Phase 구조를 backend-sync 기준(0~5)으로 정비, 기존 Phase 4/5(공통 UX/통합 테스트)를 Phase 6/7로 재번호. 100-backend-sync.md 는 이관 stub 으로 슬림화.       |
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티/필드 네이밍 정렬, 예약 5단계·운항 6단계 상태 포맷(UPPERCASE) 통일, §10 에 status.ts 동기화 후속 이슈 추가                                                       |
+| 2.2.0 | 2026-04-22 | junghoon | Phase 3.5 (ScheduleFullResponse 재동기화) 완전 스킵 — BE `/operational-schedules/{id}/full` 엔드포인트 삭제 예정에 따라 §3.5·R7·주간 마일스톤·DoD 에서 재동기화 관련 내용 전부 제거. Phase 3 "기본 완료" → "완료" 승격. |
 
 ---
 

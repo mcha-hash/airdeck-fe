@@ -6,8 +6,8 @@ import {
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
 
-// Schedule 은 BE 슬림 응답. denormalized 필드(aircraftRegistration, *HeliportCode 등)는
-// ScheduleFullResponse(/full) 에 분리되어 있음 — Phase 3 재동기화 시 UI 를 Full 기반으로 전환.
+// BE 슬림 `ScheduleResponse` 를 운영 스키마로 사용. 응답에 따라 denormalized join 필드
+// (aircraftRegistration, *HeliportCode 등) 가 선택적으로 포함될 수 있음을 수용한 union.
 export type Schedule = components["schemas"]["ScheduleResponse"] & {
   scheduleNo?: string;
   flightDate?: string;
