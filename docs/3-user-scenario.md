@@ -20,6 +20,7 @@
 - [도메인 정의서](./1-domain-definition.md)
 - [PRD](./2-prd.md)
 - [프로젝트 구조](./4-project-structure.md)
+- [와이어프레임](./8-wireframe.md)
 
 ---
 

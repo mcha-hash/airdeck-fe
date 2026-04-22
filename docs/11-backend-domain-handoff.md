@@ -1,0 +1,381 @@
+# AirDeck 백엔드 도메인 핸드오프 가이드 (BE 공유용)
+
+| 항목       | 내용       |
+| ---------- | ---------- |
+| 버전       | 1.0.0      |
+| 작성일     | 2026-04-22 |
+| 작성자     | junghoon   |
+| 대상 독자  | 백엔드 개발자 |
+| 기준 ERD   | v2.0.1     |
+
+### 참조 문서
+
+- [도메인 정의서](./1-domain-definition.md)
+- [ERD v2.0.1](./6-erd.md) — 엔티티/필드/제약 완전 명세
+- [도메인 관계 가이드 (FE 상세 폼 참조)](./10-domain-relations.md) — FE 관점 요약본
+- [실행계획](./7-execution-plan.md) — 협업 일정 및 Phase 진행
+- [백엔드 수정 요청 트래커](./backend-todo.md) — FE가 요청한 BE 변경 사항 3건
+
+---
+
+## 1. 이 문서의 목적
+
+FE 팀이 현재 이해한 **도메인 흐름**, **상태 전환 규칙**, **자원 배정 제약**을 BE 개발자에게 공유하고, **BE 구현 시 확인할 체크포인트**와 **현재 FE가 요청 중인 BE 변경 사항**을 연계하기 위한 문서입니다.
+
+ERD(`6-erd.md`)는 **스키마 기준 전체 명세**이고, `10-domain-relations.md`는 **FE 폼 구현 관점의 재정렬**이라면, 본 문서는 **BE가 책임져야 할 트리거 지점 + 현재 FE의 대기 요청**을 정리한 협업 체크리스트입니다.
+
+---
+
+## 2. 핵심 엔티티 3축
+
+| 엔티티 | 역할 | 생성 조건 |
+|---|---|---|
+| `reservation_contract` | 거래처 기간 단위 계약. 여러 운항편을 하나의 계약으로 묶음 | 영업이 거래처와 합의 후 수동 생성 |
+| `reservation_schedule` | 계약 내 개별 운항편 예약 단위. 자원 미배정 "요청" 상태 | 계약 생성 시 또는 이후 편 단위 추가 |
+| `operation_schedule` | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위 | 디스패처가 예약 확정 시 생성 (또는 B-007 독립 생성) |
+
+**카디널리티**
+```
+customer_company  1 ── *  reservation_contract
+                            1 ── *  reservation_schedule
+                                    1 ── 0..1  operation_schedule
+```
+
+예약 → 운항이 `0..1`인 이유: 예약이 확정 없이 취소될 수 있고, 확정 시 정확히 1건의 운항 레코드만 매핑됩니다.
+
+---
+
+## 3. 상태 전환 규칙 — BE에서 트리거해야 하는 지점
+
+### 3.1 상태 전환 다이어그램
+
+```
+[contract]       DRAFT → CONFIRMED → EXECUTING → COMPLETED
+                             ↘ CANCELED → 하위 운항 모두 CANCELED (B-008)
+[reservation_schedule]  PENDING → CONFIRMED → EXECUTING → COMPLETED / CANCELED
+[operation_schedule]    PENDING ─→ PLANNED (B-010)
+                                ─→ CONFIRMED (B-011)
+                                ─→ IN_FLIGHT (B-012)
+                                ─→ FINISHED → crew 비행시간 갱신 (B-013, B-020)
+```
+
+### 3.2 각 규칙별 BE 구현 관점
+
+| 규칙 | 트리거 | BE 책임 | 체크포인트 |
+|---|---|---|---|
+| **B-008** | contract CANCELED | 하위 모든 operation_schedule → CANCELED 자동 전이 | 트랜잭션 원자성. IN_FLIGHT 운항 포함 시 거부(B-014). CASCADE DELETE vs 상태 UPDATE 판단 필요 |
+| **B-009** | 모든 reservation_schedule COMPLETED | contract → COMPLETED 자동 전환 | 배치 확인 쿼리 vs 이벤트 기반 판단 필요 |
+| **B-010** | 기체 + PIC 모두 배정 완료 | operation PENDING → PLANNED 자동 | operation_crew 테이블에서 `role='pic'` 레코드 존재 + aircraft_info_id NOT NULL 확인 시점. 어느 API에서 실행? (POST crew, PUT schedule 등) |
+| **B-011** | FPL 승인 완료 | PLANNED → CONFIRMED 자동 | operation_flightplan.status=APPROVED 감지 시 실행. 이벤트 훅 or 폴링? |
+| **B-012** | actual_departure(ATD) 기록 | CONFIRMED → IN_FLIGHT 자동 | PATCH `/operation-schedules/{id}/times`에서 actual_departure 입력 시 실행. 검증: 예정 시간보다 뒤일 수 없음? |
+| **B-013** | actual_arrival(ATA) 기록 | IN_FLIGHT → FINISHED + crew 비행시간 갱신 | B-020과 동일 트랜잭션. 비행시간 = ATA - ATD (분 or 시간 단위?). PIC/SIC만 갱신 or CREW도? |
+| **B-014** | (제약) IN_FLIGHT 상태 | CANCELED 전환 불가. 그 외 상태에서만 취소 가능 | status check before CANCELED update |
+
+---
+
+## 4. 자원 배정 규칙 — 동시성/참조 무결성
+
+### 4.1 기종 자격 (B-001)
+
+```sql
+-- FE가 operation_crew 생성하기 전에, BE가 다음을 검증해야 함
+SELECT crew_experience 
+  FROM crew_experience 
+ WHERE crew_member_id = ?
+   AND aircraft_type = (SELECT aircraft_type FROM aircraft_info WHERE id = ?)
+   AND qualification_status = 'QUALIFIED'
+```
+
+**BE 구현점**: `POST /operation-schedules/{id}/crew` 또는 `PUT /crew/{crewId}` 시 반드시 validation layer에서 위 쿼리 실행.
+
+### 4.2 동일 시간대 중복 배정 금지 (B-002: 승무원, B-005: 기체)
+
+```sql
+-- 승무원 중복 배정 check (B-002)
+SELECT COUNT(*) 
+  FROM operation_crew oc
+  JOIN operation_schedule os ON oc.operation_schedule_id = os.id
+ WHERE oc.crew_member_id = ?
+   AND os.estimated_departure < ? (신규 ATA)
+   AND os.estimated_arrival > ? (신규 ETD)
+   AND os.status NOT IN ('CANCELED', 'FINISHED')  -- 제외할 상태?
+
+-- 기체 중복 배정 check (B-005)
+SELECT COUNT(*) 
+  FROM operation_schedule
+ WHERE aircraft_info_id = ?
+   AND estimated_departure < ? (신규 ATA)
+   AND estimated_arrival > ? (신규 ETD)
+   AND status NOT IN ('CANCELED', 'FINISHED')
+```
+
+**BE 구현점**: 
+- 애플리케이션 validation layer에서 실행 (DB 제약보다 사용자 친화적 에러)
+- 조회 후 저장 사이 race condition 방지 → 트랜잭션 격리 수준 REPEATABLE READ 이상
+- FE와 BE가 동일하게 시간 겹침 판정 필수
+
+### 4.3 헬리포트 인가 유효성 (B-019)
+
+```sql
+-- operation_schedule 생성 시 origin/destination 각각 검증
+SELECT * FROM heliport_clearance
+ WHERE heliport_info_id = ? (origin or destination)
+   AND clearance_status = 'ACTIVE'
+   AND valid_from <= NOW()
+   AND valid_until > NOW()
+ LIMIT 1
+```
+
+**BE 구현점**: 스케줄 생성/수정 시 origin + destination 각각 유효한 clearance 확인. NULL clearance 허용 여부 확정 필요.
+
+---
+
+## 5. 탑승객 스냅샷 모델 (B-016/017)
+
+```
+customer_passenger (원본)
+    ↓ (operation_schedule 생성 시점)
+flight_passenger_manifest (스냅샷)
+    ├─ operation_schedule_id
+    ├─ customer_passenger_id (스냅샷 시점의 원본 참조)
+    ├─ seat_number
+    └─ (이후 원본 변경과 무관 — 항공법 증거 자료 보존)
+```
+
+**BE 책임**: 
+1. `POST /operation-schedules` 생성 시, reservation_schedule 연결 여부 확인
+2. 연결되어 있으면, 해당 reservation의 탑승객 목록을 `flight_passenger_manifest`에 스냅샷 기록
+3. 스냅샷 이후 customer_passenger 원본 수정은 과거 flight_passenger_manifest에 영향 X
+4. 스냅샷 불변 강제: flight_passenger_manifest 직접 UPDATE 제약
+
+---
+
+## 6. 운항 문서 관계
+
+| 문서 | operation_schedule 관계 | 특이사항 |
+|---|---|---|
+| `operation_flightplan` | 1:1 | FPL. DRAFT→FILED→APPROVED→ACTIVE→CLOSED |
+| `briefing_packet` | 1:1 | 기상/NOTAM 요약. weather_cache 참조(N:0..1) |
+| `weight_balance` | **1:N** | 재계산 이력 누적. DRAFT→CALCULATED→APPROVED→EXECUTED. **이력 보존 필수** |
+| `daily_operation_log` | N:1 | 날짜당 1건(`operation_date` UNIQUE, B-021) |
+| `file_metadata` | 각 문서와 1:1 | 실파일 메타 |
+| `weather_cache` | briefing_packet 경유 | 외부 기상 API 캐시, `valid_until` 유효성 제어 |
+
+**BE 주의**: `weight_balance`는 1:N이므로, 운항별 "최신 APPROVED W&B" + "이력 목록" 조회 API 분리 설계 필요. FE에서 "현재 W&B"와 "이력 뷰" 구분해 표시.
+
+---
+
+## 7. 🆕 `app_setting` 분할 계획
+
+### 7.1 현황
+
+현재 단일 `app_setting` 테이블(key-value 전역 설정)을 두 엔티티로 분리할 예정입니다.
+
+### 7.2 제안 스키마
+
+**`system_setting`** (기존 app_setting 용도 계승)
+- 전역 / 관리자 전용 설정
+- 예: 기본 통화, 지연 임계값, 외부 API 엔드포인트, 로그 보관 기간
+- 권한: Admin only
+
+**`user_setting`** (신규)
+- 사용자별 개인 설정
+- 예: 테마(light/dark), 언어, 알림 on/off, 대시보드 레이아웃
+- FK: `user_id` (현재 토큰으로 식별되는 사용자)
+- 권한: 본인 외 접근 제한 (RLS or 서비스 레이어 가드)
+
+### 7.3 FE가 필요한 스펙 5가지
+
+1. **엔드포인트 설계**
+   ```
+   [시스템 설정 — 관리자 전용]
+   GET    /api/v1/system-settings                  -- 모든 설정 목록
+   GET    /api/v1/system-settings/{key}            -- 특정 설정 조회
+   PUT    /api/v1/system-settings/{key}            -- 특정 설정 수정
+
+   [사용자 설정 — 본인만]
+   GET    /api/v1/user-settings/me                 -- 현재 사용자 설정
+   PUT    /api/v1/user-settings/me/{key}           -- 현재 사용자 설정 수정
+   ```
+
+2. **인증 컨텍스트**: user_setting은 JWT에서 파싱한 user_id로 현재 사용자 자동 식별
+
+3. **기본값 정책**: user_setting에서 미설정 키 조회 시 응답?
+   - (A) NULL 반환
+   - (B) 404 에러
+   - (C) system_setting fallback (있으면 반환)
+   → BE 정책 확정 필요
+
+4. **마이그레이션**: 기존 app_setting 중
+   - 개인화 키 (user_id별로 달라야 할) → user_setting으로 이전
+   - 대부분은 system_setting으로 그대로 이관
+
+5. **FE 영향 파일 힌트** (기능 시 반영)
+   ```
+   src/app/(main)/setting/system/page.tsx          -- system_setting 전용으로 분리
+   src/app/(main)/setting/profile/*                -- user_setting UI 신규 추가 (위치는 FE 결정)
+   src/services/app-setting.ts 또는 split:
+      → src/services/system-setting.ts
+      → src/services/user-setting.ts
+   ```
+
+**BE에 요청**: 스키마 초안 & 엔드포인트 설계 공유 시, 위 5가지 관점을 답해주면 FE 작업 일정에 반영 가능합니다.
+
+---
+
+## 8. 현재 미해결 BE 요청 3건
+
+### 8.1 Crew 비활성화 이중 경로 정리 (CREW_001)
+
+**상황**
+- Ban 버튼 (`PATCH /crew-members/{id}/deactivate`) vs Status Select → INACTIVE (`PUT /crew-members/{id}`)
+- 비활성화 사유 추적 불일치
+
+**요청**
+- 옵션 A: `PUT`에서 `status=INACTIVE` 거부, 반드시 deactivate 엔드포인트 사용 강제
+- 옵션 B: `PUT`으로 INACTIVE 전환 시 `deactivateReason` 필수 검증
+- 재활성화 `PATCH /activate` 엔드포인트 추가 여부 결정
+
+**FE 영향**: 결정 후 Status Select 동작(disable/hint) 재조정
+
+### 8.2 Crew "삭제 가능 여부" 사전 조회 + flight-hours 집계 일관성 (CREW_002)
+
+**실사례**: T-4vakh3 (uuid: 5d9a78ad-c41f-4fb4-af0b-24a334d3c79b)
+- 리스트 `totalFlightHours` = 0
+- 디테일 `/flight-hours` 응답 = 0
+- **그런데 DELETE 실패** → "비행 이력이 존재하여 삭제할 수 없습니다"
+- **원인**: BE는 "레코드 존재"를 감지하는데, FE는 "시간 합계"로 판단 → 불일치
+
+**요청 사항**
+
+1. **(핵심) CrewMemberResponse에 "삭제 가능 여부" 필드 추가**
+   ```json
+   {
+     "id": "...",
+     "name": "...",
+     "isDeletable": false,
+     "deleteBlockedReason": "FLIGHT_HISTORY_EXISTS"
+   }
+   ```
+   → FE가 삭제 버튼 사전 disable + 이유 표시 가능
+
+2. **(부차) `flight-hours` 집계 기준 명세**: 
+   - `totalHours`가 "자동 집계한 비행 시간 합"인지 "수동 입력 누적"인지 명확히
+
+3. **(공통) 타 리소스 동일 스펙**: fleet, heliport, passenger, company도 같은 패턴
+
+**FE 영향**: 
+- 리스트/상세 화면 "이력 있음" 판단을 `totalFlightHours > 0` 대신 `!isDeletable`로 교체
+- T-4vakh3 같은 "시간 0인데 레코드 있음" 케이스도 사전 차단 가능
+
+### 8.3 CrewMemberResponse.totalFlightHours 의미 확정 (CREW_003)
+
+**질문**: 이 값이
+- (a) 수동 입력 누적 시간인지
+- (b) 비행 로그에서 자동 집계한 실시간 값인지
+
+**요청**: 자동 집계가 원칙. 자동이 어렵다면, 리스트 응답에 `hasFlightHistory: boolean` 플래그 추가(N+1 방지).
+
+**FE 영향**: 자동 집계 확정 시 현재 로직 그대로. 플래그 추가 시 리스트 힌트 기준 교체.
+
+---
+
+## 9. 비즈니스 규칙 체크리스트 (BE 구현 확인 항목)
+
+| 규칙 | 검증 대상 | BE 구현 위치 (권장) |
+|---|---|---|
+| B-001 | 기종 자격 | `POST /crew`, `PUT /crew` validation layer |
+| B-002 | 승무원 중복 배정 | `POST /operation-schedules/{id}/crew` save layer |
+| B-003 | PIC 필수 | operation_crew 영속화 전 COUNT check |
+| B-004 | 기체 상태(AVAILABLE 필수) | `POST /operation-schedules` validation |
+| B-005 | 기체 중복 배정 | `POST /operation-schedules` save layer |
+| B-006 | Confirmed 계약에서만 스케줄 생성 | `POST /operation-schedules` check |
+| B-007 | 스케줄 독립 생성 허용 | reservation_schedule_id nullable |
+| B-008 | 계약 취소 → 운항 취소 연쇄 | `PUT /contracts/{id}/status=CANCELED` 트랜잭션 |
+| B-009 | 모든 예약 완료 → 계약 완료 | `PATCH /schedules/{id}/status=FINISHED` 후 배치 확인 |
+| B-010 | 기체+PIC 배정 → PLANNED 자동 | operation_crew 또는 aircraft 배정 순간 이벤트 |
+| B-011 | FPL 승인 → CONFIRMED | operation_flightplan.status=APPROVED 감지 |
+| B-012 | ATD 기록 → IN_FLIGHT | `PATCH /operation-schedules/{id}/times` |
+| B-013 | ATA 기록 → FINISHED + 비행시간 갱신 | 동일 트랜잭션 (B-020) |
+| B-014 | IN_FLIGHT 취소 불가 | `PATCH /status=CANCELED` status check |
+| B-015 | 탑승객 soft delete | customer_passenger.deleted_at |
+| B-016 | 운항 명단 스냅샷 | `POST /operation-schedules` 시 manifest 자동 생성 |
+| B-017 | 스냅샷 불변성 | flight_passenger_manifest UPDATE 제약 |
+| B-018 | 비활성 헬리포트 차단 | operation_schedule 생성 시 heliport_info.status=ACTIVE check |
+| B-019 | 헬리포트 인가 유효성 | origin + destination clearance valid_from/until check |
+| B-020 | 비행시간 자동 갱신 | `PATCH /status=FINISHED` 동일 트랜잭션 |
+| B-021 | 일일 로그 중복 방지 | daily_operation_log.operation_date UNIQUE |
+| B-022 | 탑승객 만료 처리 | 배치 job or 조회 시 필터 |
+
+---
+
+## 10. API 응답 구조 (참고)
+
+FE가 현재 기준으로 기대하는 응답 형식 (ERD 기반):
+
+```json
+// 리스트 응답
+{
+  "content": [...],        // 배열 직접 반환 (v2.0+ wrapper 제거)
+  "page": 0,
+  "size": 20,
+  "totalElements": 100
+}
+
+// 상세 응답
+{
+  "id": "uuid",
+  "status": "ACTIVE",      // UPPERCASE + underscore
+  "createdAt": "2026-04-22T10:00:00",
+  "...": "..."
+}
+
+// 에러 응답 (FE가 이미 처리 중)
+{
+  "error": {
+    "code": "CREW_002",              // 식별 가능한 상수
+    "message": "한국어 사용자 메시지", 
+    "details": null,
+    "timestamp": "2026-04-22T...",
+    "path": "/api/v1/..."
+  }
+}
+```
+
+---
+
+## 11. 용어 정리 (BE/FE 공통 사전)
+
+| 용어 | 설명 | 예시 |
+|---|---|---|
+| PIC | Pilot in Command (기장) | operation_crew.role = 'pic' |
+| SIC | Second in Command (부기장) | operation_crew.role = 'sic' |
+| CREW | 일반 승무원/기술진 | operation_crew.role = 'crew' |
+| ATD | Actual Time of Departure (실제 출발 시각) | operation_schedule.actual_departure |
+| ATA | Actual Time of Arrival (실제 도착 시각) | operation_schedule.actual_arrival |
+| FPL | Flight Plan (비행계획서) | operation_flightplan |
+| W&B | Weight & Balance (중량 및 평형) | weight_balance |
+| manifest | 탑승객 명단 스냅샷 | flight_passenger_manifest |
+| clearance | 헬리포트 인가 | heliport_clearance |
+| **상태 enum** | **대문자 + 언더스코어** | `PENDING`, `IN_FLIGHT` (NOT `pending`, `in-flight`) |
+
+---
+
+## 12. 문서 갱신 트리거
+
+본 문서를 언제 갱신할지 정하는 기준:
+
+- [ ] ERD 버전 변경 (테이블 추가/필드 변경)
+- [ ] 비즈니스 규칙(B-00x) 추가 또는 변경
+- [ ] backend-todo.md 항목 반영 완료
+- [ ] 상태 enum 값 또는 전환 로직 변경
+- [ ] app_setting 분할(§7) 스키마 확정 후
+
+---
+
+## 참고 자료
+
+**스키마 기준 명세** → [ERD v2.0.1](./6-erd.md)  
+**FE 폼 구현 참고** → [도메인 관계 가이드](./10-domain-relations.md)  
+**협업 체크리스트** → [실행계획](./7-execution-plan.md) Phase 구조  
+**현재 미해결 요청** → [백엔드 수정 요청](./backend-todo.md) (3건 요약 above)

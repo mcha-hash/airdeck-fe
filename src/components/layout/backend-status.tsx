@@ -1,0 +1,134 @@
+"use client";
+
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Wifi, WifiOff, Loader2 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+type HealthStatus = "online" | "offline" | "checking";
+
+interface PingResult {
+  ok: boolean;
+  status?: number;
+  error?: string;
+}
+
+async function pingBackend(): Promise<PingResult> {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!base) return { ok: false, error: "NEXT_PUBLIC_API_BASE_URL 미설정" };
+  try {
+    // Swagger 스펙 엔드포인트로 가벼운 live check (공개 경로)
+    const res = await fetch(`${base.replace(/\/$/, "")}/api-docs`, {
+      method: "GET",
+      cache: "no-store",
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Network error",
+    };
+  }
+}
+
+export function BackendStatus() {
+  const query = useQuery({
+    queryKey: ["backend-health"],
+    queryFn: pingBackend,
+    refetchInterval: 30_000, // 30초마다 자동 체크
+    refetchOnWindowFocus: true,
+    retry: 0,
+    staleTime: 0,
+  });
+
+  const hasResult = query.data !== undefined;
+  const isOnline = query.data?.ok === true;
+  const status: HealthStatus = !hasResult
+    ? "checking"
+    : isOnline
+      ? "online"
+      : "offline";
+
+  const lastChecked = query.dataUpdatedAt
+    ? new Date(query.dataUpdatedAt).toLocaleTimeString("ko-KR")
+    : null;
+
+  const base =
+    process.env.NEXT_PUBLIC_API_BASE_URL ?? "(NEXT_PUBLIC_API_BASE_URL 미설정)";
+
+  const Icon =
+    status === "checking" ? Loader2 : status === "online" ? Wifi : WifiOff;
+
+  // style-guide §3 시맨틱 색상 — CONFIRMED(green-600) / CANCELED(red-600) / In Progress(primary)
+  const toneClass = {
+    online:
+      "text-green-600 border-green-500/20 bg-green-500/10 hover:bg-green-500/15",
+    offline:
+      "text-red-600 border-red-500/20 bg-red-500/10 hover:bg-red-500/15",
+    checking:
+      "text-primary border-primary/20 bg-primary/10 hover:bg-primary/15",
+  }[status];
+
+  const label = {
+    online: "ONLINE",
+    offline: "OFFLINE",
+    checking: "CHECKING",
+  }[status];
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={`백엔드 서버 상태: ${status}`}
+          onClick={() => query.refetch()}
+          disabled={query.isFetching}
+          className={cn(
+            "inline-flex items-center justify-center gap-2 rounded-md border px-2.5 h-9 text-xs font-mono transition-colors",
+            "disabled:opacity-60",
+            toneClass
+          )}
+        >
+          <Icon
+            className={cn(
+              "h-4 w-4 shrink-0",
+              (status === "checking" || query.isFetching) && "animate-spin"
+            )}
+          />
+          <span className="hidden sm:inline">{label}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-xs">
+        <div className="space-y-1">
+          <p className="font-semibold">
+            {status === "online"
+              ? "백엔드 서버 정상"
+              : status === "offline"
+                ? "백엔드 서버 응답 없음"
+                : "백엔드 상태 확인 중..."}
+          </p>
+          <p className="font-mono text-[10px] opacity-80">{base}</p>
+          {query.data?.status ? (
+            <p className="text-[10px]">HTTP {query.data.status}</p>
+          ) : null}
+          {query.data?.error ? (
+            <p className="text-[10px] text-red-300">{query.data.error}</p>
+          ) : null}
+          {lastChecked ? (
+            <p className="text-[10px] opacity-70">
+              마지막 체크: {lastChecked}
+            </p>
+          ) : null}
+          <p className="text-[10px] opacity-70">
+            클릭 시 즉시 재확인 (자동 30초)
+          </p>
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}

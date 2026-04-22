@@ -1216,6 +1216,7 @@ flight_cost {
 - [사용자 시나리오](./3-user-scenario.md) — 사용자 관점의 기능 요구사항
 - [프로젝트 구조](./4-project-structure.md) — 코드 구조 및 구현 원칙
 - [실행계획](./7-execution-plan.md) — Phase 별 백엔드 API 연동 체크리스트 및 진행 상황 (구 `100-backend-sync.md` 통합)
+- [도메인 관계 가이드 (FE 상세 폼 참조)](./10-domain-relations.md) — 본 ERD를 바탕으로 예약/운항/자원 관계·상태 전환·UX 체크포인트를 추린 FE 개발 참조 요약본
 
 ---
 

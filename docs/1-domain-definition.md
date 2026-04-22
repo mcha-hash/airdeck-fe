@@ -13,6 +13,8 @@
 - [PRD](./2-prd.md)
 - [사용자 시나리오](./3-user-scenario.md)
 - [프로젝트 구조](./4-project-structure.md)
+- [ERD](./6-erd.md)
+- [도메인 관계 가이드](./10-domain-relations.md)
 
 ### 변경 이력
 

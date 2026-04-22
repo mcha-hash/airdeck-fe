@@ -19,6 +19,9 @@
 - [사용자 시나리오](./3-user-scenario.md)
 - [프로젝트 구조](./4-project-structure.md) — 환경 변수는 **9.1**, Status 배지 컨벤션은 **13**
 - [ERD](./6-erd.md)
+- [도메인 관계 가이드](./10-domain-relations.md) — FE 상세 폼 구현 시 관계·상태 전환·UX 체크포인트 요약본
+- [백엔드 수정 요청 트래커](./backend-todo.md) — BE 변경이 들어와야 FE 가 완결되는 대기 목록
+- [백엔드 도메인 핸드오프](./11-backend-domain-handoff.md) — BE 공유용 도메인 요약 + app_setting 분할 계획 + 현재 대기 요청 3건
 
 ---
 

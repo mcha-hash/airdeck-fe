@@ -12,6 +12,8 @@
 - [도메인 정의서](./1-domain-definition.md)
 - [PRD](./2-prd.md)
 - [사용자 시나리오](./3-user-scenario.md)
+- [스타일 가이드](./9-style-guide.md)
+- [도메인 관계 가이드](./10-domain-relations.md) — 상세 폼 구현 시 엔티티 관계·상태 전환·UX 체크포인트 참조
 
 ### 변경 이력
 

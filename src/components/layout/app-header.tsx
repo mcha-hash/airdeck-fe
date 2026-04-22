@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./theme-toggle";
+import { BackendStatus } from "./backend-status";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Languages } from "lucide-react";
 
@@ -72,6 +73,8 @@ export function AppHeader() {
         </div>
 
         <div className="flex items-center gap-4">
+          <BackendStatus />
+
           <ThemeToggle />
 
           <Button variant="ghost" size="icon" aria-label="Language toggle (예정)">

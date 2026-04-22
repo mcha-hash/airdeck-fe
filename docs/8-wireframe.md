@@ -11,8 +11,7 @@
 
 - [PRD](./2-prd.md)
 - [사용자 시나리오](./3-user-scenario.md)
-- [프로젝트 구조](./4-project-structure.md)
-- [ERD](./6-erd.md)
+- [스타일 가이드](./9-style-guide.md)
 
 ### 변경 이력
 
