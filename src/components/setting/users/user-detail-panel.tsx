@@ -14,7 +14,9 @@ import {
   Save,
   User as UserIcon,
   Key,
+  Settings,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { UserResponse, UserCreateRequest, UserUpdateRequest } from "@/services/user";
@@ -199,9 +201,17 @@ export function UserDetailPanel({
       <form onSubmit={handleSubmit} noValidate className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <Tabs defaultValue="basic" className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList
+              className={cn(
+                "grid w-full",
+                isCreating ? "grid-cols-2" : "grid-cols-3"
+              )}
+            >
               <TabsTrigger value="basic">Account Info</TabsTrigger>
               <TabsTrigger value="security">Security</TabsTrigger>
+              {!isCreating ? (
+                <TabsTrigger value="system">System</TabsTrigger>
+              ) : null}
             </TabsList>
           </div>
 
@@ -433,6 +443,42 @@ export function UserDetailPanel({
                     </div>
                   </div>
                 </TabsContent>
+
+                {!isCreating && user ? (
+                  <TabsContent value="system" className="space-y-4 mt-0">
+                    <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                      <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                        <Settings className="h-4 w-4 text-primary" />
+                        System Info
+                      </h3>
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                        <dt className="text-muted-foreground">User ID</dt>
+                        <dd className="font-mono break-all">{user.id ?? "-"}</dd>
+                        <dt className="text-muted-foreground">Created</dt>
+                        <dd className="font-mono">
+                          {user.createdTimestamp
+                            ? new Date(user.createdTimestamp).toLocaleString()
+                            : "-"}
+                        </dd>
+                        <dt className="text-muted-foreground">Email Verified</dt>
+                        <dd>
+                          {user.emailVerified ? (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            >
+                              Verified
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px]">
+                              Unverified
+                            </Badge>
+                          )}
+                        </dd>
+                      </dl>
+                    </div>
+                  </TabsContent>
+                ) : null}
               </div>
             </ScrollArea>
           </div>

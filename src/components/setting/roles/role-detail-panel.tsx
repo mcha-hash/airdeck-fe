@@ -19,9 +19,11 @@ import {
   Trash2,
   Save,
   ShieldCheck,
+  Settings,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { RoleResponse, RoleRequest } from "@/services/role";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -132,96 +134,145 @@ export function RoleDetailPanel({
 
       {/* 2. Form Area */}
       <form onSubmit={handleSubmit} noValidate className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        <ScrollArea className="flex-1">
-          <div className="p-4 space-y-4">
-            {isBuiltIn && (
-              <div className="flex items-center gap-2 p-2 rounded-md bg-muted/30 border">
-                <Badge variant="secondary" className="text-xs">Built-in</Badge>
-                <span className="text-xs text-muted-foreground">
-                  Built-in roles cannot be deleted.
-                </span>
-              </div>
-            )}
-
-            <div className="rounded-lg border p-3 space-y-3 bg-card">
-              <div className="grid gap-3">
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="roleName"
-                    className={cn(
-                      "text-sm",
-                      nameError && "text-destructive"
-                    )}
-                  >
-                    Role Name (ID) *
-                  </Label>
-                  <Input
-                    id="roleName"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      if (nameError) setNameError(undefined);
-                    }}
-                    placeholder="e.g. flight_dispatcher"
-                    required
-                    disabled={!isCreating}
-                    aria-invalid={!!nameError}
-                    className={cn(
-                      "h-9 text-sm font-mono",
-                      nameError &&
-                        "border-destructive focus-visible:ring-destructive/50"
-                    )}
-                  />
-                  {nameError && (
-                    <p className="text-destructive text-xs">{nameError}</p>
-                  )}
-                  {!isCreating && !nameError && (
-                    <p className="text-[10px] text-muted-foreground">Role name cannot be changed after creation.</p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="displayName" className="text-sm">Display Name</Label>
-                  <Input
-                    id="displayName"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. Flight Dispatcher"
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="roleDesc" className="text-sm">Description</Label>
-                  <Textarea
-                    id="roleDesc"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Describe role responsibilities"
-                    className="resize-none text-sm"
-                    rows={2}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="permLevel" className="text-sm">Permission Level</Label>
-                  <Select
-                    value={String(permissionLevel)}
-                    onValueChange={(v) => setPermissionLevel(Number(v))}
-                  >
-                    <SelectTrigger id="permLevel" className="h-9 text-sm">
-                      <SelectValue placeholder="Select level" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PERMISSION_LEVELS.map((lv) => (
-                        <SelectItem key={lv} value={String(lv)}>
-                          {lv} — Level {lv}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
+        <Tabs
+          defaultValue="profile"
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
+          <div className="px-4 mt-4 mb-4 flex-none">
+            <TabsList
+              className={cn(
+                "grid w-full",
+                isCreating ? "grid-cols-1" : "grid-cols-2"
+              )}
+            >
+              <TabsTrigger value="profile">Profile</TabsTrigger>
+              {!isCreating ? (
+                <TabsTrigger value="system">System</TabsTrigger>
+              ) : null}
+            </TabsList>
           </div>
-        </ScrollArea>
+          <div className="flex-1 min-h-0 relative overflow-hidden">
+            <ScrollArea className="h-full w-full">
+              <div className="pl-4 pr-4 pb-4 space-y-4">
+                <TabsContent value="profile" className="space-y-4 mt-0">
+                  {isBuiltIn && (
+                    <div className="flex items-center gap-2 p-2 rounded-md bg-muted/30 border">
+                      <Badge variant="secondary" className="text-xs">Built-in</Badge>
+                      <span className="text-xs text-muted-foreground">
+                        Built-in roles cannot be deleted.
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                    <div className="grid gap-3">
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="roleName"
+                          className={cn(
+                            "text-sm",
+                            nameError && "text-destructive"
+                          )}
+                        >
+                          Role Name (ID) *
+                        </Label>
+                        <Input
+                          id="roleName"
+                          value={name}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            if (nameError) setNameError(undefined);
+                          }}
+                          placeholder="e.g. flight_dispatcher"
+                          required
+                          disabled={!isCreating}
+                          aria-invalid={!!nameError}
+                          className={cn(
+                            "h-9 text-sm font-mono",
+                            nameError &&
+                              "border-destructive focus-visible:ring-destructive/50"
+                          )}
+                        />
+                        {nameError && (
+                          <p className="text-destructive text-xs">{nameError}</p>
+                        )}
+                        {!isCreating && !nameError && (
+                          <p className="text-[10px] text-muted-foreground">Role name cannot be changed after creation.</p>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="displayName" className="text-sm">Display Name</Label>
+                        <Input
+                          id="displayName"
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          placeholder="e.g. Flight Dispatcher"
+                          className="h-9 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="roleDesc" className="text-sm">Description</Label>
+                        <Textarea
+                          id="roleDesc"
+                          value={description}
+                          onChange={(e) => setDescription(e.target.value)}
+                          placeholder="Describe role responsibilities"
+                          className="resize-none text-sm"
+                          rows={2}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="permLevel" className="text-sm">Permission Level</Label>
+                        <Select
+                          value={String(permissionLevel)}
+                          onValueChange={(v) => setPermissionLevel(Number(v))}
+                        >
+                          <SelectTrigger id="permLevel" className="h-9 text-sm">
+                            <SelectValue placeholder="Select level" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {PERMISSION_LEVELS.map((lv) => (
+                              <SelectItem key={lv} value={String(lv)}>
+                                {lv} — Level {lv}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {!isCreating && role ? (
+                  <TabsContent value="system" className="space-y-4 mt-0">
+                    <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                      <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                        <Settings className="h-4 w-4 text-primary" />
+                        System Info
+                      </h3>
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                        <dt className="text-muted-foreground">Role ID</dt>
+                        <dd className="font-mono break-all">{role.id ?? "-"}</dd>
+                        <dt className="text-muted-foreground">Built-in</dt>
+                        <dd>
+                          {isBuiltIn ? (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Built-in
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px]">
+                              Custom
+                            </Badge>
+                          )}
+                        </dd>
+                      </dl>
+                    </div>
+                  </TabsContent>
+                ) : null}
+              </div>
+            </ScrollArea>
+          </div>
+        </Tabs>
 
         {/* 3. Footer */}
         <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
