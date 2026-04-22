@@ -40,6 +40,7 @@ import {
   type ReservationUpdateRequest,
   type ReservationScheduleRequest,
 } from "@/services/reservation";
+import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 
 interface ReservationDetailPanelProps {
   reservationId: string | null;
@@ -126,9 +127,7 @@ export function ReservationDetailPanel({
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [scheduleForm, setScheduleForm] =
     React.useState<ReservationScheduleRequest>(emptyScheduleForm);
-  const [errors, setErrors] = React.useState<
-    Partial<Record<"companyId" | "startDate" | "endDate", string>>
-  >({});
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   const detail = detailQuery.data;
 
@@ -172,14 +171,10 @@ export function ReservationDetailPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const nextErrors: typeof errors = {};
-    if (!form.companyId.trim()) nextErrors.companyId = "필수 항목입니다.";
-    if (!form.startDate.trim()) nextErrors.startDate = "필수 항목입니다.";
-    if (!form.endDate.trim()) nextErrors.endDate = "필수 항목입니다.";
-
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      toast.error("필수 항목을 입력해주세요.");
+    const parsed = reservationSchema.safeParse(form);
+    if (!parsed.success) {
+      setErrors(flattenIssues(parsed.error.issues));
+      toast.error("입력값을 확인해주세요.");
       return;
     }
 

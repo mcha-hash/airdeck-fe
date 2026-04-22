@@ -1,0 +1,115 @@
+import { z } from "zod";
+
+// 공통 헬퍼
+export const isoDateString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식이어야 합니다.");
+
+export const localTimeString = z
+  .string()
+  .regex(/^\d{2}:\d{2}$/, "HH:mm 형식이어야 합니다.");
+
+export const uuidString = z.string().uuid("유효한 UUID 가 아닙니다.");
+
+export const nonEmptyString = z.string().trim().min(1, "필수 항목입니다.");
+
+// HH:mm 두 문자열을 분 단위로 비교 (a < b 이면 음수)
+function compareHHmm(a: string, b: string): number {
+  const [ah, am] = a.split(":").map((x) => Number.parseInt(x, 10));
+  const [bh, bm] = b.split(":").map((x) => Number.parseInt(x, 10));
+  return ah * 60 + am - (bh * 60 + bm);
+}
+
+// Reservation
+export const reservationSchema = z
+  .object({
+    companyId: nonEmptyString,
+    startDate: isoDateString,
+    endDate: isoDateString,
+    contactPerson: z.string().optional(),
+    contactPhone: z.string().optional(),
+    contactCategory: z.string().optional(),
+    purpose: z.string().optional(),
+    region: z.string().optional(),
+    internalExternal: z.string().optional(),
+    passengerCount: z.number().int().min(0).optional(),
+    memo: z.string().optional(),
+  })
+  .refine((v) => v.startDate <= v.endDate, {
+    message: "시작일은 종료일보다 이전이어야 합니다.",
+    path: ["endDate"],
+  });
+
+// Schedule
+export const scheduleSchema = z
+  .object({
+    scheduleDate: isoDateString,
+    departureHeliportId: nonEmptyString,
+    arrivalHeliportId: nonEmptyString,
+    aircraftId: z.string().optional(),
+    etd: z.string().optional(),
+    eta: z.string().optional(),
+    callsign: z.string().optional(),
+    routeDescription: z.string().optional(),
+    memo: z.string().optional(),
+    passengerCount: z.number().int().min(0).optional(),
+  })
+  .refine(
+    (v) => {
+      if (!v.etd || !v.eta) return true;
+      if (!/^\d{2}:\d{2}$/.test(v.etd) || !/^\d{2}:\d{2}$/.test(v.eta)) {
+        return true;
+      }
+      return compareHHmm(v.etd, v.eta) < 0;
+    },
+    {
+      message: "ETA 는 ETD 이후여야 합니다.",
+      path: ["eta"],
+    }
+  );
+
+// Crew
+const optionalDate = z.union([isoDateString, z.literal("")]).optional();
+const optionalEmail = z
+  .union([z.string().email("이메일 형식이 아닙니다."), z.literal("")])
+  .optional();
+
+export const crewSchema = z.object({
+  employeeNo: nonEmptyString,
+  crewName: nonEmptyString,
+  nameEn: z.string().optional(),
+  crewRole: z.string().optional(),
+  licenseType: z.string().optional(),
+  licenseNo: z.string().optional(),
+  licenseExpiry: optionalDate,
+  medicalExpiry: optionalDate,
+  phone: z.string().optional(),
+  email: optionalEmail,
+  birthDate: optionalDate,
+  totalFlightHours: z.number().min(0).optional(),
+  status: z.string().optional(),
+  hireDate: optionalDate,
+  weightKg: z.number().min(0).optional(),
+});
+
+// DailyFlightLog (FE-only store 기반, Phase 4 BE 연동 전)
+export const dailyFlightLogSchema = z.object({
+  date: nonEmptyString,
+  modifier: nonEmptyString,
+});
+
+// Zod safeParse 실패 결과를 path[0] 기준 평탄 맵으로 변환
+export function flattenIssues(
+  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const issue of issues) {
+    const key = issue.path[0];
+    if (key === undefined) continue;
+    const keyStr = String(key);
+    if (!(keyStr in result)) {
+      result[keyStr] = issue.message;
+    }
+  }
+  return result;
+}

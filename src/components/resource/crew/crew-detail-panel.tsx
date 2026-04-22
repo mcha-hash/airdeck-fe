@@ -27,6 +27,7 @@ import {
   type Crew,
   type CrewRequest,
 } from "@/services/crew";
+import { crewSchema, flattenIssues } from "@/lib/form-validation";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -71,9 +72,7 @@ export function CrewDetailPanel({
   const [formData, setFormData] = React.useState<CrewRequest>(() =>
     toRequest(crewMember)
   );
-  const [errors, setErrors] = React.useState<
-    Partial<Record<keyof CrewRequest, string>>
-  >({});
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   React.useEffect(() => {
     setFormData(toRequest(crewMember));
@@ -87,17 +86,10 @@ export function CrewDetailPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const nextErrors: typeof errors = {};
-    if (!formData.employeeNo?.trim()) {
-      nextErrors.employeeNo = "필수 항목입니다.";
-    }
-    if (!formData.crewName?.trim()) {
-      nextErrors.crewName = "필수 항목입니다.";
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      toast.error("필수 항목을 입력해주세요.");
+    const parsed = crewSchema.safeParse(formData);
+    if (!parsed.success) {
+      setErrors(flattenIssues(parsed.error.issues));
+      toast.error("입력값을 확인해주세요.");
       return;
     }
 
@@ -110,8 +102,12 @@ export function CrewDetailPanel({
     value: CrewRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    if (errors[field as string]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field as string];
+        return next;
+      });
     }
   };
 

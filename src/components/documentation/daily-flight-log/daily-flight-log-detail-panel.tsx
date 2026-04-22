@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DailyFlightLog, FlightCrewRoute } from "@/types/documentation";
+import { dailyFlightLogSchema, flattenIssues } from "@/lib/form-validation";
 
 export function DailyFlightLogDetailPanel() {
   const { selectedLog, deleteLog, updateLog } = useDailyFlightLogStore();
@@ -70,14 +71,20 @@ export function DailyFlightLogDetailPanel() {
   };
 
   const handleSave = () => {
-    if (editData) {
-      updateLog({
-        ...editData,
-        updatedAt: new Date().toISOString(),
-      });
-      setIsEditing(false);
-      toast.success("일일 운항 일지가 성공적으로 수정되었습니다.");
+    if (!editData) return;
+    const parsed = dailyFlightLogSchema.safeParse(editData);
+    if (!parsed.success) {
+      const flat = flattenIssues(parsed.error.issues);
+      const firstKey = Object.keys(flat)[0];
+      toast.error(flat[firstKey] ?? "입력값을 확인해주세요.");
+      return;
     }
+    updateLog({
+      ...editData,
+      updatedAt: new Date().toISOString(),
+    });
+    setIsEditing(false);
+    toast.success("일일 운항 일지가 성공적으로 수정되었습니다.");
   };
 
   const handleDeleteConfirm = () => {

@@ -50,6 +50,7 @@ import {
   type CrewAssignRequest,
   type PassengerAddRequest,
 } from "@/services/schedule";
+import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -166,12 +167,23 @@ export function ScheduleDetailPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      !form.flightDate ||
-      !form.departureHeliportId ||
-      !form.arrivalHeliportId
-    ) {
-      toast.error("Flight Date, Departure/Arrival Heliport 는 필수입니다.");
+
+    const parsed = scheduleSchema.safeParse({
+      scheduleDate: form.flightDate,
+      departureHeliportId: form.departureHeliportId,
+      arrivalHeliportId: form.arrivalHeliportId,
+      aircraftId: form.aircraftId,
+      etd: form.etd,
+      eta: form.eta,
+      callsign: form.callsign,
+      routeDescription: form.routeDescription,
+      memo: form.memo,
+      passengerCount: form.passengerCount,
+    });
+    if (!parsed.success) {
+      const flat = flattenIssues(parsed.error.issues);
+      const firstKey = Object.keys(flat)[0];
+      toast.error(flat[firstKey] ?? "입력값을 확인해주세요.");
       return;
     }
 
