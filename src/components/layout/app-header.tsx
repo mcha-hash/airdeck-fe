@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./theme-toggle";
 import { BackendStatus } from "./backend-status";
+import { EventLogsPopover } from "./event-logs-popover";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Languages } from "lucide-react";
 
@@ -80,6 +81,8 @@ export function AppHeader() {
           <Button variant="ghost" size="icon" aria-label="Language toggle (예정)">
             <Languages className="w-5 h-5" />
           </Button>
+
+          <EventLogsPopover />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

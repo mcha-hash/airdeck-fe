@@ -6,10 +6,6 @@ import {
   updateReservation,
   deleteReservation,
   confirmReservation,
-  fetchReservationSchedules,
-  addReservationSchedule,
-  updateReservationSchedule,
-  deleteReservationSchedule,
 } from "@/services/reservation";
 
 const getMock = jest.fn();
@@ -41,12 +37,6 @@ describe("reservationKeys", () => {
       "reservation",
       "detail",
       "r1",
-    ]);
-    expect(reservationKeys.schedules("r1")).toEqual([
-      "reservation",
-      "detail",
-      "r1",
-      "schedules",
     ]);
   });
 });
@@ -80,15 +70,11 @@ describe("reservation services", () => {
     expect(result[0].contractNo).toBe("R-001");
   });
 
-  test("상세 조회: schedules 포함 응답 반환", async () => {
-    getMock.mockResolvedValue({
-      id: "r1",
-      contractNo: "R-001",
-      schedules: [{ id: "s1" }],
-    });
+  test("상세 조회: GET /{id}", async () => {
+    getMock.mockResolvedValue({ id: "r1", contractNo: "R-001" });
     const result = await fetchReservationDetail("r1");
     expect(getMock).toHaveBeenCalledWith("/api/v1/reservation-contracts/r1");
-    expect(result.schedules).toHaveLength(1);
+    expect(result.id).toBe("r1");
   });
 
   test("CRUD 호출", async () => {
@@ -120,39 +106,5 @@ describe("reservation services", () => {
     postMock.mockResolvedValue(undefined);
     await confirmReservation("r1");
     expect(postMock).toHaveBeenCalledWith("/api/v1/reservation-contracts/r1/confirm");
-  });
-
-  test("스케줄 서브리소스: 목록/추가/수정/삭제", async () => {
-    getMock.mockResolvedValue([{ id: "s1" }]);
-    const listResult = await fetchReservationSchedules("r1");
-    expect(getMock).toHaveBeenCalledWith(
-      "/api/v1/reservation-contracts/r1/schedules"
-    );
-    expect(listResult).toHaveLength(1);
-
-    const scheduleBody = {
-      scheduleDate: "2026-04-20",
-      departureHeliportId: "h1",
-      arrivalHeliportId: "h2",
-    };
-    postMock.mockResolvedValue({ id: "s1" });
-    await addReservationSchedule("r1", scheduleBody);
-    expect(postMock).toHaveBeenCalledWith(
-      "/api/v1/reservation-contracts/r1/schedules",
-      scheduleBody
-    );
-
-    putMock.mockResolvedValue({ id: "s1" });
-    await updateReservationSchedule("r1", "s1", scheduleBody);
-    expect(putMock).toHaveBeenCalledWith(
-      "/api/v1/reservation-contracts/r1/schedules/s1",
-      scheduleBody
-    );
-
-    deleteApiMock.mockResolvedValue(undefined);
-    await deleteReservationSchedule("r1", "s1");
-    expect(deleteApiMock).toHaveBeenCalledWith(
-      "/api/v1/reservation-contracts/r1/schedules/s1"
-    );
   });
 });

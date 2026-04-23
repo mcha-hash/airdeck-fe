@@ -9,22 +9,22 @@ import type { components } from "@/types/api";
 export type RoleResponse = components["schemas"]["RoleResponse"];
 export type RoleRequest = components["schemas"]["RoleRequest"];
 
-const BASE = "/api/v1/roles";
+const BASE = "/api/v1/user-roles";
 
 export const roleKeys = {
   all: ["role"] as const,
   lists: () => [...roleKeys.all, "list"] as const,
   list: () => [...roleKeys.lists()] as const,
   details: () => [...roleKeys.all, "detail"] as const,
-  detail: (name: string) => [...roleKeys.details(), name] as const,
+  detail: (userId: string) => [...roleKeys.details(), userId] as const,
 };
 
 export async function fetchRoleList(): Promise<RoleResponse[]> {
   return apiClient.get<RoleResponse[]>(BASE);
 }
 
-export async function fetchRoleDetail(name: string): Promise<RoleResponse> {
-  return apiClient.get<RoleResponse>(`${BASE}/${name}`);
+export async function fetchRoleDetail(userId: string): Promise<RoleResponse> {
+  return apiClient.get<RoleResponse>(`${BASE}/${userId}`);
 }
 
 export async function createRole(body: RoleRequest): Promise<RoleResponse> {
@@ -32,14 +32,14 @@ export async function createRole(body: RoleRequest): Promise<RoleResponse> {
 }
 
 export async function updateRole(
-  name: string,
+  userId: string,
   body: RoleRequest
 ): Promise<RoleResponse> {
-  return apiClient.put<RoleResponse>(`${BASE}/${name}`, body);
+  return apiClient.put<RoleResponse>(`${BASE}/${userId}`, body);
 }
 
-export async function deleteRole(name: string): Promise<void> {
-  await apiClient.delete<void>(`${BASE}/${name}`);
+export async function deleteRole(userId: string): Promise<void> {
+  await apiClient.delete<void>(`${BASE}/${userId}`);
 }
 
 export function useRoleList() {
@@ -50,11 +50,11 @@ export function useRoleList() {
   });
 }
 
-export function useRoleDetail(name: string | null | undefined) {
+export function useRoleDetail(userId: string | null | undefined) {
   return useQuery<RoleResponse>({
-    queryKey: roleKeys.detail(name ?? ""),
-    queryFn: () => fetchRoleDetail(name as string),
-    enabled: Boolean(name),
+    queryKey: roleKeys.detail(userId ?? ""),
+    queryFn: () => fetchRoleDetail(userId as string),
+    enabled: Boolean(userId),
   });
 }
 
@@ -71,11 +71,11 @@ export function useCreateRole() {
 export function useUpdateRole() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, body }: { name: string; body: RoleRequest }) =>
-      updateRole(name, body),
+    mutationFn: ({ userId, body }: { userId: string; body: RoleRequest }) =>
+      updateRole(userId, body),
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: roleKeys.lists() });
-      qc.invalidateQueries({ queryKey: roleKeys.detail(variables.name) });
+      qc.invalidateQueries({ queryKey: roleKeys.detail(variables.userId) });
     },
   });
 }
@@ -83,7 +83,7 @@ export function useUpdateRole() {
 export function useDeleteRole() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => deleteRole(name),
+    mutationFn: (userId: string) => deleteRole(userId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: roleKeys.lists() });
     },

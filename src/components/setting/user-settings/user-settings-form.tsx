@@ -1,0 +1,377 @@
+"use client";
+
+import * as React from "react";
+import { toast } from "sonner";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SkeletonCard } from "@/components/common/skeleton-card";
+import { ResizablePanel } from "@/components/ui/resizable-panel";
+import { cn } from "@/lib/utils";
+import { FolderOpen, UserCog } from "lucide-react";
+import {
+  useUserSetting,
+  useUpdateUserSetting,
+  type UserSettingResponse,
+  type UserSettingUpdateRequest,
+} from "@/services/user-settings";
+import {
+  USER_SETTING_META,
+  USER_SETTING_CATEGORY_ORDER,
+  groupFieldsByCategory,
+  type UserSettingCategory,
+  type UserSettingField,
+} from "@/lib/user-settings-meta";
+
+// UserSettingResponse 에서 editable 필드만 추출 (userId/createdAt/updatedAt 제외)
+type EditableFields = Omit<
+  UserSettingResponse,
+  "userId" | "createdAt" | "updatedAt"
+>;
+
+function toEditable(s: UserSettingResponse | undefined): EditableFields {
+  if (!s) return {};
+  const {
+    userId: _u,
+    createdAt: _c,
+    updatedAt: _up,
+    ...editable
+  } = s;
+  void _u;
+  void _c;
+  void _up;
+  return editable;
+}
+
+function fieldValue(
+  data: EditableFields | undefined,
+  field: UserSettingField
+): string | number | boolean | undefined {
+  if (!data) return undefined;
+  return (data as Record<string, unknown>)[field] as
+    | string
+    | number
+    | boolean
+    | undefined;
+}
+
+export function UserSettingsForm() {
+  const { data, isLoading, isError } = useUserSetting();
+  const updateMutation = useUpdateUserSetting();
+
+  const [original, setOriginal] = React.useState<EditableFields>({});
+  const [dirty, setDirty] = React.useState<EditableFields>({});
+  const [selectedGroup, setSelectedGroup] =
+    React.useState<UserSettingCategory | null>(null);
+  const [leftPanelWidth, setLeftPanelWidth] = React.useState(28);
+
+  React.useEffect(() => {
+    if (!data) return;
+    const init = toEditable(data);
+    setOriginal(init);
+    setDirty(init);
+  }, [data]);
+
+  const groupedFields = React.useMemo(() => groupFieldsByCategory(), []);
+
+  React.useEffect(() => {
+    if (!selectedGroup) {
+      setSelectedGroup(USER_SETTING_CATEGORY_ORDER[0]);
+    }
+  }, [selectedGroup]);
+
+  const changedFields = React.useMemo(() => {
+    const list: UserSettingField[] = [];
+    for (const field of Object.keys(USER_SETTING_META) as UserSettingField[]) {
+      const a = (original as Record<string, unknown>)[field];
+      const b = (dirty as Record<string, unknown>)[field];
+      if (a !== b) list.push(field);
+    }
+    return list;
+  }, [original, dirty]);
+
+  const isDirty = changedFields.length > 0;
+
+  const handleChange = (
+    field: UserSettingField,
+    value: string | number | boolean | undefined
+  ) => {
+    setDirty((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSave = async () => {
+    // partial update: 변경된 필드만 전송
+    const body: UserSettingUpdateRequest = {};
+    for (const field of changedFields) {
+      (body as Record<string, unknown>)[field] = (
+        dirty as Record<string, unknown>
+      )[field];
+    }
+    try {
+      await updateMutation.mutateAsync(body);
+      toast.success(`${changedFields.length}개 설정이 저장되었습니다.`);
+      setOriginal((prev) => ({ ...prev, ...body }));
+    } catch {
+      // apiClient toast
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="h-full min-h-0 flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 p-4">
+          <SkeletonCard count={3} />
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="h-full min-h-0 flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 p-4">
+          <Card className="p-8">
+            <div className="text-center text-destructive">
+              <p>Failed to load user settings</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const selectedFields = selectedGroup ? groupedFields[selectedGroup] : [];
+  const changedInSelected = selectedFields.filter((f) =>
+    changedFields.includes(f)
+  ).length;
+
+  const leftPanel = (
+    <div className="h-full min-h-0 flex flex-col overflow-hidden bg-card/30 border-r border-border">
+      <div className="flex-none px-4 py-3 border-b border-border">
+        <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+          <UserCog className="h-3.5 w-3.5" />
+          Categories
+        </h3>
+      </div>
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="p-2 space-y-1">
+          {USER_SETTING_CATEGORY_ORDER.map((name) => {
+            const fields = groupedFields[name];
+            const changed = fields.filter((f) =>
+              changedFields.includes(f)
+            ).length;
+            const isSelected = selectedGroup === name;
+            return (
+              <button
+                key={name}
+                type="button"
+                onClick={() => setSelectedGroup(name)}
+                className={cn(
+                  "w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors text-left",
+                  isSelected
+                    ? "bg-primary/10 text-primary font-semibold dark:bg-primary/30 dark:text-primary-foreground"
+                    : "text-foreground hover:bg-accent/50"
+                )}
+                data-testid={`user-settings-category-${name}`}
+              >
+                <FolderOpen className="h-4 w-4 flex-none opacity-70" />
+                <span className="flex-1 truncate">{name}</span>
+                {changed > 0 && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                  >
+                    {changed}
+                  </Badge>
+                )}
+                <Badge variant="secondary" className="text-[10px] h-5">
+                  {fields.length}
+                </Badge>
+              </button>
+            );
+          })}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+
+  const rightPanel = (
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
+      <div className="flex-none px-4 py-3 border-b border-border flex items-center justify-between">
+        <div>
+          <h2 className="text-base font-bold tracking-tight text-foreground">
+            {selectedGroup ?? "-"}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {selectedFields.length}개 설정
+            {changedInSelected > 0 ? ` · ${changedInSelected}건 수정됨` : ""}
+          </p>
+        </div>
+      </div>
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="p-4 space-y-3">
+          {selectedFields.map((field) => {
+            const meta = USER_SETTING_META[field];
+            const current = fieldValue(dirty, field);
+            const orig = fieldValue(original, field);
+            const isChanged = current !== orig;
+
+            return (
+              <div
+                key={field}
+                className={cn(
+                  "rounded-lg border p-4 space-y-2 bg-card transition-colors",
+                  isChanged && "border-yellow-500/40 bg-yellow-500/5"
+                )}
+                data-testid={`user-setting-row-${field}`}
+              >
+                {meta.type === "boolean" ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <Label htmlFor={field} className="text-sm font-medium">
+                        {meta.label}
+                      </Label>
+                      <p className="text-xxs text-muted-foreground font-mono mt-0.5">
+                        {field}
+                      </p>
+                    </div>
+                    <Switch
+                      id={field}
+                      checked={current === true}
+                      onCheckedChange={(checked) =>
+                        handleChange(field, Boolean(checked))
+                      }
+                    />
+                  </div>
+                ) : meta.type === "select" ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <Label htmlFor={field} className="text-sm font-medium">
+                        {meta.label}
+                      </Label>
+                      <span className="text-xxs text-muted-foreground font-mono">
+                        {field}
+                      </span>
+                    </div>
+                    <Select
+                      value={(current as string | undefined) ?? ""}
+                      onValueChange={(v) => handleChange(field, v)}
+                    >
+                      <SelectTrigger id={field} className="h-9 text-sm">
+                        <SelectValue placeholder="선택" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {meta.options.map((opt) => (
+                          <SelectItem key={opt} value={opt}>
+                            {opt}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : meta.type === "number" ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <Label htmlFor={field} className="text-sm font-medium">
+                        {meta.label}
+                        {meta.unit && (
+                          <span className="ml-1 text-xxs text-muted-foreground">
+                            ({meta.unit})
+                          </span>
+                        )}
+                      </Label>
+                      <span className="text-xxs text-muted-foreground font-mono">
+                        {field}
+                      </span>
+                    </div>
+                    <Input
+                      id={field}
+                      type="number"
+                      min={meta.min}
+                      max={meta.max}
+                      step={meta.step}
+                      value={
+                        current === undefined || current === null
+                          ? ""
+                          : String(current)
+                      }
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v === "") {
+                          handleChange(field, undefined);
+                        } else {
+                          const n = Number(v);
+                          handleChange(field, Number.isFinite(n) ? n : undefined);
+                        }
+                      }}
+                      className="h-9 text-sm"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <Label htmlFor={field} className="text-sm font-medium">
+                        {meta.label}
+                      </Label>
+                      <span className="text-xxs text-muted-foreground font-mono">
+                        {field}
+                      </span>
+                    </div>
+                    <Input
+                      id={field}
+                      type="text"
+                      value={(current as string | undefined) ?? ""}
+                      onChange={(e) => handleChange(field, e.target.value)}
+                      className="h-9 text-sm"
+                    />
+                  </div>
+                )}
+                {meta.description && (
+                  <p className="text-xs text-muted-foreground">
+                    {meta.description}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </ScrollArea>
+      <div className="flex-none border-t border-border bg-background p-4 flex items-center justify-between">
+        <p className="text-xs text-muted-foreground">
+          {isDirty ? `${changedFields.length}개 변경사항` : "변경사항 없음"}
+        </p>
+        <Button
+          onClick={handleSave}
+          disabled={!isDirty || updateMutation.isPending}
+          data-testid="user-settings-save"
+        >
+          Save Changes
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="h-full w-full overflow-hidden">
+      <ResizablePanel
+        leftPanelWidth={leftPanelWidth}
+        onResize={setLeftPanelWidth}
+        minWidth={20}
+        maxWidth={40}
+        leftPanel={leftPanel}
+        rightPanel={rightPanel}
+      />
+    </div>
+  );
+}

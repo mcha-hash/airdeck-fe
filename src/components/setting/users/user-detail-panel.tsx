@@ -25,7 +25,7 @@ import { useResetUserPassword } from "@/services/user";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
 
-type UserFormField = "fullName" | "email" | "username" | "password";
+type UserFormField = "fullName" | "email" | "userId" | "password";
 
 interface UserDetailPanelProps {
   user: UserResponse | null;
@@ -48,10 +48,10 @@ export function UserDetailPanel({
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [organization, setOrganization] = React.useState("");
-  const [enabled, setEnabled] = React.useState(true);
+  const [status, setStatus] = React.useState("ACTIVE");
   const [selectedRoles, setSelectedRoles] = React.useState<string[]>([]);
   // 생성 전용 필드
-  const [username, setUsername] = React.useState("");
+  const [userId, setUserId] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [temporaryPassword, setTemporaryPassword] = React.useState(false);
 
@@ -71,16 +71,16 @@ export function UserDetailPanel({
       setFullName(user.fullName ?? "");
       setEmail(user.email ?? "");
       setOrganization(user.organization ?? "");
-      setEnabled(user.enabled ?? true);
+      setStatus(user.status ?? "ACTIVE");
       setSelectedRoles(user.roles ?? []);
-      setUsername(user.username ?? "");
+      setUserId(user.userId ?? "");
     } else {
       setFullName("");
       setEmail("");
       setOrganization("");
-      setEnabled(true);
+      setStatus("ACTIVE");
       setSelectedRoles([]);
-      setUsername("");
+      setUserId("");
       setPassword("");
       setTemporaryPassword(false);
     }
@@ -99,7 +99,7 @@ export function UserDetailPanel({
     const nextErrors: Partial<Record<UserFormField, string>> = {};
     if (!fullName.trim()) nextErrors.fullName = "필수 항목입니다.";
     if (!email.trim()) nextErrors.email = "필수 항목입니다.";
-    if (!username.trim()) nextErrors.username = "필수 항목입니다.";
+    if (!userId.trim()) nextErrors.userId = "필수 항목입니다.";
     if (isCreating && !password.trim()) {
       nextErrors.password = "필수 항목입니다.";
     }
@@ -114,12 +114,12 @@ export function UserDetailPanel({
     setIsLoading(true);
     if (isCreating) {
       const body: UserCreateRequest = {
-        username,
+        userId,
         password,
         fullName,
         email,
         organization,
-        enabled,
+        status,
         roles: selectedRoles,
         temporaryPassword,
       };
@@ -129,7 +129,7 @@ export function UserDetailPanel({
         fullName,
         email,
         organization,
-        enabled,
+        status,
         roles: selectedRoles,
       };
       onSave(body, false);
@@ -177,7 +177,7 @@ export function UserDetailPanel({
             {isCreating ? "New User" : "User Profile"}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Create a new system user account" : `Username: ${user.username}`}
+            {isCreating ? "Create a new system user account" : `User ID: ${user.userId}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -306,11 +306,13 @@ export function UserDetailPanel({
                         <div className="flex items-center gap-2 pt-2">
                           <Checkbox
                             id="enabled"
-                            checked={enabled}
-                            onCheckedChange={(v) => setEnabled(Boolean(v))}
+                            checked={status === "ACTIVE"}
+                            onCheckedChange={(v) =>
+                              setStatus(v ? "ACTIVE" : "INACTIVE")
+                            }
                           />
                           <label htmlFor="enabled" className="text-sm cursor-pointer">
-                            Enabled
+                            Active
                           </label>
                         </div>
                       </div>
@@ -322,14 +324,14 @@ export function UserDetailPanel({
                     <h3 className="text-md font-semibold text-foreground">Roles</h3>
                     <div className="space-y-2">
                       {(roles ?? []).map((role) => (
-                        <div key={role.name} className="flex items-center gap-2">
+                        <div key={role.userId} className="flex items-center gap-2">
                           <Checkbox
-                            id={`role-${role.name}`}
-                            checked={selectedRoles.includes(role.name ?? "")}
-                            onCheckedChange={() => toggleRole(role.name ?? "")}
+                            id={`role-${role.userId}`}
+                            checked={selectedRoles.includes(role.userId ?? "")}
+                            onCheckedChange={() => toggleRole(role.userId ?? "")}
                           />
-                          <label htmlFor={`role-${role.name}`} className="text-sm cursor-pointer">
-                            {role.displayName ?? role.name}
+                          <label htmlFor={`role-${role.userId}`} className="text-sm cursor-pointer">
+                            {role.displayName ?? role.userId}
                           </label>
                         </div>
                       ))}
@@ -349,34 +351,34 @@ export function UserDetailPanel({
                     <div className="space-y-3">
                       <div className="space-y-1.5">
                         <Label
-                          htmlFor="username"
+                          htmlFor="userId"
                           className={cn(
                             "text-sm",
-                            errors.username && "text-destructive"
+                            errors.userId && "text-destructive"
                           )}
                         >
-                          Username *
+                          User ID (사번) *
                         </Label>
                         <Input
-                          id="username"
-                          value={username}
+                          id="userId"
+                          value={userId}
                           onChange={(e) => {
-                            setUsername(e.target.value);
-                            clearError("username");
+                            setUserId(e.target.value);
+                            clearError("userId");
                           }}
-                          placeholder="username"
+                          placeholder="e.g. emp-12345"
                           required
                           disabled={!isCreating}
-                          aria-invalid={!!errors.username}
+                          aria-invalid={!!errors.userId}
                           className={cn(
                             "h-9 text-sm font-mono",
-                            errors.username &&
+                            errors.userId &&
                               "border-destructive focus-visible:ring-destructive/50"
                           )}
                         />
-                        {errors.username && (
+                        {errors.userId && (
                           <p className="text-destructive text-xs">
-                            {errors.username}
+                            {errors.userId}
                           </p>
                         )}
                       </div>

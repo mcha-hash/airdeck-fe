@@ -137,9 +137,10 @@ describe("schedule services", () => {
     deleteApiMock.mockResolvedValue(undefined);
 
     const createBody = {
-      scheduleDate: "2026-04-20",
+      aircraftId: "a1",
       departureHeliportId: "h1",
       arrivalHeliportId: "h2",
+      flightDate: "2026-04-20",
     };
     await createSchedule(createBody);
     expect(postMock).toHaveBeenCalledWith("/api/v1/operational-schedules", createBody);

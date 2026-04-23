@@ -442,9 +442,13 @@ erDiagram
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
-### 3.3 reservation_schedule (예약 스케줄)
+### 3.3 reservation_schedule (예약 스케줄) — ⚠️ **DEPRECATED (2026-04-23)**
 
-예약 계약 내 개별 운항편.
+> **이 테이블은 제거되었습니다.** `operation_schedule`(§3.11)로 병합 — `04-backend-todo.md` 완료 #4 참조.
+> 엔드포인트 `/api/v1/reservation-schedules/*` 및 `/api/v1/reservation-contracts/{id}/schedules/*` 폐기, `ScheduleCreateFlatRequest`·`ScheduleFullResponse` 스키마 제거.
+> reservation↔operation_schedule 연결 FK는 후속 작업 #5에서 추가 예정.
+
+~~예약 계약 내 개별 운항편.~~ _(historical)_
 
 | 필드명 | 타입 | 제약조건 | 설명 |
 | --- | --- | --- | --- |
@@ -780,8 +784,8 @@ erDiagram
 | 관계명 | 카디널리티 | 설명 |
 | --- | --- | --- |
 | customer_company → reservation_contract | 1 : * | 거래처는 여러 계약을 체결 |
-| reservation_contract → reservation_schedule | 1 : * | 계약은 여러 예약 스케줄을 포함 |
-| reservation_schedule → operation_schedule | 1 : 0..1 | 예약 스케줄은 최대 1개의 운항 스케줄로 확정 |
+| ~~reservation_contract → reservation_schedule~~ | ~~1 : *~~ | ⚠️ **제거됨 (2026-04-23)** — reservation_schedule 테이블 drop. 연결 FK는 후속 작업(#5) 대기. |
+| ~~reservation_schedule → operation_schedule~~ | ~~1 : 0..1~~ | ⚠️ **제거됨** — 동일 |
 | customer_passenger ↔ flight_passenger_manifest | * : * | N:M (탑승객은 여러 운항에 탑승, 운항은 여러 탑승객 보유) |
 | operation_schedule → operation_crew | 1 : * | 운항은 여러 승무원을 배정 |
 | operation_schedule → operation_flightplan | 1 : 1 | 운항은 정확히 1개의 비행계획서 보유 |

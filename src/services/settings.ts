@@ -6,36 +6,40 @@ import {
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
 
-export type AppSettingRequest = components["schemas"]["AppSettingRequest"];
-export type AppSettingResponse = components["schemas"]["AppSettingResponse"];
+export type FrontendSettingRequest =
+  components["schemas"]["FrontendSettingRequest"];
+export type FrontendSettingResponse =
+  components["schemas"]["FrontendSettingResponse"];
 
-const BASE = "/api/v1/app-settings";
+const BASE = "/api/v1/frontend-settings";
 
 export const settingsKeys = {
-  all: ["app-setting"] as const,
+  all: ["frontend-setting"] as const,
   lists: () => [...settingsKeys.all, "list"] as const,
   list: () => [...settingsKeys.lists()] as const,
   details: () => [...settingsKeys.all, "detail"] as const,
   detail: (key: string) => [...settingsKeys.details(), key] as const,
 };
 
-export async function fetchSettingsList(): Promise<AppSettingResponse[]> {
-  return apiClient.get<AppSettingResponse[]>(BASE);
+export async function fetchSettingsList(): Promise<FrontendSettingResponse[]> {
+  return apiClient.get<FrontendSettingResponse[]>(BASE);
 }
 
-export async function fetchSettingDetail(key: string): Promise<AppSettingResponse> {
-  return apiClient.get<AppSettingResponse>(`${BASE}/${key}`);
+export async function fetchSettingDetail(
+  key: string
+): Promise<FrontendSettingResponse> {
+  return apiClient.get<FrontendSettingResponse>(`${BASE}/${key}`);
 }
 
 export async function updateSetting(
   key: string,
-  body: AppSettingRequest
-): Promise<AppSettingResponse> {
-  return apiClient.put<AppSettingResponse>(`${BASE}/${key}`, body);
+  body: FrontendSettingRequest
+): Promise<FrontendSettingResponse> {
+  return apiClient.put<FrontendSettingResponse>(`${BASE}/${key}`, body);
 }
 
 export function useSettingsList() {
-  return useQuery<AppSettingResponse[]>({
+  return useQuery<FrontendSettingResponse[]>({
     queryKey: settingsKeys.list(),
     queryFn: fetchSettingsList,
     placeholderData: (prev) => prev,
@@ -45,8 +49,13 @@ export function useSettingsList() {
 export function useUpdateSetting() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ key, body }: { key: string; body: AppSettingRequest }) =>
-      updateSetting(key, body),
+    mutationFn: ({
+      key,
+      body,
+    }: {
+      key: string;
+      body: FrontendSettingRequest;
+    }) => updateSetting(key, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: settingsKeys.lists() });
     },

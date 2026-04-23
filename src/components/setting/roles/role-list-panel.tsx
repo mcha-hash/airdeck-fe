@@ -47,7 +47,7 @@ export function RoleListPanel({
           ) : (
             roles.map((role) => (
               <RoleCard
-                key={role.id ?? role.name}
+                key={role.id ?? role.userId}
                 role={role}
                 isSelected={selectedId === role.id}
                 onSelect={onSelect}

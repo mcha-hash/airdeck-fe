@@ -28,8 +28,8 @@ interface UserListPanelProps {
 
 const columns: ColumnDef<UserResponse>[] = [
   {
-    header: "Username",
-    accessorKey: "username",
+    header: "User ID",
+    accessorKey: "userId",
     cellClassName: "font-mono text-xs",
   },
   {
@@ -57,10 +57,10 @@ const columns: ColumnDef<UserResponse>[] = [
     header: "Status",
     cell: (user) => (
       <Badge
-        variant={user.enabled ? "default" : "outline"}
+        variant={user.status === "ACTIVE" ? "default" : "outline"}
         className="text-[10px] h-5"
       >
-        {user.enabled ? "Active" : "Disabled"}
+        {user.status ?? "-"}
       </Badge>
     ),
   },

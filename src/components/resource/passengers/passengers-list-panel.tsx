@@ -19,8 +19,6 @@ import {
 import type { Passenger } from "@/services/passenger";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { PassengerCard } from "./passenger-card";
-import { StatusBadge } from "@/components/common/status-badge";
-import { PASSENGER_STATUS } from "@/lib/status";
 
 interface PassengersListPanelProps {
   passengers: Passenger[];
@@ -39,15 +37,7 @@ const columns: ColumnDef<Passenger & { id: string }>[] = [
   { header: "Name", cell: (p) => p.passengerName ?? "-" },
   { header: "Name(EN)", cell: (p) => p.nameEn ?? "-" },
   { header: "Phone", cell: (p) => p.phone ?? "-" },
-  {
-    header: "Status",
-    cell: (p) => (
-      <StatusBadge
-        config={PASSENGER_STATUS}
-        value={(p.status ?? "").toUpperCase()}
-      />
-    ),
-  },
+  { header: "Nationality", cell: (p) => p.nationality ?? "-" },
 ];
 
 export function PassengersListPanel({

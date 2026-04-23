@@ -189,13 +189,14 @@ export function ScheduleDetailPanel({
 
     if (isCreating) {
       const body: ScheduleCreateRequest = {
-        scheduleDate: form.flightDate,
+        aircraftId: form.aircraftId,
         departureHeliportId: form.departureHeliportId,
         arrivalHeliportId: form.arrivalHeliportId,
-        aircraftId: form.aircraftId || undefined,
-        preferredEtd: parseLocalTime(form.etd),
-        preferredEta: parseLocalTime(form.eta),
-        passengerCount: form.passengerCount || undefined,
+        flightDate: form.flightDate,
+        etd: parseLocalTime(form.etd),
+        eta: parseLocalTime(form.eta),
+        callsign: form.callsign || undefined,
+        routeDescription: form.routeDescription || undefined,
         memo: form.memo || undefined,
       };
       const created = await createMutation.mutateAsync(body);

@@ -15,7 +15,7 @@ export function UserFilters({ onFilter }: UserFiltersProps) {
 
   const roleOptions = [
     "All",
-    ...((roles ?? []).map((r) => r.name).filter(Boolean) as string[]),
+    ...((roles ?? []).map((r) => r.userId).filter(Boolean) as string[]),
   ];
 
   const userFilterConfig: FilterFieldConfig[] = [
@@ -27,9 +27,9 @@ export function UserFilters({ onFilter }: UserFiltersProps) {
     },
     {
       type: "text",
-      name: "username",
-      label: "Username",
-      placeholder: "Search username",
+      name: "userId",
+      label: "User ID",
+      placeholder: "Search user ID",
     },
     {
       type: "select",

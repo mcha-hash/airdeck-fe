@@ -5,13 +5,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,7 +25,7 @@ interface PassengersDetailPanelProps {
 
 function toRequest(p: Passenger | null): PassengerRequest {
   if (!p) {
-    return { passengerName: "", status: "ACTIVE" };
+    return { passengerName: "" };
   }
   return {
     passengerName: p.passengerName ?? "",
@@ -44,7 +37,6 @@ function toRequest(p: Passenger | null): PassengerRequest {
     internalExternal: p.internalExternal ?? undefined,
     position: p.position ?? undefined,
     weightKg: p.weightKg ?? undefined,
-    status: p.status ?? "ACTIVE",
     phone: p.phone ?? undefined,
     email: p.email ?? undefined,
     address: p.address ?? undefined,
@@ -52,7 +44,7 @@ function toRequest(p: Passenger | null): PassengerRequest {
     emergencyPhone: p.emergencyPhone ?? undefined,
     idType: p.idType ?? undefined,
     idNumber: p.idNumber ?? undefined,
-    privacyConsent: p.privacyConsent ?? false,
+    privacyConsent: p.privacyConsent ?? undefined,
     privacyExpiryDate: p.privacyExpiryDate ?? undefined,
     memo: p.memo ?? undefined,
   };
@@ -330,22 +322,6 @@ export function PassengersDetailPanel({
                         className="h-9 text-sm font-mono"
                       />
                     </div>
-                    {/* status */}
-                    <div className="space-y-1.5">
-                      <Label htmlFor="status">Status</Label>
-                      <Select
-                        value={formData.status ?? "ACTIVE"}
-                        onValueChange={(v) => update("status", v)}
-                      >
-                        <SelectTrigger className="h-9 text-sm">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
                   </div>
                 </div>
               </TabsContent>
@@ -452,9 +428,12 @@ export function PassengersDetailPanel({
                       <div className="flex items-center gap-2">
                         <Checkbox
                           id="privacyConsent"
-                          checked={formData.privacyConsent ?? false}
+                          checked={formData.privacyConsent === "AGREED"}
                           onCheckedChange={(checked) =>
-                            update("privacyConsent", checked === true)
+                            update(
+                              "privacyConsent",
+                              checked === true ? "AGREED" : undefined
+                            )
                           }
                         />
                         <Label htmlFor="privacyConsent" className="cursor-pointer">

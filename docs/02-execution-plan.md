@@ -2,9 +2,9 @@
 
 | 항목              | 내용                                                              |
 | ----------------- | ----------------------------------------------------------------- |
-| 버전              | 2.3.0                                                             |
+| 버전              | 2.7.0                                                             |
 | 작성일            | 2026-04-16                                                        |
-| 최종 수정일       | 2026-04-22                                                        |
+| 최종 수정일       | 2026-04-23                                                        |
 | 작성자            | junghoon                                                          |
 | 백엔드 베이스 URL | `http://192.168.0.20:8093`                                        |
 | Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                       |
@@ -659,6 +659,12 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티/필드 네이밍 정렬, 예약 5단계·운항 6단계 상태 포맷(UPPERCASE) 통일, §10 에 status.ts 동기화 후속 이슈 추가                                                       |
 | 2.2.0 | 2026-04-22 | junghoon | Phase 3.5 (ScheduleFullResponse 재동기화) 완전 스킵 — BE `/operational-schedules/{id}/full` 엔드포인트 삭제 예정에 따라 §3.5·R7·주간 마일스톤·DoD 에서 재동기화 관련 내용 전부 제거. Phase 3 "기본 완료" → "완료" 승격. |
 | 2.3.0 | 2026-04-22 | junghoon | Phase 5.3 시스템 설정 BE 연동 완료 — `app-setting-controller` 5 EP(CRUD) 배포에 따라 `src/services/settings.ts` 신설(list/detail/update), `system-settings-form.tsx` placeholder 제거 후 `category` 기반 동적 그룹 폼으로 재작성, `settingType` 별 Input/Switch/number 분기. 재시작 배너는 BE 스키마에 `requiresRestart` 없음으로 생략. R7 해소, §10 settings-controller 항목 완료. Jest 33 스위트 169건 (+8). |
+| 2.4.0 | 2026-04-23 | junghoon | **sync-api 실행** — BE 대규모 리팩터링 반영: ① `reservation_schedule` 테이블·엔드포인트 제거 → `operation_schedule` 단일 테이블로 통합 (04-backend-todo #4 완료, #5 후속 신규). ② `app_setting` → `frontend_setting` + `user_setting` 분리 (BASE URL `/api/v1/frontend-settings`). ③ `/api/v1/roles` → `/api/v1/user-roles/{userId}` 재설계 (RoleResponse.name → userId). ④ UserResponse: `username` → `userId`(사번), `enabled:boolean` → `status:string` (enum 값 추후 정리). ⑤ Crew 재활성화 엔드포인트 `/activate` 추가 (#1 부분 반영). ⑥ `*Summary` 10개 타입 제거 (BE 내부용, FE 영향 없음). ⑦ Passenger.status 필드 삭제, `privacyConsent` boolean→string. Jest 33 스위트 169건 유지. |
+| 2.5.0 | 2026-04-23 | junghoon | **apply-ui 실행 (Option B)** — sync-api 이후 BE 신규 능력을 UI에 반영: ① Crew 재활성화 UI — `useActivateCrew` 훅 신설, `crew-detail-panel`에 `status=INACTIVE`일 때 Activate 버튼 노출(Deactivate와 대칭). ② User Settings 페이지 신설 — `/setting/user-settings` 라우트, `user-settings-form` 컴포넌트(키-값 편집 + 신규 추가 + 삭제 확인), 사이드바 Settings에 항목 추가(`UserCog` 아이콘). Jest 35 스위트 182건 (+13). System Event Logs 페이지는 별도 apply-ui 호출로 분할. |
+| 2.6.0 | 2026-04-23 | junghoon | **apply-ui (System Event Logs 추가)** — `/setting/system-event-logs` 감사/이벤트 로그 페이지 신설. `src/services/system-event-logs.ts`(list/detail 훅), List-Detail 패턴 컴포넌트 4종(`event-log-card/list-panel/detail-panel/filters`), `src/lib/status.ts`에 `EVENT_SEVERITY` 상수 5단계(INFO/WARNING/ERROR/CRITICAL/DEBUG) 추가. DynamicFilters 기반 keyword/severity/category 클라이언트 사이드 필터링(BE 필터 파라미터 미지원). 최신순 정렬, unread 표시 점, oldValue/newValue JSON pretty-print. SettingSubnav·AppLNB 동시 반영(`ScrollText` 아이콘). Jest 37 스위트 191건 (+9). |
+| 2.6.1 | 2026-04-23 | junghoon | **IA 재배치** — Event Logs 는 "설정(configuration)"이 아닌 "감사/활동 이력"이라는 지적에 따라 Settings 하위에서 제외. 라우트 `/setting/system-event-logs` → `/event-logs` (최상위) 이동, `src/components/setting/system-event-logs/` → `src/components/event-logs/` 리네이밍, 서비스 `system-event-logs.ts` → `event-logs.ts`. SettingSubnav/AppLNB 에서 Event Logs 제거. |
+| 2.6.2 | 2026-04-23 | junghoon | **Header Popover 로 재구성** — Dashboard 위젯이 아닌 **헤더 아이콘 + Popover** 패턴으로 변경. `src/components/layout/event-logs-popover.tsx` 신설 (`ScrollText` 아이콘 + unread 카운트 배지 + 최대 8건 preview + "View All" 링크). `app-header.tsx` 에 Languages 옆 배치. Dashboard 페이지는 원래 placeholder 로 복원. Jest 38 스위트 197건 (+6 popover 테스트). |
+| 2.7.0 | 2026-04-23 | junghoon | **sync-api 재실행** — BE 대형 변경 2건 반영: ① `user_settings` 를 key-value 구조에서 **strongly-typed 스키마**로 재설계 (columns: displayTheme, dashboardFontSizePx, dateFormat, timeFormat, timezone, notifications*, dashboard*, list*). `/api/v1/user-settings/{key}` 단건 API 제거되고 `/api/v1/user-settings` 단일 객체 GET/PUT 만 남음. FE 서비스 전면 재작성, `src/lib/user-settings-meta.ts` 신설(필드별 label/description/input type/category 메타), `user-settings-form.tsx` 2-column(카테고리 5종: Display/Date & Time/Notifications/Dashboard/List) + strongly-typed 입력(select/switch/number/text) 로 재구성. ② `ScheduleResponse/Create/Update` 에 `reservationContractId` 필드 추가(#5 부분 반영) → `reservation-detail-panel` Schedules 탭에서 클라이언트 필터링 + 생성 시 자동 세팅. Jest 38 스위트 193건 (-4: 기존 key-value form 테스트 정리). |
 
 ---
 

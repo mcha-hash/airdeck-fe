@@ -76,6 +76,17 @@ export async function deactivateCrew(
   );
 }
 
+export async function activateCrew(
+  id: string,
+  reason?: string
+): Promise<Crew> {
+  return apiClient.patch<Crew>(
+    `${BASE}/${id}/activate`,
+    undefined,
+    { query: reason ? { reason } : undefined }
+  );
+}
+
 export async function fetchFlightHours(
   id: string,
   period?: string
@@ -158,6 +169,18 @@ export function useDeactivateCrew() {
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
       deactivateCrew(id, reason),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: crewKeys.lists() });
+      qc.invalidateQueries({ queryKey: crewKeys.detail(v.id) });
+    },
+  });
+}
+
+export function useActivateCrew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      activateCrew(id, reason),
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: crewKeys.lists() });
       qc.invalidateQueries({ queryKey: crewKeys.detail(v.id) });

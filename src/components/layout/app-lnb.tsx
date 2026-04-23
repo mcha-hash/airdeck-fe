@@ -24,6 +24,8 @@ import {
   Helicopter,
   Diameter,
   ClipboardList,
+  UserCog,
+  ScrollText,
 } from "lucide-react";
 import {
   Sidebar,
@@ -134,6 +136,11 @@ const navItems: NavItem[] = [
     ],
   },
   {
+    title: "Event Logs",
+    href: "/event-logs",
+    icon: <ScrollText className="w-5 h-5" />,
+  },
+  {
     title: "Settings",
     href: "/setting/system",
     icon: <Settings className="w-5 h-5" />,
@@ -152,6 +159,11 @@ const navItems: NavItem[] = [
         title: "System Settings",
         href: "/setting/system",
         icon: <SlidersHorizontal className="h-4 w-4" />,
+      },
+      {
+        title: "User Settings",
+        href: "/setting/user-settings",
+        icon: <UserCog className="h-4 w-4" />,
       },
     ],
   },

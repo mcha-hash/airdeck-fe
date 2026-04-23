@@ -5,6 +5,7 @@ import {
   updateCrew,
   deleteCrew,
   deactivateCrew,
+  activateCrew,
   fetchFlightHours,
   fetchAvailability,
 } from "@/services/crew";
@@ -100,6 +101,26 @@ describe("crew services", () => {
       "/api/v1/crew-members/c1/deactivate",
       undefined,
       { query: { reason: "의료사유" } }
+    );
+  });
+
+  test("activate: reason 쿼리 전달", async () => {
+    patchMock.mockResolvedValue({ id: "c1", status: "ACTIVE" });
+    await activateCrew("c1", "복직");
+    expect(patchMock).toHaveBeenCalledWith(
+      "/api/v1/crew-members/c1/activate",
+      undefined,
+      { query: { reason: "복직" } }
+    );
+  });
+
+  test("activate: reason 없이 호출 시 query 미전달", async () => {
+    patchMock.mockResolvedValue({ id: "c1", status: "ACTIVE" });
+    await activateCrew("c1");
+    expect(patchMock).toHaveBeenCalledWith(
+      "/api/v1/crew-members/c1/activate",
+      undefined,
+      { query: undefined }
     );
   });
 

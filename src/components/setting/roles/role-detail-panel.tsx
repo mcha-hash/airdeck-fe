@@ -48,40 +48,40 @@ export function RoleDetailPanel({
 
   const [isLoading, setIsLoading] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [name, setName] = React.useState("");
+  const [userId, setUserId] = React.useState("");
   const [displayName, setDisplayName] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [permissionLevel, setPermissionLevel] = React.useState(0);
-  const [nameError, setNameError] = React.useState<string | undefined>();
+  const [userIdError, setUserIdError] = React.useState<string | undefined>();
 
   React.useEffect(() => {
     if (role) {
-      setName(role.name ?? "");
+      setUserId(role.userId ?? "");
       setDisplayName(role.displayName ?? "");
       setDescription(role.description ?? "");
       setPermissionLevel(role.permissionLevel ?? 0);
     } else {
-      setName("");
+      setUserId("");
       setDisplayName("");
       setDescription("");
       setPermissionLevel(0);
     }
-    setNameError(undefined);
+    setUserIdError(undefined);
   }, [role]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!name.trim()) {
-      setNameError("필수 항목입니다.");
+    if (!userId.trim()) {
+      setUserIdError("필수 항목입니다.");
       toast.error("필수 항목을 입력해주세요.");
       return;
     }
 
-    setNameError(undefined);
+    setUserIdError(undefined);
     setIsLoading(true);
     const body: RoleRequest = {
-      name,
+      userId,
       displayName,
       description,
       permissionLevel,
@@ -100,7 +100,7 @@ export function RoleDetailPanel({
         type="danger"
         confirmText="삭제"
         onConfirm={() => {
-          onDelete(role!.name!);
+          onDelete(role!.userId!);
         }}
       />
       {/* 1. Header */}
@@ -111,7 +111,7 @@ export function RoleDetailPanel({
             {isCreating ? "New Role" : "Role Settings"}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Define a new system role" : `Role: ${role.name}`}
+            {isCreating ? "Define a new system role" : `Role: ${role.userId}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -168,36 +168,36 @@ export function RoleDetailPanel({
                     <div className="grid gap-3">
                       <div className="space-y-1.5">
                         <Label
-                          htmlFor="roleName"
+                          htmlFor="roleUserId"
                           className={cn(
                             "text-sm",
-                            nameError && "text-destructive"
+                            userIdError && "text-destructive"
                           )}
                         >
-                          Role Name (ID) *
+                          User ID (사번) *
                         </Label>
                         <Input
-                          id="roleName"
-                          value={name}
+                          id="roleUserId"
+                          value={userId}
                           onChange={(e) => {
-                            setName(e.target.value);
-                            if (nameError) setNameError(undefined);
+                            setUserId(e.target.value);
+                            if (userIdError) setUserIdError(undefined);
                           }}
-                          placeholder="e.g. flight_dispatcher"
+                          placeholder="e.g. emp-12345"
                           required
                           disabled={!isCreating}
-                          aria-invalid={!!nameError}
+                          aria-invalid={!!userIdError}
                           className={cn(
                             "h-9 text-sm font-mono",
-                            nameError &&
+                            userIdError &&
                               "border-destructive focus-visible:ring-destructive/50"
                           )}
                         />
-                        {nameError && (
-                          <p className="text-destructive text-xs">{nameError}</p>
+                        {userIdError && (
+                          <p className="text-destructive text-xs">{userIdError}</p>
                         )}
-                        {!isCreating && !nameError && (
-                          <p className="text-[10px] text-muted-foreground">Role name cannot be changed after creation.</p>
+                        {!isCreating && !userIdError && (
+                          <p className="text-[10px] text-muted-foreground">User ID cannot be changed after creation.</p>
                         )}
                       </div>
                       <div className="space-y-1.5">

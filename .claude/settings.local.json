@@ -7,7 +7,9 @@
       "Bash(xargs cat *)",
       "WebFetch(domain:192.168.0.20)",
       "Bash(curl *)",
-      "Bash(git *)"
+      "Bash(git *)",
+      "Bash(bash scripts/deploy.sh)",
+      "Bash(npm run deploy)"
     ]
   }
 }

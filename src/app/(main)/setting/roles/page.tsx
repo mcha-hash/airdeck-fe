@@ -49,9 +49,9 @@ export default function RolesPage() {
           toast.success("역할이 등록되었습니다.");
         },
       });
-    } else if (selectedItem?.name) {
+    } else if (selectedItem?.userId) {
       updateRole.mutate(
-        { name: selectedItem.name, body: data },
+        { userId: selectedItem.userId, body: data },
         {
           onSuccess: (updated) => {
             setSelectedItem(updated);

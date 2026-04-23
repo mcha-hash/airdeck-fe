@@ -36,7 +36,7 @@ export default function UsersPageClient() {
   React.useEffect(() => {
     if (autoSelectedRef.current) return;
     if (!initialLoginId || users.length === 0) return;
-    const matched = users.find((u) => u.username === initialLoginId);
+    const matched = users.find((u) => u.userId === initialLoginId);
     if (matched) {
       setSelectedItem(matched);
       setIsCreating(false);
@@ -52,9 +52,9 @@ export default function UsersPageClient() {
         (u.fullName ?? "").toLowerCase().includes(filters.fullName.toLowerCase())
       );
     }
-    if (filters.username) {
+    if (filters.userId) {
       result = result.filter((u) =>
-        (u.username ?? "").toLowerCase().includes(filters.username.toLowerCase())
+        (u.userId ?? "").toLowerCase().includes(filters.userId.toLowerCase())
       );
     }
     if (filters.role && filters.role !== "All") {

@@ -35,7 +35,7 @@ describe("SystemPage", () => {
     putMock.mockReset();
   });
 
-  test("목록이 로드되면 카테고리 섹션과 설정 항목을 렌더한다", async () => {
+  test("카테고리 목록과 초기 선택 그룹의 설정이 렌더된다", async () => {
     getMock.mockResolvedValue([
       {
         settingKey: "site.title",
@@ -66,13 +66,57 @@ describe("SystemPage", () => {
 
     renderPage();
 
+    // 카테고리(좌측)
     await waitFor(() => {
-      expect(screen.getByText("General")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /General/ })
+      ).toBeInTheDocument();
     });
-    expect(screen.getByText("Features")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Features/ })
+    ).toBeInTheDocument();
+
+    // 초기 선택 그룹은 SETTING_CATEGORY_ORDER 기준 (General 이 Features 보다 앞)
     expect(screen.getByText("Site Title")).toBeInTheDocument();
-    expect(screen.getByText("Feature Toggle")).toBeInTheDocument();
     expect(screen.getByText("Max Connections")).toBeInTheDocument();
+  });
+
+  test("다른 카테고리 버튼 클릭 시 해당 그룹 설정만 표시된다", async () => {
+    getMock.mockResolvedValue([
+      {
+        settingKey: "site.title",
+        settingValue: "AirDeck",
+        settingType: "STRING",
+        category: "General",
+        label: "Site Title",
+        sortOrder: 1,
+      },
+      {
+        settingKey: "feature.enabled",
+        settingValue: "true",
+        settingType: "BOOLEAN",
+        category: "Features",
+        label: "Feature Toggle",
+        sortOrder: 1,
+      },
+    ]);
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /General/ })
+      ).toBeInTheDocument();
+    });
+
+    // 기본: General 선택됨 (SETTING_CATEGORY_ORDER 기준) → Site Title 보임
+    expect(screen.getByText("Site Title")).toBeInTheDocument();
+
+    // Features 클릭 → Feature Toggle 보임
+    fireEvent.click(screen.getByRole("button", { name: /Features/ }));
+    await waitFor(() => {
+      expect(screen.getByText("Feature Toggle")).toBeInTheDocument();
+    });
   });
 
   test("에러 상태에서 Failed to load settings 메시지가 표시된다", async () => {
@@ -117,14 +161,14 @@ describe("SystemPage", () => {
       expect(screen.getByText("Site Title")).toBeInTheDocument();
     });
 
-    const input = screen.getByRole("textbox", { name: "Site Title" });
+    const input = screen.getByRole("textbox", { name: /Site Title/ });
     fireEvent.change(input, { target: { value: "NewTitle" } });
 
     const saveButton = screen.getByRole("button", { name: "Save Changes" });
     fireEvent.click(saveButton);
 
     await waitFor(() => {
-      expect(putMock).toHaveBeenCalledWith("/api/v1/app-settings/site.title", {
+      expect(putMock).toHaveBeenCalledWith("/api/v1/frontend-settings/site.title", {
         settingKey: "site.title",
         settingValue: "NewTitle",
       });

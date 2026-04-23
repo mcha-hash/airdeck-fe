@@ -19,12 +19,12 @@ jest.mock("@/lib/api/client", () => ({
 
 describe("settingsKeys (key factory)", () => {
   test("계층 구조가 일관된다", () => {
-    expect(settingsKeys.all).toEqual(["app-setting"]);
-    expect(settingsKeys.lists()).toEqual(["app-setting", "list"]);
-    expect(settingsKeys.list()).toEqual(["app-setting", "list"]);
-    expect(settingsKeys.details()).toEqual(["app-setting", "detail"]);
+    expect(settingsKeys.all).toEqual(["frontend-setting"]);
+    expect(settingsKeys.lists()).toEqual(["frontend-setting", "list"]);
+    expect(settingsKeys.list()).toEqual(["frontend-setting", "list"]);
+    expect(settingsKeys.details()).toEqual(["frontend-setting", "detail"]);
     expect(settingsKeys.detail("site.title")).toEqual([
-      "app-setting",
+      "frontend-setting",
       "detail",
       "site.title",
     ]);
@@ -37,18 +37,18 @@ describe("settings service functions", () => {
     putMock.mockReset();
   });
 
-  test("fetchSettingsList: GET /api/v1/app-settings, 배열 반환", async () => {
+  test("fetchSettingsList: GET /api/v1/frontend-settings, 배열 반환", async () => {
     getMock.mockResolvedValue([
       { settingKey: "site.title", settingValue: "AirDeck", category: "General" },
     ]);
 
     const result = await fetchSettingsList();
 
-    expect(getMock).toHaveBeenCalledWith("/api/v1/app-settings");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/frontend-settings");
     expect(result[0].settingKey).toBe("site.title");
   });
 
-  test("fetchSettingDetail: GET /api/v1/app-settings/{key}", async () => {
+  test("fetchSettingDetail: GET /api/v1/frontend-settings/{key}", async () => {
     getMock.mockResolvedValue({
       settingKey: "site.title",
       settingValue: "AirDeck",
@@ -56,17 +56,17 @@ describe("settings service functions", () => {
 
     const result = await fetchSettingDetail("site.title");
 
-    expect(getMock).toHaveBeenCalledWith("/api/v1/app-settings/site.title");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/frontend-settings/site.title");
     expect(result.settingKey).toBe("site.title");
   });
 
-  test("updateSetting: PUT /api/v1/app-settings/{key}, body 전달", async () => {
+  test("updateSetting: PUT /api/v1/frontend-settings/{key}, body 전달", async () => {
     const body = { settingKey: "site.title", settingValue: "NewTitle" };
     putMock.mockResolvedValue({ settingKey: "site.title", settingValue: "NewTitle" });
 
     const result = await updateSetting("site.title", body);
 
-    expect(putMock).toHaveBeenCalledWith("/api/v1/app-settings/site.title", body);
+    expect(putMock).toHaveBeenCalledWith("/api/v1/frontend-settings/site.title", body);
     expect(result.settingValue).toBe("NewTitle");
   });
 });

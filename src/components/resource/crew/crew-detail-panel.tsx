@@ -21,10 +21,12 @@ import {
   Save,
   Users,
   Ban,
+  CheckCircle2,
   AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+  useActivateCrew,
   useDeactivateCrew,
   useFlightHours,
   type Crew,
@@ -95,6 +97,7 @@ export function CrewDetailPanel({
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
+  const [activateOpen, setActivateOpen] = React.useState(false);
 
   React.useEffect(() => {
     setFormData(toRequest(crewMember));
@@ -104,6 +107,8 @@ export function CrewDetailPanel({
   const isCreating = crewMember === null;
   const isBusy = isSaving || isDeleting;
   const deactivate = useDeactivateCrew();
+  const activate = useActivateCrew();
+  const isInactive = (crewMember?.status ?? "").toUpperCase() === "INACTIVE";
 
   // 비행 이력 조회 — 이력이 있으면 삭제 불가
   const flightHoursQuery = useFlightHours(crewMember?.id);
@@ -143,6 +148,11 @@ export function CrewDetailPanel({
     setDeactivateOpen(true);
   };
 
+  const handleActivate = () => {
+    if (!crewMember?.id) return;
+    setActivateOpen(true);
+  };
+
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
       <ConfirmationModal
@@ -180,6 +190,28 @@ export function CrewDetailPanel({
           }
         }}
       />
+      <PromptDialog
+        open={activateOpen}
+        onOpenChange={setActivateOpen}
+        title="승무원 활성화"
+        description="활성화 사유를 입력하세요. (선택)"
+        label="사유"
+        placeholder="예: 복직, 재계약..."
+        inputType="text"
+        required={false}
+        confirmText="활성화"
+        onConfirm={async (value) => {
+          try {
+            await activate.mutateAsync({
+              id: crewMember!.id as string,
+              reason: value || undefined,
+            });
+            toast.success("승무원이 활성화되었습니다.");
+          } catch {
+            // apiClient 가 이미 서버 메시지로 toast.error 호출
+          }
+        }}
+      />
       {/* 상단 헤더 */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
@@ -196,20 +228,39 @@ export function CrewDetailPanel({
         <div className="flex items-center gap-2">
           {!isCreating && crewMember?.id ? (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isBusy || deactivate.isPending}
-                onClick={handleDeactivate}
-                title="비활성화 (비행 이력은 그대로 유지)"
-              >
-                {deactivate.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Ban className="h-4 w-4" />
-                )}
-              </Button>
+              {isInactive ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isBusy || activate.isPending}
+                  onClick={handleActivate}
+                  title="활성화 (재배정 가능 상태로 전환)"
+                  data-testid="crew-activate-button"
+                >
+                  {activate.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isBusy || deactivate.isPending}
+                  onClick={handleDeactivate}
+                  title="비활성화 (비행 이력은 그대로 유지)"
+                  data-testid="crew-deactivate-button"
+                >
+                  {deactivate.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Ban className="h-4 w-4" />
+                  )}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="destructive"

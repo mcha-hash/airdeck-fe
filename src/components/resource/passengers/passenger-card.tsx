@@ -3,8 +3,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { UserCircle } from "lucide-react";
 import type { Passenger } from "@/services/passenger";
-import { StatusBadge } from "@/components/common/status-badge";
-import { PASSENGER_STATUS } from "@/lib/status";
 
 interface PassengerCardProps {
   passenger: Passenger;
@@ -35,12 +33,6 @@ export function PassengerCard({
               {passenger.internalExternal === "INTERNAL" ? "내부" : passenger.nationality ?? "-"}
             </p>
           </div>
-          {passenger.status ? (
-            <StatusBadge
-              config={PASSENGER_STATUS}
-              value={(passenger.status ?? "").toUpperCase()}
-            />
-          ) : null}
         </div>
         <div className="mt-2 text-xs text-muted-foreground">
           {passenger.phone ?? "-"}

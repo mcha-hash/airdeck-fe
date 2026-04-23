@@ -12,9 +12,6 @@ export type ReservationCreateRequest =
   components["schemas"]["ReservationCreateRequest"];
 export type ReservationUpdateRequest =
   components["schemas"]["ReservationUpdateRequest"];
-export type ReservationSchedule = components["schemas"]["ScheduleResponse"];
-export type ReservationScheduleRequest =
-  components["schemas"]["ScheduleCreateRequest"];
 
 export interface ReservationListParams {
   status?: string;
@@ -32,8 +29,6 @@ export const reservationKeys = {
     [...reservationKeys.lists(), params] as const,
   details: () => [...reservationKeys.all, "detail"] as const,
   detail: (id: string) => [...reservationKeys.details(), id] as const,
-  schedules: (reservationId: string) =>
-    [...reservationKeys.detail(reservationId), "schedules"] as const,
 };
 
 export async function fetchReservationList(
@@ -67,44 +62,6 @@ export async function deleteReservation(id: string): Promise<void> {
 
 export async function confirmReservation(id: string): Promise<void> {
   await apiClient.post<void>(`${BASE}/${id}/confirm`);
-}
-
-export async function fetchReservationSchedules(
-  reservationId: string
-): Promise<ReservationSchedule[]> {
-  return apiClient.get<ReservationSchedule[]>(
-    `${BASE}/${reservationId}/schedules`
-  );
-}
-
-export async function addReservationSchedule(
-  reservationId: string,
-  body: ReservationScheduleRequest
-): Promise<ReservationSchedule> {
-  return apiClient.post<ReservationSchedule>(
-    `${BASE}/${reservationId}/schedules`,
-    body
-  );
-}
-
-export async function updateReservationSchedule(
-  reservationId: string,
-  scheduleId: string,
-  body: ReservationScheduleRequest
-): Promise<ReservationSchedule> {
-  return apiClient.put<ReservationSchedule>(
-    `${BASE}/${reservationId}/schedules/${scheduleId}`,
-    body
-  );
-}
-
-export async function deleteReservationSchedule(
-  reservationId: string,
-  scheduleId: string
-): Promise<void> {
-  await apiClient.delete<void>(
-    `${BASE}/${reservationId}/schedules/${scheduleId}`
-  );
 }
 
 export function useReservationList(params: ReservationListParams) {
@@ -167,69 +124,6 @@ export function useConfirmReservation() {
     onSuccess: (_data, id) => {
       qc.invalidateQueries({ queryKey: reservationKeys.lists() });
       qc.invalidateQueries({ queryKey: reservationKeys.detail(id) });
-    },
-  });
-}
-
-export function useReservationSchedules(
-  reservationId: string | null | undefined
-) {
-  return useQuery<ReservationSchedule[]>({
-    queryKey: reservationKeys.schedules(reservationId ?? ""),
-    queryFn: () => fetchReservationSchedules(reservationId as string),
-    enabled: Boolean(reservationId),
-  });
-}
-
-export function useAddReservationSchedule(reservationId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: ReservationScheduleRequest) =>
-      addReservationSchedule(reservationId, body),
-    onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: reservationKeys.schedules(reservationId),
-      });
-      qc.invalidateQueries({
-        queryKey: reservationKeys.detail(reservationId),
-      });
-    },
-  });
-}
-
-export function useUpdateReservationSchedule(reservationId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      scheduleId,
-      body,
-    }: {
-      scheduleId: string;
-      body: ReservationScheduleRequest;
-    }) => updateReservationSchedule(reservationId, scheduleId, body),
-    onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: reservationKeys.schedules(reservationId),
-      });
-      qc.invalidateQueries({
-        queryKey: reservationKeys.detail(reservationId),
-      });
-    },
-  });
-}
-
-export function useDeleteReservationSchedule(reservationId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (scheduleId: string) =>
-      deleteReservationSchedule(reservationId, scheduleId),
-    onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: reservationKeys.schedules(reservationId),
-      });
-      qc.invalidateQueries({
-        queryKey: reservationKeys.detail(reservationId),
-      });
     },
   });
 }

@@ -41,26 +41,26 @@ describe("user service functions", () => {
   });
 
   test("fetchUserList: GET /api/v1/users, 배열 반환", async () => {
-    getMock.mockResolvedValue([{ id: "1", username: "testuser" }]);
+    getMock.mockResolvedValue([{ id: "1", userId: "testuser" }]);
 
     const result = await fetchUserList();
 
     expect(getMock).toHaveBeenCalledWith("/api/v1/users");
-    expect(result[0].username).toBe("testuser");
+    expect(result[0].userId).toBe("testuser");
   });
 
   test("fetchUserDetail: GET /api/v1/users/{id}", async () => {
-    getMock.mockResolvedValue({ id: "42", username: "admin" });
+    getMock.mockResolvedValue({ id: "42", userId: "admin" });
     const result = await fetchUserDetail("42");
     expect(getMock).toHaveBeenCalledWith("/api/v1/users/42");
     expect(result.id).toBe("42");
   });
 
   test("createUser: POST 본문 전달", async () => {
-    postMock.mockResolvedValue({ id: "new", username: "newuser" });
-    await createUser({ username: "newuser", password: "secret123" });
+    postMock.mockResolvedValue({ id: "new", userId: "newuser" });
+    await createUser({ userId: "newuser", password: "secret123" });
     expect(postMock).toHaveBeenCalledWith("/api/v1/users", {
-      username: "newuser",
+      userId: "newuser",
       password: "secret123",
     });
   });

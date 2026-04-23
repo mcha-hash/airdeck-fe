@@ -27,7 +27,7 @@ describe("roleKeys (key factory)", () => {
     expect(roleKeys.lists()).toEqual(["role", "list"]);
     expect(roleKeys.list()).toEqual(["role", "list"]);
     expect(roleKeys.details()).toEqual(["role", "detail"]);
-    expect(roleKeys.detail("admin")).toEqual(["role", "detail", "admin"]);
+    expect(roleKeys.detail("u1")).toEqual(["role", "detail", "u1"]);
   });
 });
 
@@ -39,44 +39,44 @@ describe("role service functions", () => {
     deleteMock.mockReset();
   });
 
-  test("fetchRoleList: GET /api/v1/roles, 배열 반환", async () => {
-    getMock.mockResolvedValue([{ id: "1", name: "admin" }]);
+  test("fetchRoleList: GET /api/v1/user-roles, 배열 반환", async () => {
+    getMock.mockResolvedValue([{ id: "1", userId: "u1" }]);
 
     const result = await fetchRoleList();
 
-    expect(getMock).toHaveBeenCalledWith("/api/v1/roles");
-    expect(result[0].name).toBe("admin");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/user-roles");
+    expect(result[0].userId).toBe("u1");
   });
 
-  test("fetchRoleDetail: GET /api/v1/roles/{name} — name 기반 경로", async () => {
-    getMock.mockResolvedValue({ id: "1", name: "dispatcher" });
-    const result = await fetchRoleDetail("dispatcher");
-    expect(getMock).toHaveBeenCalledWith("/api/v1/roles/dispatcher");
-    expect(result.name).toBe("dispatcher");
+  test("fetchRoleDetail: GET /api/v1/user-roles/{userId} — userId 기반 경로", async () => {
+    getMock.mockResolvedValue({ id: "1", userId: "u2" });
+    const result = await fetchRoleDetail("u2");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/user-roles/u2");
+    expect(result.userId).toBe("u2");
   });
 
   test("createRole: POST 본문 전달", async () => {
-    postMock.mockResolvedValue({ id: "new", name: "pilot" });
-    await createRole({ name: "pilot", displayName: "Pilot", permissionLevel: 3 });
-    expect(postMock).toHaveBeenCalledWith("/api/v1/roles", {
-      name: "pilot",
+    postMock.mockResolvedValue({ id: "new", userId: "u3" });
+    await createRole({ userId: "u3", displayName: "Pilot", permissionLevel: 3 });
+    expect(postMock).toHaveBeenCalledWith("/api/v1/user-roles", {
+      userId: "u3",
       displayName: "Pilot",
       permissionLevel: 3,
     });
   });
 
-  test("updateRole: PUT /api/v1/roles/{name} — name 기반 경로", async () => {
-    putMock.mockResolvedValue({ id: "1", name: "admin", displayName: "Administrator" });
-    await updateRole("admin", { name: "admin", displayName: "Administrator" });
-    expect(putMock).toHaveBeenCalledWith("/api/v1/roles/admin", {
-      name: "admin",
+  test("updateRole: PUT /api/v1/user-roles/{userId} — userId 기반 경로", async () => {
+    putMock.mockResolvedValue({ id: "1", userId: "u1", displayName: "Administrator" });
+    await updateRole("u1", { userId: "u1", displayName: "Administrator" });
+    expect(putMock).toHaveBeenCalledWith("/api/v1/user-roles/u1", {
+      userId: "u1",
       displayName: "Administrator",
     });
   });
 
-  test("deleteRole: DELETE /api/v1/roles/{name} — name 기반 경로", async () => {
+  test("deleteRole: DELETE /api/v1/user-roles/{userId} — userId 기반 경로", async () => {
     deleteMock.mockResolvedValue(undefined);
-    await deleteRole("dispatcher");
-    expect(deleteMock).toHaveBeenCalledWith("/api/v1/roles/dispatcher");
+    await deleteRole("u2");
+    expect(deleteMock).toHaveBeenCalledWith("/api/v1/user-roles/u2");
   });
 });

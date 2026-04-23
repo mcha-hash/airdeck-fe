@@ -190,3 +190,27 @@ export const COMPANY_STATUS = {
     color: "bg-gray-500/10 text-gray-600 border-gray-500/20",
   },
 } as const satisfies Record<string, StatusConfig>;
+
+// Event log severity: UPPERCASE
+export const EVENT_SEVERITY = {
+  INFO: {
+    label: "INFO",
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  },
+  WARNING: {
+    label: "WARNING",
+    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+  },
+  ERROR: {
+    label: "ERROR",
+    color: "bg-red-500/10 text-red-600 border-red-500/20",
+  },
+  CRITICAL: {
+    label: "CRITICAL",
+    color: "bg-red-600/10 text-red-700 border-red-600/20",
+  },
+  DEBUG: {
+    label: "DEBUG",
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+  },
+} as const satisfies Record<string, StatusConfig>;

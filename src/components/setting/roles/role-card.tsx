@@ -28,7 +28,7 @@ export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <p className="text-sm font-bold leading-none">{role.displayName ?? role.name}</p>
+                <p className="text-sm font-bold leading-none">{role.displayName ?? role.userId}</p>
                 {role.builtIn && (
                   <Badge variant="secondary" className="text-[10px] h-4 px-1">Built-in</Badge>
                 )}

@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import {
+  Users,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserCog,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -10,6 +15,7 @@ const tabs = [
   { name: "Users", href: "/setting/users", icon: Users },
   { name: "Roles & Permissions", href: "/setting/roles", icon: ShieldCheck },
   { name: "System Settings", href: "/setting/system", icon: SlidersHorizontal },
+  { name: "User Settings", href: "/setting/user-settings", icon: UserCog },
 ];
 
 export function SettingSubnav() {
@@ -19,8 +25,7 @@ export function SettingSubnav() {
     <div className="border-b border-border">
       <nav className="flex gap-1 overflow-x-auto scrollbar-thin">
         {tabs.map((tab) => {
-          const isActive =
-            pathname === tab.href || pathname.startsWith(tab.href);
+          const isActive = pathname === tab.href;
           const Icon = tab.icon;
 
           return (

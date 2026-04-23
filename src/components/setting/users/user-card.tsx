@@ -39,13 +39,13 @@ export function UserCard({ user, isSelected, onSelect }: UserCardProps) {
                 </Badge>
               ))}
               <Badge
-                variant={user.enabled ? "default" : "outline"}
+                variant={user.status === "ACTIVE" ? "default" : "outline"}
                 className="text-[10px] h-5"
               >
-                {user.enabled ? "Active" : "Disabled"}
+                {user.status ?? "-"}
               </Badge>
             </div>
-            <p className="text-[10px] text-muted-foreground font-mono">{user.username}</p>
+            <p className="text-[10px] text-muted-foreground font-mono">{user.userId}</p>
           </div>
         </div>
       </CardContent>

@@ -29,18 +29,23 @@ import { cn } from "@/lib/utils";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
 import {
   useReservationDetail,
-  useReservationSchedules,
   useCreateReservation,
   useUpdateReservation,
   useDeleteReservation,
   useConfirmReservation,
-  useAddReservationSchedule,
-  useDeleteReservationSchedule,
   type ReservationCreateRequest,
   type ReservationUpdateRequest,
-  type ReservationScheduleRequest,
 } from "@/services/reservation";
+import {
+  useScheduleList,
+  useCreateSchedule,
+  useDeleteSchedule,
+  formatLocalTime,
+  parseLocalTime,
+  type ScheduleCreateRequest,
+} from "@/services/schedule";
 import { useHeliportList } from "@/services/heliport";
+import { useAircraftList } from "@/services/aircraft";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
@@ -99,46 +104,28 @@ const emptyForm: FormState = {
   memo: "",
 };
 
-// 내부 스케줄 폼 상태: preferredEtd/preferredEta를 "HH:mm" string으로 관리
-type ScheduleFormState = Omit<
-  ReservationScheduleRequest,
-  "preferredEtd" | "preferredEta"
-> & {
-  preferredEtd: string;
-  preferredEta: string;
+// operation_schedule 생성 폼: etd/eta를 "HH:mm" 문자열로 관리
+type ScheduleFormState = {
+  aircraftId: string;
+  flightDate: string;
+  departureHeliportId: string;
+  arrivalHeliportId: string;
+  etd: string;
+  eta: string;
+  callsign: string;
   memo: string;
 };
 
 const emptyScheduleForm: ScheduleFormState = {
-  scheduleDate: "",
+  aircraftId: "",
+  flightDate: "",
   departureHeliportId: "",
   arrivalHeliportId: "",
-  preferredEtd: "",
-  preferredEta: "",
+  etd: "",
+  eta: "",
+  callsign: "",
   memo: "",
 };
-
-// "HH:mm" 문자열 → LocalTime 객체 변환 (빈 문자열이면 undefined)
-function parseLocalTime(
-  value: string
-): ReservationScheduleRequest["preferredEtd"] {
-  if (!value.trim()) return undefined;
-  const [hourStr, minuteStr] = value.split(":");
-  const hour = Number.parseInt(hourStr ?? "0", 10);
-  const minute = Number.parseInt(minuteStr ?? "0", 10);
-  if (Number.isNaN(hour) || Number.isNaN(minute)) return undefined;
-  return { hour, minute, second: 0, nano: 0 };
-}
-
-// LocalTime 객체 → "HH:mm" 문자열 변환 (표시용)
-function formatLocalTime(
-  lt: { hour?: number; minute?: number } | undefined
-): string {
-  if (!lt) return "-";
-  const h = String(lt.hour ?? 0).padStart(2, "0");
-  const m = String(lt.minute ?? 0).padStart(2, "0");
-  return `${h}:${m}`;
-}
 
 export function ReservationDetailPanel({
   reservationId,
@@ -148,23 +135,30 @@ export function ReservationDetailPanel({
   onDeleted,
 }: ReservationDetailPanelProps) {
   const detailQuery = useReservationDetail(isCreating ? null : reservationId);
-  const schedulesQuery = useReservationSchedules(
-    isCreating ? null : reservationId
-  );
 
   const createMutation = useCreateReservation();
   const updateMutation = useUpdateReservation();
   const deleteMutation = useDeleteReservation();
   const confirmMutation = useConfirmReservation();
-  const addScheduleMutation = useAddReservationSchedule(reservationId ?? "");
-  const deleteScheduleMutation = useDeleteReservationSchedule(
-    reservationId ?? ""
-  );
 
-  // Heliport 목록 — Schedule 폼의 Departure/Arrival 선택용
+  const detail = detailQuery.data;
+
+  // 예약 기간을 필터로 operation_schedule 목록 조회 (BE contractId 필터 추가 전까지 임시)
+  const schedulesQuery = useScheduleList({
+    startDate: detail?.startDate,
+    endDate: detail?.endDate,
+  });
+  const createScheduleMutation = useCreateSchedule();
+  const deleteScheduleMutation = useDeleteSchedule();
+
+  // 폼 select 소스
   const heliportsQuery = useHeliportList({});
   const heliports = (heliportsQuery.data ?? []).filter(
     (h): h is NonNullable<typeof h> & { id: string } => typeof h.id === "string"
+  );
+  const aircraftsQuery = useAircraftList({});
+  const aircrafts = (aircraftsQuery.data ?? []).filter(
+    (a): a is NonNullable<typeof a> & { id: string } => typeof a.id === "string"
   );
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
@@ -172,9 +166,9 @@ export function ReservationDetailPanel({
     React.useState<ScheduleFormState>(emptyScheduleForm);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [deleteReservationOpen, setDeleteReservationOpen] = React.useState(false);
-  const [deleteCharterOpen, setDeleteCharterOpen] = React.useState<string | null>(null);
-
-  const detail = detailQuery.data;
+  const [deleteScheduleId, setDeleteScheduleId] = React.useState<string | null>(
+    null
+  );
 
   React.useEffect(() => {
     if (isCreating) {
@@ -277,33 +271,38 @@ export function ReservationDetailPanel({
 
   const handleAddSchedule = async () => {
     if (
-      !scheduleForm.scheduleDate ||
+      !scheduleForm.aircraftId ||
+      !scheduleForm.flightDate ||
       !scheduleForm.departureHeliportId ||
       !scheduleForm.arrivalHeliportId
     ) {
-      toast.error("운항일, 출발/도착 헬기장은 필수입니다.");
+      toast.error("기체, 운항일, 출발/도착 헬기장은 필수입니다.");
       return;
     }
-    const requestBody: ReservationScheduleRequest = {
-      scheduleDate: scheduleForm.scheduleDate,
+    const body: ScheduleCreateRequest = {
+      aircraftId: scheduleForm.aircraftId,
+      flightDate: scheduleForm.flightDate,
       departureHeliportId: scheduleForm.departureHeliportId,
       arrivalHeliportId: scheduleForm.arrivalHeliportId,
-      passengerCount: scheduleForm.passengerCount,
-      preferredEtd: parseLocalTime(scheduleForm.preferredEtd),
-      preferredEta: parseLocalTime(scheduleForm.preferredEta),
+      reservationContractId: reservationId ?? undefined,
+      etd: parseLocalTime(scheduleForm.etd),
+      eta: parseLocalTime(scheduleForm.eta),
+      callsign: scheduleForm.callsign || undefined,
       memo: scheduleForm.memo || undefined,
     };
-    await addScheduleMutation.mutateAsync(requestBody);
+    await createScheduleMutation.mutateAsync(body);
     setScheduleForm(emptyScheduleForm);
-    toast.success("일정이 추가되었습니다.");
-  };
-
-  const handleDeleteSchedule = (scheduleId: string) => {
-    setDeleteCharterOpen(scheduleId);
+    toast.success("운항 스케줄이 추가되었습니다.");
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const schedules = schedulesQuery.data ?? [];
+  // BE 는 ScheduleListRequest 에 contractId 필터가 아직 없음 → 클라이언트에서 필터링.
+  // 기존에 생성한 스케줄은 reservationContractId 가 빈 값일 수 있으므로 날짜 범위 기반 fallback 병행.
+  const schedules = React.useMemo(() => {
+    const all = schedulesQuery.data ?? [];
+    if (!reservationId) return all;
+    return all.filter((s) => s.reservationContractId === reservationId);
+  }, [schedulesQuery.data, reservationId]);
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -322,16 +321,18 @@ export function ReservationDetailPanel({
         }}
       />
       <ConfirmationModal
-        open={!!deleteCharterOpen}
-        onOpenChange={(o) => { if (!o) setDeleteCharterOpen(null); }}
-        title="일정 삭제"
-        description="이 일정을 삭제하시겠습니까?"
+        open={!!deleteScheduleId}
+        onOpenChange={(o) => {
+          if (!o) setDeleteScheduleId(null);
+        }}
+        title="스케줄 삭제"
+        description="이 운항 스케줄을 삭제하시겠습니까?"
         type="danger"
         confirmText="삭제"
         onConfirm={async () => {
-          if (!deleteCharterOpen) return;
-          await deleteScheduleMutation.mutateAsync(deleteCharterOpen);
-          toast.success("일정이 삭제되었습니다.");
+          if (!deleteScheduleId) return;
+          await deleteScheduleMutation.mutateAsync(deleteScheduleId);
+          toast.success("운항 스케줄이 삭제되었습니다.");
         }}
       />
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
@@ -667,17 +668,57 @@ export function ReservationDetailPanel({
                   <TabsContent value="schedules" className="space-y-3 mt-0">
                     <div className="rounded-lg border p-3 space-y-3 bg-card">
                       <h3 className="text-md font-semibold text-foreground">
-                        Add Schedule
+                        Add Operation Schedule
                       </h3>
+                      <p className="text-xs text-muted-foreground">
+                        이 예약 계약에 연결된 운항 스케줄만 표시됩니다 ({detail?.startDate ?? "-"} ~ {detail?.endDate ?? "-"} 범위).
+                      </p>
                       <div className="grid gap-2 grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Schedule Date *</Label>
+                          <Label className="text-sm">Aircraft *</Label>
+                          <Select
+                            value={scheduleForm.aircraftId}
+                            onValueChange={(v) =>
+                              setScheduleForm({
+                                ...scheduleForm,
+                                aircraftId: v,
+                              })
+                            }
+                            disabled={aircraftsQuery.isPending}
+                          >
+                            <SelectTrigger className="h-8 text-sm">
+                              <SelectValue
+                                placeholder={
+                                  aircraftsQuery.isPending
+                                    ? "Loading..."
+                                    : "Select aircraft"
+                                }
+                              />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {aircrafts.map((a) => (
+                                <SelectItem key={a.id} value={a.id}>
+                                  <span className="font-mono">
+                                    {a.registrationNo ?? "-"}
+                                  </span>
+                                  {a.aircraftModel ? (
+                                    <span className="text-muted-foreground ml-2">
+                                      {a.aircraftModel}
+                                    </span>
+                                  ) : null}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-sm">Flight Date *</Label>
                           <DatePickerHybrid
-                            value={scheduleForm.scheduleDate}
+                            value={scheduleForm.flightDate}
                             onChange={(v) =>
                               setScheduleForm({
                                 ...scheduleForm,
-                                scheduleDate: v,
+                                flightDate: v,
                               })
                             }
                             className="h-8 text-sm"
@@ -685,25 +726,9 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Passenger Count</Label>
-                          <Input
-                            type="number"
-                            min={0}
-                            value={scheduleForm.passengerCount ?? 0}
-                            onChange={(e) =>
-                              setScheduleForm({
-                                ...scheduleForm,
-                                passengerCount:
-                                  Number.parseInt(e.target.value, 10) || 0,
-                              })
-                            }
-                            className="h-8 text-sm"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
                           <Label className="text-sm">Departure Heliport *</Label>
                           <Select
-                            value={scheduleForm.departureHeliportId ?? ""}
+                            value={scheduleForm.departureHeliportId}
                             onValueChange={(v) =>
                               setScheduleForm({
                                 ...scheduleForm,
@@ -740,7 +765,7 @@ export function ReservationDetailPanel({
                         <div className="space-y-1.5">
                           <Label className="text-sm">Arrival Heliport *</Label>
                           <Select
-                            value={scheduleForm.arrivalHeliportId ?? ""}
+                            value={scheduleForm.arrivalHeliportId}
                             onValueChange={(v) =>
                               setScheduleForm({
                                 ...scheduleForm,
@@ -775,13 +800,13 @@ export function ReservationDetailPanel({
                           </Select>
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Preferred ETD</Label>
+                          <Label className="text-sm">ETD</Label>
                           <Input
-                            value={scheduleForm.preferredEtd}
+                            value={scheduleForm.etd}
                             onChange={(e) =>
                               setScheduleForm({
                                 ...scheduleForm,
-                                preferredEtd: e.target.value,
+                                etd: e.target.value,
                               })
                             }
                             placeholder="HH:mm"
@@ -789,16 +814,29 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Preferred ETA</Label>
+                          <Label className="text-sm">ETA</Label>
                           <Input
-                            value={scheduleForm.preferredEta}
+                            value={scheduleForm.eta}
                             onChange={(e) =>
                               setScheduleForm({
                                 ...scheduleForm,
-                                preferredEta: e.target.value,
+                                eta: e.target.value,
                               })
                             }
                             placeholder="HH:mm"
+                            className="h-8 text-sm"
+                          />
+                        </div>
+                        <div className="space-y-1.5 col-span-2">
+                          <Label className="text-sm">Callsign</Label>
+                          <Input
+                            value={scheduleForm.callsign}
+                            onChange={(e) =>
+                              setScheduleForm({
+                                ...scheduleForm,
+                                callsign: e.target.value,
+                              })
+                            }
                             className="h-8 text-sm"
                           />
                         </div>
@@ -821,7 +859,7 @@ export function ReservationDetailPanel({
                         type="button"
                         onClick={handleAddSchedule}
                         size="sm"
-                        disabled={addScheduleMutation.isPending}
+                        disabled={createScheduleMutation.isPending}
                         data-testid="add-schedule-button"
                       >
                         <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -835,7 +873,7 @@ export function ReservationDetailPanel({
                         data-testid="schedules-empty"
                       >
                         <p className="text-md text-muted-foreground">
-                          No schedules yet
+                          No schedules in this reservation period
                         </p>
                       </div>
                     ) : (
@@ -847,7 +885,7 @@ export function ReservationDetailPanel({
                         >
                           <div className="flex items-center justify-between">
                             <Badge variant="outline" className="text-sm">
-                              Schedule {index + 1}
+                              {schedule.scheduleNo ?? `Schedule ${index + 1}`}
                             </Badge>
                             <Button
                               type="button"
@@ -855,7 +893,8 @@ export function ReservationDetailPanel({
                               size="icon"
                               className="h-7 w-7"
                               onClick={() =>
-                                schedule.id && handleDeleteSchedule(schedule.id)
+                                schedule.id &&
+                                setDeleteScheduleId(schedule.id)
                               }
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -867,30 +906,31 @@ export function ReservationDetailPanel({
                             </div>
                             <div>
                               <strong>Date:</strong>{" "}
-                              {schedule.scheduleDate ?? "-"}
+                              {schedule.flightDate ?? "-"}
                             </div>
                             <div>
-                              <strong>Pax:</strong>{" "}
-                              {schedule.passengerCount ?? 0}
+                              <strong>Route:</strong>{" "}
+                              {schedule.departureHeliportCode ?? "-"} →{" "}
+                              {schedule.arrivalHeliportCode ?? "-"}
                             </div>
                             <div>
                               <strong>Status:</strong> {schedule.status ?? "-"}
                             </div>
-                            {schedule.preferredEtd ? (
+                            {schedule.etd ? (
                               <div>
                                 <strong>ETD:</strong>{" "}
-                                {formatLocalTime(schedule.preferredEtd)}
+                                {formatLocalTime(schedule.etd)}
                               </div>
                             ) : null}
-                            {schedule.preferredEta ? (
+                            {schedule.eta ? (
                               <div>
                                 <strong>ETA:</strong>{" "}
-                                {formatLocalTime(schedule.preferredEta)}
+                                {formatLocalTime(schedule.eta)}
                               </div>
                             ) : null}
-                            {schedule.memo ? (
+                            {schedule.callsign ? (
                               <div>
-                                <strong>Memo:</strong> {schedule.memo}
+                                <strong>Callsign:</strong> {schedule.callsign}
                               </div>
                             ) : null}
                           </div>

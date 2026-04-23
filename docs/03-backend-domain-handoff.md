@@ -2,11 +2,14 @@
 
 | 항목       | 내용       |
 | ---------- | ---------- |
-| 버전       | 1.0.0      |
+| 버전       | 1.1.0      |
 | 작성일     | 2026-04-22 |
+| 수정일     | 2026-04-23 (sync-api — reservation_schedule 제거, user_info 리팩터링 반영) |
 | 작성자     | junghoon   |
 | 대상 독자  | 백엔드 개발자 |
-| 기준 ERD   | v2.0.1     |
+| 기준 ERD   | v2.0.1 (§3.3 deprecated) |
+
+> **2026-04-23 업데이트**: `reservation_schedule` 제거 반영. 이제 `reservation_contract` → `operation_schedule` 직결(단, 연결 FK는 `04-backend-todo.md` #5 대기). `/api/v1/user-roles/{userId}`, `/api/v1/frontend-settings`, `/api/v1/user-settings` 신규 엔드포인트 반영.
 
 ### 참조 문서
 
@@ -26,22 +29,21 @@ ERD(`01-erd.md`)는 **스키마 기준 전체 명세**이고, `10-domain-relatio
 
 ---
 
-## 2. 핵심 엔티티 3축
+## 2. 핵심 엔티티 2축 (2026-04-23 개정)
 
 | 엔티티 | 역할 | 생성 조건 |
 |---|---|---|
 | `reservation_contract` | 거래처 기간 단위 계약. 여러 운항편을 하나의 계약으로 묶음 | 영업이 거래처와 합의 후 수동 생성 |
-| `reservation_schedule` | 계약 내 개별 운항편 예약 단위. 자원 미배정 "요청" 상태 | 계약 생성 시 또는 이후 편 단위 추가 |
-| `operation_schedule` | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위 | 디스패처가 예약 확정 시 생성 (또는 B-007 독립 생성) |
+| `operation_schedule` | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위. 예약 요청과 실운항을 모두 포괄 | 디스패처가 예약 상세에서 생성, 또는 독립 생성(B-007) |
 
-**카디널리티**
+**카디널리티** (2026-04-23 단순화 — reservation_schedule 제거)
 ```
 customer_company  1 ── *  reservation_contract
-                            1 ── *  reservation_schedule
-                                    1 ── 0..1  operation_schedule
+                            ⋯ (연결 FK 후속 #5)
+                          operation_schedule  (단독 테이블)
 ```
 
-예약 → 운항이 `0..1`인 이유: 예약이 확정 없이 취소될 수 있고, 확정 시 정확히 1건의 운항 레코드만 매핑됩니다.
+> ⚠️ **보류 중**: `operation_schedule.reservation_contract_id` FK 추가가 아직 BE에 반영되지 않음 (`04-backend-todo.md` #5). 현재 FE는 예약 기간(startDate/endDate) 필터로 연관 스케줄을 임시 추적.
 
 ---
 
