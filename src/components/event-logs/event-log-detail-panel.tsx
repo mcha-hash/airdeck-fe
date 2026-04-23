@@ -4,9 +4,10 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { X as CloseIcon, ScrollText, Loader2 } from "lucide-react";
+import { X as CloseIcon, ScrollText, Loader2, MailOpen, Mail } from "lucide-react";
+import { toast } from "sonner";
 import type { SystemEventLog } from "@/services/event-logs";
-import { useEventLogDetail } from "@/services/event-logs";
+import { useEventLogDetail, useMarkEventLogRead } from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 
@@ -60,6 +61,20 @@ export function EventLogDetailPanel({
 }: EventLogDetailPanelProps) {
   const detailQuery = useEventLogDetail(logId);
   const log = detailQuery.data ?? initialLog ?? null;
+  const markRead = useMarkEventLogRead();
+
+  function handleToggleRead() {
+    if (!log?.id) return;
+    const nextIsRead = !(log.isRead === true);
+    markRead.mutate(
+      { id: log.id, isRead: nextIsRead },
+      {
+        onSuccess: () => {
+          toast.success("읽음 상태가 변경되었습니다.");
+        },
+      }
+    );
+  }
 
   return (
     <div className="h-full min-h-0 flex flex-col overflow-hidden bg-background">
@@ -73,9 +88,33 @@ export function EventLogDetailPanel({
             {log?.id ?? "-"}
           </p>
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-          <CloseIcon className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          {log && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleToggleRead}
+              disabled={markRead.isPending}
+              aria-label={log.isRead === true ? "안읽음으로 표시" : "읽음으로 표시"}
+            >
+              {log.isRead === true ? (
+                <>
+                  <Mail className="h-4 w-4 mr-1" />
+                  <span className="text-xs">안읽음</span>
+                </>
+              ) : (
+                <>
+                  <MailOpen className="h-4 w-4 mr-1" />
+                  <span className="text-xs">읽음</span>
+                </>
+              )}
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <CloseIcon className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       <ScrollArea className="flex-1 min-h-0">

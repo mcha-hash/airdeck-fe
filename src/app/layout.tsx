@@ -63,9 +63,9 @@ export default function RootLayout({
             <QueryProvider>
               {children}
               <Toaster
-                position="top-right"
-                offset={{ top: 80, right: 16 }}
-                visibleToasts={7}
+                position="top-center"
+                offset={{ top: 4 }}
+                visibleToasts={8}
               />
               <PersistentToastBadge />
             </QueryProvider>

@@ -1,9 +1,11 @@
 "use client";
 
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ScrollText } from "lucide-react";
-import type { SystemEventLog } from "@/services/event-logs";
+import { Check, Loader2, ScrollText } from "lucide-react";
+import { useMarkEventLogRead, type SystemEventLog } from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -25,6 +27,18 @@ function formatDateTime(iso: string | undefined): string {
 
 export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
   const isUnread = log.isRead === false;
+  const markRead = useMarkEventLogRead();
+
+  const handleMarkRead = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!log.id) return;
+    markRead.mutate(
+      { id: log.id, isRead: true },
+      {
+        onSuccess: () => toast.success("읽음 처리되었습니다."),
+      }
+    );
+  };
 
   return (
     <Card
@@ -86,6 +100,24 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
               </div>
             </div>
           </div>
+          {isUnread && log.id && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 flex-none text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10"
+              onClick={handleMarkRead}
+              disabled={markRead.isPending}
+              aria-label="읽음 처리"
+              title="읽음 처리"
+              data-testid={`event-log-card-mark-read-${log.id}`}
+            >
+              {markRead.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

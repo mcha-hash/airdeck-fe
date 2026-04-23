@@ -2,15 +2,18 @@ import {
   eventLogKeys,
   fetchEventLogList,
   fetchEventLogDetail,
+  patchEventLogRead,
 } from "@/services/event-logs";
 
 const getMock = jest.fn();
+const patchMock = jest.fn();
 
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
     post: jest.fn(),
     put: jest.fn(),
+    patch: (...args: unknown[]) => patchMock(...args),
     delete: jest.fn(),
   },
 }));
@@ -32,6 +35,7 @@ describe("eventLogKeys (key factory)", () => {
 describe("system-event-logs service functions", () => {
   beforeEach(() => {
     getMock.mockReset();
+    patchMock.mockReset();
   });
 
   test("fetchEventLogList: GET /api/v1/system-event-logs", async () => {
@@ -64,5 +68,23 @@ describe("system-event-logs service functions", () => {
 
     expect(getMock).toHaveBeenCalledWith("/api/v1/system-event-logs/l1");
     expect(result.id).toBe("l1");
+  });
+
+  test("patchEventLogRead: PATCH /api/v1/system-event-logs/{id} with { isRead: true }", async () => {
+    patchMock.mockResolvedValue({ id: "l1", isRead: true, readAt: "2026-04-23T10:00:00Z" });
+
+    const result = await patchEventLogRead("l1", true);
+
+    expect(patchMock).toHaveBeenCalledWith("/api/v1/system-event-logs/l1", { isRead: true });
+    expect(result.isRead).toBe(true);
+  });
+
+  test("patchEventLogRead: PATCH /api/v1/system-event-logs/{id} with { isRead: false }", async () => {
+    patchMock.mockResolvedValue({ id: "l2", isRead: false });
+
+    const result = await patchEventLogRead("l2", false);
+
+    expect(patchMock).toHaveBeenCalledWith("/api/v1/system-event-logs/l2", { isRead: false });
+    expect(result.isRead).toBe(false);
   });
 });

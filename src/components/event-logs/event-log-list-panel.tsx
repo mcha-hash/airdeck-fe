@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -8,12 +9,16 @@ import {
   ScrollText,
   Loader2,
   AlertTriangle,
+  CheckCheck,
 } from "lucide-react";
 import {
   EventLogFilters,
   type EventLogFilterValues,
 } from "./event-log-filters";
-import type { SystemEventLog } from "@/services/event-logs";
+import {
+  useMarkAllEventLogsRead,
+  type SystemEventLog,
+} from "@/services/event-logs";
 import { EventLogCard } from "./event-log-card";
 
 interface EventLogListPanelProps {
@@ -37,6 +42,23 @@ export function EventLogListPanel({
   isError,
   onRetry,
 }: EventLogListPanelProps) {
+  const markAllRead = useMarkAllEventLogsRead();
+  const unreadIds = React.useMemo(
+    () =>
+      logs
+        .filter((l) => l.isRead === false && typeof l.id === "string")
+        .map((l) => l.id as string),
+    [logs]
+  );
+
+  const handleMarkAllRead = () => {
+    if (unreadIds.length === 0) return;
+    markAllRead.mutate(unreadIds, {
+      onSuccess: () =>
+        toast.success(`${unreadIds.length}건 읽음 처리되었습니다.`),
+    });
+  };
+
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
@@ -45,6 +67,20 @@ export function EventLogListPanel({
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError ? `총 ${logs.length}건` : ""}
           </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleMarkAllRead}
+            disabled={unreadIds.length === 0 || markAllRead.isPending}
+            data-testid="event-log-mark-all-read"
+          >
+            {markAllRead.isPending ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            모두 읽음{unreadIds.length > 0 ? ` (${unreadIds.length})` : ""}
+          </Button>
         </div>
       </div>
 

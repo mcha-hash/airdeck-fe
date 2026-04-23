@@ -15,13 +15,18 @@ import {
   ArrowRight,
   Loader2,
   AlertTriangle,
+  Check,
+  CheckCheck,
 } from "lucide-react";
-import { useEventLogList } from "@/services/event-logs";
+import { toast } from "sonner";
+import {
+  useEventLogList,
+  useMarkEventLogRead,
+  useMarkAllEventLogsRead,
+} from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { cn } from "@/lib/utils";
-
-const MAX_PREVIEW = 8;
 
 function formatTime(iso: string | undefined): string {
   if (!iso) return "-";
@@ -38,6 +43,7 @@ function formatTime(iso: string | undefined): string {
 export function EventLogsPopover() {
   const [open, setOpen] = React.useState(false);
   const { data, isLoading, isError } = useEventLogList();
+  const markRead = useMarkEventLogRead();
 
   const sorted = React.useMemo(() => {
     const arr = [...(data ?? [])];
@@ -49,9 +55,35 @@ export function EventLogsPopover() {
     return arr;
   }, [data]);
 
-  const preview = sorted.slice(0, MAX_PREVIEW);
-  const total = data?.length ?? 0;
-  const unread = (data ?? []).filter((l) => l.isRead === false).length;
+  const total = sorted.length;
+  const unreadIds = React.useMemo(
+    () =>
+      (data ?? [])
+        .filter((l) => l.isRead === false && typeof l.id === "string")
+        .map((l) => l.id as string),
+    [data]
+  );
+  const unread = unreadIds.length;
+  const markAllRead = useMarkAllEventLogsRead();
+
+  const handleMarkRead = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    markRead.mutate(
+      { id, isRead: true },
+      {
+        onSuccess: () => toast.success("읽음 처리되었습니다."),
+      }
+    );
+  };
+
+  const handleMarkAllRead = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (unreadIds.length === 0) return;
+    markAllRead.mutate(unreadIds, {
+      onSuccess: () =>
+        toast.success(`${unreadIds.length}건 읽음 처리되었습니다.`),
+    });
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -60,7 +92,10 @@ export function EventLogsPopover() {
           variant="ghost"
           size="icon"
           aria-label="Event Logs"
-          className="relative"
+          className={cn(
+            "relative",
+            open && "bg-primary/10 text-primary hover:bg-primary/15"
+          )}
           data-testid="event-logs-popover-trigger"
         >
           <ScrollText className="w-5 h-5" />
@@ -94,19 +129,39 @@ export function EventLogsPopover() {
               </Badge>
             )}
           </div>
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => setOpen(false)}
-            data-testid="event-logs-popover-view-all"
-          >
-            <Link href="/event-logs">
-              View All
-              <ArrowRight className="ml-1 h-3 w-3" />
-            </Link>
-          </Button>
+          <div className="flex items-center gap-1">
+            {unread > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={handleMarkAllRead}
+                disabled={markAllRead.isPending}
+                aria-label="모두 읽음"
+                title="모두 읽음"
+                data-testid="event-logs-popover-mark-all-read"
+              >
+                {markAllRead.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCheck className="h-3.5 w-3.5" />
+                )}
+              </Button>
+            )}
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => setOpen(false)}
+              data-testid="event-logs-popover-view-all"
+            >
+              <Link href="/event-logs">
+                View All
+                <ArrowRight className="ml-1 h-3 w-3" />
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <div className="max-h-[420px]">
@@ -119,7 +174,7 @@ export function EventLogsPopover() {
               <AlertTriangle className="h-6 w-6 text-destructive mb-2" />
               <p className="text-xs">로그를 불러오지 못했습니다.</p>
             </div>
-          ) : preview.length === 0 ? (
+          ) : sorted.length === 0 ? (
             <div
               className="flex flex-col items-center justify-center py-10 text-muted-foreground"
               data-testid="event-logs-popover-empty"
@@ -128,20 +183,20 @@ export function EventLogsPopover() {
               <p className="text-xs">최근 이벤트가 없습니다.</p>
             </div>
           ) : (
-            <ScrollArea className="h-[320px]">
+            <ScrollArea className="h-[420px]">
               <ul className="divide-y divide-border">
-                {preview.map((log) => {
+                {sorted.map((log) => {
                   const isUnread = log.isRead === false;
                   return (
                     <li
                       key={log.id}
                       className={cn(
-                        "px-4 py-2.5 flex items-start gap-2 hover:bg-muted/40 transition-colors",
+                        "pl-4 pr-5 py-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 hover:bg-muted/40 transition-colors",
                         isUnread && "bg-blue-500/5"
                       )}
                       data-testid={`event-logs-popover-row-${log.id}`}
                     >
-                      <div className="flex-none mt-0.5">
+                      <div className="mt-0.5">
                         {log.severity ? (
                           <StatusBadge
                             config={EVENT_SEVERITY}
@@ -153,9 +208,9 @@ export function EventLogsPopover() {
                           </Badge>
                         )}
                       </div>
-                      <div className="flex-1 min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-medium truncate">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className="text-xs font-medium truncate min-w-0">
                             {log.title ?? log.eventType ?? "(no title)"}
                           </p>
                           {isUnread && (
@@ -165,7 +220,7 @@ export function EventLogsPopover() {
                             />
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground min-w-0">
                           {log.actionBy && (
                             <span className="truncate">by {log.actionBy}</span>
                           )}
@@ -173,6 +228,22 @@ export function EventLogsPopover() {
                             {formatTime(log.actionAt)}
                           </span>
                         </div>
+                      </div>
+                      <div className="flex items-center">
+                        {isUnread && log.id ? (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10"
+                            onClick={(e) => handleMarkRead(e, log.id!)}
+                            disabled={markRead.isPending}
+                            aria-label="읽음 처리"
+                            title="읽음 처리"
+                            data-testid={`event-logs-popover-mark-read-${log.id}`}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </Button>
+                        ) : null}
                       </div>
                     </li>
                   );
@@ -182,9 +253,9 @@ export function EventLogsPopover() {
           )}
         </div>
 
-        {total > MAX_PREVIEW && (
+        {total > 0 && (
           <div className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground">
-            최신순 {MAX_PREVIEW}건 표시 · 전체 {total}건 (View All 에서 확인)
+            전체 {total}건 · 스크롤로 전체 로그 확인
           </div>
         )}
       </PopoverContent>

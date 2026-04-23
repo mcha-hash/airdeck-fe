@@ -21,12 +21,12 @@ import {
   Calendar,
   Save,
   X as CloseIcon,
-  CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
+import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import {
   useReservationDetail,
   useCreateReservation,
@@ -47,6 +47,7 @@ import {
 import { useHeliportList } from "@/services/heliport";
 import { useAircraftList } from "@/services/aircraft";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
+import { RESERVATION_STATUS } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 interface ReservationDetailPanelProps {
@@ -263,10 +264,22 @@ export function ReservationDetailPanel({
     setDeleteReservationOpen(true);
   };
 
-  const handleConfirm = async () => {
-    if (!reservationId) return;
-    await confirmMutation.mutateAsync(reservationId);
-    toast.success("예약이 확정되었습니다.");
+  const handleStatusChange = async (nextStatus: string) => {
+    if (!reservationId || !detail) return;
+    const currentStatus = detail.status ?? "DRAFT";
+    if (nextStatus === currentStatus) return;
+
+    // BE 는 현재 DRAFT → CONFIRMED 전용 엔드포인트(/confirm)만 지원.
+    // 그 외 전이는 ReservationUpdateRequest 에 status 필드가 없어 불가.
+    if (currentStatus === "DRAFT" && nextStatus === "CONFIRMED") {
+      await confirmMutation.mutateAsync(reservationId);
+      toast.success("예약이 확정되었습니다.");
+      return;
+    }
+
+    toast.info(
+      `${currentStatus} → ${nextStatus} 전이는 BE 엔드포인트가 준비되면 지원됩니다.`
+    );
   };
 
   const handleAddSchedule = async () => {
@@ -348,19 +361,27 @@ export function ReservationDetailPanel({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {!isCreating && reservationId && (
+          {!isCreating && reservationId && detail && (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleConfirm}
+              <Select
+                value={detail.status ?? "DRAFT"}
+                onValueChange={handleStatusChange}
                 disabled={confirmMutation.isPending}
-                data-testid="reservation-confirm-button"
               >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-                Confirm
-              </Button>
+                <SelectTrigger
+                  className="h-9 w-[150px] text-sm"
+                  data-testid="reservation-status-select"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.keys(RESERVATION_STATUS).map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {key}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 type="button"
                 variant="destructive"
@@ -801,29 +822,27 @@ export function ReservationDetailPanel({
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-sm">ETD</Label>
-                          <Input
+                          <TimePickerHybrid
                             value={scheduleForm.etd}
-                            onChange={(e) =>
+                            onChange={(v) =>
                               setScheduleForm({
                                 ...scheduleForm,
-                                etd: e.target.value,
+                                etd: v,
                               })
                             }
-                            placeholder="HH:mm"
                             className="h-8 text-sm"
                           />
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-sm">ETA</Label>
-                          <Input
+                          <TimePickerHybrid
                             value={scheduleForm.eta}
-                            onChange={(e) =>
+                            onChange={(v) =>
                               setScheduleForm({
                                 ...scheduleForm,
-                                eta: e.target.value,
+                                eta: v,
                               })
                             }
-                            placeholder="HH:mm"
                             className="h-8 text-sm"
                           />
                         </div>
@@ -954,8 +973,6 @@ export function ReservationDetailPanel({
                         <dd className="font-mono">{detail.contractNo ?? "-"}</dd>
                         <dt className="text-muted-foreground">Contract Type</dt>
                         <dd>{detail.contractType ?? "-"}</dd>
-                        <dt className="text-muted-foreground">Status</dt>
-                        <dd>{detail.status ?? "-"}</dd>
                         <dt className="text-muted-foreground">Created By</dt>
                         <dd>{detail.createdBy ?? "-"}</dd>
                         <dt className="text-muted-foreground">Created</dt>
