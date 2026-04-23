@@ -33,6 +33,14 @@ interface DatePickerProps {
   onChange?: (date: string) => void;
   className?: string;
   placeholder?: string;
+  minDate?: string; // "YYYY-MM-DD" inclusive
+  maxDate?: string; // "YYYY-MM-DD" inclusive
+}
+
+// "YYYY-MM-DD" → 로컬 자정 Date. UTC 파싱으로 인한 하루 밀림 방지.
+function parseLocalDate(v: string): Date {
+  const [y, m, d] = v.split("-").map(Number);
+  return new Date(y, m - 1, d);
 }
 
 export function DatePickerHybrid({
@@ -40,6 +48,8 @@ export function DatePickerHybrid({
   onChange,
   className,
   placeholder = "YYYY-MM-DD",
+  minDate,
+  maxDate,
 }: DatePickerProps) {
   // --- 상태 관리 ---
   const [inputValue, setInputValue] = React.useState("");
@@ -119,6 +129,10 @@ export function DatePickerHybrid({
       isValid(parsedDate) &&
       format(parsedDate, "yyyy-MM-dd") === inputValue
     ) {
+      if ((minDate && inputValue < minDate) || (maxDate && inputValue > maxDate)) {
+        revertToValid();
+        return;
+      }
       if (onChange) onChange(inputValue);
       setMonthState(parsedDate); // 달력 뷰도 해당 날짜로 이동
     } else {
@@ -227,6 +241,10 @@ export function DatePickerHybrid({
             month={month}
             onMonthChange={setMonthState}
             fixedWeeks
+            disabled={[
+              ...(minDate ? [{ before: parseLocalDate(minDate) }] : []),
+              ...(maxDate ? [{ after: parseLocalDate(maxDate) }] : []),
+            ]}
           />
         </PopoverContent>
       </Popover>

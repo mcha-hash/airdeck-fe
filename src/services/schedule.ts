@@ -6,9 +6,15 @@ import {
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
 
-// BE 슬림 `ScheduleResponse` 를 운영 스키마로 사용. 응답에 따라 denormalized join 필드
-// (aircraftRegistration, *HeliportCode 등) 가 선택적으로 포함될 수 있음을 수용한 union.
-export type Schedule = components["schemas"]["ScheduleResponse"] & {
+// BE 는 자바 LocalTime 을 ISO `"HH:mm:ss"` 문자열로 직렬화하는데,
+// openapi-typescript 는 이를 `{ hour, minute, second, nano }` 객체 스키마로 뽑아 버렸다.
+// 서비스 경계에서 string 으로 통일해 호출부가 그대로 문자열을 주고받게 한다.
+export type LocalTime = string;
+
+export type Schedule = Omit<
+  components["schemas"]["ScheduleResponse"],
+  "etd" | "eta" | "atd" | "ata"
+> & {
   scheduleNo?: string;
   flightDate?: string;
   aircraftId?: string;
@@ -19,10 +25,10 @@ export type Schedule = components["schemas"]["ScheduleResponse"] & {
   arrivalHeliportId?: string;
   arrivalHeliportName?: string;
   arrivalHeliportCode?: string;
-  etd?: components["schemas"]["LocalTime"];
-  eta?: components["schemas"]["LocalTime"];
-  atd?: components["schemas"]["LocalTime"];
-  ata?: components["schemas"]["LocalTime"];
+  etd?: LocalTime;
+  eta?: LocalTime;
+  atd?: LocalTime;
+  ata?: LocalTime;
   callsign?: string;
   routeDescription?: string;
   picName?: string;
@@ -31,16 +37,38 @@ export type Schedule = components["schemas"]["ScheduleResponse"] & {
   cancelReason?: string;
   flightTimeMinutes?: number;
 };
-export type ScheduleDetail = components["schemas"]["ScheduleDetailResponse"];
-export type ScheduleCreateRequest =
-  components["schemas"]["ScheduleCreateRequest"];
-export type ScheduleUpdateRequest =
-  components["schemas"]["ScheduleUpdateRequest"];
+export type ScheduleDetail = Omit<
+  components["schemas"]["ScheduleDetailResponse"],
+  "etd" | "eta" | "atd" | "ata"
+> & {
+  etd?: LocalTime;
+  eta?: LocalTime;
+  atd?: LocalTime;
+  ata?: LocalTime;
+};
+export type ScheduleCreateRequest = Omit<
+  components["schemas"]["ScheduleCreateRequest"],
+  "etd" | "eta"
+> & { etd?: LocalTime; eta?: LocalTime };
+export type ScheduleUpdateRequest = Omit<
+  components["schemas"]["ScheduleUpdateRequest"],
+  "etd" | "eta"
+> & { etd?: LocalTime; eta?: LocalTime };
 export type StatusChangeRequest =
   components["schemas"]["StatusChangeRequest"];
-export type ActualTimesRequest = components["schemas"]["ActualTimesRequest"];
-export type LocalTime = components["schemas"]["LocalTime"];
-export type TimelineResponse = components["schemas"]["TimelineResponse"];
+export type ActualTimesRequest = Omit<
+  components["schemas"]["ActualTimesRequest"],
+  "atd" | "ata"
+> & { atd?: LocalTime; ata?: LocalTime };
+export type TimelineResponse = Omit<
+  components["schemas"]["TimelineResponse"],
+  "etd" | "eta" | "atd" | "ata"
+> & {
+  etd?: LocalTime;
+  eta?: LocalTime;
+  atd?: LocalTime;
+  ata?: LocalTime;
+};
 export type CalendarResponse = components["schemas"]["CalendarResponse"];
 export type ScheduleCrew = components["schemas"]["CrewResponse"] & {
   crewName?: string;
@@ -91,9 +119,8 @@ export const scheduleKeys = {
 
 export function formatLocalTime(time: LocalTime | undefined): string {
   if (!time) return "";
-  const h = String(time.hour ?? 0).padStart(2, "0");
-  const m = String(time.minute ?? 0).padStart(2, "0");
-  return `${h}:${m}`;
+  const [h = "00", m = "00"] = time.split(":");
+  return `${h.padStart(2, "0")}:${m.padStart(2, "0")}`;
 }
 
 export function parseLocalTime(value: string): LocalTime | undefined {
@@ -102,7 +129,8 @@ export function parseLocalTime(value: string): LocalTime | undefined {
   const hour = Number.parseInt(h, 10);
   const minute = Number.parseInt(m, 10);
   if (Number.isNaN(hour) || Number.isNaN(minute)) return undefined;
-  return { hour, minute, second: 0, nano: 0 };
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(hour)}:${pad(minute)}:00`;
 }
 
 export async function fetchScheduleList(
@@ -118,9 +146,10 @@ export async function fetchScheduleDetail(
 }
 
 export async function createSchedule(
-  body: ScheduleCreateRequest
+  body: ScheduleCreateRequest,
+  init?: { skipErrorToast?: boolean }
 ): Promise<Schedule> {
-  return apiClient.post<Schedule>(BASE, body);
+  return apiClient.post<Schedule>(BASE, body, init);
 }
 
 export async function updateSchedule(

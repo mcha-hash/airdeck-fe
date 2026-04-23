@@ -70,19 +70,14 @@ describe("scheduleKeys", () => {
 });
 
 describe("LocalTime 변환 헬퍼", () => {
-  test("formatLocalTime: { hour, minute } → HH:MM", () => {
-    expect(formatLocalTime({ hour: 9, minute: 5 })).toBe("09:05");
-    expect(formatLocalTime({ hour: 14, minute: 30 })).toBe("14:30");
+  test("formatLocalTime: HH:mm:ss → HH:mm", () => {
+    expect(formatLocalTime("09:05:00")).toBe("09:05");
+    expect(formatLocalTime("14:30:00")).toBe("14:30");
     expect(formatLocalTime(undefined)).toBe("");
   });
 
-  test("parseLocalTime: HH:MM → { hour, minute, second, nano }", () => {
-    expect(parseLocalTime("09:05")).toEqual({
-      hour: 9,
-      minute: 5,
-      second: 0,
-      nano: 0,
-    });
+  test("parseLocalTime: HH:mm → HH:mm:ss", () => {
+    expect(parseLocalTime("09:05")).toBe("09:05:00");
     expect(parseLocalTime("")).toBeUndefined();
     expect(parseLocalTime("bad")).toBeUndefined();
   });
@@ -143,7 +138,11 @@ describe("schedule services", () => {
       flightDate: "2026-04-20",
     };
     await createSchedule(createBody);
-    expect(postMock).toHaveBeenCalledWith("/api/v1/operational-schedules", createBody);
+    expect(postMock).toHaveBeenCalledWith(
+      "/api/v1/operational-schedules",
+      createBody,
+      undefined
+    );
 
     const updateBody = { callsign: "KAV123" };
     await updateSchedule("s1", updateBody);
@@ -165,12 +164,12 @@ describe("schedule services", () => {
     });
 
     await recordActualTimes("s1", {
-      atd: { hour: 9, minute: 15 },
-      ata: { hour: 10, minute: 30 },
+      atd: "09:15:00",
+      ata: "10:30:00",
     });
     expect(patchMock).toHaveBeenCalledWith("/api/v1/operational-schedules/s1/times", {
-      atd: { hour: 9, minute: 15 },
-      ata: { hour: 10, minute: 30 },
+      atd: "09:15:00",
+      ata: "10:30:00",
     });
   });
 

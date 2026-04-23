@@ -23,6 +23,7 @@ import {
   X as CloseIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
@@ -40,12 +41,17 @@ import {
   useScheduleList,
   useCreateSchedule,
   useDeleteSchedule,
+  createSchedule,
+  scheduleKeys,
   formatLocalTime,
   parseLocalTime,
   type ScheduleCreateRequest,
 } from "@/services/schedule";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/lib/api/types";
 import { useHeliportList } from "@/services/heliport";
 import { useAircraftList } from "@/services/aircraft";
+import { useCompanyList } from "@/services/company";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 import { RESERVATION_STATUS } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -128,6 +134,39 @@ const emptyScheduleForm: ScheduleFormState = {
   memo: "",
 };
 
+// 0=Sun … 6=Sat (JS Date.getDay 기준). UI는 Mon 시작 순서.
+const WEEKDAYS: Array<{ day: number; label: string }> = [
+  { day: 1, label: "Mon" },
+  { day: 2, label: "Tue" },
+  { day: 3, label: "Wed" },
+  { day: 4, label: "Thu" },
+  { day: 5, label: "Fri" },
+  { day: 6, label: "Sat" },
+  { day: 0, label: "Sun" },
+];
+
+function enumerateRecurringDates(
+  startDate: string,
+  endDate: string,
+  weekdays: number[]
+): string[] {
+  if (!startDate || !endDate || weekdays.length === 0) return [];
+  const [sy, sm, sd] = startDate.split("-").map(Number);
+  const [ey, em, ed] = endDate.split("-").map(Number);
+  const start = new Date(sy, sm - 1, sd);
+  const end = new Date(ey, em - 1, ed);
+  if (start > end) return [];
+  const set = new Set(weekdays);
+  const out: string[] = [];
+  const pad = (n: number) => String(n).padStart(2, "0");
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    if (set.has(d.getDay())) {
+      out.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+    }
+  }
+  return out;
+}
+
 export function ReservationDetailPanel({
   reservationId,
   isCreating,
@@ -137,6 +176,7 @@ export function ReservationDetailPanel({
 }: ReservationDetailPanelProps) {
   const detailQuery = useReservationDetail(isCreating ? null : reservationId);
 
+  const queryClient = useQueryClient();
   const createMutation = useCreateReservation();
   const updateMutation = useUpdateReservation();
   const deleteMutation = useDeleteReservation();
@@ -161,10 +201,16 @@ export function ReservationDetailPanel({
   const aircrafts = (aircraftsQuery.data ?? []).filter(
     (a): a is NonNullable<typeof a> & { id: string } => typeof a.id === "string"
   );
+  const companiesQuery = useCompanyList({});
+  const companies = (companiesQuery.data ?? []).filter(
+    (c): c is NonNullable<typeof c> & { id: string } => typeof c.id === "string"
+  );
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [scheduleForm, setScheduleForm] =
     React.useState<ScheduleFormState>(emptyScheduleForm);
+  const [recurWeekdays, setRecurWeekdays] = React.useState<number[]>([]);
+  const [draftSchedules, setDraftSchedules] = React.useState<ScheduleCreateRequest[]>([]);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [deleteReservationOpen, setDeleteReservationOpen] = React.useState(false);
   const [deleteScheduleId, setDeleteScheduleId] = React.useState<string | null>(
@@ -175,6 +221,8 @@ export function ReservationDetailPanel({
     if (isCreating) {
       setForm(emptyForm);
       setErrors({});
+      setDraftSchedules([]);
+      setRecurWeekdays([]);
       return;
     }
     if (detail) {
@@ -236,7 +284,31 @@ export function ReservationDetailPanel({
       };
       const created = await createMutation.mutateAsync(body);
       if (created.id) {
-        toast.success("예약이 생성되었습니다.");
+        if (draftSchedules.length > 0) {
+          const results = await Promise.allSettled(
+            draftSchedules.map((draft) =>
+              createScheduleMutation.mutateAsync({
+                ...draft,
+                reservationContractId: created.id,
+              })
+            )
+          );
+          const succeeded = results.filter((r) => r.status === "fulfilled").length;
+          const total = draftSchedules.length;
+          if (succeeded === total) {
+            toast.success(`예약 및 스케줄 ${total}건이 생성되었습니다.`);
+          } else if (succeeded > 0) {
+            toast.warning(
+              `예약은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`
+            );
+          } else {
+            toast.error(
+              `예약은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`
+            );
+          }
+        } else {
+          toast.success("예약이 생성되었습니다.");
+        }
         onSaved(created.id);
       }
     } else if (reservationId) {
@@ -285,16 +357,15 @@ export function ReservationDetailPanel({
   const handleAddSchedule = async () => {
     if (
       !scheduleForm.aircraftId ||
-      !scheduleForm.flightDate ||
       !scheduleForm.departureHeliportId ||
       !scheduleForm.arrivalHeliportId
     ) {
-      toast.error("기체, 운항일, 출발/도착 헬기장은 필수입니다.");
+      toast.error("기체, 출발/도착 헬기장은 필수입니다.");
       return;
     }
-    const body: ScheduleCreateRequest = {
+
+    const baseBody = {
       aircraftId: scheduleForm.aircraftId,
-      flightDate: scheduleForm.flightDate,
       departureHeliportId: scheduleForm.departureHeliportId,
       arrivalHeliportId: scheduleForm.arrivalHeliportId,
       reservationContractId: reservationId ?? undefined,
@@ -302,13 +373,125 @@ export function ReservationDetailPanel({
       eta: parseLocalTime(scheduleForm.eta),
       callsign: scheduleForm.callsign || undefined,
       memo: scheduleForm.memo || undefined,
+    } satisfies Omit<ScheduleCreateRequest, "flightDate">;
+
+    const rangeStart = isCreating ? form.startDate : detail?.startDate ?? "";
+    const rangeEnd = isCreating ? form.endDate : detail?.endDate ?? "";
+
+    const useRecurrence = recurWeekdays.length > 0;
+
+    if (useRecurrence) {
+      if (!rangeStart || !rangeEnd) {
+        toast.error("예약 기간(Start/End Date)을 먼저 설정해 주세요.");
+        return;
+      }
+      const dates = enumerateRecurringDates(rangeStart, rangeEnd, recurWeekdays);
+      if (dates.length === 0) {
+        toast.error("선택한 요일에 해당하는 날짜가 예약 기간 내에 없습니다.");
+        return;
+      }
+      const bodies: ScheduleCreateRequest[] = dates.map((d) => ({
+        ...baseBody,
+        flightDate: d,
+      }));
+
+      if (isCreating) {
+        setDraftSchedules((prev) => [...prev, ...bodies]);
+        setScheduleForm(emptyScheduleForm);
+        setRecurWeekdays([]);
+        toast.success(
+          `스케줄 ${bodies.length}건이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.`
+        );
+        return;
+      }
+
+      const failures: Array<{
+        index: number;
+        body: ScheduleCreateRequest;
+        jsonSent: string;
+        error: unknown;
+        errorBody?: unknown;
+      }> = [];
+      let succeeded = 0;
+      for (let i = 0; i < bodies.length; i++) {
+        const jsonSent = JSON.stringify(bodies[i]);
+        try {
+          await createSchedule(bodies[i], { skipErrorToast: true });
+          succeeded++;
+        } catch (err) {
+          failures.push({
+            index: i,
+            body: bodies[i],
+            jsonSent,
+            error: err,
+            errorBody: err instanceof ApiError ? err.body : undefined,
+          });
+          if (i === 0) {
+            console.error("[Recurring schedules] first failure detail:", {
+              jsonSent,
+              status: err instanceof ApiError ? err.status : undefined,
+              errorBody: err instanceof ApiError ? err.body : undefined,
+              error: err,
+            });
+          }
+        }
+      }
+      queryClient.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      setScheduleForm(emptyScheduleForm);
+      setRecurWeekdays([]);
+      if (failures.length > 0) {
+        console.error("[Recurring schedules] failures:", failures);
+      }
+      if (succeeded === bodies.length) {
+        toast.success(`운항 스케줄 ${succeeded}건이 추가되었습니다.`);
+      } else {
+        const first = failures[0]?.error;
+        const reason =
+          first instanceof ApiError
+            ? `${first.message} (status ${first.status})`
+            : first instanceof Error
+              ? first.message
+              : "알 수 없는 오류";
+        toast.error(
+          `${bodies.length}건 중 ${succeeded}건 추가됨. 첫 실패 사유: ${reason}`
+        );
+      }
+      return;
+    }
+
+    if (!scheduleForm.flightDate) {
+      toast.error("운항일을 입력하거나 반복 요일을 선택해 주세요.");
+      return;
+    }
+    if (rangeStart && scheduleForm.flightDate < rangeStart) {
+      toast.error("운항일이 예약 시작일 이전입니다.");
+      return;
+    }
+    if (rangeEnd && scheduleForm.flightDate > rangeEnd) {
+      toast.error("운항일이 예약 종료일 이후입니다.");
+      return;
+    }
+
+    const body: ScheduleCreateRequest = {
+      ...baseBody,
+      flightDate: scheduleForm.flightDate,
     };
+
+    if (isCreating) {
+      setDraftSchedules((prev) => [...prev, body]);
+      setScheduleForm(emptyScheduleForm);
+      toast.success("스케줄이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.");
+      return;
+    }
+
     await createScheduleMutation.mutateAsync(body);
     setScheduleForm(emptyScheduleForm);
     toast.success("운항 스케줄이 추가되었습니다.");
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  const scheduleDateMin = isCreating ? form.startDate : detail?.startDate ?? "";
+  const scheduleDateMax = isCreating ? form.endDate : detail?.endDate ?? "";
   // BE 는 ScheduleListRequest 에 contractId 필터가 아직 없음 → 클라이언트에서 필터링.
   // 기존에 생성한 스케줄은 reservationContractId 가 빈 값일 수 있으므로 날짜 범위 기반 fallback 병행.
   const schedules = React.useMemo(() => {
@@ -413,16 +596,14 @@ export function ReservationDetailPanel({
             <TabsList
               className={cn(
                 "grid w-full",
-                isCreating ? "grid-cols-2" : "grid-cols-4"
+                isCreating ? "grid-cols-3" : "grid-cols-4"
               )}
             >
               <TabsTrigger value="profile">Profile</TabsTrigger>
               <TabsTrigger value="flight">Flight Details</TabsTrigger>
-              {!isCreating ? (
-                <TabsTrigger value="schedules">
-                  Schedules ({schedules.length})
-                </TabsTrigger>
-              ) : null}
+              <TabsTrigger value="schedules">
+                Schedules ({isCreating ? draftSchedules.length : draftSchedules.length + schedules.length})
+              </TabsTrigger>
               {!isCreating ? (
                 <TabsTrigger value="system">System</TabsTrigger>
               ) : null}
@@ -443,29 +624,38 @@ export function ReservationDetailPanel({
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
                         <Label
-                          htmlFor="companyId"
                           className={cn(
                             "text-sm",
                             errors.companyId && "text-destructive"
                           )}
                         >
-                          Company ID *
+                          Company *
                         </Label>
-                        <Input
-                          id="companyId"
+                        <Select
                           value={form.companyId}
-                          onChange={(e) =>
-                            update({ companyId: e.target.value })
-                          }
-                          placeholder="uuid"
-                          required
-                          aria-invalid={!!errors.companyId}
-                          className={cn(
-                            "h-9 text-sm font-mono",
-                            errors.companyId &&
-                              "border-destructive focus-visible:ring-destructive/50"
-                          )}
-                        />
+                          onValueChange={(v) => update({ companyId: v })}
+                          disabled={companiesQuery.isPending}
+                        >
+                          <SelectTrigger
+                            className={cn(
+                              "h-9 text-sm",
+                              errors.companyId && "border-destructive"
+                            )}
+                          >
+                            <SelectValue
+                              placeholder={
+                                companiesQuery.isPending ? "Loading..." : "회사 선택"
+                              }
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {companies.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.companyName ?? "-"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         {errors.companyId && (
                           <p className="text-destructive text-xs">
                             {errors.companyId}
@@ -685,15 +875,20 @@ export function ReservationDetailPanel({
                 </TabsContent>
 
                 {/* ─── Schedules 탭 ─── */}
-                {!isCreating ? (
-                  <TabsContent value="schedules" className="space-y-3 mt-0">
+                <TabsContent value="schedules" className="space-y-3 mt-0">
                     <div className="rounded-lg border p-3 space-y-3 bg-card">
                       <h3 className="text-md font-semibold text-foreground">
                         Add Operation Schedule
                       </h3>
-                      <p className="text-xs text-muted-foreground">
-                        이 예약 계약에 연결된 운항 스케줄만 표시됩니다 ({detail?.startDate ?? "-"} ~ {detail?.endDate ?? "-"} 범위).
-                      </p>
+                      {isCreating ? (
+                        <p className="text-xs text-muted-foreground">
+                          예약 저장 시 아래 임시 스케줄이 함께 생성됩니다.
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          이 예약 계약에 연결된 운항 스케줄만 표시됩니다 ({detail?.startDate ?? "-"} ~ {detail?.endDate ?? "-"} 범위).
+                        </p>
+                      )}
                       <div className="grid gap-2 grid-cols-2">
                         <div className="space-y-1.5">
                           <Label className="text-sm">Aircraft *</Label>
@@ -733,7 +928,9 @@ export function ReservationDetailPanel({
                           </Select>
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Flight Date *</Label>
+                          <Label className="text-sm">
+                            Flight Date{recurWeekdays.length === 0 ? " *" : ""}
+                          </Label>
                           <DatePickerHybrid
                             value={scheduleForm.flightDate}
                             onChange={(v) =>
@@ -744,6 +941,8 @@ export function ReservationDetailPanel({
                             }
                             className="h-8 text-sm"
                             placeholder="YYYY-MM-DD"
+                            minDate={scheduleDateMin || undefined}
+                            maxDate={scheduleDateMax || undefined}
                           />
                         </div>
                         <div className="space-y-1.5">
@@ -873,6 +1072,45 @@ export function ReservationDetailPanel({
                             className="resize-none text-sm"
                           />
                         </div>
+                        <div className="space-y-1.5 col-span-2">
+                          <Label className="text-sm">
+                            Recurrence{" "}
+                            <span className="text-muted-foreground text-xs font-normal">
+                              (정기편: 선택 시 Flight Date 무시)
+                            </span>
+                          </Label>
+                          <div className="flex gap-3 flex-wrap">
+                            {WEEKDAYS.map((w) => {
+                              const checked = recurWeekdays.includes(w.day);
+                              return (
+                                <label
+                                  key={w.day}
+                                  className="flex items-center gap-1.5 text-sm cursor-pointer select-none"
+                                >
+                                  <Checkbox
+                                    checked={checked}
+                                    onCheckedChange={(v) => {
+                                      setRecurWeekdays((prev) =>
+                                        v === true
+                                          ? [...prev, w.day]
+                                          : prev.filter((d) => d !== w.day)
+                                      );
+                                    }}
+                                    data-testid={`recur-weekday-${w.day}`}
+                                  />
+                                  {w.label}
+                                </label>
+                              );
+                            })}
+                          </div>
+                          {recurWeekdays.length > 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              예약 기간 {scheduleDateMin || "-"} ~{" "}
+                              {scheduleDateMax || "-"} 내 선택 요일의 모든 날짜에
+                              스케줄이 생성됩니다.
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
                       <Button
                         type="button"
@@ -882,11 +1120,104 @@ export function ReservationDetailPanel({
                         data-testid="add-schedule-button"
                       >
                         <Plus className="mr-1.5 h-3.5 w-3.5" />
-                        Add Schedule
+                        {recurWeekdays.length > 0
+                          ? "Add Recurring Schedules"
+                          : "Add Schedule"}
                       </Button>
                     </div>
 
-                    {schedules.length === 0 ? (
+                    {/* 생성 모드: draft 스케줄 목록 */}
+                    {isCreating && draftSchedules.length === 0 ? (
+                      <div
+                        className="rounded-lg border border-dashed p-8 text-center"
+                        data-testid="schedules-empty"
+                      >
+                        <p className="text-md text-muted-foreground">
+                          아직 추가된 스케줄이 없습니다
+                        </p>
+                      </div>
+                    ) : null}
+                    {isCreating
+                      ? draftSchedules.map((draft, index) => {
+                          const depHeliport = heliports.find(
+                            (h) => h.id === draft.departureHeliportId
+                          );
+                          const arrHeliport = heliports.find(
+                            (h) => h.id === draft.arrivalHeliportId
+                          );
+                          const aircraft = aircrafts.find(
+                            (a) => a.id === draft.aircraftId
+                          );
+                          return (
+                            <div
+                              key={index}
+                              className="rounded-lg border p-3 space-y-2 bg-card"
+                              data-testid={`draft-schedule-row-${index}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="text-sm">
+                                    Schedule {index + 1}
+                                  </Badge>
+                                  <Badge
+                                    variant="outline"
+                                    className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                                  >
+                                    PENDING
+                                  </Badge>
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() =>
+                                    setDraftSchedules((prev) =>
+                                      prev.filter((_, i) => i !== index)
+                                    )
+                                  }
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                              <div className="text-sm text-muted-foreground space-y-1">
+                                <div>
+                                  <strong>Date:</strong> {draft.flightDate}
+                                </div>
+                                <div>
+                                  <strong>Route:</strong>{" "}
+                                  {depHeliport?.heliportCode ?? draft.departureHeliportId} →{" "}
+                                  {arrHeliport?.heliportCode ?? draft.arrivalHeliportId}
+                                </div>
+                                <div>
+                                  <strong>Aircraft:</strong>{" "}
+                                  {aircraft?.registrationNo ?? draft.aircraftId}
+                                </div>
+                                {draft.etd ? (
+                                  <div>
+                                    <strong>ETD:</strong>{" "}
+                                    {formatLocalTime(draft.etd)}
+                                  </div>
+                                ) : null}
+                                {draft.eta ? (
+                                  <div>
+                                    <strong>ETA:</strong>{" "}
+                                    {formatLocalTime(draft.eta)}
+                                  </div>
+                                ) : null}
+                                {draft.callsign ? (
+                                  <div>
+                                    <strong>Callsign:</strong> {draft.callsign}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </div>
+                          );
+                        })
+                      : null}
+
+                    {/* 수정 모드: 기존 스케줄 목록 */}
+                    {!isCreating && schedules.length === 0 ? (
                       <div
                         className="rounded-lg border border-dashed p-8 text-center"
                         data-testid="schedules-empty"
@@ -895,69 +1226,69 @@ export function ReservationDetailPanel({
                           No schedules in this reservation period
                         </p>
                       </div>
-                    ) : (
-                      schedules.map((schedule, index) => (
-                        <div
-                          key={schedule.id}
-                          className="rounded-lg border p-3 space-y-2 bg-card"
-                          data-testid={`schedule-row-${schedule.id}`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <Badge variant="outline" className="text-sm">
-                              {schedule.scheduleNo ?? `Schedule ${index + 1}`}
-                            </Badge>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7"
-                              onClick={() =>
-                                schedule.id &&
-                                setDeleteScheduleId(schedule.id)
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                    ) : null}
+                    {!isCreating
+                      ? schedules.map((schedule, index) => (
+                          <div
+                            key={schedule.id}
+                            className="rounded-lg border p-3 space-y-2 bg-card"
+                            data-testid={`schedule-row-${schedule.id}`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <Badge variant="outline" className="text-sm">
+                                {schedule.scheduleNo ?? `Schedule ${index + 1}`}
+                              </Badge>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7"
+                                onClick={() =>
+                                  schedule.id &&
+                                  setDeleteScheduleId(schedule.id)
+                                }
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                            <div className="text-sm text-muted-foreground space-y-1">
+                              <div>
+                                <strong>ID:</strong> {schedule.id ?? "-"}
+                              </div>
+                              <div>
+                                <strong>Date:</strong>{" "}
+                                {schedule.flightDate ?? "-"}
+                              </div>
+                              <div>
+                                <strong>Route:</strong>{" "}
+                                {schedule.departureHeliportCode ?? "-"} →{" "}
+                                {schedule.arrivalHeliportCode ?? "-"}
+                              </div>
+                              <div>
+                                <strong>Status:</strong> {schedule.status ?? "-"}
+                              </div>
+                              {schedule.etd ? (
+                                <div>
+                                  <strong>ETD:</strong>{" "}
+                                  {formatLocalTime(schedule.etd)}
+                                </div>
+                              ) : null}
+                              {schedule.eta ? (
+                                <div>
+                                  <strong>ETA:</strong>{" "}
+                                  {formatLocalTime(schedule.eta)}
+                                </div>
+                              ) : null}
+                              {schedule.callsign ? (
+                                <div>
+                                  <strong>Callsign:</strong> {schedule.callsign}
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
-                          <div className="text-sm text-muted-foreground space-y-1">
-                            <div>
-                              <strong>ID:</strong> {schedule.id ?? "-"}
-                            </div>
-                            <div>
-                              <strong>Date:</strong>{" "}
-                              {schedule.flightDate ?? "-"}
-                            </div>
-                            <div>
-                              <strong>Route:</strong>{" "}
-                              {schedule.departureHeliportCode ?? "-"} →{" "}
-                              {schedule.arrivalHeliportCode ?? "-"}
-                            </div>
-                            <div>
-                              <strong>Status:</strong> {schedule.status ?? "-"}
-                            </div>
-                            {schedule.etd ? (
-                              <div>
-                                <strong>ETD:</strong>{" "}
-                                {formatLocalTime(schedule.etd)}
-                              </div>
-                            ) : null}
-                            {schedule.eta ? (
-                              <div>
-                                <strong>ETA:</strong>{" "}
-                                {formatLocalTime(schedule.eta)}
-                              </div>
-                            ) : null}
-                            {schedule.callsign ? (
-                              <div>
-                                <strong>Callsign:</strong> {schedule.callsign}
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-                      ))
-                    )}
+                        ))
+                      : null}
                   </TabsContent>
-                ) : null}
 
                 {/* ─── System 탭 ─── */}
                 {!isCreating && detail ? (

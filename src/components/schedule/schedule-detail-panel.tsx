@@ -52,7 +52,10 @@ import {
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { nextScheduleStatuses } from "@/lib/validation";
+import { cn } from "@/lib/utils";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { useAircraftList } from "@/services/aircraft";
+import { useHeliportList } from "@/services/heliport";
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -169,7 +172,7 @@ export function ScheduleDetailPanel({
     e.preventDefault();
 
     const parsed = scheduleSchema.safeParse({
-      scheduleDate: form.flightDate,
+      flightDate: form.flightDate,
       departureHeliportId: form.departureHeliportId,
       arrivalHeliportId: form.arrivalHeliportId,
       aircraftId: form.aircraftId,
@@ -279,6 +282,15 @@ export function ScheduleDetailPanel({
     setRemovePassengerTarget(passengerId);
   };
 
+  const aircraftsQuery = useAircraftList({});
+  const aircrafts = (aircraftsQuery.data ?? []).filter(
+    (a): a is NonNullable<typeof a> & { id: string } => typeof a.id === "string"
+  );
+  const heliportsQuery = useHeliportList({});
+  const heliports = (heliportsQuery.data ?? []).filter(
+    (h): h is NonNullable<typeof h> & { id: string } => typeof h.id === "string"
+  );
+
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const crews = crewsQuery.data ?? [];
   const passengers = passengersQuery.data ?? [];
@@ -337,6 +349,34 @@ export function ScheduleDetailPanel({
               ? "Create a new flight schedule"
               : schedule?.scheduleNo ?? "-"}
           </p>
+          {!isCreating && detailQuery.data ? (
+            <div
+              className="flex items-center gap-1.5 mt-1.5"
+              data-testid="schedule-doc-status"
+            >
+              {(
+                [
+                  { label: "FPL", done: detailQuery.data.hasFpl },
+                  { label: "W&B", done: detailQuery.data.hasWb },
+                  { label: "Briefing", done: detailQuery.data.hasBriefing },
+                ] as const
+              ).map((d) => (
+                <Badge
+                  key={d.label}
+                  variant="outline"
+                  className={cn(
+                    "text-xs h-5",
+                    d.done
+                      ? "bg-green-500/10 text-green-600 border-green-500/20"
+                      : "bg-muted text-muted-foreground border-border"
+                  )}
+                  title={d.done ? `${d.label} 준비 완료` : `${d.label} 미준비`}
+                >
+                  {d.label}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           {!isCreating && scheduleId && (
@@ -368,15 +408,9 @@ export function ScheduleDetailPanel({
           <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="basic">Basic</TabsTrigger>
-              <TabsTrigger value="ops" disabled={isCreating}>
-                Ops
-              </TabsTrigger>
-              <TabsTrigger value="crew" disabled={isCreating}>
-                Crew ({crews.length})
-              </TabsTrigger>
-              <TabsTrigger value="pax" disabled={isCreating}>
-                Pax ({passengers.length})
-              </TabsTrigger>
+              <TabsTrigger value="ops">Ops</TabsTrigger>
+              <TabsTrigger value="crew">Crew ({crews.length})</TabsTrigger>
+              <TabsTrigger value="pax">Pax ({passengers.length})</TabsTrigger>
             </TabsList>
           </div>
 
@@ -391,21 +425,50 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="aircraftId" className="text-sm">
-                          Aircraft ID (uuid)
+                        <Label
+                          htmlFor="aircraftId"
+                          className="text-xs font-medium text-muted-foreground"
+                        >
+                          Aircraft *
                         </Label>
-                        <Input
-                          id="aircraftId"
+                        <Select
                           value={form.aircraftId}
-                          onChange={(e) =>
-                            update({ aircraftId: e.target.value })
-                          }
-                          placeholder="uuid"
-                          className="h-9 text-sm"
-                        />
+                          onValueChange={(v) => update({ aircraftId: v })}
+                          disabled={aircraftsQuery.isPending}
+                        >
+                          <SelectTrigger
+                            id="aircraftId"
+                            className="h-9 text-sm"
+                          >
+                            <SelectValue
+                              placeholder={
+                                aircraftsQuery.isPending
+                                  ? "Loading..."
+                                  : "기체 선택"
+                              }
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {aircrafts.map((a) => (
+                              <SelectItem key={a.id} value={a.id}>
+                                <span className="font-mono">
+                                  {a.registrationNo ?? "-"}
+                                </span>
+                                {a.aircraftModel ? (
+                                  <span className="text-muted-foreground ml-2">
+                                    {a.aircraftModel}
+                                  </span>
+                                ) : null}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="flightDate" className="text-sm">
+                        <Label
+                          htmlFor="flightDate"
+                          className="text-xs font-medium text-muted-foreground"
+                        >
                           Flight Date *
                         </Label>
                         <DatePickerHybrid
@@ -415,29 +478,81 @@ export function ScheduleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Departure Heliport *</Label>
-                        <Input
+                        <Label className="text-xs font-medium text-muted-foreground">
+                          Departure Heliport *
+                        </Label>
+                        <Select
                           value={form.departureHeliportId}
-                          onChange={(e) =>
-                            update({ departureHeliportId: e.target.value })
+                          onValueChange={(v) =>
+                            update({ departureHeliportId: v })
                           }
-                          placeholder="uuid"
-                          className="h-9 text-sm"
-                        />
+                          disabled={heliportsQuery.isPending}
+                        >
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue
+                              placeholder={
+                                heliportsQuery.isPending
+                                  ? "Loading..."
+                                  : "헬기장 선택"
+                              }
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {heliports.map((h) => (
+                              <SelectItem key={h.id} value={h.id}>
+                                <span className="font-mono">
+                                  {h.heliportCode ?? "-"}
+                                </span>
+                                {h.heliportName ? (
+                                  <span className="text-muted-foreground ml-2">
+                                    {h.heliportName}
+                                  </span>
+                                ) : null}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Arrival Heliport *</Label>
-                        <Input
+                        <Label className="text-xs font-medium text-muted-foreground">
+                          Arrival Heliport *
+                        </Label>
+                        <Select
                           value={form.arrivalHeliportId}
-                          onChange={(e) =>
-                            update({ arrivalHeliportId: e.target.value })
+                          onValueChange={(v) =>
+                            update({ arrivalHeliportId: v })
                           }
-                          placeholder="uuid"
-                          className="h-9 text-sm"
-                        />
+                          disabled={heliportsQuery.isPending}
+                        >
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue
+                              placeholder={
+                                heliportsQuery.isPending
+                                  ? "Loading..."
+                                  : "헬기장 선택"
+                              }
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {heliports.map((h) => (
+                              <SelectItem key={h.id} value={h.id}>
+                                <span className="font-mono">
+                                  {h.heliportCode ?? "-"}
+                                </span>
+                                {h.heliportName ? (
+                                  <span className="text-muted-foreground ml-2">
+                                    {h.heliportName}
+                                  </span>
+                                ) : null}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">ETD</Label>
+                        <Label className="text-xs font-medium text-muted-foreground">
+                          ETD
+                        </Label>
                         <TimePickerHybrid
                           value={form.etd}
                           onChange={(v) => update({ etd: v })}
@@ -445,7 +560,9 @@ export function ScheduleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">ETA</Label>
+                        <Label className="text-xs font-medium text-muted-foreground">
+                          ETA
+                        </Label>
                         <TimePickerHybrid
                           value={form.eta}
                           onChange={(v) => update({ eta: v })}
@@ -453,7 +570,9 @@ export function ScheduleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Callsign</Label>
+                        <Label className="text-xs font-medium text-muted-foreground">
+                          Callsign
+                        </Label>
                         <Input
                           value={form.callsign}
                           onChange={(e) =>
@@ -463,7 +582,9 @@ export function ScheduleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Passenger Count</Label>
+                        <Label className="text-xs font-medium text-muted-foreground">
+                          Passenger Count
+                        </Label>
                         <Input
                           type="number"
                           min={0}
@@ -478,7 +599,9 @@ export function ScheduleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5 col-span-2">
-                        <Label className="text-sm">Route Description</Label>
+                        <Label className="text-xs font-medium text-muted-foreground">
+                          Route Description
+                        </Label>
                         <Input
                           value={form.routeDescription}
                           onChange={(e) =>
@@ -504,6 +627,15 @@ export function ScheduleDetailPanel({
                 </TabsContent>
 
                 <TabsContent value="ops" className="space-y-4 mt-0">
+                  {isCreating ? (
+                    <div
+                      className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
+                      data-testid="schedule-ops-pending-create"
+                    >
+                      스케줄을 먼저 저장해 주세요.
+                    </div>
+                  ) : (
+                    <>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Clock className="h-4 w-4 text-primary" />
@@ -588,9 +720,20 @@ export function ScheduleDetailPanel({
                       Apply Status
                     </Button>
                   </div>
+                    </>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="crew" className="space-y-3 mt-0">
+                  {isCreating ? (
+                    <div
+                      className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
+                      data-testid="schedule-crew-pending-create"
+                    >
+                      스케줄을 먼저 저장해 주세요.
+                    </div>
+                  ) : (
+                    <>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
@@ -666,9 +809,20 @@ export function ScheduleDetailPanel({
                       </div>
                     ))
                   )}
+                    </>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="pax" className="space-y-3 mt-0">
+                  {isCreating ? (
+                    <div
+                      className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
+                      data-testid="schedule-pax-pending-create"
+                    >
+                      스케줄을 먼저 저장해 주세요.
+                    </div>
+                  ) : (
+                    <>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
@@ -745,6 +899,8 @@ export function ScheduleDetailPanel({
                         </Button>
                       </div>
                     ))
+                  )}
+                    </>
                   )}
                 </TabsContent>
               </div>
