@@ -11,14 +11,14 @@
 
 - [도메인 정의서](./1-domain-definition.md)
 - [PRD](./2-prd.md)
-- [ERD](./6-erd.md) — 엔티티/필드/제약 상세 (본 문서는 여기서 파생)
-- [실행계획](./7-execution-plan.md)
+- [ERD](./01-erd.md) — 엔티티/필드/제약 상세 (본 문서는 여기서 파생)
+- [실행계획](./02-execution-plan.md)
 - [스타일 가이드](./9-style-guide.md)
-- [백엔드 도메인 핸드오프](./11-backend-domain-handoff.md) — BE 공유용 재구성 (상태 전환 트리거·자원 배정·app_setting 분할)
+- [백엔드 도메인 핸드오프](./03-backend-domain-handoff.md) — BE 공유용 재구성 (상태 전환 트리거·자원 배정·app_setting 분할)
 
 ## 목적
 
-프런트엔드에서 **예약(reservation) / 운항(operation) / 자원(resource) / 문서(document)** 관련 상세 폼을 작성할 때, 엔티티 관계와 상태 전환 규칙을 한눈에 확인할 수 있도록 정리한 **개발 참조 가이드**. ERD(`6-erd.md`)는 DB 스키마 기준의 전체 명세이고, 본 문서는 그중 FE 구현에 직접 영향을 주는 관계·상태·UX 주의점을 추려낸 **실무 요약본**이다.
+프런트엔드에서 **예약(reservation) / 운항(operation) / 자원(resource) / 문서(document)** 관련 상세 폼을 작성할 때, 엔티티 관계와 상태 전환 규칙을 한눈에 확인할 수 있도록 정리한 **개발 참조 가이드**. ERD(`01-erd.md`)는 DB 스키마 기준의 전체 명세이고, 본 문서는 그중 FE 구현에 직접 영향을 주는 관계·상태·UX 주의점을 추려낸 **실무 요약본**이다.
 
 > **사용 방법**: 새 상세 폼·상태 전환·관계 처리 기능을 구현하기 전에 본 문서에서 해당 엔티티 섹션과 **§8 PM 관점 체크포인트**를 먼저 확인할 것.
 
@@ -186,7 +186,7 @@ reservation_contract → [COMPLETED] 자동 전환 (B-009)
    - 기체 `status=AVAILABLE` + 승무원 `crew_experience.qualification_status=QUALIFIED` 필터링.
 
 7. **참조 무결성에 의한 삭제 실패 UX**
-   - `heliport_info`, `aircraft_info`, `crew_member`, `customer_passenger` 등은 FK 참조로 인해 삭제가 거부될 수 있음(crew의 `CREW_002` 사례 참조: `docs/backend-todo.md`).
+   - `heliport_info`, `aircraft_info`, `crew_member`, `customer_passenger` 등은 FK 참조로 인해 삭제가 거부될 수 있음(crew의 `CREW_002` 사례 참조: `docs/04-backend-todo.md`).
    - 삭제 버튼 사전 disable 힌트, 실패 시 "비활성화를 사용하세요" 유도 필요.
 
 ---

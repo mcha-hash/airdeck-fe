@@ -13,7 +13,7 @@
 - [PRD](./2-prd.md)
 - [사용자 시나리오](./3-user-scenario.md)
 - [프로젝트 구조](./4-project-structure.md)
-- [ERD](./6-erd.md)
+- [ERD](./01-erd.md)
 - [도메인 관계 가이드](./10-domain-relations.md)
 
 ### 변경 이력
@@ -329,7 +329,7 @@ CANCELED (취소) ← 어느 단계에서든 가능
 - 사용자 인증 및 세션 관리는 백엔드 경유 JWT 토큰으로 처리
 - 기본 역할: Administrator, Dispatcher, Pilot, Sales Rep, Viewer
 - 권한 설정은 BE 관리 (상세는 `src/types/api.ts` 의 `RoleResponse`/`UserInfoResponse` 참조)
-- FE는 JWT 토큰 검증으로 접근 제어 수행, 인증 흐름은 `docs/7-execution-plan.md` §Phase 0.4~0.6 참조
+- FE는 JWT 토큰 검증으로 접근 제어 수행, 인증 흐름은 `docs/02-execution-plan.md` §Phase 0.4~0.6 참조
 
 ---
 

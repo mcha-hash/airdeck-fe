@@ -18,10 +18,10 @@
 - [PRD](./2-prd.md)
 - [사용자 시나리오](./3-user-scenario.md)
 - [프로젝트 구조](./4-project-structure.md) — 환경 변수는 **9.1**, Status 배지 컨벤션은 **13**
-- [ERD](./6-erd.md)
+- [ERD](./01-erd.md)
 - [도메인 관계 가이드](./10-domain-relations.md) — FE 상세 폼 구현 시 관계·상태 전환·UX 체크포인트 요약본
-- [백엔드 수정 요청 트래커](./backend-todo.md) — BE 변경이 들어와야 FE 가 완결되는 대기 목록
-- [백엔드 도메인 핸드오프](./11-backend-domain-handoff.md) — BE 공유용 도메인 요약 + app_setting 분할 계획 + 현재 대기 요청 3건
+- [백엔드 수정 요청 트래커](./04-backend-todo.md) — BE 변경이 들어와야 FE 가 완결되는 대기 목록
+- [백엔드 도메인 핸드오프](./03-backend-domain-handoff.md) — BE 공유용 도메인 요약 + app_setting 분할 계획 + 현재 대기 요청 3건
 
 ---
 
@@ -667,5 +667,5 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [도메인 정의서](./1-domain-definition.md) — 비즈니스 규칙 8개
 - [PRD](./2-prd.md) — 기능 요구사항, 우선순위
 - [프로젝트 구조](./4-project-structure.md) — 디렉터리 구조, Status 배지(13), 토스트(12), 환경변수(9.1)
-- [ERD](./6-erd.md) — 데이터 모델
+- [ERD](./01-erd.md) — 데이터 모델
 - Backend Swagger: `http://192.168.0.20:8093/swagger-ui/index.html`
