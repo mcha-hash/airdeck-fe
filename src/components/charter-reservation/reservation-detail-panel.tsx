@@ -21,6 +21,7 @@ import {
   Calendar,
   Save,
   X as CloseIcon,
+  Plane,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -53,8 +54,9 @@ import { useHeliportList } from "@/services/heliport";
 import { useAircraftList } from "@/services/aircraft";
 import { useCompanyList } from "@/services/company";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
-import { RESERVATION_STATUS } from "@/lib/status";
+import { RESERVATION_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleEditDialog } from "./schedule-edit-dialog";
 
 interface ReservationDetailPanelProps {
@@ -1171,29 +1173,32 @@ export function ReservationDetailPanel({
                           const aircraft = aircrafts.find(
                             (a) => a.registrationNo === draft.aircraftId
                           );
+                          const depCode = depHeliport?.heliportCode ?? draft.departureHeliportId ?? "-";
+                          const arrCode = arrHeliport?.heliportCode ?? draft.arrivalHeliportId ?? "-";
                           return (
                             <div
                               key={index}
-                              className="rounded-lg border p-3 space-y-2 bg-card"
+                              className="rounded-lg border p-3 bg-card space-y-2"
                               data-testid={`draft-schedule-row-${index}`}
                             >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <Badge variant="outline" className="text-sm">
+                              {/* 헤더: 식별자 + 상태 + 삭제 */}
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Badge variant="outline" className="text-xs font-medium shrink-0">
                                     Schedule {index + 1}
                                   </Badge>
-                                  <Badge
-                                    variant="outline"
-                                    className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
-                                  >
-                                    PENDING
-                                  </Badge>
+                                  <StatusBadge config={SCHEDULE_STATUS} value="PENDING" />
+                                  {draft.flightDate && (
+                                    <span className="text-xs text-muted-foreground">
+                                      {draft.flightDate}
+                                    </span>
+                                  )}
                                 </div>
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7"
+                                  className="h-7 w-7 shrink-0"
                                   onClick={() =>
                                     setDraftSchedules((prev) =>
                                       prev.filter((_, i) => i !== index)
@@ -1203,37 +1208,59 @@ export function ReservationDetailPanel({
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                               </div>
-                              <div className="text-sm text-muted-foreground space-y-1">
-                                <div>
-                                  <strong>Date:</strong> {draft.flightDate}
-                                </div>
-                                <div>
-                                  <strong>Route:</strong>{" "}
-                                  {depHeliport?.heliportCode ?? draft.departureHeliportId} →{" "}
-                                  {arrHeliport?.heliportCode ?? draft.arrivalHeliportId}
-                                </div>
-                                <div>
-                                  <strong>Aircraft:</strong>{" "}
-                                  {aircraft?.registrationNo ?? draft.aircraftId}
-                                </div>
-                                {draft.etd ? (
-                                  <div>
-                                    <strong>ETD:</strong>{" "}
-                                    {formatLocalTime(draft.etd)}
+                              {/* 본문: Journey + 기체 */}
+                              <div className="space-y-1.5">
+                                {/* Journey Line */}
+                                <div className="flex items-start gap-1.5">
+                                  {/* 출발 */}
+                                  <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">
+                                    <span className="font-mono font-semibold text-sm text-foreground leading-tight">{depCode}</span>
+                                    <span className="font-mono text-xs text-foreground leading-tight">
+                                      {draft.etd ? formatLocalTime(draft.etd) : "-"}
+                                    </span>
+                                    <span className="text-xxs text-muted-foreground uppercase leading-tight">ETD</span>
                                   </div>
-                                ) : null}
-                                {draft.eta ? (
-                                  <div>
-                                    <strong>ETA:</strong>{" "}
-                                    {formatLocalTime(draft.eta)}
+                                  {/* 연결선 + 중앙 아이콘 */}
+                                  <div className="flex-1 flex flex-col items-stretch justify-start pt-1.5">
+                                    <div className="flex items-center">
+                                      <div className="flex-1 border-t border-dashed border-border" />
+                                      <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
+                                      <div className="flex-1 border-t border-dashed border-border" />
+                                    </div>
                                   </div>
-                                ) : null}
-                                {draft.callsign ? (
-                                  <div>
-                                    <strong>Callsign:</strong> {draft.callsign}
+                                  {/* 도착 */}
+                                  <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">
+                                    <span className="font-mono font-semibold text-sm text-foreground leading-tight">{arrCode}</span>
+                                    <span className="font-mono text-xs text-foreground leading-tight">
+                                      {draft.eta ? formatLocalTime(draft.eta) : "-"}
+                                    </span>
+                                    <span className="text-xxs text-muted-foreground uppercase leading-tight">ETA</span>
                                   </div>
-                                ) : null}
+                                </div>
+                                {/* 기체 정보 */}
+                                {(aircraft?.registrationNo ?? draft.aircraftId) && (
+                                  <div className="flex items-center gap-1.5">
+                                    <Plane className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                    <span className="font-mono text-xs text-foreground">
+                                      {aircraft?.registrationNo ?? draft.aircraftId}
+                                    </span>
+                                    {aircraft?.aircraftModel && (
+                                      <span className="text-xs text-muted-foreground">
+                                        · {aircraft.aircraftModel}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
+                              {/* 하단: callsign */}
+                              {draft.callsign && (
+                                <div className="pt-1 border-t border-border">
+                                  <span className="text-xs text-muted-foreground">
+                                    Callsign:{" "}
+                                    <span className="font-mono text-foreground">{draft.callsign}</span>
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           );
                         })
@@ -1251,81 +1278,134 @@ export function ReservationDetailPanel({
                       </div>
                     ) : null}
                     {!isCreating
-                      ? schedules.map((schedule, index) => (
-                          <div
-                            key={schedule.id}
-                            role="button"
-                            tabIndex={0}
-                            className="rounded-lg border p-3 space-y-2 bg-card cursor-pointer transition-colors hover:border-primary/50"
-                            data-testid={`schedule-row-${schedule.id}`}
-                            onClick={() =>
-                              schedule.id && setEditScheduleId(schedule.id)
-                            }
-                            onKeyDown={(e) => {
-                              if (
-                                schedule.id &&
-                                (e.key === "Enter" || e.key === " ")
-                              ) {
-                                e.preventDefault();
-                                setEditScheduleId(schedule.id);
+                      ? schedules.map((schedule, index) => {
+                          const aircraftReg =
+                            schedule.aircraftRegistration ??
+                            aircrafts.find(
+                              (a) => a.registrationNo === schedule.aircraftId
+                            )?.registrationNo;
+                          const aircraftModel = aircrafts.find(
+                            (a) => a.registrationNo === (schedule.aircraftId ?? aircraftReg)
+                          )?.aircraftModel;
+                          const depCode =
+                            schedule.departureHeliportCode ??
+                            schedule.departureHeliportId ??
+                            "-";
+                          const arrCode =
+                            schedule.arrivalHeliportCode ??
+                            schedule.arrivalHeliportId ??
+                            "-";
+                          return (
+                            <div
+                              key={schedule.id}
+                              role="button"
+                              tabIndex={0}
+                              className="rounded-lg border p-3 bg-card cursor-pointer transition-all hover:border-primary/50 hover:shadow-sm space-y-2"
+                              data-testid={`schedule-row-${schedule.id}`}
+                              onClick={() =>
+                                schedule.id && setEditScheduleId(schedule.id)
                               }
-                            }}
-                          >
-                            <div className="flex items-center justify-between">
-                              <Badge variant="outline" className="text-sm">
-                                {schedule.scheduleNo ?? `Schedule ${index + 1}`}
-                              </Badge>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (schedule.id) {
-                                    setDeleteScheduleId(schedule.id);
-                                  }
-                                }}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+                              onKeyDown={(e) => {
+                                if (
+                                  schedule.id &&
+                                  (e.key === "Enter" || e.key === " ")
+                                ) {
+                                  e.preventDefault();
+                                  setEditScheduleId(schedule.id);
+                                }
+                              }}
+                            >
+                              {/* 헤더: 식별자 + 상태 + 삭제 */}
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Badge variant="outline" className="text-xs font-medium shrink-0">
+                                    {schedule.scheduleNo ?? `Schedule ${index + 1}`}
+                                  </Badge>
+                                  <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
+                                  {schedule.flightDate && (
+                                    <span className="text-xs text-muted-foreground">
+                                      {schedule.flightDate}
+                                    </span>
+                                  )}
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 shrink-0"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (schedule.id) {
+                                      setDeleteScheduleId(schedule.id);
+                                    }
+                                  }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                              {/* 본문: Journey + 기체 */}
+                              <div className="space-y-1.5">
+                                {/* Journey Line */}
+                                <div className="flex items-start gap-1.5">
+                                  {/* 출발 */}
+                                  <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">
+                                    <span className="font-mono font-semibold text-sm text-foreground leading-tight">{depCode}</span>
+                                    <span className="font-mono text-xs text-foreground leading-tight">
+                                      {schedule.etd ? formatLocalTime(schedule.etd) : "-"}
+                                    </span>
+                                    <span className="text-xxs text-muted-foreground uppercase leading-tight">ETD</span>
+                                  </div>
+                                  {/* 연결선 + 중앙 아이콘 */}
+                                  <div className="flex-1 flex flex-col items-stretch justify-start pt-1.5">
+                                    <div className="flex items-center">
+                                      <div className="flex-1 border-t border-dashed border-border" />
+                                      <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
+                                      <div className="flex-1 border-t border-dashed border-border" />
+                                    </div>
+                                  </div>
+                                  {/* 도착 */}
+                                  <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">
+                                    <span className="font-mono font-semibold text-sm text-foreground leading-tight">{arrCode}</span>
+                                    <span className="font-mono text-xs text-foreground leading-tight">
+                                      {schedule.eta ? formatLocalTime(schedule.eta) : "-"}
+                                    </span>
+                                    <span className="text-xxs text-muted-foreground uppercase leading-tight">ETA</span>
+                                  </div>
+                                </div>
+                                {/* 기체 정보 */}
+                                {aircraftReg && (
+                                  <div className="flex items-center gap-1.5">
+                                    <Plane className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                    <span className="font-mono text-xs text-foreground">{aircraftReg}</span>
+                                    {aircraftModel && (
+                                      <span className="text-xs text-muted-foreground">
+                                        · {aircraftModel}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                              {/* 하단: callsign + 시스템 ID(메타) */}
+                              {(schedule.callsign || schedule.id) && (
+                                <div className="pt-1 border-t border-border flex items-center justify-between gap-2">
+                                  {schedule.callsign ? (
+                                    <span className="text-xs text-muted-foreground">
+                                      Callsign:{" "}
+                                      <span className="font-mono text-foreground">{schedule.callsign}</span>
+                                    </span>
+                                  ) : (
+                                    <span />
+                                  )}
+                                  {schedule.id && (
+                                    <span className="text-xxs font-mono text-muted-foreground/60 truncate">
+                                      {schedule.id}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                            <div className="text-sm text-muted-foreground space-y-1">
-                              <div>
-                                <strong>ID:</strong> {schedule.id ?? "-"}
-                              </div>
-                              <div>
-                                <strong>Date:</strong>{" "}
-                                {schedule.flightDate ?? "-"}
-                              </div>
-                              <div>
-                                <strong>Route:</strong>{" "}
-                                {schedule.departureHeliportCode ?? "-"} →{" "}
-                                {schedule.arrivalHeliportCode ?? "-"}
-                              </div>
-                              <div>
-                                <strong>Status:</strong> {schedule.status ?? "-"}
-                              </div>
-                              {schedule.etd ? (
-                                <div>
-                                  <strong>ETD:</strong>{" "}
-                                  {formatLocalTime(schedule.etd)}
-                                </div>
-                              ) : null}
-                              {schedule.eta ? (
-                                <div>
-                                  <strong>ETA:</strong>{" "}
-                                  {formatLocalTime(schedule.eta)}
-                                </div>
-                              ) : null}
-                              {schedule.callsign ? (
-                                <div>
-                                  <strong>Callsign:</strong> {schedule.callsign}
-                                </div>
-                              ) : null}
-                            </div>
-                          </div>
-                        ))
+                          );
+                        })
                       : null}
                   </TabsContent>
 

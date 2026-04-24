@@ -28,9 +28,16 @@ interface ReservationListPanelProps {
   isLoading?: boolean;
   isError?: boolean;
   companyMap?: Record<string, string>;
+  scheduleCountMap?: Record<string, number>;
+  nextFlightDateMap?: Record<string, string>;
+  aircraftsMap?: Record<string, string[]>;
 }
 
-function buildColumns(companyMap: Record<string, string>): ColumnDef<Reservation>[] {
+function buildColumns(
+  companyMap: Record<string, string>,
+  scheduleCountMap: Record<string, number>,
+  nextFlightDateMap: Record<string, string>
+): ColumnDef<Reservation>[] {
   return [
   {
     header: "Contract No.",
@@ -72,6 +79,20 @@ function buildColumns(companyMap: Record<string, string>): ColumnDef<Reservation
     cell: (reservation) => reservation.passengerCount ?? 0,
     cellClassName: "text-center",
   },
+  {
+    header: "Segs",
+    cell: (reservation) =>
+      (reservation.id && scheduleCountMap[reservation.id]) ?? 0,
+    cellClassName: "text-center",
+  },
+  {
+    header: "Next Flight",
+    cell: (reservation) => {
+      const d = reservation.id && nextFlightDateMap[reservation.id];
+      return d ? <span className="font-mono text-xs">{d}</span> : "-";
+    },
+    cellClassName: "text-muted-foreground whitespace-nowrap",
+  },
   ];
 }
 
@@ -86,8 +107,14 @@ export function ReservationListPanel({
   isLoading = false,
   isError = false,
   companyMap = {},
+  scheduleCountMap = {},
+  nextFlightDateMap = {},
+  aircraftsMap = {},
 }: ReservationListPanelProps) {
-  const columns = React.useMemo(() => buildColumns(companyMap), [companyMap]);
+  const columns = React.useMemo(
+    () => buildColumns(companyMap, scheduleCountMap, nextFlightDateMap),
+    [companyMap, scheduleCountMap, nextFlightDateMap]
+  );
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
@@ -158,6 +185,16 @@ export function ReservationListPanel({
                     (reservation.companyId &&
                       companyMap[reservation.companyId]) ||
                     undefined
+                  }
+                  scheduleCount={
+                    (reservation.id && scheduleCountMap[reservation.id]) || 0
+                  }
+                  nextFlightDate={
+                    (reservation.id && nextFlightDateMap[reservation.id]) ||
+                    undefined
+                  }
+                  aircrafts={
+                    (reservation.id && aircraftsMap[reservation.id]) || []
                   }
                 />
               )}

@@ -209,6 +209,7 @@
   - `AircraftResponse` 는 `id` 필드 완전 제거, `registrationNo?` 만 유지.
   - `CompanyRequest.email`, `CrewMemberRequest.email`, `PassengerRequest.email`, `CompanyRequest.businessNo`, `CrewMemberRequest.employeeNo`, `UserCreateRequest.userId` 등 PK/필수 필드 required 로 승격.
   - Path 파라미터는 통일적으로 `/{id}` 이름을 유지하되 값이 비즈니스 키로 전달됨 (swagger description 에 `PK (자연키)` 명시).
+  - 2026-04-24 추가 sync-api: `UserCreateRequest.email` / `UserUpdateRequest.email` 도 `required` 승격 (기존 `email?` → `email`). FE 폼(`user-detail-panel.tsx`)은 이미 email 필수 검증 중이므로 테스트 목업(`services/__test__/user.test.ts`) 2 건만 보정. Swagger description 의 `[PK]` 라벨은 시각 강조를 위한 HTML `<span>` 포맷으로 변경되었으나 계약엔 영향 없음.
 - **FE 반영 완료**:
   - Aircraft/Heliport/Company Select value 를 비즈니스 키로 교체: `reservation-detail-panel.tsx`, `schedule-edit-dialog.tsx`, `schedule-detail-panel.tsx`.
   - draft 스케줄 lookup 도 `h.heliportCode`/`a.registrationNo`/`c.businessNo` 기준.

@@ -36,6 +36,9 @@ yarn-error.log*
 !.env.example
 !.env.deploy.example
 
+# local secrets (e.g. telegram bot token for Claude Code stop hook)
+scripts/.telegram-secrets
+
 # vercel
 .vercel
 

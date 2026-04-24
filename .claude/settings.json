@@ -6,6 +6,10 @@
           {
             "type": "command",
             "command": "powershell.exe -c \"(New-Object Media.SoundPlayer 'C:/Windows/Media/tada.wav').PlaySync()\""
+          },
+          {
+            "type": "command",
+            "command": "bash /c/Work/K-Aviation/AirDeck/scripts/notify_telegram.sh"
           }
         ]
       }

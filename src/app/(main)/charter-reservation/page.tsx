@@ -11,6 +11,7 @@ import {
   type Reservation,
 } from "@/services/reservation";
 import { useCompanyList } from "@/services/company";
+import { useScheduleList } from "@/services/schedule";
 
 interface ReservationFilters {
   contractNo?: string;
@@ -48,14 +49,62 @@ export default function ReservationPage() {
 
   const listQuery = useReservationList(listParams);
   const companyQuery = useCompanyList({});
+  // 카드/그리드에 segs·next·aircrafts 를 채우기 위해 현재 필터 기간의 전체 스케줄을 1회 조회.
+  // reservationContractId 는 생략하여 기간 내 모든 예약의 스케줄을 한 번에 집계한다.
+  const scheduleQuery = useScheduleList({
+    startDate: listParams.startDate,
+    endDate: listParams.endDate,
+  });
 
   const companyMap = React.useMemo(() => {
     const map: Record<string, string> = {};
     for (const c of companyQuery.data ?? []) {
-      if (c.id && c.companyName) map[c.id] = c.companyName;
+      // PK 정책상 businessNo 기준 (reservation.companyId 값이 businessNo)
+      if (c.businessNo && c.companyName) map[c.businessNo] = c.companyName;
     }
     return map;
   }, [companyQuery.data]);
+
+  const { scheduleCountMap, nextFlightDateMap, aircraftsMap } = React.useMemo(() => {
+    const countMap: Record<string, number> = {};
+    const nextMap: Record<string, string> = {};
+    const aircraftsByReservation: Record<string, Set<string>> = {};
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (const s of scheduleQuery.data ?? []) {
+      const rid = s.reservationContractId;
+      if (!rid) continue;
+      countMap[rid] = (countMap[rid] ?? 0) + 1;
+      if (s.flightDate) {
+        const [y, m, d] = s.flightDate.split("-").map(Number);
+        if (y && m && d) {
+          const date = new Date(y, m - 1, d);
+          if (date >= today) {
+            const current = nextMap[rid];
+            if (!current || s.flightDate < current) {
+              nextMap[rid] = s.flightDate;
+            }
+          }
+        }
+      }
+      const acft = s.aircraftRegistration ?? s.aircraftId;
+      if (acft) {
+        if (!aircraftsByReservation[rid]) {
+          aircraftsByReservation[rid] = new Set();
+        }
+        aircraftsByReservation[rid].add(acft);
+      }
+    }
+    const acftMap: Record<string, string[]> = {};
+    for (const [rid, set] of Object.entries(aircraftsByReservation)) {
+      acftMap[rid] = Array.from(set).sort();
+    }
+    return {
+      scheduleCountMap: countMap,
+      nextFlightDateMap: nextMap,
+      aircraftsMap: acftMap,
+    };
+  }, [scheduleQuery.data]);
 
   const filteredReservations: Reservation[] = React.useMemo(() => {
     const raw = listQuery.data ?? [];
@@ -135,6 +184,9 @@ export default function ReservationPage() {
               isLoading={listQuery.isLoading}
               isError={listQuery.isError}
               companyMap={companyMap}
+              scheduleCountMap={scheduleCountMap}
+              nextFlightDateMap={nextFlightDateMap}
+              aircraftsMap={aircraftsMap}
             />
           }
           rightPanel={

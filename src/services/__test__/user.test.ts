@@ -58,18 +58,27 @@ describe("user service functions", () => {
 
   test("createUser: POST 본문 전달", async () => {
     postMock.mockResolvedValue({ id: "new", userId: "newuser" });
-    await createUser({ userId: "newuser", password: "secret123" });
+    await createUser({
+      userId: "newuser",
+      password: "secret123",
+      email: "newuser@example.com",
+    });
     expect(postMock).toHaveBeenCalledWith("/api/v1/users", {
       userId: "newuser",
       password: "secret123",
+      email: "newuser@example.com",
     });
   });
 
   test("updateUser: PUT /api/v1/users/{id}", async () => {
     putMock.mockResolvedValue({ id: "42", fullName: "Updated Name" });
-    await updateUser("42", { fullName: "Updated Name" });
+    await updateUser("42", {
+      fullName: "Updated Name",
+      email: "updated@example.com",
+    });
     expect(putMock).toHaveBeenCalledWith("/api/v1/users/42", {
       fullName: "Updated Name",
+      email: "updated@example.com",
     });
   });
 

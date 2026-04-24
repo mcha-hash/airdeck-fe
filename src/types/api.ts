@@ -1314,7 +1314,7 @@ export interface components {
     schemas: {
         UserUpdateRequest: {
             fullName?: string;
-            email?: string;
+            email: string;
             organization?: string;
             status?: string;
             roles?: string[];
@@ -1326,7 +1326,7 @@ export interface components {
              */
             id?: string;
             /**
-             * @description PK (자연키) — 사용자 ID (username)
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사용자 ID (username)
              * @example admin
              */
             userId: string;
@@ -1423,7 +1423,7 @@ export interface components {
              */
             id?: string;
             /**
-             * @description PK (자연키) — 계약번호. 서버 자동 생성.
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호. 서버 자동 생성.
              * @example C-202604-0001
              */
             contractNo: string;
@@ -1514,7 +1514,7 @@ export interface components {
         };
         HeliportRequest: {
             /**
-             * @description PK (자연키) — 헬리포트 코드 (ICAO/IATA 또는 내부). 생성 시 필수.
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드 (ICAO/IATA 또는 내부). 생성 시 필수.
              * @example RKSI
              */
             heliportCode: string;
@@ -1543,7 +1543,7 @@ export interface components {
              */
             id?: string;
             /**
-             * @description PK (자연키) — 헬리포트 코드 (ICAO/IATA 또는 내부 코드)
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드 (ICAO/IATA 또는 내부 코드)
              * @example RKSI
              */
             heliportCode: string;
@@ -1637,7 +1637,7 @@ export interface components {
             idNumber?: string;
             phone?: string;
             /**
-             * @description PK (자연키) — 이메일. 생성 시 필수.
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일. 생성 시 필수.
              * @example passenger@example.com
              */
             email: string;
@@ -1668,7 +1668,7 @@ export interface components {
             idNumber?: string;
             phone?: string;
             /**
-             * @description PK (자연키) — 이메일
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일
              * @example passenger@example.com
              */
             email: string;
@@ -1690,7 +1690,7 @@ export interface components {
         CompanyRequest: {
             companyName: string;
             /**
-             * @description PK (자연키) — 사업자등록번호. 생성 시 필수.
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사업자등록번호. 생성 시 필수.
              * @example 123-45-67890
              */
             businessNo: string;
@@ -1712,7 +1712,7 @@ export interface components {
             id?: string;
             companyName?: string;
             /**
-             * @description PK (자연키) — 사업자등록번호
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사업자등록번호
              * @example 123-45-67890
              */
             businessNo: string;
@@ -1732,7 +1732,7 @@ export interface components {
         };
         CrewMemberRequest: {
             /**
-             * @description PK (자연키) — 사번
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
              * @example P001
              */
             employeeNo: string;
@@ -1763,7 +1763,7 @@ export interface components {
              */
             id?: string;
             /**
-             * @description PK (자연키) — 사번
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
              * @example P001
              */
             employeeNo: string;
@@ -1903,13 +1903,13 @@ export interface components {
         };
         UserCreateRequest: {
             /**
-             * @description PK (자연키) — 사용자 ID. 생성 시 필수.
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사용자 ID. 생성 시 필수.
              * @example operator001
              */
             userId: string;
             password: string;
             fullName?: string;
-            email?: string;
+            email: string;
             organization?: string;
             status?: string;
             roles?: string[];
@@ -2092,7 +2092,7 @@ export interface components {
              */
             id?: string;
             /**
-             * @description PK (자연키) — 계약번호. 서버 자동 생성.
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호. 서버 자동 생성.
              * @example C-202604-0001
              */
             contractNo: string;
@@ -2417,7 +2417,7 @@ export interface components {
              */
             id?: string;
             /**
-             * @description PK (자연키) — 사번
+             * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
              * @example P001
              */
             employeeNo: string;
@@ -2518,7 +2518,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사용자 ID
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사용자 ID
                  * @example operator001
                  */
                 id: string;
@@ -2544,7 +2544,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사용자 ID
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사용자 ID
                  * @example operator001
                  */
                 id: string;
@@ -2574,7 +2574,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사용자 ID
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사용자 ID
                  * @example operator001
                  */
                 id: string;
@@ -2598,7 +2598,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사용자 ID
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사용자 ID
                  * @example operator001
                  */
                 id: string;
@@ -2742,7 +2742,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 계약번호
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
                  * @example C-202604-0001
                  */
                 id: string;
@@ -2768,7 +2768,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 계약번호
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
                  * @example C-202604-0001
                  */
                 id: string;
@@ -2798,7 +2798,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 계약번호
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
                  * @example C-202604-0001
                  */
                 id: string;
@@ -2890,7 +2890,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 헬리포트 코드
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드
                  * @example RKSI
                  */
                 id: string;
@@ -2916,7 +2916,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 헬리포트 코드
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드
                  * @example RKSI
                  */
                 id: string;
@@ -2946,7 +2946,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 헬리포트 코드
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드
                  * @example RKSI
                  */
                 id: string;
@@ -2970,7 +2970,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 헬리포트 코드
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드
                  * @example RKSI
                  */
                 id: string;
@@ -3001,7 +3001,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 헬리포트 코드
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드
                  * @example RKSI
                  */
                 id: string;
@@ -3094,7 +3094,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 이메일
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일
                  * @example passenger@example.com
                  */
                 id: string;
@@ -3120,7 +3120,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 이메일
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일
                  * @example passenger@example.com
                  */
                 id: string;
@@ -3150,7 +3150,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 이메일
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일
                  * @example passenger@example.com
                  */
                 id: string;
@@ -3174,7 +3174,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사업자등록번호
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사업자등록번호
                  * @example 123-45-67890
                  */
                 id: string;
@@ -3200,7 +3200,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사업자등록번호
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사업자등록번호
                  * @example 123-45-67890
                  */
                 id: string;
@@ -3230,7 +3230,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사업자등록번호
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사업자등록번호
                  * @example 123-45-67890
                  */
                 id: string;
@@ -3254,7 +3254,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사번
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
                  * @example P001
                  */
                 id: string;
@@ -3280,7 +3280,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사번
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
                  * @example P001
                  */
                 id: string;
@@ -3310,7 +3310,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사번
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
                  * @example P001
                  */
                 id: string;
@@ -3611,7 +3611,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 계약번호
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
                  * @example C-202604-0001
                  */
                 id: string;
@@ -3824,7 +3824,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 헬리포트 코드
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드
                  * @example RKSI
                  */
                 id: string;
@@ -3850,7 +3850,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 헬리포트 코드
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 헬리포트 코드
                  * @example RKSI
                  */
                 id: string;
@@ -4414,7 +4414,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사번
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
                  * @example P001
                  */
                 id: string;
@@ -4442,7 +4442,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사번
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
                  * @example P001
                  */
                 id: string;
@@ -5040,7 +5040,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사번
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
                  * @example P001
                  */
                 id: string;
@@ -5070,7 +5070,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description PK (자연키) — 사번
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
                  * @example P001
                  */
                 id: string;

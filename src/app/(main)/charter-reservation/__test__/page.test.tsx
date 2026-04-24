@@ -45,14 +45,19 @@ describe("ReservationPage", () => {
   test("목록이 로드되면 예약 카드를 렌더하고 /reservation-contracts 를 호출한다", async () => {
     getMock.mockImplementation((url: string) => {
       if (url.startsWith("/api/v1/customer-companies")) {
-        return Promise.resolve([{ id: "co1", companyName: "Samsung" }]);
+        return Promise.resolve([
+          { id: "123-45-67890", businessNo: "123-45-67890", companyName: "Samsung" },
+        ]);
+      }
+      if (url.startsWith("/api/v1/operational-schedules")) {
+        return Promise.resolve([]);
       }
       return Promise.resolve([
         {
           id: "r1",
           contractNo: "R-2026-001",
-          companyId: "co1",
-          status: "Requested",
+          companyId: "123-45-67890",
+          status: "DRAFT",
           purpose: "VIP",
           startDate: "2026-04-20",
           endDate: "2026-04-21",
@@ -78,6 +83,9 @@ describe("ReservationPage", () => {
   test("status-cards 카운트가 status 별로 집계된다", async () => {
     getMock.mockImplementation((url: string) => {
       if (url.startsWith("/api/v1/customer-companies")) {
+        return Promise.resolve([]);
+      }
+      if (url.startsWith("/api/v1/operational-schedules")) {
         return Promise.resolve([]);
       }
       return Promise.resolve([
@@ -110,11 +118,72 @@ describe("ReservationPage", () => {
       if (url.startsWith("/api/v1/customer-companies")) {
         return Promise.resolve([]);
       }
+      if (url.startsWith("/api/v1/operational-schedules")) {
+        return Promise.resolve([]);
+      }
       return Promise.reject(new Error("network down"));
     });
     renderPage();
     await waitFor(() => {
       expect(screen.getByTestId("reservation-list-error")).toBeInTheDocument();
     });
+  });
+
+  test("segs 카운트와 next flight 가 reservationContractId 별로 집계되어 카드에 반영된다", async () => {
+    const future = "2099-12-31";
+    getMock.mockImplementation((url: string) => {
+      if (url.startsWith("/api/v1/customer-companies")) {
+        return Promise.resolve([]);
+      }
+      if (url.startsWith("/api/v1/operational-schedules")) {
+        return Promise.resolve([
+          {
+            id: "s1",
+            reservationContractId: "r1",
+            flightDate: future,
+            aircraftRegistration: "B-HKC",
+          },
+          {
+            id: "s2",
+            reservationContractId: "r1",
+            flightDate: "2099-12-30",
+            aircraftRegistration: "B-HPA",
+          },
+          {
+            id: "s3",
+            reservationContractId: "r2",
+            flightDate: future,
+            aircraftRegistration: "B-HXZ",
+          },
+        ]);
+      }
+      return Promise.resolve([
+        {
+          id: "r1",
+          contractNo: "R-1",
+          startDate: "2026-04-20",
+          endDate: "2099-12-31",
+        },
+        {
+          id: "r2",
+          contractNo: "R-2",
+          startDate: "2026-04-20",
+          endDate: "2099-12-31",
+        },
+      ]);
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("reservation-segs-r1")).toHaveTextContent("2");
+    });
+    expect(screen.getByTestId("reservation-segs-r2")).toHaveTextContent("1");
+    expect(screen.getByTestId("reservation-aircrafts-r1")).toHaveTextContent(
+      /B-HKC/
+    );
+    expect(screen.getByTestId("reservation-aircrafts-r1")).toHaveTextContent(
+      /B-HPA/
+    );
   });
 });
