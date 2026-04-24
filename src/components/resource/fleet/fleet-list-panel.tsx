@@ -147,17 +147,20 @@ export function FleetListPanel({
           ) : viewMode === "card" ? (
             aircrafts.map((aircraft) => (
               <FleetCard
-                key={aircraft.id}
+                key={aircraft.registrationNo}
                 aircraft={aircraft}
-                isSelected={selectedId === aircraft.id}
+                isSelected={selectedId === aircraft.registrationNo}
                 onSelect={onSelect}
               />
             ))
           ) : (
-            <DataTable
-              data={aircrafts.filter(
-                (a): a is Aircraft & { id: string } => typeof a.id === "string"
-              )}
+            <DataTable<Aircraft & { id: string }>
+              data={aircrafts
+                .filter(
+                  (a): a is Aircraft & { registrationNo: string } =>
+                    typeof a.registrationNo === "string"
+                )
+                .map((a) => ({ ...a, id: a.registrationNo }))}
               columns={columns as ColumnDef<Aircraft & { id: string }>[]}
               selectedId={selectedId}
               onRowClick={onSelect}

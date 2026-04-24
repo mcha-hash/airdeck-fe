@@ -1320,8 +1320,16 @@ export interface components {
             roles?: string[];
         };
         UserResponse: {
+            /**
+             * @description Keycloak 내부 UUID (호환 shim). PK 는 userId.
+             * @example 6a8f1e3b-...
+             */
             id?: string;
-            userId?: string;
+            /**
+             * @description PK (자연키) — 사용자 ID (username)
+             * @example admin
+             */
+            userId: string;
             fullName?: string;
             email?: string;
             organization?: string;
@@ -1409,8 +1417,20 @@ export interface components {
             memo?: string;
         };
         ReservationResponse: {
+            /**
+             * @description 호환 shim — 값은 PK(contractNo)와 동일.
+             * @example C-202604-0001
+             */
             id?: string;
-            contractNo?: string;
+            /**
+             * @description PK (자연키) — 계약번호. 서버 자동 생성.
+             * @example C-202604-0001
+             */
+            contractNo: string;
+            /**
+             * @description FK — customer_company.business_no
+             * @example 123-45-67890
+             */
             companyId?: string;
             contractType?: string;
             status?: string;
@@ -1444,7 +1464,6 @@ export interface components {
             nano?: number;
         };
         ScheduleUpdateRequest: {
-            /** Format: uuid */
             aircraftId?: string;
             departureHeliportId?: string;
             arrivalHeliportId?: string;
@@ -1461,7 +1480,6 @@ export interface components {
             /** Format: uuid */
             id?: string;
             scheduleNo?: string;
-            /** Format: uuid */
             aircraftId?: string;
             departureHeliportId?: string;
             arrivalHeliportId?: string;
@@ -1495,6 +1513,10 @@ export interface components {
             updatedAt?: string;
         };
         HeliportRequest: {
+            /**
+             * @description PK (자연키) — 헬리포트 코드 (ICAO/IATA 또는 내부). 생성 시 필수.
+             * @example RKSI
+             */
             heliportCode: string;
             heliportName: string;
             heliportType?: string;
@@ -1515,8 +1537,16 @@ export interface components {
             memo?: string;
         };
         HeliportResponse: {
+            /**
+             * @description 호환 shim — 값은 PK(heliportCode)와 동일.
+             * @example RKSI
+             */
             id?: string;
-            heliportCode?: string;
+            /**
+             * @description PK (자연키) — 헬리포트 코드 (ICAO/IATA 또는 내부 코드)
+             * @example RKSI
+             */
+            heliportCode: string;
             heliportName?: string;
             heliportType?: string;
             region?: string;
@@ -1606,7 +1636,11 @@ export interface components {
             idType?: string;
             idNumber?: string;
             phone?: string;
-            email?: string;
+            /**
+             * @description PK (자연키) — 이메일. 생성 시 필수.
+             * @example passenger@example.com
+             */
+            email: string;
             weightKg?: number;
             emergencyContact?: string;
             emergencyPhone?: string;
@@ -1619,6 +1653,10 @@ export interface components {
             memo?: string;
         };
         PassengerResponse: {
+            /**
+             * @description 호환 shim — 값은 PK(email)와 동일.
+             * @example passenger@example.com
+             */
             id?: string;
             passengerName?: string;
             nameEn?: string;
@@ -1629,7 +1667,11 @@ export interface components {
             idType?: string;
             idNumber?: string;
             phone?: string;
-            email?: string;
+            /**
+             * @description PK (자연키) — 이메일
+             * @example passenger@example.com
+             */
+            email: string;
             weightKg?: number;
             emergencyContact?: string;
             emergencyPhone?: string;
@@ -1647,11 +1689,15 @@ export interface components {
         };
         CompanyRequest: {
             companyName: string;
-            businessNo?: string;
+            /**
+             * @description PK (자연키) — 사업자등록번호. 생성 시 필수.
+             * @example 123-45-67890
+             */
+            businessNo: string;
             ceoName?: string;
             address?: string;
             phone?: string;
-            email?: string;
+            email: string;
             contactPerson?: string;
             contactPhone?: string;
             category?: string;
@@ -1659,9 +1705,17 @@ export interface components {
             memo?: string;
         };
         CompanyResponse: {
+            /**
+             * @description 호환 shim — 값은 PK(businessNo)와 동일.
+             * @example 123-45-67890
+             */
             id?: string;
             companyName?: string;
-            businessNo?: string;
+            /**
+             * @description PK (자연키) — 사업자등록번호
+             * @example 123-45-67890
+             */
+            businessNo: string;
             ceoName?: string;
             address?: string;
             phone?: string;
@@ -1677,6 +1731,10 @@ export interface components {
             updatedAt?: string;
         };
         CrewMemberRequest: {
+            /**
+             * @description PK (자연키) — 사번
+             * @example P001
+             */
             employeeNo: string;
             crewName: string;
             nameEn?: string;
@@ -1688,7 +1746,7 @@ export interface components {
             /** Format: date */
             medicalExpiry?: string;
             phone?: string;
-            email?: string;
+            email: string;
             /** Format: date */
             birthDate?: string;
             totalFlightHours?: number;
@@ -1699,8 +1757,16 @@ export interface components {
             weightKg?: number;
         };
         CrewMemberResponse: {
+            /**
+             * @description 호환 shim — 값은 PK(employeeNo)와 동일. Frontend 하위호환용.
+             * @example P001
+             */
             id?: string;
-            employeeNo?: string;
+            /**
+             * @description PK (자연키) — 사번
+             * @example P001
+             */
+            employeeNo: string;
             crewName?: string;
             nameEn?: string;
             crewRole?: string;
@@ -1803,8 +1869,6 @@ export interface components {
             memo?: string;
         };
         AircraftResponse: {
-            /** Format: uuid */
-            id?: string;
             registrationNo?: string;
             aircraftType?: string;
             aircraftModel?: string;
@@ -1838,6 +1902,10 @@ export interface components {
             updatedAt?: string;
         };
         UserCreateRequest: {
+            /**
+             * @description PK (자연키) — 사용자 ID. 생성 시 필수.
+             * @example operator001
+             */
             userId: string;
             password: string;
             fullName?: string;
@@ -1848,6 +1916,10 @@ export interface components {
             temporaryPassword?: boolean;
         };
         ReservationCreateRequest: {
+            /**
+             * @description FK — customer_company.business_no (고객사 PK)
+             * @example 123-45-67890
+             */
             companyId: string;
             /** Format: date */
             startDate: string;
@@ -1864,7 +1936,6 @@ export interface components {
             memo?: string;
         };
         ScheduleCreateRequest: {
-            /** Format: uuid */
             aircraftId: string;
             departureHeliportId: string;
             arrivalHeliportId: string;
@@ -2015,8 +2086,20 @@ export interface components {
             expiresAt?: string;
         };
         ReservationDetailResponse: {
+            /**
+             * @description 호환 shim — 값은 PK(contractNo)와 동일.
+             * @example C-202604-0001
+             */
             id?: string;
-            contractNo?: string;
+            /**
+             * @description PK (자연키) — 계약번호. 서버 자동 생성.
+             * @example C-202604-0001
+             */
+            contractNo: string;
+            /**
+             * @description FK — customer_company.business_no
+             * @example 123-45-67890
+             */
             companyId?: string;
             contractType?: string;
             status?: string;
@@ -2045,8 +2128,8 @@ export interface components {
             /** Format: date */
             endDate?: string;
             status?: string;
-            /** Format: uuid */
             aircraftId?: string;
+            reservationContractId?: string;
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -2074,7 +2157,6 @@ export interface components {
             arrivalCode?: string;
         };
         TimelineResponse: {
-            /** Format: uuid */
             aircraftId?: string;
             aircraftRegistration?: string;
             items?: components["schemas"]["TimelineItem"][];
@@ -2329,8 +2411,16 @@ export interface components {
             cached?: boolean;
         };
         CrewMemberDetailResponse: {
+            /**
+             * @description 호환 shim — 값은 PK(employeeNo)와 동일.
+             * @example P001
+             */
             id?: string;
-            employeeNo?: string;
+            /**
+             * @description PK (자연키) — 사번
+             * @example P001
+             */
+            employeeNo: string;
             crewName?: string;
             nameEn?: string;
             crewRole?: string;
@@ -2427,6 +2517,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사용자 ID
+                 * @example operator001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2449,6 +2543,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사용자 ID
+                 * @example operator001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2475,6 +2573,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사용자 ID
+                 * @example operator001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2495,6 +2597,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사용자 ID
+                 * @example operator001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2635,6 +2741,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 계약번호
+                 * @example C-202604-0001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2657,6 +2767,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 계약번호
+                 * @example C-202604-0001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2683,6 +2797,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 계약번호
+                 * @example C-202604-0001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2771,6 +2889,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 헬리포트 코드
+                 * @example RKSI
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2793,6 +2915,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 헬리포트 코드
+                 * @example RKSI
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2819,6 +2945,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 헬리포트 코드
+                 * @example RKSI
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2839,6 +2969,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 헬리포트 코드
+                 * @example RKSI
+                 */
                 id: string;
                 cid: string;
             };
@@ -2866,6 +3000,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 헬리포트 코드
+                 * @example RKSI
+                 */
                 id: string;
                 cid: string;
             };
@@ -2955,6 +3093,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 이메일
+                 * @example passenger@example.com
+                 */
                 id: string;
             };
             cookie?: never;
@@ -2977,6 +3119,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 이메일
+                 * @example passenger@example.com
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3003,6 +3149,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 이메일
+                 * @example passenger@example.com
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3023,6 +3173,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사업자등록번호
+                 * @example 123-45-67890
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3045,6 +3199,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사업자등록번호
+                 * @example 123-45-67890
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3071,6 +3229,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사업자등록번호
+                 * @example 123-45-67890
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3091,6 +3253,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사번
+                 * @example P001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3113,6 +3279,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사번
+                 * @example P001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3139,6 +3309,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사번
+                 * @example P001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3436,6 +3610,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 계약번호
+                 * @example C-202604-0001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3645,6 +3823,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 헬리포트 코드
+                 * @example RKSI
+                 */
                 id: string;
             };
             cookie?: never;
@@ -3667,6 +3849,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 헬리포트 코드
+                 * @example RKSI
+                 */
                 id: string;
             };
             cookie?: never;
@@ -4227,6 +4413,10 @@ export interface operations {
             };
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사번
+                 * @example P001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -4251,6 +4441,10 @@ export interface operations {
             };
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사번
+                 * @example P001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -4845,6 +5039,10 @@ export interface operations {
             };
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사번
+                 * @example P001
+                 */
                 id: string;
             };
             cookie?: never;
@@ -4871,6 +5069,10 @@ export interface operations {
             };
             header?: never;
             path: {
+                /**
+                 * @description PK (자연키) — 사번
+                 * @example P001
+                 */
                 id: string;
             };
             cookie?: never;

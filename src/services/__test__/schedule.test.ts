@@ -114,6 +114,22 @@ describe("schedule services", () => {
     });
   });
 
+  test("목록 조회: reservationContractId 서버 필터", async () => {
+    getMock.mockResolvedValue([{ id: "s1", reservationContractId: "C-001" }]);
+    await fetchScheduleList({
+      startDate: "2026-04-01",
+      endDate: "2026-04-30",
+      reservationContractId: "C-001",
+    });
+    expect(getMock).toHaveBeenCalledWith("/api/v1/operational-schedules", {
+      query: {
+        startDate: "2026-04-01",
+        endDate: "2026-04-30",
+        reservationContractId: "C-001",
+      },
+    });
+  });
+
   test("상세 조회: crew/passengers 포함 응답", async () => {
     getMock.mockResolvedValue({
       schedule: { id: "s1" },

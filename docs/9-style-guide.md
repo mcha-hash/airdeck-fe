@@ -482,6 +482,74 @@ shadcn/ui `Badge`의 `outline` 변형에 색상 클래스를 조합하는 패턴
 </Button>
 ```
 
+### 날짜 / 시간 / Enum 입력 규칙 (필수)
+
+폼에서 아래 성격의 값을 받을 때는 **항상 지정된 커스텀 컴포넌트/shadcn Select 를 사용**하고, 브라우저 기본 `<input type="date">` / `<input type="time">` / 자유 텍스트 Input 은 **사용 금지**한다. 네이티브 UI는 브라우저/OS 간 편차가 크고, 우리 달력 팝오버·시분 휠 UX와 일관되지 않는다.
+
+| 필드 성격        | 반드시 사용할 컴포넌트 | 경로                                                        |
+| ---------------- | -------------------- | ----------------------------------------------------------- |
+| 날짜 (YYYY-MM-DD) | `DatePickerHybrid`   | `@/components/ui/custom/date-picker-hybrid`                 |
+| 시간 (HH:mm)     | `TimePickerHybrid`   | `@/components/ui/custom/time-picker-hybrid`                 |
+| 열거형(enum) 값  | shadcn `Select`      | `@/components/ui/select`                                    |
+
+**규칙**
+- 날짜/시간 값은 항상 **문자열**(`"YYYY-MM-DD"` / `"HH:mm"`)로 state 관리. `Date` 객체를 form state 에 두지 말 것.
+- 상태(`status`), 분류(`category`), 유형(`type`, `role`) 등 **고정된 후보 집합**이 있는 필드는 Select 로 구현. 자유 텍스트 Input + `placeholder="ACTIVE / PENDING ..."` 같은 임시 방편은 금지.
+- 후보 목록은 파일 상단에 `const X_OPTIONS = ["..."] as const;` 상수로 선언. 여러 곳에서 쓰이면 `src/lib/status.ts` 또는 도메인 상수 모듈로 분리.
+- 폼 높이 표준: 필터 `h-8`, 일반 폼 `h-9`. DatePickerHybrid/TimePickerHybrid 는 기본 `h-10` 이므로 필요 시 `className="h-9"` 로 override.
+
+**예시 (올바른 사용)**
+
+```tsx
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+import { TimePickerHybrid } from "@/components/ui/custom/time-picker-hybrid";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const CLEARANCE_STATUS_OPTIONS = ["ACTIVE", "PENDING", "EXPIRED", "SUSPENDED"] as const;
+
+// 날짜
+<DatePickerHybrid
+  value={form.expiryDate ?? ""}
+  onChange={(v) => update("expiryDate", v || undefined)}
+  className="h-9"
+/>
+
+// 시간
+<TimePickerHybrid
+  value={form.etd ?? ""}
+  onChange={(v) => update("etd", v)}
+  className="h-9"
+/>
+
+// Enum
+<Select
+  value={form.status ?? ""}
+  onValueChange={(v) => update("status", v || undefined)}
+>
+  <SelectTrigger className="h-9 text-sm">
+    <SelectValue placeholder="선택" />
+  </SelectTrigger>
+  <SelectContent>
+    {CLEARANCE_STATUS_OPTIONS.map((s) => (
+      <SelectItem key={s} value={s}>{s}</SelectItem>
+    ))}
+  </SelectContent>
+</Select>
+```
+
+**안티패턴 (금지)**
+
+```tsx
+// ❌ 브라우저 네이티브 날짜 피커 — 사용 금지
+<Input type="date" value={...} />
+
+// ❌ 네이티브 시간 피커 — 사용 금지
+<Input type="time" value={...} />
+
+// ❌ enum 값을 자유 텍스트로 받음 — 사용 금지
+<Input placeholder="ACTIVE / PENDING ..." value={...} />
+```
+
 ### 테이블
 
 ```tsx

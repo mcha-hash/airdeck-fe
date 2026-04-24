@@ -40,13 +40,13 @@ export const reservationSchema = z
     path: ["endDate"],
   });
 
-// Schedule
+// Schedule — BE ScheduleCreateRequest 기준 필수 필드: aircraftId, departureHeliportId, arrivalHeliportId, flightDate
 export const scheduleSchema = z
   .object({
-    scheduleDate: isoDateString,
+    flightDate: isoDateString,
     departureHeliportId: nonEmptyString,
     arrivalHeliportId: nonEmptyString,
-    aircraftId: z.string().optional(),
+    aircraftId: nonEmptyString,
     etd: z.string().optional(),
     eta: z.string().optional(),
     callsign: z.string().optional(),
@@ -91,6 +91,34 @@ export const crewSchema = z.object({
   status: z.string().nullish(),
   hireDate: optionalDate,
   weightKg: z.number().min(0).nullish(),
+});
+
+// Passenger — customer_passenger PK = email (스키마 개편 #8).
+// email 은 PK 이자 BE insert 에 필수.
+export const passengerSchema = z.object({
+  passengerName: nonEmptyString,
+  email: z
+    .string({ message: "필수 항목입니다." })
+    .trim()
+    .min(1, "필수 항목입니다.")
+    .email("이메일 형식이 아닙니다."),
+  nameEn: z.string().nullish(),
+  birthDate: optionalDate,
+  gender: z.string().nullish(),
+  nationality: z.string().nullish(),
+  companyId: z.string().nullish(),
+  internalExternal: z.string().nullish(),
+  position: z.string().nullish(),
+  weightKg: z.number().min(0).nullish(),
+  phone: z.string().nullish(),
+  address: z.string().nullish(),
+  emergencyContact: z.string().nullish(),
+  emergencyPhone: z.string().nullish(),
+  idType: z.string().nullish(),
+  idNumber: z.string().nullish(),
+  privacyConsent: z.string().nullish(),
+  privacyExpiryDate: optionalDate,
+  memo: z.string().nullish(),
 });
 
 // DailyFlightLog (FE-only store 기반, Phase 4 BE 연동 전)

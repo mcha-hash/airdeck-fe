@@ -9,10 +9,24 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { Loader2, X, Trash2, Save, UserCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Passenger, PassengerRequest } from "@/services/passenger";
+import { useCompanyList } from "@/services/company";
+import { passengerSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+
+const GENDER_OPTIONS = ["MALE", "FEMALE", "OTHER"] as const;
+const INTERNAL_EXTERNAL_OPTIONS = ["INTERNAL", "EXTERNAL"] as const;
+const ID_TYPE_OPTIONS = ["RRN", "PASSPORT", "DRIVER_LICENSE", "OTHER"] as const;
 
 interface PassengersDetailPanelProps {
   passenger: Passenger | null;
@@ -25,7 +39,7 @@ interface PassengersDetailPanelProps {
 
 function toRequest(p: Passenger | null): PassengerRequest {
   if (!p) {
-    return { passengerName: "" };
+    return { passengerName: "", email: "" };
   }
   return {
     passengerName: p.passengerName ?? "",
@@ -38,7 +52,7 @@ function toRequest(p: Passenger | null): PassengerRequest {
     position: p.position ?? undefined,
     weightKg: p.weightKg ?? undefined,
     phone: p.phone ?? undefined,
-    email: p.email ?? undefined,
+    email: p.email ?? "",
     address: p.address ?? undefined,
     emergencyContact: p.emergencyContact ?? undefined,
     emergencyPhone: p.emergencyPhone ?? undefined,
@@ -48,12 +62,6 @@ function toRequest(p: Passenger | null): PassengerRequest {
     privacyExpiryDate: p.privacyExpiryDate ?? undefined,
     memo: p.memo ?? undefined,
   };
-}
-
-// input[type=date] 값 — ISO datetime 이 내려오는 경우에도 앞 10자만 사용
-function dateValue(v: string | null | undefined): string {
-  if (!v) return "";
-  return v.length >= 10 ? v.slice(0, 10) : v;
 }
 
 // number input → number | undefined (빈 문자열/NaN 방어)
@@ -75,9 +83,14 @@ export function PassengersDetailPanel({
     toRequest(passenger)
   );
   const [errors, setErrors] = React.useState<
-    Partial<Record<keyof PassengerRequest, string>>
+    Record<string, string>
   >({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+
+  const companiesQuery = useCompanyList({});
+  const companies = (companiesQuery.data ?? []).filter(
+    (c): c is NonNullable<typeof c> & { id: string } => typeof c.id === "string"
+  );
 
   React.useEffect(() => {
     setFormData(toRequest(passenger));
@@ -90,14 +103,10 @@ export function PassengersDetailPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const nextErrors: typeof errors = {};
-    if (!formData.passengerName?.trim()) {
-      nextErrors.passengerName = "필수 항목입니다.";
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      toast.error("필수 항목을 입력해주세요.");
+    const parsed = passengerSchema.safeParse(formData);
+    if (!parsed.success) {
+      setErrors(flattenIssues(parsed.error.issues));
+      toast.error("입력값을 확인해주세요.");
       return;
     }
 
@@ -110,8 +119,12 @@ export function PassengersDetailPanel({
     value: PassengerRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    if (errors[field as string]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field as string];
+        return next;
+      });
     }
   };
 
@@ -125,7 +138,8 @@ export function PassengersDetailPanel({
         type="danger"
         confirmText="삭제"
         onConfirm={async () => {
-          await onDelete(passenger!.id as string);
+          if (!passenger?.id) return;
+          await onDelete(passenger.id);
           onClose();
         }}
       />
@@ -195,12 +209,16 @@ export function PassengersDetailPanel({
               {/* Profile 탭 */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Basic Info</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* passengerName */}
                     <div className="space-y-1.5 col-span-2">
                       <Label
                         htmlFor="passengerName"
-                        className={cn(errors.passengerName && "text-destructive")}
+                        className={cn(
+                          "text-xs font-medium text-muted-foreground",
+                          errors.passengerName && "text-destructive"
+                        )}
                       >
                         Passenger Name *
                       </Label>
@@ -224,7 +242,12 @@ export function PassengersDetailPanel({
                     </div>
                     {/* nameEn */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="nameEn">Name (EN)</Label>
+                      <Label
+                        htmlFor="nameEn"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Name (EN)
+                      </Label>
                       <Input
                         id="nameEn"
                         value={formData.nameEn ?? ""}
@@ -236,32 +259,50 @@ export function PassengersDetailPanel({
                     </div>
                     {/* birthDate */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="birthDate">Birth Date</Label>
-                      <Input
-                        id="birthDate"
-                        type="date"
-                        value={dateValue(formData.birthDate)}
-                        onChange={(e) =>
-                          update("birthDate", e.target.value || undefined)
+                      <Label
+                        htmlFor="birthDate"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Birth Date
+                      </Label>
+                      <DatePickerHybrid
+                        value={formData.birthDate ?? undefined}
+                        onChange={(v) =>
+                          update("birthDate", v || undefined)
                         }
-                        className="h-9 text-sm"
+                        className="h-9"
                       />
                     </div>
                     {/* gender */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="gender">Gender</Label>
-                      <Input
-                        id="gender"
+                      <Label
+                        htmlFor="gender"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Gender
+                      </Label>
+                      <Select
                         value={formData.gender ?? ""}
-                        onChange={(e) =>
-                          update("gender", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
-                      />
+                        onValueChange={(v) => update("gender", v || undefined)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GENDER_OPTIONS.map((o) => (
+                            <SelectItem key={o} value={o}>{o}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     {/* nationality */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="nationality">Nationality</Label>
+                      <Label
+                        htmlFor="nationality"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Nationality
+                      </Label>
                       <Input
                         id="nationality"
                         value={formData.nationality ?? ""}
@@ -273,32 +314,66 @@ export function PassengersDetailPanel({
                     </div>
                     {/* companyId */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="companyId">Company ID</Label>
-                      <Input
-                        id="companyId"
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        Company
+                      </Label>
+                      <Select
                         value={formData.companyId ?? ""}
-                        onChange={(e) =>
-                          update("companyId", e.target.value || undefined)
+                        onValueChange={(v) =>
+                          update("companyId", v || undefined)
                         }
-                        placeholder="Company UUID"
-                        className="h-9 text-sm font-mono"
-                      />
+                        disabled={companiesQuery.isPending}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue
+                            placeholder={
+                              companiesQuery.isPending
+                                ? "Loading..."
+                                : "회사 선택"
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {companies.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.companyName ?? "-"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     {/* internalExternal */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="internalExternal">Internal / External</Label>
-                      <Input
-                        id="internalExternal"
+                      <Label
+                        htmlFor="internalExternal"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Internal / External
+                      </Label>
+                      <Select
                         value={formData.internalExternal ?? ""}
-                        onChange={(e) =>
-                          update("internalExternal", e.target.value || undefined)
+                        onValueChange={(v) =>
+                          update("internalExternal", v || undefined)
                         }
-                        className="h-9 text-sm"
-                      />
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {INTERNAL_EXTERNAL_OPTIONS.map((o) => (
+                            <SelectItem key={o} value={o}>{o}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     {/* position */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="position">Position</Label>
+                      <Label
+                        htmlFor="position"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Position
+                      </Label>
                       <Input
                         id="position"
                         value={formData.position ?? ""}
@@ -310,7 +385,12 @@ export function PassengersDetailPanel({
                     </div>
                     {/* weightKg */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="weightKg">Weight (kg)</Label>
+                      <Label
+                        htmlFor="weightKg"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Weight (kg)
+                      </Label>
                       <Input
                         id="weightKg"
                         type="number"
@@ -329,10 +409,16 @@ export function PassengersDetailPanel({
               {/* Contact 탭 */}
               <TabsContent value="contact" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Contact</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* phone */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone">Phone</Label>
+                      <Label
+                        htmlFor="phone"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Phone
+                      </Label>
                       <Input
                         id="phone"
                         value={formData.phone ?? ""}
@@ -342,22 +428,44 @@ export function PassengersDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                    {/* email */}
+                    {/* email (PK — #8 비즈니스 키 전환) */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="email">Email</Label>
+                      <Label
+                        htmlFor="email"
+                        className={cn(
+                          "text-xs font-medium text-muted-foreground",
+                          errors.email && "text-destructive"
+                        )}
+                      >
+                        Email *
+                      </Label>
                       <Input
                         id="email"
                         type="email"
                         value={formData.email ?? ""}
-                        onChange={(e) =>
-                          update("email", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                        onChange={(e) => update("email", e.target.value)}
+                        required
+                        aria-invalid={!!errors.email}
+                        className={cn(
+                          "h-9 text-sm",
+                          errors.email &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
                       />
+                      {errors.email && (
+                        <p className="text-destructive text-xs">
+                          {errors.email}
+                        </p>
+                      )}
                     </div>
                     {/* address */}
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="address">Address</Label>
+                      <Label
+                        htmlFor="address"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Address
+                      </Label>
                       <Input
                         id="address"
                         value={formData.address ?? ""}
@@ -369,7 +477,12 @@ export function PassengersDetailPanel({
                     </div>
                     {/* emergencyContact */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="emergencyContact">Emergency Contact</Label>
+                      <Label
+                        htmlFor="emergencyContact"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Emergency Contact
+                      </Label>
                       <Input
                         id="emergencyContact"
                         value={formData.emergencyContact ?? ""}
@@ -381,7 +494,12 @@ export function PassengersDetailPanel({
                     </div>
                     {/* emergencyPhone */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="emergencyPhone">Emergency Phone</Label>
+                      <Label
+                        htmlFor="emergencyPhone"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Emergency Phone
+                      </Label>
                       <Input
                         id="emergencyPhone"
                         value={formData.emergencyPhone ?? ""}
@@ -398,22 +516,38 @@ export function PassengersDetailPanel({
               {/* Identification & Privacy 탭 */}
               <TabsContent value="identification" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-md font-semibold">Identification & Privacy</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* idType */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="idType">ID Type</Label>
-                      <Input
-                        id="idType"
+                      <Label
+                        htmlFor="idType"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        ID Type
+                      </Label>
+                      <Select
                         value={formData.idType ?? ""}
-                        onChange={(e) =>
-                          update("idType", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
-                      />
+                        onValueChange={(v) => update("idType", v || undefined)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ID_TYPE_OPTIONS.map((o) => (
+                            <SelectItem key={o} value={o}>{o}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     {/* idNumber */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="idNumber">ID Number</Label>
+                      <Label
+                        htmlFor="idNumber"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        ID Number
+                      </Label>
                       <Input
                         id="idNumber"
                         value={formData.idNumber ?? ""}
@@ -443,20 +577,28 @@ export function PassengersDetailPanel({
                     </div>
                     {/* privacyExpiryDate */}
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="privacyExpiryDate">Privacy Expiry Date</Label>
-                      <Input
-                        id="privacyExpiryDate"
-                        type="date"
-                        value={dateValue(formData.privacyExpiryDate)}
-                        onChange={(e) =>
-                          update("privacyExpiryDate", e.target.value || undefined)
+                      <Label
+                        htmlFor="privacyExpiryDate"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Privacy Expiry Date
+                      </Label>
+                      <DatePickerHybrid
+                        value={formData.privacyExpiryDate ?? undefined}
+                        onChange={(v) =>
+                          update("privacyExpiryDate", v || undefined)
                         }
-                        className="h-9 text-sm"
+                        className="h-9"
                       />
                     </div>
                     {/* memo */}
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="memo">Memo</Label>
+                      <Label
+                        htmlFor="memo"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Memo
+                      </Label>
                       <Textarea
                         id="memo"
                         rows={4}

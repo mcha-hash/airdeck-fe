@@ -32,6 +32,7 @@ import {
   type Crew,
   type CrewRequest,
 } from "@/services/crew";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { crewSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
@@ -48,7 +49,7 @@ interface CrewDetailPanelProps {
 
 function toRequest(c: Crew | null): CrewRequest {
   if (!c) {
-    return { employeeNo: "", crewName: "", status: "ACTIVE" };
+    return { employeeNo: "", crewName: "", email: "", status: "ACTIVE" };
   }
   return {
     employeeNo: c.employeeNo ?? "",
@@ -60,7 +61,7 @@ function toRequest(c: Crew | null): CrewRequest {
     licenseExpiry: c.licenseExpiry,
     medicalExpiry: c.medicalExpiry,
     phone: c.phone,
-    email: c.email,
+    email: c.email ?? "",
     birthDate: c.birthDate,
     totalFlightHours: c.totalFlightHours,
     status: c.status ?? "ACTIVE",
@@ -68,12 +69,6 @@ function toRequest(c: Crew | null): CrewRequest {
     hireDate: c.hireDate,
     weightKg: c.weightKg,
   };
-}
-
-// input[type=date] 값 — ISO datetime 이 내려오는 경우에도 앞 10자만 사용
-function dateValue(v: string | null | undefined): string {
-  if (!v) return "";
-  return v.length >= 10 ? v.slice(0, 10) : v;
 }
 
 // number input → number | undefined (빈 문자열/NaN 방어)
@@ -347,7 +342,7 @@ export function CrewDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="employeeNo"
-                        className={cn(errors.employeeNo && "text-destructive")}
+                        className={cn("text-xs font-medium text-muted-foreground", errors.employeeNo && "text-destructive")}
                       >
                         Employee No *
                       </Label>
@@ -372,7 +367,7 @@ export function CrewDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="crewName"
-                        className={cn(errors.crewName && "text-destructive")}
+                        className={cn("text-xs font-medium text-muted-foreground", errors.crewName && "text-destructive")}
                       >
                         Name (KR) *
                       </Label>
@@ -395,7 +390,7 @@ export function CrewDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="nameEn">Name (EN)</Label>
+                      <Label htmlFor="nameEn" className="text-xs font-medium text-muted-foreground">Name (EN)</Label>
                       <Input
                         id="nameEn"
                         value={formData.nameEn ?? ""}
@@ -406,7 +401,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="userId">User ID</Label>
+                      <Label htmlFor="userId" className="text-xs font-medium text-muted-foreground">User ID</Label>
                       <Input
                         id="userId"
                         value={formData.userId ?? ""}
@@ -418,31 +413,23 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="birthDate">Birth Date</Label>
-                      <Input
-                        id="birthDate"
-                        type="date"
-                        value={dateValue(formData.birthDate)}
-                        onChange={(e) =>
-                          update("birthDate", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                      <Label htmlFor="birthDate" className="text-xs font-medium text-muted-foreground">Birth Date</Label>
+                      <DatePickerHybrid
+                        value={formData.birthDate ?? ""}
+                        onChange={(v) => update("birthDate", v || undefined)}
+                        className="h-9"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="hireDate">Hire Date</Label>
-                      <Input
-                        id="hireDate"
-                        type="date"
-                        value={dateValue(formData.hireDate)}
-                        onChange={(e) =>
-                          update("hireDate", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                      <Label htmlFor="hireDate" className="text-xs font-medium text-muted-foreground">Hire Date</Label>
+                      <DatePickerHybrid
+                        value={formData.hireDate ?? ""}
+                        onChange={(v) => update("hireDate", v || undefined)}
+                        className="h-9"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone">Phone</Label>
+                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">Phone</Label>
                       <Input
                         id="phone"
                         value={formData.phone ?? ""}
@@ -455,7 +442,7 @@ export function CrewDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="email"
-                        className={cn(errors.email && "text-destructive")}
+                        className={cn("text-xs font-medium text-muted-foreground", errors.email && "text-destructive")}
                       >
                         Email
                       </Label>
@@ -463,9 +450,7 @@ export function CrewDetailPanel({
                         id="email"
                         type="email"
                         value={formData.email ?? ""}
-                        onChange={(e) =>
-                          update("email", e.target.value || undefined)
-                        }
+                        onChange={(e) => update("email", e.target.value)}
                         aria-invalid={!!errors.email}
                         className={cn(
                           "h-9 text-sm",
@@ -485,7 +470,7 @@ export function CrewDetailPanel({
                   <h3 className="text-md font-semibold">Role & License</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="crewRole">Role</Label>
+                      <Label htmlFor="crewRole" className="text-xs font-medium text-muted-foreground">Role</Label>
                       <Select
                         value={formData.crewRole ?? ""}
                         onValueChange={(v) => update("crewRole", v)}
@@ -501,7 +486,7 @@ export function CrewDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="licenseType">License Type</Label>
+                      <Label htmlFor="licenseType" className="text-xs font-medium text-muted-foreground">License Type</Label>
                       <Input
                         id="licenseType"
                         value={formData.licenseType ?? ""}
@@ -512,7 +497,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="licenseNo">License No</Label>
+                      <Label htmlFor="licenseNo" className="text-xs font-medium text-muted-foreground">License No</Label>
                       <Input
                         id="licenseNo"
                         value={formData.licenseNo ?? ""}
@@ -523,38 +508,33 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="licenseExpiry">License Expiry</Label>
-                      <Input
-                        id="licenseExpiry"
-                        type="date"
-                        value={dateValue(formData.licenseExpiry)}
-                        onChange={(e) =>
-                          update("licenseExpiry", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                      <Label htmlFor="licenseExpiry" className="text-xs font-medium text-muted-foreground">License Expiry</Label>
+                      <DatePickerHybrid
+                        value={formData.licenseExpiry ?? ""}
+                        onChange={(v) => update("licenseExpiry", v || undefined)}
+                        className="h-9"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="medicalExpiry">Medical Expiry</Label>
-                      <Input
-                        id="medicalExpiry"
-                        type="date"
-                        value={dateValue(formData.medicalExpiry)}
-                        onChange={(e) =>
-                          update("medicalExpiry", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                      <Label htmlFor="medicalExpiry" className="text-xs font-medium text-muted-foreground">Medical Expiry</Label>
+                      <DatePickerHybrid
+                        value={formData.medicalExpiry ?? ""}
+                        onChange={(v) => update("medicalExpiry", v || undefined)}
+                        className="h-9"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Stats & Status */}
+                {/* Stats */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Stats & Status</h3>
+                  <h3 className="text-md font-semibold">Stats</h3>
+                  <p className="text-[11px] text-muted-foreground -mt-2">
+                    상태 전이는 상단 헤더의 Ban / Activate 버튼으로만 수행합니다.
+                  </p>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="totalFlightHours">Total Flight Hours</Label>
+                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">Total Flight Hours</Label>
                       <Input
                         id="totalFlightHours"
                         type="number"
@@ -568,7 +548,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="weightKg">Weight (kg)</Label>
+                      <Label htmlFor="weightKg" className="text-xs font-medium text-muted-foreground">Weight (kg)</Label>
                       <Input
                         id="weightKg"
                         type="number"
@@ -580,21 +560,6 @@ export function CrewDetailPanel({
                         }
                         className="h-9 text-sm font-mono"
                       />
-                    </div>
-                    <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="status">Status</Label>
-                      <Select
-                        value={formData.status ?? "ACTIVE"}
-                        onValueChange={(v) => update("status", v)}
-                      >
-                        <SelectTrigger className="h-9 text-sm">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
-                        </SelectContent>
-                      </Select>
                     </div>
                   </div>
                 </div>

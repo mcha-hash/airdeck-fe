@@ -2,14 +2,16 @@
 
 | 항목       | 내용       |
 | ---------- | ---------- |
-| 버전       | 1.1.0      |
+| 버전       | 1.2.0      |
 | 작성일     | 2026-04-22 |
-| 수정일     | 2026-04-23 (sync-api — reservation_schedule 제거, user_info 리팩터링 반영) |
+| 수정일     | 2026-04-24 (sync-api — 7개 테이블 PK 비즈니스 키 전환, `ScheduleListRequest.reservationContractId` 쿼리 필터 추가 반영) |
 | 작성자     | junghoon   |
 | 대상 독자  | 백엔드 개발자 |
 | 기준 ERD   | v2.0.1 (§3.3 deprecated) |
 
-> **2026-04-23 업데이트**: `reservation_schedule` 제거 반영. 이제 `reservation_contract` → `operation_schedule` 직결(단, 연결 FK는 `04-backend-todo.md` #5 대기). `/api/v1/user-roles/{userId}`, `/api/v1/frontend-settings`, `/api/v1/user-settings` 신규 엔드포인트 반영.
+> **2026-04-24 업데이트**: 핵심 도메인 7개 테이블 PK 가 UUID → 비즈니스 키(`registration_no`/`heliport_code`/`business_no`/`employee_no`/`email`/`contract_no`/`setting_key`)로 전환. Response 에 `id?` 호환 shim 유지(값은 PK 와 동일). `AircraftResponse` 만 shim 없이 `registrationNo?` 직접 노출. `ScheduleListRequest.reservationContractId` 서버 필터 파라미터 추가(#5 완료). FE 측 UI Selector/FK body/폼 required 필드(email, businessNo) 반영 완료. (`04-backend-todo.md` #8, #5 완료 섹션 참조)
+>
+> **2026-04-23 업데이트**: `reservation_schedule` 제거 반영. 이제 `reservation_contract` → `operation_schedule` 직결. `/api/v1/user-roles/{userId}`, `/api/v1/frontend-settings`, `/api/v1/user-settings` 신규 엔드포인트 반영.
 
 ### 참조 문서
 
@@ -36,14 +38,13 @@ ERD(`01-erd.md`)는 **스키마 기준 전체 명세**이고, `10-domain-relatio
 | `reservation_contract` | 거래처 기간 단위 계약. 여러 운항편을 하나의 계약으로 묶음 | 영업이 거래처와 합의 후 수동 생성 |
 | `operation_schedule` | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위. 예약 요청과 실운항을 모두 포괄 | 디스패처가 예약 상세에서 생성, 또는 독립 생성(B-007) |
 
-**카디널리티** (2026-04-23 단순화 — reservation_schedule 제거)
+**카디널리티** (2026-04-24 연결 FK 반영)
 ```
-customer_company  1 ── *  reservation_contract
-                            ⋯ (연결 FK 후속 #5)
-                          operation_schedule  (단독 테이블)
+customer_company  1 ── *  reservation_contract  1 ── *  operation_schedule
+                                           (reservation_contract_id FK)
 ```
 
-> ⚠️ **보류 중**: `operation_schedule.reservation_contract_id` FK 추가가 아직 BE에 반영되지 않음 (`04-backend-todo.md` #5). 현재 FE는 예약 기간(startDate/endDate) 필터로 연관 스케줄을 임시 추적.
+> **2026-04-24 갱신**: `operation_schedule.reservation_contract_id` FK 및 `ScheduleListRequest.reservationContractId` 서버 필터 파라미터 모두 BE 반영 완료 (#5 완료). FE 는 아직 클라이언트 사이드 필터링 사용 중이며 서버 필터 전환은 후속 작업.
 
 ---
 

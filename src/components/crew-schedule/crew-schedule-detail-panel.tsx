@@ -57,6 +57,7 @@ export function CrewScheduleDetailPanel({
         employeeNo: crewMember.employeeNo ?? "",
         crewName,
         crewRole,
+        email: crewMember.email ?? "",
       },
     });
     toast.success("승무원 정보가 수정되었습니다.");

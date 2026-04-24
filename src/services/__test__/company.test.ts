@@ -48,14 +48,26 @@ describe("company services", () => {
     putMock.mockResolvedValue({ id: "co1" });
     deleteApiMock.mockResolvedValue(undefined);
 
-    await createCompany({ companyName: "Acme" });
+    await createCompany({
+      companyName: "Acme",
+      businessNo: "123-45-67890",
+      email: "acme@example.com",
+    });
     expect(postMock).toHaveBeenCalledWith("/api/v1/customer-companies", {
       companyName: "Acme",
+      businessNo: "123-45-67890",
+      email: "acme@example.com",
     });
 
-    await updateCompany("co1", { companyName: "Acme Ltd" });
+    await updateCompany("co1", {
+      companyName: "Acme Ltd",
+      businessNo: "123-45-67890",
+      email: "acme@example.com",
+    });
     expect(putMock).toHaveBeenCalledWith("/api/v1/customer-companies/co1", {
       companyName: "Acme Ltd",
+      businessNo: "123-45-67890",
+      email: "acme@example.com",
     });
 
     await deleteCompany("co1");

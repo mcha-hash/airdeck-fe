@@ -47,11 +47,11 @@ describe("aircraft service functions", () => {
     expect(result[0].registrationNo).toBe("HL-9201");
   });
 
-  test("fetchAircraftDetail: /api/v1/aircrafts/{id} 호출", async () => {
-    getMock.mockResolvedValue({ id: "42", registrationNo: "HL-9202" });
-    const result = await fetchAircraftDetail("42");
-    expect(getMock).toHaveBeenCalledWith("/api/v1/aircrafts/42");
-    expect(result.id).toBe("42");
+  test("fetchAircraftDetail: /api/v1/aircrafts/{registrationNo} 호출", async () => {
+    getMock.mockResolvedValue({ registrationNo: "HL-9202" });
+    const result = await fetchAircraftDetail("HL-9202");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/aircrafts/HL-9202");
+    expect(result.registrationNo).toBe("HL-9202");
   });
 
   test("createAircraft: POST 본문 전달", async () => {

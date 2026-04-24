@@ -55,6 +55,7 @@ import { useCompanyList } from "@/services/company";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 import { RESERVATION_STATUS } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { ScheduleEditDialog } from "./schedule-edit-dialog";
 
 interface ReservationDetailPanelProps {
   reservationId: string | null;
@@ -184,10 +185,11 @@ export function ReservationDetailPanel({
 
   const detail = detailQuery.data;
 
-  // 예약 기간을 필터로 operation_schedule 목록 조회 (BE contractId 필터 추가 전까지 임시)
+  // 서버 필터로 이 예약 계약에 연결된 스케줄만 조회 (BE `reservationContractId` 쿼리 파라미터 활용)
   const schedulesQuery = useScheduleList({
     startDate: detail?.startDate,
     endDate: detail?.endDate,
+    reservationContractId: reservationId ?? undefined,
   });
   const createScheduleMutation = useCreateSchedule();
   const deleteScheduleMutation = useDeleteSchedule();
@@ -195,15 +197,18 @@ export function ReservationDetailPanel({
   // 폼 select 소스
   const heliportsQuery = useHeliportList({});
   const heliports = (heliportsQuery.data ?? []).filter(
-    (h): h is NonNullable<typeof h> & { id: string } => typeof h.id === "string"
+    (h): h is NonNullable<typeof h> & { heliportCode: string } =>
+      typeof h.heliportCode === "string"
   );
   const aircraftsQuery = useAircraftList({});
   const aircrafts = (aircraftsQuery.data ?? []).filter(
-    (a): a is NonNullable<typeof a> & { id: string } => typeof a.id === "string"
+    (a): a is NonNullable<typeof a> & { registrationNo: string } =>
+      typeof a.registrationNo === "string"
   );
   const companiesQuery = useCompanyList({});
   const companies = (companiesQuery.data ?? []).filter(
-    (c): c is NonNullable<typeof c> & { id: string } => typeof c.id === "string"
+    (c): c is NonNullable<typeof c> & { businessNo: string } =>
+      typeof c.businessNo === "string"
   );
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
@@ -214,6 +219,9 @@ export function ReservationDetailPanel({
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [deleteReservationOpen, setDeleteReservationOpen] = React.useState(false);
   const [deleteScheduleId, setDeleteScheduleId] = React.useState<string | null>(
+    null
+  );
+  const [editScheduleId, setEditScheduleId] = React.useState<string | null>(
     null
   );
 
@@ -492,13 +500,7 @@ export function ReservationDetailPanel({
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const scheduleDateMin = isCreating ? form.startDate : detail?.startDate ?? "";
   const scheduleDateMax = isCreating ? form.endDate : detail?.endDate ?? "";
-  // BE 는 ScheduleListRequest 에 contractId 필터가 아직 없음 → 클라이언트에서 필터링.
-  // 기존에 생성한 스케줄은 reservationContractId 가 빈 값일 수 있으므로 날짜 범위 기반 fallback 병행.
-  const schedules = React.useMemo(() => {
-    const all = schedulesQuery.data ?? [];
-    if (!reservationId) return all;
-    return all.filter((s) => s.reservationContractId === reservationId);
-  }, [schedulesQuery.data, reservationId]);
+  const schedules = schedulesQuery.data ?? [];
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -530,6 +532,15 @@ export function ReservationDetailPanel({
           await deleteScheduleMutation.mutateAsync(deleteScheduleId);
           toast.success("운항 스케줄이 삭제되었습니다.");
         }}
+      />
+      <ScheduleEditDialog
+        scheduleId={editScheduleId}
+        open={!!editScheduleId}
+        onOpenChange={(o) => {
+          if (!o) setEditScheduleId(null);
+        }}
+        reservationRangeStart={scheduleDateMin || undefined}
+        reservationRangeEnd={scheduleDateMax || undefined}
       />
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
@@ -650,7 +661,10 @@ export function ReservationDetailPanel({
                           </SelectTrigger>
                           <SelectContent>
                             {companies.map((c) => (
-                              <SelectItem key={c.id} value={c.id}>
+                              <SelectItem
+                                key={c.businessNo}
+                                value={c.businessNo}
+                              >
                                 {c.companyName ?? "-"}
                               </SelectItem>
                             ))}
@@ -913,9 +927,12 @@ export function ReservationDetailPanel({
                             </SelectTrigger>
                             <SelectContent>
                               {aircrafts.map((a) => (
-                                <SelectItem key={a.id} value={a.id}>
+                                <SelectItem
+                                  key={a.registrationNo}
+                                  value={a.registrationNo}
+                                >
                                   <span className="font-mono">
-                                    {a.registrationNo ?? "-"}
+                                    {a.registrationNo}
                                   </span>
                                   {a.aircraftModel ? (
                                     <span className="text-muted-foreground ml-2">
@@ -968,9 +985,12 @@ export function ReservationDetailPanel({
                             </SelectTrigger>
                             <SelectContent>
                               {heliports.map((h) => (
-                                <SelectItem key={h.id} value={h.id}>
+                                <SelectItem
+                                  key={h.heliportCode}
+                                  value={h.heliportCode}
+                                >
                                   <span className="font-mono">
-                                    {h.heliportCode ?? "-"}
+                                    {h.heliportCode}
                                   </span>
                                   {h.heliportName ? (
                                     <span className="text-muted-foreground ml-2">
@@ -1005,9 +1025,12 @@ export function ReservationDetailPanel({
                             </SelectTrigger>
                             <SelectContent>
                               {heliports.map((h) => (
-                                <SelectItem key={h.id} value={h.id}>
+                                <SelectItem
+                                  key={h.heliportCode}
+                                  value={h.heliportCode}
+                                >
                                   <span className="font-mono">
-                                    {h.heliportCode ?? "-"}
+                                    {h.heliportCode}
                                   </span>
                                   {h.heliportName ? (
                                     <span className="text-muted-foreground ml-2">
@@ -1140,13 +1163,13 @@ export function ReservationDetailPanel({
                     {isCreating
                       ? draftSchedules.map((draft, index) => {
                           const depHeliport = heliports.find(
-                            (h) => h.id === draft.departureHeliportId
+                            (h) => h.heliportCode === draft.departureHeliportId
                           );
                           const arrHeliport = heliports.find(
-                            (h) => h.id === draft.arrivalHeliportId
+                            (h) => h.heliportCode === draft.arrivalHeliportId
                           );
                           const aircraft = aircrafts.find(
-                            (a) => a.id === draft.aircraftId
+                            (a) => a.registrationNo === draft.aircraftId
                           );
                           return (
                             <div
@@ -1231,8 +1254,22 @@ export function ReservationDetailPanel({
                       ? schedules.map((schedule, index) => (
                           <div
                             key={schedule.id}
-                            className="rounded-lg border p-3 space-y-2 bg-card"
+                            role="button"
+                            tabIndex={0}
+                            className="rounded-lg border p-3 space-y-2 bg-card cursor-pointer transition-colors hover:border-primary/50"
                             data-testid={`schedule-row-${schedule.id}`}
+                            onClick={() =>
+                              schedule.id && setEditScheduleId(schedule.id)
+                            }
+                            onKeyDown={(e) => {
+                              if (
+                                schedule.id &&
+                                (e.key === "Enter" || e.key === " ")
+                              ) {
+                                e.preventDefault();
+                                setEditScheduleId(schedule.id);
+                              }
+                            }}
                           >
                             <div className="flex items-center justify-between">
                               <Badge variant="outline" className="text-sm">
@@ -1243,10 +1280,12 @@ export function ReservationDetailPanel({
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7"
-                                onClick={() =>
-                                  schedule.id &&
-                                  setDeleteScheduleId(schedule.id)
-                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (schedule.id) {
+                                    setDeleteScheduleId(schedule.id);
+                                  }
+                                }}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>

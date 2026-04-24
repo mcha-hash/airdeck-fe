@@ -78,16 +78,26 @@ describe("crew services", () => {
     putMock.mockResolvedValue({ id: "c1" });
     deleteApiMock.mockResolvedValue(undefined);
 
-    await createCrew({ employeeNo: "EMP1", crewName: "Kim" });
+    await createCrew({
+      employeeNo: "EMP1",
+      crewName: "Kim",
+      email: "kim@example.com",
+    });
     expect(postMock).toHaveBeenCalledWith("/api/v1/crew-members", {
       employeeNo: "EMP1",
       crewName: "Kim",
+      email: "kim@example.com",
     });
 
-    await updateCrew("c1", { employeeNo: "EMP1", crewName: "Kim" });
+    await updateCrew("c1", {
+      employeeNo: "EMP1",
+      crewName: "Kim",
+      email: "kim@example.com",
+    });
     expect(putMock).toHaveBeenCalledWith("/api/v1/crew-members/c1", {
       employeeNo: "EMP1",
       crewName: "Kim",
+      email: "kim@example.com",
     });
 
     await deleteCrew("c1");

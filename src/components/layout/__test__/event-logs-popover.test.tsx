@@ -99,7 +99,7 @@ describe("EventLogsPopover", () => {
     });
   });
 
-  test("트리거 클릭 시 팝오버가 열리고 최신순으로 최대 8건 표시된다", async () => {
+  test("트리거 클릭 시 팝오버가 열리고 최신순으로 전체 건수를 렌더한다 (스크롤 영역)", async () => {
     const logs = Array.from({ length: 10 }).map((_, i) => ({
       id: `l${i}`,
       title: `Event ${i}`,
@@ -124,9 +124,9 @@ describe("EventLogsPopover", () => {
         screen.getByTestId("event-logs-popover-row-l9")
       ).toBeInTheDocument();
     });
-    // 8건만 렌더 (l9 ~ l2)
-    expect(screen.getByTestId("event-logs-popover-row-l2")).toBeInTheDocument();
-    expect(screen.queryByTestId("event-logs-popover-row-l1")).toBeNull();
+    // 전체 10건 모두 DOM 에 렌더됨 (ScrollArea 로 표시)
+    expect(screen.getByTestId("event-logs-popover-row-l0")).toBeInTheDocument();
+    expect(screen.getByTestId("event-logs-popover-row-l5")).toBeInTheDocument();
   });
 
   test("빈 결과에서 empty 메시지", async () => {

@@ -42,11 +42,31 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import {
   useClearances,
   useAddClearance,
+  useUpdateClearance,
   useDeleteClearance,
   type Heliport,
   type HeliportRequest,
+  type ClearanceRequest,
 } from "@/services/heliport";
+import { Badge } from "@/components/ui/badge";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+
+const CLEARANCE_STATUS_OPTIONS = [
+  "ACTIVE",
+  "PENDING",
+  "EXPIRED",
+  "SUSPENDED",
+] as const;
+
+// BE enum 확정 전 기본값
+const HELIPORT_TYPE_OPTIONS = [
+  "PUBLIC",
+  "PRIVATE",
+  "HOSPITAL",
+  "OFFSHORE",
+  "MILITARY",
+] as const;
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
@@ -106,6 +126,15 @@ function numberValue(s: string): number | undefined {
   if (s.trim() === "") return undefined;
   const n = Number(s);
   return Number.isFinite(n) ? n : undefined;
+}
+
+// 만료일까지 남은 일수. 날짜 파싱 실패 또는 undefined 는 null.
+function daysUntilExpiry(dateStr: string | undefined | null): number | null {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return null;
+  const ms = d.getTime() - Date.now();
+  return Math.floor(ms / (1000 * 60 * 60 * 24));
 }
 
 interface HeliportsDetailPanelProps {
@@ -442,24 +471,99 @@ export function HeliportsDetailPanel({
   // Clearances
   const clearancesQuery = useClearances(heliport?.id ?? null);
   const addClearance = useAddClearance(heliport?.id ?? "");
+  const updateClearance = useUpdateClearance(heliport?.id ?? "");
   const deleteClearance = useDeleteClearance(heliport?.id ?? "");
-  const [newClearanceType, setNewClearanceType] = React.useState("");
-  const [newClearanceNo, setNewClearanceNo] = React.useState("");
+  const [newClearance, setNewClearance] = React.useState<Partial<ClearanceRequest>>({});
+  const [showClearanceForm, setShowClearanceForm] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [selectedClearanceId, setSelectedClearanceId] = React.useState<string | null>(null);
+  const [editingClearance, setEditingClearance] = React.useState<Partial<ClearanceRequest>>({});
+
+  React.useEffect(() => {
+    if (!selectedClearanceId) {
+      setEditingClearance({});
+      return;
+    }
+    const found = clearancesQuery.data?.find((c) => c.id === selectedClearanceId);
+    if (found) {
+      setEditingClearance({
+        clearanceType: found.clearanceType,
+        clearanceNo: found.clearanceNo,
+        issuer: found.issuer,
+        issueDate: found.issueDate,
+        expiryDate: found.expiryDate,
+        status: found.status,
+        aircraftType: found.aircraftType,
+        memo: found.memo,
+      });
+    }
+  }, [selectedClearanceId, clearancesQuery.data]);
+
+  const resetClearanceForm = () => {
+    setNewClearance({});
+    setShowClearanceForm(false);
+  };
 
   const handleAddClearance = async () => {
-    if (!heliport?.id || !newClearanceType.trim()) return;
+    if (!heliport?.id || !newClearance.clearanceType?.trim()) return;
     try {
       await addClearance.mutateAsync({
-        clearanceType: newClearanceType,
-        clearanceNo: newClearanceNo || undefined,
+        clearanceType: newClearance.clearanceType.trim(),
+        clearanceNo: newClearance.clearanceNo?.trim() || undefined,
+        issuer: newClearance.issuer?.trim() || undefined,
+        issueDate: newClearance.issueDate || undefined,
+        expiryDate: newClearance.expiryDate || undefined,
+        status: newClearance.status?.trim() || undefined,
+        aircraftType: newClearance.aircraftType?.trim() || undefined,
+        memo: newClearance.memo?.trim() || undefined,
       });
-      setNewClearanceType("");
-      setNewClearanceNo("");
+      resetClearanceForm();
       toast.success("인가가 추가되었습니다.");
     } catch {
       // noop
     }
+  };
+
+  const updateNewClearance = <K extends keyof ClearanceRequest>(
+    field: K,
+    value: ClearanceRequest[K] | undefined
+  ) => {
+    setNewClearance((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const updateEditingClearance = <K extends keyof ClearanceRequest>(
+    field: K,
+    value: ClearanceRequest[K] | undefined
+  ) => {
+    setEditingClearance((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSaveClearance = async () => {
+    if (!selectedClearanceId || !editingClearance.clearanceType?.trim()) return;
+    try {
+      await updateClearance.mutateAsync({
+        clearanceId: selectedClearanceId,
+        body: {
+          clearanceType: editingClearance.clearanceType.trim(),
+          clearanceNo: editingClearance.clearanceNo?.trim() || undefined,
+          issuer: editingClearance.issuer?.trim() || undefined,
+          issueDate: editingClearance.issueDate || undefined,
+          expiryDate: editingClearance.expiryDate || undefined,
+          status: editingClearance.status?.trim() || undefined,
+          aircraftType: editingClearance.aircraftType?.trim() || undefined,
+          memo: editingClearance.memo?.trim() || undefined,
+        },
+      });
+      toast.success("인가가 수정되었습니다.");
+    } catch {
+      // noop
+    }
+  };
+
+  const handleDeleteSelectedClearance = () => {
+    if (!selectedClearanceId) return;
+    deleteClearance.mutate(selectedClearanceId);
+    setSelectedClearanceId(null);
   };
 
   return (
@@ -527,7 +631,11 @@ export function HeliportsDetailPanel({
               <TabsTrigger value="geographic">Geographic</TabsTrigger>
               <TabsTrigger value="facilities">Facilities</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="clearances">Clearances</TabsTrigger>
+                <TabsTrigger value="clearances">
+                  {clearancesQuery.isPending
+                    ? "Clearances"
+                    : `Clearances (${clearancesQuery.data?.length ?? 0})`}
+                </TabsTrigger>
               ) : null}
               {!isCreating ? (
                 <TabsTrigger value="system">System</TabsTrigger>
@@ -546,7 +654,7 @@ export function HeliportsDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="heliportCode"
-                        className={cn(errors.heliportCode && "text-destructive")}
+                        className={cn("text-xs font-medium text-muted-foreground", errors.heliportCode && "text-destructive")}
                       >
                         Heliport Code *
                       </Label>
@@ -572,7 +680,7 @@ export function HeliportsDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="heliportName"
-                        className={cn(errors.heliportName && "text-destructive")}
+                        className={cn("text-xs font-medium text-muted-foreground", errors.heliportName && "text-destructive")}
                       >
                         Name *
                       </Label>
@@ -595,7 +703,7 @@ export function HeliportsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="region">Region</Label>
+                      <Label htmlFor="region" className="text-xs font-medium text-muted-foreground">Region</Label>
                       <Input
                         id="region"
                         value={formData.region ?? ""}
@@ -604,16 +712,24 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="heliportType">Type</Label>
-                      <Input
-                        id="heliportType"
+                      <Label htmlFor="heliportType" className="text-xs font-medium text-muted-foreground">Type</Label>
+                      {/* BE enum 확정 전 기본값 */}
+                      <Select
                         value={formData.heliportType ?? ""}
-                        onChange={(e) => update("heliportType", e.target.value)}
-                        className="h-9 text-sm"
-                      />
+                        onValueChange={(v) => update("heliportType", v || undefined)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {HELIPORT_TYPE_OPTIONS.map((t) => (
+                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="address">Address</Label>
+                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">Address</Label>
                       <Input
                         id="address"
                         value={formData.address ?? ""}
@@ -622,7 +738,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="status">Status</Label>
+                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">Status</Label>
                       <Select
                         value={formData.status ?? "ACTIVE"}
                         onValueChange={(v) => update("status", v)}
@@ -637,7 +753,7 @@ export function HeliportsDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPhone">Contact Phone</Label>
+                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">Contact Phone</Label>
                       <Input
                         id="contactPhone"
                         value={formData.contactPhone ?? ""}
@@ -646,7 +762,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="operatingHours">Operating Hours</Label>
+                      <Label htmlFor="operatingHours" className="text-xs font-medium text-muted-foreground">Operating Hours</Label>
                       <Input
                         id="operatingHours"
                         value={formData.operatingHours ?? ""}
@@ -672,7 +788,7 @@ export function HeliportsDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="latitude"
-                        className="text-sm font-semibold text-muted-foreground uppercase tracking-tighter"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Latitude (N)
                       </Label>
@@ -690,7 +806,7 @@ export function HeliportsDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="longitude"
-                        className="text-sm font-semibold text-muted-foreground uppercase tracking-tighter"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Longitude (E)
                       </Label>
@@ -708,7 +824,7 @@ export function HeliportsDetailPanel({
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="elevationFt"
-                        className="text-sm font-semibold text-muted-foreground uppercase tracking-tighter"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Elevation (ft)
                       </Label>
@@ -812,7 +928,7 @@ export function HeliportsDetailPanel({
                   <h3 className="text-md font-semibold">Facilities</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="radiusNm">Radius (NM)</Label>
+                      <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">Radius (NM)</Label>
                       <Input
                         id="radiusNm"
                         type="number"
@@ -825,7 +941,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="maxWeightTon">Max Weight (ton)</Label>
+                      <Label htmlFor="maxWeightTon" className="text-xs font-medium text-muted-foreground">Max Weight (ton)</Label>
                       <Input
                         id="maxWeightTon"
                         type="number"
@@ -876,7 +992,7 @@ export function HeliportsDetailPanel({
                       </div>
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="memo">Memo</Label>
+                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">Memo</Label>
                       <Textarea
                         id="memo"
                         rows={4}
@@ -895,75 +1011,536 @@ export function HeliportsDetailPanel({
               {!isCreating && heliport?.id ? (
                 <TabsContent value="clearances" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-primary" />
-                      Clearances
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold flex items-center gap-2 text-foreground">
+                        <ShieldCheck className="h-4 w-4 text-primary" />
+                        Clearances
+                      </h3>
+                      {!showClearanceForm ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedClearanceId(null);
+                            setShowClearanceForm(true);
+                          }}
+                          data-testid="clearance-add-toggle"
+                        >
+                          <Plus className="mr-1.5 h-3.5 w-3.5" />
+                          인가 추가
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    {/* 인가 목록 */}
                     {clearancesQuery.isPending ? (
                       <p className="text-xs text-muted-foreground">
                         Loading clearances…
                       </p>
                     ) : (
-                      <div className="space-y-2" data-testid="clearance-list">
+                      <div className="space-y-3" data-testid="clearance-list">
                         {(clearancesQuery.data ?? []).length === 0 ? (
-                          <p className="text-xs text-muted-foreground">
-                            등록된 인가가 없습니다.
+                          <p className="text-xs text-muted-foreground italic">
+                            등록된 인가가 없습니다. &quot;인가 추가&quot; 로 시작하세요.
                           </p>
                         ) : (
-                          (clearancesQuery.data ?? []).map((c) => (
-                            <div
-                              key={c.id}
-                              className="flex items-center justify-between rounded border p-2 text-sm"
-                            >
-                              <div>
-                                <span className="font-medium">
-                                  {c.clearanceType}
-                                </span>
-                                {c.clearanceNo ? (
-                                  <span className="text-xs text-muted-foreground ml-2">
-                                    ({c.clearanceNo})
-                                  </span>
+                          (clearancesQuery.data ?? []).map((c) => {
+                            const days = daysUntilExpiry(c.expiryDate);
+                            const isExpired = days !== null && days < 0;
+                            const isExpiringSoon =
+                              days !== null && days >= 0 && days <= 30;
+                            const isSelected = selectedClearanceId === c.id;
+                            return (
+                              <div
+                                key={c.id}
+                                className={cn(
+                                  "rounded-lg border bg-background p-3 text-sm space-y-2 transition-colors cursor-pointer",
+                                  isSelected
+                                    ? "border-primary bg-primary/5 shadow-md"
+                                    : isExpired
+                                    ? "border-red-500/30 bg-red-500/5"
+                                    : isExpiringSoon
+                                    ? "border-yellow-500/30 bg-yellow-500/5"
+                                    : ""
+                                )}
+                                data-testid={`clearance-row-${c.id}`}
+                                onClick={() => {
+                                  if (!c.id) return;
+                                  if (isSelected) {
+                                    setSelectedClearanceId(null);
+                                  } else {
+                                    setShowClearanceForm(false);
+                                    setSelectedClearanceId(c.id);
+                                  }
+                                }}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1 min-w-0 space-y-1.5">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-sm font-semibold text-foreground">
+                                        {c.clearanceType}
+                                      </span>
+                                      {c.clearanceNo ? (
+                                        <span className="text-xs font-mono text-muted-foreground">
+                                          {c.clearanceNo}
+                                        </span>
+                                      ) : null}
+                                      {c.status ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20"
+                                        >
+                                          {c.status}
+                                        </Badge>
+                                      ) : null}
+                                      {c.aircraftType ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-xs h-5 bg-muted/50 text-muted-foreground border-border"
+                                        >
+                                          {c.aircraftType}
+                                        </Badge>
+                                      ) : null}
+                                      {isExpired ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-xs h-5 bg-red-500/10 text-red-600 border-red-500/20"
+                                        >
+                                          만료됨
+                                        </Badge>
+                                      ) : isExpiringSoon ? (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-xs h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                                        >
+                                          {days}일 남음
+                                        </Badge>
+                                      ) : null}
+                                    </div>
+                                    {(c.issuer || c.issueDate || c.expiryDate) ? (
+                                      <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+                                        {c.issuer ? (
+                                          <span>발급: {c.issuer}</span>
+                                        ) : null}
+                                        {(c.issueDate || c.expiryDate) ? (
+                                          <span className="font-mono">
+                                            {c.issueDate ?? "-"} ~ {c.expiryDate ?? "-"}
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    ) : null}
+                                    {c.memo ? (
+                                      <p className="text-xs text-muted-foreground break-words">
+                                        {c.memo}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                </div>
+
+                                {/* 선택 시 편집 폼 */}
+                                {isSelected ? (
+                                  <div
+                                    className="rounded-lg border p-3 space-y-3 bg-muted/30 mt-2"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div className="grid grid-cols-2 gap-3">
+                                      <div className="space-y-1.5">
+                                        <Label
+                                          htmlFor={`edit-clearance-type-${c.id}`}
+                                          className="text-xs font-medium text-muted-foreground"
+                                        >
+                                          인가 종류 *
+                                        </Label>
+                                        <Input
+                                          id={`edit-clearance-type-${c.id}`}
+                                          value={editingClearance.clearanceType ?? ""}
+                                          onChange={(e) =>
+                                            updateEditingClearance("clearanceType", e.target.value || undefined)
+                                          }
+                                          className="h-9 text-sm"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label
+                                          htmlFor={`edit-clearance-no-${c.id}`}
+                                          className="text-xs font-medium text-muted-foreground"
+                                        >
+                                          인가 번호
+                                        </Label>
+                                        <Input
+                                          id={`edit-clearance-no-${c.id}`}
+                                          value={editingClearance.clearanceNo ?? ""}
+                                          onChange={(e) =>
+                                            updateEditingClearance("clearanceNo", e.target.value || undefined)
+                                          }
+                                          className="h-9 text-sm font-mono"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label
+                                          htmlFor={`edit-clearance-issuer-${c.id}`}
+                                          className="text-xs font-medium text-muted-foreground"
+                                        >
+                                          발급기관
+                                        </Label>
+                                        <Input
+                                          id={`edit-clearance-issuer-${c.id}`}
+                                          value={editingClearance.issuer ?? ""}
+                                          onChange={(e) =>
+                                            updateEditingClearance("issuer", e.target.value || undefined)
+                                          }
+                                          className="h-9 text-sm"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label
+                                          htmlFor={`edit-clearance-aircraft-${c.id}`}
+                                          className="text-xs font-medium text-muted-foreground"
+                                        >
+                                          기종 (Aircraft Type)
+                                        </Label>
+                                        <Input
+                                          id={`edit-clearance-aircraft-${c.id}`}
+                                          value={editingClearance.aircraftType ?? ""}
+                                          onChange={(e) =>
+                                            updateEditingClearance("aircraftType", e.target.value || undefined)
+                                          }
+                                          className="h-9 text-sm"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label className="text-xs font-medium text-muted-foreground">
+                                          발급일
+                                        </Label>
+                                        <DatePickerHybrid
+                                          value={editingClearance.issueDate ?? ""}
+                                          onChange={(v) =>
+                                            updateEditingClearance("issueDate", v || undefined)
+                                          }
+                                          className="h-9"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label className="text-xs font-medium text-muted-foreground">
+                                          만료일
+                                        </Label>
+                                        <DatePickerHybrid
+                                          value={editingClearance.expiryDate ?? ""}
+                                          onChange={(v) =>
+                                            updateEditingClearance("expiryDate", v || undefined)
+                                          }
+                                          className="h-9"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5">
+                                        <Label className="text-xs font-medium text-muted-foreground">
+                                          상태
+                                        </Label>
+                                        <Select
+                                          value={editingClearance.status ?? ""}
+                                          onValueChange={(v) =>
+                                            updateEditingClearance("status", v || undefined)
+                                          }
+                                        >
+                                          <SelectTrigger className="h-9 text-sm">
+                                            <SelectValue placeholder="선택" />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            {CLEARANCE_STATUS_OPTIONS.map((s) => (
+                                              <SelectItem key={s} value={s}>
+                                                {s}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+                                      <div className="space-y-1.5 col-span-2">
+                                        <Label
+                                          htmlFor={`edit-clearance-memo-${c.id}`}
+                                          className="text-xs font-medium text-muted-foreground"
+                                        >
+                                          메모
+                                        </Label>
+                                        <Textarea
+                                          id={`edit-clearance-memo-${c.id}`}
+                                          rows={2}
+                                          value={editingClearance.memo ?? ""}
+                                          onChange={(e) =>
+                                            updateEditingClearance("memo", e.target.value || undefined)
+                                          }
+                                          className="text-sm resize-none"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    {/* 읽기 전용 메타 */}
+                                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs border-t pt-2">
+                                      {c.id ? (
+                                        <>
+                                          <dt className="text-muted-foreground">ID</dt>
+                                          <dd className="font-mono truncate">{c.id}</dd>
+                                        </>
+                                      ) : null}
+                                      {c.heliportId ? (
+                                        <>
+                                          <dt className="text-muted-foreground">Heliport ID</dt>
+                                          <dd className="font-mono truncate">{c.heliportId}</dd>
+                                        </>
+                                      ) : null}
+                                      {c.createdBy ? (
+                                        <>
+                                          <dt className="text-muted-foreground">등록자</dt>
+                                          <dd className="font-mono">{c.createdBy}</dd>
+                                        </>
+                                      ) : null}
+                                      {c.createdAt ? (
+                                        <>
+                                          <dt className="text-muted-foreground">등록일시</dt>
+                                          <dd className="font-mono">{new Date(c.createdAt).toLocaleString()}</dd>
+                                        </>
+                                      ) : null}
+                                      {c.updatedAt ? (
+                                        <>
+                                          <dt className="text-muted-foreground">수정일시</dt>
+                                          <dd className="font-mono">{new Date(c.updatedAt).toLocaleString()}</dd>
+                                        </>
+                                      ) : null}
+                                    </dl>
+
+                                    <div className="flex items-center justify-between gap-2 pt-1">
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="text-destructive hover:text-destructive"
+                                        onClick={handleDeleteSelectedClearance}
+                                        disabled={deleteClearance.isPending}
+                                      >
+                                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                        삭제
+                                      </Button>
+                                      <div className="flex gap-2">
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => setSelectedClearanceId(null)}
+                                          disabled={updateClearance.isPending}
+                                        >
+                                          취소
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          onClick={handleSaveClearance}
+                                          disabled={
+                                            !editingClearance.clearanceType?.trim() ||
+                                            updateClearance.isPending
+                                          }
+                                        >
+                                          {updateClearance.isPending ? (
+                                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                          ) : (
+                                            <Save className="mr-1.5 h-3.5 w-3.5" />
+                                          )}
+                                          저장
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </div>
                                 ) : null}
                               </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  c.id ? deleteClearance.mutate(c.id) : undefined
-                                }
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
-                          ))
+                            );
+                          })
                         )}
                       </div>
                     )}
-                    <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
-                      <Input
-                        placeholder="인가 종류"
-                        value={newClearanceType}
-                        onChange={(e) => setNewClearanceType(e.target.value)}
-                        className="h-9 text-sm"
-                      />
-                      <Input
-                        placeholder="인가 번호"
-                        value={newClearanceNo}
-                        onChange={(e) => setNewClearanceNo(e.target.value)}
-                        className="h-9 text-sm"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={handleAddClearance}
-                        disabled={
-                          !newClearanceType.trim() || addClearance.isPending
-                        }
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
-                    </div>
+
+                    {/* 인가 생성 폼 */}
+                    {showClearanceForm ? (
+                      <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
+                        <h4 className="text-sm font-semibold text-foreground">
+                          새 인가 등록
+                        </h4>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <Label
+                              htmlFor="new-clearance-type"
+                              className="text-xs font-medium text-muted-foreground"
+                            >
+                              인가 종류 *
+                            </Label>
+                            <Input
+                              id="new-clearance-type"
+                              value={newClearance.clearanceType ?? ""}
+                              onChange={(e) =>
+                                updateNewClearance(
+                                  "clearanceType",
+                                  e.target.value || undefined
+                                )
+                              }
+                              placeholder="예: LANDING"
+                              className="h-9 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label
+                              htmlFor="new-clearance-no"
+                              className="text-xs font-medium text-muted-foreground"
+                            >
+                              인가 번호
+                            </Label>
+                            <Input
+                              id="new-clearance-no"
+                              value={newClearance.clearanceNo ?? ""}
+                              onChange={(e) =>
+                                updateNewClearance(
+                                  "clearanceNo",
+                                  e.target.value || undefined
+                                )
+                              }
+                              placeholder="예: H-2026-001"
+                              className="h-9 text-sm font-mono"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label
+                              htmlFor="new-clearance-issuer"
+                              className="text-xs font-medium text-muted-foreground"
+                            >
+                              발급기관
+                            </Label>
+                            <Input
+                              id="new-clearance-issuer"
+                              value={newClearance.issuer ?? ""}
+                              onChange={(e) =>
+                                updateNewClearance(
+                                  "issuer",
+                                  e.target.value || undefined
+                                )
+                              }
+                              placeholder="예: 국토교통부"
+                              className="h-9 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label
+                              htmlFor="new-clearance-aircraft"
+                              className="text-xs font-medium text-muted-foreground"
+                            >
+                              기종 (Aircraft Type)
+                            </Label>
+                            <Input
+                              id="new-clearance-aircraft"
+                              value={newClearance.aircraftType ?? ""}
+                              onChange={(e) =>
+                                updateNewClearance(
+                                  "aircraftType",
+                                  e.target.value || undefined
+                                )
+                              }
+                              placeholder="예: H135"
+                              className="h-9 text-sm"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">
+                              발급일
+                            </Label>
+                            <DatePickerHybrid
+                              value={newClearance.issueDate ?? ""}
+                              onChange={(v) =>
+                                updateNewClearance("issueDate", v || undefined)
+                              }
+                              className="h-9"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">
+                              만료일
+                            </Label>
+                            <DatePickerHybrid
+                              value={newClearance.expiryDate ?? ""}
+                              onChange={(v) =>
+                                updateNewClearance("expiryDate", v || undefined)
+                              }
+                              className="h-9"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">
+                              상태
+                            </Label>
+                            <Select
+                              value={newClearance.status ?? ""}
+                              onValueChange={(v) =>
+                                updateNewClearance("status", v || undefined)
+                              }
+                            >
+                              <SelectTrigger className="h-9 text-sm">
+                                <SelectValue placeholder="선택" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {CLEARANCE_STATUS_OPTIONS.map((s) => (
+                                  <SelectItem key={s} value={s}>
+                                    {s}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1.5 col-span-2">
+                            <Label
+                              htmlFor="new-clearance-memo"
+                              className="text-xs font-medium text-muted-foreground"
+                            >
+                              메모
+                            </Label>
+                            <Textarea
+                              id="new-clearance-memo"
+                              rows={2}
+                              value={newClearance.memo ?? ""}
+                              onChange={(e) =>
+                                updateNewClearance(
+                                  "memo",
+                                  e.target.value || undefined
+                                )
+                              }
+                              className="text-sm resize-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={resetClearanceForm}
+                            disabled={addClearance.isPending}
+                          >
+                            취소
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleAddClearance}
+                            disabled={
+                              !newClearance.clearanceType?.trim() ||
+                              addClearance.isPending
+                            }
+                            data-testid="clearance-submit"
+                          >
+                            {addClearance.isPending ? (
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Plus className="mr-1.5 h-3.5 w-3.5" />
+                            )}
+                            추가
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 </TabsContent>
               ) : null}

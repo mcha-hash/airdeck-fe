@@ -73,7 +73,7 @@ export default function FleetPage() {
   const handleDelete = async (id: string) => {
     try {
       await deleteMutation.mutateAsync(id);
-      if (selectedItem?.id === id) {
+      if (selectedItem?.registrationNo === id) {
         setSelectedItem(null);
       }
       toast.success("기체가 삭제되었습니다.");
@@ -92,7 +92,7 @@ export default function FleetPage() {
         leftPanel={
           <FleetListPanel
             aircrafts={items}
-            selectedId={selectedItem?.id ?? null}
+            selectedId={selectedItem?.registrationNo ?? null}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onFilter={handleFilter}

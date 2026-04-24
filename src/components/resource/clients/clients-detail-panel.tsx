@@ -20,6 +20,16 @@ import { cn } from "@/lib/utils";
 import type { Company, CompanyRequest } from "@/services/company";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
+// BE enum 확정 전 기본값
+const COMPANY_CATEGORY_OPTIONS = [
+  "CHARTER",
+  "MAINTENANCE",
+  "FUEL",
+  "GOVERNMENT",
+  "MEDICAL",
+  "OTHER",
+] as const;
+
 interface ClientsDetailPanelProps {
   client: Company | null;
   onClose: () => void;
@@ -31,7 +41,7 @@ interface ClientsDetailPanelProps {
 
 function toRequest(c: Company | null): CompanyRequest {
   if (!c) {
-    return { companyName: "", status: "ACTIVE" };
+    return { companyName: "", businessNo: "", email: "", status: "ACTIVE" };
   }
   return {
     companyName: c.companyName ?? "",
@@ -39,7 +49,7 @@ function toRequest(c: Company | null): CompanyRequest {
     ceoName: c.ceoName,
     address: c.address,
     phone: c.phone,
-    email: c.email,
+    email: c.email ?? "",
     contactPerson: c.contactPerson,
     contactPhone: c.contactPhone,
     category: c.category,
@@ -164,7 +174,7 @@ export function ClientsDetailPanel({
                     <div className="space-y-1.5 col-span-2">
                       <Label
                         htmlFor="companyName"
-                        className={cn(errors.companyName && "text-destructive")}
+                        className={cn("text-xs font-medium text-muted-foreground", errors.companyName && "text-destructive")}
                       >
                         Company Name *
                       </Label>
@@ -187,7 +197,7 @@ export function ClientsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="businessNo">Business No</Label>
+                      <Label htmlFor="businessNo" className="text-xs font-medium text-muted-foreground">Business No</Label>
                       <Input
                         id="businessNo"
                         value={formData.businessNo ?? ""}
@@ -196,7 +206,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="ceoName">CEO Name</Label>
+                      <Label htmlFor="ceoName" className="text-xs font-medium text-muted-foreground">CEO Name</Label>
                       <Input
                         id="ceoName"
                         value={formData.ceoName ?? ""}
@@ -205,16 +215,24 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="category">Category</Label>
-                      <Input
-                        id="category"
+                      <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">Category</Label>
+                      {/* BE enum 확정 전 기본값 */}
+                      <Select
                         value={formData.category ?? ""}
-                        onChange={(e) => update("category", e.target.value)}
-                        className="h-9 text-sm"
-                      />
+                        onValueChange={(v) => update("category", v || undefined)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {COMPANY_CATEGORY_OPTIONS.map((c) => (
+                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="status">Status</Label>
+                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">Status</Label>
                       <Select
                         value={formData.status ?? "ACTIVE"}
                         onValueChange={(v) => update("status", v)}
@@ -236,7 +254,7 @@ export function ClientsDetailPanel({
                   <h3 className="text-md font-semibold">Contact Info</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone">Phone</Label>
+                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">Phone</Label>
                       <Input
                         id="phone"
                         value={formData.phone ?? ""}
@@ -245,7 +263,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="email">Email</Label>
+                      <Label htmlFor="email" className="text-xs font-medium text-muted-foreground">Email</Label>
                       <Input
                         id="email"
                         type="email"
@@ -255,7 +273,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPerson">Contact Person</Label>
+                      <Label htmlFor="contactPerson" className="text-xs font-medium text-muted-foreground">Contact Person</Label>
                       <Input
                         id="contactPerson"
                         value={formData.contactPerson ?? ""}
@@ -264,7 +282,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPhone">Contact Phone</Label>
+                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">Contact Phone</Label>
                       <Input
                         id="contactPhone"
                         value={formData.contactPhone ?? ""}
@@ -273,7 +291,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="address">Address</Label>
+                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">Address</Label>
                       <Input
                         id="address"
                         value={formData.address ?? ""}
@@ -289,7 +307,7 @@ export function ClientsDetailPanel({
                   <h3 className="text-md font-semibold">Memo</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="memo">Memo</Label>
+                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">Memo</Label>
                       <Textarea
                         id="memo"
                         rows={4}

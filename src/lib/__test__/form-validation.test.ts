@@ -2,6 +2,7 @@ import {
   reservationSchema,
   scheduleSchema,
   crewSchema,
+  passengerSchema,
   dailyFlightLogSchema,
   flattenIssues,
 } from "../form-validation";
@@ -41,9 +42,10 @@ describe("reservationSchema", () => {
 
 describe("scheduleSchema", () => {
   const valid = {
-    scheduleDate: "2026-05-01",
+    flightDate: "2026-05-01",
     departureHeliportId: "dep-uuid",
     arrivalHeliportId: "arr-uuid",
+    aircraftId: "aircraft-uuid",
     etd: "09:00",
     eta: "10:30",
   };
@@ -73,11 +75,24 @@ describe("scheduleSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  test("missing aircraftId fails (BE required)", () => {
+    const result = scheduleSchema.safeParse({
+      ...valid,
+      aircraftId: "",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const flat = flattenIssues(result.error.issues);
+      expect(flat.aircraftId).toBeTruthy();
+    }
+  });
+
   test("etd/eta 비어 있으면 refine 통과", () => {
     const result = scheduleSchema.safeParse({
-      scheduleDate: "2026-05-01",
+      flightDate: "2026-05-01",
       departureHeliportId: "dep",
       arrivalHeliportId: "arr",
+      aircraftId: "aircraft",
     });
     expect(result.success).toBe(true);
   });
@@ -134,6 +149,55 @@ describe("crewSchema", () => {
       weightKg: null,
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("passengerSchema", () => {
+  const valid = {
+    passengerName: "홍길동",
+    email: "hong@example.com",
+  };
+
+  test("valid minimal payload passes", () => {
+    expect(passengerSchema.safeParse(valid).success).toBe(true);
+  });
+
+  test("missing email fails (PK required)", () => {
+    const result = passengerSchema.safeParse({ passengerName: "홍길동" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const flat = flattenIssues(result.error.issues);
+      expect(flat.email).toBeTruthy();
+    }
+  });
+
+  test("empty email fails", () => {
+    const result = passengerSchema.safeParse({ ...valid, email: "" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const flat = flattenIssues(result.error.issues);
+      expect(flat.email).toBeTruthy();
+    }
+  });
+
+  test("invalid email format fails", () => {
+    const result = passengerSchema.safeParse({
+      ...valid,
+      email: "not-an-email",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const flat = flattenIssues(result.error.issues);
+      expect(flat.email).toContain("형식");
+    }
+  });
+
+  test("missing passengerName fails", () => {
+    const result = passengerSchema.safeParse({
+      ...valid,
+      passengerName: "   ",
+    });
+    expect(result.success).toBe(false);
   });
 });
 

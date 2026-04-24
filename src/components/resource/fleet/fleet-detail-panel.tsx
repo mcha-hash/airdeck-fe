@@ -21,6 +21,10 @@ import { cn } from "@/lib/utils";
 import type { Aircraft, AircraftRequest } from "@/services/aircraft";
 import { FLEET_STATUS, getStatusConfig } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+
+// BE enum 확정 전 기본값
+const AIRCRAFT_TYPE_OPTIONS = ["HELICOPTER", "FIXED_WING", "UAV"] as const;
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
@@ -37,11 +41,6 @@ const aircraftStatuses = [
   "MAINTENANCE",
   "GROUNDED",
 ] as const;
-
-function dateValue(v: string | null | undefined): string {
-  if (!v) return "";
-  return v.length >= 10 ? v.slice(0, 10) : v;
-}
 
 function numberValue(s: string): number | undefined {
   if (s.trim() === "") return undefined;
@@ -120,7 +119,7 @@ export function FleetDetailPanel({
     }
 
     setErrors({});
-    await onSave(formData, aircraft?.id);
+    await onSave(formData, aircraft?.registrationNo);
   };
 
   const updateField = <K extends keyof AircraftRequest>(
@@ -147,7 +146,7 @@ export function FleetDetailPanel({
         type="danger"
         confirmText="삭제"
         onConfirm={async () => {
-          await onDelete(aircraft!.id as string);
+          await onDelete(aircraft!.registrationNo as string);
           onClose();
         }}
       />
@@ -162,11 +161,11 @@ export function FleetDetailPanel({
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
               ? "Register a new aircraft to the fleet"
-              : `Aircraft ID: ${aircraft?.id ?? "-"}`}
+              : `Registration: ${aircraft?.registrationNo ?? "-"}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {!isCreating && aircraft?.id ? (
+          {!isCreating && aircraft?.registrationNo ? (
             <Button
               type="button"
               variant="destructive"
@@ -225,7 +224,7 @@ export function FleetDetailPanel({
                       <Label
                         htmlFor="registrationNo"
                         className={cn(
-                          "text-sm",
+                          "text-xs font-medium text-muted-foreground",
                           errors.registrationNo && "text-destructive"
                         )}
                       >
@@ -255,23 +254,28 @@ export function FleetDetailPanel({
 
                     {/* aircraftType */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="aircraftType" className="text-sm">
+                      <Label htmlFor="aircraftType" className="text-xs font-medium text-muted-foreground">
                         Aircraft Type
                       </Label>
-                      <Input
-                        id="aircraftType"
+                      {/* BE enum 확정 전 기본값 */}
+                      <Select
                         value={formData.aircraftType ?? ""}
-                        onChange={(e) =>
-                          updateField("aircraftType", e.target.value || undefined)
-                        }
-                        placeholder="e.g. Helicopter"
-                        className="h-9 text-sm"
-                      />
+                        onValueChange={(v) => updateField("aircraftType", v || undefined)}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {AIRCRAFT_TYPE_OPTIONS.map((t) => (
+                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
 
                     {/* aircraftModel */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="aircraftModel" className="text-sm">
+                      <Label htmlFor="aircraftModel" className="text-xs font-medium text-muted-foreground">
                         Aircraft Model
                       </Label>
                       <Input
@@ -287,7 +291,7 @@ export function FleetDetailPanel({
 
                     {/* manufacturer */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="manufacturer" className="text-sm">
+                      <Label htmlFor="manufacturer" className="text-xs font-medium text-muted-foreground">
                         Manufacturer
                       </Label>
                       <Input
@@ -302,7 +306,7 @@ export function FleetDetailPanel({
 
                     {/* serialNo */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="serialNo" className="text-sm">
+                      <Label htmlFor="serialNo" className="text-xs font-medium text-muted-foreground">
                         Serial No
                       </Label>
                       <Input
@@ -317,23 +321,19 @@ export function FleetDetailPanel({
 
                     {/* manufactureDate */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="manufactureDate" className="text-sm">
+                      <Label htmlFor="manufactureDate" className="text-xs font-medium text-muted-foreground">
                         Manufacture Date
                       </Label>
-                      <Input
-                        id="manufactureDate"
-                        type="date"
-                        value={dateValue(formData.manufactureDate)}
-                        onChange={(e) =>
-                          updateField("manufactureDate", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                      <DatePickerHybrid
+                        value={formData.manufactureDate ?? ""}
+                        onChange={(v) => updateField("manufactureDate", v || undefined)}
+                        className="h-9"
                       />
                     </div>
 
                     {/* status */}
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="status" className="text-sm">
+                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">
                         Status
                       </Label>
                       <Select
@@ -383,7 +383,7 @@ export function FleetDetailPanel({
 
                     {/* baseHeliportId */}
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="baseHeliportId" className="text-sm">
+                      <Label htmlFor="baseHeliportId" className="text-xs font-medium text-muted-foreground">
                         Base Heliport ID
                       </Label>
                       <Input
@@ -407,7 +407,7 @@ export function FleetDetailPanel({
                   <div className="grid gap-3 grid-cols-2">
                     {/* maxPassenger */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="maxPassenger" className="text-sm">
+                      <Label htmlFor="maxPassenger" className="text-xs font-medium text-muted-foreground">
                         Max Passenger
                       </Label>
                       <Input
@@ -425,7 +425,7 @@ export function FleetDetailPanel({
 
                     {/* maxWeightKg */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="maxWeightKg" className="text-sm">
+                      <Label htmlFor="maxWeightKg" className="text-xs font-medium text-muted-foreground">
                         Max Weight (kg)
                       </Label>
                       <Input
@@ -443,7 +443,7 @@ export function FleetDetailPanel({
 
                     {/* emptyWeightKg */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="emptyWeightKg" className="text-sm">
+                      <Label htmlFor="emptyWeightKg" className="text-xs font-medium text-muted-foreground">
                         Empty Weight (kg)
                       </Label>
                       <Input
@@ -461,7 +461,7 @@ export function FleetDetailPanel({
 
                     {/* maxZeroFuelWeight */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="maxZeroFuelWeight" className="text-sm">
+                      <Label htmlFor="maxZeroFuelWeight" className="text-xs font-medium text-muted-foreground">
                         Max Zero Fuel Weight (kg)
                       </Label>
                       <Input
@@ -479,7 +479,7 @@ export function FleetDetailPanel({
 
                     {/* maxLandingWeight */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="maxLandingWeight" className="text-sm">
+                      <Label htmlFor="maxLandingWeight" className="text-xs font-medium text-muted-foreground">
                         Max Landing Weight (kg)
                       </Label>
                       <Input
@@ -497,7 +497,7 @@ export function FleetDetailPanel({
 
                     {/* fuelCapacityLiter */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="fuelCapacityLiter" className="text-sm">
+                      <Label htmlFor="fuelCapacityLiter" className="text-xs font-medium text-muted-foreground">
                         Fuel Capacity (L)
                       </Label>
                       <Input
@@ -515,7 +515,7 @@ export function FleetDetailPanel({
 
                     {/* cruiseSpeedKt */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="cruiseSpeedKt" className="text-sm">
+                      <Label htmlFor="cruiseSpeedKt" className="text-xs font-medium text-muted-foreground">
                         Cruise Speed (kt)
                       </Label>
                       <Input
@@ -533,7 +533,7 @@ export function FleetDetailPanel({
 
                     {/* rangeNm */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="rangeNm" className="text-sm">
+                      <Label htmlFor="rangeNm" className="text-xs font-medium text-muted-foreground">
                         Range (NM)
                       </Label>
                       <Input
@@ -551,7 +551,7 @@ export function FleetDetailPanel({
 
                     {/* emptyWeightCg */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="emptyWeightCg" className="text-sm">
+                      <Label htmlFor="emptyWeightCg" className="text-xs font-medium text-muted-foreground">
                         Empty Weight CG
                       </Label>
                       <Input
@@ -569,7 +569,7 @@ export function FleetDetailPanel({
 
                     {/* cgForwardLimit */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="cgForwardLimit" className="text-sm">
+                      <Label htmlFor="cgForwardLimit" className="text-xs font-medium text-muted-foreground">
                         CG Forward Limit
                       </Label>
                       <Input
@@ -587,7 +587,7 @@ export function FleetDetailPanel({
 
                     {/* cgAftLimit */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="cgAftLimit" className="text-sm">
+                      <Label htmlFor="cgAftLimit" className="text-xs font-medium text-muted-foreground">
                         CG Aft Limit
                       </Label>
                       <Input
@@ -605,7 +605,7 @@ export function FleetDetailPanel({
 
                     {/* totalFlightHours */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="totalFlightHours" className="text-sm">
+                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">
                         Total Flight Hours
                       </Label>
                       <Input
@@ -631,39 +631,31 @@ export function FleetDetailPanel({
                   <div className="grid gap-3 grid-cols-2">
                     {/* registrationExpiry */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="registrationExpiry" className="text-sm">
+                      <Label htmlFor="registrationExpiry" className="text-xs font-medium text-muted-foreground">
                         Registration Expiry
                       </Label>
-                      <Input
-                        id="registrationExpiry"
-                        type="date"
-                        value={dateValue(formData.registrationExpiry)}
-                        onChange={(e) =>
-                          updateField("registrationExpiry", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                      <DatePickerHybrid
+                        value={formData.registrationExpiry ?? ""}
+                        onChange={(v) => updateField("registrationExpiry", v || undefined)}
+                        className="h-9"
                       />
                     </div>
 
                     {/* insuranceExpiry */}
                     <div className="space-y-1.5">
-                      <Label htmlFor="insuranceExpiry" className="text-sm">
+                      <Label htmlFor="insuranceExpiry" className="text-xs font-medium text-muted-foreground">
                         Insurance Expiry
                       </Label>
-                      <Input
-                        id="insuranceExpiry"
-                        type="date"
-                        value={dateValue(formData.insuranceExpiry)}
-                        onChange={(e) =>
-                          updateField("insuranceExpiry", e.target.value || undefined)
-                        }
-                        className="h-9 text-sm"
+                      <DatePickerHybrid
+                        value={formData.insuranceExpiry ?? ""}
+                        onChange={(v) => updateField("insuranceExpiry", v || undefined)}
+                        className="h-9"
                       />
                     </div>
 
                     {/* aocNo */}
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="aocNo" className="text-sm">
+                      <Label htmlFor="aocNo" className="text-xs font-medium text-muted-foreground">
                         AOC No
                       </Label>
                       <Input
@@ -678,7 +670,7 @@ export function FleetDetailPanel({
 
                     {/* memo */}
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="memo" className="text-sm">
+                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">
                         Memo
                       </Label>
                       <Textarea

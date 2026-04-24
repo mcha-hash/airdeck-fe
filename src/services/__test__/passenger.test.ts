@@ -51,14 +51,22 @@ describe("passenger services", () => {
     putMock.mockResolvedValue({ id: "p1" });
     deleteApiMock.mockResolvedValue(undefined);
 
-    await createPassenger({ passengerName: "Kim" });
+    await createPassenger({
+      passengerName: "Kim",
+      email: "kim@example.com",
+    });
     expect(postMock).toHaveBeenCalledWith("/api/v1/customer-passengers", {
       passengerName: "Kim",
+      email: "kim@example.com",
     });
 
-    await updatePassenger("p1", { passengerName: "Kim Updated" });
+    await updatePassenger("p1", {
+      passengerName: "Kim Updated",
+      email: "kim@example.com",
+    });
     expect(putMock).toHaveBeenCalledWith("/api/v1/customer-passengers/p1", {
       passengerName: "Kim Updated",
+      email: "kim@example.com",
     });
 
     await deletePassenger("p1");

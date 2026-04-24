@@ -284,11 +284,13 @@ export function ScheduleDetailPanel({
 
   const aircraftsQuery = useAircraftList({});
   const aircrafts = (aircraftsQuery.data ?? []).filter(
-    (a): a is NonNullable<typeof a> & { id: string } => typeof a.id === "string"
+    (a): a is NonNullable<typeof a> & { registrationNo: string } =>
+      typeof a.registrationNo === "string"
   );
   const heliportsQuery = useHeliportList({});
   const heliports = (heliportsQuery.data ?? []).filter(
-    (h): h is NonNullable<typeof h> & { id: string } => typeof h.id === "string"
+    (h): h is NonNullable<typeof h> & { heliportCode: string } =>
+      typeof h.heliportCode === "string"
   );
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -450,9 +452,12 @@ export function ScheduleDetailPanel({
                           </SelectTrigger>
                           <SelectContent>
                             {aircrafts.map((a) => (
-                              <SelectItem key={a.id} value={a.id}>
+                              <SelectItem
+                                key={a.registrationNo}
+                                value={a.registrationNo}
+                              >
                                 <span className="font-mono">
-                                  {a.registrationNo ?? "-"}
+                                  {a.registrationNo}
                                 </span>
                                 {a.aircraftModel ? (
                                   <span className="text-muted-foreground ml-2">
@@ -499,9 +504,12 @@ export function ScheduleDetailPanel({
                           </SelectTrigger>
                           <SelectContent>
                             {heliports.map((h) => (
-                              <SelectItem key={h.id} value={h.id}>
+                              <SelectItem
+                                key={h.heliportCode}
+                                value={h.heliportCode}
+                              >
                                 <span className="font-mono">
-                                  {h.heliportCode ?? "-"}
+                                  {h.heliportCode}
                                 </span>
                                 {h.heliportName ? (
                                   <span className="text-muted-foreground ml-2">
@@ -535,9 +543,12 @@ export function ScheduleDetailPanel({
                           </SelectTrigger>
                           <SelectContent>
                             {heliports.map((h) => (
-                              <SelectItem key={h.id} value={h.id}>
+                              <SelectItem
+                                key={h.heliportCode}
+                                value={h.heliportCode}
+                              >
                                 <span className="font-mono">
-                                  {h.heliportCode ?? "-"}
+                                  {h.heliportCode}
                                 </span>
                                 {h.heliportName ? (
                                   <span className="text-muted-foreground ml-2">
@@ -741,7 +752,7 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Crew ID (uuid) *</Label>
+                        <Label className="text-sm">Employee No *</Label>
                         <Input
                           value={crewForm.crewId}
                           onChange={(e) =>
@@ -750,6 +761,7 @@ export function ScheduleDetailPanel({
                               crewId: e.target.value,
                             })
                           }
+                          placeholder="예: T-4vakh3"
                           className="h-9 text-sm"
                         />
                       </div>

@@ -84,6 +84,7 @@ export interface ScheduleListParams {
   endDate?: string;
   status?: string;
   aircraftId?: string;
+  reservationContractId?: string;
   page?: number;
   size?: number;
 }
