@@ -552,7 +552,7 @@ export function ScheduleDetailPanel({
                           htmlFor="aircraftId"
                           className="text-xs font-medium text-muted-foreground"
                         >
-                          Aircraft *
+                          {t({ ko: "항공기 *", en: "Aircraft *" })}
                         </Label>
                         <Select
                           value={form.aircraftId}
@@ -597,7 +597,7 @@ export function ScheduleDetailPanel({
                           htmlFor="flightDate"
                           className="text-xs font-medium text-muted-foreground"
                         >
-                          Flight Date *
+                          {t({ ko: "운항일 *", en: "Flight Date *" })}
                         </Label>
                         <DatePickerHybrid
                           value={form.flightDate}
@@ -607,7 +607,7 @@ export function ScheduleDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs font-medium text-muted-foreground">
-                          Departure Heliport *
+                          {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
                         </Label>
                         <Select
                           value={form.departureHeliportId}
@@ -648,7 +648,7 @@ export function ScheduleDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs font-medium text-muted-foreground">
-                          Arrival Heliport *
+                          {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
                         </Label>
                         <Select
                           value={form.arrivalHeliportId}
@@ -709,7 +709,7 @@ export function ScheduleDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs font-medium text-muted-foreground">
-                          Callsign
+                          {t({ ko: "콜사인", en: "Callsign" })}
                         </Label>
                         <Input
                           value={form.callsign}
@@ -721,7 +721,7 @@ export function ScheduleDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs font-medium text-muted-foreground">
-                          Passenger Count
+                          {t({ ko: "탑승객 수", en: "Passenger Count" })}
                         </Label>
                         <Input
                           type="number"
@@ -738,7 +738,7 @@ export function ScheduleDetailPanel({
                       </div>
                       <div className="space-y-1.5 col-span-2">
                         <Label className="text-xs font-medium text-muted-foreground">
-                          Route Description
+                          {t({ ko: "노선 설명", en: "Route Description" })}
                         </Label>
                         <Input
                           value={form.routeDescription}
@@ -814,7 +814,7 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Status</Label>
+                        <Label className="text-sm">{t({ ko: "상태", en: "Status" })}</Label>
                         <Select
                           value={displayedSelectValue}
                           onValueChange={setNextStatus}
@@ -845,7 +845,7 @@ export function ScheduleDetailPanel({
                       </div>
                       {displayedSelectValue === "CANCELED" && (
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Cancel Reason</Label>
+                          <Label className="text-sm">{t({ ko: "취소 사유", en: "Cancel Reason" })}</Label>
                           <Input
                             value={cancelReason}
                             onChange={(e) => setCancelReason(e.target.value)}
@@ -890,7 +890,7 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Crew *</Label>
+                        <Label className="text-sm">{t({ ko: "승무원 *", en: "Crew *" })}</Label>
                         <SearchableCombobox
                           items={crewList}
                           value={crewForm.crewId}
@@ -925,7 +925,7 @@ export function ScheduleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Role *</Label>
+                        <Label className="text-sm">{t({ ko: "역할 *", en: "Role *" })}</Label>
                         <Select
                           value={crewForm.role}
                           onValueChange={(v) =>
@@ -1119,7 +1119,7 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Passenger *</Label>
+                        <Label className="text-sm">{t({ ko: "탑승객 *", en: "Passenger *" })}</Label>
                         <SearchableCombobox
                           items={availablePassengers}
                           value={passengerForm.passengerId ?? ""}
@@ -1160,7 +1160,7 @@ export function ScheduleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Seat No</Label>
+                        <Label className="text-sm">{t({ ko: "좌석 번호", en: "Seat No" })}</Label>
                         <Input
                           value={passengerForm.seatNo ?? ""}
                           onChange={(e) =>

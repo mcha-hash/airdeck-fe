@@ -236,7 +236,7 @@ export function UserDetailPanel({
                             errors.fullName && "text-destructive"
                           )}
                         >
-                          Full Name *
+                          {t({ ko: "성명 *", en: "Full Name *" })}
                         </Label>
                         <Input
                           id="fullName"
@@ -268,7 +268,7 @@ export function UserDetailPanel({
                             errors.email && "text-destructive"
                           )}
                         >
-                          Email Address *
+                          {t({ ko: "이메일 *", en: "Email Address *" })}
                         </Label>
                         <Input
                           id="email"
@@ -294,7 +294,7 @@ export function UserDetailPanel({
                         )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="organization" className="text-sm">Organization</Label>
+                        <Label htmlFor="organization" className="text-sm">{t({ ko: "소속", en: "Organization" })}</Label>
                         <Input
                           id="organization"
                           value={organization}
@@ -304,7 +304,7 @@ export function UserDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Status</Label>
+                        <Label className="text-sm">{t({ ko: "상태", en: "Status" })}</Label>
                         <div className="flex items-center gap-2 pt-2">
                           <Checkbox
                             id="enabled"
@@ -395,7 +395,7 @@ export function UserDetailPanel({
                                 errors.password && "text-destructive"
                               )}
                             >
-                              Password *
+                              {t({ ko: "비밀번호 *", en: "Password *" })}
                             </Label>
                             <Input
                               id="password"

@@ -203,7 +203,7 @@ export function RoleDetailPanel({
                         )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="displayName" className="text-sm">Display Name</Label>
+                        <Label htmlFor="displayName" className="text-sm">{t({ ko: "표시명", en: "Display Name" })}</Label>
                         <Input
                           id="displayName"
                           value={displayName}
@@ -213,7 +213,7 @@ export function RoleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="roleDesc" className="text-sm">Description</Label>
+                        <Label htmlFor="roleDesc" className="text-sm">{t({ ko: "설명", en: "Description" })}</Label>
                         <Textarea
                           id="roleDesc"
                           value={description}
@@ -224,7 +224,7 @@ export function RoleDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="permLevel" className="text-sm">Permission Level</Label>
+                        <Label htmlFor="permLevel" className="text-sm">{t({ ko: "권한 레벨", en: "Permission Level" })}</Label>
                         <Select
                           value={String(permissionLevel)}
                           onValueChange={(v) => setPermissionLevel(Number(v))}

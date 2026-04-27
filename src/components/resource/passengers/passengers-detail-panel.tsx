@@ -573,7 +573,7 @@ export function PassengersDetailPanel({
                           }
                         />
                         <Label htmlFor="privacyConsent" className="cursor-pointer">
-                          개인정보 수집 동의
+                          {t({ ko: "개인정보 수집 동의", en: "Privacy Consent" })}
                         </Label>
                       </div>
                     </div>

@@ -24,6 +24,7 @@ import {
   Briefcase,
 } from "lucide-react";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 import {
   useCrewExperiences,
   useCreateCrewExperience,
@@ -303,6 +304,7 @@ function ExperienceFormDialog({
   onSubmit,
 }: FormDialogProps) {
   const [form, setForm] = React.useState<CrewExperienceRequest>(EMPTY);
+  const { t } = useLanguage();
 
   React.useEffect(() => {
     if (!open) return;
@@ -333,7 +335,7 @@ function ExperienceFormDialog({
         >
           <div className="grid gap-3 grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="exp-aircraftType">Aircraft Type</Label>
+              <Label htmlFor="exp-aircraftType">{t({ ko: "기종 (경력)", en: "Aircraft Type (Experience)" })}</Label>
               <Input
                 id="exp-aircraftType"
                 value={form.aircraftType ?? ""}
@@ -345,7 +347,7 @@ function ExperienceFormDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="exp-experienceType">Experience Type</Label>
+              <Label htmlFor="exp-experienceType">{t({ ko: "경력 유형", en: "Experience Type" })}</Label>
               <Input
                 id="exp-experienceType"
                 value={form.experienceType ?? ""}
@@ -357,7 +359,7 @@ function ExperienceFormDialog({
               />
             </div>
             <div className="space-y-1.5 col-span-2">
-              <Label htmlFor="exp-organization">Organization</Label>
+              <Label htmlFor="exp-organization">{t({ ko: "소속", en: "Organization" })}</Label>
               <Input
                 id="exp-organization"
                 value={form.organization ?? ""}
@@ -369,7 +371,7 @@ function ExperienceFormDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="exp-startDate">Start Date</Label>
+              <Label htmlFor="exp-startDate">{t({ ko: "시작일", en: "Start Date" })}</Label>
               <Input
                 id="exp-startDate"
                 type="date"
@@ -381,7 +383,7 @@ function ExperienceFormDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="exp-endDate">End Date</Label>
+              <Label htmlFor="exp-endDate">{t({ ko: "종료일", en: "End Date" })}</Label>
               <Input
                 id="exp-endDate"
                 type="date"
@@ -393,7 +395,7 @@ function ExperienceFormDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="exp-flightHours">Flight Hours</Label>
+              <Label htmlFor="exp-flightHours">{t({ ko: "비행시간", en: "Flight Hours" })}</Label>
               <Input
                 id="exp-flightHours"
                 type="number"
@@ -407,7 +409,7 @@ function ExperienceFormDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="exp-landingCount">Landing Count</Label>
+              <Label htmlFor="exp-landingCount">{t({ ko: "착륙 횟수", en: "Landing Count" })}</Label>
               <Input
                 id="exp-landingCount"
                 type="number"
@@ -422,7 +424,7 @@ function ExperienceFormDialog({
             </div>
             <div className="space-y-1.5 col-span-2">
               <Label htmlFor="exp-missionFlightHours">
-                Mission Flight Hours
+                {t({ ko: "임무 비행시간", en: "Mission Flight Hours" })}
               </Label>
               <Input
                 id="exp-missionFlightHours"
@@ -435,7 +437,7 @@ function ExperienceFormDialog({
               />
             </div>
             <div className="space-y-1.5 col-span-2">
-              <Label htmlFor="exp-description">Description</Label>
+              <Label htmlFor="exp-description">{t({ ko: "설명", en: "Description" })}</Label>
               <Textarea
                 id="exp-description"
                 value={form.description ?? ""}
@@ -457,7 +459,7 @@ function ExperienceFormDialog({
                 htmlFor="exp-verified"
                 className="text-sm font-normal cursor-pointer"
               >
-                Verified (검증 완료)
+                {t({ ko: "검증됨", en: "Verified" })}
               </Label>
             </div>
           </div>

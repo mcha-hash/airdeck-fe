@@ -219,16 +219,16 @@ export function CrewScheduleDetailPanel({
               icon={<User className="h-4 w-4 text-primary" />}
             >
               <dl className="space-y-2">
-                <InfoRow label="성명 (한글)" value={data.crewName ?? "-"} />
-                <InfoRow label="성명 (영문)" value={data.nameEn ?? "-"} />
-                <InfoRow label="사번" value={data.employeeNo} mono />
-                <InfoRow label="직위 / 역할" value={data.crewRole ?? "-"} />
-                <InfoRow label="생년월일" value={formatDate(data.birthDate)} />
+                <InfoRow label={t({ ko: "성명 (한글)", en: "Name (Korean)" })} value={data.crewName ?? "-"} />
+                <InfoRow label={t({ ko: "성명 (영문)", en: "Name (English)" })} value={data.nameEn ?? "-"} />
+                <InfoRow label={t({ ko: "사번", en: "Employee No" })} value={data.employeeNo} mono />
+                <InfoRow label={t({ ko: "직위 / 역할", en: "Position / Role" })} value={data.crewRole ?? "-"} />
+                <InfoRow label={t({ ko: "생년월일", en: "Date of Birth" })} value={formatDate(data.birthDate)} />
                 <InfoRow
-                  label="체중 (kg)"
+                  label={t({ ko: "체중 (kg)", en: "Weight (kg)" })}
                   value={data.weightKg != null ? `${data.weightKg} kg` : "-"}
                 />
-                <InfoRow label="입사일" value={formatDate(data.hireDate)} />
+                <InfoRow label={t({ ko: "입사일", en: "Hire Date" })} value={formatDate(data.hireDate)} />
               </dl>
             </SectionCard>
 
@@ -238,7 +238,7 @@ export function CrewScheduleDetailPanel({
             >
               <dl className="space-y-2">
                 <InfoRow
-                  label="전화번호"
+                  label={t({ ko: "전화번호", en: "Phone" })}
                   value={
                     data.phone ? (
                       <a
@@ -253,7 +253,7 @@ export function CrewScheduleDetailPanel({
                   }
                 />
                 <InfoRow
-                  label="이메일"
+                  label={t({ ko: "이메일", en: "Email" })}
                   value={
                     data.email ? (
                       <a
@@ -302,10 +302,10 @@ export function CrewScheduleDetailPanel({
               icon={<Shield className="h-4 w-4 text-primary" />}
             >
               <dl className="space-y-2">
-                <InfoRow label="면허 종류" value={data.licenseType ?? "-"} />
-                <InfoRow label="면허 번호" value={data.licenseNo ?? "-"} mono />
+                <InfoRow label={t({ ko: "면허 종류", en: "License Type" })} value={data.licenseType ?? "-"} />
+                <InfoRow label={t({ ko: "면허 번호", en: "License No" })} value={data.licenseNo ?? "-"} mono />
                 <InfoRow
-                  label="면허 만료일"
+                  label={t({ ko: "면허 만료일", en: "License Expiry" })}
                   value={
                     <span className="flex items-center gap-1">
                       {formatDate(data.licenseExpiry)}
@@ -326,7 +326,7 @@ export function CrewScheduleDetailPanel({
             >
               <dl className="space-y-2">
                 <InfoRow
-                  label="신체검사 만료일"
+                  label={t({ ko: "신체검사 만료일", en: "Medical Expiry" })}
                   value={
                     <span className="flex items-center gap-1">
                       {formatDate(data.medicalExpiry)}
@@ -449,12 +449,12 @@ export function CrewScheduleDetailPanel({
             <SectionCard title={t({ ko: "시스템 정보", en: "System Info" })}>
               <dl className="space-y-2">
                 <InfoRow label="ID (shim)" value={data.id ?? data.employeeNo} mono />
-                <InfoRow label="사번 (PK)" value={data.employeeNo} mono />
-                <InfoRow label="연결 계정" value={data.userId ?? "-"} mono />
-                <InfoRow label="생성일시" value={data.createdAt ? new Date(data.createdAt).toLocaleString("ko-KR") : "-"} />
-                <InfoRow label="수정일시" value={data.updatedAt ? new Date(data.updatedAt).toLocaleString("ko-KR") : "-"} />
+                <InfoRow label={t({ ko: "사번 (PK)", en: "Employee No (PK)" })} value={data.employeeNo} mono />
+                <InfoRow label={t({ ko: "연결 계정", en: "Linked Account" })} value={data.userId ?? "-"} mono />
+                <InfoRow label={t({ ko: "생성일시", en: "Created At" })} value={data.createdAt ? new Date(data.createdAt).toLocaleString("ko-KR") : "-"} />
+                <InfoRow label={t({ ko: "수정일시", en: "Updated At" })} value={data.updatedAt ? new Date(data.updatedAt).toLocaleString("ko-KR") : "-"} />
                 {data.deactivateReason && (
-                  <InfoRow label="비활성 사유" value={data.deactivateReason} />
+                  <InfoRow label={t({ ko: "비활성 사유", en: "Deactivate Reason" })} value={data.deactivateReason} />
                 )}
               </dl>
             </SectionCard>

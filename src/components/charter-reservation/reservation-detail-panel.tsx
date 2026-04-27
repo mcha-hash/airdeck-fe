@@ -649,7 +649,7 @@ export function ReservationDetailPanel({
                             errors.companyId && "text-destructive"
                           )}
                         >
-                          Company *
+                          {t({ ko: "회사 *", en: "Company *" })}
                         </Label>
                         <Select
                           value={form.companyId}
@@ -693,7 +693,7 @@ export function ReservationDetailPanel({
                             errors.startDate && "text-destructive"
                           )}
                         >
-                          Start Date *
+                          {t({ ko: "시작일 *", en: "Start Date *" })}
                         </Label>
                         <DatePickerHybrid
                           value={form.startDate}
@@ -719,7 +719,7 @@ export function ReservationDetailPanel({
                             errors.endDate && "text-destructive"
                           )}
                         >
-                          End Date *
+                          {t({ ko: "종료일 *", en: "End Date *" })}
                         </Label>
                         <DatePickerHybrid
                           value={form.endDate}
@@ -748,7 +748,7 @@ export function ReservationDetailPanel({
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
                         <Label htmlFor="contactPerson" className="text-sm">
-                          Contact Person
+                          {t({ ko: "담당자", en: "Contact Person" })}
                         </Label>
                         <Input
                           id="contactPerson"
@@ -761,7 +761,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="contactPhone" className="text-sm">
-                          Contact Phone
+                          {t({ ko: "담당 전화", en: "Contact Phone" })}
                         </Label>
                         <Input
                           id="contactPhone"
@@ -774,7 +774,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5 col-span-2">
                         <Label htmlFor="contactCategory" className="text-sm">
-                          Contact Category
+                          {t({ ko: "연락 구분", en: "Contact Category" })}
                         </Label>
                         <Input
                           id="contactCategory"
@@ -800,7 +800,7 @@ export function ReservationDetailPanel({
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
                         <Label htmlFor="purpose" className="text-sm">
-                          Purpose
+                          {t({ ko: "목적", en: "Purpose" })}
                         </Label>
                         <Select
                           value={form.purpose}
@@ -820,7 +820,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="internalExternal" className="text-sm">
-                          User Type
+                          {t({ ko: "사용자 구분", en: "User Type" })}
                         </Label>
                         <Select
                           value={form.internalExternal}
@@ -842,7 +842,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="region" className="text-sm">
-                          Region
+                          {t({ ko: "지역", en: "Region" })}
                         </Label>
                         <Select
                           value={form.region}
@@ -862,7 +862,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="passengerCount" className="text-sm">
-                          Passenger Count
+                          {t({ ko: "탑승객 수", en: "Passenger Count" })}
                         </Label>
                         <Input
                           id="passengerCount"
@@ -914,7 +914,7 @@ export function ReservationDetailPanel({
                       )}
                       <div className="grid gap-2 grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Aircraft *</Label>
+                          <Label className="text-sm">{t({ ko: "항공기 *", en: "Aircraft *" })}</Label>
                           <Select
                             value={scheduleForm.aircraftId}
                             onValueChange={(v) =>
@@ -955,7 +955,7 @@ export function ReservationDetailPanel({
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-sm">
-                            Flight Date{recurWeekdays.length === 0 ? " *" : ""}
+                            {t({ ko: `운항일${recurWeekdays.length === 0 ? " *" : ""}`, en: `Flight Date${recurWeekdays.length === 0 ? " *" : ""}` })}
                           </Label>
                           <DatePickerHybrid
                             value={scheduleForm.flightDate}
@@ -972,7 +972,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Departure Heliport *</Label>
+                          <Label className="text-sm">{t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}</Label>
                           <Select
                             value={scheduleForm.departureHeliportId}
                             onValueChange={(v) =>
@@ -1012,7 +1012,7 @@ export function ReservationDetailPanel({
                           </Select>
                         </div>
                         <div className="space-y-1.5">
-                          <Label className="text-sm">Arrival Heliport *</Label>
+                          <Label className="text-sm">{t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}</Label>
                           <Select
                             value={scheduleForm.arrivalHeliportId}
                             onValueChange={(v) =>
@@ -1078,7 +1078,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5 col-span-2">
-                          <Label className="text-sm">Callsign</Label>
+                          <Label className="text-sm">{t({ ko: "콜사인", en: "Callsign" })}</Label>
                           <Input
                             value={scheduleForm.callsign}
                             onChange={(e) =>
@@ -1091,7 +1091,7 @@ export function ReservationDetailPanel({
                           />
                         </div>
                         <div className="space-y-1.5 col-span-2">
-                          <Label className="text-sm">Schedule Memo</Label>
+                          <Label className="text-sm">{t({ ko: "스케줄 메모", en: "Schedule Memo" })}</Label>
                           <Textarea
                             value={scheduleForm.memo}
                             onChange={(e) =>
@@ -1106,7 +1106,7 @@ export function ReservationDetailPanel({
                         </div>
                         <div className="space-y-1.5 col-span-2">
                           <Label className="text-sm">
-                            Recurrence{" "}
+                            {t({ ko: "반복", en: "Recurrence" })}{" "}
                             <span className="text-muted-foreground text-xs font-normal">
                               (정기편: 선택 시 Flight Date 무시)
                             </span>

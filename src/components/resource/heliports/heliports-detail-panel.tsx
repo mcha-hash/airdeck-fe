@@ -658,7 +658,7 @@ export function HeliportsDetailPanel({
                         htmlFor="heliportCode"
                         className={cn("text-xs font-medium text-muted-foreground", errors.heliportCode && "text-destructive")}
                       >
-                        Heliport Code *
+                        {t({ ko: "헬리포트 코드 *", en: "Heliport Code *" })}
                       </Label>
                       <Input
                         id="heliportCode"
@@ -684,7 +684,7 @@ export function HeliportsDetailPanel({
                         htmlFor="heliportName"
                         className={cn("text-xs font-medium text-muted-foreground", errors.heliportName && "text-destructive")}
                       >
-                        Name *
+                        {t({ ko: "헬리포트 이름 *", en: "Name *" })}
                       </Label>
                       <Input
                         id="heliportName"
@@ -705,7 +705,7 @@ export function HeliportsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="region" className="text-xs font-medium text-muted-foreground">Region</Label>
+                      <Label htmlFor="region" className="text-xs font-medium text-muted-foreground">{t({ ko: "지역", en: "Region" })}</Label>
                       <Input
                         id="region"
                         value={formData.region ?? ""}
@@ -714,7 +714,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="heliportType" className="text-xs font-medium text-muted-foreground">Type</Label>
+                      <Label htmlFor="heliportType" className="text-xs font-medium text-muted-foreground">{t({ ko: "유형", en: "Type" })}</Label>
                       {/* BE enum 확정 전 기본값 */}
                       <Select
                         value={formData.heliportType ?? ""}
@@ -731,7 +731,7 @@ export function HeliportsDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">Address</Label>
+                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t({ ko: "주소", en: "Address" })}</Label>
                       <Input
                         id="address"
                         value={formData.address ?? ""}
@@ -740,7 +740,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">Status</Label>
+                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t({ ko: "상태", en: "Status" })}</Label>
                       <Select
                         value={formData.status ?? "ACTIVE"}
                         onValueChange={(v) => update("status", v)}
@@ -755,7 +755,7 @@ export function HeliportsDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">Contact Phone</Label>
+                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당 전화", en: "Contact Phone" })}</Label>
                       <Input
                         id="contactPhone"
                         value={formData.contactPhone ?? ""}
@@ -764,7 +764,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="operatingHours" className="text-xs font-medium text-muted-foreground">Operating Hours</Label>
+                      <Label htmlFor="operatingHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "운영 시간", en: "Operating Hours" })}</Label>
                       <Input
                         id="operatingHours"
                         value={formData.operatingHours ?? ""}
@@ -792,7 +792,7 @@ export function HeliportsDetailPanel({
                         htmlFor="latitude"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Latitude (N)
+                        {t({ ko: "위도 (N)", en: "Latitude (N)" })}
                       </Label>
                       <Input
                         id="latitude"
@@ -810,7 +810,7 @@ export function HeliportsDetailPanel({
                         htmlFor="longitude"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Longitude (E)
+                        {t({ ko: "경도 (E)", en: "Longitude (E)" })}
                       </Label>
                       <Input
                         id="longitude"
@@ -828,7 +828,7 @@ export function HeliportsDetailPanel({
                         htmlFor="elevationFt"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Elevation (ft)
+                        {t({ ko: "고도 (ft)", en: "Elevation (ft)" })}
                       </Label>
                       <Input
                         id="elevationFt"
@@ -930,7 +930,7 @@ export function HeliportsDetailPanel({
                   <h3 className="text-md font-semibold">{t({ ko: "시설", en: "Facilities" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">Radius (NM)</Label>
+                      <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">{t({ ko: "반경 (NM)", en: "Radius (NM)" })}</Label>
                       <Input
                         id="radiusNm"
                         type="number"
@@ -943,7 +943,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="maxWeightTon" className="text-xs font-medium text-muted-foreground">Max Weight (ton)</Label>
+                      <Label htmlFor="maxWeightTon" className="text-xs font-medium text-muted-foreground">{t({ ko: "최대 중량 (톤)", en: "Max Weight (ton)" })}</Label>
                       <Input
                         id="maxWeightTon"
                         type="number"
@@ -965,7 +965,7 @@ export function HeliportsDetailPanel({
                           }
                         />
                         <Label htmlFor="fuelAvailable" className="cursor-pointer">
-                          연료 공급 가능
+                          {t({ ko: "연료 공급 가능", en: "Fuel Available" })}
                         </Label>
                       </div>
                       <div className="flex items-center gap-2">
@@ -977,7 +977,7 @@ export function HeliportsDetailPanel({
                           }
                         />
                         <Label htmlFor="nightOps" className="cursor-pointer">
-                          야간 운영
+                          {t({ ko: "야간 운영", en: "Night Ops" })}
                         </Label>
                       </div>
                       <div className="flex items-center gap-2">
@@ -989,12 +989,12 @@ export function HeliportsDetailPanel({
                           }
                         />
                         <Label htmlFor="obstacleFree" className="cursor-pointer">
-                          장애물 없음
+                          {t({ ko: "장애물 없음", en: "Obstacle Free" })}
                         </Label>
                       </div>
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">Memo</Label>
+                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t({ ko: "비고", en: "Memo" })}</Label>
                       <Textarea
                         id="memo"
                         rows={4}
@@ -1152,7 +1152,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-type-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          인가 종류 *
+                                          {t({ ko: "인가 종류 *", en: "Clearance Type *" })}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-type-${c.id}`}
@@ -1168,7 +1168,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-no-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          인가 번호
+                                          {t({ ko: "인가 번호", en: "Clearance No" })}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-no-${c.id}`}
@@ -1184,7 +1184,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-issuer-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          발급기관
+                                          {t({ ko: "발급기관", en: "Issuer" })}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-issuer-${c.id}`}
@@ -1200,7 +1200,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-aircraft-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          기종 (Aircraft Type)
+                                          {t({ ko: "기종 (Aircraft Type)", en: "Aircraft Type" })}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-aircraft-${c.id}`}
@@ -1213,7 +1213,7 @@ export function HeliportsDetailPanel({
                                       </div>
                                       <div className="space-y-1.5">
                                         <Label className="text-xs font-medium text-muted-foreground">
-                                          발급일
+                                          {t({ ko: "발급일", en: "Issue Date" })}
                                         </Label>
                                         <DatePickerHybrid
                                           value={editingClearance.issueDate ?? ""}
@@ -1225,7 +1225,7 @@ export function HeliportsDetailPanel({
                                       </div>
                                       <div className="space-y-1.5">
                                         <Label className="text-xs font-medium text-muted-foreground">
-                                          만료일
+                                          {t({ ko: "만료일", en: "Expiry Date" })}
                                         </Label>
                                         <DatePickerHybrid
                                           value={editingClearance.expiryDate ?? ""}
@@ -1237,7 +1237,7 @@ export function HeliportsDetailPanel({
                                       </div>
                                       <div className="space-y-1.5">
                                         <Label className="text-xs font-medium text-muted-foreground">
-                                          상태
+                                          {t({ ko: "상태", en: "Status" })}
                                         </Label>
                                         <Select
                                           value={editingClearance.status ?? ""}
@@ -1262,7 +1262,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-memo-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          메모
+                                          {t({ ko: "메모", en: "Memo" })}
                                         </Label>
                                         <Textarea
                                           id={`edit-clearance-memo-${c.id}`}
@@ -1371,7 +1371,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-type"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              인가 종류 *
+                              {t({ ko: "인가 종류 *", en: "Clearance Type *" })}
                             </Label>
                             <Input
                               id="new-clearance-type"
@@ -1391,7 +1391,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-no"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              인가 번호
+                              {t({ ko: "인가 번호", en: "Clearance No" })}
                             </Label>
                             <Input
                               id="new-clearance-no"
@@ -1411,7 +1411,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-issuer"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              발급기관
+                              {t({ ko: "발급기관", en: "Issuer" })}
                             </Label>
                             <Input
                               id="new-clearance-issuer"
@@ -1431,7 +1431,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-aircraft"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              기종 (Aircraft Type)
+                              {t({ ko: "기종 (Aircraft Type)", en: "Aircraft Type" })}
                             </Label>
                             <Input
                               id="new-clearance-aircraft"
@@ -1448,7 +1448,7 @@ export function HeliportsDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-xs font-medium text-muted-foreground">
-                              발급일
+                              {t({ ko: "발급일", en: "Issue Date" })}
                             </Label>
                             <DatePickerHybrid
                               value={newClearance.issueDate ?? ""}
@@ -1460,7 +1460,7 @@ export function HeliportsDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-xs font-medium text-muted-foreground">
-                              만료일
+                              {t({ ko: "만료일", en: "Expiry Date" })}
                             </Label>
                             <DatePickerHybrid
                               value={newClearance.expiryDate ?? ""}
@@ -1472,7 +1472,7 @@ export function HeliportsDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-xs font-medium text-muted-foreground">
-                              상태
+                              {t({ ko: "상태", en: "Status" })}
                             </Label>
                             <Select
                               value={newClearance.status ?? ""}
@@ -1497,7 +1497,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-memo"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              메모
+                              {t({ ko: "메모", en: "Memo" })}
                             </Label>
                             <Textarea
                               id="new-clearance-memo"

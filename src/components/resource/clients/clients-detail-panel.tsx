@@ -178,7 +178,7 @@ export function ClientsDetailPanel({
                         htmlFor="companyName"
                         className={cn("text-xs font-medium text-muted-foreground", errors.companyName && "text-destructive")}
                       >
-                        Company Name *
+                        {t({ ko: "회사명 *", en: "Company Name *" })}
                       </Label>
                       <Input
                         id="companyName"
@@ -199,7 +199,7 @@ export function ClientsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="businessNo" className="text-xs font-medium text-muted-foreground">Business No</Label>
+                      <Label htmlFor="businessNo" className="text-xs font-medium text-muted-foreground">{t({ ko: "사업자번호", en: "Business No" })}</Label>
                       <Input
                         id="businessNo"
                         value={formData.businessNo ?? ""}
@@ -208,7 +208,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="ceoName" className="text-xs font-medium text-muted-foreground">CEO Name</Label>
+                      <Label htmlFor="ceoName" className="text-xs font-medium text-muted-foreground">{t({ ko: "대표자명", en: "CEO Name" })}</Label>
                       <Input
                         id="ceoName"
                         value={formData.ceoName ?? ""}
@@ -217,7 +217,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">Category</Label>
+                      <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">{t({ ko: "업종", en: "Category" })}</Label>
                       {/* BE enum 확정 전 기본값 */}
                       <Select
                         value={formData.category ?? ""}
@@ -234,7 +234,7 @@ export function ClientsDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">Status</Label>
+                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t({ ko: "상태", en: "Status" })}</Label>
                       <Select
                         value={formData.status ?? "ACTIVE"}
                         onValueChange={(v) => update("status", v)}
@@ -256,7 +256,7 @@ export function ClientsDetailPanel({
                   <h3 className="text-md font-semibold">{t({ ko: "연락처 정보", en: "Contact Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">Phone</Label>
+                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t({ ko: "전화", en: "Phone" })}</Label>
                       <Input
                         id="phone"
                         value={formData.phone ?? ""}
@@ -265,7 +265,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="email" className="text-xs font-medium text-muted-foreground">Email</Label>
+                      <Label htmlFor="email" className="text-xs font-medium text-muted-foreground">{t({ ko: "이메일", en: "Email" })}</Label>
                       <Input
                         id="email"
                         type="email"
@@ -275,7 +275,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPerson" className="text-xs font-medium text-muted-foreground">Contact Person</Label>
+                      <Label htmlFor="contactPerson" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당자", en: "Contact Person" })}</Label>
                       <Input
                         id="contactPerson"
                         value={formData.contactPerson ?? ""}
@@ -284,7 +284,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">Contact Phone</Label>
+                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당 전화", en: "Contact Phone" })}</Label>
                       <Input
                         id="contactPhone"
                         value={formData.contactPhone ?? ""}
@@ -293,7 +293,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">Address</Label>
+                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t({ ko: "주소", en: "Address" })}</Label>
                       <Input
                         id="address"
                         value={formData.address ?? ""}
@@ -309,7 +309,7 @@ export function ClientsDetailPanel({
                   <h3 className="text-md font-semibold">{t({ ko: "메모", en: "Memo" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">Memo</Label>
+                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t({ ko: "비고", en: "Memo" })}</Label>
                       <Textarea
                         id="memo"
                         rows={4}

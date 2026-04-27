@@ -346,7 +346,7 @@ export function CrewDetailPanel({
                         htmlFor="employeeNo"
                         className={cn("text-xs font-medium text-muted-foreground", errors.employeeNo && "text-destructive")}
                       >
-                        Employee No *
+                        {t({ ko: "사번 *", en: "Employee No *" })}
                       </Label>
                       <Input
                         id="employeeNo"
@@ -371,7 +371,7 @@ export function CrewDetailPanel({
                         htmlFor="crewName"
                         className={cn("text-xs font-medium text-muted-foreground", errors.crewName && "text-destructive")}
                       >
-                        Name (KR) *
+                        {t({ ko: "성명 (한글) *", en: "Name (KR) *" })}
                       </Label>
                       <Input
                         id="crewName"
@@ -392,7 +392,7 @@ export function CrewDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="nameEn" className="text-xs font-medium text-muted-foreground">Name (EN)</Label>
+                      <Label htmlFor="nameEn" className="text-xs font-medium text-muted-foreground">{t({ ko: "성명 (영문)", en: "Name (EN)" })}</Label>
                       <Input
                         id="nameEn"
                         value={formData.nameEn ?? ""}
@@ -403,7 +403,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="userId" className="text-xs font-medium text-muted-foreground">User ID</Label>
+                      <Label htmlFor="userId" className="text-xs font-medium text-muted-foreground">{t({ ko: "로그인 ID", en: "User ID" })}</Label>
                       <Input
                         id="userId"
                         value={formData.userId ?? ""}
@@ -415,7 +415,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="birthDate" className="text-xs font-medium text-muted-foreground">Birth Date</Label>
+                      <Label htmlFor="birthDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "생년월일", en: "Birth Date" })}</Label>
                       <DatePickerHybrid
                         value={formData.birthDate ?? ""}
                         onChange={(v) => update("birthDate", v || undefined)}
@@ -423,7 +423,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="hireDate" className="text-xs font-medium text-muted-foreground">Hire Date</Label>
+                      <Label htmlFor="hireDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "입사일", en: "Hire Date" })}</Label>
                       <DatePickerHybrid
                         value={formData.hireDate ?? ""}
                         onChange={(v) => update("hireDate", v || undefined)}
@@ -431,7 +431,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">Phone</Label>
+                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t({ ko: "전화", en: "Phone" })}</Label>
                       <Input
                         id="phone"
                         value={formData.phone ?? ""}
@@ -446,7 +446,7 @@ export function CrewDetailPanel({
                         htmlFor="email"
                         className={cn("text-xs font-medium text-muted-foreground", errors.email && "text-destructive")}
                       >
-                        Email
+                        {t({ ko: "이메일", en: "Email" })}
                       </Label>
                       <Input
                         id="email"
@@ -472,7 +472,7 @@ export function CrewDetailPanel({
                   <h3 className="text-md font-semibold">{t({ ko: "역할·면허", en: "Role & License" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="crewRole" className="text-xs font-medium text-muted-foreground">Role</Label>
+                      <Label htmlFor="crewRole" className="text-xs font-medium text-muted-foreground">{t({ ko: "역할", en: "Role" })}</Label>
                       <Select
                         value={formData.crewRole ?? ""}
                         onValueChange={(v) => update("crewRole", v)}
@@ -488,7 +488,7 @@ export function CrewDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="licenseType" className="text-xs font-medium text-muted-foreground">License Type</Label>
+                      <Label htmlFor="licenseType" className="text-xs font-medium text-muted-foreground">{t({ ko: "면허 종류", en: "License Type" })}</Label>
                       <Input
                         id="licenseType"
                         value={formData.licenseType ?? ""}
@@ -499,7 +499,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="licenseNo" className="text-xs font-medium text-muted-foreground">License No</Label>
+                      <Label htmlFor="licenseNo" className="text-xs font-medium text-muted-foreground">{t({ ko: "면허 번호", en: "License No" })}</Label>
                       <Input
                         id="licenseNo"
                         value={formData.licenseNo ?? ""}
@@ -510,7 +510,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="licenseExpiry" className="text-xs font-medium text-muted-foreground">License Expiry</Label>
+                      <Label htmlFor="licenseExpiry" className="text-xs font-medium text-muted-foreground">{t({ ko: "면허 만료일", en: "License Expiry" })}</Label>
                       <DatePickerHybrid
                         value={formData.licenseExpiry ?? ""}
                         onChange={(v) => update("licenseExpiry", v || undefined)}
@@ -518,7 +518,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="medicalExpiry" className="text-xs font-medium text-muted-foreground">Medical Expiry</Label>
+                      <Label htmlFor="medicalExpiry" className="text-xs font-medium text-muted-foreground">{t({ ko: "신검 만료일", en: "Medical Expiry" })}</Label>
                       <DatePickerHybrid
                         value={formData.medicalExpiry ?? ""}
                         onChange={(v) => update("medicalExpiry", v || undefined)}
@@ -536,7 +536,7 @@ export function CrewDetailPanel({
                   </p>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">Total Flight Hours</Label>
+                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "총 비행시간", en: "Total Flight Hours" })}</Label>
                       <Input
                         id="totalFlightHours"
                         type="number"
@@ -550,7 +550,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="weightKg" className="text-xs font-medium text-muted-foreground">Weight (kg)</Label>
+                      <Label htmlFor="weightKg" className="text-xs font-medium text-muted-foreground">{t({ ko: "체중 (kg)", en: "Weight (kg)" })}</Label>
                       <Input
                         id="weightKg"
                         type="number"
