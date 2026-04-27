@@ -7,8 +7,4 @@
 # 개발 지침
 
 - docs/2-prd.md의 기술 스택 내용을 참조하여 개발한다.
-- docs/4-project-structure.md의 프로젝트 구조 원칙을 적용한다.
-- 테스트는 다음의 내용을 적용한다.
-
-* Jest + React Testing Library를 이용하여 단위 테스트 코드를 작성한다. (Next.js 내장 Jest 지원 활용)
-* 테스트 코드는 컴포넌트, 모듈이 위치한 디렉토리의 `__test__` 하위 디렉토리에 `.test.ts(x)` 확장자로 작성한다.
+- docs/4-project-structure.md의 프로젝트 구조 원칙을 적용한다 (테스트 컨벤션 포함).

@@ -65,6 +65,22 @@ export default function ReservationPage() {
     return map;
   }, [companyQuery.data]);
 
+  const companyOptions = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const c of companyQuery.data ?? []) {
+      if (c.companyName) set.add(c.companyName);
+    }
+    return Array.from(set).sort();
+  }, [companyQuery.data]);
+
+  const contractNoOptions = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const r of listQuery.data ?? []) {
+      if (r.contractNo) set.add(r.contractNo);
+    }
+    return Array.from(set).sort();
+  }, [listQuery.data]);
+
   const { scheduleCountMap, nextFlightDateMap, aircraftsMap } = React.useMemo(() => {
     const countMap: Record<string, number> = {};
     const nextMap: Record<string, string> = {};
@@ -187,6 +203,8 @@ export default function ReservationPage() {
               scheduleCountMap={scheduleCountMap}
               nextFlightDateMap={nextFlightDateMap}
               aircraftsMap={aircraftsMap}
+              companyOptions={companyOptions}
+              contractNoOptions={contractNoOptions}
             />
           }
           rightPanel={

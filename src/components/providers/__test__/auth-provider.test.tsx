@@ -1,4 +1,4 @@
-// AuthProvider 단위 테스트 — auth service mock 기반
+// AuthProvider 단위 테스트 — HttpOnly Cookie 기반 (fetchMe 호출 1번으로 세션 판정)
 import { render, screen, waitFor } from "@testing-library/react";
 import { AuthProvider, useAuth } from "@/components/providers/auth-provider";
 
@@ -12,17 +12,13 @@ jest.mock("next/navigation", () => ({
 }));
 
 // @/services/auth mock
-const getAccessTokenMock = jest.fn<string | null, []>();
 const fetchMeMock = jest.fn();
 const logoutMock = jest.fn();
 
 jest.mock("@/services/auth", () => ({
-  getAccessToken: () => getAccessTokenMock(),
   fetchMe: (...args: unknown[]) => fetchMeMock(...args),
   logout: (...args: unknown[]) => logoutMock(...args),
 }));
-
-// auth-provider 내부에서 token-storage 도 직접 쓰지 않으므로 별도 mock 불필요
 
 function Consumer() {
   const { user, isAuthenticated } = useAuth();
@@ -38,14 +34,12 @@ function Consumer() {
 describe("AuthProvider", () => {
   beforeEach(() => {
     replaceMock.mockReset();
-    getAccessTokenMock.mockReset();
     fetchMeMock.mockReset();
     logoutMock.mockReset();
     currentPathname = "/dashboard";
   });
 
-  test("토큰 있고 /auth/me 성공 → user 컨텍스트 노출", async () => {
-    getAccessTokenMock.mockReturnValue("valid-token");
+  test("/auth/me 성공 → user 컨텍스트 노출", async () => {
     fetchMeMock.mockResolvedValue({
       keycloakUserId: "uid1",
       loginId: "junghoon",
@@ -66,8 +60,8 @@ describe("AuthProvider", () => {
     expect(screen.getByTestId("status")).toHaveTextContent("yes");
   });
 
-  test("토큰 없음 → /login 으로 replace 호출", async () => {
-    getAccessTokenMock.mockReturnValue(null);
+  test("/auth/me 401(세션 없음) → /login 으로 replace", async () => {
+    fetchMeMock.mockRejectedValue(new Error("401"));
 
     render(
       <AuthProvider>
@@ -78,12 +72,10 @@ describe("AuthProvider", () => {
     await waitFor(() => {
       expect(replaceMock).toHaveBeenCalledWith("/login");
     });
-    expect(fetchMeMock).not.toHaveBeenCalled();
   });
 
-  test("/login 페이지에서 토큰 없어도 replace 호출 안 함", async () => {
+  test("/login 경로에서는 fetchMe 호출 자체를 스킵한다 (불필요한 401 노이즈 제거)", async () => {
     currentPathname = "/login";
-    getAccessTokenMock.mockReturnValue(null);
 
     render(
       <AuthProvider>
@@ -91,11 +83,11 @@ describe("AuthProvider", () => {
       </AuthProvider>
     );
 
-    // isReady 가 true 가 될 때까지 대기
     await waitFor(() => {
-      // AuthProvider 가 isReady=true 로 렌더 완료되면 children 가 나타남
       expect(screen.queryByTestId("status")).not.toBeNull();
     });
+    expect(fetchMeMock).not.toHaveBeenCalled();
     expect(replaceMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("status")).toHaveTextContent("no");
   });
 });

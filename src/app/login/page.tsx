@@ -1,21 +1,7 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { BringToFront } from "lucide-react";
 import { LoginForm } from "@/components/login/login-form";
-import { getAccessToken } from "@/lib/auth/token-storage";
 
 export default function LoginPage() {
-  const router = useRouter();
-
-  // 이미 인증된 경우 대시보드로 이동
-  useEffect(() => {
-    if (getAccessToken()) {
-      router.replace("/dashboard");
-    }
-  }, [router]);
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-[#0a1628] via-[#162447] to-[#1f4068]">
       <div className="w-full max-w-md">

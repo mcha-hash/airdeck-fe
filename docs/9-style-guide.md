@@ -17,6 +17,7 @@
 | ----- | ---------- | -------- | --------- |
 | 1.0.0 | 2026-04-17 | junghoon | 최초 작성 |
 | 1.1.0 | 2026-04-21 | junghoon | StatusBadge 색상 매핑을 ReservationContract 5단계 / OperationSchedule 6단계 UPPERCASE 기준으로 재정의 |
+| 1.2.0 | 2026-04-27 | junghoon | §7 에 툴팁(Tooltip) 표준 패턴 추가 (헤더 도구 모음 일관화) |
 
 ---
 
@@ -599,6 +600,81 @@ const CLEARANCE_STATUS_OPTIONS = ["ACTIVE", "PENDING", "EXPIRED", "SUSPENDED"] a
     내용
   </PopoverContent>
 </Popover>
+```
+
+### 툴팁
+
+shadcn/ui `Tooltip` (`@/components/ui/tooltip`) 을 기본으로 사용한다. 헤더 우측 도구 모음(`BackendStatus`, `SessionCountdown` 등)의 상태 정보 노출은 모두 동일한 패턴을 따른다.
+
+**규칙**
+
+- `Tooltip` 컴포넌트 자체에 `TooltipProvider` 가 내장되어 있으므로 별도 Provider 래핑 불필요.
+- 트리거가 인터랙티브 요소(`button` 등)인 경우 `<TooltipTrigger asChild>` 로 감싼다.
+- `TooltipContent` 의 위치는 헤더 도구 모음의 경우 `side="bottom"` 으로 통일.
+- 너비 제한이 필요할 때만 `max-w-xs` 를 부여 (한 줄 짧은 안내는 무지정).
+- 본문은 `space-y-1` 컨테이너 안에서 1) 제목 (`font-semibold`), 2) 핵심 값 (`text-[10px] opacity-80`), 3) 부가 정보 (`text-[10px] opacity-70`) 순으로 구성.
+- 식별자/원격 URL/시각 등 모노스페이스가 필요한 값은 `font-mono text-[10px] opacity-80`.
+- 에러 보조 텍스트는 `text-[10px] text-red-300` (다크 배경 위).
+- 트리거 버튼은 §3 시맨틱 색상에 맞춰 `online → green-600`, `warning → yellow-600`, `offline/expired → red-600`, `info/in-progress → primary` 토널 클래스를 적용한다.
+- 트리거 너비를 조절할 때 라벨은 `<span className="hidden sm:inline">` 로 감싸 모바일에서는 아이콘만 노출.
+
+**기본 패턴**
+
+```tsx
+<Tooltip>
+  <TooltipTrigger asChild>
+    <button
+      type="button"
+      aria-label="…"
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-md border px-2.5 h-9 text-xs font-mono transition-colors",
+        "disabled:opacity-60",
+        toneClass // online/offline/checking 등 상태별 색
+      )}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="hidden sm:inline">LABEL</span>
+    </button>
+  </TooltipTrigger>
+  <TooltipContent side="bottom" className="max-w-xs">
+    <div className="space-y-1">
+      <p className="font-semibold">상태 요약</p>
+      <p className="font-mono text-[10px] opacity-80">https://api.example.com</p>
+      <p className="text-[10px] opacity-70">마지막 체크: 13:42:08</p>
+      <p className="text-[10px] opacity-70">클릭 시 즉시 재확인</p>
+    </div>
+  </TooltipContent>
+</Tooltip>
+```
+
+**상태별 토널 클래스 (헤더 도구)**
+
+```tsx
+const toneClass = {
+  online:
+    "text-green-600 border-green-500/20 bg-green-500/10 hover:bg-green-500/15",
+  warning:
+    "text-yellow-600 border-yellow-500/20 bg-yellow-500/10 hover:bg-yellow-500/15",
+  offline:
+    "text-red-600 border-red-500/20 bg-red-500/10 hover:bg-red-500/15",
+  checking:
+    "text-primary border-primary/20 bg-primary/10 hover:bg-primary/15",
+  idle:
+    "text-muted-foreground border-border bg-background hover:bg-accent",
+}[status];
+```
+
+**안티패턴 (금지)**
+
+```tsx
+// ❌ HTML 의 title 속성으로만 안내 — 디자인/접근성 일관성 떨어짐
+<button title="세션 만료까지 ...">…</button>
+
+// ❌ 다른 폭/패딩 — 헤더 도구 모음의 시각적 정렬이 깨짐
+<TooltipContent className="w-72 p-4">…</TooltipContent>
+
+// ❌ TooltipProvider 중복 래핑 — Tooltip 컴포넌트가 이미 Provider 내장
+<TooltipProvider><Tooltip>…</Tooltip></TooltipProvider>
 ```
 
 ---

@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.4.0      |
+| 버전        | 1.6.0      |
 | 작성일      | 2026-04-16 |
-| 최종 수정일 | 2026-04-21 |
+| 최종 수정일 | 2026-04-27 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -26,6 +26,7 @@
 | 1.3.1 | 2026-04-21 | junghoon | 13.2 도메인별 상수 표에 `CREW_STATUS` · `COMPANY_STATUS` 추가                               |
 | 1.4.0 | 2026-04-21 | junghoon | 13.2 status 상수 키 전부 UPPERCASE 로 통일, `getStatusConfig` 내부 `.toUpperCase()` 정규화    |
 | 1.5.0 | 2026-04-21 | junghoon | §5.4 스토어 패턴 및 §7.2 타입 배치 예시를 FE TS 도메인 네이밍(OperationSchedule/ReservationContract/AircraftInfo)으로 정렬, §13.2 상태값 상수 예시 UPPERCASE 통일 |
+| 1.6.0 | 2026-04-27 | junghoon | §10 파일 네이밍에 E2E (`.spec.ts`, `e2e/<카테고리>/`) 추가, §2.2 에 e2e/ 루트 디렉토리 메모 추가, §14 테스트 절 신설 (Jest 단위 + Playwright E2E 통합) |
 
 ---
 
@@ -78,6 +79,8 @@ src/
 | `store/`      | Zustand 전역 상태               | 기능별 스토어 분리                         |
 | `types/`      | 공유 TypeScript 타입            | 여러 모듈에서 공유하는 타입만 배치         |
 | `assets/`     | 폰트, 이미지 등 정적 자산       | `fonts/`, `images/` 하위 폴더로 분류       |
+
+> 별도 루트 디렉토리: `e2e/` — Playwright E2E 테스트 (카테고리별 폴더 + gitignored 산출물). 실행/리포트 규칙은 `CLAUDE.md` 참조.
 
 ---
 
@@ -444,8 +447,10 @@ import { Button } from "../../components/ui/button";
 | Mock 데이터   | `mock-` 접두사       | `mock-data.ts`                  |
 | 타입 파일     | 도메인명             | `documentation.ts`              |
 | 서비스 파일   | `-service` 접미사    | `schedule-service.ts`           |
-| 테스트 파일   | `.test.ts(x)` 확장자 | `schedule-service.test.ts`      |
-| 테스트 폴더   | `__test__/`          | `services/__test__/`            |
+| 테스트 파일       | `.test.ts(x)` 확장자       | `schedule-service.test.ts`      |
+| 테스트 폴더       | `__test__/`               | `services/__test__/`            |
+| E2E 테스트 파일   | `.spec.ts` 확장자          | `login.spec.ts`                 |
+| E2E 테스트 폴더   | `e2e/<카테고리>/`         | `e2e/auth/`                     |
 
 ---
 
@@ -605,3 +610,55 @@ const { bg, border } = getTimelineBarClass(SCHEDULE_STATUS, schedule.status);
 - `color` 문자열 순서(`bg-` → `text-` → `border-`, 공백 분리)는 `getTimelineBarClass` 가 의존하므로 **반드시 유지**.
 - 같은 값을 의미적으로 공유하더라도(예: `ACTIVE`/`INACTIVE` 가 Heliport/Passenger 공통) **도메인별 상수로 분리**. 향후 도메인별 색상·아이콘 분기가 쉬움.
 - 구형 `statusColors`/`statusInfo` 로컬 매핑 패턴은 전 도메인에서 제거됨. 신규 도입 금지.
+
+---
+
+## 14. 테스트
+
+테스트는 두 계층으로 분리하여 작성한다.
+
+### 14.1 단위/컴포넌트 테스트 (Jest + React Testing Library)
+
+| 항목       | 내용                                                              |
+| ---------- | ----------------------------------------------------------------- |
+| 도구       | Jest + React Testing Library (Next.js 내장 Jest 지원 활용)        |
+| 파일 위치  | 컴포넌트·모듈 디렉토리 하위 `__test__/` (예: `services/__test__/auth.test.ts`) |
+| 파일 확장자 | `.test.ts` / `.test.tsx`                                          |
+| 실행       | `npm test`                                                        |
+| 환경       | jsdom (가상 브라우저)                                             |
+| 적합한 검증 | 로직, 포매팅, 상태 변환, 컴포넌트 DOM 단위, 훅 동작                |
+
+### 14.2 E2E 테스트 (Playwright)
+
+| 항목       | 내용                                                              |
+| ---------- | ----------------------------------------------------------------- |
+| 도구       | Playwright (Chromium)                                             |
+| 파일 위치  | `e2e/<카테고리>/*.spec.ts` (예: `e2e/auth/login.spec.ts`)         |
+| 파일 확장자 | `.spec.ts`                                                        |
+| 산출물     | 실패 시 `e2e/results/<카테고리>/`, HTML 리포트 `e2e/report/<카테고리>/` (모두 gitignored) |
+| 자격증명   | `.env.local` 의 `E2E_LOGIN_ID`, `E2E_LOGIN_PASSWORD` (Playwright config 가 dotenv 로 자동 로딩) |
+| 환경       | 실제 Chromium 브라우저 (nginx 진입점 `https://192.168.0.20`)     |
+| 적합한 검증 | 쿠키 정책(SameSite/HttpOnly), CORS, 라우팅 가드, 토스트, 카운트다운 1초 갱신, 보안 회귀 |
+
+### 14.3 npm scripts 매핑
+
+| 명령                              | 동작                                                  |
+| --------------------------------- | ----------------------------------------------------- |
+| `npm test`                        | Jest 단위/컴포넌트 테스트 전체 실행                   |
+| `npm run test:e2e`                | E2E 전체 실행 (산출물·리포트는 `*/all/`)              |
+| `npm run test:e2e:<카테고리>`     | 카테고리별 E2E 실행 (예: `npm run test:e2e:auth`)     |
+| `npm run test:e2e:ui`             | Playwright UI 모드 (인터랙티브 디버깅)                |
+| `npm run test:e2e:report`         | 직전 전체 실행 HTML 리포트 열기                       |
+| `npm run test:e2e:report:<카테고리>` | 카테고리별 직전 실행 HTML 리포트 열기              |
+
+### 14.4 카테고리 추가 절차
+
+새 카테고리(예: `crud`, `routing`)를 추가할 때:
+
+1. `e2e/<카테고리>/` 폴더 생성, `*.spec.ts` 작성
+2. `package.json` 의 scripts 에 두 줄 추가
+   ```json
+   "test:e2e:<카테고리>": "cross-env E2E_CATEGORY=<카테고리> playwright test e2e/<카테고리>",
+   "test:e2e:report:<카테고리>": "playwright show-report e2e/report/<카테고리>"
+   ```
+3. 산출물 폴더(`e2e/results/<카테고리>/`, `e2e/report/<카테고리>/`)는 자동 생성되며 `.gitignore` 의 `/e2e/results/`, `/e2e/report/` 룰에 자동 포함

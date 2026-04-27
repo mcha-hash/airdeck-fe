@@ -1,15 +1,14 @@
-// 인증 서비스 — BE auth-controller 경유 방식
-// POST /api/v1/auth/login 으로 로그인, JWT를 localStorage 에 저장
+// 인증 서비스 — BE auth-controller, HttpOnly Cookie 기반
+// 로그인 성공 시 BE 가 `Set-Cookie` 로 access/refresh 쿠키를 내려주고,
+// 브라우저가 자동 저장·전송한다. 응답 body 의 `access_token`/`refresh_token` 은 공존하지만 **FE 에서 무시**.
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { components } from "@/types/api";
 import { apiClient } from "@/lib/api/client";
 import {
-  getAccessToken,
-  getRefreshToken,
-  setTokens,
-  clearTokens,
-} from "@/lib/auth/token-storage";
+  clearSessionExpiresAt,
+  setSessionExpiresAt,
+} from "@/lib/auth/token-expiry";
 
 // ----- 타입 re-export (api.ts 스키마 기반) -----
 
@@ -22,9 +21,6 @@ export type PasswordChangeRequest = components["schemas"]["PasswordChangeRequest
 /** 앱 전반에서 사용하는 인증된 사용자 타입 */
 export type AuthUser = UserInfoResponse;
 
-// 토큰 저장소 re-export (앱 코드에서 편리하게 import 가능)
-export { getAccessToken, getRefreshToken, setTokens, clearTokens };
-
 // ----- 쿼리 키 팩토리 -----
 
 export const authKeys = {
@@ -35,60 +31,40 @@ export const authKeys = {
 
 /**
  * 로그인 — POST /api/v1/auth/login
- * 성공 시 토큰을 localStorage 에 저장.
+ * 성공 시 BE 가 `Set-Cookie` 로 HttpOnly 쿠키 발급. 응답 body 토큰은 무시.
  * 실패 시 자동 토스트는 억제 (login-form 이 친화적 메시지로 직접 표시).
  */
-export async function login(body: TokenRequest): Promise<TokenResponse> {
-  const tokens = await apiClient.post<TokenResponse>(
-    "/api/v1/auth/login",
-    body,
-    { skipAuth: true, skipErrorToast: true }
-  );
-  setTokens(tokens);
-  return tokens;
+export async function login(body: TokenRequest): Promise<void> {
+  const res = await apiClient.post<TokenResponse>("/api/v1/auth/login", body, {
+    skipErrorToast: true,
+  });
+  if (res?.expires_in) setSessionExpiresAt(res.expires_in);
 }
 
 /**
  * 토큰 갱신 — POST /api/v1/auth/refresh
- * refreshToken 없으면 즉시 throw, 실패 시 토큰 정리 후 throw
+ * body 없이 쿠키만으로 동작 (client.ts 의 `refreshAccessToken` 이 동일 경로로 처리하는
+ * 내부 경로 외에, 명시적 호출이 필요한 경우에만 사용).
  */
-export async function refresh(): Promise<TokenResponse> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    throw new Error("저장된 refresh token 이 없습니다.");
-  }
-  try {
-    const tokens = await apiClient.post<TokenResponse>(
-      "/api/v1/auth/refresh",
-      { refreshToken } satisfies RefreshRequest,
-      { skipAuth: true }
-    );
-    setTokens(tokens);
-    return tokens;
-  } catch (err) {
-    clearTokens();
-    throw err;
-  }
+export async function refresh(): Promise<void> {
+  const res = await apiClient.post<TokenResponse>(
+    "/api/v1/auth/refresh",
+    undefined
+  );
+  if (res?.expires_in) setSessionExpiresAt(res.expires_in);
 }
 
 /**
  * 로그아웃 — POST /api/v1/auth/logout
- * 성공/실패 무관하게 로컬 토큰 정리
+ * BE 가 `Set-Cookie: ... Max-Age=0` 으로 쿠키 제거.
  */
 export async function logout(): Promise<void> {
-  const refreshToken = getRefreshToken();
   try {
-    if (refreshToken) {
-      await apiClient.post<void>(
-        "/api/v1/auth/logout",
-        { refreshToken } satisfies RefreshRequest,
-        { skipAuth: true }
-      );
-    }
+    await apiClient.post<void>("/api/v1/auth/logout", undefined);
   } catch {
-    // 로그아웃 API 실패는 무시 (네트워크 오류 등)
+    // 네트워크 오류 등은 무시 — 쿠키 만료는 BE 판단에 맡긴다.
   } finally {
-    clearTokens();
+    clearSessionExpiresAt();
   }
 }
 
@@ -108,12 +84,12 @@ export async function changePassword(body: PasswordChangeRequest): Promise<void>
 
 // ----- TanStack Query 훅 -----
 
-/** 현재 로그인 사용자 정보 조회 훅 (토큰 있을 때만 활성화) */
+/** 현재 로그인 사용자 정보 조회 훅. 세션 여부는 서버(쿠키)가 판정. */
 export function useMe() {
   return useQuery({
     queryKey: authKeys.me(),
     queryFn: fetchMe,
-    enabled: !!getAccessToken(),
+    enabled: true,
   });
 }
 

@@ -1,129 +1,94 @@
-// auth 서비스 단위 테스트
-import {
-  getAccessToken,
-  getRefreshToken,
-  setTokens,
-  clearTokens,
-  login,
-  refresh,
-  logout,
-  fetchMe,
-} from "@/services/auth";
-import type { TokenResponse } from "@/services/auth";
+// auth 서비스 단위 테스트 — HttpOnly Cookie 기반 (JS 토큰 저장 없음)
+import { login, refresh, logout, fetchMe } from "@/services/auth";
+import { getSessionExpiresAt } from "@/lib/auth/token-expiry";
 
 // apiClient mock
 const apiPostMock = jest.fn();
 const apiGetMock = jest.fn();
+const apiPutMock = jest.fn();
 
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     post: (...args: unknown[]) => apiPostMock(...args),
     get: (...args: unknown[]) => apiGetMock(...args),
-    put: jest.fn(),
+    put: (...args: unknown[]) => apiPutMock(...args),
   },
 }));
 
-// localStorage mock (JSDOM 기본 제공이나 명시적 초기화)
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => { store[key] = value; },
-    removeItem: (key: string) => { delete store[key]; },
-    clear: () => { store = {}; },
-  };
-})();
-Object.defineProperty(window, "localStorage", { value: localStorageMock });
-
-const SAMPLE_TOKENS: TokenResponse = {
-  access_token: "acc-token",
-  refresh_token: "ref-token",
-  expires_in: 3600,
-  token_type: "Bearer",
-};
-
-describe("토큰 저장소", () => {
-  beforeEach(() => localStorageMock.clear());
-
-  test("setTokens 후 getAccessToken/getRefreshToken 반환", () => {
-    setTokens(SAMPLE_TOKENS);
-    expect(getAccessToken()).toBe("acc-token");
-    expect(getRefreshToken()).toBe("ref-token");
-  });
-
-  test("clearTokens 후 null 반환", () => {
-    setTokens(SAMPLE_TOKENS);
-    clearTokens();
-    expect(getAccessToken()).toBeNull();
-    expect(getRefreshToken()).toBeNull();
-  });
-});
-
-describe("auth API 함수", () => {
+describe("auth API 함수 (Cookie 기반)", () => {
   beforeEach(() => {
-    localStorageMock.clear();
     apiPostMock.mockReset();
     apiGetMock.mockReset();
+    apiPutMock.mockReset();
+    window.localStorage.clear();
   });
 
-  test("login: POST /auth/login 호출 + setTokens 검증", async () => {
-    apiPostMock.mockResolvedValue(SAMPLE_TOKENS);
+  test("login: POST /auth/login 호출 + skipErrorToast 옵션. 응답 body 토큰은 저장하지 않음", async () => {
+    apiPostMock.mockResolvedValue({
+      access_token: "acc",
+      refresh_token: "ref",
+      expires_in: 3600,
+      token_type: "Bearer",
+    });
 
-    const result = await login({ loginId: "admin", password: "1234" });
+    await login({ loginId: "admin", password: "1234" });
 
     expect(apiPostMock).toHaveBeenCalledWith(
       "/api/v1/auth/login",
       { loginId: "admin", password: "1234" },
-      { skipAuth: true, skipErrorToast: true }
+      { skipErrorToast: true }
     );
-    expect(result).toEqual(SAMPLE_TOKENS);
-    // 토큰이 저장되었는지 확인
-    expect(getAccessToken()).toBe("acc-token");
   });
 
-  test("refresh: refreshToken 없으면 throw", async () => {
-    await expect(refresh()).rejects.toThrow("저장된 refresh token 이 없습니다.");
-    expect(apiPostMock).not.toHaveBeenCalled();
+  test("login: 응답의 expires_in 으로 세션 만료 시각을 갱신한다", async () => {
+    const now = 1_700_000_000_000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    apiPostMock.mockResolvedValue({ expires_in: 1800 });
+
+    await login({ loginId: "admin", password: "1234" });
+
+    expect(getSessionExpiresAt()).toBe(now + 1800 * 1000);
   });
 
-  test("refresh: refreshToken 있으면 POST /auth/refresh + setTokens", async () => {
-    setTokens(SAMPLE_TOKENS); // refresh_token 미리 저장
-    const newTokens: TokenResponse = { ...SAMPLE_TOKENS, access_token: "new-acc" };
-    apiPostMock.mockResolvedValue(newTokens);
+  test("refresh: POST /auth/refresh 를 body 없이 호출 (쿠키만)", async () => {
+    apiPostMock.mockResolvedValue(undefined);
 
-    const result = await refresh();
+    await refresh();
 
-    expect(apiPostMock).toHaveBeenCalledWith(
-      "/api/v1/auth/refresh",
-      { refreshToken: "ref-token" },
-      { skipAuth: true }
-    );
-    expect(result.access_token).toBe("new-acc");
-    expect(getAccessToken()).toBe("new-acc");
+    expect(apiPostMock).toHaveBeenCalledWith("/api/v1/auth/refresh", undefined);
   });
 
-  test("logout: POST /auth/logout 호출 + clearTokens (성공 경우)", async () => {
-    setTokens(SAMPLE_TOKENS);
+  test("refresh: 응답의 expires_in 으로 세션 만료 시각을 갱신한다", async () => {
+    const now = 1_700_000_000_000;
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    apiPostMock.mockResolvedValue({ expires_in: 600 });
+
+    await refresh();
+
+    expect(getSessionExpiresAt()).toBe(now + 600 * 1000);
+  });
+
+  test("logout: POST /auth/logout 를 body 없이 호출 (쿠키는 BE 가 제거)", async () => {
     apiPostMock.mockResolvedValue(undefined);
 
     await logout();
 
-    expect(apiPostMock).toHaveBeenCalledWith(
-      "/api/v1/auth/logout",
-      { refreshToken: "ref-token" },
-      { skipAuth: true }
-    );
-    expect(getAccessToken()).toBeNull();
-    expect(getRefreshToken()).toBeNull();
+    expect(apiPostMock).toHaveBeenCalledWith("/api/v1/auth/logout", undefined);
   });
 
-  test("logout: API 실패해도 clearTokens 호출됨", async () => {
-    setTokens(SAMPLE_TOKENS);
+  test("logout: API 실패해도 throw 하지 않는다 (네트워크 오류 무시)", async () => {
     apiPostMock.mockRejectedValue(new Error("network error"));
 
-    // logout 은 finally 에서 clearTokens 하므로 에러를 throw 하지 않음
     await expect(logout()).resolves.toBeUndefined();
-    expect(getAccessToken()).toBeNull();
+  });
+
+  test("logout: 세션 만료 시각을 정리한다 (API 실패 여부와 무관)", async () => {
+    window.localStorage.setItem("airdeck.session.expires_at", "9999999999999");
+    apiPostMock.mockRejectedValue(new Error("network error"));
+
+    await logout();
+
+    expect(getSessionExpiresAt()).toBeNull();
   });
 
   test("fetchMe: GET /auth/me 호출", async () => {

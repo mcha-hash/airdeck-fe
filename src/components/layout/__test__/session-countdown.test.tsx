@@ -1,0 +1,141 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { SessionCountdown } from "@/components/layout/session-countdown";
+import { setSessionExpiresAt } from "@/lib/auth/token-expiry";
+import { refresh as refreshSession } from "@/services/auth";
+import { toast } from "sonner";
+
+jest.mock("@/services/auth", () => ({
+  refresh: jest.fn(),
+}));
+
+jest.mock("sonner", () => ({
+  toast: {
+    success: jest.fn(),
+    error: jest.fn(),
+  },
+}));
+
+const refreshMock = refreshSession as jest.MockedFunction<typeof refreshSession>;
+const toastSuccessMock = toast.success as jest.MockedFunction<typeof toast.success>;
+const toastErrorMock = toast.error as jest.MockedFunction<typeof toast.error>;
+
+describe("SessionCountdown", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    refreshMock.mockReset();
+    refreshMock.mockResolvedValue(undefined);
+    toastSuccessMock.mockReset();
+    toastErrorMock.mockReset();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test("저장된 만료 시각이 없으면 아무것도 렌더하지 않는다", () => {
+    const { container } = render(<SessionCountdown />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  test("만료까지 남은 시간을 MM:SS 로 표시한다", () => {
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(125);
+
+    render(<SessionCountdown />);
+
+    expect(screen.getByTestId("session-countdown")).toHaveTextContent("02:05");
+  });
+
+  test("시간이 흐르면 1초 단위로 갱신된다", () => {
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(600);
+
+    render(<SessionCountdown />);
+    expect(screen.getByTestId("session-countdown")).toHaveTextContent("10:00");
+
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+
+    expect(screen.getByTestId("session-countdown")).toHaveTextContent("09:57");
+  });
+
+  test("만료 후에는 00:00 로 고정된다 (음수 표시 없음)", () => {
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(2);
+
+    render(<SessionCountdown />);
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    expect(screen.getByTestId("session-countdown")).toHaveTextContent("00:00");
+  });
+
+  test("만료 1분 초과면 자동 갱신을 호출하지 않는다", () => {
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(120);
+
+    render(<SessionCountdown />);
+
+    act(() => {
+      jest.advanceTimersByTime(30_000);
+    });
+
+    expect(refreshMock).not.toHaveBeenCalled();
+  });
+
+  test("만료 1분 이내로 진입하면 자동 갱신을 1회만 호출한다", () => {
+    refreshMock.mockResolvedValue(undefined);
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(70); // 1분 10초
+
+    render(<SessionCountdown />);
+    expect(refreshMock).not.toHaveBeenCalled();
+
+    // 11초 진행 → 남은 59초 (임계 진입)
+    act(() => {
+      jest.advanceTimersByTime(11_000);
+    });
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+
+    // 추가로 더 흘러도 같은 만료 시각이라 추가 호출 없음
+    act(() => {
+      jest.advanceTimersByTime(20_000);
+    });
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("클릭 시 수동 갱신: refresh 호출 + 성공 토스트", async () => {
+    refreshMock.mockResolvedValue(undefined);
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(600);
+
+    render(<SessionCountdown />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("session-countdown"));
+    });
+
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    expect(toastSuccessMock).toHaveBeenCalledWith("세션이 연장되었습니다.");
+  });
+
+  test("클릭 시 수동 갱신 실패하면 에러 토스트", async () => {
+    refreshMock.mockRejectedValue(new Error("network"));
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(600);
+
+    render(<SessionCountdown />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("session-countdown"));
+    });
+
+    expect(toastErrorMock).toHaveBeenCalledWith(
+      "세션 연장에 실패했습니다. 다시 로그인해 주세요."
+    );
+  });
+});

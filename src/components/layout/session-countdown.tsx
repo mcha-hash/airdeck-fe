@@ -1,0 +1,134 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Clock, RotateCw } from "lucide-react";
+import { toast } from "sonner";
+import { getSessionExpiresAt } from "@/lib/auth/token-expiry";
+import { refresh as refreshSession } from "@/services/auth";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+// 만료 1분 전부터 백그라운드 자동 갱신 시도. 같은 만료 시각에 대해 1회만 호출.
+const PROACTIVE_REFRESH_THRESHOLD_MS = 60_000;
+
+function formatRemaining(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function formatExpiresAt(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString("ko-KR");
+}
+
+export function SessionCountdown() {
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const lastAutoTriedExpRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    function tick() {
+      const exp = getSessionExpiresAt();
+      if (exp == null) {
+        setRemainingMs(null);
+        setExpiresAt(null);
+        return;
+      }
+      const remaining = Math.max(0, exp - Date.now());
+      setRemainingMs(remaining);
+      setExpiresAt(exp);
+
+      if (
+        remaining > 0 &&
+        remaining <= PROACTIVE_REFRESH_THRESHOLD_MS &&
+        lastAutoTriedExpRef.current !== exp
+      ) {
+        lastAutoTriedExpRef.current = exp;
+        // 실패해도 client.ts 의 401 → refresh → redirect 흐름이 후속 처리.
+        void refreshSession().catch(() => {});
+      }
+    }
+
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  async function handleClick() {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await refreshSession();
+      toast.success("세션이 연장되었습니다.");
+    } catch {
+      toast.error("세션 연장에 실패했습니다. 다시 로그인해 주세요.");
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
+
+  if (remainingMs == null || expiresAt == null) return null;
+
+  const isWarning = remainingMs <= PROACTIVE_REFRESH_THRESHOLD_MS;
+  const isExpired = remainingMs <= 0;
+
+  const toneClass = isExpired
+    ? "text-red-600 border-red-500/20 bg-red-500/10 hover:bg-red-500/15"
+    : isWarning
+      ? "text-yellow-600 border-yellow-500/20 bg-yellow-500/10 hover:bg-yellow-500/15"
+      : "text-muted-foreground border-border bg-background hover:bg-accent";
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={handleClick}
+          disabled={isRefreshing}
+          aria-label="세션 남은 시간 (클릭하면 연장)"
+          className={cn(
+            "inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 h-9 text-xs font-mono tabular-nums transition-colors",
+            "disabled:opacity-60",
+            toneClass
+          )}
+          data-testid="session-countdown"
+        >
+          {isRefreshing ? (
+            <RotateCw className="h-4 w-4 shrink-0 animate-spin" />
+          ) : (
+            <Clock className="h-4 w-4 shrink-0" />
+          )}
+          <span className="hidden sm:inline">
+            {formatRemaining(remainingMs)}
+          </span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-xs">
+        <div className="space-y-1">
+          <p className="font-semibold">
+            {isExpired
+              ? "세션이 만료되었습니다"
+              : isWarning
+                ? "세션 만료 임박"
+                : "세션 활성"}
+          </p>
+          <p className="text-[10px] opacity-80">
+            남은 시간: {formatRemaining(remainingMs)}
+          </p>
+          <p className="text-[10px] opacity-70">
+            만료 시각: {formatExpiresAt(expiresAt)}
+          </p>
+          <p className="text-[10px] opacity-70">
+            만료 1분 전 자동 갱신 / 클릭 시 즉시 연장
+          </p>
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}

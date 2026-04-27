@@ -9,7 +9,13 @@
       "Bash(curl *)",
       "Bash(git *)",
       "Bash(bash scripts/deploy.sh)",
-      "Bash(npm run deploy)"
+      "Bash(npm run deploy)",
+      "Bash(npx jest *)",
+      "Bash(npx tsc *)",
+      "Bash(bash /c/Work/K-Aviation/AirDeck/scripts/deploy.sh)",
+      "Bash(npx playwright *)",
+      "Bash(ssh *)",
+      "Bash(grep -E '^\\(test-results|playwright-report|blob-report|playwright|coverage\\)$')"
     ]
   }
 }

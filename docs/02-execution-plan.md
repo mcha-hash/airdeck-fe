@@ -58,7 +58,9 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 - 매 Phase 종료 시 해당 모듈 CRUD 회귀
 - BE 스펙 변경 시 `npm run gen:api` 우선 실행
-- 테스트: `Jest + React Testing Library`, 컴포넌트/모듈 디렉토리 하위 `__test__/*.test.ts(x)` (CLAUDE.md 지침)
+- 테스트
+  - 단위/컴포넌트: `Jest + React Testing Library`, 컴포넌트/모듈 디렉토리 하위 `__test__/*.test.ts(x)` (CLAUDE.md 지침)
+  - E2E: `Playwright (Chromium)`, `e2e/<카테고리>/*.spec.ts` (예: `e2e/auth/login.spec.ts`). 실패 산출물·HTML 리포트는 `e2e/results/<카테고리>/`, `e2e/report/<카테고리>/` 에 자동 생성 (gitignored). 자격증명은 `.env.local` 의 `E2E_LOGIN_ID/PASSWORD`.
 
 **협업**
 

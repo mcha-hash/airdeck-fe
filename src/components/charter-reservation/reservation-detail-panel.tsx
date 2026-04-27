@@ -1211,7 +1211,7 @@ export function ReservationDetailPanel({
                               {/* 본문: Journey + 기체 */}
                               <div className="space-y-1.5">
                                 {/* Journey Line */}
-                                <div className="flex items-start gap-1.5">
+                                <div className="flex items-center gap-1.5">
                                   {/* 출발 */}
                                   <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">
                                     <span className="font-mono font-semibold text-sm text-foreground leading-tight">{depCode}</span>
@@ -1221,12 +1221,10 @@ export function ReservationDetailPanel({
                                     <span className="text-xxs text-muted-foreground uppercase leading-tight">ETD</span>
                                   </div>
                                   {/* 연결선 + 중앙 아이콘 */}
-                                  <div className="flex-1 flex flex-col items-stretch justify-start pt-1.5">
-                                    <div className="flex items-center">
-                                      <div className="flex-1 border-t border-dashed border-border" />
-                                      <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
-                                      <div className="flex-1 border-t border-dashed border-border" />
-                                    </div>
+                                  <div className="flex-1 flex items-center">
+                                    <div className="flex-1 border-t border-dashed border-border" />
+                                    <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
+                                    <div className="flex-1 border-t border-dashed border-border" />
                                   </div>
                                   {/* 도착 */}
                                   <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">
@@ -1346,7 +1344,7 @@ export function ReservationDetailPanel({
                               {/* 본문: Journey + 기체 */}
                               <div className="space-y-1.5">
                                 {/* Journey Line */}
-                                <div className="flex items-start gap-1.5">
+                                <div className="flex items-center gap-1.5">
                                   {/* 출발 */}
                                   <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">
                                     <span className="font-mono font-semibold text-sm text-foreground leading-tight">{depCode}</span>
@@ -1356,12 +1354,10 @@ export function ReservationDetailPanel({
                                     <span className="text-xxs text-muted-foreground uppercase leading-tight">ETD</span>
                                   </div>
                                   {/* 연결선 + 중앙 아이콘 */}
-                                  <div className="flex-1 flex flex-col items-stretch justify-start pt-1.5">
-                                    <div className="flex items-center">
-                                      <div className="flex-1 border-t border-dashed border-border" />
-                                      <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
-                                      <div className="flex-1 border-t border-dashed border-border" />
-                                    </div>
+                                  <div className="flex-1 flex items-center">
+                                    <div className="flex-1 border-t border-dashed border-border" />
+                                    <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
+                                    <div className="flex-1 border-t border-dashed border-border" />
                                   </div>
                                   {/* 도착 */}
                                   <div className="flex flex-col items-center min-w-[3.25rem] rounded-md border bg-muted/40 px-2 py-1">

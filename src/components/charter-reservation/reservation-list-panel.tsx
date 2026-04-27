@@ -31,6 +31,8 @@ interface ReservationListPanelProps {
   scheduleCountMap?: Record<string, number>;
   nextFlightDateMap?: Record<string, string>;
   aircraftsMap?: Record<string, string[]>;
+  companyOptions?: readonly string[];
+  contractNoOptions?: readonly string[];
 }
 
 function buildColumns(
@@ -110,6 +112,8 @@ export function ReservationListPanel({
   scheduleCountMap = {},
   nextFlightDateMap = {},
   aircraftsMap = {},
+  companyOptions = [],
+  contractNoOptions = [],
 }: ReservationListPanelProps) {
   const columns = React.useMemo(
     () => buildColumns(companyMap, scheduleCountMap, nextFlightDateMap),
@@ -118,7 +122,11 @@ export function ReservationListPanel({
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
-        <ReservationFilters onFilter={onFilter} />
+        <ReservationFilters
+          onFilter={onFilter}
+          companyOptions={companyOptions}
+          contractNoOptions={contractNoOptions}
+        />
         <ReservationStatusCards reservations={reservations} />
 
         <div className="flex justify-end items-center gap-2">

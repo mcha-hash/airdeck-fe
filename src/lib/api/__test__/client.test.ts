@@ -1,26 +1,12 @@
-// api client 단위 테스트 — token-storage mock 기반
+// api client 단위 테스트 — HttpOnly Cookie 기반 (credentials: 'include')
 import { request } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-
-// @/lib/auth/token-storage mock
-const getAccessTokenMock = jest.fn<string | null, []>();
-const getRefreshTokenMock = jest.fn<string | null, []>();
-const setTokensMock = jest.fn();
-const clearTokensMock = jest.fn();
-
-jest.mock("@/lib/auth/token-storage", () => ({
-  getAccessToken: () => getAccessTokenMock(),
-  getRefreshToken: () => getRefreshTokenMock(),
-  setTokens: (...args: unknown[]) => setTokensMock(...args),
-  clearTokens: () => clearTokensMock(),
-}));
 
 jest.mock("sonner", () => ({
   toast: {
     error: jest.fn(),
   },
 }));
-
 
 describe("api client", () => {
   const originalFetch = global.fetch;
@@ -31,13 +17,9 @@ describe("api client", () => {
       ...originalEnv,
       NEXT_PUBLIC_API_BASE_URL: "http://api.test",
     };
-    getAccessTokenMock.mockReset();
-    getRefreshTokenMock.mockReset();
-    setTokensMock.mockReset();
-    clearTokensMock.mockReset();
-    // 기본: access token 있음
-    getAccessTokenMock.mockReturnValue("current-token");
-    getRefreshTokenMock.mockReturnValue(null);
+    // jsdom 쿠키 클리어 — `document.cookie = ""` 은 삭제가 아니므로 expires 과거로 지정
+    document.cookie =
+      "XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
   });
 
   afterEach(() => {
@@ -61,15 +43,44 @@ describe("api client", () => {
     return fetchMock;
   };
 
-  test("요청 시 Authorization: Bearer 헤더를 자동 부착한다", async () => {
+  test("모든 요청은 credentials: 'include' 로 호출된다 (HttpOnly Cookie 전송)", async () => {
+    const fetchMock = mockFetchOnce(200, { ok: true });
+
+    await request("/api/v1/ping");
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.credentials).toBe("include");
+  });
+
+  test("Authorization 헤더는 자동 주입되지 않는다 (Bearer 토큰 폐기)", async () => {
     const fetchMock = mockFetchOnce(200, { id: 1 });
 
-    await request<{ id: number }>("/api/v1/aircraft/1");
+    await request("/api/v1/aircraft/1");
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0];
     const headers = init.headers as Headers;
-    expect(headers.get("Authorization")).toBe("Bearer current-token");
+    expect(headers.get("Authorization")).toBeNull();
+  });
+
+  test("XSRF-TOKEN 쿠키가 있으면 X-XSRF-TOKEN 헤더로 복사한다 (Double Submit CSRF)", async () => {
+    document.cookie = "XSRF-TOKEN=abc-123";
+    const fetchMock = mockFetchOnce(200, {});
+
+    await request("/api/v1/ping");
+
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = init.headers as Headers;
+    expect(headers.get("X-XSRF-TOKEN")).toBe("abc-123");
+  });
+
+  test("XSRF-TOKEN 쿠키가 없으면 X-XSRF-TOKEN 헤더는 없다 (CSRF off 시 무해)", async () => {
+    const fetchMock = mockFetchOnce(200, {});
+
+    await request("/api/v1/ping");
+
+    const [, init] = fetchMock.mock.calls[0];
+    const headers = init.headers as Headers;
+    expect(headers.get("X-XSRF-TOKEN")).toBeNull();
   });
 
   test("응답 JSON 을 그대로 반환한다", async () => {
@@ -91,37 +102,19 @@ describe("api client", () => {
     expect(result[0].id).toBe(1);
   });
 
-  test("401 응답 + refreshToken 없으면 clearTokens 호출 + ApiError(401) throw", async () => {
-    mockFetchOnce(401, { message: "unauthorized" });
-    getRefreshTokenMock.mockReturnValue(null);
-
-    await expect(request("/api/v1/aircraft")).rejects.toBeInstanceOf(ApiError);
-    expect(clearTokensMock).toHaveBeenCalled();
-  });
-
-  test("401 응답 + refreshToken 있으면 refresh 후 재시도, 성공 시 결과 반환", async () => {
-    const newTokens = {
-      access_token: "new-token",
-      refresh_token: "new-ref",
-      expires_in: 3600,
-      token_type: "Bearer",
-    };
-    getRefreshTokenMock.mockReturnValue("ref-token");
-
+  test("401 → refresh 성공하면 원요청 재시도하여 결과 반환", async () => {
     let callCount = 0;
     global.fetch = jest.fn().mockImplementation(async (url: string) => {
       callCount++;
-      // /auth/refresh 요청
       if (String(url).includes("/auth/refresh")) {
         return {
           status: 200,
           ok: true,
           headers: new Headers({ "content-type": "application/json" }),
-          json: async () => newTokens,
-          text: async () => JSON.stringify(newTokens),
+          json: async () => ({}),
+          text: async () => "{}",
         };
       }
-      // 최초 요청은 401, 재시도는 200
       if (callCount === 1) {
         return {
           status: 401,
@@ -142,10 +135,47 @@ describe("api client", () => {
 
     const result = await request<{ id: number }>("/api/v1/aircraft/99");
     expect(result).toEqual({ id: 99 });
-    expect(setTokensMock).toHaveBeenCalledWith(newTokens);
   });
 
-  test("쿼리 파라미터를 URL에 붙인다", async () => {
+  test("401 + refresh 실패 → ApiError(401) throw (redirect 는 window.location.replace 로 위임)", async () => {
+    let calls = 0;
+    global.fetch = jest.fn().mockImplementation(async (url: string) => {
+      calls++;
+      if (String(url).includes("/auth/refresh")) {
+        return {
+          status: 401,
+          ok: false,
+          headers: new Headers({ "content-type": "application/json" }),
+          json: async () => ({}),
+          text: async () => "",
+        };
+      }
+      return {
+        status: 401,
+        ok: false,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ message: "unauthorized" }),
+        text: async () => "unauthorized",
+      };
+    }) as unknown as typeof fetch;
+
+    await expect(request("/api/v1/aircraft")).rejects.toBeInstanceOf(ApiError);
+    expect(calls).toBeGreaterThanOrEqual(2); // 원요청 + refresh
+  });
+
+  test("auth 엔드포인트(/api/v1/auth/*) 401 은 refresh/redirect 대상 외", async () => {
+    const fetchMock = mockFetchOnce(401, { message: "bad credentials" });
+
+    await expect(
+      request("/api/v1/auth/login", { method: "POST" })
+    ).rejects.toMatchObject({
+      status: 401,
+    });
+    // refresh 가 호출되지 않아야 함 — 원요청 1회뿐
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("쿼리 파라미터를 URL 에 붙인다", async () => {
     const fetchMock = mockFetchOnce(200, []);
 
     await request("/api/v1/aircraft", {

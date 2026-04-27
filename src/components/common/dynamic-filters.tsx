@@ -18,13 +18,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CalendarIcon, Search, Filter } from "lucide-react";
+import {
+  CalendarIcon,
+  Search,
+  Filter,
+  ChevronsUpDown,
+  Check,
+} from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker"; // 🟩 DateRange 타입 import
 
 export type FilterFieldConfig = {
-  type: "text" | "select" | "date-range";
+  type: "text" | "select" | "combobox" | "date-range";
   name: string;
   label: string;
   placeholder?: string;
@@ -57,6 +63,9 @@ const getInitialState = (config: FilterFieldConfig[]) => {
           break;
         case "select":
           initialState[field.name] = "All";
+          break;
+        case "combobox":
+          initialState[field.name] = "";
           break;
         case "date-range":
           initialState[field.name] = createDefaultDateRange();
@@ -111,6 +120,7 @@ export function DynamicFilters({
     const field = filterConfig.find((f) => f.name === key);
     if (!field) return false;
     if (field.type === "select") return value !== "All";
+    if (field.type === "combobox") return !!value;
     if (field.type === "date-range") return !!value.from || !!value.to;
     return !!value;
   });
@@ -163,6 +173,16 @@ export function DynamicFilters({
                     ))}
                   </SelectContent>
                 </Select>
+              );
+            case "combobox":
+              return (
+                <ComboboxField
+                  name={name}
+                  placeholder={placeholder}
+                  options={options ?? []}
+                  value={value as string}
+                  onChange={(v) => handleValueChange(name, v)}
+                />
               );
             case "date-range":
               const dateRange = value as { from?: Date; to?: Date };
@@ -240,5 +260,112 @@ export function DynamicFilters({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+interface ComboboxFieldProps {
+  name: string;
+  placeholder?: string;
+  options: readonly string[];
+  value: string;
+  onChange: (v: string) => void;
+}
+
+function ComboboxField({
+  name,
+  placeholder,
+  options,
+  value,
+  onChange,
+}: ComboboxFieldProps) {
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  const filtered = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => o.toLowerCase().includes(q));
+  }, [options, query]);
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          id={name}
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="h-8 w-full justify-between text-sm font-normal"
+        >
+          <span className={cn("truncate", !value && "text-muted-foreground")}>
+            {value || placeholder || "Select"}
+          </span>
+          <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="p-0"
+        align="start"
+        style={{ width: "var(--radix-popover-trigger-width)" }}
+      >
+        <div className="p-2 border-b border-border">
+          <Input
+            placeholder="Search..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-8 text-sm"
+            autoFocus
+          />
+        </div>
+        <div className="max-h-60 overflow-y-auto p-1">
+          <button
+            type="button"
+            className={cn(
+              "w-full text-left text-sm rounded-sm px-2 py-1.5 hover:bg-accent flex items-center justify-between text-muted-foreground",
+              !value && "bg-accent/50"
+            )}
+            onClick={() => {
+              onChange("");
+              setQuery("");
+              setOpen(false);
+            }}
+          >
+            <span>All</span>
+            {!value && <Check className="h-3.5 w-3.5" />}
+          </button>
+          {filtered.length === 0 ? (
+            <div className="text-xs text-muted-foreground text-center py-4">
+              No matches
+            </div>
+          ) : (
+            filtered.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                className={cn(
+                  "w-full text-left text-sm rounded-sm px-2 py-1.5 hover:bg-accent flex items-center justify-between",
+                  value === opt && "bg-accent"
+                )}
+                onClick={() => {
+                  onChange(opt);
+                  setQuery("");
+                  setOpen(false);
+                }}
+              >
+                <span className="truncate">{opt}</span>
+                {value === opt && (
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

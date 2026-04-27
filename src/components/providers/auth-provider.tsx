@@ -12,7 +12,6 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   fetchMe,
   logout as authLogout,
-  getAccessToken,
   type AuthUser,
 } from "@/services/auth";
 
@@ -38,26 +37,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const pathname = usePathname();
 
   useEffect(() => {
+    // /login 경로에선 비로그인이 정상 상태이므로 fetchMe 자체를 스킵.
+    // 불필요한 401 노이즈를 콘솔/네트워크 탭에서 제거하기 위함.
+    if (pathname === "/login") {
+      setIsReady(true);
+      return;
+    }
+
     let cancelled = false;
 
     (async () => {
       try {
-        const token = getAccessToken();
-
-        if (!token) {
-          if (pathname !== "/login") {
-            router.replace("/login");
-          }
-          return;
-        }
-
+        // 세션 여부는 HttpOnly 쿠키 소지 여부를 BE 가 판정 (GET /auth/me).
+        // 실패(401) 시 로그인 페이지로 유도.
         const me = await fetchMe().catch(() => null);
         if (cancelled) return;
 
         if (!me) {
-          if (pathname !== "/login") {
-            router.replace("/login");
-          }
+          router.replace("/login");
           return;
         }
 
@@ -70,7 +67,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => {
       cancelled = true;
     };
-    // 초기 마운트 1회만 실행 (pathname 변경 시엔 /login 페이지 내부에서 처리)
+    // 초기 마운트 1회만 실행. pathname 변경에는 반응하지 않음 (라우팅 이동 시 컴포넌트 트리는 유지됨).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

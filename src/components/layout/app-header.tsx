@@ -15,6 +15,7 @@ import {
 import { ThemeToggle } from "./theme-toggle";
 import { BackendStatus } from "./backend-status";
 import { EventLogsPopover } from "./event-logs-popover";
+import { SessionCountdown } from "./session-countdown";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Languages } from "lucide-react";
 
@@ -74,6 +75,8 @@ export function AppHeader() {
         </div>
 
         <div className="flex items-center gap-4">
+          <SessionCountdown />
+
           <BackendStatus />
 
           <ThemeToggle />

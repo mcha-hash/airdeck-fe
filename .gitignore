@@ -13,6 +13,11 @@
 # testing
 /coverage
 
+# playwright (코드와 산출물 모두 e2e/ 하위에서 관리)
+/e2e/results/
+/e2e/report/
+/e2e/.cache/
+
 # next.js
 /.next/
 /out/

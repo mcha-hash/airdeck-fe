@@ -1,18 +1,12 @@
 import { toast } from "sonner";
-import {
-  getAccessToken,
-  getRefreshToken,
-  setTokens,
-  clearTokens,
-} from "@/lib/auth/token-storage";
 import { ApiError } from "@/lib/api/types";
+import { setSessionExpiresAt } from "@/lib/auth/token-expiry";
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 export interface ApiRequestInit extends Omit<RequestInit, "body"> {
   query?: Query;
   body?: unknown;
-  skipAuth?: boolean;
   /** 자동 `toast.error` 호출을 억제. 호출부에서 도메인 맥락의 메시지를 직접 표시할 때 사용. */
   skipErrorToast?: boolean;
   /** 내부용: refresh 후 재시도 여부 플래그 (무한 루프 방지) */
@@ -40,13 +34,19 @@ function buildUrl(path: string, query?: Query): string {
   return url.toString();
 }
 
-/** Authorization 헤더 부착. skipAuth 이거나 토큰 없으면 생략. */
-function attachAuthHeader(headers: Headers, skipAuth: boolean): void {
-  if (skipAuth) return;
-  const token = getAccessToken();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
+/**
+ * Double Submit CSRF 헤더 주입.
+ * BE 가 `XSRF-TOKEN` 쿠키(HttpOnly=false)를 내려줄 때 자동으로 `X-XSRF-TOKEN` 헤더로 복사.
+ * 현재 BE 는 `auth_csrf_enabled=false` 로 CSRF off — 쿠키가 없으면 헤더도 비워 자연히 무해.
+ * on 전환 시 코드 변경 없이 즉시 동작.
+ */
+function attachCsrfHeader(headers: Headers): void {
+  if (typeof document === "undefined") return;
+  const xsrf = document.cookie
+    .split("; ")
+    .find((c) => c.startsWith("XSRF-TOKEN="))
+    ?.split("=")[1];
+  if (xsrf) headers.set("X-XSRF-TOKEN", decodeURIComponent(xsrf));
 }
 
 async function parseBody(response: Response): Promise<unknown> {
@@ -75,40 +75,34 @@ function extractErrorMessage(parsed: unknown, status: number): string {
 }
 
 /**
- * refresh token 으로 access token 갱신을 직접 수행.
- * auth.ts 와 순환 import 방지를 위해 client.ts 내부에서 직접 fetch 처리.
+ * HttpOnly refresh 쿠키로 access token 갱신.
+ * body 없이 `credentials: "include"` 로만 호출 — JS 가 refresh token 을 보유하지 않는 HttpOnly 취지 유지.
  */
 async function refreshAccessToken(): Promise<boolean> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
-
   try {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
-    const res = await fetch(
-      `${base.replace(/\/$/, "")}/api/v1/auth/refresh`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken }),
-      }
-    );
-    if (!res.ok) {
-      clearTokens();
-      return false;
-    }
-    const tokens = await res.json();
-    setTokens(tokens);
+    const headers = new Headers();
+    attachCsrfHeader(headers);
+    const res = await fetch(`${base.replace(/\/$/, "")}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers,
+    });
+    if (!res.ok) return false;
+    const body = (await res.json().catch(() => null)) as
+      | { expires_in?: number }
+      | null;
+    if (body?.expires_in) setSessionExpiresAt(body.expires_in);
     return true;
   } catch {
-    clearTokens();
     return false;
   }
 }
 
-/** 로그인 페이지로 이동 (테스트에서 mock 가능하도록 내보냄) */
+/** 로그인 페이지로 이동. `replace` 로 뒤로가기 기록을 남기지 않음 (테스트에서 spy 가능). */
 export function redirectToLogin(): void {
   if (typeof window !== "undefined") {
-    window.location.href = "/login";
+    window.location.replace("/login");
   }
 }
 
@@ -116,10 +110,17 @@ export async function request<T>(
   path: string,
   init: ApiRequestInit = {}
 ): Promise<T> {
-  const { query, body, skipAuth = false, skipErrorToast = false, _retry = false, headers: initHeaders, ...rest } = init;
+  const {
+    query,
+    body,
+    skipErrorToast = false,
+    _retry = false,
+    headers: initHeaders,
+    ...rest
+  } = init;
   const headers = new Headers(initHeaders);
 
-  attachAuthHeader(headers, skipAuth);
+  attachCsrfHeader(headers);
 
   let fetchBody: BodyInit | undefined;
   if (body !== undefined && body !== null) {
@@ -135,22 +136,21 @@ export async function request<T>(
 
   const response = await fetch(buildUrl(path, query), {
     ...rest,
+    credentials: "include",
     headers,
     body: fetchBody,
   });
 
-  // 401 처리: skipAuth 또는 이미 재시도한 경우 → 로그인 페이지 이동
-  if (response.status === 401) {
-    if (!skipAuth && !_retry) {
-      // refresh 시도
+  // 401 처리: refresh 쿠키로 갱신 시도 → 실패 시 로그인 이동.
+  // auth 엔드포인트(`/api/v1/auth/*`) 자체의 401 은 refresh/redirect 대상 제외 (무한 루프·로그인 폼 에러 덮어쓰기 방지).
+  const isAuthPath = /^\/?api\/v1\/auth\//.test(path);
+  if (response.status === 401 && !isAuthPath) {
+    if (!_retry) {
       const refreshed = await refreshAccessToken();
       if (refreshed) {
-        // refresh 성공 시 동일 요청 1회 재시도
         return request<T>(path, { ...init, _retry: true });
       }
     }
-    // refresh 실패 또는 재시도도 401 → 토큰 정리 후 로그인 이동
-    clearTokens();
     redirectToLogin();
     throw new ApiError(401, "인증이 필요합니다.", null);
   }
