@@ -76,7 +76,7 @@ export function RoleDetailPanel({
 
     if (!userId.trim()) {
       setUserIdError("필수 항목입니다.");
-      toast.error("필수 항목을 입력해주세요.");
+      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
       return;
     }
 

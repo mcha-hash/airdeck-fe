@@ -82,6 +82,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
   const createMutation = useCreateCrewExperience(crewId);
   const updateMutation = useUpdateCrewExperience(crewId);
   const deleteMutation = useDeleteCrewExperience(crewId);
+  const { t } = useLanguage();
 
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<CrewExperience | null>(null);
@@ -104,10 +105,10 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
     try {
       if (editing?.id) {
         await updateMutation.mutateAsync({ expId: editing.id, body });
-        toast.success("경력이 수정되었습니다.");
+        toast.success(t({ ko: "경력이 수정되었습니다.", en: "Experience updated successfully." }));
       } else {
         await createMutation.mutateAsync(body);
-        toast.success("경력이 추가되었습니다.");
+        toast.success(t({ ko: "경력이 추가되었습니다.", en: "Experience added successfully." }));
       }
       setFormOpen(false);
       setEditing(null);
@@ -120,7 +121,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
     if (!deleteTarget?.id) return;
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
-      toast.success("경력이 삭제되었습니다.");
+      toast.success(t({ ko: "경력이 삭제되었습니다.", en: "Experience deleted successfully." }));
     } catch {
       // apiClient 가 이미 서버 메시지로 toast.error 호출
     } finally {

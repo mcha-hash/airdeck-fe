@@ -207,7 +207,7 @@ export function ScheduleDetailPanel({
     if (!parsed.success) {
       const flat = flattenIssues(parsed.error.issues);
       const firstKey = Object.keys(flat)[0];
-      toast.error(flat[firstKey] ?? "입력값을 확인해주세요.");
+      toast.error(flat[firstKey] ?? t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
 
@@ -225,7 +225,7 @@ export function ScheduleDetailPanel({
       };
       const created = await createMutation.mutateAsync(body);
       if (created.id) {
-        toast.success("스케줄이 생성되었습니다.");
+        toast.success(t({ ko: "스케줄이 생성되었습니다.", en: "Schedule created successfully." }));
         onSaved(created.id);
       }
     } else if (scheduleId) {
@@ -241,7 +241,7 @@ export function ScheduleDetailPanel({
         memo: form.memo || undefined,
       };
       await updateMutation.mutateAsync({ id: scheduleId, body });
-      toast.success("스케줄이 수정되었습니다.");
+      toast.success(t({ ko: "스케줄이 수정되었습니다.", en: "Schedule updated successfully." }));
       onSaved(scheduleId);
     }
   };
@@ -261,7 +261,7 @@ export function ScheduleDetailPanel({
         cancelReason: target === "CANCELED" ? cancelReason : undefined,
       },
     });
-    toast.success(`상태가 ${target} 로 변경되었습니다.`);
+    toast.success(t({ ko: `상태가 ${target} 로 변경되었습니다.`, en: `Status changed to ${target}.` }));
   };
 
   const handleRecordTimes = async () => {
@@ -273,24 +273,24 @@ export function ScheduleDetailPanel({
         ata: parseLocalTime(ata),
       },
     });
-    toast.success("운항 시간이 기록되었습니다.");
+    toast.success(t({ ko: "운항 시간이 기록되었습니다.", en: "Flight times recorded." }));
   };
 
   const handleAssignCrew = async () => {
     if (!crewForm.crewId || !crewForm.role) {
-      toast.error("Crew ID 와 Role 은 필수입니다.");
+      toast.error(t({ ko: "Crew ID 와 Role 은 필수입니다.", en: "Crew ID and Role are required." }));
       return;
     }
     if (
       SINGLETON_CREW_ROLES.has(crewForm.role) &&
       (crewsQuery.data ?? []).some((c) => c.role === crewForm.role)
     ) {
-      toast.error(`${crewForm.role} 은(는) 이미 배정되어 있습니다.`);
+      toast.error(t({ ko: `${crewForm.role} 은(는) 이미 배정되어 있습니다.`, en: `${crewForm.role} is already assigned.` }));
       return;
     }
     await assignCrewMutation.mutateAsync(crewForm);
     setCrewForm({ crewId: "", role: "PIC" });
-    toast.success("승무원이 배정되었습니다.");
+    toast.success(t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." }));
   };
 
   const handleRemoveCrew = (crewId: string) => {
@@ -299,13 +299,13 @@ export function ScheduleDetailPanel({
 
   const handleAddPassenger = async () => {
     if (!passengerForm.passengerName) {
-      toast.error("Passenger Name 은 필수입니다.");
+      toast.error(t({ ko: "Passenger Name 은 필수입니다.", en: "Passenger Name is required." }));
       return;
     }
     // 중복 추가 방어 — 이미 배정된 탑승객이면 차단 (콤보 필터의 refetch 레이스 보강).
     const pickedKey = passengerForm.passengerId ?? "";
     if (pickedKey && assignedPassengerKeys.has(pickedKey)) {
-      toast.error("이미 배정된 탑승객입니다.");
+      toast.error(t({ ko: "이미 배정된 탑승객입니다.", en: "Passenger is already assigned." }));
       return;
     }
     await addPassengerMutation.mutateAsync(passengerForm);
@@ -316,7 +316,7 @@ export function ScheduleDetailPanel({
       baggageWeight: undefined,
       seatNo: undefined,
     });
-    toast.success("탑승객이 추가되었습니다.");
+    toast.success(t({ ko: "탑승객이 추가되었습니다.", en: "Passenger added." }));
   };
 
   const handleRemovePassenger = (passengerId: string) => {
@@ -431,7 +431,7 @@ export function ScheduleDetailPanel({
         onConfirm={async () => {
           if (!scheduleId) return;
           await deleteMutation.mutateAsync(scheduleId);
-          toast.success("스케줄이 삭제되었습니다.");
+          toast.success(t({ ko: "스케줄이 삭제되었습니다.", en: "Schedule deleted successfully." }));
           onDeleted();
         }}
       />
@@ -445,7 +445,7 @@ export function ScheduleDetailPanel({
         onConfirm={async () => {
           if (!unassignTarget) return;
           await removeCrewMutation.mutateAsync(unassignTarget);
-          toast.success("승무원이 해제되었습니다.");
+          toast.success(t({ ko: "승무원이 해제되었습니다.", en: "Crew member unassigned." }));
         }}
       />
       <ConfirmationModal
@@ -458,7 +458,7 @@ export function ScheduleDetailPanel({
         onConfirm={async () => {
           if (!removePassengerTarget) return;
           await removePassengerMutation.mutateAsync(removePassengerTarget);
-          toast.success("탑승객이 제거되었습니다.");
+          toast.success(t({ ko: "탑승객이 제거되었습니다.", en: "Passenger removed." }));
         }}
       />
       <div className="flex-none flex items-center justify-between border-b border-border p-4">

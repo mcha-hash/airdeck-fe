@@ -35,6 +35,7 @@ import {
 } from "@/services/schedule";
 import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface ScheduleEditDialogProps {
   scheduleId: string | null;
@@ -73,6 +74,7 @@ export function ScheduleEditDialog({
   reservationRangeStart,
   reservationRangeEnd,
 }: ScheduleEditDialogProps) {
+  const { t } = useLanguage();
   const detailQuery = useScheduleDetail(open ? scheduleId : null);
   const updateMutation = useUpdateSchedule();
 
@@ -117,19 +119,19 @@ export function ScheduleEditDialog({
       !form.departureHeliportId ||
       !form.arrivalHeliportId
     ) {
-      toast.error("기체, 출발/도착 헬기장은 필수입니다.");
+      toast.error(t({ ko: "기체, 출발/도착 헬기장은 필수입니다.", en: "Aircraft and departure/arrival heliports are required." }));
       return;
     }
     if (!form.flightDate) {
-      toast.error("운항일을 입력해 주세요.");
+      toast.error(t({ ko: "운항일을 입력해 주세요.", en: "Please enter the flight date." }));
       return;
     }
     if (reservationRangeStart && form.flightDate < reservationRangeStart) {
-      toast.error("운항일이 예약 시작일 이전입니다.");
+      toast.error(t({ ko: "운항일이 예약 시작일 이전입니다.", en: "Flight date is before the reservation start date." }));
       return;
     }
     if (reservationRangeEnd && form.flightDate > reservationRangeEnd) {
-      toast.error("운항일이 예약 종료일 이후입니다.");
+      toast.error(t({ ko: "운항일이 예약 종료일 이후입니다.", en: "Flight date is after the reservation end date." }));
       return;
     }
 
@@ -145,7 +147,7 @@ export function ScheduleEditDialog({
     };
 
     await updateMutation.mutateAsync({ id: scheduleId, body });
-    toast.success("운항 스케줄이 수정되었습니다.");
+    toast.success(t({ ko: "운항 스케줄이 수정되었습니다.", en: "Flight schedule updated successfully." }));
     onOpenChange(false);
   };
 

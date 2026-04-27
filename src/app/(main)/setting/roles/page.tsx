@@ -14,8 +14,10 @@ import {
 } from "@/services/role";
 import { Button } from "@/components/ui/button";
 import { Plus, ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function RolesPage() {
+  const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<RoleResponse | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -46,7 +48,7 @@ export default function RolesPage() {
         onSuccess: () => {
           setIsCreating(false);
           setSelectedItem(null);
-          toast.success("역할이 등록되었습니다.");
+          toast.success(t({ ko: "역할이 등록되었습니다.", en: "Role registered successfully." }));
         },
       });
     } else if (selectedItem?.userId) {
@@ -55,7 +57,7 @@ export default function RolesPage() {
         {
           onSuccess: (updated) => {
             setSelectedItem(updated);
-            toast.success("역할 정보가 저장되었습니다.");
+            toast.success(t({ ko: "역할 정보가 저장되었습니다.", en: "Role info saved successfully." }));
           },
         }
       );
@@ -67,7 +69,7 @@ export default function RolesPage() {
       onSuccess: () => {
         setSelectedItem(null);
         setIsCreating(false);
-        toast.success("역할이 삭제되었습니다.");
+        toast.success(t({ ko: "역할이 삭제되었습니다.", en: "Role deleted successfully." }));
       },
     });
   };

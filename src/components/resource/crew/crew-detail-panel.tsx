@@ -118,7 +118,7 @@ export function CrewDetailPanel({
     const parsed = crewSchema.safeParse(formData);
     if (!parsed.success) {
       setErrors(flattenIssues(parsed.error.issues));
-      toast.error("입력값을 확인해주세요.");
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
 
@@ -180,7 +180,7 @@ export function CrewDetailPanel({
               id: crewMember!.id as string,
               reason: value || undefined,
             });
-            toast.success("승무원이 비활성화되었습니다.");
+            toast.success(t({ ko: "승무원이 비활성화되었습니다.", en: "Crew member deactivated." }));
             onClose();
           } catch {
             // apiClient 가 이미 서버 메시지로 toast.error 호출
@@ -203,7 +203,7 @@ export function CrewDetailPanel({
               id: crewMember!.id as string,
               reason: value || undefined,
             });
-            toast.success("승무원이 활성화되었습니다.");
+            toast.success(t({ ko: "승무원이 활성화되었습니다.", en: "Crew member activated." }));
           } catch {
             // apiClient 가 이미 서버 메시지로 toast.error 호출
           }

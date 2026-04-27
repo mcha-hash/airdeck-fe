@@ -19,6 +19,7 @@ import {
   SETTING_CATEGORY_ORDER,
   getSettingMeta,
 } from "@/lib/system-settings-meta";
+import { useLanguage } from "@/components/layout/language-provider";
 
 // BE category 우선, 없으면 FE 메타데이터, 그마저 없으면 "Other"
 function resolveGroup(s: FrontendSettingResponse): string {
@@ -74,6 +75,7 @@ function orderCategories(names: string[]): string[] {
 }
 
 export function SystemSettingsForm() {
+  const { t } = useLanguage();
   const { data, isLoading, isError } = useSettingsList();
   const updateMutation = useUpdateSetting();
 
@@ -134,14 +136,14 @@ export function SystemSettingsForm() {
       }
     }
     if (failCount === 0) {
-      toast.success(`${successCount}개 설정이 저장되었습니다.`);
+      toast.success(t({ ko: `${successCount}개 설정이 저장되었습니다.`, en: `${successCount} setting(s) saved.` }));
       setOriginal((prev) => {
         const next = { ...prev };
         for (const key of changedKeys) next[key] = dirty[key];
         return next;
       });
     } else {
-      toast.error(`${successCount}개 저장, ${failCount}개 실패`);
+      toast.error(t({ ko: `${successCount}개 저장, ${failCount}개 실패`, en: `${successCount} saved, ${failCount} failed.` }));
     }
   };
 

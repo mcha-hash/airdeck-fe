@@ -78,7 +78,7 @@ export function DailyFlightLogDetailPanel() {
     if (!parsed.success) {
       const flat = flattenIssues(parsed.error.issues);
       const firstKey = Object.keys(flat)[0];
-      toast.error(flat[firstKey] ?? "입력값을 확인해주세요.");
+      toast.error(flat[firstKey] ?? t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
     updateLog({
@@ -86,12 +86,12 @@ export function DailyFlightLogDetailPanel() {
       updatedAt: new Date().toISOString(),
     });
     setIsEditing(false);
-    toast.success("일일 운항 일지가 성공적으로 수정되었습니다.");
+    toast.success(t({ ko: "일일 운항 일지가 성공적으로 수정되었습니다.", en: "Daily flight log updated successfully." }));
   };
 
   const handleDeleteConfirm = () => {
     deleteLog(selectedLog.id);
-    toast.success("일일 운항 일지가 삭제되었습니다.");
+    toast.success(t({ ko: "일일 운항 일지가 삭제되었습니다.", en: "Daily flight log deleted successfully." }));
   };
 
   const handleAddCrew = () => {

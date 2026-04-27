@@ -27,6 +27,7 @@ import {
 import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
 function formatTime(iso: string | undefined): string {
   if (!iso) return "-";
@@ -41,6 +42,7 @@ function formatTime(iso: string | undefined): string {
 }
 
 export function EventLogsPopover() {
+  const { t } = useLanguage();
   const [open, setOpen] = React.useState(false);
   const { data, isLoading, isError } = useEventLogList();
   const markRead = useMarkEventLogRead();
@@ -71,7 +73,7 @@ export function EventLogsPopover() {
     markRead.mutate(
       { id, isRead: true },
       {
-        onSuccess: () => toast.success("읽음 처리되었습니다."),
+        onSuccess: () => toast.success(t({ ko: "읽음 처리되었습니다.", en: "Marked as read." })),
       }
     );
   };
@@ -81,7 +83,7 @@ export function EventLogsPopover() {
     if (unreadIds.length === 0) return;
     markAllRead.mutate(unreadIds, {
       onSuccess: () =>
-        toast.success(`${unreadIds.length}건 읽음 처리되었습니다.`),
+        toast.success(t({ ko: `${unreadIds.length}건 읽음 처리되었습니다.`, en: `${unreadIds.length} item(s) marked as read.` })),
     });
   };
 

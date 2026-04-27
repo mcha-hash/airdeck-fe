@@ -72,7 +72,7 @@ export function EventLogDetailPanel({
       { id: log.id, isRead: nextIsRead },
       {
         onSuccess: () => {
-          toast.success("읽음 상태가 변경되었습니다.");
+          toast.success(t({ ko: "읽음 상태가 변경되었습니다.", en: "Read status updated." }));
         },
       }
     );

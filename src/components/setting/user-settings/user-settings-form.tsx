@@ -33,6 +33,7 @@ import {
   type UserSettingCategory,
   type UserSettingField,
 } from "@/lib/user-settings-meta";
+import { useLanguage } from "@/components/layout/language-provider";
 
 // UserSettingResponse 에서 editable 필드만 추출 (userId/createdAt/updatedAt 제외)
 type EditableFields = Omit<
@@ -67,6 +68,7 @@ function fieldValue(
 }
 
 export function UserSettingsForm() {
+  const { t } = useLanguage();
   const { data, isLoading, isError } = useUserSetting();
   const updateMutation = useUpdateUserSetting();
 
@@ -120,7 +122,7 @@ export function UserSettingsForm() {
     }
     try {
       await updateMutation.mutateAsync(body);
-      toast.success(`${changedFields.length}개 설정이 저장되었습니다.`);
+      toast.success(t({ ko: `${changedFields.length}개 설정이 저장되었습니다.`, en: `${changedFields.length} setting(s) saved.` }));
       setOriginal((prev) => ({ ...prev, ...body }));
     } catch {
       // apiClient toast

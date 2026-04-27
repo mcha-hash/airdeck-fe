@@ -18,6 +18,7 @@ import { DailyFlightLog } from "@/types/documentation";
 import { Card } from "@/components/ui/card";
 import { isWithinInterval, parseISO } from "date-fns";
 import { toast } from "sonner";
+import { useLanguage } from "@/components/layout/language-provider";
 
 const columns: ColumnDef<DailyFlightLog>[] = [
   {
@@ -45,6 +46,7 @@ const columns: ColumnDef<DailyFlightLog>[] = [
 ];
 
 export function DailyFlightLogListPanel() {
+  const { t } = useLanguage();
   const { logs, setLogs, selectedLog, setSelectedLog } = useDailyFlightLogStore();
   const [viewMode, setViewMode] = useState<"card" | "grid">("card");
   const [filters, setFilters] = useState<Record<string, any>>({});
@@ -129,7 +131,7 @@ export function DailyFlightLogListPanel() {
     
     setLogs([newLog, ...logs]);
     setSelectedLog(newLog);
-    toast.success("새로운 일일 운항 일지가 생성되었습니다.");
+    toast.success(t({ ko: "새로운 일일 운항 일지가 생성되었습니다.", en: "New daily flight log created." }));
   };
 
   return (

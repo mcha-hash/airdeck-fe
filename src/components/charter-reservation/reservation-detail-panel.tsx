@@ -279,7 +279,7 @@ export function ReservationDetailPanel({
     const parsed = reservationSchema.safeParse(form);
     if (!parsed.success) {
       setErrors(flattenIssues(parsed.error.issues));
-      toast.error("입력값을 확인해주세요.");
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
 
@@ -313,18 +313,18 @@ export function ReservationDetailPanel({
           const succeeded = results.filter((r) => r.status === "fulfilled").length;
           const total = draftSchedules.length;
           if (succeeded === total) {
-            toast.success(`예약 및 스케줄 ${total}건이 생성되었습니다.`);
+            toast.success(t({ ko: `예약 및 스케줄 ${total}건이 생성되었습니다.`, en: `Reservation and ${total} schedule(s) created.` }));
           } else if (succeeded > 0) {
             toast.warning(
-              `예약은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`
+              t({ ko: `예약은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`, en: `Reservation created, but only ${succeeded} of ${total} schedule(s) were created. Retry the rest in the detail panel.` })
             );
           } else {
             toast.error(
-              `예약은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`
+              t({ ko: `예약은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`, en: `Reservation created, but all ${total} schedule(s) failed. Please retry in the detail panel.` })
             );
           }
         } else {
-          toast.success("예약이 생성되었습니다.");
+          toast.success(t({ ko: "예약이 생성되었습니다.", en: "Reservation created successfully." }));
         }
         onSaved(created.id);
       }
@@ -343,7 +343,7 @@ export function ReservationDetailPanel({
         memo: form.memo || undefined,
       };
       await updateMutation.mutateAsync({ id: reservationId, body });
-      toast.success("예약이 수정되었습니다.");
+      toast.success(t({ ko: "예약이 수정되었습니다.", en: "Reservation updated successfully." }));
       onSaved(reservationId);
     }
   };
@@ -362,12 +362,12 @@ export function ReservationDetailPanel({
     // 그 외 전이는 ReservationUpdateRequest 에 status 필드가 없어 불가.
     if (currentStatus === "DRAFT" && nextStatus === "CONFIRMED") {
       await confirmMutation.mutateAsync(reservationId);
-      toast.success("예약이 확정되었습니다.");
+      toast.success(t({ ko: "예약이 확정되었습니다.", en: "Reservation confirmed." }));
       return;
     }
 
     toast.info(
-      `${currentStatus} → ${nextStatus} 전이는 BE 엔드포인트가 준비되면 지원됩니다.`
+      t({ ko: `${currentStatus} → ${nextStatus} 전이는 BE 엔드포인트가 준비되면 지원됩니다.`, en: `${currentStatus} → ${nextStatus} transition will be supported once the BE endpoint is ready.` })
     );
   };
 
@@ -377,7 +377,7 @@ export function ReservationDetailPanel({
       !scheduleForm.departureHeliportId ||
       !scheduleForm.arrivalHeliportId
     ) {
-      toast.error("기체, 출발/도착 헬기장은 필수입니다.");
+      toast.error(t({ ko: "기체, 출발/도착 헬기장은 필수입니다.", en: "Aircraft and departure/arrival heliports are required." }));
       return;
     }
 
@@ -399,12 +399,12 @@ export function ReservationDetailPanel({
 
     if (useRecurrence) {
       if (!rangeStart || !rangeEnd) {
-        toast.error("예약 기간(Start/End Date)을 먼저 설정해 주세요.");
+        toast.error(t({ ko: "예약 기간(Start/End Date)을 먼저 설정해 주세요.", en: "Please set the reservation period (Start/End Date) first." }));
         return;
       }
       const dates = enumerateRecurringDates(rangeStart, rangeEnd, recurWeekdays);
       if (dates.length === 0) {
-        toast.error("선택한 요일에 해당하는 날짜가 예약 기간 내에 없습니다.");
+        toast.error(t({ ko: "선택한 요일에 해당하는 날짜가 예약 기간 내에 없습니다.", en: "No dates matching the selected weekdays exist within the reservation period." }));
         return;
       }
       const bodies: ScheduleCreateRequest[] = dates.map((d) => ({
@@ -417,7 +417,7 @@ export function ReservationDetailPanel({
         setScheduleForm(emptyScheduleForm);
         setRecurWeekdays([]);
         toast.success(
-          `스케줄 ${bodies.length}건이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.`
+          t({ ko: `스케줄 ${bodies.length}건이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.`, en: `${bodies.length} schedule(s) staged. They will be created when the reservation is saved.` })
         );
         return;
       }
@@ -460,7 +460,7 @@ export function ReservationDetailPanel({
         console.error("[Recurring schedules] failures:", failures);
       }
       if (succeeded === bodies.length) {
-        toast.success(`운항 스케줄 ${succeeded}건이 추가되었습니다.`);
+        toast.success(t({ ko: `운항 스케줄 ${succeeded}건이 추가되었습니다.`, en: `${succeeded} flight schedule(s) added.` }));
       } else {
         const first = failures[0]?.error;
         const reason =
@@ -468,24 +468,24 @@ export function ReservationDetailPanel({
             ? `${first.message} (status ${first.status})`
             : first instanceof Error
               ? first.message
-              : "알 수 없는 오류";
+              : t({ ko: "알 수 없는 오류", en: "Unknown error" });
         toast.error(
-          `${bodies.length}건 중 ${succeeded}건 추가됨. 첫 실패 사유: ${reason}`
+          t({ ko: `${bodies.length}건 중 ${succeeded}건 추가됨. 첫 실패 사유: ${reason}`, en: `${succeeded} of ${bodies.length} added. First failure: ${reason}` })
         );
       }
       return;
     }
 
     if (!scheduleForm.flightDate) {
-      toast.error("운항일을 입력하거나 반복 요일을 선택해 주세요.");
+      toast.error(t({ ko: "운항일을 입력하거나 반복 요일을 선택해 주세요.", en: "Please enter a flight date or select recurring weekdays." }));
       return;
     }
     if (rangeStart && scheduleForm.flightDate < rangeStart) {
-      toast.error("운항일이 예약 시작일 이전입니다.");
+      toast.error(t({ ko: "운항일이 예약 시작일 이전입니다.", en: "Flight date is before the reservation start date." }));
       return;
     }
     if (rangeEnd && scheduleForm.flightDate > rangeEnd) {
-      toast.error("운항일이 예약 종료일 이후입니다.");
+      toast.error(t({ ko: "운항일이 예약 종료일 이후입니다.", en: "Flight date is after the reservation end date." }));
       return;
     }
 
@@ -497,13 +497,13 @@ export function ReservationDetailPanel({
     if (isCreating) {
       setDraftSchedules((prev) => [...prev, body]);
       setScheduleForm(emptyScheduleForm);
-      toast.success("스케줄이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.");
+      toast.success(t({ ko: "스케줄이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.", en: "Schedule staged. It will be created when the reservation is saved." }));
       return;
     }
 
     await createScheduleMutation.mutateAsync(body);
     setScheduleForm(emptyScheduleForm);
-    toast.success("운항 스케줄이 추가되었습니다.");
+    toast.success(t({ ko: "운항 스케줄이 추가되었습니다.", en: "Flight schedule added." }));
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -523,7 +523,7 @@ export function ReservationDetailPanel({
         onConfirm={async () => {
           if (!reservationId) return;
           await deleteMutation.mutateAsync(reservationId);
-          toast.success("예약이 삭제되었습니다.");
+          toast.success(t({ ko: "예약이 삭제되었습니다.", en: "Reservation deleted successfully." }));
           onDeleted();
         }}
       />
@@ -539,7 +539,7 @@ export function ReservationDetailPanel({
         onConfirm={async () => {
           if (!deleteScheduleId) return;
           await deleteScheduleMutation.mutateAsync(deleteScheduleId);
-          toast.success("운항 스케줄이 삭제되었습니다.");
+          toast.success(t({ ko: "운항 스케줄이 삭제되었습니다.", en: "Flight schedule deleted successfully." }));
         }}
       />
       <ScheduleEditDialog

@@ -116,7 +116,7 @@ export function FleetDetailPanel({
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error("필수 항목을 입력해주세요.");
+      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
       return;
     }
 

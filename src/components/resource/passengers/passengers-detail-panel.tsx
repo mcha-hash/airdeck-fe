@@ -108,7 +108,7 @@ export function PassengersDetailPanel({
     const parsed = passengerSchema.safeParse(formData);
     if (!parsed.success) {
       setErrors(flattenIssues(parsed.error.issues));
-      toast.error("입력값을 확인해주세요.");
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
 

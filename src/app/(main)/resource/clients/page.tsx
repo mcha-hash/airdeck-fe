@@ -50,12 +50,12 @@ export default function ClientsPage() {
       if (id) {
         const updated = await updateMutation.mutateAsync({ id, body: request });
         setSelectedItem(updated);
-        toast.success("거래처 정보가 저장되었습니다.");
+        toast.success(t({ ko: "거래처 정보가 저장되었습니다.", en: "Client info saved successfully." }));
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
-        toast.success("거래처가 등록되었습니다.");
+        toast.success(t({ ko: "거래처가 등록되었습니다.", en: "Client registered successfully." }));
       }
     } catch {
       // noop
@@ -66,7 +66,7 @@ export default function ClientsPage() {
     try {
       await deleteMutation.mutateAsync(id);
       if (selectedItem?.id === id) setSelectedItem(null);
-      toast.success("거래처가 삭제되었습니다.");
+      toast.success(t({ ko: "거래처가 삭제되었습니다.", en: "Client deleted successfully." }));
     } catch {
       // noop
     }

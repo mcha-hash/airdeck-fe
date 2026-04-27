@@ -60,12 +60,12 @@ export default function FleetPage() {
       if (id) {
         const updated = await updateMutation.mutateAsync({ id, body: request });
         setSelectedItem(updated);
-        toast.success("기체 정보가 저장되었습니다.");
+        toast.success(t({ ko: "기체 정보가 저장되었습니다.", en: "Aircraft info saved successfully." }));
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
-        toast.success("기체가 등록되었습니다.");
+        toast.success(t({ ko: "기체가 등록되었습니다.", en: "Aircraft registered successfully." }));
       }
     } catch {
       // apiClient 가 이미 토스트 표시
@@ -78,7 +78,7 @@ export default function FleetPage() {
       if (selectedItem?.registrationNo === id) {
         setSelectedItem(null);
       }
-      toast.success("기체가 삭제되었습니다.");
+      toast.success(t({ ko: "기체가 삭제되었습니다.", en: "Aircraft deleted successfully." }));
     } catch {
       // noop
     }

@@ -15,6 +15,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
 // 만료 1분 전부터 백그라운드 자동 갱신 시도. 같은 만료 시각에 대해 1회만 호출.
 const PROACTIVE_REFRESH_THRESHOLD_MS = 60_000;
@@ -31,6 +32,7 @@ function formatExpiresAt(epochMs: number): string {
 }
 
 export function SessionCountdown() {
+  const { t } = useLanguage();
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -69,9 +71,9 @@ export function SessionCountdown() {
     setIsRefreshing(true);
     try {
       await refreshSession();
-      toast.success("세션이 연장되었습니다.");
+      toast.success(t({ ko: "세션이 연장되었습니다.", en: "Session extended." }));
     } catch {
-      toast.error("세션이 만료되었습니다. 다시 로그인해 주세요.");
+      toast.error(t({ ko: "세션이 만료되었습니다. 다시 로그인해 주세요.", en: "Session expired. Please log in again." }));
       clearSessionExpiresAt();
       redirectToLogin();
     } finally {

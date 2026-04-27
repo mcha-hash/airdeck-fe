@@ -50,12 +50,12 @@ export default function HeliportsPage() {
       if (id) {
         const updated = await updateMutation.mutateAsync({ id, body: request });
         setSelectedItem(updated);
-        toast.success("헬기장 정보가 저장되었습니다.");
+        toast.success(t({ ko: "헬기장 정보가 저장되었습니다.", en: "Heliport info saved successfully." }));
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
-        toast.success("헬기장이 등록되었습니다.");
+        toast.success(t({ ko: "헬기장이 등록되었습니다.", en: "Heliport registered successfully." }));
       }
     } catch {
       // apiClient handles error toast
@@ -66,7 +66,7 @@ export default function HeliportsPage() {
     try {
       await deleteMutation.mutateAsync(id);
       if (selectedItem?.id === id) setSelectedItem(null);
-      toast.success("헬기장이 삭제되었습니다.");
+      toast.success(t({ ko: "헬기장이 삭제되었습니다.", en: "Heliport deleted successfully." }));
     } catch {
       // noop
     }

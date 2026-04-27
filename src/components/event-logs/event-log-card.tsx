@@ -9,6 +9,7 @@ import { useMarkEventLogRead, type SystemEventLog } from "@/services/event-logs"
 import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface EventLogCardProps {
   log: SystemEventLog;
@@ -26,6 +27,7 @@ function formatDateTime(iso: string | undefined): string {
 }
 
 export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
+  const { t } = useLanguage();
   const isUnread = log.isRead === false;
   const markRead = useMarkEventLogRead();
 
@@ -35,7 +37,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
     markRead.mutate(
       { id: log.id, isRead: true },
       {
-        onSuccess: () => toast.success("읽음 처리되었습니다."),
+        onSuccess: () => toast.success(t({ ko: "읽음 처리되었습니다.", en: "Marked as read." })),
       }
     );
   };

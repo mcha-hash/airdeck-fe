@@ -28,6 +28,7 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { EVENT_SEVERITY } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface EventLogListPanelProps {
   logs: SystemEventLog[];
@@ -121,6 +122,7 @@ export function EventLogListPanel({
   isError,
   onRetry,
 }: EventLogListPanelProps) {
+  const { t } = useLanguage();
   const markAllRead = useMarkAllEventLogsRead();
   const unreadIds = React.useMemo(
     () =>
@@ -140,7 +142,7 @@ export function EventLogListPanel({
     if (unreadIds.length === 0) return;
     markAllRead.mutate(unreadIds, {
       onSuccess: () =>
-        toast.success(`${unreadIds.length}건 읽음 처리되었습니다.`),
+        toast.success(t({ ko: `${unreadIds.length}건 읽음 처리되었습니다.`, en: `${unreadIds.length} item(s) marked as read.` })),
     });
   };
 

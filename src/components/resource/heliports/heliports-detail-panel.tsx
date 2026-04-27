@@ -227,7 +227,7 @@ export function HeliportsDetailPanel({
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error("필수 항목을 입력해주세요.");
+      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
       return;
     }
 
@@ -520,7 +520,7 @@ export function HeliportsDetailPanel({
         memo: newClearance.memo?.trim() || undefined,
       });
       resetClearanceForm();
-      toast.success("인가가 추가되었습니다.");
+      toast.success(t({ ko: "인가가 추가되었습니다.", en: "Clearance added successfully." }));
     } catch {
       // noop
     }
@@ -556,7 +556,7 @@ export function HeliportsDetailPanel({
           memo: editingClearance.memo?.trim() || undefined,
         },
       });
-      toast.success("인가가 수정되었습니다.");
+      toast.success(t({ ko: "인가가 수정되었습니다.", en: "Clearance updated successfully." }));
     } catch {
       // noop
     }

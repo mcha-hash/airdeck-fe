@@ -15,8 +15,10 @@ import {
 } from "@/services/user";
 import { Button } from "@/components/ui/button";
 import { Plus, AlertCircle, Loader2 } from "lucide-react";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function UsersPageClient() {
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const initialLoginId = searchParams.get("loginId");
 
@@ -86,7 +88,7 @@ export default function UsersPageClient() {
         onSuccess: () => {
           setIsCreating(false);
           setSelectedItem(null);
-          toast.success("사용자가 등록되었습니다.");
+          toast.success(t({ ko: "사용자가 등록되었습니다.", en: "User registered successfully." }));
         },
       });
     } else if (selectedItem?.id) {
@@ -95,7 +97,7 @@ export default function UsersPageClient() {
         {
           onSuccess: (updated) => {
             setSelectedItem(updated);
-            toast.success("사용자 정보가 저장되었습니다.");
+            toast.success(t({ ko: "사용자 정보가 저장되었습니다.", en: "User info saved successfully." }));
           },
         }
       );
@@ -107,7 +109,7 @@ export default function UsersPageClient() {
       onSuccess: () => {
         setSelectedItem(null);
         setIsCreating(false);
-        toast.success("사용자가 삭제되었습니다.");
+        toast.success(t({ ko: "사용자가 삭제되었습니다.", en: "User deleted successfully." }));
       },
     });
   };

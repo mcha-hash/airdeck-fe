@@ -9,44 +9,46 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { useLogin } from "@/services/auth";
 import { ApiError } from "@/lib/api/types";
-
-/** HTTP 상태/네트워크 오류를 사용자 친화적 메시지로 매핑 */
-function getLoginErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    switch (error.status) {
-      case 400:
-      case 422:
-        return "아이디와 비밀번호를 확인해주세요.";
-      case 401:
-        return "아이디 또는 비밀번호가 올바르지 않습니다.";
-      case 403:
-        return "계정이 비활성 상태입니다. 관리자에게 문의해주세요.";
-      case 404:
-        return "존재하지 않는 계정입니다.";
-      case 423:
-        return "계정이 잠겼습니다. 관리자에게 문의해주세요.";
-      case 429:
-        return "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요.";
-      default:
-        if (error.status >= 500) {
-          return "서버에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.";
-        }
-        return "로그인에 실패했습니다. 다시 시도해주세요.";
-    }
-  }
-  if (error instanceof TypeError) {
-    // fetch 네트워크 실패 (CORS / DNS / offline 등)
-    return "네트워크 연결을 확인해주세요.";
-  }
-  return "로그인에 실패했습니다. 다시 시도해주세요.";
-}
+import { useLanguage } from "@/components/layout/language-provider";
 
 export function LoginForm() {
+  const { t } = useLanguage();
   const router = useRouter();
   const { mutate: doLogin, isPending } = useLogin();
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  /** HTTP 상태/네트워크 오류를 사용자 친화적 메시지로 매핑 */
+  function getLoginErrorMessage(error: unknown): string {
+    if (error instanceof ApiError) {
+      switch (error.status) {
+        case 400:
+        case 422:
+          return t({ ko: "아이디와 비밀번호를 확인해주세요.", en: "Please check your ID and password." });
+        case 401:
+          return t({ ko: "아이디 또는 비밀번호가 올바르지 않습니다.", en: "Incorrect ID or password." });
+        case 403:
+          return t({ ko: "계정이 비활성 상태입니다. 관리자에게 문의해주세요.", en: "Account is inactive. Please contact your administrator." });
+        case 404:
+          return t({ ko: "존재하지 않는 계정입니다.", en: "Account does not exist." });
+        case 423:
+          return t({ ko: "계정이 잠겼습니다. 관리자에게 문의해주세요.", en: "Account is locked. Please contact your administrator." });
+        case 429:
+          return t({ ko: "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요.", en: "Too many login attempts. Please try again later." });
+        default:
+          if (error.status >= 500) {
+            return t({ ko: "서버에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.", en: "A temporary server error occurred. Please try again later." });
+          }
+          return t({ ko: "로그인에 실패했습니다. 다시 시도해주세요.", en: "Login failed. Please try again." });
+      }
+    }
+    if (error instanceof TypeError) {
+      // fetch 네트워크 실패 (CORS / DNS / offline 등)
+      return t({ ko: "네트워크 연결을 확인해주세요.", en: "Please check your network connection." });
+    }
+    return t({ ko: "로그인에 실패했습니다. 다시 시도해주세요.", en: "Login failed. Please try again." });
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
