@@ -14,9 +14,60 @@ interface CrewCardProps {
   onSelect: (crew: Crew) => void;
 }
 
+/** D+N 일 후 만료 여부 계산 */
+function daysUntil(dateStr: string | undefined): number | null {
+  if (!dateStr) return null;
+  const target = new Date(dateStr);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  return Math.floor((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+/** 만료 경고 인라인 배지 */
+function ExpiryBadge({ dateStr }: { dateStr: string | undefined }) {
+  const days = daysUntil(dateStr);
+  if (days === null) return null;
+  if (days < 0)
+    return (
+      <Badge
+        variant="outline"
+        className="text-[10px] px-1 py-0 bg-red-500/10 text-red-600 border-red-500/20"
+      >
+        만료
+      </Badge>
+    );
+  if (days <= 30)
+    return (
+      <Badge
+        variant="outline"
+        className="text-[10px] px-1 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+      >
+        D-{days}
+      </Badge>
+    );
+  return null;
+}
+
+/** crewRole 배지 색상 매핑 */
+function roleBadgeClass(role: string | undefined): string {
+  switch (role?.toUpperCase()) {
+    case "PIC":
+      return "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300";
+    case "SIC":
+      return "border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300";
+    case "MAINTENANCE":
+    case "MECHANIC":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    default:
+      return "border-gray-500/30 bg-gray-500/10 text-gray-600 dark:text-gray-400";
+  }
+}
+
 export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
   const hours = crew.totalFlightHours ?? 0;
   const hasHistory = hours > 0;
+
   return (
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md ${
@@ -24,27 +75,40 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
       }`}
       onClick={() => onSelect(crew)}
     >
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
-            <h3 className="font-bold text-base flex items-center gap-2">
-              <User className="h-4 w-4 text-primary" />
-              {crew.crewName ?? "-"}
-            </h3>
-            <p className="text-xs text-muted-foreground font-mono">
-              {crew.employeeNo ?? "-"}
-            </p>
-          </div>
-          <div className="flex flex-col items-end gap-1">
+      <CardContent className="p-4 space-y-3">
+        {/* 헤더: [Role 배지] 이름·영문명·사번 ─── [Status · 이력 가로 한 줄] */}
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-bold text-base flex items-center gap-2 leading-tight min-w-0">
+            <User className="h-4 w-4 text-primary shrink-0" />
+            <span className="truncate">{crew.crewName ?? "-"}</span>
+            {crew.nameEn ? (
+              <span className="text-xs font-normal text-muted-foreground truncate">
+                {crew.nameEn}
+              </span>
+            ) : null}
+            {crew.employeeNo ? (
+              <span className="text-xs font-mono font-normal text-muted-foreground truncate">
+                {crew.employeeNo}
+              </span>
+            ) : null}
             {crew.crewRole ? (
-              <Badge variant="outline" className="text-xs">
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[10px] px-1.5 py-0 h-5 shrink-0 font-semibold uppercase tracking-wide",
+                  roleBadgeClass(crew.crewRole)
+                )}
+              >
                 {crew.crewRole}
               </Badge>
             ) : null}
+          </h3>
+          {/* 우측: 상태 + 이력 가로 한 줄 */}
+          <div className="flex items-center gap-1 shrink-0">
             {crew.status ? (
               <StatusBadge
                 config={CREW_STATUS}
-                value={(crew.status ?? "").toUpperCase()}
+                value={crew.status.toUpperCase()}
               />
             ) : null}
             {hasHistory ? (
@@ -59,15 +123,60 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
             ) : null}
           </div>
         </div>
-        <div
-          className={cn(
-            "mt-2 text-xs",
-            hasHistory
-              ? "text-amber-700 dark:text-amber-400 font-medium"
-              : "text-muted-foreground"
-          )}
-        >
-          총 비행시간: {hours.toFixed(1)}h
+
+        {/* 핵심 운영 정보 — 4분할 가로 배치 */}
+        <div className="grid grid-cols-4 gap-x-3 gap-y-2">
+          {/* 면허 종류 + 번호 */}
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+              면허
+            </p>
+            <p
+              className="text-xs font-medium font-mono truncate text-foreground"
+              title={[crew.licenseType, crew.licenseNo].filter(Boolean).join(" · ")}
+            >
+              {[crew.licenseType, crew.licenseNo].filter(Boolean).join(" · ") || "-"}
+            </p>
+          </div>
+
+          {/* 면허 만료 */}
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+              면허만료
+            </p>
+            <p className="text-xs font-medium font-mono truncate text-foreground flex items-center gap-1">
+              <span className="truncate">{crew.licenseExpiry ?? "-"}</span>
+              <ExpiryBadge dateStr={crew.licenseExpiry} />
+            </p>
+          </div>
+
+          {/* 신검 만료 */}
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+              신검만료
+            </p>
+            <p className="text-xs font-medium font-mono truncate text-foreground flex items-center gap-1">
+              <span className="truncate">{crew.medicalExpiry ?? "-"}</span>
+              <ExpiryBadge dateStr={crew.medicalExpiry} />
+            </p>
+          </div>
+
+          {/* 총 비행시간 */}
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+              비행시간
+            </p>
+            <p
+              className={cn(
+                "text-xs font-medium truncate font-mono",
+                hasHistory
+                  ? "text-amber-700 dark:text-amber-400"
+                  : "text-foreground"
+              )}
+            >
+              {hours.toFixed(1)}h
+            </p>
+          </div>
         </div>
       </CardContent>
     </Card>

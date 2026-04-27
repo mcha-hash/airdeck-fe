@@ -89,9 +89,9 @@ describe("ReservationPage", () => {
         return Promise.resolve([]);
       }
       return Promise.resolve([
-        { id: "r1", contractNo: "R1", status: "Requested" },
-        { id: "r2", contractNo: "R2", status: "Confirmed" },
-        { id: "r3", contractNo: "R3", status: "Confirmed" },
+        { id: "r1", contractNo: "R1", status: "DRAFT" },
+        { id: "r2", contractNo: "R2", status: "CONFIRMED" },
+        { id: "r3", contractNo: "R3", status: "CONFIRMED" },
       ]);
     });
 
@@ -100,9 +100,9 @@ describe("ReservationPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("status-count-All")).toHaveTextContent("3");
     });
-    expect(screen.getByTestId("status-count-Confirmed")).toHaveTextContent("2");
-    expect(screen.getByTestId("status-count-Requested")).toHaveTextContent("1");
-    expect(screen.getByTestId("status-count-Canceled")).toHaveTextContent("0");
+    expect(screen.getByTestId("status-count-CONFIRMED")).toHaveTextContent("2");
+    expect(screen.getByTestId("status-count-DRAFT")).toHaveTextContent("1");
+    expect(screen.getByTestId("status-count-CANCELED")).toHaveTextContent("0");
   });
 
   test("빈 목록이면 empty 상태 표시", async () => {
@@ -141,19 +141,19 @@ describe("ReservationPage", () => {
             id: "s1",
             reservationContractId: "r1",
             flightDate: future,
-            aircraftRegistration: "B-HKC",
+            aircraftId: "B-HKC",
           },
           {
             id: "s2",
             reservationContractId: "r1",
             flightDate: "2099-12-30",
-            aircraftRegistration: "B-HPA",
+            aircraftId: "B-HPA",
           },
           {
             id: "s3",
             reservationContractId: "r2",
             flightDate: future,
-            aircraftRegistration: "B-HXZ",
+            aircraftId: "B-HXZ",
           },
         ]);
       }

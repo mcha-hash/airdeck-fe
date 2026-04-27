@@ -103,7 +103,7 @@ export default function ReservationPage() {
           }
         }
       }
-      const acft = s.aircraftRegistration ?? s.aircraftId;
+      const acft = s.aircraftId;
       if (acft) {
         if (!aircraftsByReservation[rid]) {
           aircraftsByReservation[rid] = new Set();

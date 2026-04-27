@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import type { Heliport } from "@/services/heliport";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HELIPORT_STATUS } from "@/lib/status";
@@ -12,11 +12,40 @@ interface HeliportCardProps {
   onSelect: (heliport: Heliport) => void;
 }
 
+/** 4분할 셀 — 라벨(작게) + 값. 빈 값은 "-" 표기. */
+function Cell({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+}) {
+  return (
+    <div className="min-w-0 space-y-0.5">
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+        {label}
+      </p>
+      <p
+        className={`text-xs font-medium truncate ${
+          mono ? "font-mono" : ""
+        } ${value ? "text-foreground" : "text-muted-foreground/60"}`}
+        title={typeof value === "string" ? value : undefined}
+      >
+        {value || "-"}
+      </p>
+    </div>
+  );
+}
+
 export function HeliportCard({
   heliport,
   isSelected,
   onSelect,
 }: HeliportCardProps) {
+  const location = heliport.region ?? heliport.address;
+
   return (
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md ${
@@ -24,25 +53,68 @@ export function HeliportCard({
       }`}
       onClick={() => onSelect(heliport)}
     >
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
-            <h3 className="font-bold text-base text-foreground font-mono">
-              {heliport.heliportCode ?? "-"}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {heliport.heliportName ?? "-"}
-            </p>
-          </div>
+      <CardContent className="p-4 space-y-3">
+        {/* 헤더: 코드 + 헬리포트명(우측) + 상태 배지 */}
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-bold text-base font-mono leading-tight flex items-center gap-2 min-w-0">
+            <span className="truncate">{heliport.heliportCode ?? "-"}</span>
+            {heliport.heliportName ? (
+              <span className="text-xs font-sans font-normal text-muted-foreground truncate">
+                {heliport.heliportName}
+              </span>
+            ) : null}
+          </h3>
           <StatusBadge
             config={HELIPORT_STATUS}
             value={(heliport.status ?? "").toUpperCase()}
           />
         </div>
-        <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5" />
-          <span>{heliport.region ?? heliport.address ?? "-"}</span>
+
+        {/* 핵심 운영 정보 — 4분할 가로 배치 */}
+        <div className="grid grid-cols-4 gap-x-3 gap-y-2">
+          <Cell label="위치" value={location ?? ""} />
+          <Cell label="운영시간" value={heliport.operatingHours ?? ""} />
+          <Cell label="지면" value={heliport.surfaceType ?? ""} />
+          <Cell
+            label="최대중량"
+            value={
+              typeof heliport.maxWeightTon === "number"
+                ? `${heliport.maxWeightTon}t`
+                : ""
+            }
+            mono
+          />
         </div>
+
+        {/* 야간운항 / 연료 가용 배지 */}
+        {(heliport.nightOps != null || heliport.fuelAvailable != null) ? (
+          <div className="flex flex-wrap gap-1.5">
+            {heliport.nightOps != null ? (
+              <Badge
+                variant="outline"
+                className={
+                  heliport.nightOps
+                    ? "text-[10px] px-1.5 py-0 border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                    : "text-[10px] px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
+                }
+              >
+                야간운항 {heliport.nightOps ? "✓" : "✗"}
+              </Badge>
+            ) : null}
+            {heliport.fuelAvailable != null ? (
+              <Badge
+                variant="outline"
+                className={
+                  heliport.fuelAvailable
+                    ? "text-[10px] px-1.5 py-0 border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300"
+                    : "text-[10px] px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
+                }
+              >
+                연료 {heliport.fuelAvailable ? "✓" : "✗"}
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

@@ -11,16 +11,37 @@ import { Separator } from "@/components/ui/separator";
 import {
   Calendar,
   ArrowRight,
-  Users,
   Plane,
   Clock,
-  User,
   AlertTriangle,
+  FileText,
 } from "lucide-react";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
+
+// 두 "HH:mm" 문자열 사이의 경과 시간을 "(hh:mm)" 으로 반환. 익일 처리 포함.
+function computeDurationHHMM(startStr: string, endStr: string): string {
+  if (!startStr || !endStr) return "";
+  const [sh, sm] = startStr.split(":").map(Number);
+  const [eh, em] = endStr.split(":").map(Number);
+  if (
+    Number.isNaN(sh) ||
+    Number.isNaN(sm) ||
+    Number.isNaN(eh) ||
+    Number.isNaN(em)
+  ) {
+    return "";
+  }
+  let diff = eh * 60 + em - (sh * 60 + sm);
+  if (diff < 0) diff += 24 * 60; // 종료 < 시작 → 익일
+  if (diff <= 0) return "";
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `(${pad(h)}:${pad(m)})`;
+}
 
 interface ScheduleCardProps {
   schedule: Schedule;
@@ -39,6 +60,13 @@ export function ScheduleCard({
   const atd = formatLocalTime(schedule.atd);
   const ata = formatLocalTime(schedule.ata);
 
+  const scheduledDuration = computeDurationHHMM(etd, eta);
+  const actualDuration = computeDurationHHMM(atd, ata);
+
+  const primaryLabel = schedule.callsign ?? schedule.scheduleNo ?? "-";
+  const depId = schedule.departureHeliportId ?? "-";
+  const arrId = schedule.arrivalHeliportId ?? "-";
+
   return (
     <Card
       data-testid={`schedule-card-${schedule.id ?? ""}`}
@@ -49,21 +77,37 @@ export function ScheduleCard({
       onClick={() => onSelect(schedule)}
     >
       <CardHeader className="p-0">
-        <div className="flex items-center justify-between p-3 space-y-0">
-          <div className="flex items-center gap-2">
-            <Plane className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-bold text-base text-foreground">
-              {schedule.aircraftRegistration || schedule.scheduleNo || "-"}
-            </span>
-            <span className="font-mono text-sm text-muted-foreground">
-              {schedule.departureHeliportCode ?? "-"}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-mono text-sm text-muted-foreground">
-              {schedule.arrivalHeliportCode ?? "-"}
-            </span>
+        <div className="flex items-start justify-between p-3 space-y-0">
+          {/* 좌측: callsign + 여정 chip + routeDescription */}
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-base text-foreground">
+                {primaryLabel}
+              </span>
+              <span className="flex items-center gap-1 text-sm text-foreground bg-secondary/60 border border-border/80 rounded-md px-2 py-0.5">
+                <span className="font-mono">{depId}</span>
+                <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                <span className="font-mono">{arrId}</span>
+              </span>
+            </div>
+            {schedule.routeDescription ? (
+              <p className="text-xs text-muted-foreground truncate">
+                {schedule.routeDescription}
+              </p>
+            ) : null}
           </div>
-          <div className="flex items-center gap-2">
+
+          {/* 우측: Contract + Delayed badge + StatusBadge */}
+          <div className="flex items-center gap-2 shrink-0 ml-2">
+            {schedule.reservationContractId ? (
+              <Badge
+                variant="outline"
+                className="text-[10px] h-5 px-1.5 bg-muted/40 font-mono"
+              >
+                <FileText className="h-3 w-3 mr-1" />
+                {schedule.reservationContractId}
+              </Badge>
+            ) : null}
             {schedule.delayYn && (
               <Badge
                 variant="outline"
@@ -86,20 +130,46 @@ export function ScheduleCard({
 
       <CardContent className="p-3 text-xs">
         <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+          {/* Row 1 col 1: Aircraft */}
+          <div className="flex items-center gap-2" title="Aircraft">
+            <Plane className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="font-mono font-semibold text-foreground">
+              {schedule.aircraftId ?? "-"}
+            </span>
+          </div>
+
+          {/* Row 1 col 2: Flight Date */}
+          <div className="flex items-center gap-2" title="Date">
+            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="font-medium text-foreground">
+              {schedule.flightDate ?? "-"}
+            </span>
+          </div>
+
+          {/* Row 2 col 1: ETD - ETA + duration */}
           <div className="flex items-center gap-2" title="Scheduled Time">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-            <div>
+            <div className="flex items-center gap-1 flex-wrap">
               <span className="font-semibold text-foreground">{etd || "-"}</span>
-              <span className="text-muted-foreground"> (ETD)</span>
+              <span className="text-muted-foreground">(ETD)</span>
               <span className="mx-1 text-muted-foreground">-</span>
               <span className="font-semibold text-foreground">{eta || "-"}</span>
-              <span className="text-muted-foreground"> (ETA)</span>
+              <span className="text-muted-foreground">(ETA)</span>
+              {scheduledDuration ? (
+                <Badge
+                  variant="outline"
+                  className="ml-1 text-[10px] h-5 px-1.5 bg-muted/60 font-mono"
+                >
+                  {scheduledDuration}
+                </Badge>
+              ) : null}
             </div>
           </div>
 
+          {/* Row 2 col 2: ATD - ATA + duration */}
           <div className="flex items-center gap-2" title="Actual Time">
-            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-            <div>
+            <Clock className="h-3.5 w-3.5 text-success" />
+            <div className="flex items-center gap-1 flex-wrap">
               <span
                 className={cn(
                   "font-semibold",
@@ -108,7 +178,7 @@ export function ScheduleCard({
               >
                 {atd || "N/A"}
               </span>
-              <span className="text-muted-foreground"> (ATD)</span>
+              <span className="text-muted-foreground">(ATD)</span>
               <span className="mx-1 text-muted-foreground">-</span>
               <span
                 className={cn(
@@ -118,30 +188,20 @@ export function ScheduleCard({
               >
                 {ata || "N/A"}
               </span>
-              <span className="text-muted-foreground"> (ATA)</span>
+              <span className="text-muted-foreground">(ATA)</span>
+              {actualDuration ? (
+                <Badge
+                  variant="outline"
+                  className="ml-1 text-[10px] h-5 px-1.5 bg-muted/60 font-mono"
+                >
+                  {actualDuration}
+                </Badge>
+              ) : null}
             </div>
-          </div>
-
-          <div className="flex items-center gap-2" title="Date">
-            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-medium text-foreground">
-              {schedule.flightDate ?? "-"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2" title="PIC / PAX">
-            <User className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-medium text-foreground">
-              {schedule.picName ?? "N/A"}
-            </span>
-            <Separator orientation="vertical" className="h-4" />
-            <Users className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-medium text-foreground">
-              {schedule.passengerCount ?? 0}
-            </span>
           </div>
         </div>
 
+        {/* Delay alert block */}
         {schedule.delayYn && schedule.delayMinutes ? (
           <div className="mt-2 flex items-start gap-2 rounded-md bg-yellow-500/5 p-2 border border-yellow-500/10">
             <AlertTriangle className="h-3.5 w-3.5 text-yellow-600 mt-0.5" />
@@ -151,6 +211,8 @@ export function ScheduleCard({
             </div>
           </div>
         ) : null}
+
+        {/* Cancel alert block */}
         {status === "canceled" && schedule.cancelReason && (
           <div className="mt-2 flex items-start gap-2 rounded-md bg-red-500/5 p-2 border border-red-500/10">
             <AlertTriangle className="h-3.5 w-3.5 text-red-600 mt-0.5" />

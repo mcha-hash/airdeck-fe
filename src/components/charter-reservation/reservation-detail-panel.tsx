@@ -22,6 +22,7 @@ import {
   Save,
   X as CloseIcon,
   Plane,
+  ExternalLink,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -126,13 +127,17 @@ type ScheduleFormState = {
   memo: string;
 };
 
+// TimePickerHybrid 가 value="" 일 때 "00:00" 으로 fallback 표기하지만 onChange 를 발화하지 않아
+// 화면에는 00:00 인데 state 는 ""인 디스플레이/스테이트 불일치가 발생한다.
+// 사용자가 "ETD 를 00:00 그대로 두고 ETA 만 02:00 으로 바꾸면 생성 실패" 하는 원인이므로
+// 초기값을 명시적으로 "00:00" 으로 둬서 화면 = state 를 일치시킨다.
 const emptyScheduleForm: ScheduleFormState = {
   aircraftId: "",
   flightDate: "",
   departureHeliportId: "",
   arrivalHeliportId: "",
-  etd: "",
-  eta: "",
+  etd: "00:00",
+  eta: "00:00",
   callsign: "",
   memo: "",
 };
@@ -1277,22 +1282,12 @@ export function ReservationDetailPanel({
                     ) : null}
                     {!isCreating
                       ? schedules.map((schedule, index) => {
-                          const aircraftReg =
-                            schedule.aircraftRegistration ??
-                            aircrafts.find(
-                              (a) => a.registrationNo === schedule.aircraftId
-                            )?.registrationNo;
+                          const aircraftReg = schedule.aircraftId;
                           const aircraftModel = aircrafts.find(
-                            (a) => a.registrationNo === (schedule.aircraftId ?? aircraftReg)
+                            (a) => a.registrationNo === schedule.aircraftId
                           )?.aircraftModel;
-                          const depCode =
-                            schedule.departureHeliportCode ??
-                            schedule.departureHeliportId ??
-                            "-";
-                          const arrCode =
-                            schedule.arrivalHeliportCode ??
-                            schedule.arrivalHeliportId ??
-                            "-";
+                          const depCode = schedule.departureHeliportId ?? "-";
+                          const arrCode = schedule.arrivalHeliportId ?? "-";
                           return (
                             <div
                               key={schedule.id}
@@ -1326,20 +1321,42 @@ export function ReservationDetailPanel({
                                     </span>
                                   )}
                                 </div>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 shrink-0"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (schedule.id) {
-                                      setDeleteScheduleId(schedule.id);
-                                    }
-                                  }}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (schedule.id) {
+                                        window.open(
+                                          `/schedule?id=${encodeURIComponent(schedule.id)}`,
+                                          "_blank",
+                                          "noopener,noreferrer"
+                                        );
+                                      }
+                                    }}
+                                    aria-label="Open in Schedule page"
+                                    data-testid={`schedule-row-open-${schedule.id}`}
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (schedule.id) {
+                                        setDeleteScheduleId(schedule.id);
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
                               </div>
                               {/* 본문: Journey + 기체 */}
                               <div className="space-y-1.5">

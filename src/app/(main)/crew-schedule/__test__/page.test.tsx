@@ -67,11 +67,11 @@ describe("CrewSchedulePage", () => {
           {
             id: "s1",
             flightDate: "2026-04-20",
-            picName: "Kim",
+            crew: [{ crewId: "EMP001", role: "PIC" }],
             etd: { hour: 9, minute: 0 },
             eta: { hour: 10, minute: 0 },
-            departureHeliportCode: "GMP",
-            arrivalHeliportCode: "PUS",
+            departureHeliportId: "GMP",
+            arrivalHeliportId: "PUS",
             status: "confirmed",
           },
         ]);

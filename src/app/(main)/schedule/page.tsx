@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
@@ -9,7 +10,8 @@ import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel
 import { useScheduleList, type Schedule } from "@/services/schedule";
 
 interface ScheduleFilters {
-  aircraftRegistration?: string;
+  contractId?: string;
+  aircraftId?: string;
   origin?: string;
   destination?: string;
   status?: string;
@@ -25,13 +27,22 @@ function toYmd(date: Date | undefined): string | undefined {
 }
 
 export default function SchedulePage() {
+  const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [selectedId, setSelectedId] = React.useState<string | null>(
+    searchParams.get("id")
+  );
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">(
     "card"
   );
   const [filters, setFilters] = React.useState<ScheduleFilters>({});
+
+  // 외부 진입 (?id=...) 변경 시 선택 동기화. 같은 탭 client navigation 도 반영.
+  React.useEffect(() => {
+    const id = searchParams.get("id");
+    if (id) setSelectedId(id);
+  }, [searchParams]);
 
   const listParams = React.useMemo(() => {
     const params: {
@@ -55,16 +66,22 @@ export default function SchedulePage() {
     const raw = listQuery.data ?? [];
     return raw.filter((s) => {
       if (
-        filters.aircraftRegistration &&
-        !(s.aircraftRegistration ?? "")
+        filters.contractId &&
+        (s.reservationContractId ?? "") !== filters.contractId
+      ) {
+        return false;
+      }
+      if (
+        filters.aircraftId &&
+        !(s.aircraftId ?? "")
           .toLowerCase()
-          .includes(filters.aircraftRegistration.toLowerCase())
+          .includes(filters.aircraftId.toLowerCase())
       ) {
         return false;
       }
       if (
         filters.origin &&
-        !(s.departureHeliportCode ?? "")
+        !(s.departureHeliportId ?? "")
           .toLowerCase()
           .includes(filters.origin.toLowerCase())
       ) {
@@ -72,7 +89,7 @@ export default function SchedulePage() {
       }
       if (
         filters.destination &&
-        !(s.arrivalHeliportCode ?? "")
+        !(s.arrivalHeliportId ?? "")
           .toLowerCase()
           .includes(filters.destination.toLowerCase())
       ) {
@@ -82,7 +99,8 @@ export default function SchedulePage() {
     });
   }, [
     listQuery.data,
-    filters.aircraftRegistration,
+    filters.contractId,
+    filters.aircraftId,
     filters.origin,
     filters.destination,
   ]);

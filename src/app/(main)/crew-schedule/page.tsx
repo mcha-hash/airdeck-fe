@@ -51,6 +51,7 @@ export default function CrewSchedulePage() {
           {selectedItem && (
             <CrewScheduleDetailPanel
               crewMember={selectedItem}
+              schedules={schedules}
               onClose={() => setSelectedItem(null)}
             />
           )}

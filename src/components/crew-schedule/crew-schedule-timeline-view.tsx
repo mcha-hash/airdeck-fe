@@ -24,6 +24,15 @@ import { CalendarWithSelects } from "@/components/ui/custom/calendar-with-select
 import { format, addDays, eachDayOfInterval } from "date-fns";
 import { SCHEDULE_STATUS, getTimelineBarClass } from "@/lib/status";
 
+// 크루 역할별 배지 색상 매핑 (crew-schedule-detail-panel.tsx 와 동일 기준)
+const CREW_ROLE_COLOR: Record<string, string> = {
+  PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  SIC: "bg-green-500/10 text-green-600 border-green-500/20",
+  LOADMASTER: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+  MAINTENANCE: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  MECHANIC: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+};
+
 interface CrewScheduleTimelineViewProps {
   crew: Crew[];
   schedules: Schedule[];
@@ -63,6 +72,11 @@ function FlightPopover({
   children: React.ReactNode;
 }) {
   const status = schedule.status ?? "planned";
+  // PIC 표기 — BE ScheduleResponse.crew[] 에서 role=PIC 인 배정 찾기 (없으면 "N/A")
+  const pic = schedule.crew?.find(
+    (c) => (c.role ?? "").toUpperCase() === "PIC"
+  );
+  const picLabel = pic?.crewId ?? "N/A";
   return (
     <Popover>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
@@ -74,11 +88,11 @@ function FlightPopover({
           <div className="flex justify-between items-start">
             <div>
               <p className="font-bold text-base leading-none tracking-tight">
-                {schedule.aircraftRegistration ?? schedule.scheduleNo ?? "-"}
+                {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
               </p>
               <p className="text-xs text-muted-foreground mt-1 font-medium">
-                {schedule.departureHeliportCode ?? "-"} →{" "}
-                {schedule.arrivalHeliportCode ?? "-"}
+                {schedule.departureHeliportId ?? "-"} →{" "}
+                {schedule.arrivalHeliportId ?? "-"}
               </p>
             </div>
             <Badge
@@ -111,7 +125,7 @@ function FlightPopover({
               <div className="flex items-center gap-1.5">
                 <User className="h-3 w-3 text-primary" />
                 <span className="text-xs font-medium">
-                  {schedule.picName ?? "N/A"}
+                  {picLabel}
                 </span>
               </div>
             </div>
@@ -141,13 +155,14 @@ export function CrewScheduleTimelineView({
     });
   }, [startDate, durationDays]);
 
+  // BE 가 ScheduleResponse.crew[] 에 배정 정보를 내려주므로, crewId(=employeeNo PK) 기준으로 매칭한다.
   const schedulesByCrew = React.useMemo(() => {
     const map: Record<string, Record<string, Schedule[]>> = {};
     const safeCrew = crew || [];
     const safeSchedules = schedules || [];
 
     safeCrew.forEach((member) => {
-      const key = member.crewName ?? "";
+      const key = member.employeeNo ?? "";
       if (!key) return;
       map[key] = {};
       days.forEach((day) => {
@@ -156,11 +171,14 @@ export function CrewScheduleTimelineView({
     });
 
     safeSchedules.forEach((s) => {
-      const pic = s.picName;
       const date = s.flightDate ?? "";
-      if (pic && map[pic] && map[pic][date]) {
-        map[pic][date].push(s);
-      }
+      if (!date) return;
+      (s.crew ?? []).forEach((c) => {
+        const cid = c.crewId;
+        if (cid && map[cid] && map[cid][date]) {
+          map[cid][date].push(s);
+        }
+      });
     });
 
     return map;
@@ -242,28 +260,51 @@ export function CrewScheduleTimelineView({
 
             {crew.map((member) => {
               const name = member.crewName ?? "";
+              const empNo = member.employeeNo ?? "";
               return (
                 <React.Fragment key={member.id ?? member.employeeNo}>
                   <div
                     className={cn(
-                      "sticky left-0 z-10 bg-background border-r border-b px-3 py-5 flex flex-col justify-center cursor-pointer hover:bg-accent/50 transition-colors",
+                      "sticky left-0 z-10 bg-background border-r border-b px-3 py-2 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-accent/50 transition-colors",
                       selectedId === member.id && "bg-accent/80"
                     )}
                     onClick={() => onSelect(member)}
                   >
-                    <div className="font-bold text-xs truncate flex items-center gap-1.5">
-                      <div className="h-5 w-5 rounded-full bg-primary/5 flex items-center justify-center">
-                        <User className="h-3 w-3 text-primary/70" />
-                      </div>
-                      {name || "Unnamed"}
+                    {/* 이름 (사번 괄호 병기 — 7자 초과 시 말줄임) */}
+                    <div className="truncate leading-tight w-full">
+                      <span className="font-semibold text-sm">
+                        {name || "Unnamed"}
+                      </span>
+                      {member.employeeNo && (
+                        <span
+                          className="ml-1 text-[10px] font-mono text-muted-foreground"
+                          title={member.employeeNo}
+                        >
+                          (
+                          {member.employeeNo.length > 7
+                            ? `${member.employeeNo.slice(0, 7)}...`
+                            : member.employeeNo}
+                          )
+                        </span>
+                      )}
                     </div>
-                    <div className="text-[10px] text-muted-foreground truncate uppercase mt-1 font-medium">
-                      {member.crewRole ?? "-"} • {member.employeeNo ?? "-"}
+                    {/* 역할 배지 */}
+                    <div className="mt-1 flex justify-center">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "px-1.5 py-0 h-4 text-[10px] font-semibold uppercase tracking-wide border",
+                          CREW_ROLE_COLOR[member.crewRole ?? ""] ??
+                            "bg-gray-500/10 text-gray-600 border-gray-500/20"
+                        )}
+                      >
+                        {member.crewRole ?? "-"}
+                      </Badge>
                     </div>
                   </div>
                   {days.map((day) => {
                     const dateStr = format(day, "yyyy-MM-dd");
-                    const daySchedules = schedulesByCrew[name]?.[dateStr] ?? [];
+                    const daySchedules = schedulesByCrew[empNo]?.[dateStr] ?? [];
                     return (
                       <div
                         key={dateStr}
@@ -296,8 +337,8 @@ export function CrewScheduleTimelineView({
                               >
                                 {showText && (
                                   <div className="text-[10px] font-bold leading-none truncate">
-                                    {schedule.departureHeliportCode ?? "-"}→
-                                    {schedule.arrivalHeliportCode ?? "-"}
+                                    {schedule.departureHeliportId ?? "-"}→
+                                    {schedule.arrivalHeliportId ?? "-"}
                                   </div>
                                 )}
                                 {showText && durationMinutes >= threshold + 60 && (

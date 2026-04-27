@@ -11,31 +11,18 @@ import type { components } from "@/types/api";
 // 서비스 경계에서 string 으로 통일해 호출부가 그대로 문자열을 주고받게 한다.
 export type LocalTime = string;
 
+// BE PK 비즈니스 키 전환 이후, ScheduleResponse 의 *Id 필드는 자연키(코드/등록번호)
+// 를 그대로 담는다. 별도 enrichment 필드(Code/Name/Registration) 는 BE 가 내려보내지
+// 않으므로 화면에서는 *Id 를 직접 표기 코드로 사용한다.
+// crew/passengers 는 BE 가 ScheduleResponse 에 직접 내려주므로 별도 fetch 불필요.
 export type Schedule = Omit<
   components["schemas"]["ScheduleResponse"],
   "etd" | "eta" | "atd" | "ata"
 > & {
-  scheduleNo?: string;
-  flightDate?: string;
-  aircraftId?: string;
-  aircraftRegistration?: string;
-  departureHeliportId?: string;
-  departureHeliportName?: string;
-  departureHeliportCode?: string;
-  arrivalHeliportId?: string;
-  arrivalHeliportName?: string;
-  arrivalHeliportCode?: string;
   etd?: LocalTime;
   eta?: LocalTime;
   atd?: LocalTime;
   ata?: LocalTime;
-  callsign?: string;
-  routeDescription?: string;
-  picName?: string;
-  delayYn?: boolean;
-  delayMinutes?: number;
-  cancelReason?: string;
-  flightTimeMinutes?: number;
 };
 export type ScheduleDetail = Omit<
   components["schemas"]["ScheduleDetailResponse"],
@@ -344,6 +331,7 @@ export function useAssignCrew(scheduleId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.crews(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
     },
   });
 }
@@ -355,6 +343,7 @@ export function useRemoveCrew(scheduleId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.crews(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
     },
   });
 }
@@ -377,6 +366,7 @@ export function useAddSchedulePassenger(scheduleId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.passengers(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
     },
   });
 }
@@ -389,6 +379,7 @@ export function useRemoveSchedulePassenger(scheduleId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.passengers(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
     },
   });
 }

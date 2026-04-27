@@ -12,7 +12,37 @@ interface ClientCardProps {
   onSelect: (client: Company) => void;
 }
 
+/** 4분할 셀 — 라벨(작게) + 값. 값 비어있으면 "-" 로 자리 유지. */
+function Cell({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+}) {
+  return (
+    <div className="min-w-0 space-y-0.5">
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+        {label}
+      </p>
+      <p
+        className={`text-xs font-medium truncate ${
+          mono ? "font-mono" : ""
+        } ${value ? "text-foreground" : "text-muted-foreground/60"}`}
+        title={typeof value === "string" ? value : undefined}
+      >
+        {value || "-"}
+      </p>
+    </div>
+  );
+}
+
 export function ClientCard({ client, isSelected, onSelect }: ClientCardProps) {
+  const phone = client.phone ?? client.contactPhone;
+  const contact = client.contactPerson ?? client.ceoName;
+
   return (
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md ${
@@ -20,26 +50,32 @@ export function ClientCard({ client, isSelected, onSelect }: ClientCardProps) {
       }`}
       onClick={() => onSelect(client)}
     >
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
-            <h3 className="font-bold text-base flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-primary" />
-              {client.companyName ?? "-"}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {client.ceoName ?? "-"} · {client.businessNo ?? "-"}
-            </p>
-          </div>
+      <CardContent className="p-4 space-y-3">
+        {/* 헤더: 회사명 + 사업자번호(우측) + 상태 배지 */}
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-bold text-base flex items-center gap-2 leading-tight min-w-0">
+            <Building2 className="h-4 w-4 text-primary shrink-0" />
+            <span className="truncate">{client.companyName ?? "-"}</span>
+            {client.businessNo ? (
+              <span className="text-xs font-mono font-normal text-muted-foreground truncate">
+                {client.businessNo}
+              </span>
+            ) : null}
+          </h3>
           {client.status ? (
             <StatusBadge
               config={COMPANY_STATUS}
-              value={(client.status ?? "").toUpperCase()}
+              value={client.status.toUpperCase()}
             />
           ) : null}
         </div>
-        <div className="mt-2 text-xs text-muted-foreground">
-          {client.phone ?? client.contactPhone ?? "-"}
+
+        {/* 핵심 운영 정보 — 4분할 가로 배치 */}
+        <div className="grid grid-cols-4 gap-x-3 gap-y-2">
+          <Cell label="담당자" value={contact ?? ""} />
+          <Cell label="전화" value={phone ?? ""} mono />
+          <Cell label="이메일" value={client.email ?? ""} />
+          <Cell label="주소" value={client.address ?? ""} />
         </div>
       </CardContent>
     </Card>

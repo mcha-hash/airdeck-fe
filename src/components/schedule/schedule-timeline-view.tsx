@@ -42,7 +42,7 @@ function getBarStyles(schedule: Schedule): React.CSSProperties {
 function groupByAircraft(schedules: Schedule[]): Map<string, Schedule[]> {
   const map = new Map<string, Schedule[]>();
   for (const s of schedules) {
-    const key = s.aircraftRegistration ?? s.aircraftId ?? "Unassigned";
+    const key = s.aircraftId ?? "Unassigned";
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(s);
   }
@@ -113,8 +113,8 @@ export function ScheduleTimelineView({
                         isSelected && "ring-2 ring-primary"
                       )}
                     >
-                      {schedule.departureHeliportCode ?? "-"} →{" "}
-                      {schedule.arrivalHeliportCode ?? "-"}
+                      {schedule.departureHeliportId ?? "-"} →{" "}
+                      {schedule.arrivalHeliportId ?? "-"}
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className="w-80 text-sm">
@@ -123,8 +123,8 @@ export function ScheduleTimelineView({
                         {schedule.scheduleNo ?? "-"}
                       </div>
                       <div>
-                        {schedule.departureHeliportName ?? "-"} →{" "}
-                        {schedule.arrivalHeliportName ?? "-"}
+                        {schedule.departureHeliportId ?? "-"} →{" "}
+                        {schedule.arrivalHeliportId ?? "-"}
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {formatLocalTime(schedule.etd)} -{" "}

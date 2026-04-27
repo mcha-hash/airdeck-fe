@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   CalendarIcon,
   Search,
@@ -25,9 +26,11 @@ import {
   ChevronsUpDown,
   Check,
 } from "lucide-react";
-import { format } from "date-fns";
+import { addDays, endOfMonth, format, startOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker"; // 🟩 DateRange 타입 import
+
+export type DateRangePresetKey = "today" | "next7" | "next30" | "thisMonth";
 
 export type FilterFieldConfig = {
   type: "text" | "select" | "combobox" | "date-range";
@@ -37,7 +40,58 @@ export type FilterFieldConfig = {
   options?: readonly string[];
   defaultValue?: any;
   minWidth?: string;
+  presets?: readonly DateRangePresetKey[]; // date-range 전용 빠른 선택 버튼
 };
+
+const PRESET_LABEL: Record<DateRangePresetKey, string> = {
+  today: "Today",
+  next7: "Next 7d",
+  next30: "Next 30d",
+  thisMonth: "This Month",
+};
+
+// 좁은 셀에서도 한 줄에 들어가도록 표시는 축약, 접근성 라벨은 풀 표기 유지.
+const PRESET_SHORT: Record<DateRangePresetKey, string> = {
+  today: "1D",
+  next7: "7D",
+  next30: "30D",
+  thisMonth: "1M",
+};
+
+function getPresetRange(key: DateRangePresetKey): { from: Date; to: Date } {
+  const now = new Date();
+  switch (key) {
+    case "today":
+      return { from: now, to: now };
+    case "next7":
+      return { from: now, to: addDays(now, 6) };
+    case "next30":
+      return { from: now, to: addDays(now, 29) };
+    case "thisMonth":
+      return { from: startOfMonth(now), to: endOfMonth(now) };
+  }
+}
+
+function ymd(d: Date): string {
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function isSamePresetRange(
+  range: { from?: Date; to?: Date } | undefined,
+  preset: DateRangePresetKey
+): boolean {
+  if (!range?.from || !range?.to) return false;
+  const target = getPresetRange(preset);
+  return ymd(range.from) === ymd(target.from) && ymd(range.to) === ymd(target.to);
+}
+
+function findMatchedPreset(
+  range: { from?: Date; to?: Date } | undefined,
+  presets: readonly DateRangePresetKey[] | undefined
+): DateRangePresetKey | "" {
+  if (!presets || !range?.from || !range?.to) return "";
+  return presets.find((p) => isSamePresetRange(range, p)) ?? "";
+}
 
 interface DynamicFiltersProps {
   filterConfig: FilterFieldConfig[];
@@ -186,41 +240,71 @@ export function DynamicFilters({
               );
             case "date-range":
               const dateRange = value as { from?: Date; to?: Date };
+              const matchedPreset = findMatchedPreset(dateRange, field.presets);
               return (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "h-8 w-full justify-start text-left font-normal text-sm",
-                        !dateRange?.from && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-3.5 w-3.5" />
-                      {dateRange?.from ? (
-                        dateRange.to ? (
-                          <>
-                            {format(dateRange.from, "MM/dd")} ~{" "}
-                            {format(dateRange.to, "MM/dd")}
-                          </>
+                <div className="flex items-center gap-1">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className={cn(
+                          "h-8 flex-1 min-w-0 justify-start text-left font-normal text-sm",
+                          !dateRange?.from && "text-muted-foreground"
+                        )}
+                      >
+                        <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                        {dateRange?.from ? (
+                          dateRange.to ? (
+                            <>
+                              {format(dateRange.from, "MM/dd")} ~{" "}
+                              {format(dateRange.to, "MM/dd")}
+                            </>
+                          ) : (
+                            format(dateRange.from, "MM/dd/yyyy")
+                          )
                         ) : (
-                          format(dateRange.from, "MM/dd/yyyy")
-                        )
-                      ) : (
-                        placeholder || "Select period"
-                      )}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="range"
-                      defaultMonth={dateRange?.from}
-                      selected={dateRange as DateRange}
-                      onSelect={(range) => handleValueChange(name, range)}
-                      numberOfMonths={2}
-                    />
-                  </PopoverContent>
-                </Popover>
+                          placeholder || "Select period"
+                        )}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="range"
+                        defaultMonth={dateRange?.from}
+                        selected={dateRange as DateRange}
+                        onSelect={(range) => handleValueChange(name, range)}
+                        numberOfMonths={2}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {field.presets?.length ? (
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      value={matchedPreset}
+                      onValueChange={(v) => {
+                        if (!v) return;
+                        handleValueChange(
+                          name,
+                          getPresetRange(v as DateRangePresetKey)
+                        );
+                      }}
+                      className="shrink-0"
+                      data-testid={`${name}-presets`}
+                    >
+                      {field.presets.map((p) => (
+                        <ToggleGroupItem
+                          key={p}
+                          value={p}
+                          aria-label={PRESET_LABEL[p]}
+                          className="h-7 px-1 min-w-0 text-[10px] font-medium"
+                        >
+                          {PRESET_SHORT[p]}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  ) : null}
+                </div>
               );
             default:
               return null;

@@ -28,10 +28,10 @@ describe("reservationKeys", () => {
   test("계층 구조", () => {
     expect(reservationKeys.all).toEqual(["reservation"]);
     expect(reservationKeys.lists()).toEqual(["reservation", "list"]);
-    expect(reservationKeys.list({ status: "Requested" })).toEqual([
+    expect(reservationKeys.list({ status: "DRAFT" })).toEqual([
       "reservation",
       "list",
-      { status: "Requested" },
+      { status: "DRAFT" },
     ]);
     expect(reservationKeys.detail("r1")).toEqual([
       "reservation",
@@ -53,14 +53,14 @@ describe("reservation services", () => {
   test("목록 조회: status/companyId/startDate/endDate 쿼리 전달", async () => {
     getMock.mockResolvedValue([{ id: "r1", contractNo: "R-001" }]);
     const result = await fetchReservationList({
-      status: "Requested",
+      status: "DRAFT",
       companyId: "c1",
       startDate: "2026-04-01",
       endDate: "2026-04-30",
     });
     expect(getMock).toHaveBeenCalledWith("/api/v1/reservation-contracts", {
       query: {
-        status: "Requested",
+        status: "DRAFT",
         companyId: "c1",
         startDate: "2026-04-01",
         endDate: "2026-04-30",

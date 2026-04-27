@@ -22,6 +22,12 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  usePathname: () => "/schedule",
+}));
+
 function renderPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -47,9 +53,9 @@ describe("SchedulePage", () => {
       {
         id: "s1",
         scheduleNo: "SCH-001",
-        aircraftRegistration: "HL9201",
-        departureHeliportCode: "GMP",
-        arrivalHeliportCode: "PUS",
+        aircraftId: "HL9201",
+        departureHeliportId: "GMP",
+        arrivalHeliportId: "PUS",
         flightDate: "2026-04-20",
         etd: "09:30:00",
         eta: "10:45:00",

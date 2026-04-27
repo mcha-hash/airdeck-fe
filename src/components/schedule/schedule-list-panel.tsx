@@ -12,6 +12,7 @@ import {
   GanttChartSquare,
 } from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
+import { ScheduleStatusCards } from "@/components/schedule/schedule-status-cards";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
@@ -43,13 +44,13 @@ const columns: ColumnDef<Schedule>[] = [
   },
   {
     header: "Aircraft",
-    accessorKey: "aircraftRegistration",
+    accessorKey: "aircraftId",
   },
   {
     header: "Route",
     cell: (schedule) =>
-      `${schedule.departureHeliportCode ?? "-"} → ${
-        schedule.arrivalHeliportCode ?? "-"
+      `${schedule.departureHeliportId ?? "-"} → ${
+        schedule.arrivalHeliportId ?? "-"
       }`,
     cellClassName: "font-medium",
   },
@@ -171,6 +172,7 @@ export function ScheduleListPanel({
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
         <ScheduleFilters onFilter={onFilter} />
+        <ScheduleStatusCards schedules={schedules} />
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
             <Button
