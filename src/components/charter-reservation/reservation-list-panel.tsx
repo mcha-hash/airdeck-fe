@@ -9,8 +9,9 @@ import { TableOfContents, LayoutList, Plus, Calendar } from "lucide-react";
 import { ReservationFilters } from "@/components/charter-reservation/reservation-filters";
 import { ReservationStatusCards } from "@/components/charter-reservation/reservation-status-cards";
 import type { Reservation } from "@/services/reservation";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { SkeletonCard } from "@/components/common/skeleton-card";
 import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ReservationCard } from "./reservation-card";
@@ -208,13 +209,14 @@ export function ReservationListPanel({
               )}
             />
           ) : (
-            <DataTable
+            <PaginatedDataTable
               data={reservations.filter(
                 (r): r is Reservation & { id: string } => Boolean(r.id)
               )}
               columns={columns}
               selectedId={selectedId}
               onRowClick={onSelect}
+              pageSize={20}
             />
           )}
         </div>

@@ -17,7 +17,9 @@ import {
   type HeliportFilterValues,
 } from "@/components/resource/heliports/heliports-filters";
 import type { Heliport } from "@/services/heliport";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { HeliportCard } from "./heliport-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HELIPORT_STATUS } from "@/lib/status";
@@ -139,22 +141,27 @@ export function HeliportsListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            heliports.map((h) => (
-              <HeliportCard
-                key={h.id}
-                heliport={h}
-                isSelected={selectedId === h.id}
-                onSelect={onSelect}
-              />
-            ))
+            <PaginatedList
+              items={heliports}
+              pageSize={20}
+              renderItem={(h) => (
+                <HeliportCard
+                  key={h.id}
+                  heliport={h}
+                  isSelected={selectedId === h.id}
+                  onSelect={onSelect}
+                />
+              )}
+            />
           ) : (
-            <DataTable
+            <PaginatedDataTable
               data={heliports.filter(
                 (h): h is Heliport & { id: string } => typeof h.id === "string"
               )}
               columns={columns}
               selectedId={selectedId}
               onRowClick={onSelect}
+              pageSize={20}
             />
           )}
         </div>

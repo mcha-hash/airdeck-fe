@@ -23,6 +23,14 @@ import {
   Clock,
   Users,
   Info,
+  Phone,
+  IdCard,
+  BadgeCheck,
+  AlertTriangle,
+  Globe,
+  Briefcase,
+  Armchair,
+  Scale,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -54,8 +62,15 @@ import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { nextScheduleStatuses } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
+import { useCrewList } from "@/services/crew";
+import { usePassengerList } from "@/services/passenger";
+
+const CREW_ROLE_OPTIONS = ["PIC", "SIC", "Loadmaster"] as const;
+// PIC/SIC 는 한 스케줄당 최대 1명만 배정. Loadmaster 등은 다수 허용.
+const SINGLETON_CREW_ROLES = new Set<string>(["PIC", "SIC"]);
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -140,6 +155,7 @@ export function ScheduleDetailPanel({
       setAtd("");
       setAta("");
       setNextStatus("PLANNED");
+      setCancelReason("");
       return;
     }
     if (schedule) {
@@ -157,11 +173,14 @@ export function ScheduleDetailPanel({
       });
       setAtd(formatLocalTime(schedule.atd));
       setAta(formatLocalTime(schedule.ata));
-      setNextStatus(
-        schedule.status
-          ? schedule.status.toUpperCase().replace(/-/g, "_")
-          : "PLANNED"
-      );
+      const normalizedCurrent = schedule.status
+        ? schedule.status.toUpperCase().replace(/-/g, "_")
+        : "PLANNED";
+      const allowed = nextScheduleStatuses(schedule.status);
+      // 비-terminal: 첫 허용 전이를 디폴트로 (Select.value 가 항상 SelectItem 과 매칭).
+      // terminal: 현재 상태를 그대로 보여줌 (disabled 표시).
+      setNextStatus(allowed.length > 0 ? allowed[0] : normalizedCurrent);
+      setCancelReason(schedule.cancelReason ?? "");
     }
   }, [schedule, isCreating]);
 
@@ -232,14 +251,15 @@ export function ScheduleDetailPanel({
 
   const handleChangeStatus = async () => {
     if (!scheduleId) return;
+    const target = displayedSelectValue;
     await statusMutation.mutateAsync({
       id: scheduleId,
       body: {
-        status: nextStatus,
-        cancelReason: nextStatus === "CANCELED" ? cancelReason : undefined,
+        status: target,
+        cancelReason: target === "CANCELED" ? cancelReason : undefined,
       },
     });
-    toast.success(`상태가 ${nextStatus} 로 변경되었습니다.`);
+    toast.success(`상태가 ${target} 로 변경되었습니다.`);
   };
 
   const handleRecordTimes = async () => {
@@ -259,6 +279,13 @@ export function ScheduleDetailPanel({
       toast.error("Crew ID 와 Role 은 필수입니다.");
       return;
     }
+    if (
+      SINGLETON_CREW_ROLES.has(crewForm.role) &&
+      (crewsQuery.data ?? []).some((c) => c.role === crewForm.role)
+    ) {
+      toast.error(`${crewForm.role} 은(는) 이미 배정되어 있습니다.`);
+      return;
+    }
     await assignCrewMutation.mutateAsync(crewForm);
     setCrewForm({ crewId: "", role: "PIC" });
     toast.success("승무원이 배정되었습니다.");
@@ -273,8 +300,20 @@ export function ScheduleDetailPanel({
       toast.error("Passenger Name 은 필수입니다.");
       return;
     }
+    // 중복 추가 방어 — 이미 배정된 탑승객이면 차단 (콤보 필터의 refetch 레이스 보강).
+    const pickedKey = passengerForm.passengerId ?? "";
+    if (pickedKey && assignedPassengerKeys.has(pickedKey)) {
+      toast.error("이미 배정된 탑승객입니다.");
+      return;
+    }
     await addPassengerMutation.mutateAsync(passengerForm);
-    setPassengerForm({ passengerName: "" });
+    setPassengerForm({
+      passengerId: undefined,
+      passengerName: "",
+      passengerWeight: undefined,
+      baggageWeight: undefined,
+      seatNo: undefined,
+    });
     toast.success("탑승객이 추가되었습니다.");
   };
 
@@ -285,18 +324,98 @@ export function ScheduleDetailPanel({
   const aircraftsQuery = useAircraftList({});
   const aircrafts = (aircraftsQuery.data ?? []).filter(
     (a): a is NonNullable<typeof a> & { registrationNo: string } =>
-      typeof a.registrationNo === "string"
+      typeof a.registrationNo === "string" && a.registrationNo.length > 0
   );
   const heliportsQuery = useHeliportList({});
   const heliports = (heliportsQuery.data ?? []).filter(
     (h): h is NonNullable<typeof h> & { heliportCode: string } =>
-      typeof h.heliportCode === "string"
+      typeof h.heliportCode === "string" && h.heliportCode.length > 0
+  );
+  const crewListQuery = useCrewList({});
+  const crewList = (crewListQuery.data ?? []).filter(
+    (c): c is NonNullable<typeof c> & { employeeNo: string } =>
+      typeof c.employeeNo === "string" && c.employeeNo.length > 0
+  );
+  const passengerListQuery = usePassengerList({});
+  const passengerList = (passengerListQuery.data ?? []).filter(
+    (p): p is NonNullable<typeof p> & { id: string } =>
+      typeof p.id === "string" && p.id.length > 0
   );
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const crews = crewsQuery.data ?? [];
+  const assignedRoles = new Set<string>(
+    crews.map((c) => c.role ?? "").filter((r) => r.length > 0)
+  );
+  const isRoleTaken = (role: string) =>
+    SINGLETON_CREW_ROLES.has(role) && assignedRoles.has(role);
+  const currentRoleTaken = isRoleTaken(crewForm.role);
   const passengers = passengersQuery.data ?? [];
+  // 이미 배정된 탑승객은 후보에서 제외 (중복 추가 방지).
+  // BE 실제 응답 — schedule passenger row 의 `id` 는 assignment UUID 이고,
+  // master 의 email PK 는 `passengerId` 필드로 내려온다 (OpenAPI 의 PassengerResponse
+  // 재사용 타입과 어긋나므로 런타임 캐스트로 접근).
+  const assignedPassengerKeys = new Set<string>();
+  for (const p of passengers) {
+    const linkKey = (p as { passengerId?: string }).passengerId;
+    if (typeof linkKey === "string" && linkKey.length > 0)
+      assignedPassengerKeys.add(linkKey);
+    if (typeof p.email === "string" && p.email.length > 0)
+      assignedPassengerKeys.add(p.email);
+  }
+  const availablePassengers = passengerList.filter(
+    (p) => !assignedPassengerKeys.has(p.id) && !assignedPassengerKeys.has(p.email)
+  );
   const allowedNextStatuses = nextScheduleStatuses(schedule?.status);
+  const isTerminalStatus = !isCreating && allowedNextStatuses.length === 0;
+  const currentNormalizedStatus = schedule?.status
+    ? schedule.status.toUpperCase().replace(/-/g, "_")
+    : "PLANNED";
+  // 이미 CANCELED 인 스케줄의 사유만 갱신하는 케이스: status 는 그대로,
+  // PATCH /status 엔드포인트로 cancelReason 만 새로 보낸다.
+  const isCancelReasonEditable =
+    isTerminalStatus && currentNormalizedStatus === "CANCELED";
+  const cancelReasonChanged =
+    isCancelReasonEditable && cancelReason !== (schedule?.cancelReason ?? "");
+  // useEffect 가 schedule 변경 직후에 nextStatus 를 갱신하기 전 단계에선
+  // nextStatus 가 이전 스케줄 값 그대로일 수 있다. 매 렌더에서 현재 상태와 정합되는
+  // 안전한 표시 값을 도출 (Select.value 가 항상 매칭 SelectItem 을 가지도록).
+  const displayedSelectValue = isTerminalStatus
+    ? currentNormalizedStatus
+    : allowedNextStatuses.includes(nextStatus)
+      ? nextStatus
+      : allowedNextStatuses[0] ?? currentNormalizedStatus;
+
+  // Crew master lookup map keyed by employeeNo
+  const crewByEmployeeNo = React.useMemo(() => {
+    const m = new Map<string, typeof crewList[number]>();
+    for (const c of crewList) if (c.employeeNo) m.set(c.employeeNo, c);
+    return m;
+  }, [crewList]);
+
+  // Passenger master lookup — schedule passenger row 가 phone/nationality/position
+  // 등 master 필드를 누락하는 경우가 있어 email/id 키로 fallback.
+  const passengerByKey = React.useMemo(() => {
+    const m = new Map<string, typeof passengerList[number]>();
+    for (const p of passengerList) {
+      if (p.id) m.set(p.id, p);
+      if (p.email) m.set(p.email, p);
+    }
+    return m;
+  }, [passengerList]);
+
+  // Returns warning tone when a license/medical expiry date is within 30 days or past.
+  function checkExpiry(dateStr: string | undefined): { tone: "warn" | "expired"; daysLeft: number } | null {
+    if (!dateStr) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const expiry = new Date(dateStr);
+    expiry.setHours(0, 0, 0, 0);
+    const daysLeft = Math.floor((expiry.getTime() - today.getTime()) / 86_400_000);
+    if (daysLeft < 0) return { tone: "expired", daysLeft };
+    if (daysLeft <= 30) return { tone: "warn", daysLeft };
+    return null;
+  }
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -451,21 +570,23 @@ export function ScheduleDetailPanel({
                             />
                           </SelectTrigger>
                           <SelectContent>
-                            {aircrafts.map((a) => (
-                              <SelectItem
-                                key={a.registrationNo}
-                                value={a.registrationNo}
-                              >
-                                <span className="font-mono">
-                                  {a.registrationNo}
-                                </span>
-                                {a.aircraftModel ? (
-                                  <span className="text-muted-foreground ml-2">
-                                    {a.aircraftModel}
+                            {aircrafts.map((a) =>
+                              a.registrationNo ? (
+                                <SelectItem
+                                  key={a.registrationNo}
+                                  value={a.registrationNo}
+                                >
+                                  <span className="font-mono">
+                                    {a.registrationNo}
                                   </span>
-                                ) : null}
-                              </SelectItem>
-                            ))}
+                                  {a.aircraftModel ? (
+                                    <span className="text-muted-foreground ml-2">
+                                      {a.aircraftModel}
+                                    </span>
+                                  ) : null}
+                                </SelectItem>
+                              ) : null
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
@@ -503,21 +624,23 @@ export function ScheduleDetailPanel({
                             />
                           </SelectTrigger>
                           <SelectContent>
-                            {heliports.map((h) => (
-                              <SelectItem
-                                key={h.heliportCode}
-                                value={h.heliportCode}
-                              >
-                                <span className="font-mono">
-                                  {h.heliportCode}
-                                </span>
-                                {h.heliportName ? (
-                                  <span className="text-muted-foreground ml-2">
-                                    {h.heliportName}
+                            {heliports.map((h) =>
+                              h.heliportCode ? (
+                                <SelectItem
+                                  key={h.heliportCode}
+                                  value={h.heliportCode}
+                                >
+                                  <span className="font-mono">
+                                    {h.heliportCode}
                                   </span>
-                                ) : null}
-                              </SelectItem>
-                            ))}
+                                  {h.heliportName ? (
+                                    <span className="text-muted-foreground ml-2">
+                                      {h.heliportName}
+                                    </span>
+                                  ) : null}
+                                </SelectItem>
+                              ) : null
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
@@ -542,21 +665,23 @@ export function ScheduleDetailPanel({
                             />
                           </SelectTrigger>
                           <SelectContent>
-                            {heliports.map((h) => (
-                              <SelectItem
-                                key={h.heliportCode}
-                                value={h.heliportCode}
-                              >
-                                <span className="font-mono">
-                                  {h.heliportCode}
-                                </span>
-                                {h.heliportName ? (
-                                  <span className="text-muted-foreground ml-2">
-                                    {h.heliportName}
+                            {heliports.map((h) =>
+                              h.heliportCode ? (
+                                <SelectItem
+                                  key={h.heliportCode}
+                                  value={h.heliportCode}
+                                >
+                                  <span className="font-mono">
+                                    {h.heliportCode}
                                   </span>
-                                ) : null}
-                              </SelectItem>
-                            ))}
+                                  {h.heliportName ? (
+                                    <span className="text-muted-foreground ml-2">
+                                      {h.heliportName}
+                                    </span>
+                                  ) : null}
+                                </SelectItem>
+                              ) : null
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
@@ -689,28 +814,34 @@ export function ScheduleDetailPanel({
                       <div className="space-y-1.5">
                         <Label className="text-sm">Status</Label>
                         <Select
-                          value={nextStatus}
+                          value={displayedSelectValue}
                           onValueChange={setNextStatus}
+                          disabled={isTerminalStatus}
                         >
                           <SelectTrigger className="h-9 text-sm">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {allowedNextStatuses.length === 0 ? (
-                              <SelectItem value={nextStatus} disabled>
-                                {nextStatus} (terminal)
+                            {isTerminalStatus ? (
+                              <SelectItem
+                                value={currentNormalizedStatus}
+                                disabled
+                              >
+                                {currentNormalizedStatus}
                               </SelectItem>
                             ) : (
-                              allowedNextStatuses.map((s) => (
-                                <SelectItem key={s} value={s}>
-                                  {s}
-                                </SelectItem>
-                              ))
+                              allowedNextStatuses.map((s) =>
+                                s ? (
+                                  <SelectItem key={s} value={s}>
+                                    {s}
+                                  </SelectItem>
+                                ) : null
+                              )
                             )}
                           </SelectContent>
                         </Select>
                       </div>
-                      {nextStatus === "CANCELED" && (
+                      {displayedSelectValue === "CANCELED" && (
                         <div className="space-y-1.5">
                           <Label className="text-sm">Cancel Reason</Label>
                           <Input
@@ -725,10 +856,15 @@ export function ScheduleDetailPanel({
                       type="button"
                       size="sm"
                       onClick={handleChangeStatus}
-                      disabled={statusMutation.isPending}
+                      disabled={
+                        statusMutation.isPending ||
+                        (isTerminalStatus && !cancelReasonChanged)
+                      }
                       data-testid="change-status-button"
                     >
-                      Apply Status
+                      {isCancelReasonEditable && cancelReasonChanged
+                        ? "Update Reason"
+                        : "Apply Status"}
                     </Button>
                   </div>
                     </>
@@ -752,36 +888,80 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Employee No *</Label>
-                        <Input
+                        <Label className="text-sm">Crew *</Label>
+                        <SearchableCombobox
+                          items={crewList}
                           value={crewForm.crewId}
-                          onChange={(e) =>
+                          onChange={(employeeNo) =>
                             setCrewForm({
                               ...crewForm,
-                              crewId: e.target.value,
+                              crewId: employeeNo,
                             })
                           }
-                          placeholder="예: T-4vakh3"
-                          className="h-9 text-sm"
+                          getKey={(c) => c.employeeNo}
+                          getSearchText={(c) =>
+                            `${c.crewName ?? ""} ${c.employeeNo}`
+                          }
+                          renderItem={(c) => (
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span className="truncate font-medium">
+                                {c.crewName ?? "-"}
+                              </span>
+                              <span className="font-mono text-xs text-muted-foreground">
+                                ({c.employeeNo})
+                              </span>
+                            </span>
+                          )}
+                          placeholder={
+                            crewListQuery.isPending
+                              ? "Loading..."
+                              : "승무원 선택"
+                          }
+                          disabled={crewListQuery.isPending}
+                          searchPlaceholder="이름·사번 검색"
+                          data-testid="crew-picker"
                         />
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-sm">Role *</Label>
-                        <Input
+                        <Select
                           value={crewForm.role}
-                          onChange={(e) =>
-                            setCrewForm({ ...crewForm, role: e.target.value })
+                          onValueChange={(v) =>
+                            setCrewForm({ ...crewForm, role: v })
                           }
-                          placeholder="PIC / SIC / Loadmaster"
-                          className="h-9 text-sm"
-                        />
+                        >
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue placeholder="Role 선택" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CREW_ROLE_OPTIONS.map((r) => {
+                              const taken = isRoleTaken(r);
+                              return (
+                                <SelectItem
+                                  key={r}
+                                  value={r}
+                                  disabled={taken}
+                                >
+                                  {r}
+                                  {taken ? (
+                                    <span className="text-muted-foreground ml-2 text-xs">
+                                      (배정됨)
+                                    </span>
+                                  ) : null}
+                                </SelectItem>
+                              );
+                            })}
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                     <Button
                       type="button"
                       size="sm"
                       onClick={handleAssignCrew}
-                      disabled={assignCrewMutation.isPending}
+                      disabled={
+                        assignCrewMutation.isPending || currentRoleTaken
+                      }
                       data-testid="assign-crew-button"
                     >
                       Assign Crew
@@ -796,30 +976,125 @@ export function ScheduleDetailPanel({
                       No crew assigned
                     </div>
                   ) : (
-                    crews.map((c) => (
-                      <div
-                        key={c.id}
-                        className="rounded-lg border p-3 flex items-center justify-between bg-card"
-                        data-testid={`crew-row-${c.id}`}
-                      >
-                        <div className="text-sm">
-                          <div className="font-semibold">
-                            {c.crewName ?? c.employeeNo ?? c.crewId}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            {c.role} · {c.employeeNo ?? "-"}
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => c.crewId && handleRemoveCrew(c.crewId)}
+                    crews.map((c) => {
+                      const empNo = c.crewId ?? c.employeeNo ?? "";
+                      const master = crewByEmployeeNo.get(empNo);
+                      const displayName = master?.crewName ?? c.crewName ?? c.employeeNo ?? c.crewId ?? "-";
+                      const nameEn = master?.nameEn;
+                      const phone = master?.phone;
+                      const totalHours = master?.totalFlightHours;
+                      const licenseType = master?.licenseType;
+                      const licenseNo = master?.licenseNo;
+                      const licenseExpiry = master?.licenseExpiry;
+                      const medicalExpiry = master?.medicalExpiry;
+
+                      const roleColorClass =
+                        c.role === "PIC"
+                          ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
+                          : c.role === "SIC"
+                            ? "bg-green-500/10 text-green-600 border-green-500/20"
+                            : "bg-gray-500/10 text-gray-600 border-gray-500/20";
+
+                      const licenseWarn = checkExpiry(licenseExpiry);
+                      const medicalWarn = checkExpiry(medicalExpiry);
+
+                      return (
+                        <div
+                          key={c.id}
+                          className="rounded-lg border p-3 flex items-start justify-between bg-card"
+                          data-testid={`crew-row-${c.id}`}
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ))
+                          <div className="flex-1 min-w-0 space-y-1">
+                            {/* Header line */}
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold text-sm text-foreground">
+                                {displayName}
+                              </span>
+                              {nameEn && nameEn !== displayName && (
+                                <span className="text-xs text-muted-foreground">({nameEn})</span>
+                              )}
+                              {c.role && (
+                                <Badge
+                                  variant="outline"
+                                  className={cn("text-xs h-5 px-1.5", roleColorClass)}
+                                >
+                                  {c.role}
+                                </Badge>
+                              )}
+                            </div>
+                            {/* Meta line */}
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                              {empNo && (
+                                <span className="flex items-center gap-1">
+                                  <IdCard className="h-3 w-3 shrink-0" />
+                                  <span className="font-mono">{empNo}</span>
+                                </span>
+                              )}
+                              {phone && (
+                                <span className="flex items-center gap-1">
+                                  <Phone className="h-3 w-3 shrink-0" />
+                                  <span className="font-mono">{phone}</span>
+                                </span>
+                              )}
+                              {typeof totalHours === "number" && totalHours > 0 && (
+                                <span className="flex items-center gap-1">
+                                  <Clock className="h-3 w-3 shrink-0" />
+                                  {totalHours.toLocaleString()} hrs
+                                </span>
+                              )}
+                              {licenseType && licenseNo && (
+                                <span className="flex items-center gap-1">
+                                  <BadgeCheck className="h-3 w-3 shrink-0" />
+                                  {licenseType} {licenseNo}
+                                </span>
+                              )}
+                            </div>
+                            {/* Expiry warnings */}
+                            {(licenseWarn || medicalWarn) && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {licenseWarn && (
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "text-xs h-5 px-1.5 flex items-center gap-1",
+                                      licenseWarn.tone === "expired"
+                                        ? "bg-red-500/10 text-red-600 border-red-500/20"
+                                        : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                                    )}
+                                  >
+                                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                                    License {licenseWarn.tone === "expired" ? "expired" : `exp. ${licenseWarn.daysLeft}d`}
+                                  </Badge>
+                                )}
+                                {medicalWarn && (
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "text-xs h-5 px-1.5 flex items-center gap-1",
+                                      medicalWarn.tone === "expired"
+                                        ? "bg-red-500/10 text-red-600 border-red-500/20"
+                                        : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                                    )}
+                                  >
+                                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                                    Medical {medicalWarn.tone === "expired" ? "expired" : `exp. ${medicalWarn.daysLeft}d`}
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="shrink-0 ml-2"
+                            onClick={() => c.id && handleRemoveCrew(c.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      );
+                    })
                   )}
                     </>
                   )}
@@ -842,16 +1117,44 @@ export function ScheduleDetailPanel({
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label className="text-sm">Passenger Name *</Label>
-                        <Input
-                          value={passengerForm.passengerName}
-                          onChange={(e) =>
+                        <Label className="text-sm">Passenger *</Label>
+                        <SearchableCombobox
+                          items={availablePassengers}
+                          value={passengerForm.passengerId ?? ""}
+                          onChange={(_id, p) =>
                             setPassengerForm({
                               ...passengerForm,
-                              passengerName: e.target.value,
+                              passengerId: p?.id,
+                              passengerName: p?.passengerName ?? "",
+                              passengerWeight: p?.weightKg,
                             })
                           }
-                          className="h-9 text-sm"
+                          getKey={(p) => p.id}
+                          getSearchText={(p) =>
+                            `${p.passengerName ?? ""} ${p.nameEn ?? ""} ${
+                              p.phone ?? ""
+                            }`
+                          }
+                          renderItem={(p) => (
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span className="truncate font-medium">
+                                {p.passengerName ?? "-"}
+                              </span>
+                              {p.nameEn ? (
+                                <span className="text-xs text-muted-foreground truncate">
+                                  ({p.nameEn})
+                                </span>
+                              ) : null}
+                            </span>
+                          )}
+                          placeholder={
+                            passengerListQuery.isPending
+                              ? "Loading..."
+                              : "탑승객 선택"
+                          }
+                          disabled={passengerListQuery.isPending}
+                          searchPlaceholder="이름·전화번호 검색"
+                          data-testid="passenger-picker"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -887,30 +1190,114 @@ export function ScheduleDetailPanel({
                       No passengers
                     </div>
                   ) : (
-                    passengers.map((p) => (
-                      <div
-                        key={p.id}
-                        className="rounded-lg border p-3 flex items-center justify-between bg-card"
-                        data-testid={`passenger-row-${p.id}`}
-                      >
-                        <div className="text-sm">
-                          <div className="font-semibold">
-                            {p.passengerName ?? "-"}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            {p.nameEn ?? ""}
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => p.id && handleRemovePassenger(p.id)}
+                    passengers.map((p) => {
+                      const pRuntime = p as typeof p & {
+                        seatNo?: string;
+                        baggageWeight?: number;
+                        passengerId?: string;
+                      };
+                      // BE schedule-passenger 응답이 phone/nationality/position 등을
+                      // 누락할 때를 대비해 master(passengerList) 에서 fallback.
+                      const masterKey = pRuntime.passengerId ?? p.email ?? "";
+                      const master = masterKey ? passengerByKey.get(masterKey) : undefined;
+                      const phone = p.phone ?? master?.phone;
+                      const nationality = p.nationality ?? master?.nationality;
+                      const position = p.position ?? master?.position;
+                      const nameEn = p.nameEn ?? master?.nameEn;
+                      const weightKg =
+                        typeof p.weightKg === "number" ? p.weightKg : master?.weightKg;
+                      const intExtRaw = p.internalExternal ?? master?.internalExternal;
+                      const intExt = intExtRaw?.toUpperCase();
+                      const intExtBadge =
+                        intExt === "INTERNAL"
+                          ? { label: "Internal", cls: "bg-blue-500/10 text-blue-600 border-blue-500/20" }
+                          : intExt === "EXTERNAL"
+                            ? { label: "External", cls: "bg-purple-500/10 text-purple-600 border-purple-500/20" }
+                            : null;
+
+                      return (
+                        <div
+                          key={p.id}
+                          className="rounded-lg border p-3 flex items-start justify-between bg-card"
+                          data-testid={`passenger-row-${p.id}`}
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ))
+                          <div className="flex-1 min-w-0 space-y-1">
+                            {/* Header line */}
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold text-sm text-foreground">
+                                {p.passengerName ?? "-"}
+                              </span>
+                              {nameEn && (
+                                <span className="text-xs text-muted-foreground">({nameEn})</span>
+                              )}
+                              {intExtBadge && (
+                                <Badge
+                                  variant="outline"
+                                  className={cn("text-xs h-5 px-1.5", intExtBadge.cls)}
+                                >
+                                  {intExtBadge.label}
+                                </Badge>
+                              )}
+                            </div>
+                            {/* Meta line 1 */}
+                            {(phone || nationality || position) && (
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                {phone && (
+                                  <span className="flex items-center gap-1">
+                                    <Phone className="h-3 w-3 shrink-0" />
+                                    <span className="font-mono">{phone}</span>
+                                  </span>
+                                )}
+                                {nationality && (
+                                  <span className="flex items-center gap-1">
+                                    <Globe className="h-3 w-3 shrink-0" />
+                                    {nationality}
+                                  </span>
+                                )}
+                                {position && (
+                                  <span className="flex items-center gap-1">
+                                    <Briefcase className="h-3 w-3 shrink-0" />
+                                    {position}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {/* Meta line 2 — flight-specific chips */}
+                            {(pRuntime.seatNo || typeof weightKg === "number" || typeof pRuntime.baggageWeight === "number") && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {pRuntime.seatNo && (
+                                  <Badge variant="secondary" className="text-xs h-5 px-1.5 flex items-center gap-1">
+                                    <Armchair className="h-3 w-3 shrink-0" />
+                                    {pRuntime.seatNo}
+                                  </Badge>
+                                )}
+                                {typeof weightKg === "number" && (
+                                  <Badge variant="secondary" className="text-xs h-5 px-1.5 flex items-center gap-1">
+                                    <Scale className="h-3 w-3 shrink-0" />
+                                    {weightKg} kg
+                                  </Badge>
+                                )}
+                                {typeof pRuntime.baggageWeight === "number" && (
+                                  <Badge variant="secondary" className="text-xs h-5 px-1.5 flex items-center gap-1">
+                                    <Briefcase className="h-3 w-3 shrink-0" />
+                                    {pRuntime.baggageWeight} kg bag
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="shrink-0 ml-2"
+                            onClick={() => p.id && handleRemovePassenger(p.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      );
+                    })
                   )}
                     </>
                   )}

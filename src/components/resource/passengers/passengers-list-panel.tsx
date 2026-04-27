@@ -17,7 +17,9 @@ import {
   type PassengerFilterValues,
 } from "@/components/resource/passengers/passengers-filters";
 import type { Passenger } from "@/services/passenger";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { PassengerCard } from "./passenger-card";
 
 interface PassengersListPanelProps {
@@ -125,16 +127,20 @@ export function PassengersListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            passengers.map((p) => (
-              <PassengerCard
-                key={p.id}
-                passenger={p}
-                isSelected={selectedId === p.id}
-                onSelect={onSelect}
-              />
-            ))
+            <PaginatedList
+              items={passengers}
+              pageSize={20}
+              renderItem={(p) => (
+                <PassengerCard
+                  key={p.id}
+                  passenger={p}
+                  isSelected={selectedId === p.id}
+                  onSelect={onSelect}
+                />
+              )}
+            />
           ) : (
-            <DataTable
+            <PaginatedDataTable
               data={passengers.filter(
                 (p): p is Passenger & { id: string } =>
                   typeof p.id === "string"
@@ -142,6 +148,7 @@ export function PassengersListPanel({
               columns={columns}
               selectedId={selectedId}
               onRowClick={onSelect}
+              pageSize={20}
             />
           )}
         </div>

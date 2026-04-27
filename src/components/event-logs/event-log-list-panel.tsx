@@ -10,6 +10,8 @@ import {
   Loader2,
   AlertTriangle,
   CheckCheck,
+  LayoutList,
+  TableOfContents,
 } from "lucide-react";
 import {
   EventLogFilters,
@@ -20,10 +22,18 @@ import {
   type SystemEventLog,
 } from "@/services/event-logs";
 import { EventLogCard } from "./event-log-card";
+import { ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
+import { StatusBadge } from "@/components/common/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { EVENT_SEVERITY } from "@/lib/status";
 
 interface EventLogListPanelProps {
   logs: SystemEventLog[];
   selectedId: string | null;
+  viewMode: "card" | "grid";
+  onViewModeChange: (mode: "card" | "grid") => void;
   onFilter: (filters: EventLogFilterValues) => void;
   onSelect: (log: SystemEventLog) => void;
   categories: string[];
@@ -32,9 +42,78 @@ interface EventLogListPanelProps {
   onRetry?: () => void;
 }
 
+function formatDateTime(iso: string | undefined): string {
+  if (!iso) return "-";
+  try {
+    return new Date(iso).toLocaleString();
+  } catch {
+    return iso;
+  }
+}
+
+const columns: ColumnDef<SystemEventLog & { id: string }>[] = [
+  {
+    header: "Time",
+    cell: (log) => (
+      <span className="font-mono text-xs whitespace-nowrap">
+        {formatDateTime(log.actionAt)}
+      </span>
+    ),
+    cellClassName: "text-muted-foreground",
+  },
+  {
+    header: "Severity",
+    cell: (log) =>
+      log.severity ? (
+        <StatusBadge
+          config={EVENT_SEVERITY}
+          value={(log.severity ?? "").toUpperCase()}
+        />
+      ) : null,
+  },
+  {
+    header: "Category",
+    cell: (log) =>
+      log.eventCategory ? (
+        <Badge variant="secondary" className="text-[10px] h-5">
+          {log.eventCategory}
+        </Badge>
+      ) : (
+        "-"
+      ),
+  },
+  {
+    header: "Type",
+    cell: (log) => log.eventType ?? "-",
+    cellClassName: "text-xs",
+  },
+  {
+    header: "Title",
+    cell: (log) => (
+      <div className="flex items-center gap-1.5 min-w-0">
+        {log.isRead === false && (
+          <span
+            className="h-1.5 w-1.5 rounded-full bg-blue-500 flex-none"
+            aria-label="unread"
+          />
+        )}
+        <span className="truncate">{log.title ?? "-"}</span>
+      </div>
+    ),
+    cellClassName: "max-w-[280px] truncate",
+  },
+  {
+    header: "By",
+    cell: (log) => log.actionBy ?? "-",
+    cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
+  },
+];
+
 export function EventLogListPanel({
   logs,
   selectedId,
+  viewMode,
+  onViewModeChange,
   onFilter,
   onSelect,
   categories,
@@ -48,6 +127,12 @@ export function EventLogListPanel({
       logs
         .filter((l) => l.isRead === false && typeof l.id === "string")
         .map((l) => l.id as string),
+    [logs]
+  );
+
+  const gridRows = React.useMemo(
+    () =>
+      logs.filter((l): l is SystemEventLog & { id: string } => Boolean(l.id)),
     [logs]
   );
 
@@ -67,25 +152,49 @@ export function EventLogListPanel({
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError ? `총 ${logs.length}건` : ""}
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleMarkAllRead}
-            disabled={unreadIds.length === 0 || markAllRead.isPending}
-            data-testid="event-log-mark-all-read"
-          >
-            {markAllRead.isPending ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
-            )}
-            모두 읽음{unreadIds.length > 0 ? ` (${unreadIds.length})` : ""}
-          </Button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
+              <Button
+                variant={viewMode === "card" ? "secondary" : "ghost"}
+                size="sm"
+                className="h-7 px-2"
+                onClick={() => onViewModeChange("card")}
+                aria-label="Card view"
+                data-testid="event-log-view-card"
+              >
+                <LayoutList className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                variant={viewMode === "grid" ? "secondary" : "ghost"}
+                size="sm"
+                className="h-7 px-2"
+                onClick={() => onViewModeChange("grid")}
+                aria-label="Grid view"
+                data-testid="event-log-view-grid"
+              >
+                <TableOfContents className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleMarkAllRead}
+              disabled={unreadIds.length === 0 || markAllRead.isPending}
+              data-testid="event-log-mark-all-read"
+            >
+              {markAllRead.isPending ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              모두 읽음{unreadIds.length > 0 ? ` (${unreadIds.length})` : ""}
+            </Button>
+          </div>
         </div>
       </div>
 
       <ScrollArea className="flex-1 min-h-0 pr-4">
-        <div className="space-y-2">
+        <div className="space-y-2 pb-0">
           {isLoading ? (
             <Card className="p-8">
               <div
@@ -121,15 +230,27 @@ export function EventLogListPanel({
                 <p className="text-sm">No event logs found</p>
               </div>
             </Card>
+          ) : viewMode === "card" ? (
+            <PaginatedList
+              items={logs}
+              pageSize={20}
+              renderItem={(log) => (
+                <EventLogCard
+                  key={log.id}
+                  log={log}
+                  isSelected={selectedId === log.id}
+                  onSelect={onSelect}
+                />
+              )}
+            />
           ) : (
-            logs.map((log) => (
-              <EventLogCard
-                key={log.id}
-                log={log}
-                isSelected={selectedId === log.id}
-                onSelect={onSelect}
-              />
-            ))
+            <PaginatedDataTable
+              data={gridRows}
+              columns={columns}
+              selectedId={selectedId}
+              onRowClick={onSelect}
+              pageSize={20}
+            />
           )}
         </div>
       </ScrollArea>

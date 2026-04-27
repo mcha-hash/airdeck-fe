@@ -12,6 +12,7 @@ import { AlertCircle, Loader2, ScrollText } from "lucide-react";
 
 export default function EventLogsPageClient() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(55);
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [selectedLog, setSelectedLog] = React.useState<SystemEventLog | null>(
     null
   );
@@ -94,6 +95,8 @@ export default function EventLogsPageClient() {
             <EventLogListPanel
               logs={filtered}
               selectedId={selectedLog?.id ?? null}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
               onFilter={setFilters}
               onSelect={setSelectedLog}
               categories={categories}

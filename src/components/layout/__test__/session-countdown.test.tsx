@@ -2,10 +2,15 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { SessionCountdown } from "@/components/layout/session-countdown";
 import { setSessionExpiresAt } from "@/lib/auth/token-expiry";
 import { refresh as refreshSession } from "@/services/auth";
+import { redirectToLogin } from "@/lib/api/client";
 import { toast } from "sonner";
 
 jest.mock("@/services/auth", () => ({
   refresh: jest.fn(),
+}));
+
+jest.mock("@/lib/api/client", () => ({
+  redirectToLogin: jest.fn(),
 }));
 
 jest.mock("sonner", () => ({
@@ -16,6 +21,7 @@ jest.mock("sonner", () => ({
 }));
 
 const refreshMock = refreshSession as jest.MockedFunction<typeof refreshSession>;
+const redirectMock = redirectToLogin as jest.MockedFunction<typeof redirectToLogin>;
 const toastSuccessMock = toast.success as jest.MockedFunction<typeof toast.success>;
 const toastErrorMock = toast.error as jest.MockedFunction<typeof toast.error>;
 
@@ -24,6 +30,7 @@ describe("SessionCountdown", () => {
     window.localStorage.clear();
     refreshMock.mockReset();
     refreshMock.mockResolvedValue(undefined);
+    redirectMock.mockReset();
     toastSuccessMock.mockReset();
     toastErrorMock.mockReset();
     jest.useFakeTimers();
@@ -61,7 +68,7 @@ describe("SessionCountdown", () => {
     expect(screen.getByTestId("session-countdown")).toHaveTextContent("09:57");
   });
 
-  test("만료 후에는 00:00 로 고정된다 (음수 표시 없음)", () => {
+  test("만료 후에는 '재로그인' 라벨로 전환된다", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(2);
 
@@ -71,7 +78,7 @@ describe("SessionCountdown", () => {
       jest.advanceTimersByTime(5000);
     });
 
-    expect(screen.getByTestId("session-countdown")).toHaveTextContent("00:00");
+    expect(screen.getByTestId("session-countdown")).toHaveTextContent("재로그인");
   });
 
   test("만료 1분 초과면 자동 갱신을 호출하지 않는다", () => {
@@ -123,7 +130,7 @@ describe("SessionCountdown", () => {
     expect(toastSuccessMock).toHaveBeenCalledWith("세션이 연장되었습니다.");
   });
 
-  test("클릭 시 수동 갱신 실패하면 에러 토스트", async () => {
+  test("클릭 시 수동 갱신 실패하면 에러 토스트 + 로그인 페이지로 이동", async () => {
     refreshMock.mockRejectedValue(new Error("network"));
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(600);
@@ -135,7 +142,34 @@ describe("SessionCountdown", () => {
     });
 
     expect(toastErrorMock).toHaveBeenCalledWith(
-      "세션 연장에 실패했습니다. 다시 로그인해 주세요."
+      "세션이 만료되었습니다. 다시 로그인해 주세요."
     );
+    expect(redirectMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("만료 후 클릭 시 로그인 페이지로 이동 (refresh 미호출)", () => {
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    setSessionExpiresAt(2);
+
+    render(<SessionCountdown />);
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    const button = screen.getByTestId("session-countdown");
+    expect(button).toHaveTextContent("재로그인");
+
+    // 만료 임박 구간(<=60s) 진입 시점에 자동 갱신이 1회 발생할 수 있으므로
+    // 만료 후 클릭 동작 자체를 검증하기 위해 호출 이력을 초기화한다.
+    refreshMock.mockClear();
+
+    act(() => {
+      fireEvent.click(button);
+    });
+
+    expect(refreshMock).not.toHaveBeenCalled();
+    expect(redirectMock).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem("airdeck.session.expires_at")).toBeNull();
   });
 });

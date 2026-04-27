@@ -19,7 +19,9 @@ import {
   type CrewFilterValues,
 } from "@/components/resource/crew/crew-filters";
 import type { Crew } from "@/services/crew";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { CrewCard } from "./crew-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CREW_STATUS } from "@/lib/status";
@@ -162,22 +164,27 @@ export function CrewListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            crew.map((c) => (
-              <CrewCard
-                key={c.id}
-                crew={c}
-                isSelected={selectedId === c.id}
-                onSelect={onSelect}
-              />
-            ))
+            <PaginatedList
+              items={crew}
+              pageSize={20}
+              renderItem={(c) => (
+                <CrewCard
+                  key={c.id}
+                  crew={c}
+                  isSelected={selectedId === c.id}
+                  onSelect={onSelect}
+                />
+              )}
+            />
           ) : (
-            <DataTable
+            <PaginatedDataTable
               data={crew.filter(
                 (c): c is Crew & { id: string } => typeof c.id === "string"
               )}
               columns={columns}
               selectedId={selectedId}
               onRowClick={onSelect}
+              pageSize={20}
             />
           )}
         </div>

@@ -200,17 +200,17 @@ export function ReservationDetailPanel({
   const heliportsQuery = useHeliportList({});
   const heliports = (heliportsQuery.data ?? []).filter(
     (h): h is NonNullable<typeof h> & { heliportCode: string } =>
-      typeof h.heliportCode === "string"
+      typeof h.heliportCode === "string" && h.heliportCode.length > 0
   );
   const aircraftsQuery = useAircraftList({});
   const aircrafts = (aircraftsQuery.data ?? []).filter(
     (a): a is NonNullable<typeof a> & { registrationNo: string } =>
-      typeof a.registrationNo === "string"
+      typeof a.registrationNo === "string" && a.registrationNo.length > 0
   );
   const companiesQuery = useCompanyList({});
   const companies = (companiesQuery.data ?? []).filter(
     (c): c is NonNullable<typeof c> & { businessNo: string } =>
-      typeof c.businessNo === "string"
+      typeof c.businessNo === "string" && c.businessNo.length > 0
   );
 
   const [form, setForm] = React.useState<FormState>(emptyForm);

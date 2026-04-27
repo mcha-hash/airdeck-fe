@@ -17,7 +17,9 @@ import {
   type FleetFilterValues,
 } from "@/components/resource/fleet/fleet-filters";
 import type { Aircraft } from "@/services/aircraft";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { FleetCard } from "./fleet-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { FLEET_STATUS } from "@/lib/status";
@@ -145,16 +147,20 @@ export function FleetListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            aircrafts.map((aircraft) => (
-              <FleetCard
-                key={aircraft.registrationNo}
-                aircraft={aircraft}
-                isSelected={selectedId === aircraft.registrationNo}
-                onSelect={onSelect}
-              />
-            ))
+            <PaginatedList
+              items={aircrafts}
+              pageSize={20}
+              renderItem={(aircraft) => (
+                <FleetCard
+                  key={aircraft.registrationNo}
+                  aircraft={aircraft}
+                  isSelected={selectedId === aircraft.registrationNo}
+                  onSelect={onSelect}
+                />
+              )}
+            />
           ) : (
-            <DataTable<Aircraft & { id: string }>
+            <PaginatedDataTable<Aircraft & { id: string }>
               data={aircrafts
                 .filter(
                   (a): a is Aircraft & { registrationNo: string } =>
@@ -164,6 +170,7 @@ export function FleetListPanel({
               columns={columns as ColumnDef<Aircraft & { id: string }>[]}
               selectedId={selectedId}
               onRowClick={onSelect}
+              pageSize={20}
             />
           )}
         </div>

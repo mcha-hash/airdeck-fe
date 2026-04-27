@@ -45,11 +45,15 @@ export async function login(body: TokenRequest): Promise<void> {
  * 토큰 갱신 — POST /api/v1/auth/refresh
  * body 없이 쿠키만으로 동작 (client.ts 의 `refreshAccessToken` 이 동일 경로로 처리하는
  * 내부 경로 외에, 명시적 호출이 필요한 경우에만 사용).
+ *
+ * `skipErrorToast` — 401/네트워크 실패 시 호출부(SessionCountdown 등) 가 도메인 맥락에 맞는
+ * 메시지를 직접 표시하므로 apiClient 의 자동 토스트는 억제.
  */
 export async function refresh(): Promise<void> {
   const res = await apiClient.post<TokenResponse>(
     "/api/v1/auth/refresh",
-    undefined
+    undefined,
+    { skipErrorToast: true }
   );
   if (res?.expires_in) setSessionExpiresAt(res.expires_in);
 }

@@ -17,7 +17,9 @@ import {
   type ClientFilterValues,
 } from "@/components/resource/clients/clients-filters";
 import type { Company } from "@/services/company";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ColumnDef } from "@/components/common/data-table";
+import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { ClientCard } from "./client-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { COMPANY_STATUS } from "@/lib/status";
@@ -139,22 +141,27 @@ export function ClientsListPanel({
               </div>
             </Card>
           ) : viewMode === "card" ? (
-            clients.map((c) => (
-              <ClientCard
-                key={c.id}
-                client={c}
-                isSelected={selectedId === c.id}
-                onSelect={onSelect}
-              />
-            ))
+            <PaginatedList
+              items={clients}
+              pageSize={20}
+              renderItem={(c) => (
+                <ClientCard
+                  key={c.id}
+                  client={c}
+                  isSelected={selectedId === c.id}
+                  onSelect={onSelect}
+                />
+              )}
+            />
           ) : (
-            <DataTable
+            <PaginatedDataTable
               data={clients.filter(
                 (c): c is Company & { id: string } => typeof c.id === "string"
               )}
               columns={columns}
               selectedId={selectedId}
               onRowClick={onSelect}
+              pageSize={20}
             />
           )}
         </div>

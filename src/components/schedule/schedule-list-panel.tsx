@@ -13,8 +13,9 @@ import {
 } from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
+import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { SkeletonCard } from "@/components/common/skeleton-card";
 import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ScheduleCard } from "./schedule-card";
@@ -141,13 +142,14 @@ export function ScheduleListPanel({
         );
       case "grid":
         return (
-          <DataTable
+          <PaginatedDataTable
             data={schedules.filter(
               (s): s is Schedule & { id: string } => Boolean(s.id)
             )}
             columns={columns}
             selectedId={selectedId}
             onRowClick={onSelect}
+            pageSize={20}
           />
         );
       case "timeline":

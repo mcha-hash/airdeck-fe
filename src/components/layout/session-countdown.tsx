@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Clock, RotateCw } from "lucide-react";
+import { Clock, LogIn, RotateCw } from "lucide-react";
 import { toast } from "sonner";
-import { getSessionExpiresAt } from "@/lib/auth/token-expiry";
+import {
+  clearSessionExpiresAt,
+  getSessionExpiresAt,
+} from "@/lib/auth/token-expiry";
+import { redirectToLogin } from "@/lib/api/client";
 import { refresh as refreshSession } from "@/services/auth";
 import {
   Tooltip,
@@ -60,17 +64,24 @@ export function SessionCountdown() {
     return () => clearInterval(id);
   }, []);
 
-  async function handleClick() {
+  async function handleRefresh() {
     if (isRefreshing) return;
     setIsRefreshing(true);
     try {
       await refreshSession();
       toast.success("세션이 연장되었습니다.");
     } catch {
-      toast.error("세션 연장에 실패했습니다. 다시 로그인해 주세요.");
+      toast.error("세션이 만료되었습니다. 다시 로그인해 주세요.");
+      clearSessionExpiresAt();
+      redirectToLogin();
     } finally {
       setIsRefreshing(false);
     }
+  }
+
+  function handleReLogin() {
+    clearSessionExpiresAt();
+    redirectToLogin();
   }
 
   if (remainingMs == null || expiresAt == null) return null;
@@ -89,9 +100,13 @@ export function SessionCountdown() {
       <TooltipTrigger asChild>
         <button
           type="button"
-          onClick={handleClick}
+          onClick={isExpired ? handleReLogin : handleRefresh}
           disabled={isRefreshing}
-          aria-label="세션 남은 시간 (클릭하면 연장)"
+          aria-label={
+            isExpired
+              ? "세션 만료 — 클릭하면 로그인 페이지로 이동"
+              : "세션 남은 시간 (클릭하면 연장)"
+          }
           className={cn(
             "inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 h-9 text-xs font-mono tabular-nums transition-colors",
             "disabled:opacity-60",
@@ -101,11 +116,13 @@ export function SessionCountdown() {
         >
           {isRefreshing ? (
             <RotateCw className="h-4 w-4 shrink-0 animate-spin" />
+          ) : isExpired ? (
+            <LogIn className="h-4 w-4 shrink-0" />
           ) : (
             <Clock className="h-4 w-4 shrink-0" />
           )}
           <span className="hidden sm:inline">
-            {formatRemaining(remainingMs)}
+            {isExpired ? "재로그인" : formatRemaining(remainingMs)}
           </span>
         </button>
       </TooltipTrigger>
@@ -118,14 +135,18 @@ export function SessionCountdown() {
                 ? "세션 만료 임박"
                 : "세션 활성"}
           </p>
-          <p className="text-[10px] opacity-80">
-            남은 시간: {formatRemaining(remainingMs)}
-          </p>
+          {!isExpired && (
+            <p className="text-[10px] opacity-80">
+              남은 시간: {formatRemaining(remainingMs)}
+            </p>
+          )}
           <p className="text-[10px] opacity-70">
             만료 시각: {formatExpiresAt(expiresAt)}
           </p>
           <p className="text-[10px] opacity-70">
-            만료 1분 전 자동 갱신 / 클릭 시 즉시 연장
+            {isExpired
+              ? "클릭 시 로그인 페이지로 이동"
+              : "만료 1분 전 자동 갱신 / 클릭 시 즉시 연장"}
           </p>
         </div>
       </TooltipContent>

@@ -15,7 +15,17 @@ export const eventLogKeys = {
 };
 
 export async function fetchEventLogList(): Promise<SystemEventLog[]> {
-  return apiClient.get<SystemEventLog[]>(BASE);
+  const raw = await apiClient.get<unknown>(BASE);
+  // BE 가 Spring Page 래퍼(`{ content: [...] }`)로 보낼 가능성 방어.
+  if (Array.isArray(raw)) return raw as SystemEventLog[];
+  if (
+    raw &&
+    typeof raw === "object" &&
+    Array.isArray((raw as { content?: unknown }).content)
+  ) {
+    return (raw as { content: SystemEventLog[] }).content;
+  }
+  return [];
 }
 
 export async function fetchEventLogDetail(id: string): Promise<SystemEventLog> {
