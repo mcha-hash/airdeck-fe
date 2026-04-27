@@ -29,9 +29,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DailyFlightLog, FlightCrewRoute } from "@/types/documentation";
 import { dailyFlightLogSchema, flattenIssues } from "@/lib/form-validation";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export function DailyFlightLogDetailPanel() {
   const { selectedLog, deleteLog, updateLog } = useDailyFlightLogStore();
+  const { t } = useLanguage();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editData, setEditData] = useState<DailyFlightLog | null>(null);
@@ -48,9 +50,9 @@ export function DailyFlightLogDetailPanel() {
       <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/5">
         <div className="text-center text-muted-foreground">
           <Info className="mx-auto h-12 w-12 opacity-20 mb-4" />
-          <p className="text-sm font-medium">No log selected</p>
+          <p className="text-sm font-medium">{t({ ko: "선택된 로그 없음", en: "No log selected" })}</p>
           <p className="text-xs">
-            Select a flight log from the list to view details
+            {t({ ko: "목록에서 운항 일지를 선택하세요", en: "Select a flight log from the list to view details" })}
           </p>
         </div>
       </div>
@@ -234,26 +236,26 @@ export function DailyFlightLogDetailPanel() {
           {isEditing ? (
             <>
               <Button variant="outline" size="sm" onClick={handleCancel}>
-                <X className="mr-2 h-4 w-4" /> Cancel
+                <X className="mr-2 h-4 w-4" /> {t({ ko: "취소", en: "Cancel" })}
               </Button>
               <Button variant="default" size="sm" onClick={handleSave}>
-                <Save className="mr-2 h-4 w-4" /> Save Changes
+                <Save className="mr-2 h-4 w-4" /> {t({ ko: "변경 저장", en: "Save Changes" })}
               </Button>
             </>
           ) : (
             <>
               <Button variant="outline" size="sm" onClick={handleEdit}>
-                <Edit className="mr-2 h-4 w-4" /> Edit
+                <Edit className="mr-2 h-4 w-4" /> {t({ ko: "편집", en: "Edit" })}
               </Button>
               <Button variant="outline" size="sm" onClick={handlePrint}>
-                <Printer className="mr-2 h-4 w-4" /> Print
+                <Printer className="mr-2 h-4 w-4" /> {t({ ko: "인쇄", en: "Print" })}
               </Button>
               <Button
                 variant="destructive"
                 size="sm"
                 onClick={() => setIsDeleteDialogOpen(true)}
               >
-                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                <Trash2 className="mr-2 h-4 w-4" /> {t({ ko: "삭제", en: "Delete" })}
               </Button>
             </>
           )}
@@ -386,7 +388,7 @@ export function DailyFlightLogDetailPanel() {
                 </div>
                 {isEditing && (
                   <Button variant="outline" size="sm" onClick={handleAddCrew}>
-                    <Plus className="mr-2 h-4 w-4" /> Add Route
+                    <Plus className="mr-2 h-4 w-4" /> {t({ ko: "노선 추가", en: "Add Route" })}
                   </Button>
                 )}
               </div>
@@ -701,11 +703,11 @@ export function DailyFlightLogDetailPanel() {
       <ConfirmationModal
         open={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
-        title="일일 운항 일지 삭제"
-        description="정말로 이 운항 일지를 삭제하시겠습니까? 삭제된 데이터는 복구할 수 없습니다."
+        title={t({ ko: "일일 운항 일지 삭제", en: "Delete Daily Flight Log" })}
+        description={t({ ko: "정말로 이 운항 일지를 삭제하시겠습니까? 삭제된 데이터는 복구할 수 없습니다.", en: "Are you sure you want to delete this flight log? This action cannot be undone." })}
         type="danger"
-        confirmText="삭제하기"
-        cancelText="취소"
+        confirmText={t({ ko: "삭제하기", en: "Delete" })}
+        cancelText={t({ ko: "취소", en: "Cancel" })}
         onConfirm={handleDeleteConfirm}
       />
     </div>

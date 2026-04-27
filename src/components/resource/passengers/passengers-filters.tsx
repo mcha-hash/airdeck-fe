@@ -18,13 +18,13 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: "Keyword",
-    placeholder: "이름 / 연락처",
+    label: { ko: "키워드", en: "Keyword" },
+    placeholder: { ko: "이름 / 연락처", en: "Name / Phone" },
   },
   {
     type: "select",
     name: "status",
-    label: "Status",
+    label: { ko: "상태", en: "Status" },
     options: ["All", "ACTIVE", "INACTIVE"],
     minWidth: "120px",
   },

@@ -24,6 +24,7 @@ import { useRoleList } from "@/services/role";
 import { useResetUserPassword } from "@/services/user";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 
 type UserFormField = "fullName" | "email" | "userId" | "password";
 
@@ -41,6 +42,7 @@ export function UserDetailPanel({
   onDelete,
 }: UserDetailPanelProps) {
   const isCreating = user === null;
+  const { t } = useLanguage();
 
   const [isLoading, setIsLoading] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -147,10 +149,10 @@ export function UserDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="사용자 삭제"
-        description="이 사용자를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        title={t({ ko: "사용자 삭제", en: "Delete User" })}
+        description={t({ ko: "이 사용자를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this user? This action cannot be undone." })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={() => {
           onDelete(user!.id!);
           onClose();
@@ -207,10 +209,10 @@ export function UserDetailPanel({
                 isCreating ? "grid-cols-2" : "grid-cols-3"
               )}
             >
-              <TabsTrigger value="basic">Account Info</TabsTrigger>
-              <TabsTrigger value="security">Security</TabsTrigger>
+              <TabsTrigger value="basic">{t({ ko: "계정 정보", en: "Account Info" })}</TabsTrigger>
+              <TabsTrigger value="security">{t({ ko: "보안", en: "Security" })}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -223,7 +225,7 @@ export function UserDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <UserIcon className="h-4 w-4 text-primary" />
-                      Personal Details
+                      {t({ ko: "인적사항", en: "Personal Details" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
@@ -321,7 +323,7 @@ export function UserDetailPanel({
 
                   {/* Roles */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground">Roles</h3>
+                    <h3 className="text-md font-semibold text-foreground">{t({ ko: "역할", en: "Roles" })}</h3>
                     <div className="space-y-2">
                       {(roles ?? []).map((role) => (
                         <div key={role.userId} className="flex items-center gap-2">
@@ -346,7 +348,7 @@ export function UserDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Key className="h-4 w-4 text-primary" />
-                      Authentication
+                      {t({ ko: "인증", en: "Authentication" })}
                     </h3>
                     <div className="space-y-3">
                       <div className="space-y-1.5">
@@ -439,7 +441,7 @@ export function UserDetailPanel({
                           className="text-xs"
                           onClick={handleResetPassword}
                         >
-                          Reset Password
+                          {t({ ko: "비밀번호 재설정", en: "Reset Password" })}
                         </Button>
                       )}
                     </div>
@@ -451,7 +453,7 @@ export function UserDetailPanel({
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                         <Settings className="h-4 w-4 text-primary" />
-                        System Info
+                        {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">User ID</dt>
@@ -494,18 +496,18 @@ export function UserDetailPanel({
             onClick={onClose}
             disabled={isLoading}
           >
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button type="submit" disabled={isLoading}>
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t({ ko: "저장 중…", en: "Saving..." })}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save User
+                {t({ ko: "사용자 저장", en: "Save User" })}
               </>
             )}
           </Button>

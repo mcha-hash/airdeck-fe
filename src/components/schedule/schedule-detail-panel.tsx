@@ -67,6 +67,7 @@ import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useCrewList } from "@/services/crew";
 import { usePassengerList } from "@/services/passenger";
+import { useLanguage } from "@/components/layout/language-provider";
 
 const CREW_ROLE_OPTIONS = ["PIC", "SIC", "Loadmaster"] as const;
 // PIC/SIC 는 한 스케줄당 최대 1명만 배정. Loadmaster 등은 다수 허용.
@@ -133,6 +134,7 @@ export function ScheduleDetailPanel({
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [atd, setAtd] = React.useState("");
+  const { t } = useLanguage();
   const [ata, setAta] = React.useState("");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [unassignTarget, setUnassignTarget] = React.useState<string | null>(null);
@@ -422,10 +424,10 @@ export function ScheduleDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="스케줄 삭제"
-        description="이 스케줄을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        title={t({ ko: "스케줄 삭제", en: "Delete Schedule" })}
+        description={t({ ko: "이 스케줄을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this schedule? This action cannot be undone." })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           if (!scheduleId) return;
           await deleteMutation.mutateAsync(scheduleId);
@@ -436,10 +438,10 @@ export function ScheduleDetailPanel({
       <ConfirmationModal
         open={!!unassignTarget}
         onOpenChange={(o) => { if (!o) setUnassignTarget(null); }}
-        title="승무원 배정 해제"
-        description="이 승무원의 배정을 해제하시겠습니까?"
+        title={t({ ko: "승무원 배정 해제", en: "Unassign Crew" })}
+        description={t({ ko: "이 승무원의 배정을 해제하시겠습니까?", en: "Are you sure you want to unassign this crew member?" })}
         type="warning"
-        confirmText="해제"
+        confirmText={t({ ko: "해제", en: "Unassign" })}
         onConfirm={async () => {
           if (!unassignTarget) return;
           await removeCrewMutation.mutateAsync(unassignTarget);
@@ -449,10 +451,10 @@ export function ScheduleDetailPanel({
       <ConfirmationModal
         open={!!removePassengerTarget}
         onOpenChange={(o) => { if (!o) setRemovePassengerTarget(null); }}
-        title="탑승객 제거"
-        description="이 탑승객을 제거하시겠습니까?"
+        title={t({ ko: "탑승객 제거", en: "Remove Passenger" })}
+        description={t({ ko: "이 탑승객을 제거하시겠습니까?", en: "Are you sure you want to remove this passenger?" })}
         type="warning"
-        confirmText="제거"
+        confirmText={t({ ko: "제거", en: "Remove" })}
         onConfirm={async () => {
           if (!removePassengerTarget) return;
           await removePassengerMutation.mutateAsync(removePassengerTarget);
@@ -528,10 +530,10 @@ export function ScheduleDetailPanel({
         >
           <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="basic">Basic</TabsTrigger>
-              <TabsTrigger value="ops">Ops</TabsTrigger>
-              <TabsTrigger value="crew">Crew ({crews.length})</TabsTrigger>
-              <TabsTrigger value="pax">Pax ({passengers.length})</TabsTrigger>
+              <TabsTrigger value="basic">{t({ ko: "기본", en: "Basic" })}</TabsTrigger>
+              <TabsTrigger value="ops">{t({ ko: "운항", en: "Ops" })}</TabsTrigger>
+              <TabsTrigger value="crew">{t({ ko: "승무원", en: "Crew" })} ({crews.length})</TabsTrigger>
+              <TabsTrigger value="pax">PAX ({passengers.length})</TabsTrigger>
             </TabsList>
           </div>
 
@@ -542,7 +544,7 @@ export function ScheduleDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Plane className="h-4 w-4 text-primary" />
-                      Flight Information
+                      {t({ ko: "비행 정보", en: "Flight Information" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
@@ -751,7 +753,7 @@ export function ScheduleDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Info className="h-4 w-4 text-primary" />
-                      Memo
+                      {t({ ko: "메모", en: "Memo" })}
                     </h3>
                     <Textarea
                       value={form.memo}
@@ -775,7 +777,7 @@ export function ScheduleDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Clock className="h-4 w-4 text-primary" />
-                      Actual Times (ATD/ATA)
+                      {t({ ko: "실제 운항 시간 (ATD/ATA)", en: "Actual Times (ATD/ATA)" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
@@ -802,13 +804,13 @@ export function ScheduleDetailPanel({
                       disabled={timesMutation.isPending}
                       data-testid="record-times-button"
                     >
-                      Record Times
+                      {t({ ko: "시간 기록", en: "Record Times" })}
                     </Button>
                   </div>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Plane className="h-4 w-4 text-primary" />
-                      Change Status
+                      {t({ ko: "상태 변경", en: "Change Status" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
@@ -863,8 +865,8 @@ export function ScheduleDetailPanel({
                       data-testid="change-status-button"
                     >
                       {isCancelReasonEditable && cancelReasonChanged
-                        ? "Update Reason"
-                        : "Apply Status"}
+                        ? t({ ko: "사유 업데이트", en: "Update Reason" })
+                        : t({ ko: "상태 적용", en: "Apply Status" })}
                     </Button>
                   </div>
                     </>
@@ -884,7 +886,7 @@ export function ScheduleDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
-                      Assign Crew
+                      {t({ ko: "승무원 배정", en: "Assign Crew" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
@@ -964,7 +966,7 @@ export function ScheduleDetailPanel({
                       }
                       data-testid="assign-crew-button"
                     >
-                      Assign Crew
+                      {t({ ko: "승무원 배정", en: "Assign Crew" })}
                     </Button>
                   </div>
 
@@ -973,7 +975,7 @@ export function ScheduleDetailPanel({
                       className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
                       data-testid="crew-empty"
                     >
-                      No crew assigned
+                      {t({ ko: "배정된 승무원 없음", en: "No crew assigned" })}
                     </div>
                   ) : (
                     crews.map((c) => {
@@ -1113,7 +1115,7 @@ export function ScheduleDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
-                      Add Passenger
+                      {t({ ko: "탑승객 추가", en: "Add Passenger" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
@@ -1178,7 +1180,7 @@ export function ScheduleDetailPanel({
                       disabled={addPassengerMutation.isPending}
                       data-testid="add-passenger-button"
                     >
-                      Add Passenger
+                      {t({ ko: "탑승객 추가", en: "Add Passenger" })}
                     </Button>
                   </div>
 
@@ -1187,7 +1189,7 @@ export function ScheduleDetailPanel({
                       className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
                       data-testid="passenger-empty"
                     >
-                      No passengers
+                      {t({ ko: "배정된 탑승객 없음", en: "No passengers" })}
                     </div>
                   ) : (
                     passengers.map((p) => {
@@ -1326,7 +1328,7 @@ export function ScheduleDetailPanel({
               onClick={onClose}
               disabled={isSaving}
             >
-              Cancel
+              {t({ ko: "취소", en: "Cancel" })}
             </Button>
             <Button
               type="submit"
@@ -1336,12 +1338,12 @@ export function ScheduleDetailPanel({
               {isSaving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
+                  {t({ ko: "저장 중…", en: "Saving..." })}
                 </>
               ) : (
                 <>
                   <Save className="mr-2 h-4 w-4" />
-                  Save
+                  {t({ ko: "저장", en: "Save" })}
                 </>
               )}
             </Button>

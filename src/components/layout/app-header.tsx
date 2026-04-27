@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -13,15 +12,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./theme-toggle";
+import { LanguageToggle } from "./language-toggle";
+import { useLanguage } from "./language-provider";
 import { BackendStatus } from "./backend-status";
 import { EventLogsPopover } from "./event-logs-popover";
 import { SessionCountdown } from "./session-countdown";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Languages } from "lucide-react";
 
 export function AppHeader() {
   const router = useRouter();
   const { user, logout } = useAuth();
+  const { lang, t } = useLanguage();
   // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
   const displayName = user?.fullName || user?.loginId || "User";
   const initials = displayName.slice(0, 3).toUpperCase();
@@ -37,18 +38,6 @@ export function AppHeader() {
   const handleSystem = () => {
     router.push("/setting/system");
   };
-  const [currentDate, setCurrentDate] = useState("");
-
-  useEffect(() => {
-    setCurrentDate(
-      new Date().toLocaleDateString("ko-KR", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        weekday: "long",
-      })
-    );
-  }, []);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
@@ -63,12 +52,13 @@ export function AppHeader() {
               const year = date.getFullYear();
               const month = date.getMonth() + 1;
               const day = date.getDate();
-              // 요일을 대문자로 포맷하기 위한 코드
-              const weekday = date
-                .toLocaleDateString("en-US", {
-                  weekday: "short",
-                })
-                .toUpperCase();
+              // 현재 언어에 따라 요일 locale 전환 (ko: 월/화/수, en: MON/TUE...)
+              const weekday =
+                lang === "ko"
+                  ? date.toLocaleDateString("ko-KR", { weekday: "short" })
+                  : date
+                      .toLocaleDateString("en-US", { weekday: "short" })
+                      .toUpperCase();
               return `${year}.${month}.${day} ${weekday}`;
             })()}
           </time>
@@ -81,9 +71,7 @@ export function AppHeader() {
 
           <ThemeToggle />
 
-          <Button variant="ghost" size="icon" aria-label="Language toggle (예정)">
-            <Languages className="w-5 h-5" />
-          </Button>
+          <LanguageToggle />
 
           <EventLogsPopover />
 
@@ -98,11 +86,15 @@ export function AppHeader() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleProfile}>Profile</DropdownMenuItem>
-              <DropdownMenuItem onClick={handleSystem}>System</DropdownMenuItem>
+              <DropdownMenuItem onClick={handleProfile}>
+                {t({ ko: "프로필", en: "Profile" })}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleSystem}>
+                {t({ ko: "시스템", en: "System" })}
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => logout()}>
-                Logout
+                {t({ ko: "로그아웃", en: "Logout" })}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

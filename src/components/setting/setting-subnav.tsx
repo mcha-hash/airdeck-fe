@@ -10,16 +10,19 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
+// 한영 병기 — sidebar(app-lnb) 매핑과 동일 기준
 const tabs = [
-  { name: "Users", href: "/setting/users", icon: Users },
-  { name: "Roles & Permissions", href: "/setting/roles", icon: ShieldCheck },
-  { name: "System Settings", href: "/setting/system", icon: SlidersHorizontal },
-  { name: "User Settings", href: "/setting/user-settings", icon: UserCog },
+  { name: { ko: "사용자", en: "Users" }, href: "/setting/users", icon: Users },
+  { name: { ko: "역할 및 권한", en: "Roles & Permissions" }, href: "/setting/roles", icon: ShieldCheck },
+  { name: { ko: "시스템 설정", en: "System Settings" }, href: "/setting/system", icon: SlidersHorizontal },
+  { name: { ko: "사용자 설정", en: "User Settings" }, href: "/setting/user-settings", icon: UserCog },
 ];
 
 export function SettingSubnav() {
   const pathname = usePathname();
+  const { t } = useLanguage();
 
   return (
     <div className="border-b border-border">
@@ -40,7 +43,7 @@ export function SettingSubnav() {
               )}
             >
               <Icon className="h-4 w-4" />
-              {tab.name}
+              {t(tab.name)}
             </Link>
           );
         })}

@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Aircraft } from "@/services/aircraft";
 import { StatusBadge } from "@/components/common/status-badge";
 import { FLEET_STATUS } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface FleetCardProps {
   aircraft: Aircraft;
@@ -39,6 +40,7 @@ function Cell({
 }
 
 export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
+  const { t } = useLanguage();
   const model = aircraft.aircraftModel ?? aircraft.aircraftType;
 
   return (
@@ -68,7 +70,7 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
         {/* 핵심 운영 정보 — 4분할 가로 배치 */}
         <div className="grid grid-cols-4 gap-x-3 gap-y-2">
           <Cell
-            label="최대 PAX"
+            label={t({ ko: "최대 PAX", en: "Max PAX" })}
             value={
               typeof aircraft.maxPassenger === "number"
                 ? `${aircraft.maxPassenger}명`
@@ -85,7 +87,7 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
             mono
           />
           <Cell
-            label="총 비행시간"
+            label={t({ ko: "총 비행시간", en: "Total Hours" })}
             value={
               typeof aircraft.totalFlightHours === "number"
                 ? `${aircraft.totalFlightHours.toFixed(1)}h`

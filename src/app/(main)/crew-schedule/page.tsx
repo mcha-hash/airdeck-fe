@@ -6,8 +6,10 @@ import { CrewScheduleDetailPanel } from "@/components/crew-schedule/crew-schedul
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useScheduleList } from "@/services/schedule";
 import { useCrewList, type Crew } from "@/services/crew";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function CrewSchedulePage() {
+  const { t } = useLanguage();
   const [selectedItem, setSelectedItem] = React.useState<Crew | null>(null);
 
   const crewQuery = useCrewList({});
@@ -19,8 +21,8 @@ export default function CrewSchedulePage() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title="Crew Schedule"
-        description="Monitor and manage pilot duty rotations and flight assignments"
+        title={{ ko: "크루 스케줄", en: "Crew Schedule" }}
+        description={{ ko: "조종사 근무 로테이션과 운항 배정을 관리합니다", en: "Monitor and manage pilot duty rotations and flight assignments" }}
       />
 
       <div className="flex-1 overflow-hidden p-4">
@@ -30,7 +32,7 @@ export default function CrewSchedulePage() {
               className="flex-1 flex items-center justify-center text-sm text-destructive"
               data-testid="crew-schedule-error"
             >
-              Failed to load crew/schedule data
+              {t({ ko: "크루/스케줄 데이터를 불러오지 못했습니다", en: "Failed to load crew/schedule data" })}
             </div>
           ) : (
             <CrewScheduleTimelineView

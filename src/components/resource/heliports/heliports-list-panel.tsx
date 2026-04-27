@@ -23,6 +23,7 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { HeliportCard } from "./heliport-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HELIPORT_STATUS } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface HeliportsListPanelProps {
   heliports: Heliport[];
@@ -68,6 +69,7 @@ export function HeliportsListPanel({
   isError,
   onRetry,
 }: HeliportsListPanelProps) {
+  const { t } = useLanguage();
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
@@ -97,7 +99,7 @@ export function HeliportsListPanel({
             </div>
             <Button size="sm" onClick={onCreate}>
               <Plus className="mr-2 h-4 w-4" />
-              New Heliport
+              {t({ ko: "새 헬기장", en: "New Heliport" })}
             </Button>
           </div>
         </div>
@@ -112,7 +114,7 @@ export function HeliportsListPanel({
                 data-testid="heliport-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">Loading heliports…</p>
+                <p className="text-sm">{t({ ko: "헬기장 불러오는 중…", en: "Loading heliports…" })}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -122,10 +124,10 @@ export function HeliportsListPanel({
                 data-testid="heliport-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">목록을 불러오지 못했습니다.</p>
+                <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load heliport list." })}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    다시 시도
+                    {t({ ko: "다시 시도", en: "Retry" })}
                   </Button>
                 ) : null}
               </div>
@@ -137,7 +139,7 @@ export function HeliportsListPanel({
                 data-testid="heliport-empty"
               >
                 <MapPin className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">No heliports found</p>
+                <p className="text-sm">{t({ ko: "헬기장이 없습니다", en: "No heliports found" })}</p>
               </div>
             </Card>
           ) : viewMode === "card" ? (

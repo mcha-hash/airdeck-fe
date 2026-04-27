@@ -14,6 +14,7 @@ import { formatLocalTime } from "@/services/schedule";
 import { CREW_STATUS, SCHEDULE_STATUS, getStatusConfig } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { components } from "@/types/api";
+import { useLanguage } from "@/components/layout/language-provider";
 
 type CrewExperience = components["schemas"]["CrewExperienceResponse"];
 
@@ -140,6 +141,7 @@ export function CrewScheduleDetailPanel({
   // useCrewDetail 로 experiences + licenseExpiringSoon + medicalExpiringSoon 포함 상세 로드
   const detailQuery = useCrewDetail(crewMember.id ?? crewMember.employeeNo);
   const flightHoursQuery = useFlightHours(crewMember.id ?? crewMember.employeeNo);
+  const { t } = useLanguage();
 
   // crewMember(list 캐시) + detail(상세 캐시) 병합 — detail이 오면 덮어쓰기
   const data = detailQuery.data ?? crewMember;
@@ -189,31 +191,31 @@ export function CrewScheduleDetailPanel({
       {detailQuery.isFetching && (
         <div className="flex-none flex items-center gap-1.5 px-4 py-1 bg-muted/30">
           <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-          <span className="text-xxs text-muted-foreground">불러오는 중…</span>
+          <span className="text-xxs text-muted-foreground">{t({ ko: "불러오는 중…", en: "Loading…" })}</span>
         </div>
       )}
 
       {/* 탭 콘텐츠 */}
       <Tabs defaultValue="profile" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <TabsList className="flex-none mx-4 mt-3 w-auto justify-start">
-          <TabsTrigger value="profile">Profile</TabsTrigger>
-          <TabsTrigger value="license">License &amp; Medical</TabsTrigger>
+          <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+          <TabsTrigger value="license">{t({ ko: "면허·신검", en: "License & Medical" })}</TabsTrigger>
           <TabsTrigger value="schedules">
-            Schedules
+            {t({ ko: "스케줄", en: "Schedules" })}
             {assignedSchedules.length > 0 && (
               <Badge variant="secondary" className="ml-1 text-xxs px-1 py-0">
                 {assignedSchedules.length}
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="system">System</TabsTrigger>
+          <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
         </TabsList>
 
         <ScrollArea className="flex-1 min-h-0">
           {/* Tab: Profile */}
           <TabsContent value="profile" className="p-4 space-y-3 mt-0">
             <SectionCard
-              title="인적사항"
+              title={t({ ko: "인적사항", en: "Personal Info" })}
               icon={<User className="h-4 w-4 text-primary" />}
             >
               <dl className="space-y-2">
@@ -231,7 +233,7 @@ export function CrewScheduleDetailPanel({
             </SectionCard>
 
             <SectionCard
-              title="연락처"
+              title={t({ ko: "연락처", en: "Contact" })}
               icon={<Phone className="h-3.5 w-3.5 text-primary" />}
             >
               <dl className="space-y-2">
@@ -272,7 +274,7 @@ export function CrewScheduleDetailPanel({
             {/* 비행시간 요약 */}
             {flightHours && (
               <SectionCard
-                title="비행시간 요약"
+                title={t({ ko: "비행시간 요약", en: "Flight Hours Summary" })}
                 icon={<Clock className="h-3.5 w-3.5 text-primary" />}
               >
                 <div className="grid grid-cols-3 gap-2">
@@ -296,7 +298,7 @@ export function CrewScheduleDetailPanel({
           {/* Tab: License & Medical */}
           <TabsContent value="license" className="p-4 space-y-3 mt-0">
             <SectionCard
-              title="자격증명"
+              title={t({ ko: "자격·면허", en: "Licenses" })}
               icon={<Shield className="h-4 w-4 text-primary" />}
             >
               <dl className="space-y-2">
@@ -319,7 +321,7 @@ export function CrewScheduleDetailPanel({
             </SectionCard>
 
             <SectionCard
-              title="신체검사"
+              title={t({ ko: "신체검사", en: "Medical" })}
               icon={<Calendar className="h-4 w-4 text-primary" />}
             >
               <dl className="space-y-2">
@@ -337,16 +339,16 @@ export function CrewScheduleDetailPanel({
 
             {/* 경력 (experiences) */}
             <SectionCard
-              title="기종별 비행 경력"
+              title={t({ ko: "기종별 경력", en: "Type Experience" })}
               icon={<Plane className="h-4 w-4 text-primary" />}
             >
               {detailQuery.isLoading ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  불러오는 중…
+                  {t({ ko: "불러오는 중…", en: "Loading…" })}
                 </div>
               ) : experiences.length === 0 ? (
-                <EmptyState message="등록된 비행 경력이 없습니다." />
+                <EmptyState message={t({ ko: "등록된 비행 경력이 없습니다.", en: "No flight experience records." })} />
               ) : (
                 <div className="space-y-2">
                   <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1">
@@ -399,7 +401,7 @@ export function CrewScheduleDetailPanel({
           {/* Tab: Schedules */}
           <TabsContent value="schedules" className="p-4 mt-0">
             {assignedSchedules.length === 0 ? (
-              <EmptyState message="배정된 운항 스케줄이 없습니다." />
+              <EmptyState message={t({ ko: "배정된 운항 스케줄이 없습니다.", en: "No assigned flight schedules." })} />
             ) : (
               <div className="space-y-2">
                 {assignedSchedules.map((s) => (
@@ -444,7 +446,7 @@ export function CrewScheduleDetailPanel({
 
           {/* Tab: System */}
           <TabsContent value="system" className="p-4 mt-0">
-            <SectionCard title="시스템 정보">
+            <SectionCard title={t({ ko: "시스템 정보", en: "System Info" })}>
               <dl className="space-y-2">
                 <InfoRow label="ID (shim)" value={data.id ?? data.employeeNo} mono />
                 <InfoRow label="사번 (PK)" value={data.employeeNo} mono />

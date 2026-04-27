@@ -12,6 +12,7 @@ import {
 } from "@/services/reservation";
 import { useCompanyList } from "@/services/company";
 import { useScheduleList } from "@/services/schedule";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface ReservationFilters {
   contractNo?: string;
@@ -29,6 +30,7 @@ function toYmd(date: Date | undefined): string | undefined {
 }
 
 export default function ReservationPage() {
+  const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [filters, setFilters] = React.useState<ReservationFilters>({});
@@ -179,8 +181,8 @@ export default function ReservationPage() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title="Charter reservation"
-        description="Integrated management of regular/charter reservations"
+        title={{ ko: "예약 관리", en: "Charter Reservation" }}
+        description={{ ko: "차터 예약 계약을 등록·확인·관리합니다", en: "Register, review, and manage charter reservation contracts" }}
       />
       <div className="flex-1 overflow-hidden">
         <ResizablePanel
@@ -220,14 +222,14 @@ export default function ReservationPage() {
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
                 <div className="text-center text-muted-foreground">
                   <p className="text-sm font-medium mb-2">
-                    No Reservation Selected
+                    {t({ ko: "선택된 예약 없음", en: "No Reservation Selected" })}
                   </p>
                   <p className="text-xs mb-4">
-                    Select a reservation from the list to view details
+                    {t({ ko: "목록에서 예약을 선택하여 상세를 확인하세요", en: "Select a reservation from the list to view details" })}
                   </p>
                   <Button onClick={handleCreate} variant="outline" size="sm">
                     <Plus className="mr-2 h-4 w-4" />
-                    Create New Reservation
+                    {t({ ko: "새 예약 생성", en: "Create New Reservation" })}
                   </Button>
                 </div>
               </div>

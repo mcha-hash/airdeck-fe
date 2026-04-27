@@ -23,6 +23,7 @@ import {
   RESERVATION_PURPOSE,
 } from "@/lib/status";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
 // Status 별 진한 색상 — Tailwind JIT 정적 스캔을 위해 명시적으로 선언.
 // (reservation-card.tsx 의 좌측 컬러 바 / progress fill 에서 사용)
@@ -60,7 +61,7 @@ function daysBetween(a: Date, b: Date): number {
 function computePeriodProgress(
   startDate: string | undefined,
   endDate: string | undefined
-): { pct: number; label: string } | null {
+): { pct: number; daysToStart?: number; ended?: boolean; remaining?: number } | null {
   const start = parseYmd(startDate);
   const end = parseYmd(endDate);
   if (!start || !end) return null;
@@ -70,30 +71,27 @@ function computePeriodProgress(
   if (total < 0) return null;
   if (today < start) {
     const toStart = daysBetween(today, start);
-    return { pct: 0, label: `Starts in ${toStart}d` };
+    return { pct: 0, daysToStart: toStart };
   }
   if (today > end) {
-    return { pct: 100, label: "Period ended" };
+    return { pct: 100, ended: true };
   }
   const elapsed = daysBetween(start, today);
   const pct = total === 0 ? 100 : Math.round((elapsed / total) * 100);
   const remaining = daysBetween(today, end);
   return {
     pct: Math.min(100, Math.max(0, pct)),
-    label: remaining === 0 ? "Ends today" : `${remaining}d remaining`,
+    remaining,
   };
 }
 
-function computeNextFlightLabel(nextFlightDate: string | undefined): string | null {
+function computeNextFlightDiff(nextFlightDate: string | undefined): { date: string; diff: number } | null {
   const d = parseYmd(nextFlightDate);
-  if (!d) return null;
+  if (!d || !nextFlightDate) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const diff = daysBetween(today, d);
-  if (diff < 0) return `${nextFlightDate}`;
-  if (diff === 0) return `${nextFlightDate} · today`;
-  if (diff === 1) return `${nextFlightDate} · tomorrow`;
-  return `${nextFlightDate} · in ${diff}d`;
+  return { date: nextFlightDate, diff };
 }
 
 export function ReservationCard({
@@ -105,13 +103,16 @@ export function ReservationCard({
   aircrafts = [],
   companyName,
 }: ReservationCardProps) {
+  const { t } = useLanguage();
   const status = reservation.status ?? "";
   const purpose = reservation.purpose ?? "";
 
   const isRecurring =
     reservation.internalExternal?.toLowerCase() === "internal" ||
     scheduleCount >= 3;
-  const flightType = isRecurring ? "REGULAR" : "ONE-OFF";
+  const flightType = isRecurring
+    ? t({ ko: "정기", en: "REGULAR" })
+    : t({ ko: "단발", en: "ONE-OFF" });
   const flightTypeStyle = isRecurring
     ? "bg-primary/10 text-primary border-primary/20"
     : "bg-muted text-muted-foreground border-border";
@@ -123,7 +124,29 @@ export function ReservationCard({
     reservation.startDate,
     reservation.endDate
   );
-  const nextFlightLabel = computeNextFlightLabel(nextFlightDate);
+  const nextFlightInfo = computeNextFlightDiff(nextFlightDate);
+
+  // 다음 운항일 레이블 — 언어에 따라 다르게 표시
+  const nextFlightLabel = nextFlightInfo
+    ? nextFlightInfo.diff < 0
+      ? nextFlightInfo.date
+      : nextFlightInfo.diff === 0
+        ? `${nextFlightInfo.date} · ${t({ ko: "오늘", en: "today" })}`
+        : nextFlightInfo.diff === 1
+          ? `${nextFlightInfo.date} · ${t({ ko: "내일", en: "tomorrow" })}`
+          : `${nextFlightInfo.date} · ${t({ ko: `${nextFlightInfo.diff}일 후`, en: `in ${nextFlightInfo.diff}d` })}`
+    : null;
+
+  // 기간 진행 라벨
+  const progressLabel = progress
+    ? progress.ended
+      ? t({ ko: "기간 종료", en: "Period ended" })
+      : progress.daysToStart !== undefined
+        ? t({ ko: `${progress.daysToStart}일 후 시작`, en: `Starts in ${progress.daysToStart}d` })
+        : progress.remaining === 0
+          ? t({ ko: "오늘 종료", en: "Ends today" })
+          : t({ ko: `${progress.remaining}일 남음`, en: `${progress.remaining}d remaining` })
+    : "";
 
   const displayedAircrafts = aircrafts.slice(0, 3);
   const remainingAircrafts = aircrafts.length - displayedAircrafts.length;
@@ -189,7 +212,7 @@ export function ReservationCard({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <div className="flex items-center gap-1">
             <MapPin className="h-3 w-3" />
-            <span>{reservation.region || "No region"}</span>
+            <span>{reservation.region || t({ ko: "지역 없음", en: "No region" })}</span>
           </div>
           {reservation.contactPerson ? (
             <div className="flex items-center gap-1">
@@ -222,7 +245,7 @@ export function ReservationCard({
               <span className="font-medium text-foreground">
                 {reservation.passengerCount ?? 0}
               </span>
-              <span className="hidden sm:inline">Pax</span>
+              <span className="hidden sm:inline">{t({ ko: "명", en: "Pax" })}</span>
             </div>
             <Separator orientation="vertical" className="h-3" />
             <div
@@ -234,7 +257,7 @@ export function ReservationCard({
               <span className="font-medium text-foreground">
                 {scheduleCount}
               </span>
-              <span className="hidden sm:inline">Segs</span>
+              <span className="hidden sm:inline">{t({ ko: "편", en: "Segs" })}</span>
             </div>
           </div>
         </div>
@@ -244,13 +267,13 @@ export function ReservationCard({
           <div className="space-y-0.5">
             <div className="flex justify-between items-center text-[10px] text-muted-foreground">
               <span className="font-medium uppercase tracking-wide">
-                Period Progress
+                {t({ ko: "기간 진행", en: "Period Progress" })}
               </span>
               <span>
                 <span className="font-mono font-medium text-foreground">
                   {progress.pct}%
                 </span>
-                <span className="ml-1">· {progress.label}</span>
+                <span className="ml-1">· {progressLabel}</span>
               </span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-muted border border-border/60 overflow-hidden">
@@ -276,7 +299,7 @@ export function ReservationCard({
                 data-testid={`reservation-next-flight-${reservation.id ?? ""}`}
               >
                 <Calendar className="h-3 w-3 text-primary" />
-                <span className="text-foreground font-medium">Next</span>
+                <span className="text-foreground font-medium">{t({ ko: "다음", en: "Next" })}</span>
                 <span className="font-mono">{nextFlightLabel}</span>
               </div>
             ) : null}

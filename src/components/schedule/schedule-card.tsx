@@ -20,6 +20,7 @@ import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 // 두 "HH:mm" 문자열 사이의 경과 시간을 "(hh:mm)" 으로 반환. 익일 처리 포함.
 function computeDurationHHMM(startStr: string, endStr: string): string {
@@ -54,6 +55,7 @@ export function ScheduleCard({
   isSelected,
   onSelect,
 }: ScheduleCardProps) {
+  const { t } = useLanguage();
   const status = schedule.status ?? "";
   const etd = formatLocalTime(schedule.etd);
   const eta = formatLocalTime(schedule.eta);
@@ -114,7 +116,7 @@ export function ScheduleCard({
                 className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
               >
                 <AlertTriangle className="h-3 w-3 mr-1" />
-                Delayed
+                {t({ ko: "지연", en: "Delayed" })}
               </Badge>
             )}
             {status && (
@@ -206,7 +208,7 @@ export function ScheduleCard({
           <div className="mt-2 flex items-start gap-2 rounded-md bg-yellow-500/5 p-2 border border-yellow-500/10">
             <AlertTriangle className="h-3.5 w-3.5 text-yellow-600 mt-0.5" />
             <div className="text-yellow-700">
-              <span className="font-semibold">Delay: </span>
+              <span className="font-semibold">{t({ ko: "지연: ", en: "Delay: " })}</span>
               {schedule.delayMinutes} min
             </div>
           </div>
@@ -217,7 +219,7 @@ export function ScheduleCard({
           <div className="mt-2 flex items-start gap-2 rounded-md bg-red-500/5 p-2 border border-red-500/10">
             <AlertTriangle className="h-3.5 w-3.5 text-red-600 mt-0.5" />
             <div className="text-red-700">
-              <span className="font-semibold">Cancellation: </span>
+              <span className="font-semibold">{t({ ko: "취소 사유: ", en: "Cancellation: " })}</span>
               {schedule.cancelReason}
             </div>
           </div>

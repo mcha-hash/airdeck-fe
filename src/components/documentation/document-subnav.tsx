@@ -11,22 +11,24 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
+// 한영 병기 — sidebar(app-lnb) 매핑과 동일 기준
 const tabs = [
   {
-    name: "Daily Flight Log",
+    name: { ko: "운항일지", en: "Daily Flight Log" },
     href: "/documentation/daily-flight-log",
     icon: ClipboardList,
   },
   {
-    name: "Operational FPL",
+    name: { ko: "운항 FPL", en: "Operational FPL" },
     href: "/documentation/operational-fpl",
     icon: SquareChartGantt,
   },
-  { name: "W&B", href: "/documentation/wb", icon: Diameter },
-  { name: "Briefing Sheet", href: "/documentation/briefing", icon: FileText },
+  { name: { ko: "중량/평형", en: "W&B" }, href: "/documentation/wb", icon: Diameter },
+  { name: { ko: "브리핑 시트", en: "Briefing Sheet" }, href: "/documentation/briefing", icon: FileText },
   {
-    name: "Documents Management",
+    name: { ko: "문서 관리", en: "Documents Management" },
     href: "/documentation/management",
     icon: BookMarked,
   },
@@ -34,6 +36,7 @@ const tabs = [
 
 export function DocumentSubnav() {
   const pathname = usePathname();
+  const { t } = useLanguage();
 
   return (
     <div className="border-b border-border">
@@ -55,7 +58,7 @@ export function DocumentSubnav() {
               )}
             >
               <Icon className="h-4 w-4" />
-              {tab.name}
+              {t(tab.name)}
             </Link>
           );
         })}

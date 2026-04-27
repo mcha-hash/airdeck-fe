@@ -19,6 +19,7 @@ import { Loader2, X, Trash2, Save, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Company, CompanyRequest } from "@/services/company";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 
 // BE enum 확정 전 기본값
 const COMPANY_CATEGORY_OPTIONS = [
@@ -81,6 +82,7 @@ export function ClientsDetailPanel({
   const isCreating = client === null;
   const isBusy = isSaving || isDeleting;
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const { t } = useLanguage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,8 +161,8 @@ export function ClientsDetailPanel({
             <TabsList
               className={cn("grid w-full", isCreating ? "grid-cols-1" : "grid-cols-2")}
             >
-              <TabsTrigger value="profile">Profile</TabsTrigger>
-              {!isCreating ? <TabsTrigger value="system">System</TabsTrigger> : null}
+              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+              {!isCreating ? <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger> : null}
             </TabsList>
           </div>
 
@@ -169,7 +171,7 @@ export function ClientsDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 {/* Basic Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Basic Info</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5 col-span-2">
                       <Label
@@ -251,7 +253,7 @@ export function ClientsDetailPanel({
 
                 {/* Contact Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Contact Info</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "연락처 정보", en: "Contact Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">Phone</Label>
@@ -304,7 +306,7 @@ export function ClientsDetailPanel({
 
                 {/* Memo */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Memo</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "메모", en: "Memo" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5 col-span-2">
                       <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">Memo</Label>
@@ -323,7 +325,7 @@ export function ClientsDetailPanel({
               {!isCreating && client ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">System Info</h3>
+                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">Created</dt>
                       <dd className="font-mono">
@@ -352,18 +354,18 @@ export function ClientsDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button type="submit" disabled={isBusy}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t({ ko: "저장 중…", en: "Saving..." })}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save Client
+                {t({ ko: "거래처 저장", en: "Save Client" })}
               </>
             )}
           </Button>
@@ -374,10 +376,10 @@ export function ClientsDetailPanel({
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         type="danger"
-        title="거래처 삭제"
-        description="이 거래처를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
-        confirmText="삭제"
-        cancelText="취소"
+        title={t({ ko: "거래처 삭제", en: "Delete Client" })}
+        description={t({ ko: "이 거래처를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this client? This action cannot be undone." })}
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        cancelText={t({ ko: "취소", en: "Cancel" })}
         onConfirm={async () => {
           if (!client?.id) return;
           await onDelete(client.id);

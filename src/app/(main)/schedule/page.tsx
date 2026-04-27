@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
 import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
 import { useScheduleList, type Schedule } from "@/services/schedule";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface ScheduleFilters {
   contractId?: string;
@@ -27,6 +28,7 @@ function toYmd(date: Date | undefined): string | undefined {
 }
 
 export default function SchedulePage() {
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
   const [selectedId, setSelectedId] = React.useState<string | null>(
@@ -141,8 +143,8 @@ export default function SchedulePage() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title="Schedule Management"
-        description="Schedule, daily flight management"
+        title={{ ko: "운항 스케줄", en: "Operational Schedule" }}
+        description={{ ko: "일자별 운항 스케줄을 등록·확인·관리합니다", en: "Schedule, daily flight management" }}
       />
       <div className="flex-1 overflow-hidden">
         <ResizablePanel
@@ -176,14 +178,14 @@ export default function SchedulePage() {
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
                 <div className="text-center text-muted-foreground">
                   <p className="text-sm font-medium mb-2">
-                    No Schedule Selected
+                    {t({ ko: "선택된 스케줄 없음", en: "No Schedule Selected" })}
                   </p>
                   <p className="text-xs mb-4">
-                    Select a schedule from the list to view details
+                    {t({ ko: "목록에서 스케줄을 선택하여 상세를 확인하세요", en: "Select a schedule from the list to view details" })}
                   </p>
                   <Button onClick={handleCreate} variant="outline" size="sm">
                     <Plus className="mr-2 h-4 w-4" />
-                    Create New Schedule
+                    {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
                   </Button>
                 </div>
               </div>

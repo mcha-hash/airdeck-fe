@@ -22,6 +22,7 @@ import type { Aircraft, AircraftRequest } from "@/services/aircraft";
 import { FLEET_STATUS, getStatusConfig } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+import { useLanguage } from "@/components/layout/language-provider";
 
 // BE enum 확정 전 기본값
 const AIRCRAFT_TYPE_OPTIONS = ["HELICOPTER", "FIXED_WING", "UAV"] as const;
@@ -95,6 +96,7 @@ export function FleetDetailPanel({
     Partial<Record<keyof AircraftRequest, string>>
   >({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const { t } = useLanguage();
 
   React.useEffect(() => {
     setFormData(toRequest(aircraft));
@@ -141,10 +143,10 @@ export function FleetDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="항공기 삭제"
-        description="이 항공기를 삭제하시겠습니까?"
+        title={t({ ko: "항공기 삭제", en: "Delete Aircraft" })}
+        description={t({ ko: "이 항공기를 삭제하시겠습니까?", en: "Are you sure you want to delete this aircraft?" })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           await onDelete(aircraft!.registrationNo as string);
           onClose();
@@ -203,11 +205,11 @@ export function FleetDetailPanel({
                 isCreating ? "grid-cols-3" : "grid-cols-4"
               )}
             >
-              <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="specs">Specs</TabsTrigger>
-              <TabsTrigger value="certifications">Certifications</TabsTrigger>
+              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+              <TabsTrigger value="specs">{t({ ko: "제원", en: "Specs" })}</TabsTrigger>
+              <TabsTrigger value="certifications">{t({ ko: "인증", en: "Certifications" })}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -217,7 +219,7 @@ export function FleetDetailPanel({
               {/* Profile 탭 */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Aircraft Profile</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "항공기 프로필", en: "Aircraft Profile" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* registrationNo */}
                     <div className="space-y-1.5 col-span-2">
@@ -403,7 +405,7 @@ export function FleetDetailPanel({
               {/* Specs 탭 */}
               <TabsContent value="specs" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Specifications</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "제원", en: "Specifications" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* maxPassenger */}
                     <div className="space-y-1.5">
@@ -627,7 +629,7 @@ export function FleetDetailPanel({
               {/* Certifications 탭 */}
               <TabsContent value="certifications" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Certifications</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "인증·자격", en: "Certifications" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* registrationExpiry */}
                     <div className="space-y-1.5">
@@ -691,7 +693,7 @@ export function FleetDetailPanel({
               {!isCreating && aircraft ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">System Info</h3>
+                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">Created</dt>
                       <dd className="font-mono">
@@ -721,18 +723,18 @@ export function FleetDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button type="submit" disabled={isBusy}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t({ ko: "저장 중…", en: "Saving..." })}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save Aircraft
+                {t({ ko: "항공기 저장", en: "Save Aircraft" })}
               </>
             )}
           </Button>

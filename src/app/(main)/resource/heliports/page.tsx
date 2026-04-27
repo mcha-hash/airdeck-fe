@@ -16,8 +16,10 @@ import {
   type Heliport,
   type HeliportRequest,
 } from "@/services/heliport";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function HeliportsPage() {
+  const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Heliport | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -113,9 +115,9 @@ export default function HeliportsPage() {
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
-                <p className="text-sm font-medium mb-2">No Heliport Selected</p>
+                <p className="text-sm font-medium mb-2">{t({ ko: "선택된 헬기장 없음", en: "No Heliport Selected" })}</p>
                 <p className="text-xs mb-4">
-                  Select a heliport from the list to view details
+                  {t({ ko: "목록에서 헬기장을 선택하여 상세를 확인하세요", en: "Select a heliport from the list to view details" })}
                 </p>
                 <Button
                   onClick={() => {
@@ -126,7 +128,7 @@ export default function HeliportsPage() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  Create New Heliport
+                  {t({ ko: "새 헬기장 등록", en: "Create New Heliport" })}
                 </Button>
               </div>
             </div>

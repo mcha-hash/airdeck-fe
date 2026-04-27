@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "../components/layout/theme-provider";
+import { LanguageProvider } from "../components/layout/language-provider";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -59,17 +60,19 @@ export default function RootLayout({
         )}
       >
         <ThemeProvider defaultTheme="light">
-          <AuthProvider>
-            <QueryProvider>
-              {children}
-              <Toaster
-                position="top-center"
-                offset={{ top: 4 }}
-                visibleToasts={8}
-              />
-              <PersistentToastBadge />
-            </QueryProvider>
-          </AuthProvider>
+          <LanguageProvider defaultLang="ko">
+            <AuthProvider>
+              <QueryProvider>
+                {children}
+                <Toaster
+                  position="top-center"
+                  offset={{ top: 4 }}
+                  visibleToasts={8}
+                />
+                <PersistentToastBadge />
+              </QueryProvider>
+            </AuthProvider>
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

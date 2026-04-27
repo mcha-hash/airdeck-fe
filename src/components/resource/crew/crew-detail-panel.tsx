@@ -37,6 +37,7 @@ import { crewSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
 import { CrewExperienceSection } from "@/components/resource/crew/crew-experience-section";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -90,6 +91,7 @@ export function CrewDetailPanel({
     toRequest(crewMember)
   );
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const { t } = useLanguage();
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
   const [activateOpen, setActivateOpen] = React.useState(false);
@@ -153,10 +155,10 @@ export function CrewDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="승무원 삭제"
-        description="이 승무원을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        title={t({ ko: "승무원 삭제", en: "Delete Crew Member" })}
+        description={t({ ko: "이 승무원을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this crew member? This action cannot be undone." })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           await onDelete(crewMember!.id as string);
           onClose();
@@ -296,12 +298,12 @@ export function CrewDetailPanel({
             <TabsList
               className={cn("grid w-full", isCreating ? "grid-cols-1" : "grid-cols-3")}
             >
-              <TabsTrigger value="profile">Profile</TabsTrigger>
+              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
               {!isCreating && (
-                <TabsTrigger value="experience">Experience</TabsTrigger>
+                <TabsTrigger value="experience">{t({ ko: "경력", en: "Experience" })}</TabsTrigger>
               )}
               {!isCreating && (
-                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
               )}
             </TabsList>
           </div>
@@ -337,7 +339,7 @@ export function CrewDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 {/* Basic Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Basic Info</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label
@@ -467,7 +469,7 @@ export function CrewDetailPanel({
 
                 {/* Role & License */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Role & License</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "역할·면허", en: "Role & License" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="crewRole" className="text-xs font-medium text-muted-foreground">Role</Label>
@@ -528,7 +530,7 @@ export function CrewDetailPanel({
 
                 {/* Stats */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Stats</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "통계", en: "Stats" })}</h3>
                   <p className="text-[11px] text-muted-foreground -mt-2">
                     상태 전이는 상단 헤더의 Ban / Activate 버튼으로만 수행합니다.
                   </p>
@@ -576,7 +578,7 @@ export function CrewDetailPanel({
               {!isCreating && crewMember && (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">System Info</h3>
+                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">Created</dt>
                       <dd className="font-mono">
@@ -622,18 +624,18 @@ export function CrewDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button type="submit" disabled={isBusy}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t({ ko: "저장 중…", en: "Saving..." })}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save Crew
+                {t({ ko: "승무원 저장", en: "Save Crew" })}
               </>
             )}
           </Button>

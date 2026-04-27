@@ -18,13 +18,13 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: "Keyword",
-    placeholder: "회사명 / 대표자 / 사업자번호",
+    label: { ko: "키워드", en: "Keyword" },
+    placeholder: { ko: "회사명 / 대표자 / 사업자번호", en: "Company / CEO / Biz No." },
   },
   {
     type: "select",
     name: "status",
-    label: "Status",
+    label: { ko: "상태", en: "Status" },
     options: ["All", "ACTIVE", "INACTIVE"],
     minWidth: "120px",
   },

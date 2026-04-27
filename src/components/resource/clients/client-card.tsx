@@ -5,6 +5,7 @@ import { Building2 } from "lucide-react";
 import type { Company } from "@/services/company";
 import { StatusBadge } from "@/components/common/status-badge";
 import { COMPANY_STATUS } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface ClientCardProps {
   client: Company;
@@ -40,6 +41,7 @@ function Cell({
 }
 
 export function ClientCard({ client, isSelected, onSelect }: ClientCardProps) {
+  const { t } = useLanguage();
   const phone = client.phone ?? client.contactPhone;
   const contact = client.contactPerson ?? client.ceoName;
 
@@ -72,10 +74,10 @@ export function ClientCard({ client, isSelected, onSelect }: ClientCardProps) {
 
         {/* 핵심 운영 정보 — 4분할 가로 배치 */}
         <div className="grid grid-cols-4 gap-x-3 gap-y-2">
-          <Cell label="담당자" value={contact ?? ""} />
-          <Cell label="전화" value={phone ?? ""} mono />
-          <Cell label="이메일" value={client.email ?? ""} />
-          <Cell label="주소" value={client.address ?? ""} />
+          <Cell label={t({ ko: "담당자", en: "Contact" })} value={contact ?? ""} />
+          <Cell label={t({ ko: "전화", en: "Phone" })} value={phone ?? ""} mono />
+          <Cell label={t({ ko: "이메일", en: "Email" })} value={client.email ?? ""} />
+          <Cell label={t({ ko: "주소", en: "Address" })} value={client.address ?? ""} />
         </div>
       </CardContent>
     </Card>

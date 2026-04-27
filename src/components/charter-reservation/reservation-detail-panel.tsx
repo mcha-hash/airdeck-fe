@@ -59,6 +59,7 @@ import { RESERVATION_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleEditDialog } from "./schedule-edit-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface ReservationDetailPanelProps {
   reservationId: string | null;
@@ -221,6 +222,7 @@ export function ReservationDetailPanel({
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [scheduleForm, setScheduleForm] =
     React.useState<ScheduleFormState>(emptyScheduleForm);
+  const { t } = useLanguage();
   const [recurWeekdays, setRecurWeekdays] = React.useState<number[]>([]);
   const [draftSchedules, setDraftSchedules] = React.useState<ScheduleCreateRequest[]>([]);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -514,10 +516,10 @@ export function ReservationDetailPanel({
       <ConfirmationModal
         open={deleteReservationOpen}
         onOpenChange={setDeleteReservationOpen}
-        title="예약 삭제"
-        description="이 예약을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+        title={t({ ko: "예약 삭제", en: "Delete Reservation" })}
+        description={t({ ko: "이 예약을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this reservation? This action cannot be undone." })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           if (!reservationId) return;
           await deleteMutation.mutateAsync(reservationId);
@@ -530,10 +532,10 @@ export function ReservationDetailPanel({
         onOpenChange={(o) => {
           if (!o) setDeleteScheduleId(null);
         }}
-        title="스케줄 삭제"
-        description="이 운항 스케줄을 삭제하시겠습니까?"
+        title={t({ ko: "스케줄 삭제", en: "Delete Schedule" })}
+        description={t({ ko: "이 운항 스케줄을 삭제하시겠습니까?", en: "Are you sure you want to delete this flight schedule?" })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           if (!deleteScheduleId) return;
           await deleteScheduleMutation.mutateAsync(deleteScheduleId);
@@ -617,13 +619,13 @@ export function ReservationDetailPanel({
                 isCreating ? "grid-cols-3" : "grid-cols-4"
               )}
             >
-              <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="flight">Flight Details</TabsTrigger>
+              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+              <TabsTrigger value="flight">{t({ ko: "비행 정보", en: "Flight Details" })}</TabsTrigger>
               <TabsTrigger value="schedules">
-                Schedules ({isCreating ? draftSchedules.length : draftSchedules.length + schedules.length})
+                {t({ ko: "스케줄", en: "Schedules" })} ({isCreating ? draftSchedules.length : draftSchedules.length + schedules.length})
               </TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -637,7 +639,7 @@ export function ReservationDetailPanel({
                   {/* Reservation Details */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground">
-                      Reservation Details
+                      {t({ ko: "예약 정보", en: "Reservation Details" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
@@ -741,7 +743,7 @@ export function ReservationDetailPanel({
                   {/* Contact */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground">
-                      Contact
+                      {t({ ko: "연락처", en: "Contact" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
@@ -793,7 +795,7 @@ export function ReservationDetailPanel({
                   {/* Flight Details */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground">
-                      Flight Details
+                      {t({ ko: "비행 정보", en: "Flight Details" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5">
@@ -882,7 +884,7 @@ export function ReservationDetailPanel({
                   {/* Memo */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-md font-semibold text-foreground">
-                      Memo
+                      {t({ ko: "메모", en: "Memo" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <Textarea
@@ -899,7 +901,7 @@ export function ReservationDetailPanel({
                 <TabsContent value="schedules" className="space-y-3 mt-0">
                     <div className="rounded-lg border p-3 space-y-3 bg-card">
                       <h3 className="text-md font-semibold text-foreground">
-                        Add Operation Schedule
+                        {t({ ko: "운항 스케줄 추가", en: "Add Operation Schedule" })}
                       </h3>
                       {isCreating ? (
                         <p className="text-xs text-muted-foreground">
@@ -1151,8 +1153,8 @@ export function ReservationDetailPanel({
                       >
                         <Plus className="mr-1.5 h-3.5 w-3.5" />
                         {recurWeekdays.length > 0
-                          ? "Add Recurring Schedules"
-                          : "Add Schedule"}
+                          ? t({ ko: "정기편 스케줄 추가", en: "Add Recurring Schedules" })
+                          : t({ ko: "스케줄 추가", en: "Add Schedule" })}
                       </Button>
                     </div>
 
@@ -1276,7 +1278,7 @@ export function ReservationDetailPanel({
                         data-testid="schedules-empty"
                       >
                         <p className="text-md text-muted-foreground">
-                          No schedules in this reservation period
+                          {t({ ko: "해당 예약 기간에 스케줄이 없습니다", en: "No schedules in this reservation period" })}
                         </p>
                       </div>
                     ) : null}
@@ -1427,7 +1429,7 @@ export function ReservationDetailPanel({
                   <TabsContent value="system" className="mt-0 space-y-4">
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-md font-semibold text-foreground">
-                        System Info
+                        {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">ID</dt>
@@ -1467,7 +1469,7 @@ export function ReservationDetailPanel({
             onClick={onClose}
             disabled={isSaving}
           >
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button
             type="submit"
@@ -1477,12 +1479,12 @@ export function ReservationDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t({ ko: "저장 중…", en: "Saving..." })}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save Reservation
+                {t({ ko: "예약 저장", en: "Save Reservation" })}
               </>
             )}
           </Button>

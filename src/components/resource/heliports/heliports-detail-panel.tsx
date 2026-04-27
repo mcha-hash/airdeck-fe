@@ -51,6 +51,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 
 const CLEARANCE_STATUS_OPTIONS = [
   "ACTIVE",
@@ -194,6 +195,7 @@ export function HeliportsDetailPanel({
   const [errors, setErrors] = React.useState<
     Partial<Record<keyof HeliportRequest, string>>
   >({});
+  const { t } = useLanguage();
   const [mapError, setMapError] = React.useState<string | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(MAP_STYLES[0]);
   const [isClipMode, setIsClipMode] = React.useState(false);
@@ -571,10 +573,10 @@ export function HeliportsDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="헬기장 삭제"
-        description="이 헬기장을 삭제하시겠습니까?"
+        title={t({ ko: "헬기장 삭제", en: "Delete Heliport" })}
+        description={t({ ko: "이 헬기장을 삭제하시겠습니까?", en: "Are you sure you want to delete this heliport?" })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           await onDelete(heliport!.id as string);
           onClose();
@@ -627,18 +629,18 @@ export function HeliportsDetailPanel({
             <TabsList
               className={cn("grid w-full", isCreating ? "grid-cols-3" : "grid-cols-5")}
             >
-              <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="geographic">Geographic</TabsTrigger>
-              <TabsTrigger value="facilities">Facilities</TabsTrigger>
+              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+              <TabsTrigger value="geographic">{t({ ko: "위치", en: "Geographic" })}</TabsTrigger>
+              <TabsTrigger value="facilities">{t({ ko: "시설", en: "Facilities" })}</TabsTrigger>
               {!isCreating ? (
                 <TabsTrigger value="clearances">
                   {clearancesQuery.isPending
-                    ? "Clearances"
-                    : `Clearances (${clearancesQuery.data?.length ?? 0})`}
+                    ? t({ ko: "인가", en: "Clearances" })
+                    : `${t({ ko: "인가", en: "Clearances" })} (${clearancesQuery.data?.length ?? 0})`}
                 </TabsTrigger>
               ) : null}
               {!isCreating ? (
-                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -649,7 +651,7 @@ export function HeliportsDetailPanel({
               {/* ── Profile 탭 ── */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Identification</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "식별 정보", en: "Identification" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label
@@ -782,7 +784,7 @@ export function HeliportsDetailPanel({
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-md font-semibold flex items-center gap-2">
                     <Navigation className="h-4 w-4 text-primary" />
-                    Geographic Position
+                    {t({ ko: "지리적 위치", en: "Geographic Position" })}
                   </h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
@@ -925,7 +927,7 @@ export function HeliportsDetailPanel({
               {/* ── Facilities 탭 ── */}
               <TabsContent value="facilities" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Facilities</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "시설", en: "Facilities" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">Radius (NM)</Label>
@@ -1014,7 +1016,7 @@ export function HeliportsDetailPanel({
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-base font-semibold flex items-center gap-2 text-foreground">
                         <ShieldCheck className="h-4 w-4 text-primary" />
-                        Clearances
+                        {t({ ko: "인가", en: "Clearances" })}
                       </h3>
                       {!showClearanceForm ? (
                         <Button
@@ -1028,7 +1030,7 @@ export function HeliportsDetailPanel({
                           data-testid="clearance-add-toggle"
                         >
                           <Plus className="mr-1.5 h-3.5 w-3.5" />
-                          인가 추가
+                          {t({ ko: "인가 추가", en: "Add Clearance" })}
                         </Button>
                       ) : null}
                     </div>
@@ -1036,7 +1038,7 @@ export function HeliportsDetailPanel({
                     {/* 인가 목록 */}
                     {clearancesQuery.isPending ? (
                       <p className="text-xs text-muted-foreground">
-                        Loading clearances…
+                        {t({ ko: "인가 불러오는 중…", en: "Loading clearances…" })}
                       </p>
                     ) : (
                       <div className="space-y-3" data-testid="clearance-list">
@@ -1318,7 +1320,7 @@ export function HeliportsDetailPanel({
                                         disabled={deleteClearance.isPending}
                                       >
                                         <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                                        삭제
+                                        {t({ ko: "삭제", en: "Delete" })}
                                       </Button>
                                       <div className="flex gap-2">
                                         <Button
@@ -1328,7 +1330,7 @@ export function HeliportsDetailPanel({
                                           onClick={() => setSelectedClearanceId(null)}
                                           disabled={updateClearance.isPending}
                                         >
-                                          취소
+                                          {t({ ko: "취소", en: "Cancel" })}
                                         </Button>
                                         <Button
                                           type="button"
@@ -1344,7 +1346,7 @@ export function HeliportsDetailPanel({
                                           ) : (
                                             <Save className="mr-1.5 h-3.5 w-3.5" />
                                           )}
-                                          저장
+                                          {t({ ko: "저장", en: "Save" })}
                                         </Button>
                                       </div>
                                     </div>
@@ -1361,7 +1363,7 @@ export function HeliportsDetailPanel({
                     {showClearanceForm ? (
                       <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
                         <h4 className="text-sm font-semibold text-foreground">
-                          새 인가 등록
+                          {t({ ko: "새 인가 등록", en: "New Clearance" })}
                         </h4>
                         <div className="grid grid-cols-2 gap-3">
                           <div className="space-y-1.5">
@@ -1519,7 +1521,7 @@ export function HeliportsDetailPanel({
                             onClick={resetClearanceForm}
                             disabled={addClearance.isPending}
                           >
-                            취소
+                            {t({ ko: "취소", en: "Cancel" })}
                           </Button>
                           <Button
                             type="button"
@@ -1536,7 +1538,7 @@ export function HeliportsDetailPanel({
                             ) : (
                               <Plus className="mr-1.5 h-3.5 w-3.5" />
                             )}
-                            추가
+                            {t({ ko: "추가", en: "Add" })}
                           </Button>
                         </div>
                       </div>
@@ -1549,7 +1551,7 @@ export function HeliportsDetailPanel({
               {!isCreating && heliport ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">System Info</h3>
+                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">Created</dt>
                       <dd className="font-mono">
@@ -1579,18 +1581,18 @@ export function HeliportsDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button type="submit" disabled={isBusy}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t({ ko: "저장 중…", en: "Saving..." })}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save Heliport
+                {t({ ko: "헬기장 저장", en: "Save Heliport" })}
               </>
             )}
           </Button>

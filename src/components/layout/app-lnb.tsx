@@ -36,15 +36,19 @@ import {
   usePermissions,
   resolveModuleFromHref,
 } from "@/hooks/use-permissions";
+import { useLanguage } from "@/components/layout/language-provider";
+
+// 한영 번역 맵 타입
+type LangMap = { ko: string; en: string };
 
 type NavItemChild = {
-  title: string;
+  title: LangMap;
   href: string;
   icon: ReactNode;
 };
 
 type NavItem = {
-  title: string;
+  title: LangMap;
   href: string;
   icon: ReactNode;
   children?: NavItemChild[];
@@ -52,116 +56,116 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   {
-    title: "Dashboard",
+    title: { ko: "대시보드", en: "Dashboard" },
     href: "/dashboard",
     icon: <LayoutDashboard className="w-5 h-5" />,
   },
   {
-    title: "Reservation",
+    title: { ko: "예약", en: "Reservation" },
     href: "/charter-reservation",
     icon: <Calendar className="w-5 h-5" />,
   },
   {
-    title: "Operational Schedule",
+    title: { ko: "운항 스케줄", en: "Operational Schedule" },
     href: "/schedule",
     icon: <Clock className="w-5 h-5" />,
   },
   {
-    title: "Crew Schedule",
+    title: { ko: "크루 스케줄", en: "Crew Schedule" },
     href: "/crew-schedule",
     icon: <Users className="w-5 h-5" />,
   },
   {
-    title: "Resource",
+    title: { ko: "리소스", en: "Resource" },
     href: "/resource/clients",
     icon: <Package className="w-5 h-5" />,
     children: [
       {
-        title: "Clients",
+        title: { ko: "거래처", en: "Clients" },
         href: "/resource/clients",
         icon: <Building2 className="h-4 w-4" />,
       },
       {
-        title: "Crew",
+        title: { ko: "크루", en: "Crew" },
         href: "/resource/crew",
         icon: <Briefcase className="h-4 w-4" />,
       },
       {
-        title: "Fleet",
+        title: { ko: "기체", en: "Fleet" },
         href: "/resource/fleet",
         icon: <Helicopter className="h-4 w-4" />,
       },
       {
-        title: "Heliports",
+        title: { ko: "헬리포트", en: "Heliports" },
         href: "/resource/heliports",
         icon: <MapPin className="h-4 w-4" />,
       },
       {
-        title: "Passengers",
+        title: { ko: "승객", en: "Passengers" },
         href: "/resource/passengers",
         icon: <Users className="h-4 w-4" />,
       },
     ],
   },
   {
-    title: "Documentation",
+    title: { ko: "문서", en: "Documentation" },
     href: "/documentation/management",
     icon: <FileText className="w-5 h-5" />,
     children: [
       {
-        title: "Daily Flight Log",
+        title: { ko: "운항일지", en: "Daily Flight Log" },
         href: "/documentation/daily-flight-log",
         icon: <ClipboardList className="h-4 w-4" />,
       },
       {
-        title: "Operational FPL",
+        title: { ko: "운항 FPL", en: "Operational FPL" },
         href: "/documentation/operational-fpl",
         icon: <SquareChartGantt className="h-4 w-4" />,
       },
       {
-        title: "W&B",
+        title: { ko: "중량/평형", en: "W&B" },
         href: "/documentation/wb",
         icon: <Diameter className="h-4 w-4" />,
       },
       {
-        title: "Briefing Sheet",
+        title: { ko: "브리핑 시트", en: "Briefing Sheet" },
         href: "/documentation/briefing",
         icon: <FileText className="h-4 w-4" />,
       },
       {
-        title: "Management",
+        title: { ko: "관리", en: "Management" },
         href: "/documentation/management",
         icon: <BookMarked className="h-4 w-4" />,
       },
     ],
   },
   {
-    title: "Event Logs",
+    title: { ko: "이벤트 로그", en: "Event Logs" },
     href: "/event-logs",
     icon: <ScrollText className="w-5 h-5" />,
   },
   {
-    title: "Settings",
+    title: { ko: "설정", en: "Settings" },
     href: "/setting/system",
     icon: <Settings className="w-5 h-5" />,
     children: [
       {
-        title: "Users",
+        title: { ko: "사용자", en: "Users" },
         href: "/setting/users",
         icon: <Users className="h-4 w-4" />,
       },
       {
-        title: "Roles & Permissions",
+        title: { ko: "역할 및 권한", en: "Roles & Permissions" },
         href: "/setting/roles",
         icon: <ShieldCheck className="h-4 w-4" />,
       },
       {
-        title: "System Settings",
+        title: { ko: "시스템 설정", en: "System Settings" },
         href: "/setting/system",
         icon: <SlidersHorizontal className="h-4 w-4" />,
       },
       {
-        title: "User Settings",
+        title: { ko: "사용자 설정", en: "User Settings" },
         href: "/setting/user-settings",
         icon: <UserCog className="h-4 w-4" />,
       },
@@ -172,6 +176,7 @@ const navItems: NavItem[] = [
 export function AppLNB() {
   const pathname = usePathname();
   const { canRead } = usePermissions();
+  const { t } = useLanguage();
 
   const visibleNavItems = navItems
     .map((item) => {
@@ -231,7 +236,7 @@ export function AppLNB() {
                   aria-expanded={hasChildren ? isExpanded : undefined}
                 >
                   {item.icon}
-                  <span className="flex-1">{item.title}</span>
+                  <span className="flex-1">{t(item.title)}</span>
                   {hasChildren && (
                     <ChevronRight
                       className={cn(
@@ -263,7 +268,7 @@ export function AppLNB() {
                         >
                           <span className="flex items-center gap-2">
                             {child.icon}
-                            {child.title}
+                            {t(child.title)}
                           </span>
                         </Link>
                       );

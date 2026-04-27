@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { RoleResponse, RoleRequest } from "@/services/role";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface RoleDetailPanelProps {
   role: RoleResponse | null;
@@ -45,6 +46,7 @@ export function RoleDetailPanel({
 }: RoleDetailPanelProps) {
   const isCreating = role === null;
   const isBuiltIn = role?.builtIn === true;
+  const { t } = useLanguage();
 
   const [isLoading, setIsLoading] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -95,10 +97,10 @@ export function RoleDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="역할 삭제"
-        description="이 역할을 삭제하시겠습니까?"
+        title={t({ ko: "역할 삭제", en: "Delete Role" })}
+        description={t({ ko: "이 역할을 삭제하시겠습니까?", en: "Are you sure you want to delete this role?" })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={() => {
           onDelete(role!.userId!);
         }}
@@ -145,9 +147,9 @@ export function RoleDetailPanel({
                 isCreating ? "grid-cols-1" : "grid-cols-2"
               )}
             >
-              <TabsTrigger value="profile">Profile</TabsTrigger>
+              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -248,7 +250,7 @@ export function RoleDetailPanel({
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
                         <Settings className="h-4 w-4 text-primary" />
-                        System Info
+                        {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">Role ID</dt>
@@ -277,11 +279,11 @@ export function RoleDetailPanel({
         {/* 3. Footer */}
         <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button type="submit" disabled={isLoading}>
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Save Role
+            {t({ ko: "역할 저장", en: "Save Role" })}
           </Button>
         </div>
       </form>

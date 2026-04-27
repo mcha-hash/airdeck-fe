@@ -23,6 +23,7 @@ import type { Passenger, PassengerRequest } from "@/services/passenger";
 import { useCompanyList } from "@/services/company";
 import { passengerSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 
 const GENDER_OPTIONS = ["MALE", "FEMALE", "OTHER"] as const;
 const INTERNAL_EXTERNAL_OPTIONS = ["INTERNAL", "EXTERNAL"] as const;
@@ -86,6 +87,7 @@ export function PassengersDetailPanel({
     Record<string, string>
   >({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const { t } = useLanguage();
 
   const companiesQuery = useCompanyList({});
   const companies = (companiesQuery.data ?? []).filter(
@@ -133,10 +135,10 @@ export function PassengersDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="탑승객 삭제"
-        description="이 탑승객을 삭제하시겠습니까?"
+        title={t({ ko: "탑승객 삭제", en: "Delete Passenger" })}
+        description={t({ ko: "이 탑승객을 삭제하시겠습니까?", en: "Are you sure you want to delete this passenger?" })}
         type="danger"
-        confirmText="삭제"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           if (!passenger?.id) return;
           await onDelete(passenger.id);
@@ -195,11 +197,11 @@ export function PassengersDetailPanel({
                 isCreating ? "grid-cols-3" : "grid-cols-4"
               )}
             >
-              <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="contact">Contact</TabsTrigger>
-              <TabsTrigger value="identification">ID & Privacy</TabsTrigger>
+              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+              <TabsTrigger value="contact">{t({ ko: "연락처", en: "Contact" })}</TabsTrigger>
+              <TabsTrigger value="identification">{t({ ko: "신분·개인정보", en: "ID & Privacy" })}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">System</TabsTrigger>
+                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -209,7 +211,7 @@ export function PassengersDetailPanel({
               {/* Profile 탭 */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Basic Info</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* passengerName */}
                     <div className="space-y-1.5 col-span-2">
@@ -409,7 +411,7 @@ export function PassengersDetailPanel({
               {/* Contact 탭 */}
               <TabsContent value="contact" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Contact</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "연락처", en: "Contact" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* phone */}
                     <div className="space-y-1.5">
@@ -516,7 +518,7 @@ export function PassengersDetailPanel({
               {/* Identification & Privacy 탭 */}
               <TabsContent value="identification" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">Identification & Privacy</h3>
+                  <h3 className="text-md font-semibold">{t({ ko: "신분·개인정보", en: "Identification & Privacy" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* idType */}
                     <div className="space-y-1.5">
@@ -617,7 +619,7 @@ export function PassengersDetailPanel({
               {!isCreating && passenger ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">System Info</h3>
+                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">Created</dt>
                       <dd className="font-mono">
@@ -647,18 +649,18 @@ export function PassengersDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            Cancel
+            {t({ ko: "취소", en: "Cancel" })}
           </Button>
           <Button type="submit" disabled={isBusy}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t({ ko: "저장 중…", en: "Saving..." })}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save Passenger
+                {t({ ko: "탑승객 저장", en: "Save Passenger" })}
               </>
             )}
           </Button>

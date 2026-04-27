@@ -16,12 +16,14 @@ import {
   type Crew,
   type CrewRequest,
 } from "@/services/crew";
+import { useLanguage } from "@/components/layout/language-provider";
 
 function normalizeSelect(value?: string) {
   return !value || value === "All" ? undefined : value;
 }
 
 export default function CrewPage() {
+  const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Crew | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -123,9 +125,9 @@ export default function CrewPage() {
                   <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-4 opacity-50">
                     <Users className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-medium mb-2">No Crew Selected</p>
+                  <p className="text-sm font-medium mb-2">{t({ ko: "선택된 크루 없음", en: "No Crew Selected" })}</p>
                   <p className="text-xs mb-4">
-                    Select a crew member from the list to view or edit profile
+                    {t({ ko: "목록에서 크루를 선택하여 프로필을 확인하세요", en: "Select a crew member from the list to view or edit profile" })}
                   </p>
                   <Button
                     onClick={() => {
@@ -136,7 +138,7 @@ export default function CrewPage() {
                     size="sm"
                   >
                     <Plus className="mr-2 h-4 w-4" />
-                    Register New Crew
+                    {t({ ko: "새 크루 등록", en: "Register New Crew" })}
                   </Button>
                 </div>
               </div>

@@ -38,7 +38,10 @@ export default function DocumentationLayout({
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
-      <PageHeader title="Document" description="문서 관리" />
+      <PageHeader
+        title={{ ko: "문서", en: "Document" }}
+        description={{ ko: "운항 관련 문서를 관리합니다", en: "Manage operational documents" }}
+      />
       <DocumentSubnav />
       <div className="flex-1 overflow-hidden">
         <ResizablePanel

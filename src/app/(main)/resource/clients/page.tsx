@@ -16,8 +16,10 @@ import {
   type Company,
   type CompanyRequest,
 } from "@/services/company";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function ClientsPage() {
+  const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Company | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -113,9 +115,9 @@ export default function ClientsPage() {
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
-                <p className="text-sm font-medium mb-2">No Client Selected</p>
+                <p className="text-sm font-medium mb-2">{t({ ko: "선택된 거래처 없음", en: "No Client Selected" })}</p>
                 <p className="text-xs mb-4">
-                  Select a client from the list to view details
+                  {t({ ko: "목록에서 거래처를 선택하여 상세를 확인하세요", en: "Select a client from the list to view details" })}
                 </p>
                 <Button
                   onClick={() => {
@@ -126,7 +128,7 @@ export default function ClientsPage() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  Create New Client
+                  {t({ ko: "새 거래처 등록", en: "Create New Client" })}
                 </Button>
               </div>
             </div>

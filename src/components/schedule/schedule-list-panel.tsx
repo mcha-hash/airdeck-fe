@@ -23,6 +23,7 @@ import { ScheduleCard } from "./schedule-card";
 import { ScheduleTimelineView } from "./schedule-timeline-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface ScheduleListPanelProps {
   schedules: Schedule[];
@@ -93,6 +94,7 @@ export function ScheduleListPanel({
   isLoading = false,
   isError = false,
 }: ScheduleListPanelProps) {
+  const { t } = useLanguage();
   const renderContent = () => {
     if (isLoading) {
       return (
@@ -109,7 +111,7 @@ export function ScheduleListPanel({
       return (
         <Card className="p-8" data-testid="schedule-list-error">
           <div className="text-center text-destructive">
-            <p className="text-sm">Failed to load schedules</p>
+            <p className="text-sm">{t({ ko: "스케줄을 불러오지 못했습니다", en: "Failed to load schedules" })}</p>
           </div>
         </Card>
       );
@@ -119,7 +121,7 @@ export function ScheduleListPanel({
         <Card className="p-8" data-testid="schedule-list-empty">
           <div className="text-center text-muted-foreground">
             <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p className="text-sm">No schedules found</p>
+            <p className="text-sm">{t({ ko: "스케줄이 없습니다", en: "No schedules found" })}</p>
           </div>
         </Card>
       );
@@ -202,7 +204,7 @@ export function ScheduleListPanel({
           </div>
           <Button size="sm" onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />
-            New Schedule
+            {t({ ko: "새 스케줄", en: "New Schedule" })}
           </Button>
         </div>
       </div>

@@ -5,17 +5,20 @@ import { usePathname } from "next/navigation";
 import { Users, Plane, Building2, MapPin, Briefcase } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
+// 한영 병기 — sidebar(app-lnb) 매핑과 동일 기준
 const tabs = [
-  { name: "Clients", href: "/resource/clients", icon: Building2 },
-  { name: "Crew", href: "/resource/crew", icon: Briefcase },
-  { name: "Fleet", href: "/resource/fleet", icon: Plane },
-  { name: "Heliports", href: "/resource/heliports", icon: MapPin },
-  { name: "Passengers", href: "/resource/passengers", icon: Users },
+  { name: { ko: "거래처", en: "Clients" }, href: "/resource/clients", icon: Building2 },
+  { name: { ko: "크루", en: "Crew" }, href: "/resource/crew", icon: Briefcase },
+  { name: { ko: "기체", en: "Fleet" }, href: "/resource/fleet", icon: Plane },
+  { name: { ko: "헬리포트", en: "Heliports" }, href: "/resource/heliports", icon: MapPin },
+  { name: { ko: "승객", en: "Passengers" }, href: "/resource/passengers", icon: Users },
 ];
 
 export function ResourceSubnav() {
   const pathname = usePathname();
+  const { t } = useLanguage();
 
   return (
     <div className="border-b border-border ">
@@ -37,7 +40,7 @@ export function ResourceSubnav() {
               )}
             >
               <Icon className="h-4 w-4" />
-              {tab.name}
+              {t(tab.name)}
             </Link>
           );
         })}

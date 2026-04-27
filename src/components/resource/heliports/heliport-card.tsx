@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Heliport } from "@/services/heliport";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HELIPORT_STATUS } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface HeliportCardProps {
   heliport: Heliport;
@@ -44,6 +45,7 @@ export function HeliportCard({
   isSelected,
   onSelect,
 }: HeliportCardProps) {
+  const { t } = useLanguage();
   const location = heliport.region ?? heliport.address;
 
   return (
@@ -72,11 +74,11 @@ export function HeliportCard({
 
         {/* 핵심 운영 정보 — 4분할 가로 배치 */}
         <div className="grid grid-cols-4 gap-x-3 gap-y-2">
-          <Cell label="위치" value={location ?? ""} />
-          <Cell label="운영시간" value={heliport.operatingHours ?? ""} />
-          <Cell label="지면" value={heliport.surfaceType ?? ""} />
+          <Cell label={t({ ko: "위치", en: "Location" })} value={location ?? ""} />
+          <Cell label={t({ ko: "운영시간", en: "Op. Hours" })} value={heliport.operatingHours ?? ""} />
+          <Cell label={t({ ko: "지면", en: "Surface" })} value={heliport.surfaceType ?? ""} />
           <Cell
-            label="최대중량"
+            label={t({ ko: "최대중량", en: "Max Weight" })}
             value={
               typeof heliport.maxWeightTon === "number"
                 ? `${heliport.maxWeightTon}t`
@@ -98,7 +100,7 @@ export function HeliportCard({
                     : "text-[10px] px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
                 }
               >
-                야간운항 {heliport.nightOps ? "✓" : "✗"}
+                {t({ ko: "야간운항", en: "Night Ops" })} {heliport.nightOps ? "✓" : "✗"}
               </Badge>
             ) : null}
             {heliport.fuelAvailable != null ? (
@@ -110,7 +112,7 @@ export function HeliportCard({
                     : "text-[10px] px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
                 }
               >
-                연료 {heliport.fuelAvailable ? "✓" : "✗"}
+                {t({ ko: "연료", en: "Fuel" })} {heliport.fuelAvailable ? "✓" : "✗"}
               </Badge>
             ) : null}
           </div>

@@ -17,6 +17,7 @@ import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ReservationCard } from "./reservation-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface ReservationListPanelProps {
   reservations: Reservation[];
@@ -116,6 +117,7 @@ export function ReservationListPanel({
   companyOptions = [],
   contractNoOptions = [],
 }: ReservationListPanelProps) {
+  const { t } = useLanguage();
   const columns = React.useMemo(
     () => buildColumns(companyMap, scheduleCountMap, nextFlightDateMap),
     [companyMap, scheduleCountMap, nextFlightDateMap]
@@ -152,7 +154,7 @@ export function ReservationListPanel({
 
           <Button size="sm" onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />
-            New Reservation
+            {t({ ko: "새 예약", en: "New Reservation" })}
           </Button>
         </div>
       </div>
@@ -170,14 +172,14 @@ export function ReservationListPanel({
           ) : isError ? (
             <Card className="p-8" data-testid="reservation-list-error">
               <div className="text-center text-destructive">
-                <p className="text-sm">Failed to load reservations</p>
+                <p className="text-sm">{t({ ko: "예약 목록을 불러오지 못했습니다", en: "Failed to load reservations" })}</p>
               </div>
             </Card>
           ) : reservations.length === 0 ? (
             <Card className="p-8" data-testid="reservation-list-empty">
               <div className="text-center text-muted-foreground">
                 <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">No reservations found</p>
+                <p className="text-sm">{t({ ko: "예약이 없습니다", en: "No reservations found" })}</p>
               </div>
             </Card>
           ) : viewMode === "card" ? (

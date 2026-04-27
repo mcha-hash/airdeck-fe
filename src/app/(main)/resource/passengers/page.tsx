@@ -16,8 +16,10 @@ import {
   type Passenger,
   type PassengerRequest,
 } from "@/services/passenger";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function PassengersPage() {
+  const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Passenger | null>(
     null
@@ -116,10 +118,10 @@ export default function PassengersPage() {
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
                 <p className="text-sm font-medium mb-2">
-                  No Passenger Selected
+                  {t({ ko: "선택된 탑승객 없음", en: "No Passenger Selected" })}
                 </p>
                 <p className="text-xs mb-4">
-                  Select a passenger from the list to view details
+                  {t({ ko: "목록에서 탑승객을 선택하여 상세를 확인하세요", en: "Select a passenger from the list to view details" })}
                 </p>
                 <Button
                   onClick={() => {
@@ -130,7 +132,7 @@ export default function PassengersPage() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  Create New Passenger
+                  {t({ ko: "새 탑승객 등록", en: "Create New Passenger" })}
                 </Button>
               </div>
             </div>

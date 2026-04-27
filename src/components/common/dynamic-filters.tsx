@@ -28,26 +28,32 @@ import {
 } from "lucide-react";
 import { addDays, endOfMonth, format, startOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
-import { DateRange } from "react-day-picker"; // 🟩 DateRange 타입 import
+import { DateRange } from "react-day-picker"; // DateRange 타입 import
+import { useLanguage } from "@/components/layout/language-provider";
 
 export type DateRangePresetKey = "today" | "next7" | "next30" | "thisMonth";
+
+// 한영 번역 맵 타입
+type LangMap = { ko: string; en: string };
 
 export type FilterFieldConfig = {
   type: "text" | "select" | "combobox" | "date-range";
   name: string;
-  label: string;
-  placeholder?: string;
+  label: string | LangMap;
+  placeholder?: string | LangMap;
   options?: readonly string[];
   defaultValue?: any;
   minWidth?: string;
   presets?: readonly DateRangePresetKey[]; // date-range 전용 빠른 선택 버튼
 };
 
-const PRESET_LABEL: Record<DateRangePresetKey, string> = {
-  today: "Today",
-  next7: "Next 7d",
-  next30: "Next 30d",
-  thisMonth: "This Month",
+// preset 라벨은 aria-label 용 — 한영화 대상
+type PresetLangMap = { ko: string; en: string };
+const PRESET_LABEL_MAP: Record<DateRangePresetKey, PresetLangMap> = {
+  today: { ko: "오늘", en: "Today" },
+  next7: { ko: "7일", en: "Next 7d" },
+  next30: { ko: "30일", en: "Next 30d" },
+  thisMonth: { ko: "이번 달", en: "This Month" },
 };
 
 // 좁은 셀에서도 한 줄에 들어가도록 표시는 축약, 접근성 라벨은 풀 표기 유지.
@@ -137,6 +143,7 @@ export function DynamicFilters({
   filterConfig,
   onFilter,
 }: DynamicFiltersProps) {
+  const { t } = useLanguage();
   const [filters, setFilters] = React.useState<Record<string, any>>(() =>
     getInitialState(filterConfig)
   );
@@ -183,11 +190,16 @@ export function DynamicFilters({
     const {
       type,
       name,
-      label,
-      placeholder,
       options,
       minWidth = "140px",
     } = field;
+    // label/placeholder 가 LangMap 이면 현재 언어로 해석
+    const label = typeof field.label === "string" ? field.label : t(field.label);
+    const placeholder = field.placeholder === undefined
+      ? undefined
+      : typeof field.placeholder === "string"
+        ? field.placeholder
+        : t(field.placeholder);
     const value = filters[name];
 
     return (
@@ -263,7 +275,7 @@ export function DynamicFilters({
                             format(dateRange.from, "MM/dd/yyyy")
                           )
                         ) : (
-                          placeholder || "Select period"
+                          placeholder || t({ ko: "기간 선택", en: "Select period" })
                         )}
                       </Button>
                     </PopoverTrigger>
@@ -296,7 +308,7 @@ export function DynamicFilters({
                         <ToggleGroupItem
                           key={p}
                           value={p}
-                          aria-label={PRESET_LABEL[p]}
+                          aria-label={t(PRESET_LABEL_MAP[p])}
                           className="h-7 px-1 min-w-0 text-[10px] font-medium"
                         >
                           {PRESET_SHORT[p]}
@@ -320,14 +332,14 @@ export function DynamicFilters({
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-xs font-medium text-foreground">
             <Filter className="h-3.5 w-3.5" />
-            <span>Filters</span>
+            <span>{t({ ko: "필터", en: "Filters" })}</span>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             {filterConfig.map((field, idx) => renderField(field, idx))}
             <div className="flex items-center gap-1.5">
               <Button onClick={handleSearch} size="sm" className="h-8 text-sm">
                 <Search className="mr-1.5 h-3.5 w-3.5" />
-                Search
+                {t({ ko: "검색", en: "Search" })}
               </Button>
               {hasFilters && (
                 <Button
@@ -336,7 +348,7 @@ export function DynamicFilters({
                   size="sm"
                   className="h-8 text-sm"
                 >
-                  Clear
+                  {t({ ko: "초기화", en: "Clear" })}
                 </Button>
               )}
             </div>
@@ -362,6 +374,7 @@ function ComboboxField({
   value,
   onChange,
 }: ComboboxFieldProps) {
+  const { t } = useLanguage();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const filtered = React.useMemo(() => {
@@ -387,7 +400,7 @@ function ComboboxField({
           className="h-8 w-full justify-between text-sm font-normal"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
-            {value || placeholder || "Select"}
+            {value || placeholder || t({ ko: "선택", en: "Select" })}
           </span>
           <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
         </Button>
@@ -399,7 +412,7 @@ function ComboboxField({
       >
         <div className="p-2 border-b border-border">
           <Input
-            placeholder="Search..."
+            placeholder={t({ ko: "검색...", en: "Search..." })}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="h-8 text-sm"
@@ -419,12 +432,12 @@ function ComboboxField({
               setOpen(false);
             }}
           >
-            <span>All</span>
+            <span>{t({ ko: "전체", en: "All" })}</span>
             {!value && <Check className="h-3.5 w-3.5" />}
           </button>
           {filtered.length === 0 ? (
             <div className="text-xs text-muted-foreground text-center py-4">
-              No matches
+              {t({ ko: "일치 없음", en: "No matches" })}
             </div>
           ) : (
             filtered.map((opt) => (

@@ -10,6 +10,7 @@ import type { SystemEventLog } from "@/services/event-logs";
 import { useEventLogDetail, useMarkEventLogRead } from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface EventLogDetailPanelProps {
   logId: string | null;
@@ -62,6 +63,7 @@ export function EventLogDetailPanel({
   const detailQuery = useEventLogDetail(logId);
   const log = detailQuery.data ?? initialLog ?? null;
   const markRead = useMarkEventLogRead();
+  const { t } = useLanguage();
 
   function handleToggleRead() {
     if (!log?.id) return;
@@ -96,17 +98,17 @@ export function EventLogDetailPanel({
               size="sm"
               onClick={handleToggleRead}
               disabled={markRead.isPending}
-              aria-label={log.isRead === true ? "안읽음으로 표시" : "읽음으로 표시"}
+              aria-label={log.isRead === true ? t({ ko: "안읽음으로 표시", en: "Mark as Unread" }) : t({ ko: "읽음으로 표시", en: "Mark as Read" })}
             >
               {log.isRead === true ? (
                 <>
                   <Mail className="h-4 w-4 mr-1" />
-                  <span className="text-xs">안읽음</span>
+                  <span className="text-xs">{t({ ko: "안읽음", en: "Unread" })}</span>
                 </>
               ) : (
                 <>
                   <MailOpen className="h-4 w-4 mr-1" />
-                  <span className="text-xs">읽음</span>
+                  <span className="text-xs">{t({ ko: "읽음", en: "Read" })}</span>
                 </>
               )}
             </Button>
@@ -160,7 +162,7 @@ export function EventLogDetailPanel({
 
               <div className="rounded-lg border p-4 space-y-3 bg-card">
                 <h3 className="text-sm font-semibold text-foreground">
-                  Context
+                  {t({ ko: "컨텍스트", en: "Context" })}
                 </h3>
                 <dl className="grid grid-cols-2 gap-3">
                   <DetailField label="Source Table">
@@ -211,7 +213,7 @@ export function EventLogDetailPanel({
               {(log.oldValue || log.newValue) && (
                 <div className="rounded-lg border p-4 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold text-foreground">
-                    Changes
+                    {t({ ko: "변경 내용", en: "Changes" })}
                   </h3>
                   {log.oldValue && (
                     <div className="space-y-1">
@@ -239,11 +241,11 @@ export function EventLogDetailPanel({
           ) : detailQuery.isLoading ? (
             <div className="text-center text-muted-foreground py-8">
               <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-              <p className="text-sm">Loading…</p>
+              <p className="text-sm">{t({ ko: "불러오는 중…", en: "Loading…" })}</p>
             </div>
           ) : (
             <div className="text-center text-muted-foreground py-8">
-              <p className="text-sm">로그를 찾을 수 없습니다.</p>
+              <p className="text-sm">{t({ ko: "로그를 찾을 수 없습니다.", en: "Log not found." })}</p>
             </div>
           )}
         </div>
