@@ -174,7 +174,7 @@ export function EventLogsPopover() {
           ) : isError ? (
             <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
               <AlertTriangle className="h-6 w-6 text-destructive mb-2" />
-              <p className="text-xs">로그를 불러오지 못했습니다.</p>
+              <p className="text-xs">{t({ ko: "로그를 불러오지 못했습니다.", en: "Failed to load logs." })}</p>
             </div>
           ) : sorted.length === 0 ? (
             <div
@@ -182,7 +182,7 @@ export function EventLogsPopover() {
               data-testid="event-logs-popover-empty"
             >
               <ScrollText className="h-8 w-8 opacity-40 mb-2" />
-              <p className="text-xs">최근 이벤트가 없습니다.</p>
+              <p className="text-xs">{t({ ko: "최근 이벤트가 없습니다.", en: "No recent events." })}</p>
             </div>
           ) : (
             <ScrollArea className="h-[420px]">

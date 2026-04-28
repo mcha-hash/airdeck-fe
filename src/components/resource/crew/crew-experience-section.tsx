@@ -153,7 +153,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
         </div>
       ) : experiences.length === 0 ? (
         <div className="py-6 text-center text-xs text-muted-foreground">
-          등록된 경력이 없습니다.
+          {t({ ko: "등록된 경력이 없습니다.", en: "No experience registered." })}
         </div>
       ) : (
         <div className="space-y-2">

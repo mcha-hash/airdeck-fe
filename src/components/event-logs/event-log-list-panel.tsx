@@ -214,7 +214,7 @@ export function EventLogListPanel({
                 data-testid="event-log-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">로그를 불러오지 못했습니다.</p>
+                <p className="text-sm mb-3">{t({ ko: "로그를 불러오지 못했습니다.", en: "Failed to load logs." })}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
                     다시 시도

@@ -259,7 +259,7 @@ export function SystemSettingsForm() {
           {selectedItems.length === 0 ? (
             <div className="rounded-lg border border-dashed p-8 text-center">
               <p className="text-sm text-muted-foreground">
-                이 카테고리에 설정이 없습니다.
+                {t({ ko: "이 카테고리에 설정이 없습니다.", en: "No settings in this category." })}
               </p>
             </div>
           ) : (

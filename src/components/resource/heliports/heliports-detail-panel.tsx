@@ -1044,7 +1044,10 @@ export function HeliportsDetailPanel({
                       <div className="space-y-3" data-testid="clearance-list">
                         {(clearancesQuery.data ?? []).length === 0 ? (
                           <p className="text-xs text-muted-foreground italic">
-                            등록된 인가가 없습니다. &quot;인가 추가&quot; 로 시작하세요.
+                            {t({
+                              ko: '등록된 인가가 없습니다. "인가 추가" 로 시작하세요.',
+                              en: 'No clearances registered. Start with "Add Clearance".',
+                            })}
                           </p>
                         ) : (
                           (clearancesQuery.data ?? []).map((c) => {

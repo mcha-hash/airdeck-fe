@@ -9,8 +9,10 @@ import { useEventLogList } from "@/services/event-logs";
 import type { EventLogFilterValues } from "@/components/event-logs/event-log-filters";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, Loader2, ScrollText } from "lucide-react";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function EventLogsPageClient() {
+  const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(55);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [selectedLog, setSelectedLog] = React.useState<SystemEventLog | null>(
@@ -120,7 +122,10 @@ export default function EventLogsPageClient() {
                   </div>
                   <p className="text-sm font-medium mb-2">No Event Selected</p>
                   <p className="text-xs">
-                    리스트에서 로그를 선택하면 상세 정보가 표시됩니다
+                    {t({
+                      ko: "리스트에서 로그를 선택하면 상세 정보가 표시됩니다",
+                      en: "Select a log from the list to view details",
+                    })}
                   </p>
                 </div>
               </div>

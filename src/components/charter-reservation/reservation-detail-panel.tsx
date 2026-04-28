@@ -1165,7 +1165,7 @@ export function ReservationDetailPanel({
                         data-testid="schedules-empty"
                       >
                         <p className="text-md text-muted-foreground">
-                          아직 추가된 스케줄이 없습니다
+                          {t({ ko: "아직 추가된 스케줄이 없습니다", en: "No schedules added yet" })}
                         </p>
                       </div>
                     ) : null}
