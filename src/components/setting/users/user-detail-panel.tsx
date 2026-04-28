@@ -176,7 +176,9 @@ export function UserDetailPanel({
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <UserIcon className="h-5 w-5 text-primary" />
-            {isCreating ? "New User" : "User Profile"}
+            {isCreating
+              ? t({ ko: "신규 사용자", en: "New User" })
+              : t({ ko: "사용자 프로필", en: "User Profile" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating ? "Create a new system user account" : `User ID: ${user.userId}`}
@@ -456,15 +458,15 @@ export function UserDetailPanel({
                         {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                        <dt className="text-muted-foreground">User ID</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "사용자 ID", en: "User ID" })}</dt>
                         <dd className="font-mono break-all">{user.id ?? "-"}</dd>
-                        <dt className="text-muted-foreground">Created</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                         <dd className="font-mono">
                           {user.createdTimestamp
                             ? new Date(user.createdTimestamp).toLocaleString()
                             : "-"}
                         </dd>
-                        <dt className="text-muted-foreground">Email Verified</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "이메일 인증", en: "Email Verified" })}</dt>
                         <dd>
                           {user.emailVerified ? (
                             <Badge

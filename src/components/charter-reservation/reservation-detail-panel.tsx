@@ -555,7 +555,9 @@ export function ReservationDetailPanel({
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
-            {isCreating ? "New Reservation" : "Edit Reservation"}
+            {isCreating
+              ? t({ ko: "신규 예약", en: "New Reservation" })
+              : t({ ko: "예약 수정", en: "Edit Reservation" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
@@ -1441,21 +1443,21 @@ export function ReservationDetailPanel({
                         {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                        <dt className="text-muted-foreground">ID</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "ID", en: "ID" })}</dt>
                         <dd className="font-mono break-all">{detail.id ?? "-"}</dd>
-                        <dt className="text-muted-foreground">Contract No</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "계약 번호", en: "Contract No" })}</dt>
                         <dd className="font-mono">{detail.contractNo ?? "-"}</dd>
-                        <dt className="text-muted-foreground">Contract Type</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "계약 유형", en: "Contract Type" })}</dt>
                         <dd>{detail.contractType ?? "-"}</dd>
-                        <dt className="text-muted-foreground">Created By</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "등록자", en: "Created By" })}</dt>
                         <dd>{detail.createdBy ?? "-"}</dd>
-                        <dt className="text-muted-foreground">Created</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                         <dd className="font-mono">
                           {detail.createdAt
                             ? new Date(detail.createdAt).toLocaleString()
                             : "-"}
                         </dd>
-                        <dt className="text-muted-foreground">Updated</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "수정일시", en: "Updated" })}</dt>
                         <dd className="font-mono">
                           {detail.updatedAt
                             ? new Date(detail.updatedAt).toLocaleString()

@@ -322,7 +322,7 @@ export function ScheduleEditDialog({
               </div>
 
               <div className="space-y-1.5 col-span-2">
-                <Label className="text-sm">Callsign</Label>
+                <Label className="text-sm">{t({ ko: "콜사인", en: "Callsign" })}</Label>
                 <Input
                   value={form.callsign}
                   onChange={(e) =>
@@ -333,7 +333,7 @@ export function ScheduleEditDialog({
               </div>
 
               <div className="space-y-1.5 col-span-2">
-                <Label className="text-sm">Schedule Memo</Label>
+                <Label className="text-sm">{t({ ko: "스케줄 메모", en: "Schedule Memo" })}</Label>
                 <Textarea
                   value={form.memo}
                   onChange={(e) =>

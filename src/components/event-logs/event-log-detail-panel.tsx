@@ -165,35 +165,35 @@ export function EventLogDetailPanel({
                   {t({ ko: "컨텍스트", en: "Context" })}
                 </h3>
                 <dl className="grid grid-cols-2 gap-3">
-                  <DetailField label="Source Table">
+                  <DetailField label={t({ ko: "소스 테이블", en: "Source Table" })}>
                     <span className="font-mono">
                       {log.sourceTable ?? "-"}
                     </span>
                   </DetailField>
-                  <DetailField label="Source ID">
+                  <DetailField label={t({ ko: "소스 ID", en: "Source ID" })}>
                     <span className="font-mono break-all">
                       {log.sourceId ?? "-"}
                     </span>
                   </DetailField>
-                  <DetailField label="Action By">
+                  <DetailField label={t({ ko: "수행자", en: "Action By" })}>
                     {log.actionBy ?? "-"}
                   </DetailField>
-                  <DetailField label="Action At">
+                  <DetailField label={t({ ko: "수행일시", en: "Action At" })}>
                     <span className="font-mono">
                       {formatDateTime(log.actionAt)}
                     </span>
                   </DetailField>
-                  <DetailField label="IP Address">
+                  <DetailField label={t({ ko: "IP 주소", en: "IP Address" })}>
                     <span className="font-mono">{log.ipAddress ?? "-"}</span>
                   </DetailField>
-                  <DetailField label="User Agent">
+                  <DetailField label={t({ ko: "User Agent", en: "User Agent" })}>
                     <span className="font-mono text-xs truncate">
                       {log.userAgent ?? "-"}
                     </span>
                   </DetailField>
                   {log.targetUsers && (
                     <div className="col-span-2">
-                      <DetailField label="Target Users">
+                      <DetailField label={t({ ko: "대상 사용자", en: "Target Users" })}>
                         <span className="font-mono text-xs break-all">
                           {log.targetUsers}
                         </span>
@@ -201,7 +201,7 @@ export function EventLogDetailPanel({
                     </div>
                   )}
                   {log.readAt && (
-                    <DetailField label="Read At">
+                    <DetailField label={t({ ko: "읽은 시각", en: "Read At" })}>
                       <span className="font-mono">
                         {formatDateTime(log.readAt)}
                       </span>

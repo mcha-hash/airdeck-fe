@@ -150,7 +150,9 @@ export function PassengersDetailPanel({
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <UserCircle className="h-5 w-5 text-primary" />
-            {isCreating ? "New Passenger" : "Edit Passenger"}
+            {isCreating
+              ? t({ ko: "신규 승객", en: "New Passenger" })
+              : t({ ko: "승객 수정", en: "Edit Passenger" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
@@ -621,13 +623,13 @@ export function PassengersDetailPanel({
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                     <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                      <dt className="text-muted-foreground">Created</dt>
+                      <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                       <dd className="font-mono">
                         {passenger.createdAt
                           ? new Date(passenger.createdAt).toLocaleString()
                           : "-"}
                       </dd>
-                      <dt className="text-muted-foreground">Updated</dt>
+                      <dt className="text-muted-foreground">{t({ ko: "수정일시", en: "Updated" })}</dt>
                       <dd className="font-mono">
                         {passenger.updatedAt
                           ? new Date(passenger.updatedAt).toLocaleString()

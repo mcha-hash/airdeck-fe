@@ -110,10 +110,14 @@ export function RoleDetailPanel({
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />
-            {isCreating ? "New Role" : "Role Settings"}
+            {isCreating
+              ? t({ ko: "신규 역할", en: "New Role" })
+              : t({ ko: "역할 설정", en: "Role Settings" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Define a new system role" : `Role: ${role.userId}`}
+            {isCreating
+              ? t({ ko: "새 시스템 역할 정의", en: "Define a new system role" })
+              : `Role: ${role.userId}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -253,9 +257,9 @@ export function RoleDetailPanel({
                         {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                        <dt className="text-muted-foreground">Role ID</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "역할 ID", en: "Role ID" })}</dt>
                         <dd className="font-mono break-all">{role.id ?? "-"}</dd>
-                        <dt className="text-muted-foreground">Built-in</dt>
+                        <dt className="text-muted-foreground">{t({ ko: "내장 여부", en: "Built-in" })}</dt>
                         <dd>
                           {isBuiltIn ? (
                             <Badge variant="secondary" className="text-[10px]">

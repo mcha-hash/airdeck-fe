@@ -152,7 +152,9 @@ export function EventLogListPanel({
         <EventLogFilters onFilter={onFilter} categories={categories} />
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
-            {!isLoading && !isError ? `총 ${logs.length}건` : ""}
+            {!isLoading && !isError
+              ? t({ ko: `총 ${logs.length}건`, en: `${logs.length} total` })
+              : ""}
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">

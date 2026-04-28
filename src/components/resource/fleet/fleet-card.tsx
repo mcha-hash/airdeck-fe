@@ -70,10 +70,10 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
         {/* 핵심 운영 정보 — 4분할 가로 배치 */}
         <div className="grid grid-cols-4 gap-x-3 gap-y-2">
           <Cell
-            label={t({ ko: "최대 PAX", en: "Max PAX" })}
+            label={t({ ko: "최대 승객", en: "Max PAX" })}
             value={
               typeof aircraft.maxPassenger === "number"
-                ? `${aircraft.maxPassenger}명`
+                ? t({ ko: `${aircraft.maxPassenger}명`, en: `${aircraft.maxPassenger}` })
                 : ""
             }
           />

@@ -138,7 +138,7 @@ export function DailyFlightLogListPanel() {
     <div className="h-full min-h-0 flex flex-col p-4 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold tracking-tight">Daily Flight Log</h2>
+          <h2 className="text-xl font-bold tracking-tight">{t({ ko: "일간 비행 일지", en: "Daily Flight Log" })}</h2>
         </div>
         
         <DailyFlightLogFilters onFilter={setFilters} />

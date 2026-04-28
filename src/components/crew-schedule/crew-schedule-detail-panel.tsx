@@ -449,7 +449,7 @@ export function CrewScheduleDetailPanel({
           <TabsContent value="system" className="p-4 mt-0">
             <SectionCard title={t({ ko: "시스템 정보", en: "System Info" })}>
               <dl className="space-y-2">
-                <InfoRow label="ID (shim)" value={data.id ?? data.employeeNo} mono />
+                <InfoRow label={t({ ko: "ID (shim)", en: "ID (shim)" })} value={data.id ?? data.employeeNo} mono />
                 <InfoRow label={t({ ko: "사번 (PK)", en: "Employee No (PK)" })} value={data.employeeNo} mono />
                 <InfoRow label={t({ ko: "연결 계정", en: "Linked Account" })} value={data.userId ?? "-"} mono />
                 <InfoRow label={t({ ko: "생성일시", en: "Created At" })} value={data.createdAt ? new Date(data.createdAt).toLocaleString("ko-KR") : "-"} />

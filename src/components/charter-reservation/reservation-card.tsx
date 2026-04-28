@@ -295,7 +295,7 @@ export function ReservationCard({
             {nextFlightLabel ? (
               <div
                 className="flex items-center gap-1"
-                title="Next flight"
+                title={t({ ko: "다음 비행", en: "Next flight" })}
                 data-testid={`reservation-next-flight-${reservation.id ?? ""}`}
               >
                 <Calendar className="h-3 w-3 text-primary" />

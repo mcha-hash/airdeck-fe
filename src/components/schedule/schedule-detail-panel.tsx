@@ -465,7 +465,9 @@ export function ScheduleDetailPanel({
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Plane className="h-5 w-5 text-primary" />
-            {isCreating ? "New Schedule" : "Edit Schedule"}
+            {isCreating
+              ? t({ ko: "신규 스케줄", en: "New Schedule" })
+              : t({ ko: "스케줄 수정", en: "Edit Schedule" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
@@ -533,7 +535,7 @@ export function ScheduleDetailPanel({
               <TabsTrigger value="basic">{t({ ko: "기본", en: "Basic" })}</TabsTrigger>
               <TabsTrigger value="ops">{t({ ko: "운항", en: "Ops" })}</TabsTrigger>
               <TabsTrigger value="crew">{t({ ko: "승무원", en: "Crew" })} ({crews.length})</TabsTrigger>
-              <TabsTrigger value="pax">PAX ({passengers.length})</TabsTrigger>
+              <TabsTrigger value="pax">{t({ ko: "승객", en: "PAX" })} ({passengers.length})</TabsTrigger>
             </TabsList>
           </div>
 

@@ -76,7 +76,7 @@ export function LoginForm() {
         className="space-y-6"
       >
         <div className="space-y-2">
-          <Label htmlFor="loginId">User ID</Label>
+          <Label htmlFor="loginId">{t({ ko: "사용자 ID", en: "User ID" })}</Label>
           <Input
             id="loginId"
             data-testid="login-loginId"
@@ -91,7 +91,7 @@ export function LoginForm() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">User Password</Label>
+          <Label htmlFor="password">{t({ ko: "비밀번호", en: "User Password" })}</Label>
           <Input
             id="password"
             data-testid="login-password"

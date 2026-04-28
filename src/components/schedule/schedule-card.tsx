@@ -149,7 +149,7 @@ export function ScheduleCard({
           </div>
 
           {/* Row 2 col 1: ETD - ETA + duration */}
-          <div className="flex items-center gap-2" title="Scheduled Time">
+          <div className="flex items-center gap-2" title={t({ ko: "예정 시각", en: "Scheduled Time" })}>
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <div className="flex items-center gap-1 flex-wrap">
               <span className="font-semibold text-foreground">{etd || "-"}</span>
@@ -169,7 +169,7 @@ export function ScheduleCard({
           </div>
 
           {/* Row 2 col 2: ATD - ATA + duration */}
-          <div className="flex items-center gap-2" title="Actual Time">
+          <div className="flex items-center gap-2" title={t({ ko: "실제 시각", en: "Actual Time" })}>
             <Clock className="h-3.5 w-3.5 text-success" />
             <div className="flex items-center gap-1 flex-wrap">
               <span

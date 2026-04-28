@@ -62,7 +62,9 @@ export function PassengersListPanel({
         <PassengersFilters onFilter={onFilter} />
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
-            {!isLoading && !isError ? `총 ${passengers.length}건` : ""}
+            {!isLoading && !isError
+              ? t({ ko: `총 ${passengers.length}건`, en: `${passengers.length} total` })
+              : ""}
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">

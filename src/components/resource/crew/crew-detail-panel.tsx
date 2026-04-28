@@ -214,7 +214,9 @@ export function CrewDetailPanel({
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Users className="h-5 w-5 text-primary" />
-            {isCreating ? "New Crew" : "Edit Crew"}
+            {isCreating
+              ? t({ ko: "신규 승무원", en: "New Crew" })
+              : t({ ko: "승무원 수정", en: "Edit Crew" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
@@ -590,13 +592,13 @@ export function CrewDetailPanel({
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                     <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                      <dt className="text-muted-foreground">Created</dt>
+                      <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                       <dd className="font-mono">
                         {crewMember.createdAt
                           ? new Date(crewMember.createdAt).toLocaleString()
                           : "-"}
                       </dd>
-                      <dt className="text-muted-foreground">Updated</dt>
+                      <dt className="text-muted-foreground">{t({ ko: "수정일시", en: "Updated" })}</dt>
                       <dd className="font-mono">
                         {crewMember.updatedAt
                           ? new Date(crewMember.updatedAt).toLocaleString()
@@ -604,7 +606,7 @@ export function CrewDetailPanel({
                       </dd>
                       {crewMember.deletedAt ? (
                         <>
-                          <dt className="text-muted-foreground">Deleted</dt>
+                          <dt className="text-muted-foreground">{t({ ko: "삭제일시", en: "Deleted" })}</dt>
                           <dd className="font-mono">
                             {new Date(crewMember.deletedAt).toLocaleString()}
                           </dd>
@@ -612,7 +614,7 @@ export function CrewDetailPanel({
                       ) : null}
                       {crewMember.deactivateReason ? (
                         <>
-                          <dt className="text-muted-foreground">Deactivate Reason</dt>
+                          <dt className="text-muted-foreground">{t({ ko: "비활성화 사유", en: "Deactivate Reason" })}</dt>
                           <dd className="break-words">
                             {crewMember.deactivateReason}
                           </dd>

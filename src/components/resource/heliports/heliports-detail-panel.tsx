@@ -586,7 +586,9 @@ export function HeliportsDetailPanel({
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <MapPin className="h-5 w-5 text-primary" />
-            {isCreating ? "New Heliport" : "Edit Heliport"}
+            {isCreating
+              ? t({ ko: "신규 헬리포트", en: "New Heliport" })
+              : t({ ko: "헬리포트 수정", en: "Edit Heliport" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
@@ -1283,7 +1285,7 @@ export function HeliportsDetailPanel({
                                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs border-t pt-2">
                                       {c.id ? (
                                         <>
-                                          <dt className="text-muted-foreground">ID</dt>
+                                          <dt className="text-muted-foreground">{t({ ko: "ID", en: "ID" })}</dt>
                                           <dd className="font-mono truncate">{c.id}</dd>
                                         </>
                                       ) : null}
@@ -1556,13 +1558,13 @@ export function HeliportsDetailPanel({
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                     <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                      <dt className="text-muted-foreground">Created</dt>
+                      <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                       <dd className="font-mono">
                         {heliport.createdAt
                           ? new Date(heliport.createdAt).toLocaleString()
                           : "-"}
                       </dd>
-                      <dt className="text-muted-foreground">Updated</dt>
+                      <dt className="text-muted-foreground">{t({ ko: "수정일시", en: "Updated" })}</dt>
                       <dd className="font-mono">
                         {heliport.updatedAt
                           ? new Date(heliport.updatedAt).toLocaleString()

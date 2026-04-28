@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface TimePickerProps {
   value?: string; // "HH:mm" 형식
@@ -24,6 +25,7 @@ export function TimePickerHybrid({
   className,
   placeholder = "Pick a time",
 }: TimePickerProps) {
+  const { t } = useLanguage();
   const hours = Array.from({ length: 24 }, (_, i) =>
     i.toString().padStart(2, "0")
   );
@@ -144,7 +146,7 @@ export function TimePickerHybrid({
         <PopoverContent className="w-auto p-0" align="start">
           <div className="flex flex-col sm:flex-row p-4 gap-4">
             <div className="flex flex-col items-center gap-2">
-              <Label className="text-xs font-semibold">Hour</Label>
+              <Label className="text-xs font-semibold">{t({ ko: "시", en: "Hour" })}</Label>
               <div className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar">
                 {hours.map((hour) => (
                   <div
@@ -165,7 +167,7 @@ export function TimePickerHybrid({
               <span className="text-muted-foreground font-bold">:</span>
             </div>
             <div className="flex flex-col items-center gap-2">
-              <Label className="text-xs font-semibold">Min</Label>
+              <Label className="text-xs font-semibold">{t({ ko: "분", en: "Min" })}</Label>
               <div className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar">
                 {minutes.map((minute) => (
                   <div
