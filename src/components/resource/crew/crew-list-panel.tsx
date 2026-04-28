@@ -40,46 +40,6 @@ interface CrewListPanelProps {
   onRetry?: () => void;
 }
 
-const columns: ColumnDef<Crew & { id: string }>[] = [
-  {
-    header: "Employee No",
-    cell: (c) => c.employeeNo ?? "-",
-    cellClassName: "font-mono",
-  },
-  { header: "Name", cell: (c) => c.crewName ?? "-" },
-  { header: "Role", cell: (c) => c.crewRole ?? "-" },
-  {
-    header: "Status",
-    cell: (c) => (
-      <StatusBadge
-        config={CREW_STATUS}
-        value={(c.status ?? "").toUpperCase()}
-      />
-    ),
-  },
-  {
-    header: "Flight",
-    cell: (c) => {
-      const hours = c.totalFlightHours ?? 0;
-      const hasHistory = hours > 0;
-      return (
-        <span
-          className={cn(
-            "font-mono inline-flex items-center gap-1",
-            hasHistory
-              ? "text-amber-700 dark:text-amber-400 font-semibold"
-              : "text-muted-foreground"
-          )}
-          title={hasHistory ? "비행 이력 있음 — 삭제 불가" : "비행 이력 없음"}
-        >
-          {hasHistory ? <Plane className="h-3 w-3" /> : null}
-          {hours.toFixed(1)}h
-        </span>
-      );
-    },
-  },
-];
-
 export function CrewListPanel({
   crew,
   selectedId,
@@ -93,6 +53,52 @@ export function CrewListPanel({
   onRetry,
 }: CrewListPanelProps) {
   const { t } = useLanguage();
+  const columns = React.useMemo<ColumnDef<Crew & { id: string }>[]>(
+    () => [
+      {
+        header: "Employee No",
+        cell: (c) => c.employeeNo ?? "-",
+        cellClassName: "font-mono",
+      },
+      { header: "Name", cell: (c) => c.crewName ?? "-" },
+      { header: "Role", cell: (c) => c.crewRole ?? "-" },
+      {
+        header: "Status",
+        cell: (c) => (
+          <StatusBadge
+            config={CREW_STATUS}
+            value={(c.status ?? "").toUpperCase()}
+          />
+        ),
+      },
+      {
+        header: "Flight",
+        cell: (c) => {
+          const hours = c.totalFlightHours ?? 0;
+          const hasHistory = hours > 0;
+          return (
+            <span
+              className={cn(
+                "font-mono inline-flex items-center gap-1",
+                hasHistory
+                  ? "text-amber-700 dark:text-amber-400 font-semibold"
+                  : "text-muted-foreground"
+              )}
+              title={
+                hasHistory
+                  ? t({ ko: "비행 이력 있음 — 삭제 불가", en: "Has flight history — cannot delete" })
+                  : t({ ko: "비행 이력 없음", en: "No flight history" })
+              }
+            >
+              {hasHistory ? <Plane className="h-3 w-3" /> : null}
+              {hours.toFixed(1)}h
+            </span>
+          );
+        },
+      },
+    ],
+    [t]
+  );
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">

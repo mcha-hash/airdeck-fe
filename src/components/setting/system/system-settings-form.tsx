@@ -345,8 +345,8 @@ export function SystemSettingsForm() {
       <div className="flex-none border-t border-border bg-background p-4 flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
           {isDirty
-            ? `${changedKeys.length}개 변경사항`
-            : "변경사항 없음"}
+            ? t({ ko: `${changedKeys.length}개 변경사항`, en: `${changedKeys.length} change(s)` })
+            : t({ ko: "변경사항 없음", en: "No changes" })}
         </p>
         <Button
           onClick={handleSave}

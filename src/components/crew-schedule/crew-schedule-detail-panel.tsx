@@ -58,12 +58,13 @@ function daysUntil(dateStr: string | undefined): number | null {
 }
 
 function ExpiryWarning({ dateStr }: { dateStr: string | undefined }) {
+  const { t } = useLanguage();
   const days = daysUntil(dateStr);
   if (days === null) return null;
   if (days < 0)
     return (
       <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 ml-1">
-        만료됨
+        {t({ ko: "만료됨", en: "Expired" })}
       </Badge>
     );
   if (days <= 30)
@@ -353,10 +354,10 @@ export function CrewScheduleDetailPanel({
                 <div className="space-y-2">
                   <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1">
                     {/* 헤더 */}
-                    <span className="text-xxs font-medium text-muted-foreground">기종</span>
-                    <span className="text-xxs font-medium text-muted-foreground text-right">경력 유형</span>
-                    <span className="text-xxs font-medium text-muted-foreground text-right">비행시간</span>
-                    <span className="text-xxs font-medium text-muted-foreground text-right">착륙 횟수</span>
+                    <span className="text-xxs font-medium text-muted-foreground">{t({ ko: "기종", en: "Aircraft Type" })}</span>
+                    <span className="text-xxs font-medium text-muted-foreground text-right">{t({ ko: "경력 유형", en: "Experience Type" })}</span>
+                    <span className="text-xxs font-medium text-muted-foreground text-right">{t({ ko: "비행시간", en: "Flight Hours" })}</span>
+                    <span className="text-xxs font-medium text-muted-foreground text-right">{t({ ko: "착륙 횟수", en: "Landing Count" })}</span>
 
                     {/* 데이터 행 */}
                     {experiences.map((exp, idx) => (
@@ -383,7 +384,7 @@ export function CrewScheduleDetailPanel({
 
                     {/* 합계 */}
                     <div className="text-xs font-semibold text-foreground pt-2 border-t border-border">
-                      합계
+                      {t({ ko: "합계", en: "Total" })}
                     </div>
                     <div className="pt-2 border-t border-border" />
                     <div className="text-sm font-semibold font-mono text-foreground text-right pt-2 border-t border-border">

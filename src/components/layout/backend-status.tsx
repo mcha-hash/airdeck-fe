@@ -9,6 +9,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 
 type HealthStatus = "online" | "offline" | "checking";
 
@@ -37,6 +38,7 @@ async function pingBackend(): Promise<PingResult> {
 }
 
 export function BackendStatus() {
+  const { t } = useLanguage();
   const query = useQuery({
     queryKey: ["backend-health"],
     queryFn: pingBackend,
@@ -121,11 +123,11 @@ export function BackendStatus() {
           ) : null}
           {lastChecked ? (
             <p className="text-[10px] opacity-70">
-              마지막 체크: {lastChecked}
+              {t({ ko: "마지막 체크", en: "Last checked" })}: {lastChecked}
             </p>
           ) : null}
           <p className="text-[10px] opacity-70">
-            클릭 시 즉시 재확인 (자동 30초)
+            {t({ ko: "클릭 시 즉시 재확인 (자동 30초)", en: "Click to re-check now (auto every 30s)" })}
           </p>
         </div>
       </TooltipContent>

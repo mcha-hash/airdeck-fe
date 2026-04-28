@@ -218,7 +218,7 @@ export function CrewDetailPanel({
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? "승무원 신규 등록"
+              ? t({ ko: "승무원 신규 등록", en: "Register new crew member" })
               : `Crew ID: ${crewMember?.id ?? "-"}`}
           </p>
         </div>
@@ -317,11 +317,18 @@ export function CrewDetailPanel({
                   <AlertTriangle className="h-4 w-4 mt-0.5 flex-none" />
                   <div className="text-xs leading-relaxed">
                     <p className="font-medium">
-                      비행 이력 있음 · 누적 {loggedHours.toFixed(1)}h
+                      {t({
+                        ko: `비행 이력 있음 · 누적 ${loggedHours.toFixed(1)}h`,
+                        en: `Has flight history · Total ${loggedHours.toFixed(1)}h`,
+                      })}
                     </p>
                     <p className="mt-0.5">
-                      과거 비행 기록이 존재해 삭제할 수 없습니다. 운용을 중단하려면
-                      상단 <span className="font-semibold">비활성화</span> 버튼을 사용하세요.
+                      {t({
+                        ko: "과거 비행 기록이 존재해 삭제할 수 없습니다. 운용을 중단하려면 상단 ",
+                        en: "Cannot delete due to existing flight history. To stop operation, use the top ",
+                      })}
+                      <span className="font-semibold">{t({ ko: "비활성화", en: "Deactivate" })}</span>
+                      {t({ ko: " 버튼을 사용하세요.", en: " button." })}
                     </p>
                     {typeof flightHoursQuery.data?.monthlyHours === "number" ||
                     typeof flightHoursQuery.data?.weeklyHours === "number" ? (
@@ -532,7 +539,10 @@ export function CrewDetailPanel({
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-md font-semibold">{t({ ko: "통계", en: "Stats" })}</h3>
                   <p className="text-[11px] text-muted-foreground -mt-2">
-                    상태 전이는 상단 헤더의 Ban / Activate 버튼으로만 수행합니다.
+                    {t({
+                      ko: "상태 전이는 상단 헤더의 Ban / Activate 버튼으로만 수행합니다.",
+                      en: "Status transitions are performed only via the Ban / Activate buttons in the header.",
+                    })}
                   </p>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">

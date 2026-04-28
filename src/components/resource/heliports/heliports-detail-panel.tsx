@@ -1112,7 +1112,7 @@ export function HeliportsDetailPanel({
                                           variant="outline"
                                           className="text-xs h-5 bg-red-500/10 text-red-600 border-red-500/20"
                                         >
-                                          만료됨
+                                          {t({ ko: "만료됨", en: "Expired" })}
                                         </Badge>
                                       ) : isExpiringSoon ? (
                                         <Badge
@@ -1295,19 +1295,19 @@ export function HeliportsDetailPanel({
                                       ) : null}
                                       {c.createdBy ? (
                                         <>
-                                          <dt className="text-muted-foreground">등록자</dt>
+                                          <dt className="text-muted-foreground">{t({ ko: "등록자", en: "Created By" })}</dt>
                                           <dd className="font-mono">{c.createdBy}</dd>
                                         </>
                                       ) : null}
                                       {c.createdAt ? (
                                         <>
-                                          <dt className="text-muted-foreground">등록일시</dt>
+                                          <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created At" })}</dt>
                                           <dd className="font-mono">{new Date(c.createdAt).toLocaleString()}</dd>
                                         </>
                                       ) : null}
                                       {c.updatedAt ? (
                                         <>
-                                          <dt className="text-muted-foreground">수정일시</dt>
+                                          <dt className="text-muted-foreground">{t({ ko: "수정일시", en: "Updated At" })}</dt>
                                           <dd className="font-mono">{new Date(c.updatedAt).toLocaleString()}</dd>
                                         </>
                                       ) : null}

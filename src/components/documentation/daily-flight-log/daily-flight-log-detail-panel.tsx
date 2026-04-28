@@ -691,8 +691,11 @@ export function DailyFlightLogDetailPanel() {
             {/* Legal Footer - Only on Print */}
             <div className="hidden print:block text-center pt-10 text-[8px] text-muted-foreground">
               <p>
-                본 문서는 K-Aviation의 자산이며 대외비로 관리되어야 합니다.
-                (CONFIDENTIAL - FOR INTERNAL USE ONLY)
+                {t({
+                  ko: "본 문서는 K-Aviation의 자산이며 대외비로 관리되어야 합니다.",
+                  en: "This document is the property of K-Aviation and must be handled as confidential.",
+                })}
+                {" "}(CONFIDENTIAL - FOR INTERNAL USE ONLY)
               </p>
               <p>© 2026 K-Aviation. All rights reserved.</p>
             </div>

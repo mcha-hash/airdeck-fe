@@ -106,8 +106,8 @@ export function SessionCountdown() {
           disabled={isRefreshing}
           aria-label={
             isExpired
-              ? "세션 만료 — 클릭하면 로그인 페이지로 이동"
-              : "세션 남은 시간 (클릭하면 연장)"
+              ? t({ ko: "세션 만료 — 클릭하면 로그인 페이지로 이동", en: "Session expired — click to go to the login page" })
+              : t({ ko: "세션 남은 시간 (클릭하면 연장)", en: "Session time remaining (click to extend)" })
           }
           className={cn(
             "inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 h-9 text-xs font-mono tabular-nums transition-colors",
@@ -124,7 +124,7 @@ export function SessionCountdown() {
             <Clock className="h-4 w-4 shrink-0" />
           )}
           <span className="hidden sm:inline">
-            {isExpired ? "재로그인" : formatRemaining(remainingMs)}
+            {isExpired ? t({ ko: "재로그인", en: "Re-login" }) : formatRemaining(remainingMs)}
           </span>
         </button>
       </TooltipTrigger>
@@ -132,23 +132,23 @@ export function SessionCountdown() {
         <div className="space-y-1">
           <p className="font-semibold">
             {isExpired
-              ? "세션이 만료되었습니다"
+              ? t({ ko: "세션이 만료되었습니다", en: "Session expired" })
               : isWarning
-                ? "세션 만료 임박"
-                : "세션 활성"}
+                ? t({ ko: "세션 만료 임박", en: "Session expiring soon" })
+                : t({ ko: "세션 활성", en: "Session active" })}
           </p>
           {!isExpired && (
             <p className="text-[10px] opacity-80">
-              남은 시간: {formatRemaining(remainingMs)}
+              {t({ ko: "남은 시간", en: "Time remaining" })}: {formatRemaining(remainingMs)}
             </p>
           )}
           <p className="text-[10px] opacity-70">
-            만료 시각: {formatExpiresAt(expiresAt)}
+            {t({ ko: "만료 시각", en: "Expires at" })}: {formatExpiresAt(expiresAt)}
           </p>
           <p className="text-[10px] opacity-70">
             {isExpired
-              ? "클릭 시 로그인 페이지로 이동"
-              : "만료 1분 전 자동 갱신 / 클릭 시 즉시 연장"}
+              ? t({ ko: "클릭 시 로그인 페이지로 이동", en: "Click to go to the login page" })
+              : t({ ko: "만료 1분 전 자동 갱신 / 클릭 시 즉시 연장", en: "Auto-refresh 1 min before expiry / click to extend now" })}
           </p>
         </div>
       </TooltipContent>

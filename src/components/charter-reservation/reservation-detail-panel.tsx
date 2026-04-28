@@ -664,7 +664,9 @@ export function ReservationDetailPanel({
                           >
                             <SelectValue
                               placeholder={
-                                companiesQuery.isPending ? "Loading..." : "회사 선택"
+                                companiesQuery.isPending
+                                  ? t({ ko: "불러오는 중...", en: "Loading..." })
+                                  : t({ ko: "회사 선택", en: "Select company" })
                               }
                             />
                           </SelectTrigger>
@@ -905,11 +907,17 @@ export function ReservationDetailPanel({
                       </h3>
                       {isCreating ? (
                         <p className="text-xs text-muted-foreground">
-                          예약 저장 시 아래 임시 스케줄이 함께 생성됩니다.
+                          {t({
+                            ko: "예약 저장 시 아래 임시 스케줄이 함께 생성됩니다.",
+                            en: "The draft schedules below will be created together when the reservation is saved.",
+                          })}
                         </p>
                       ) : (
                         <p className="text-xs text-muted-foreground">
-                          이 예약 계약에 연결된 운항 스케줄만 표시됩니다 ({detail?.startDate ?? "-"} ~ {detail?.endDate ?? "-"} 범위).
+                          {t({
+                            ko: `이 예약 계약에 연결된 운항 스케줄만 표시됩니다 (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} 범위).`,
+                            en: `Only flight schedules linked to this reservation are shown (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} range).`,
+                          })}
                         </p>
                       )}
                       <div className="grid gap-2 grid-cols-2">
@@ -1137,9 +1145,10 @@ export function ReservationDetailPanel({
                           </div>
                           {recurWeekdays.length > 0 ? (
                             <p className="text-xs text-muted-foreground">
-                              예약 기간 {scheduleDateMin || "-"} ~{" "}
-                              {scheduleDateMax || "-"} 내 선택 요일의 모든 날짜에
-                              스케줄이 생성됩니다.
+                              {t({
+                                ko: `예약 기간 ${scheduleDateMin || "-"} ~ ${scheduleDateMax || "-"} 내 선택 요일의 모든 날짜에 스케줄이 생성됩니다.`,
+                                en: `Schedules will be created for all dates matching the selected weekdays within ${scheduleDateMin || "-"} ~ ${scheduleDateMax || "-"}.`,
+                              })}
                             </p>
                           ) : null}
                         </div>

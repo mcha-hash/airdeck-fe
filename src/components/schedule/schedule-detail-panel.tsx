@@ -770,7 +770,7 @@ export function ScheduleDetailPanel({
                       className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
                       data-testid="schedule-ops-pending-create"
                     >
-                      스케줄을 먼저 저장해 주세요.
+                      {t({ ko: "스케줄을 먼저 저장해 주세요.", en: "Please save the schedule first." })}
                     </div>
                   ) : (
                     <>
@@ -879,7 +879,7 @@ export function ScheduleDetailPanel({
                       className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
                       data-testid="schedule-crew-pending-create"
                     >
-                      스케줄을 먼저 저장해 주세요.
+                      {t({ ko: "스케줄을 먼저 저장해 주세요.", en: "Please save the schedule first." })}
                     </div>
                   ) : (
                     <>
@@ -1108,7 +1108,7 @@ export function ScheduleDetailPanel({
                       className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
                       data-testid="schedule-pax-pending-create"
                     >
-                      스케줄을 먼저 저장해 주세요.
+                      {t({ ko: "스케줄을 먼저 저장해 주세요.", en: "Please save the schedule first." })}
                     </div>
                   ) : (
                     <>
