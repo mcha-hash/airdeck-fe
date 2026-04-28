@@ -264,7 +264,7 @@ export function FleetDetailPanel({
                         onValueChange={(v) => updateField("aircraftType", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder="선택" />
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
                           {AIRCRAFT_TYPE_OPTIONS.map((t) => (

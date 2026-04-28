@@ -271,7 +271,7 @@ export function UserSettingsForm() {
                       onValueChange={(v) => handleChange(field, v)}
                     >
                       <SelectTrigger id={field} className="h-9 text-sm">
-                        <SelectValue placeholder="선택" />
+                        <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                       </SelectTrigger>
                       <SelectContent>
                         {meta.options.map((opt) => (

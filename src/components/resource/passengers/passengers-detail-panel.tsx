@@ -288,7 +288,7 @@ export function PassengersDetailPanel({
                         onValueChange={(v) => update("gender", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder="선택" />
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
                           {GENDER_OPTIONS.map((o) => (
@@ -359,7 +359,7 @@ export function PassengersDetailPanel({
                         }
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder="선택" />
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
                           {INTERNAL_EXTERNAL_OPTIONS.map((o) => (
@@ -533,7 +533,7 @@ export function PassengersDetailPanel({
                         onValueChange={(v) => update("idType", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder="선택" />
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
                           {ID_TYPE_OPTIONS.map((o) => (

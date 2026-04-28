@@ -224,7 +224,7 @@ export function ClientsDetailPanel({
                         onValueChange={(v) => update("category", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder="선택" />
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
                           {COMPANY_CATEGORY_OPTIONS.map((c) => (

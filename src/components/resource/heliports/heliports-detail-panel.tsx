@@ -721,7 +721,7 @@ export function HeliportsDetailPanel({
                         onValueChange={(v) => update("heliportType", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder="선택" />
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
                           {HELIPORT_TYPE_OPTIONS.map((t) => (
@@ -1246,7 +1246,7 @@ export function HeliportsDetailPanel({
                                           }
                                         >
                                           <SelectTrigger className="h-9 text-sm">
-                                            <SelectValue placeholder="선택" />
+                                            <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                                           </SelectTrigger>
                                           <SelectContent>
                                             {CLEARANCE_STATUS_OPTIONS.map((s) => (
@@ -1481,7 +1481,7 @@ export function HeliportsDetailPanel({
                               }
                             >
                               <SelectTrigger className="h-9 text-sm">
-                                <SelectValue placeholder="선택" />
+                                <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                               </SelectTrigger>
                               <SelectContent>
                                 {CLEARANCE_STATUS_OPTIONS.map((s) => (

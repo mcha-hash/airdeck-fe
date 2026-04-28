@@ -933,7 +933,7 @@ export function ScheduleDetailPanel({
                           }
                         >
                           <SelectTrigger className="h-9 text-sm">
-                            <SelectValue placeholder="Role 선택" />
+                            <SelectValue placeholder={t({ ko: "Role 선택", en: "Select role" })} />
                           </SelectTrigger>
                           <SelectContent>
                             {CREW_ROLE_OPTIONS.map((r) => {
