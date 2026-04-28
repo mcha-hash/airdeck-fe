@@ -340,11 +340,9 @@ function ExperienceFormDialog({
               <Input
                 id="exp-aircraftType"
                 value={form.aircraftType ?? ""}
-                onChange={(e) =>
-                  update("aircraftType", e.target.value || undefined)
-                }
+                onChange={(e) => update("aircraftType", e.target.value)}
                 className="h-9 text-sm"
-                placeholder="예: AW139, H225..."
+                placeholder={t({ ko: "예: AW139, H225...", en: "e.g., AW139, H225..." })}
               />
             </div>
             <div className="space-y-1.5">
@@ -352,11 +350,9 @@ function ExperienceFormDialog({
               <Input
                 id="exp-experienceType"
                 value={form.experienceType ?? ""}
-                onChange={(e) =>
-                  update("experienceType", e.target.value || undefined)
-                }
+                onChange={(e) => update("experienceType", e.target.value)}
                 className="h-9 text-sm"
-                placeholder="예: PIC, SIC, Training..."
+                placeholder={t({ ko: "예: PIC, SIC, Training...", en: "e.g., PIC, SIC, Training..." })}
               />
             </div>
             <div className="space-y-1.5 col-span-2">
@@ -368,7 +364,7 @@ function ExperienceFormDialog({
                   update("organization", e.target.value || undefined)
                 }
                 className="h-9 text-sm"
-                placeholder="이전 소속"
+                placeholder={t({ ko: "이전 소속", en: "Previous organization" })}
               />
             </div>
             <div className="space-y-1.5">
@@ -434,7 +430,7 @@ function ExperienceFormDialog({
                   update("missionFlightHours", e.target.value || undefined)
                 }
                 className="h-9 text-sm font-mono"
-                placeholder="예: 120:30"
+                placeholder={t({ ko: "예: 120:30", en: "e.g., 120:30" })}
               />
             </div>
             <div className="space-y-1.5 col-span-2">
@@ -447,7 +443,7 @@ function ExperienceFormDialog({
                 }
                 rows={3}
                 className="text-sm"
-                placeholder="경력 상세 내용"
+                placeholder={t({ ko: "경력 상세 내용", en: "Experience details" })}
               />
             </div>
             <div className="col-span-2 flex items-center gap-2">

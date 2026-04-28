@@ -170,7 +170,7 @@ export function CrewDetailPanel({
         title="승무원 비활성화"
         description="비활성화 사유를 입력하세요. (선택)"
         label="사유"
-        placeholder="예: 퇴사, 휴직..."
+        placeholder={t({ ko: "예: 퇴사, 휴직...", en: "e.g., Resigned, On leave..." })}
         inputType="text"
         required={false}
         confirmText="비활성화"
@@ -193,7 +193,7 @@ export function CrewDetailPanel({
         title="승무원 활성화"
         description="활성화 사유를 입력하세요. (선택)"
         label="사유"
-        placeholder="예: 복직, 재계약..."
+        placeholder={t({ ko: "예: 복직, 재계약...", en: "e.g., Returning, Renewed..." })}
         inputType="text"
         required={false}
         confirmText="활성화"
@@ -410,7 +410,7 @@ export function CrewDetailPanel({
                         onChange={(e) =>
                           update("userId", e.target.value || undefined)
                         }
-                        placeholder="계정 연결 (선택)"
+                        placeholder={t({ ko: "계정 연결 (선택)", en: "Link account (optional)" })}
                         className="h-9 text-sm font-mono"
                       />
                     </div>

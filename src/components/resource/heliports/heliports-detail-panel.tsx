@@ -1382,7 +1382,7 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder="예: LANDING"
+                              placeholder={t({ ko: "예: LANDING", en: "e.g., LANDING" })}
                               className="h-9 text-sm"
                             />
                           </div>
@@ -1402,7 +1402,7 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder="예: H-2026-001"
+                              placeholder={t({ ko: "예: H-2026-001", en: "e.g., H-2026-001" })}
                               className="h-9 text-sm font-mono"
                             />
                           </div>
@@ -1422,7 +1422,7 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder="예: 국토교통부"
+                              placeholder={t({ ko: "예: 국토교통부", en: "e.g., MOLIT" })}
                               className="h-9 text-sm"
                             />
                           </div>
@@ -1442,7 +1442,7 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder="예: H135"
+                              placeholder={t({ ko: "예: H135", en: "e.g., H135" })}
                               className="h-9 text-sm"
                             />
                           </div>

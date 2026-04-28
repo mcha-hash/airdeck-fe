@@ -319,7 +319,14 @@ export function SystemSettingsForm() {
                         }
                         value={currentValue}
                         onChange={(e) => handleChange(key, e.target.value)}
-                        placeholder={sensitive ? "(마스킹 — 새 값 입력 시 저장)" : undefined}
+                        placeholder={
+                          sensitive
+                            ? t({
+                                ko: "(마스킹 — 새 값 입력 시 저장)",
+                                en: "(masked — enter a new value to save)",
+                              })
+                            : undefined
+                        }
                         className="h-9 text-sm"
                       />
                     </div>

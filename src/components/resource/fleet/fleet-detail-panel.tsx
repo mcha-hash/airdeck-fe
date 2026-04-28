@@ -75,7 +75,6 @@ function toRequest(aircraft: Aircraft | null): AircraftRequest {
     registrationExpiry: aircraft.registrationExpiry ?? undefined,
     insuranceExpiry: aircraft.insuranceExpiry ?? undefined,
     aocNo: aircraft.aocNo ?? undefined,
-    baseHeliportId: undefined,
     status: aircraft.status ?? "AVAILABLE",
     memo: aircraft.memo ?? undefined,
   };
@@ -383,21 +382,6 @@ export function FleetDetailPanel({
                       </Select>
                     </div>
 
-                    {/* baseHeliportId */}
-                    <div className="space-y-1.5 col-span-2">
-                      <Label htmlFor="baseHeliportId" className="text-xs font-medium text-muted-foreground">
-                        Base Heliport ID
-                      </Label>
-                      <Input
-                        id="baseHeliportId"
-                        value={formData.baseHeliportId ?? ""}
-                        onChange={(e) =>
-                          updateField("baseHeliportId", e.target.value || undefined)
-                        }
-                        placeholder="Heliport UUID"
-                        className="h-9 text-sm font-mono"
-                      />
-                    </div>
                   </div>
                 </div>
               </TabsContent>
