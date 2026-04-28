@@ -45,7 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko">
+    <html lang="en" suppressHydrationWarning>
       <body
         // cn: Tailwind CSS 유틸리티 클래스들을 조건부로 합치기 위한 함수, 중복 제거 및 조건부 클래스 병합을 보다 안전하게 처리하기 위해 사용
         className={cn(
@@ -60,7 +60,7 @@ export default function RootLayout({
         )}
       >
         <ThemeProvider defaultTheme="light">
-          <LanguageProvider defaultLang="ko">
+          <LanguageProvider defaultLang="en">
             <AuthProvider>
               <QueryProvider>
                 {children}

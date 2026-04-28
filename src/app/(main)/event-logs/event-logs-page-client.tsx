@@ -120,7 +120,7 @@ export default function EventLogsPageClient() {
                   <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-4 opacity-50">
                     <ScrollText className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-medium mb-2">No Event Selected</p>
+                  <p className="text-sm font-medium mb-2">{t({ ko: "선택된 이벤트 없음", en: "No Event Selected" })}</p>
                   <p className="text-xs">
                     {t({
                       ko: "리스트에서 로그를 선택하면 상세 정보가 표시됩니다",

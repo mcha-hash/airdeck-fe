@@ -25,7 +25,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
 
 export function LanguageProvider({
   children,
-  defaultLang = "ko",
+  defaultLang = "en",
 }: LanguageProviderProps) {
   const [lang, setLang] = useState<Lang>(defaultLang);
 

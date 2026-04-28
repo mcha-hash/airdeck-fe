@@ -127,7 +127,7 @@ export default function UsersPageClient() {
       <div className="flex items-center justify-center h-full">
         <div className="text-center text-muted-foreground">
           <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-          <p className="text-sm">Failed to load users</p>
+          <p className="text-sm">{t({ ko: "사용자 목록을 불러오지 못했습니다", en: "Failed to load users" })}</p>
         </div>
       </div>
     );
@@ -163,13 +163,16 @@ export default function UsersPageClient() {
             ) : (
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
                 <div className="text-center text-muted-foreground">
-                  <p className="text-sm font-medium mb-2">No User Selected</p>
+                  <p className="text-sm font-medium mb-2">{t({ ko: "선택된 사용자 없음", en: "No User Selected" })}</p>
                   <p className="text-xs mb-4">
-                    Select a user from the list to manage their account
+                    {t({
+                      ko: "리스트에서 사용자를 선택하면 계정을 관리할 수 있습니다",
+                      en: "Select a user from the list to manage their account",
+                    })}
                   </p>
                   <Button onClick={handleCreate} variant="outline" size="sm">
                     <Plus className="mr-2 h-4 w-4" />
-                    Create New User
+                    {t({ ko: "새 사용자 생성", en: "Create New User" })}
                   </Button>
                 </div>
               </div>
