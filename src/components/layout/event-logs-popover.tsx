@@ -139,8 +139,8 @@ export function EventLogsPopover() {
                 className="h-7 w-7"
                 onClick={handleMarkAllRead}
                 disabled={markAllRead.isPending}
-                aria-label="모두 읽음"
-                title="모두 읽음"
+                aria-label={t({ ko: "모두 읽음", en: "Mark all as read" })}
+                title={t({ ko: "모두 읽음", en: "Mark all as read" })}
                 data-testid="event-logs-popover-mark-all-read"
               >
                 {markAllRead.isPending ? (
@@ -239,8 +239,8 @@ export function EventLogsPopover() {
                             className="h-7 w-7 text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10"
                             onClick={(e) => handleMarkRead(e, log.id!)}
                             disabled={markRead.isPending}
-                            aria-label="읽음 처리"
-                            title="읽음 처리"
+                            aria-label={t({ ko: "읽음 처리", en: "Mark as read" })}
+                            title={t({ ko: "읽음 처리", en: "Mark as read" })}
                             data-testid={`event-logs-popover-mark-read-${log.id}`}
                           >
                             <Check className="h-3.5 w-3.5" />

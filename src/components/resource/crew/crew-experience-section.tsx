@@ -185,11 +185,16 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
           if (!o) setDeleteTarget(null);
         }}
         type="danger"
-        title="경력 삭제"
-        description={`'${
-          deleteTarget?.aircraftType ?? deleteTarget?.experienceType ?? "이 항목"
-        }' 경력을 삭제하시겠습니까?`}
-        confirmText="삭제"
+        title={t({ ko: "경력 삭제", en: "Delete Experience" })}
+        description={t({
+          ko: `'${
+            deleteTarget?.aircraftType ?? deleteTarget?.experienceType ?? "이 항목"
+          }' 경력을 삭제하시겠습니까?`,
+          en: `Delete experience '${
+            deleteTarget?.aircraftType ?? deleteTarget?.experienceType ?? "this item"
+          }'?`,
+        })}
+        confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={handleDelete}
       />
     </div>
@@ -205,6 +210,7 @@ function ExperienceRow({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useLanguage();
   const range =
     exp.startDate && exp.endDate
       ? `${exp.startDate} ~ ${exp.endDate}`
@@ -269,7 +275,7 @@ function ExperienceRow({
             size="sm"
             className="h-7 w-7 p-0"
             onClick={onEdit}
-            title="수정"
+            title={t({ ko: "수정", en: "Edit" })}
           >
             <Pencil className="h-3.5 w-3.5" />
           </Button>
@@ -279,7 +285,7 @@ function ExperienceRow({
             size="sm"
             className="h-7 w-7 p-0 text-destructive hover:text-destructive"
             onClick={onDelete}
-            title="삭제"
+            title={t({ ko: "삭제", en: "Delete" })}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -324,7 +330,9 @@ function ExperienceFormDialog({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {editing ? "경력 수정" : "경력 추가"}
+            {editing
+              ? t({ ko: "경력 수정", en: "Edit Experience" })
+              : t({ ko: "경력 추가", en: "Add Experience" })}
           </DialogTitle>
         </DialogHeader>
         <form
@@ -467,18 +475,18 @@ function ExperienceFormDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSaving}
             >
-              취소
+              {t({ ko: "취소", en: "Cancel" })}
             </Button>
             <Button type="submit" disabled={isSaving}>
               {isSaving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  저장 중...
+                  {t({ ko: "저장 중...", en: "Saving..." })}
                 </>
               ) : editing ? (
-                "수정"
+                t({ ko: "수정", en: "Update" })
               ) : (
-                "추가"
+                t({ ko: "추가", en: "Add" })
               )}
             </Button>
           </DialogFooter>

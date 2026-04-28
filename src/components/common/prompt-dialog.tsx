@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface PromptDialogProps {
   open: boolean;
@@ -43,11 +44,14 @@ export function PromptDialog({
   defaultValue = "",
   inputType = "text",
   required = false,
-  confirmText = "확인",
-  cancelText = "취소",
+  confirmText,
+  cancelText,
   onConfirm,
   onCancel,
 }: PromptDialogProps) {
+  const { t } = useLanguage();
+  const resolvedConfirmText = confirmText ?? t({ ko: "확인", en: "OK" });
+  const resolvedCancelText = cancelText ?? t({ ko: "취소", en: "Cancel" });
   const [value, setValue] = React.useState(defaultValue);
 
   React.useEffect(() => {
@@ -95,9 +99,9 @@ export function PromptDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleCancel}>
-              {cancelText}
+              {resolvedCancelText}
             </Button>
-            <Button type="submit">{confirmText}</Button>
+            <Button type="submit">{resolvedConfirmText}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

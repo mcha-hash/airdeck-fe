@@ -167,13 +167,13 @@ export function CrewDetailPanel({
       <PromptDialog
         open={deactivateOpen}
         onOpenChange={setDeactivateOpen}
-        title="승무원 비활성화"
-        description="비활성화 사유를 입력하세요. (선택)"
-        label="사유"
+        title={t({ ko: "승무원 비활성화", en: "Deactivate Crew Member" })}
+        description={t({ ko: "비활성화 사유를 입력하세요. (선택)", en: "Enter a reason for deactivation. (optional)" })}
+        label={t({ ko: "사유", en: "Reason" })}
         placeholder={t({ ko: "예: 퇴사, 휴직...", en: "e.g., Resigned, On leave..." })}
         inputType="text"
         required={false}
-        confirmText="비활성화"
+        confirmText={t({ ko: "비활성화", en: "Deactivate" })}
         onConfirm={async (value) => {
           try {
             await deactivate.mutateAsync({
@@ -190,13 +190,13 @@ export function CrewDetailPanel({
       <PromptDialog
         open={activateOpen}
         onOpenChange={setActivateOpen}
-        title="승무원 활성화"
-        description="활성화 사유를 입력하세요. (선택)"
-        label="사유"
+        title={t({ ko: "승무원 활성화", en: "Activate Crew Member" })}
+        description={t({ ko: "활성화 사유를 입력하세요. (선택)", en: "Enter a reason for activation. (optional)" })}
+        label={t({ ko: "사유", en: "Reason" })}
         placeholder={t({ ko: "예: 복직, 재계약...", en: "e.g., Returning, Renewed..." })}
         inputType="text"
         required={false}
-        confirmText="활성화"
+        confirmText={t({ ko: "활성화", en: "Activate" })}
         onConfirm={async (value) => {
           try {
             await activate.mutateAsync({
@@ -232,7 +232,7 @@ export function CrewDetailPanel({
                   size="sm"
                   disabled={isBusy || activate.isPending}
                   onClick={handleActivate}
-                  title="활성화 (재배정 가능 상태로 전환)"
+                  title={t({ ko: "활성화 (재배정 가능 상태로 전환)", en: "Activate (ready for reassignment)" })}
                   data-testid="crew-activate-button"
                 >
                   {activate.isPending ? (
@@ -248,7 +248,7 @@ export function CrewDetailPanel({
                   size="sm"
                   disabled={isBusy || deactivate.isPending}
                   onClick={handleDeactivate}
-                  title="비활성화 (비행 이력은 그대로 유지)"
+                  title={t({ ko: "비활성화 (비행 이력은 그대로 유지)", en: "Deactivate (flight history retained)" })}
                   data-testid="crew-deactivate-button"
                 >
                   {deactivate.isPending ? (
@@ -266,8 +266,8 @@ export function CrewDetailPanel({
                 onClick={() => setDeleteOpen(true)}
                 title={
                   hasFlightHistory
-                    ? "비행 이력이 있어 삭제할 수 없습니다. 비활성화를 사용하세요."
-                    : "완전 삭제 (연관 데이터가 있으면 실패할 수 있음)"
+                    ? t({ ko: "비행 이력이 있어 삭제할 수 없습니다. 비활성화를 사용하세요.", en: "Cannot delete due to flight history. Use deactivate instead." })
+                    : t({ ko: "완전 삭제 (연관 데이터가 있으면 실패할 수 있음)", en: "Hard delete (may fail if related data exists)" })
                 }
               >
                 {isDeleting ? (

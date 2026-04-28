@@ -123,7 +123,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
               <Badge
                 variant="outline"
                 className="text-[10px] gap-1 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-                title="비행 이력 있음 — 삭제 불가, 비활성화 권장"
+                title={t({ ko: "비행 이력 있음 — 삭제 불가, 비활성화 권장", en: "Has flight history — cannot delete, deactivate instead" })}
               >
                 <Plane className="h-2.5 w-2.5" />
                 {t({ ko: "이력 있음", en: "Has History" })}

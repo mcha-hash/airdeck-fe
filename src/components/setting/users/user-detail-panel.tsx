@@ -161,12 +161,12 @@ export function UserDetailPanel({
       <PromptDialog
         open={resetPasswordOpen}
         onOpenChange={setResetPasswordOpen}
-        title="비밀번호 재설정"
-        description="새 비밀번호를 입력하세요."
-        label="새 비밀번호"
+        title={t({ ko: "비밀번호 재설정", en: "Reset Password" })}
+        description={t({ ko: "새 비밀번호를 입력하세요.", en: "Enter a new password." })}
+        label={t({ ko: "새 비밀번호", en: "New Password" })}
         inputType="password"
         required={true}
-        confirmText="재설정"
+        confirmText={t({ ko: "재설정", en: "Reset" })}
         onConfirm={(value) => {
           resetPassword.mutate({ id: user!.id!, body: { password: value, temporary: false } });
         }}

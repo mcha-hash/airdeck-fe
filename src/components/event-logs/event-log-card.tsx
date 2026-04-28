@@ -109,8 +109,8 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
               className="h-7 w-7 flex-none text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10"
               onClick={handleMarkRead}
               disabled={markRead.isPending}
-              aria-label="읽음 처리"
-              title="읽음 처리"
+              aria-label={t({ ko: "읽음 처리", en: "Mark as read" })}
+              title={t({ ko: "읽음 처리", en: "Mark as read" })}
               data-testid={`event-log-card-mark-read-${log.id}`}
             >
               {markRead.isPending ? (

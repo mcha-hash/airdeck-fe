@@ -189,7 +189,7 @@ export function EventLogListPanel({
               ) : (
                 <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
               )}
-              모두 읽음{unreadIds.length > 0 ? ` (${unreadIds.length})` : ""}
+              {t({ ko: "모두 읽음", en: "Mark all as read" })}{unreadIds.length > 0 ? ` (${unreadIds.length})` : ""}
             </Button>
           </div>
         </div>
@@ -217,7 +217,7 @@ export function EventLogListPanel({
                 <p className="text-sm mb-3">{t({ ko: "로그를 불러오지 못했습니다.", en: "Failed to load logs." })}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    다시 시도
+                    {t({ ko: "다시 시도", en: "Retry" })}
                   </Button>
                 ) : null}
               </div>

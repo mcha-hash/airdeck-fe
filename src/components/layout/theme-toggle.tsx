@@ -2,16 +2,18 @@
 
 import { Button } from "@/components/ui/button";
 import { useTheme } from "./theme-provider";
+import { useLanguage } from "./language-provider";
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
 
   return (
     <Button
       variant="ghost"
       size="icon"
       onClick={toggleTheme}
-      aria-label="테마 전환"
+      aria-label={t({ ko: "테마 전환", en: "Toggle theme" })}
     >
       {theme === "light" ? (
         <svg

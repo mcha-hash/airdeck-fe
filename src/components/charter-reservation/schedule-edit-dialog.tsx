@@ -161,7 +161,7 @@ export function ScheduleEditDialog({
         data-testid="schedule-edit-dialog"
       >
         <DialogHeader>
-          <DialogTitle>운항 스케줄 수정</DialogTitle>
+          <DialogTitle>{t({ ko: "운항 스케줄 수정", en: "Edit Flight Schedule" })}</DialogTitle>
           <DialogDescription className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-sm">
               {schedule?.scheduleNo ?? "-"}

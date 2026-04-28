@@ -78,7 +78,7 @@ export default function EventLogsPageClient() {
           <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
           <p className="text-sm mb-3">Failed to load event logs</p>
           <Button size="sm" variant="outline" onClick={() => refetch()}>
-            다시 시도
+            {t({ ko: "다시 시도", en: "Retry" })}
           </Button>
         </div>
       </div>
