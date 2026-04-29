@@ -56,14 +56,14 @@ export function CrewListPanel({
   const columns = React.useMemo<ColumnDef<Crew & { id: string }>[]>(
     () => [
       {
-        header: "Employee No",
+        header: t({ ko: "사원번호", en: "Employee No" }),
         cell: (c) => c.employeeNo ?? "-",
         cellClassName: "font-mono",
       },
-      { header: "Name", cell: (c) => c.crewName ?? "-" },
-      { header: "Role", cell: (c) => c.crewRole ?? "-" },
+      { header: t({ ko: "이름", en: "Name" }), cell: (c) => c.crewName ?? "-" },
+      { header: t({ ko: "역할", en: "Role" }), cell: (c) => c.crewRole ?? "-" },
       {
-        header: "Status",
+        header: t({ ko: "상태", en: "Status" }),
         cell: (c) => (
           <StatusBadge
             config={CREW_STATUS}
@@ -72,7 +72,7 @@ export function CrewListPanel({
         ),
       },
       {
-        header: "Flight",
+        header: t({ ko: "비행", en: "Flight" }),
         cell: (c) => {
           const hours = c.totalFlightHours ?? 0;
           const hasHistory = hours > 0;
@@ -100,7 +100,7 @@ export function CrewListPanel({
     [t]
   );
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <CrewFilters onFilter={onFilter} />
         <div className="flex justify-between items-center gap-2">

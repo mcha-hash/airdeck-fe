@@ -639,7 +639,7 @@ export function ReservationDetailPanel({
                 <TabsContent value="profile" className="space-y-4 mt-0">
                   {/* Reservation Details */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground">
+                    <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "예약 정보", en: "Reservation Details" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
@@ -745,7 +745,7 @@ export function ReservationDetailPanel({
 
                   {/* Contact */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground">
+                    <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "연락처", en: "Contact" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
@@ -797,7 +797,7 @@ export function ReservationDetailPanel({
                 <TabsContent value="flight" className="space-y-4 mt-0">
                   {/* Flight Details */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground">
+                    <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "비행 정보", en: "Flight Details" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
@@ -886,7 +886,7 @@ export function ReservationDetailPanel({
 
                   {/* Memo */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground">
+                    <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "메모", en: "Memo" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
@@ -903,7 +903,7 @@ export function ReservationDetailPanel({
                 {/* ─── Schedules 탭 ─── */}
                 <TabsContent value="schedules" className="space-y-3 mt-0">
                     <div className="rounded-lg border p-3 space-y-3 bg-card">
-                      <h3 className="text-md font-semibold text-foreground">
+                      <h3 className="text-sm font-semibold text-foreground">
                         {t({ ko: "운항 스케줄 추가", en: "Add Operation Schedule" })}
                       </h3>
                       {isCreating ? (
@@ -1174,7 +1174,7 @@ export function ReservationDetailPanel({
                         className="rounded-lg border border-dashed p-8 text-center"
                         data-testid="schedules-empty"
                       >
-                        <p className="text-md text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {t({ ko: "아직 추가된 스케줄이 없습니다", en: "No schedules added yet" })}
                         </p>
                       </div>
@@ -1287,7 +1287,7 @@ export function ReservationDetailPanel({
                         className="rounded-lg border border-dashed p-8 text-center"
                         data-testid="schedules-empty"
                       >
-                        <p className="text-md text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           {t({ ko: "해당 예약 기간에 스케줄이 없습니다", en: "No schedules in this reservation period" })}
                         </p>
                       </div>
@@ -1438,7 +1438,7 @@ export function ReservationDetailPanel({
                 {!isCreating && detail ? (
                   <TabsContent value="system" className="mt-0 space-y-4">
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                      <h3 className="text-md font-semibold text-foreground">
+                      <h3 className="text-sm font-semibold text-foreground">
                         {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">

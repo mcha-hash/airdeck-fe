@@ -38,52 +38,6 @@ interface ScheduleListPanelProps {
   isError?: boolean;
 }
 
-const columns: ColumnDef<Schedule>[] = [
-  {
-    header: "Schedule No.",
-    accessorKey: "scheduleNo",
-    cellClassName: "whitespace-nowrap",
-  },
-  {
-    header: "Aircraft",
-    accessorKey: "aircraftId",
-  },
-  {
-    header: "Route",
-    cell: (schedule) =>
-      `${schedule.departureHeliportId ?? "-"} → ${
-        schedule.arrivalHeliportId ?? "-"
-      }`,
-    cellClassName: "font-medium",
-  },
-  {
-    header: "Schedule",
-    cell: (schedule) => (
-      <div>
-        {schedule.flightDate ?? "-"}
-        <br />
-        <span className="text-xs">
-          {formatLocalTime(schedule.etd) || "-"} ~{" "}
-          {formatLocalTime(schedule.eta) || "-"}
-        </span>
-      </div>
-    ),
-    cellClassName: "text-muted-foreground whitespace-nowrap",
-  },
-  {
-    header: "Status",
-    cell: (schedule) =>
-      schedule.status ? (
-        <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
-      ) : null,
-  },
-  {
-    header: "Pax",
-    cell: (schedule) => schedule.passengerCount ?? 0,
-    cellClassName: "text-center",
-  },
-];
-
 export function ScheduleListPanel({
   schedules,
   selectedId,
@@ -96,6 +50,56 @@ export function ScheduleListPanel({
   isError = false,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
+
+  const columns = React.useMemo<ColumnDef<Schedule>[]>(
+    () => [
+      {
+        header: t({ ko: "스케줄 번호", en: "Schedule No." }),
+        accessorKey: "scheduleNo",
+        cellClassName: "whitespace-nowrap",
+      },
+      {
+        header: t({ ko: "기체", en: "Aircraft" }),
+        accessorKey: "aircraftId",
+      },
+      {
+        header: t({ ko: "노선", en: "Route" }),
+        cell: (schedule) =>
+          `${schedule.departureHeliportId ?? "-"} → ${
+            schedule.arrivalHeliportId ?? "-"
+          }`,
+        cellClassName: "font-medium",
+      },
+      {
+        header: t({ ko: "일정", en: "Schedule" }),
+        cell: (schedule) => (
+          <div>
+            {schedule.flightDate ?? "-"}
+            <br />
+            <span className="text-xs">
+              {formatLocalTime(schedule.etd) || "-"} ~{" "}
+              {formatLocalTime(schedule.eta) || "-"}
+            </span>
+          </div>
+        ),
+        cellClassName: "text-muted-foreground whitespace-nowrap",
+      },
+      {
+        header: t({ ko: "상태", en: "Status" }),
+        cell: (schedule) =>
+          schedule.status ? (
+            <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
+          ) : null,
+      },
+      {
+        header: t({ ko: "승객", en: "Pax" }),
+        cell: (schedule) => schedule.passengerCount ?? 0,
+        cellClassName: "text-center",
+      },
+    ],
+    [t]
+  );
+
   const renderContent = () => {
     if (isLoading) {
       return (
@@ -174,7 +178,7 @@ export function ScheduleListPanel({
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <ScheduleFilters onFilter={onFilter} />
         <ScheduleStatusCards schedules={schedules} />

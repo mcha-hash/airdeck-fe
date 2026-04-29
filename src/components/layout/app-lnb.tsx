@@ -18,7 +18,7 @@ import {
   Building2,
   MapPin,
   Briefcase,
-  ShieldCheck,
+  Shield,
   SlidersHorizontal,
   BringToFront,
   Helicopter,
@@ -26,6 +26,8 @@ import {
   ClipboardList,
   UserCog,
   ScrollText,
+  Navigation,
+  Stamp,
 } from "lucide-react";
 import {
   Sidebar,
@@ -101,6 +103,21 @@ const navItems: NavItem[] = [
         icon: <MapPin className="h-4 w-4" />,
       },
       {
+        title: { ko: "웨이포인트", en: "Waypoints" },
+        href: "/resource/waypoints",
+        icon: <Navigation className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "군 허가", en: "Military Permits" },
+        href: "/resource/military-permits",
+        icon: <Shield className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "운항 허가", en: "Ops Clearances" },
+        href: "/resource/ops-clearances",
+        icon: <Stamp className="h-4 w-4" />,
+      },
+      {
         title: { ko: "승객", en: "Passengers" },
         href: "/resource/passengers",
         icon: <Users className="h-4 w-4" />,
@@ -157,7 +174,7 @@ const navItems: NavItem[] = [
       {
         title: { ko: "역할 및 권한", en: "Roles & Permissions" },
         href: "/setting/roles",
-        icon: <ShieldCheck className="h-4 w-4" />,
+        icon: <Shield className="h-4 w-4" />,
       },
       {
         title: { ko: "시스템 설정", en: "System Settings" },
@@ -250,7 +267,7 @@ export function AppLNB() {
                   <div
                     className={cn(
                       "ml-11 flex flex-col gap-1 overflow-hidden  border-l border-border/60 pl-4 transition-all",
-                      isExpanded ? "max-h-64 py-2" : "max-h-0 py-0",
+                      isExpanded ? "max-h-96 py-2" : "max-h-0 py-0",
                     )}
                   >
                     {children.map((child) => {

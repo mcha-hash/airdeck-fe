@@ -132,7 +132,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
   return (
     <div className="rounded-lg border p-3 space-y-3 bg-card">
       <div className="flex items-center justify-between">
-        <h3 className="text-md font-semibold flex items-center gap-2">
+        <h3 className="text-sm font-semibold flex items-center gap-2">
           <Briefcase className="h-4 w-4 text-primary" />
           Experience
           {experiences.length > 0 ? (

@@ -208,7 +208,7 @@ function findExpiringClearance(list: Clearance[]): ClearanceExpiryItem[] {
   const out: ClearanceExpiryItem[] = [];
   for (const c of list) {
     if (!c.id || !c.heliportId) continue;
-    const left = daysUntil(c.expiryDate, today);
+    const left = daysUntil(c.validTo, today);
     if (left === null || left < 0 || left > EXPIRY_WARN_DAYS) continue;
     out.push({
       clearanceId: c.id,

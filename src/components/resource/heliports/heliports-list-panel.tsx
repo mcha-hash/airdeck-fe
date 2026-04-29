@@ -38,25 +38,6 @@ interface HeliportsListPanelProps {
   onRetry?: () => void;
 }
 
-const columns: ColumnDef<Heliport & { id: string }>[] = [
-  {
-    header: "Code",
-    cell: (h) => h.heliportCode ?? "-",
-    cellClassName: "font-mono font-medium",
-  },
-  { header: "Name", cell: (h) => h.heliportName ?? "-" },
-  { header: "Region", cell: (h) => h.region ?? "-" },
-  {
-    header: "Status",
-    cell: (h) => (
-      <StatusBadge
-        config={HELIPORT_STATUS}
-        value={(h.status ?? "").toUpperCase()}
-      />
-    ),
-  },
-];
-
 export function HeliportsListPanel({
   heliports,
   selectedId,
@@ -70,8 +51,31 @@ export function HeliportsListPanel({
   onRetry,
 }: HeliportsListPanelProps) {
   const { t } = useLanguage();
+
+  const columns = React.useMemo<ColumnDef<Heliport & { id: string }>[]>(
+    () => [
+      {
+        header: t({ ko: "코드", en: "Code" }),
+        cell: (h) => h.heliportCode ?? "-",
+        cellClassName: "font-mono font-medium",
+      },
+      { header: t({ ko: "이름", en: "Name" }), cell: (h) => h.heliportName ?? "-" },
+      { header: t({ ko: "지역", en: "Region" }), cell: (h) => h.region ?? "-" },
+      {
+        header: t({ ko: "상태", en: "Status" }),
+        cell: (h) => (
+          <StatusBadge
+            config={HELIPORT_STATUS}
+            value={(h.status ?? "").toUpperCase()}
+          />
+        ),
+      },
+    ],
+    [t]
+  );
+
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <HeliportsFilters onFilter={onFilter} />
         <div className="flex justify-between items-center gap-2">

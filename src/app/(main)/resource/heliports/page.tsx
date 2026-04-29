@@ -19,7 +19,7 @@ import {
 } from "@/services/heliport";
 import { useLanguage } from "@/components/layout/language-provider";
 
-export default function HeliportsPage() {
+function HeliportsPageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
@@ -157,5 +157,14 @@ export default function HeliportsPage() {
         }
       />
     </div>
+  );
+}
+
+// useSearchParams 가 prerender 시 CSR bailout — Suspense wrap 으로 정적 셸 분리.
+export default function HeliportsPage() {
+  return (
+    <React.Suspense>
+      <HeliportsPageInner />
+    </React.Suspense>
   );
 }

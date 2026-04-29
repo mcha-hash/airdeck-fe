@@ -1,0 +1,652 @@
+"use client";
+
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Loader2, X, Trash2, Save, Shield, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { useHeliportList } from "@/services/heliport";
+import { useWaypointList } from "@/services/waypoint";
+import { useLanguage } from "@/components/layout/language-provider";
+import { militaryPermitSchema, flattenIssues } from "@/lib/form-validation";
+import type { MilitaryPermit, MilitaryPermitRequest } from "@/services/military-permit";
+
+const STATUS_OPTIONS = ["ACTIVE", "EXPIRED", "REVOKED"] as const;
+
+interface MilitaryPermitsDetailPanelProps {
+  permit: MilitaryPermit | null;
+  onClose: () => void;
+  onSave: (request: MilitaryPermitRequest, permitNo?: string) => Promise<void> | void;
+  onDelete: (permitNo: string) => Promise<void> | void;
+  isSaving?: boolean;
+  isDeleting?: boolean;
+}
+
+type FormState = {
+  permitNo: string;
+  departureHeliportId: string;
+  arrivalHeliportId: string;
+  waypointSequence: string[];
+  issuingAuthority: string;
+  validFrom: string;
+  validTo: string;
+  status: string;
+  documentPath: string;
+};
+
+function toFormState(p: MilitaryPermit | null): FormState {
+  if (!p) {
+    return {
+      permitNo: "",
+      departureHeliportId: "",
+      arrivalHeliportId: "",
+      waypointSequence: [],
+      issuingAuthority: "",
+      validFrom: "",
+      validTo: "",
+      status: "",
+      documentPath: "",
+    };
+  }
+  return {
+    permitNo: p.permitNo ?? "",
+    departureHeliportId: p.departureHeliportId ?? "",
+    arrivalHeliportId: p.arrivalHeliportId ?? "",
+    waypointSequence: p.waypointSequence ?? [],
+    issuingAuthority: p.issuingAuthority ?? "",
+    validFrom: p.validFrom ?? "",
+    validTo: p.validTo ?? "",
+    status: p.status ?? "",
+    documentPath: p.documentPath ?? "",
+  };
+}
+
+export function MilitaryPermitsDetailPanel({
+  permit,
+  onClose,
+  onSave,
+  onDelete,
+  isSaving = false,
+  isDeleting = false,
+}: MilitaryPermitsDetailPanelProps) {
+  const { t } = useLanguage();
+  const [form, setForm] = React.useState<FormState>(() => toFormState(permit));
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [waypointPickValue, setWaypointPickValue] = React.useState("");
+
+  React.useEffect(() => {
+    setForm(toFormState(permit));
+    setWaypointPickValue("");
+  }, [permit]);
+
+  const isCreating = permit === null;
+  const isBusy = isSaving || isDeleting;
+
+  const heliportsQuery = useHeliportList({});
+  const heliports = (heliportsQuery.data ?? []).filter(
+    (h): h is NonNullable<typeof h> & { heliportCode: string } =>
+      typeof h.heliportCode === "string" && h.heliportCode.length > 0
+  );
+
+  const waypointsQuery = useWaypointList({});
+  const waypoints = (waypointsQuery.data ?? []).filter(
+    (w): w is NonNullable<typeof w> & { waypointCode: string } =>
+      typeof w.waypointCode === "string" && w.waypointCode.length > 0
+  );
+
+  const update = <K extends keyof FormState>(field: K, value: FormState[K]) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleAddWaypoint = () => {
+    if (!waypointPickValue) return;
+    if (form.waypointSequence.includes(waypointPickValue)) {
+      toast.warning(
+        t({ ko: "이미 추가된 웨이포인트입니다.", en: "Waypoint already added." })
+      );
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      waypointSequence: [...prev.waypointSequence, waypointPickValue],
+    }));
+    setWaypointPickValue("");
+  };
+
+  const handleRemoveWaypoint = (code: string) => {
+    setForm((prev) => ({
+      ...prev,
+      waypointSequence: prev.waypointSequence.filter((c) => c !== code),
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const parsed = militaryPermitSchema.safeParse({
+      permitNo: form.permitNo,
+      departureHeliportId: form.departureHeliportId || undefined,
+      arrivalHeliportId: form.arrivalHeliportId || undefined,
+      waypointSequence: form.waypointSequence.length > 0 ? form.waypointSequence : undefined,
+      issuingAuthority: form.issuingAuthority || undefined,
+      validFrom: form.validFrom || undefined,
+      validTo: form.validTo || undefined,
+      status: form.status || undefined,
+      documentPath: form.documentPath || undefined,
+    });
+
+    if (!parsed.success) {
+      const flat = flattenIssues(parsed.error.issues);
+      const firstKey = Object.keys(flat)[0];
+      toast.error(
+        flat[firstKey] ?? t({ ko: "입력값을 확인해주세요.", en: "Please check your input." })
+      );
+      return;
+    }
+
+    const body: MilitaryPermitRequest = {
+      permitNo: form.permitNo.trim(),
+      departureHeliportId: form.departureHeliportId || undefined,
+      arrivalHeliportId: form.arrivalHeliportId || undefined,
+      waypointSequence: form.waypointSequence.length > 0 ? form.waypointSequence : undefined,
+      issuingAuthority: form.issuingAuthority || undefined,
+      validFrom: form.validFrom || undefined,
+      validTo: form.validTo || undefined,
+      status: (form.status as MilitaryPermitRequest["status"]) || undefined,
+      documentPath: form.documentPath || undefined,
+    };
+
+    await onSave(body, permit?.permitNo);
+  };
+
+  return (
+    <div className="h-full flex flex-col overflow-hidden bg-background">
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t({ ko: "군 허가 삭제", en: "Delete Military Permit" })}
+        description={t({
+          ko: "이 군 허가를 삭제하시겠습니까?",
+          en: "Are you sure you want to delete this military permit?",
+        })}
+        type="danger"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={async () => {
+          await onDelete(permit!.permitNo as string);
+          onClose();
+        }}
+      />
+
+      {/* 헤더 */}
+      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+        <div>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <Shield className="h-5 w-5 text-primary" />
+            {isCreating
+              ? t({ ko: "신규 군 허가", en: "New Military Permit" })
+              : t({ ko: "군 허가 수정", en: "Edit Military Permit" })}
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {isCreating
+              ? t({ ko: "군 허가 신규 등록", en: "Register new military permit" })
+              : `Permit No: ${permit?.permitNo ?? "-"}`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {!isCreating && permit?.permitNo ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => setDeleteOpen(true)}
+            >
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+            </Button>
+          ) : null}
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <Tabs
+          defaultValue="info"
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
+          <div className="flex-none px-4 pt-3 pb-2">
+            <TabsList
+              className={cn(
+                "grid w-full",
+                isCreating ? "grid-cols-1" : "grid-cols-2"
+              )}
+            >
+              <TabsTrigger value="info">
+                {t({ ko: "기본 정보", en: "Info" })}
+              </TabsTrigger>
+              {!isCreating ? (
+                <TabsTrigger value="system">
+                  {t({ ko: "시스템", en: "System" })}
+                </TabsTrigger>
+              ) : null}
+            </TabsList>
+          </div>
+
+          <ScrollArea className="flex-1 min-h-0">
+            <div className="px-4 pb-4 space-y-4">
+
+              {/* ── Info 탭 ── */}
+              <TabsContent value="info" className="mt-0 space-y-4">
+
+                {/* 식별 정보 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "식별 정보", en: "Identification" })}
+                  </h3>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="permitNo"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "허가 번호 *", en: "Permit No *" })}
+                    </Label>
+                    <Input
+                      id="permitNo"
+                      value={form.permitNo}
+                      onChange={(e) => update("permitNo", e.target.value)}
+                      disabled={!isCreating}
+                      required
+                      className={cn(
+                        "h-9 text-sm font-mono",
+                        !isCreating && "bg-muted text-muted-foreground cursor-not-allowed"
+                      )}
+                      placeholder="e.g. MIL-2026-0001"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="status"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "상태", en: "Status" })}
+                    </Label>
+                    <Select
+                      value={form.status}
+                      onValueChange={(v) => update("status", v === "__NONE__" ? "" : v)}
+                    >
+                      <SelectTrigger id="status" className="h-9 text-sm">
+                        <SelectValue
+                          placeholder={t({ ko: "상태 선택 (선택)", en: "Select status (optional)" })}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__NONE__">
+                          <span className="text-muted-foreground">
+                            {t({ ko: "— 없음 —", en: "— None —" })}
+                          </span>
+                        </SelectItem>
+                        {STATUS_OPTIONS.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {/* 노선 정보 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "노선 정보", en: "Route" })}
+                  </h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="militaryPermit-departureHeliportId" className="text-xs font-medium text-muted-foreground">
+                        {t({ ko: "출발 헬리포트", en: "Departure Heliport" })}
+                      </Label>
+                      <Select
+                        key={`dep-heliport-${heliports.length}`}
+                        value={form.departureHeliportId}
+                        onValueChange={(v) =>
+                          update("departureHeliportId", v === "__NONE__" ? "" : v)
+                        }
+                        disabled={heliportsQuery.isPending}
+                      >
+                        <SelectTrigger id="militaryPermit-departureHeliportId" className="h-9 text-sm">
+                          <SelectValue
+                            placeholder={
+                              heliportsQuery.isPending
+                                ? "Loading..."
+                                : t({ ko: "헬기장 선택", en: "Select heliport" })
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__NONE__">
+                            <span className="text-muted-foreground">
+                              {t({ ko: "— 없음 —", en: "— None —" })}
+                            </span>
+                          </SelectItem>
+                          {heliports.map((h) => (
+                            <SelectItem key={h.heliportCode} value={h.heliportCode}>
+                              <span className="font-mono">{h.heliportCode}</span>
+                              {h.heliportName ? (
+                                <span className="text-muted-foreground ml-2">
+                                  {h.heliportName}
+                                </span>
+                              ) : null}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="militaryPermit-arrivalHeliportId" className="text-xs font-medium text-muted-foreground">
+                        {t({ ko: "도착 헬리포트", en: "Arrival Heliport" })}
+                      </Label>
+                      <Select
+                        key={`arr-heliport-${heliports.length}`}
+                        value={form.arrivalHeliportId}
+                        onValueChange={(v) =>
+                          update("arrivalHeliportId", v === "__NONE__" ? "" : v)
+                        }
+                        disabled={heliportsQuery.isPending}
+                      >
+                        <SelectTrigger id="militaryPermit-arrivalHeliportId" className="h-9 text-sm">
+                          <SelectValue
+                            placeholder={
+                              heliportsQuery.isPending
+                                ? "Loading..."
+                                : t({ ko: "헬기장 선택", en: "Select heliport" })
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__NONE__">
+                            <span className="text-muted-foreground">
+                              {t({ ko: "— 없음 —", en: "— None —" })}
+                            </span>
+                          </SelectItem>
+                          {heliports.map((h) => (
+                            <SelectItem key={h.heliportCode} value={h.heliportCode}>
+                              <span className="font-mono">{h.heliportCode}</span>
+                              {h.heliportName ? (
+                                <span className="text-muted-foreground ml-2">
+                                  {h.heliportName}
+                                </span>
+                              ) : null}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {/* 경유 웨이포인트 시퀀스 */}
+                  <div className="space-y-2">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {t({ ko: "경유 웨이포인트 (순서대로)", en: "Waypoint Sequence" })}
+                    </Label>
+                    {/* 추가 행 */}
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1">
+                        <SearchableCombobox
+                          items={waypoints}
+                          value={waypointPickValue}
+                          onChange={(key) => setWaypointPickValue(key)}
+                          getKey={(w) => w.waypointCode}
+                          getSearchText={(w) =>
+                            `${w.waypointCode} ${w.waypointName ?? ""}`
+                          }
+                          renderItem={(w) => (
+                            <span>
+                              <span className="font-mono">{w.waypointCode}</span>
+                              {w.waypointName ? (
+                                <span className="text-muted-foreground ml-2">
+                                  {w.waypointName}
+                                </span>
+                              ) : null}
+                            </span>
+                          )}
+                          renderSelected={(w) => (
+                            <span className="font-mono">{w.waypointCode}</span>
+                          )}
+                          placeholder={t({
+                            ko: "웨이포인트 검색",
+                            en: "Search waypoint",
+                          })}
+                          searchPlaceholder={t({
+                            ko: "코드 / 이름",
+                            en: "Code / Name",
+                          })}
+                          emptyMessage={t({
+                            ko: "일치하는 웨이포인트 없음",
+                            en: "No matching waypoint",
+                          })}
+                          disabled={waypointsQuery.isPending}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddWaypoint}
+                        disabled={!waypointPickValue}
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        {t({ ko: "추가", en: "Add" })}
+                      </Button>
+                    </div>
+                    {/* 추가된 chip 리스트 */}
+                    {form.waypointSequence.length === 0 ? (
+                      <p className="text-xs text-muted-foreground pl-1">
+                        {t({
+                          ko: "직항 (경유 없음)",
+                          en: "Direct (no waypoints)",
+                        })}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {form.waypointSequence.map((code, idx) => (
+                          <span
+                            key={`${code}-${idx}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-mono"
+                          >
+                            <span className="text-muted-foreground mr-0.5">
+                              {idx + 1}.
+                            </span>
+                            {code}
+                            <button
+                              type="button"
+                              aria-label={t({
+                                ko: `${code} 제거`,
+                                en: `Remove ${code}`,
+                              })}
+                              className="ml-0.5 rounded-full hover:text-destructive transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              onClick={() => handleRemoveWaypoint(code)}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 유효기간 & 발급 정보 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "유효기간 및 발급 정보", en: "Validity & Issuance" })}
+                  </h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {t({ ko: "유효 시작일", en: "Valid From" })}
+                      </Label>
+                      <DatePickerHybrid
+                        value={form.validFrom}
+                        onChange={(v) => update("validFrom", v)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {t({ ko: "유효 종료일", en: "Valid To" })}
+                      </Label>
+                      <DatePickerHybrid
+                        value={form.validTo}
+                        onChange={(v) => update("validTo", v)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="issuingAuthority"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "발급 부대", en: "Issuing Authority" })}
+                    </Label>
+                    <Input
+                      id="issuingAuthority"
+                      value={form.issuingAuthority}
+                      onChange={(e) => update("issuingAuthority", e.target.value)}
+                      className="h-9 text-sm"
+                      placeholder={t({
+                        ko: "예: 수도방위사령부",
+                        en: "e.g. Capital Defense Command",
+                      })}
+                    />
+                  </div>
+                </div>
+
+                {/* 문서 경로 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "문서", en: "Document" })}
+                  </h3>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="documentPath"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "허가서 PDF 경로", en: "Permit PDF Path" })}
+                    </Label>
+                    <Input
+                      id="documentPath"
+                      value={form.documentPath}
+                      onChange={(e) => update("documentPath", e.target.value)}
+                      className="h-9 text-sm font-mono"
+                      placeholder="/docs/permits/MIL-2026-0001.pdf"
+                    />
+                  </div>
+                </div>
+
+              </TabsContent>
+
+              {/* ── System 탭 ── */}
+              {!isCreating && permit ? (
+                <TabsContent value="system" className="mt-0 space-y-4">
+                  <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                    <h3 className="text-sm font-semibold">
+                      {t({ ko: "시스템 정보", en: "System Info" })}
+                    </h3>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      <dt className="text-muted-foreground">
+                        {t({ ko: "등록일시", en: "Created" })}
+                      </dt>
+                      <dd className="font-mono">
+                        {permit.createdAt
+                          ? new Date(permit.createdAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                      <dt className="text-muted-foreground">
+                        {t({ ko: "수정일시", en: "Updated" })}
+                      </dt>
+                      <dd className="font-mono">
+                        {permit.updatedAt
+                          ? new Date(permit.updatedAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                    </dl>
+                  </div>
+                  {/* waypointSequence 상세 표시 */}
+                  {(permit.waypointSequence ?? []).length > 0 ? (
+                    <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                      <h3 className="text-sm font-semibold">
+                        {t({ ko: "경유 시퀀스", en: "Waypoint Sequence" })}
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(permit.waypointSequence ?? []).map((code, idx) => (
+                          <Badge
+                            key={`sys-${code}-${idx}`}
+                            variant="outline"
+                            className="font-mono text-xs"
+                          >
+                            <span className="text-muted-foreground mr-1">{idx + 1}.</span>
+                            {code}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </TabsContent>
+              ) : null}
+
+            </div>
+          </ScrollArea>
+        </Tabs>
+
+        {/* Footer */}
+        <div className="border-t border-border p-4 flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isBusy}
+          >
+            {t({ ko: "취소", en: "Cancel" })}
+          </Button>
+          <Button type="submit" disabled={isBusy}>
+            {isSaving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                {t({ ko: "저장 중…", en: "Saving..." })}
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                {t({ ko: "군 허가 저장", en: "Save Permit" })}
+              </>
+            )}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

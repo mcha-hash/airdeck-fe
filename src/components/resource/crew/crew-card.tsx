@@ -79,7 +79,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
   return (
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md ${
-        isSelected ? "border-primary bg-primary/4" : "hover:border-primary/50"
+        isSelected ? "border-primary bg-primary/5 shadow-md" : "hover:border-primary/50"
       }`}
       onClick={() => onSelect(crew)}
     >

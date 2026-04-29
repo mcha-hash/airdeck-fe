@@ -722,7 +722,7 @@ export function ScheduleDetailPanel({
               <div className="pl-4 pr-4 pb-4">
                 <TabsContent value="basic" className="space-y-4 mt-0">
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Plane className="h-4 w-4 text-primary" />
                       {t({ ko: "비행 정보", en: "Flight Information" })}
                     </h3>
@@ -938,7 +938,7 @@ export function ScheduleDetailPanel({
                     </div>
                   </div>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Info className="h-4 w-4 text-primary" />
                       {t({ ko: "메모", en: "Memo" })}
                     </h3>
@@ -962,7 +962,7 @@ export function ScheduleDetailPanel({
                   ) : (
                     <>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Clock className="h-4 w-4 text-primary" />
                       {t({ ko: "실제 운항 시간 (ATD/ATA)", en: "Actual Times (ATD/ATA)" })}
                     </h3>
@@ -995,7 +995,7 @@ export function ScheduleDetailPanel({
                     </Button>
                   </div>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Plane className="h-4 w-4 text-primary" />
                       {t({ ko: "상태 변경", en: "Change Status" })}
                     </h3>
@@ -1071,7 +1071,7 @@ export function ScheduleDetailPanel({
                   ) : (
                     <>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
                       {t({ ko: "승무원 배정", en: "Assign Crew" })}
                     </h3>
@@ -1302,7 +1302,7 @@ export function ScheduleDetailPanel({
                   ) : (
                     <>
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Users className="h-4 w-4 text-primary" />
                       {t({ ko: "탑승객 추가", en: "Add Passenger" })}
                     </h3>

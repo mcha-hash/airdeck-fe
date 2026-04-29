@@ -108,6 +108,24 @@ export const scheduleKeys = {
     [...scheduleKeys.detail(scheduleId), "briefing"] as const,
 };
 
+/** 스케줄 식별 레이블 생성 유틸 (ops-clearances 등 여러 도메인에서 공용) */
+export function formatScheduleLabel(s: {
+  scheduleNo?: string | null;
+  flightDate?: string | null;
+  departureHeliportId?: string | null;
+  arrivalHeliportId?: string | null;
+}): string {
+  const parts: string[] = [];
+  if (s.scheduleNo) parts.push(s.scheduleNo);
+  if (s.flightDate) parts.push(s.flightDate);
+  const route =
+    s.departureHeliportId && s.arrivalHeliportId
+      ? `${s.departureHeliportId}→${s.arrivalHeliportId}`
+      : s.departureHeliportId ?? s.arrivalHeliportId ?? "";
+  if (route) parts.push(route);
+  return parts.join(" · ");
+}
+
 export function formatLocalTime(time: LocalTime | undefined): string {
   if (!time) return "";
   const [h = "00", m = "00"] = time.split(":");

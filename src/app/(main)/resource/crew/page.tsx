@@ -23,7 +23,7 @@ function normalizeSelect(value?: string) {
   return !value || value === "All" ? undefined : value;
 }
 
-export default function CrewPage() {
+function CrewPageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
@@ -168,5 +168,14 @@ export default function CrewPage() {
         />
       </div>
     </div>
+  );
+}
+
+// useSearchParams 가 prerender 시 CSR bailout — Suspense wrap 으로 정적 셸 분리.
+export default function CrewPage() {
+  return (
+    <React.Suspense>
+      <CrewPageInner />
+    </React.Suspense>
   );
 }

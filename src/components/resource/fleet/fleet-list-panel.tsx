@@ -38,31 +38,6 @@ interface FleetListPanelProps {
   onRetry?: () => void;
 }
 
-const columns: ColumnDef<Aircraft>[] = [
-  {
-    header: "Registration",
-    accessorKey: "registrationNo",
-    cellClassName: "font-medium",
-  },
-  {
-    header: "Model",
-    cell: (a) => a.aircraftModel ?? a.aircraftType ?? "-",
-  },
-  {
-    header: "Max Pax",
-    cell: (a) => a.maxPassenger ?? "-",
-  },
-  {
-    header: "Status",
-    cell: (aircraft) => (
-      <StatusBadge
-        config={FLEET_STATUS}
-        value={(aircraft.status ?? "").toUpperCase()}
-      />
-    ),
-  },
-];
-
 export function FleetListPanel({
   aircrafts,
   selectedId,
@@ -76,8 +51,37 @@ export function FleetListPanel({
   onRetry,
 }: FleetListPanelProps) {
   const { t } = useLanguage();
+
+  const columns = React.useMemo<ColumnDef<Aircraft>[]>(
+    () => [
+      {
+        header: t({ ko: "등록번호", en: "Registration" }),
+        accessorKey: "registrationNo",
+        cellClassName: "font-medium",
+      },
+      {
+        header: t({ ko: "모델", en: "Model" }),
+        cell: (a) => a.aircraftModel ?? a.aircraftType ?? "-",
+      },
+      {
+        header: t({ ko: "최대 승객", en: "Max Pax" }),
+        cell: (a) => a.maxPassenger ?? "-",
+      },
+      {
+        header: t({ ko: "상태", en: "Status" }),
+        cell: (aircraft) => (
+          <StatusBadge
+            config={FLEET_STATUS}
+            value={(aircraft.status ?? "").toUpperCase()}
+          />
+        ),
+      },
+    ],
+    [t]
+  );
+
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <FleetFilters onFilter={onFilter} />
         <div className="flex justify-between items-center gap-2">

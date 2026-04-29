@@ -19,7 +19,7 @@ import {
 } from "@/services/aircraft";
 import { useLanguage } from "@/components/layout/language-provider";
 
-export default function FleetPage() {
+function FleetPageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
@@ -155,5 +155,14 @@ export default function FleetPage() {
         }
       />
     </div>
+  );
+}
+
+// useSearchParams 가 prerender 시 CSR bailout — Suspense wrap 으로 정적 셸 분리.
+export default function FleetPage() {
+  return (
+    <React.Suspense>
+      <FleetPageInner />
+    </React.Suspense>
   );
 }

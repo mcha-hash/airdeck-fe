@@ -1,0 +1,456 @@
+"use client";
+
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Loader2, X, Trash2, Save, Stamp } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { type Schedule, formatScheduleLabel } from "@/services/schedule";
+import { useLanguage } from "@/components/layout/language-provider";
+import { opsClearanceSchema, flattenIssues } from "@/lib/form-validation";
+import type { OpsClearance, OpsClearanceRequest } from "@/services/ops-clearance";
+
+const STATUS_OPTIONS = ["DRAFT", "APPROVED", "EXPIRED"] as const;
+
+interface OpsClearancesDetailPanelProps {
+  clearance: OpsClearance | null;
+  onClose: () => void;
+  onSave: (request: OpsClearanceRequest, clearanceNo?: string) => Promise<void> | void;
+  onDelete: (clearanceNo: string) => Promise<void> | void;
+  isSaving?: boolean;
+  isDeleting?: boolean;
+  /** page.tsx 에서 전달하는 스케줄 목록 (중복 fetch 방지) */
+  schedules?: Schedule[];
+  /** 스케줄 목록 로딩 중 여부 */
+  schedulesLoading?: boolean;
+}
+
+type FormState = {
+  clearanceNo: string;
+  scheduleId: string;
+  approver: string;
+  validFrom: string;
+  validTo: string;
+  status: string;
+  memo: string;
+};
+
+function toFormState(c: OpsClearance | null): FormState {
+  if (!c) {
+    return {
+      clearanceNo: "",
+      scheduleId: "",
+      approver: "",
+      validFrom: "",
+      validTo: "",
+      status: "",
+      memo: "",
+    };
+  }
+  return {
+    clearanceNo: c.clearanceNo ?? "",
+    scheduleId: c.scheduleId ?? "",
+    approver: c.approver ?? "",
+    validFrom: c.validFrom ?? "",
+    validTo: c.validTo ?? "",
+    status: c.status ?? "",
+    memo: c.memo ?? "",
+  };
+}
+
+
+export function OpsClearancesDetailPanel({
+  clearance,
+  onClose,
+  onSave,
+  onDelete,
+  isSaving = false,
+  isDeleting = false,
+  schedules: schedulesProp = [],
+  schedulesLoading = false,
+}: OpsClearancesDetailPanelProps) {
+  const { t } = useLanguage();
+  const [form, setForm] = React.useState<FormState>(() => toFormState(clearance));
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    setForm(toFormState(clearance));
+  }, [clearance]);
+
+  const isCreating = clearance === null;
+  const isBusy = isSaving || isDeleting;
+
+  const schedules = schedulesProp;
+
+  const update = <K extends keyof FormState>(field: K, value: FormState[K]) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const parsed = opsClearanceSchema.safeParse({
+      clearanceNo: form.clearanceNo,
+      scheduleId: form.scheduleId || undefined,
+      approver: form.approver || undefined,
+      validFrom: form.validFrom || undefined,
+      validTo: form.validTo || undefined,
+      status: form.status || undefined,
+      memo: form.memo || undefined,
+    });
+
+    if (!parsed.success) {
+      const flat = flattenIssues(parsed.error.issues);
+      const firstKey = Object.keys(flat)[0];
+      toast.error(
+        flat[firstKey] ?? t({ ko: "입력값을 확인해주세요.", en: "Please check your input." })
+      );
+      return;
+    }
+
+    const body: OpsClearanceRequest = {
+      clearanceNo: form.clearanceNo.trim(),
+      scheduleId: form.scheduleId || undefined,
+      approver: form.approver || undefined,
+      validFrom: form.validFrom || undefined,
+      validTo: form.validTo || undefined,
+      status: (form.status as OpsClearanceRequest["status"]) || undefined,
+      memo: form.memo || undefined,
+    };
+
+    await onSave(body, clearance?.clearanceNo);
+  };
+
+  return (
+    <div className="h-full flex flex-col overflow-hidden bg-background">
+      <ConfirmationModal
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t({ ko: "운항 허가 삭제", en: "Delete Ops Clearance" })}
+        description={t({
+          ko: "이 운항 허가를 삭제하시겠습니까?",
+          en: "Are you sure you want to delete this ops clearance?",
+        })}
+        type="danger"
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={async () => {
+          await onDelete(clearance!.clearanceNo as string);
+          onClose();
+        }}
+      />
+
+      {/* 헤더 */}
+      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+        <div>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <Stamp className="h-5 w-5 text-primary" />
+            {isCreating
+              ? t({ ko: "신규 운항 허가", en: "New Ops Clearance" })
+              : t({ ko: "운항 허가 수정", en: "Edit Ops Clearance" })}
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {isCreating
+              ? t({ ko: "운항 허가 신규 등록", en: "Register new ops clearance" })
+              : `Clearance No: ${clearance?.clearanceNo ?? "-"}`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {!isCreating && clearance?.clearanceNo ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => setDeleteOpen(true)}
+            >
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+            </Button>
+          ) : null}
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        <Tabs
+          defaultValue="info"
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
+          <div className="flex-none px-4 pt-3 pb-2">
+            <TabsList
+              className={cn(
+                "grid w-full",
+                isCreating ? "grid-cols-1" : "grid-cols-2"
+              )}
+            >
+              <TabsTrigger value="info">
+                {t({ ko: "기본 정보", en: "Info" })}
+              </TabsTrigger>
+              {!isCreating ? (
+                <TabsTrigger value="system">
+                  {t({ ko: "시스템", en: "System" })}
+                </TabsTrigger>
+              ) : null}
+            </TabsList>
+          </div>
+
+          <ScrollArea className="flex-1 min-h-0">
+            <div className="px-4 pb-4 space-y-4">
+
+              {/* ── Info 탭 ── */}
+              <TabsContent value="info" className="mt-0 space-y-4">
+
+                {/* 식별 정보 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "식별 정보", en: "Identification" })}
+                  </h3>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="clearanceNo"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "허가 번호 *", en: "Clearance No *" })}
+                    </Label>
+                    <Input
+                      id="clearanceNo"
+                      value={form.clearanceNo}
+                      onChange={(e) => update("clearanceNo", e.target.value)}
+                      disabled={!isCreating}
+                      required
+                      className={cn(
+                        "h-9 text-sm font-mono",
+                        !isCreating && "bg-muted text-muted-foreground cursor-not-allowed"
+                      )}
+                      placeholder="e.g. OPS-2026-0001"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="status"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "상태", en: "Status" })}
+                    </Label>
+                    <Select
+                      value={form.status}
+                      onValueChange={(v) => update("status", v === "__NONE__" ? "" : v)}
+                    >
+                      <SelectTrigger id="status" className="h-9 text-sm">
+                        <SelectValue
+                          placeholder={t({ ko: "상태 선택 (선택)", en: "Select status (optional)" })}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__NONE__">
+                          <span className="text-muted-foreground">
+                            {t({ ko: "— 없음 —", en: "— None —" })}
+                          </span>
+                        </SelectItem>
+                        {STATUS_OPTIONS.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {/* 스케줄 연결 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "연결 스케줄", en: "Linked Schedule" })}
+                  </h3>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      {t({ ko: "스케줄 (선택)", en: "Schedule (optional)" })}
+                    </Label>
+                    <SearchableCombobox
+                      items={schedules}
+                      value={form.scheduleId}
+                      onChange={(key) => update("scheduleId", key)}
+                      getKey={(s) => s.id ?? ""}
+                      getSearchText={(s) => formatScheduleLabel(s)}
+                      renderItem={(s) => (
+                        <span className="font-mono text-xs">{formatScheduleLabel(s)}</span>
+                      )}
+                      renderSelected={(s) => (
+                        <span className="font-mono text-xs">{formatScheduleLabel(s)}</span>
+                      )}
+                      placeholder={t({
+                        ko: schedulesLoading ? "불러오는 중…" : "스케줄 선택 (선택)",
+                        en: schedulesLoading ? "Loading…" : "Select schedule (optional)",
+                      })}
+                      searchPlaceholder={t({
+                        ko: "스케줄 번호 / 날짜 / 노선",
+                        en: "Schedule No / Date / Route",
+                      })}
+                      emptyMessage={t({
+                        ko: "일치하는 스케줄 없음",
+                        en: "No matching schedule",
+                      })}
+                      disabled={schedulesLoading}
+                    />
+                  </div>
+                </div>
+
+                {/* 유효기간 및 승인 정보 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "유효기간 및 승인 정보", en: "Validity & Approval" })}
+                  </h3>
+                  <div className="grid gap-3 grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {t({ ko: "유효 시작일", en: "Valid From" })}
+                      </Label>
+                      <DatePickerHybrid
+                        value={form.validFrom}
+                        onChange={(v) => update("validFrom", v)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-muted-foreground">
+                        {t({ ko: "유효 종료일", en: "Valid To" })}
+                      </Label>
+                      <DatePickerHybrid
+                        value={form.validTo}
+                        onChange={(v) => update("validTo", v)}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="approver"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "승인자", en: "Approver" })}
+                    </Label>
+                    <Input
+                      id="approver"
+                      value={form.approver}
+                      onChange={(e) => update("approver", e.target.value)}
+                      className="h-9 text-sm"
+                      placeholder={t({
+                        ko: "예: 홍길동",
+                        en: "e.g. Hong Gil-dong",
+                      })}
+                    />
+                  </div>
+                </div>
+
+                {/* 메모 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "메모", en: "Memo" })}
+                  </h3>
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="memo"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {t({ ko: "메모 (선택)", en: "Memo (optional)" })}
+                    </Label>
+                    <Textarea
+                      id="memo"
+                      value={form.memo}
+                      onChange={(e) => update("memo", e.target.value)}
+                      className="text-sm resize-none"
+                      rows={3}
+                      placeholder={t({
+                        ko: "운항과 정기허가 등 비고 사항",
+                        en: "Notes, e.g. regular ops dept clearance",
+                      })}
+                    />
+                  </div>
+                </div>
+
+              </TabsContent>
+
+              {/* ── System 탭 ── */}
+              {!isCreating && clearance ? (
+                <TabsContent value="system" className="mt-0 space-y-4">
+                  <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
+                    <h3 className="text-sm font-semibold">
+                      {t({ ko: "시스템 정보", en: "System Info" })}
+                    </h3>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      <dt className="text-muted-foreground">
+                        {t({ ko: "등록일시", en: "Created" })}
+                      </dt>
+                      <dd className="font-mono">
+                        {clearance.createdAt
+                          ? new Date(clearance.createdAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                      <dt className="text-muted-foreground">
+                        {t({ ko: "수정일시", en: "Updated" })}
+                      </dt>
+                      <dd className="font-mono">
+                        {clearance.updatedAt
+                          ? new Date(clearance.updatedAt).toLocaleString()
+                          : "-"}
+                      </dd>
+                    </dl>
+                  </div>
+                </TabsContent>
+              ) : null}
+
+            </div>
+          </ScrollArea>
+        </Tabs>
+
+        {/* Footer */}
+        <div className="border-t border-border p-4 flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isBusy}
+          >
+            {t({ ko: "취소", en: "Cancel" })}
+          </Button>
+          <Button type="submit" disabled={isBusy}>
+            {isSaving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                {t({ ko: "저장 중…", en: "Saving..." })}
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                {t({ ko: "운항 허가 저장", en: "Save Clearance" })}
+              </>
+            )}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -220,7 +220,7 @@ export function FleetDetailPanel({
               {/* Profile 탭 */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "항공기 프로필", en: "Aircraft Profile" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "항공기 프로필", en: "Aircraft Profile" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* registrationNo */}
                     <div className="space-y-1.5 col-span-2">
@@ -391,7 +391,7 @@ export function FleetDetailPanel({
               {/* Specs 탭 */}
               <TabsContent value="specs" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "제원", en: "Specifications" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "제원", en: "Specifications" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* maxPassenger */}
                     <div className="space-y-1.5">
@@ -615,7 +615,7 @@ export function FleetDetailPanel({
               {/* Certifications 탭 */}
               <TabsContent value="certifications" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "인증·자격", en: "Certifications" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "인증·자격", en: "Certifications" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* registrationExpiry */}
                     <div className="space-y-1.5">
@@ -679,7 +679,7 @@ export function FleetDetailPanel({
               {!isCreating && aircraft ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                       <dd className="font-mono">

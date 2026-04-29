@@ -17,6 +17,8 @@
 
 | #  | 항목                                        | 상태         | 다음 액션 / 잔여                                       |
 | -- | ----------------------------------------- | ---------- | ------------------------------------------------- |
+| 14 | 헬리포트 Clearance 필드 rename + status enum 좁힘 | ✅ 완료 | 2026-04-29 — BE 갱신, FE 18개 위치 + dashboard 1건 정합화. **완료** 섹션 참조 |
+| 13 | 신규 도메인 3종 (ops-clearances / military-permits / waypoints) | 🟢 BE 반영 | 2026-04-29 — BE 신규 endpoint 7개 + 3개 schema 추가. FE 신규 페이지 **3종 신설 대기** (별도 apply-ui) |
 | 12 | ATD/ATA 기입 시 aircraft 자동 전이 + 사전 가드 | 🟡 요청 전 | 2026-04-29 — FE 임시 처리 완료(클라이언트 사이드 가드 + 추가 PUT). BE 정공법 요청 |
 | 11 | `PassengerResponse` customer registry 스키마 복원 + `SchedulePassengerEntry` 분리 | ✅ 완료 | 2026-04-29 — sync-api 로 BE 반영 확인. **완료** 섹션 참조 |
 | 10 | `ScheduleUpdateRequest.versionNo` 동봉 지원   | 🟡 요청 전    | 2026-04-28 — body 또는 If-Match 헤더 방식 택1 답변 대기      |
@@ -152,6 +154,27 @@
 ---
 
 ## 완료
+
+### 14. 헬리포트 Clearance 필드 rename + status enum 좁힘 — 2026-04-29 반영 완료
+- **BE 변경 (sync-api 감지)**:
+  - `ClearanceRequest` / `ClearanceResponse` 의 `issuer` → `issuerCompany`, `issueDate` → `validFrom`, `expiryDate` → `validTo` rename.
+  - `ClearanceRequest.status` 가 string → 좁은 enum `"ACTIVE" | "EXPIRED"` 로 좁혀짐.
+- **FE 반영 완료**:
+  - `src/components/resource/heliports/heliports-detail-panel.tsx` ~18 위치 일괄 rename (form state 초기값, draft.add/edit save body, 화면 표시, label, input id 등). `status` 는 onValueChange 가드 + Response→state 복사 시점 가드 추가 (BE Response 는 여전히 `string` 이라 좁힘 cast 필요).
+  - `src/components/dashboard/kpi-row.tsx` `c.expiryDate` → `c.validTo` 1건.
+- **검증**: tsc 0 / lint 0 / jest 227 pass.
+
+### 13. 신규 도메인 3종 추가 (Ops Clearance / Military Permit / Waypoint) — 2026-04-29 BE 반영, FE 페이지 대기
+- **BE 변경 (sync-api 감지)**:
+  - **운항 허가** — `/api/v1/ops-clearances` (list/create), `/{clearanceNo}` (detail), `/by-schedule/{scheduleId}` (스케줄별 조회). Schema `OpsClearanceResponse` + Request.
+  - **군 허가** — `/api/v1/military-permits` (list/create), `/{permitNo}` (detail). Schema `MilitaryPermitResponse` + Request. 노선마다 허가 필요 여부 변경, 허가 번호 관리.
+  - **웨이포인트** — `/api/v1/waypoints` (list/create), `/{code}` (detail). 헬리포트 외에 경유점으로 관리. Schema `WaypointResponse` + Request.
+- **FE 잔여 (3개 신규 페이지)**:
+  - `src/app/(main)/resource/ops-clearances/page.tsx` + list/detail panels + 사이드바 링크
+  - `src/app/(main)/resource/military-permits/page.tsx` + 동일 패턴
+  - `src/app/(main)/resource/waypoints/page.tsx` + 동일 패턴
+  - 각 도메인은 서로 독립 — 분할 진행 가능.
+- **다음 단계**: `/apply-ui` 또는 `/ui-task` 로 페이지 신설 (resource/fleet, resource/heliports 패턴 답습).
 
 ### 6. HTTPS 전환 + HttpOnly Cookie 인증 (통합 작업) — 2026-04-29 반영 완료
 - **BE 변경 확인**: BE 가 HTTPS(self-signed cert) 로 서빙 중 — `npm run gen:api` 가 `https://192.168.0.20:8093/api-docs` 호출. 자체 서명 cert 라 dev 머신에선 `NODE_TLS_REJECT_UNAUTHORIZED=0` 1회 우회 필요 (별도 follow-up — BE 담당자에게 mkcert 또는 사내 CA cert 적용 요청 메시지 정리됨).

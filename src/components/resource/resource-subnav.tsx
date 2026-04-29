@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, Plane, Building2, MapPin, Briefcase } from "lucide-react";
+import {
+  Users,
+  Plane,
+  Building2,
+  MapPin,
+  Briefcase,
+  Navigation,
+  Shield,
+  Stamp,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -13,6 +22,9 @@ const tabs = [
   { name: { ko: "크루", en: "Crew" }, href: "/resource/crew", icon: Briefcase },
   { name: { ko: "기체", en: "Fleet" }, href: "/resource/fleet", icon: Plane },
   { name: { ko: "헬리포트", en: "Heliports" }, href: "/resource/heliports", icon: MapPin },
+  { name: { ko: "웨이포인트", en: "Waypoints" }, href: "/resource/waypoints", icon: Navigation },
+  { name: { ko: "군 허가", en: "Military Permits" }, href: "/resource/military-permits", icon: Shield },
+  { name: { ko: "운항 허가", en: "Ops Clearances" }, href: "/resource/ops-clearances", icon: Stamp },
   { name: { ko: "승객", en: "Passengers" }, href: "/resource/passengers", icon: Users },
 ];
 

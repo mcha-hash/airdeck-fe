@@ -213,7 +213,7 @@ export function PassengersDetailPanel({
               {/* Profile 탭 */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* passengerName */}
                     <div className="space-y-1.5 col-span-2">
@@ -413,7 +413,7 @@ export function PassengersDetailPanel({
               {/* Contact 탭 */}
               <TabsContent value="contact" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "연락처", en: "Contact" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "연락처", en: "Contact" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* phone */}
                     <div className="space-y-1.5">
@@ -520,7 +520,7 @@ export function PassengersDetailPanel({
               {/* Identification & Privacy 탭 */}
               <TabsContent value="identification" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "신분·개인정보", en: "Identification & Privacy" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "신분·개인정보", en: "Identification & Privacy" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* idType */}
                     <div className="space-y-1.5">
@@ -621,7 +621,7 @@ export function PassengersDetailPanel({
               {!isCreating && passenger ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                       <dd className="font-mono">

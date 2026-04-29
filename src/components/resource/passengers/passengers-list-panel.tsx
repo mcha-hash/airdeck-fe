@@ -40,19 +40,6 @@ interface PassengersListPanelProps {
   onRetry?: () => void;
 }
 
-const buildColumns = (
-  companyMap: Record<string, string>
-): ColumnDef<Passenger & { id: string }>[] => [
-  { header: "Name", cell: (p) => p.passengerName ?? "-" },
-  { header: "Name(EN)", cell: (p) => p.nameEn ?? "-" },
-  { header: "Phone", cell: (p) => p.phone ?? "-" },
-  {
-    header: "Company",
-    cell: (p) => (p.companyId ? companyMap[p.companyId] ?? p.companyId : "-"),
-  },
-  { header: "Nationality", cell: (p) => p.nationality ?? "-" },
-];
-
 export function PassengersListPanel({
   passengers,
   selectedId,
@@ -68,9 +55,22 @@ export function PassengersListPanel({
   onRetry,
 }: PassengersListPanelProps) {
   const { t } = useLanguage();
-  const columns = React.useMemo(() => buildColumns(companyMap), [companyMap]);
+
+  const columns = React.useMemo<ColumnDef<Passenger & { id: string }>[]>(
+    () => [
+      { header: t({ ko: "이름", en: "Name" }), cell: (p) => p.passengerName ?? "-" },
+      { header: t({ ko: "영문명", en: "Name(EN)" }), cell: (p) => p.nameEn ?? "-" },
+      { header: t({ ko: "전화", en: "Phone" }), cell: (p) => p.phone ?? "-" },
+      {
+        header: t({ ko: "소속", en: "Company" }),
+        cell: (p) => (p.companyId ? companyMap[p.companyId] ?? p.companyId : "-"),
+      },
+      { header: t({ ko: "국적", en: "Nationality" }), cell: (p) => p.nationality ?? "-" },
+    ],
+    [t, companyMap]
+  );
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <PassengersFilters
           onFilter={onFilter}

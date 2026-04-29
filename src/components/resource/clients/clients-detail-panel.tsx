@@ -173,7 +173,7 @@ export function ClientsDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 {/* Basic Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5 col-span-2">
                       <Label
@@ -255,7 +255,7 @@ export function ClientsDetailPanel({
 
                 {/* Contact Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "연락처 정보", en: "Contact Info" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "연락처 정보", en: "Contact Info" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t({ ko: "전화", en: "Phone" })}</Label>
@@ -308,7 +308,7 @@ export function ClientsDetailPanel({
 
                 {/* Memo */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "메모", en: "Memo" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "메모", en: "Memo" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5 col-span-2">
                       <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t({ ko: "비고", en: "Memo" })}</Label>
@@ -327,7 +327,7 @@ export function ClientsDetailPanel({
               {!isCreating && client ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                       <dd className="font-mono">

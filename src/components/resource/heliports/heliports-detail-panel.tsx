@@ -491,10 +491,10 @@ export function HeliportsDetailPanel({
       setEditingClearance({
         clearanceType: found.clearanceType,
         clearanceNo: found.clearanceNo,
-        issuer: found.issuer,
-        issueDate: found.issueDate,
-        expiryDate: found.expiryDate,
-        status: found.status,
+        issuerCompany: found.issuerCompany,
+        validFrom: found.validFrom,
+        validTo: found.validTo,
+        status: (found.status === "ACTIVE" || found.status === "EXPIRED") ? found.status : undefined,
         aircraftType: found.aircraftType,
         memo: found.memo,
       });
@@ -512,10 +512,10 @@ export function HeliportsDetailPanel({
       await addClearance.mutateAsync({
         clearanceType: newClearance.clearanceType.trim(),
         clearanceNo: newClearance.clearanceNo?.trim() || undefined,
-        issuer: newClearance.issuer?.trim() || undefined,
-        issueDate: newClearance.issueDate || undefined,
-        expiryDate: newClearance.expiryDate || undefined,
-        status: newClearance.status?.trim() || undefined,
+        issuerCompany: newClearance.issuerCompany?.trim() || undefined,
+        validFrom: newClearance.validFrom || undefined,
+        validTo: newClearance.validTo || undefined,
+        status: (newClearance.status === "ACTIVE" || newClearance.status === "EXPIRED") ? newClearance.status : undefined,
         aircraftType: newClearance.aircraftType?.trim() || undefined,
         memo: newClearance.memo?.trim() || undefined,
       });
@@ -548,10 +548,10 @@ export function HeliportsDetailPanel({
         body: {
           clearanceType: editingClearance.clearanceType.trim(),
           clearanceNo: editingClearance.clearanceNo?.trim() || undefined,
-          issuer: editingClearance.issuer?.trim() || undefined,
-          issueDate: editingClearance.issueDate || undefined,
-          expiryDate: editingClearance.expiryDate || undefined,
-          status: editingClearance.status?.trim() || undefined,
+          issuerCompany: editingClearance.issuerCompany?.trim() || undefined,
+          validFrom: editingClearance.validFrom || undefined,
+          validTo: editingClearance.validTo || undefined,
+          status: (editingClearance.status === "ACTIVE" || editingClearance.status === "EXPIRED") ? editingClearance.status : undefined,
           aircraftType: editingClearance.aircraftType?.trim() || undefined,
           memo: editingClearance.memo?.trim() || undefined,
         },
@@ -653,7 +653,7 @@ export function HeliportsDetailPanel({
               {/* ── Profile 탭 ── */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "식별 정보", en: "Identification" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "식별 정보", en: "Identification" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label
@@ -784,7 +784,7 @@ export function HeliportsDetailPanel({
               {/* ── Geographic 탭 ── */}
               <TabsContent value="geographic" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold flex items-center gap-2">
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
                     <Navigation className="h-4 w-4 text-primary" />
                     {t({ ko: "지리적 위치", en: "Geographic Position" })}
                   </h3>
@@ -929,7 +929,7 @@ export function HeliportsDetailPanel({
               {/* ── Facilities 탭 ── */}
               <TabsContent value="facilities" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-md font-semibold">{t({ ko: "시설", en: "Facilities" })}</h3>
+                  <h3 className="text-sm font-semibold">{t({ ko: "시설", en: "Facilities" })}</h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">{t({ ko: "반경 (NM)", en: "Radius (NM)" })}</Label>
@@ -1053,7 +1053,7 @@ export function HeliportsDetailPanel({
                           </p>
                         ) : (
                           (clearancesQuery.data ?? []).map((c) => {
-                            const days = daysUntilExpiry(c.expiryDate);
+                            const days = daysUntilExpiry(c.validTo);
                             const isExpired = days !== null && days < 0;
                             const isExpiringSoon =
                               days !== null && days >= 0 && days <= 30;
@@ -1125,14 +1125,14 @@ export function HeliportsDetailPanel({
                                         </Badge>
                                       ) : null}
                                     </div>
-                                    {(c.issuer || c.issueDate || c.expiryDate) ? (
+                                    {(c.issuerCompany || c.validFrom || c.validTo) ? (
                                       <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-                                        {c.issuer ? (
-                                          <span>발급: {c.issuer}</span>
+                                        {c.issuerCompany ? (
+                                          <span>발급: {c.issuerCompany}</span>
                                         ) : null}
-                                        {(c.issueDate || c.expiryDate) ? (
+                                        {(c.validFrom || c.validTo) ? (
                                           <span className="font-mono">
-                                            {c.issueDate ?? "-"} ~ {c.expiryDate ?? "-"}
+                                            {c.validFrom ?? "-"} ~ {c.validTo ?? "-"}
                                           </span>
                                         ) : null}
                                       </div>
@@ -1186,16 +1186,16 @@ export function HeliportsDetailPanel({
                                       </div>
                                       <div className="space-y-1.5">
                                         <Label
-                                          htmlFor={`edit-clearance-issuer-${c.id}`}
+                                          htmlFor={`edit-clearance-issuerCompany-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
                                           {t({ ko: "발급기관", en: "Issuer" })}
                                         </Label>
                                         <Input
-                                          id={`edit-clearance-issuer-${c.id}`}
-                                          value={editingClearance.issuer ?? ""}
+                                          id={`edit-clearance-issuerCompany-${c.id}`}
+                                          value={editingClearance.issuerCompany ?? ""}
                                           onChange={(e) =>
-                                            updateEditingClearance("issuer", e.target.value || undefined)
+                                            updateEditingClearance("issuerCompany", e.target.value || undefined)
                                           }
                                           className="h-9 text-sm"
                                         />
@@ -1221,9 +1221,9 @@ export function HeliportsDetailPanel({
                                           {t({ ko: "발급일", en: "Issue Date" })}
                                         </Label>
                                         <DatePickerHybrid
-                                          value={editingClearance.issueDate ?? ""}
+                                          value={editingClearance.validFrom ?? ""}
                                           onChange={(v) =>
-                                            updateEditingClearance("issueDate", v || undefined)
+                                            updateEditingClearance("validFrom", v || undefined)
                                           }
                                           className="h-9"
                                         />
@@ -1233,9 +1233,9 @@ export function HeliportsDetailPanel({
                                           {t({ ko: "만료일", en: "Expiry Date" })}
                                         </Label>
                                         <DatePickerHybrid
-                                          value={editingClearance.expiryDate ?? ""}
+                                          value={editingClearance.validTo ?? ""}
                                           onChange={(v) =>
-                                            updateEditingClearance("expiryDate", v || undefined)
+                                            updateEditingClearance("validTo", v || undefined)
                                           }
                                           className="h-9"
                                         />
@@ -1247,7 +1247,7 @@ export function HeliportsDetailPanel({
                                         <Select
                                           value={editingClearance.status ?? ""}
                                           onValueChange={(v) =>
-                                            updateEditingClearance("status", v || undefined)
+                                            updateEditingClearance("status", (v === "ACTIVE" || v === "EXPIRED") ? v : undefined)
                                           }
                                         >
                                           <SelectTrigger className="h-9 text-sm">
@@ -1413,17 +1413,17 @@ export function HeliportsDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label
-                              htmlFor="new-clearance-issuer"
+                              htmlFor="new-clearance-issuerCompany"
                               className="text-xs font-medium text-muted-foreground"
                             >
                               {t({ ko: "발급기관", en: "Issuer" })}
                             </Label>
                             <Input
-                              id="new-clearance-issuer"
-                              value={newClearance.issuer ?? ""}
+                              id="new-clearance-issuerCompany"
+                              value={newClearance.issuerCompany ?? ""}
                               onChange={(e) =>
                                 updateNewClearance(
-                                  "issuer",
+                                  "issuerCompany",
                                   e.target.value || undefined
                                 )
                               }
@@ -1456,9 +1456,9 @@ export function HeliportsDetailPanel({
                               {t({ ko: "발급일", en: "Issue Date" })}
                             </Label>
                             <DatePickerHybrid
-                              value={newClearance.issueDate ?? ""}
+                              value={newClearance.validFrom ?? ""}
                               onChange={(v) =>
-                                updateNewClearance("issueDate", v || undefined)
+                                updateNewClearance("validFrom", v || undefined)
                               }
                               className="h-9"
                             />
@@ -1468,9 +1468,9 @@ export function HeliportsDetailPanel({
                               {t({ ko: "만료일", en: "Expiry Date" })}
                             </Label>
                             <DatePickerHybrid
-                              value={newClearance.expiryDate ?? ""}
+                              value={newClearance.validTo ?? ""}
                               onChange={(v) =>
-                                updateNewClearance("expiryDate", v || undefined)
+                                updateNewClearance("validTo", v || undefined)
                               }
                               className="h-9"
                             />
@@ -1482,7 +1482,7 @@ export function HeliportsDetailPanel({
                             <Select
                               value={newClearance.status ?? ""}
                               onValueChange={(v) =>
-                                updateNewClearance("status", v || undefined)
+                                updateNewClearance("status", (v === "ACTIVE" || v === "EXPIRED") ? v : undefined)
                               }
                             >
                               <SelectTrigger className="h-9 text-sm">
@@ -1556,7 +1556,7 @@ export function HeliportsDetailPanel({
               {!isCreating && heliport ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-md font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                       <dd className="font-mono">

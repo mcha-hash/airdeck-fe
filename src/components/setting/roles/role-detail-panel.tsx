@@ -252,7 +252,7 @@ export function RoleDetailPanel({
                 {!isCreating && role ? (
                   <TabsContent value="system" className="space-y-4 mt-0">
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                      <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+                      <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                         <Settings className="h-4 w-4 text-primary" />
                         {t({ ko: "시스템 정보", en: "System Info" })}
                       </h3>

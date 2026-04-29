@@ -38,25 +38,6 @@ interface ClientsListPanelProps {
   onRetry?: () => void;
 }
 
-const columns: ColumnDef<Company & { id: string }>[] = [
-  {
-    header: "Company",
-    cell: (c) => c.companyName ?? "-",
-    cellClassName: "font-medium",
-  },
-  { header: "CEO", cell: (c) => c.ceoName ?? "-" },
-  { header: "Phone", cell: (c) => c.phone ?? c.contactPhone ?? "-" },
-  {
-    header: "Status",
-    cell: (c) => (
-      <StatusBadge
-        config={COMPANY_STATUS}
-        value={(c.status ?? "").toUpperCase()}
-      />
-    ),
-  },
-];
-
 export function ClientsListPanel({
   clients,
   selectedId,
@@ -70,8 +51,31 @@ export function ClientsListPanel({
   onRetry,
 }: ClientsListPanelProps) {
   const { t } = useLanguage();
+
+  const columns = React.useMemo<ColumnDef<Company & { id: string }>[]>(
+    () => [
+      {
+        header: t({ ko: "거래처명", en: "Company" }),
+        cell: (c) => c.companyName ?? "-",
+        cellClassName: "font-medium",
+      },
+      { header: t({ ko: "대표", en: "CEO" }), cell: (c) => c.ceoName ?? "-" },
+      { header: t({ ko: "전화", en: "Phone" }), cell: (c) => c.phone ?? c.contactPhone ?? "-" },
+      {
+        header: t({ ko: "상태", en: "Status" }),
+        cell: (c) => (
+          <StatusBadge
+            config={COMPANY_STATUS}
+            value={(c.status ?? "").toUpperCase()}
+          />
+        ),
+      },
+    ],
+    [t]
+  );
+
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <ClientsFilters onFilter={onFilter} />
         <div className="flex justify-between items-center gap-2">

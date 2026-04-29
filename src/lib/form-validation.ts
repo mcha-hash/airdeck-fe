@@ -127,6 +127,43 @@ export const dailyFlightLogSchema = z.object({
   modifier: nonEmptyString,
 });
 
+// OpsClearance
+export const opsClearanceSchema = z
+  .object({
+    clearanceNo: z.string().trim().min(1, "허가 번호를 입력하세요."),
+    scheduleId: z.string().optional(),
+    approver: z.string().optional(),
+    validFrom: z.string().optional(),
+    validTo: z.string().optional(),
+    status: z.string().optional(),
+    memo: z.string().optional(),
+  })
+  .refine((d) => !d.validFrom || !d.validTo || d.validFrom <= d.validTo, {
+    message: "유효 종료일이 시작일보다 이전입니다.",
+    path: ["validTo"],
+  });
+
+// MilitaryPermit
+export const militaryPermitSchema = z
+  .object({
+    permitNo: z.string().trim().min(1, "허가 번호를 입력하세요."),
+    departureHeliportId: z.string().optional(),
+    arrivalHeliportId: z.string().optional(),
+    waypointSequence: z.array(z.string()).optional(),
+    issuingAuthority: z.string().optional(),
+    validFrom: z.string().optional(),
+    validTo: z.string().optional(),
+    status: z.string().optional(),
+    documentPath: z.string().optional(),
+  })
+  .refine(
+    (d) => !d.validFrom || !d.validTo || d.validFrom <= d.validTo,
+    {
+      message: "유효 종료일이 시작일보다 이전입니다.",
+      path: ["validTo"],
+    }
+  );
+
 // Zod safeParse 실패 결과를 path[0] 기준 평탄 맵으로 변환
 export function flattenIssues(
   issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>

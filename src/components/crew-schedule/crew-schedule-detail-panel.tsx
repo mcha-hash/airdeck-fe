@@ -90,7 +90,7 @@ function InfoRow({ label, value, mono }: { label: string; value: React.ReactNode
 function SectionCard({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="rounded-lg border p-3 space-y-3 bg-card">
-      <h3 className="text-md font-semibold text-foreground flex items-center gap-2">
+      <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
         {icon}
         {title}
       </h3>

@@ -28,7 +28,7 @@ function toYmd(date: Date | undefined): string | undefined {
   return `${y}-${m}-${d}`;
 }
 
-export default function SchedulePage() {
+function SchedulePageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
@@ -215,5 +215,14 @@ export default function SchedulePage() {
         />
       </div>
     </div>
+  );
+}
+
+// useSearchParams 가 prerender 시 CSR bailout — Suspense wrap 으로 정적 셸 분리.
+export default function SchedulePage() {
+  return (
+    <React.Suspense>
+      <SchedulePageInner />
+    </React.Suspense>
   );
 }

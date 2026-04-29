@@ -124,7 +124,7 @@ export function EventLogDetailPanel({
           {log ? (
             <>
               <div className="rounded-lg border p-4 space-y-3 bg-card">
-                <h3 className="text-md font-semibold text-foreground">
+                <h3 className="text-sm font-semibold text-foreground">
                   {log.title ?? "(no title)"}
                 </h3>
                 <div className="flex items-center gap-1.5 flex-wrap">
