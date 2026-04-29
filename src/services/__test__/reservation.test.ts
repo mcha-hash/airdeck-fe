@@ -91,7 +91,13 @@ describe("reservation services", () => {
     await createReservation(createBody);
     expect(postMock).toHaveBeenCalledWith("/api/v1/reservation-contracts", createBody);
 
-    const updateBody = { purpose: "Medical", memo: "수정" };
+    const updateBody = {
+      companyId: "c1",
+      startDate: "2026-04-20",
+      endDate: "2026-04-21",
+      purpose: "Medical",
+      memo: "수정",
+    };
     await updateReservation("r1", updateBody);
     expect(putMock).toHaveBeenCalledWith(
       "/api/v1/reservation-contracts/r1",

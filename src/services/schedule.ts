@@ -24,21 +24,12 @@ export type Schedule = Omit<
   atd?: LocalTime;
   ata?: LocalTime;
 };
-export type ScheduleDetail = Omit<
-  components["schemas"]["ScheduleDetailResponse"],
-  "etd" | "eta" | "atd" | "ata"
-> & {
-  etd?: LocalTime;
-  eta?: LocalTime;
-  atd?: LocalTime;
-  ata?: LocalTime;
-};
-export type ScheduleCreateRequest = Omit<
-  components["schemas"]["ScheduleCreateRequest"],
-  "etd" | "eta"
-> & { etd?: LocalTime; eta?: LocalTime };
-export type ScheduleUpdateRequest = Omit<
-  components["schemas"]["ScheduleUpdateRequest"],
+// BE 가 ScheduleDetailResponse 를 ScheduleResponse 로 통합 (sync 2026-04-28).
+// 새 ScheduleResponse 가 fplId/wbId/briefingId/versionNo 등 detail 필드를 모두 포함.
+export type ScheduleDetail = Schedule;
+// BE ScheduleCreateRequest + ScheduleUpdateRequest → 단일 ScheduleRequest (sync 2026-04-29).
+export type ScheduleRequest = Omit<
+  components["schemas"]["ScheduleRequest"],
   "etd" | "eta"
 > & { etd?: LocalTime; eta?: LocalTime };
 export type StatusChangeRequest =
@@ -62,9 +53,19 @@ export type ScheduleCrew = components["schemas"]["CrewResponse"] & {
   employeeNo?: string;
 };
 export type CrewAssignRequest = components["schemas"]["CrewAssignRequest"];
-export type SchedulePassenger = components["schemas"]["PassengerResponse"];
+// BE schedule manifest row 는 SchedulePassengerEntry (sync 2026-04-29).
+export type SchedulePassengerEntry = components["schemas"]["SchedulePassengerEntry"];
+export type SchedulePassenger = SchedulePassengerEntry;
 export type PassengerAddRequest =
   components["schemas"]["PassengerAddRequest"];
+
+// Briefing (sync 2026-04-28 신규)
+export type Briefing = components["schemas"]["BriefingResponse"];
+export type BriefingCreateRequest =
+  components["schemas"]["BriefingCreateRequest"];
+
+// 운항 export (briefing + flightplan + weightBalance + meta 합성)
+export type OperationExport = components["schemas"]["OperationExport"];
 
 export interface ScheduleListParams {
   startDate?: string;
@@ -103,6 +104,8 @@ export const scheduleKeys = {
     [...scheduleKeys.detail(scheduleId), "crew"] as const,
   passengers: (scheduleId: string) =>
     [...scheduleKeys.detail(scheduleId), "passengers"] as const,
+  briefing: (scheduleId: string) =>
+    [...scheduleKeys.detail(scheduleId), "briefing"] as const,
 };
 
 export function formatLocalTime(time: LocalTime | undefined): string {
@@ -134,7 +137,7 @@ export async function fetchScheduleDetail(
 }
 
 export async function createSchedule(
-  body: ScheduleCreateRequest,
+  body: ScheduleRequest,
   init?: { skipErrorToast?: boolean }
 ): Promise<Schedule> {
   return apiClient.post<Schedule>(BASE, body, init);
@@ -142,7 +145,7 @@ export async function createSchedule(
 
 export async function updateSchedule(
   id: string,
-  body: ScheduleUpdateRequest
+  body: ScheduleRequest
 ): Promise<Schedule> {
   return apiClient.put<Schedule>(`${BASE}/${id}`, body);
 }
@@ -194,17 +197,19 @@ export async function assignCrew(
   return apiClient.post<ScheduleCrew>(`${BASE}/${scheduleId}/crew`, body);
 }
 
+// BE path 변경: /crew/{crewId} → /crew/{employeeNo} (sync 2026-04-28).
+// 자연키(직원번호) 기반으로 crew assignment 제거.
 export async function removeCrew(
   scheduleId: string,
-  crewId: string
+  employeeNo: string
 ): Promise<void> {
-  await apiClient.delete<void>(`${BASE}/${scheduleId}/crew/${crewId}`);
+  await apiClient.delete<void>(`${BASE}/${scheduleId}/crew/${employeeNo}`);
 }
 
 export async function fetchSchedulePassengers(
   scheduleId: string
-): Promise<SchedulePassenger[]> {
-  return apiClient.get<SchedulePassenger[]>(
+): Promise<SchedulePassengerEntry[]> {
+  return apiClient.get<SchedulePassengerEntry[]>(
     `${BASE}/${scheduleId}/passengers`
   );
 }
@@ -212,8 +217,8 @@ export async function fetchSchedulePassengers(
 export async function addSchedulePassenger(
   scheduleId: string,
   body: PassengerAddRequest
-): Promise<SchedulePassenger> {
-  return apiClient.post<SchedulePassenger>(
+): Promise<SchedulePassengerEntry> {
+  return apiClient.post<SchedulePassengerEntry>(
     `${BASE}/${scheduleId}/passengers`,
     body
   );
@@ -247,7 +252,7 @@ export function useScheduleDetail(id: string | null | undefined) {
 export function useCreateSchedule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: ScheduleCreateRequest) => createSchedule(body),
+    mutationFn: (body: ScheduleRequest) => createSchedule(body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
     },
@@ -257,7 +262,7 @@ export function useCreateSchedule() {
 export function useUpdateSchedule() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: ScheduleUpdateRequest }) =>
+    mutationFn: ({ id, body }: { id: string; body: ScheduleRequest }) =>
       updateSchedule(id, body),
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
@@ -339,7 +344,7 @@ export function useAssignCrew(scheduleId: string) {
 export function useRemoveCrew(scheduleId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (crewId: string) => removeCrew(scheduleId, crewId),
+    mutationFn: (employeeNo: string) => removeCrew(scheduleId, employeeNo),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.crews(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
@@ -351,7 +356,7 @@ export function useRemoveCrew(scheduleId: string) {
 export function useSchedulePassengers(
   scheduleId: string | null | undefined
 ) {
-  return useQuery<SchedulePassenger[]>({
+  return useQuery<SchedulePassengerEntry[]>({
     queryKey: scheduleKeys.passengers(scheduleId ?? ""),
     queryFn: () => fetchSchedulePassengers(scheduleId as string),
     enabled: Boolean(scheduleId),
@@ -380,6 +385,64 @@ export function useRemoveSchedulePassenger(scheduleId: string) {
       qc.invalidateQueries({ queryKey: scheduleKeys.passengers(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+    },
+  });
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Briefing & Operation Export (sync 2026-04-28 신규)
+// ────────────────────────────────────────────────────────────────────────────
+
+export async function fetchBriefing(scheduleId: string): Promise<Briefing> {
+  return apiClient.get<Briefing>(`${BASE}/${scheduleId}/briefing`);
+}
+
+export async function upsertBriefing(
+  scheduleId: string,
+  body: BriefingCreateRequest
+): Promise<Briefing> {
+  return apiClient.post<Briefing>(`${BASE}/${scheduleId}/briefing`, body);
+}
+
+export async function confirmBriefing(scheduleId: string): Promise<void> {
+  await apiClient.post<void>(`${BASE}/${scheduleId}/briefing/confirm`, {});
+}
+
+export async function fetchOperationExport(
+  scheduleId: string
+): Promise<OperationExport> {
+  return apiClient.get<OperationExport>(`${BASE}/${scheduleId}/operation-export`);
+}
+
+export function useBriefing(scheduleId: string | null | undefined) {
+  return useQuery<Briefing>({
+    queryKey: scheduleKeys.briefing(scheduleId ?? ""),
+    queryFn: () => fetchBriefing(scheduleId as string),
+    enabled: Boolean(scheduleId),
+    // 404 (브리핑 미생성) 는 정상 케이스. retry off.
+    retry: false,
+  });
+}
+
+export function useUpsertBriefing(scheduleId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BriefingCreateRequest) =>
+      upsertBriefing(scheduleId, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.briefing(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+    },
+  });
+}
+
+export function useConfirmBriefing(scheduleId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => confirmBriefing(scheduleId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.briefing(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
     },
   });
 }

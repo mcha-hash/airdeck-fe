@@ -11,12 +11,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 // DayPicker 관련 타입을 가져와서 활용
-import { DateRange, DayPickerProps } from "react-day-picker";
+import { DateRange } from "react-day-picker";
+
+type SelectedValue = Date | DateRange | Date[] | undefined;
 
 // mode에 따른 타입을 명확히 구분하기 위한 인터페이스 확장
 interface CalendarWithSelectsProps {
-  selected?: any; // 내부에서 타입을 추론하기 어려우므로 any 처리하거나 세부 유니온 정의
-  onSelect?: (date: any) => void;
+  selected?: SelectedValue;
+  onSelect?: (date: SelectedValue) => void;
   initialFocus?: boolean;
   mode?: "single" | "range" | "multiple";
   month?: Date;
@@ -28,6 +30,8 @@ interface CalendarWithSelectsProps {
 export function CalendarWithSelects({
   selected,
   onSelect,
+  // initialFocus는 외부 API 인터페이스 용도로 노출되지만 현재 내부적으로 미사용
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   initialFocus,
   mode = "single",
   month: controlledMonth,
@@ -88,8 +92,8 @@ export function CalendarWithSelects({
     onMonthChange?.(newDate);
   };
 
-  // handleSelect의 매개변수 타입을 any로 처리하여 Calendar와의 타입 충돌 방지
-  const handleSelect = (newDate: any) => {
+  // handleSelect의 매개변수 타입을 SelectedValue로 처리하여 Calendar와의 타입 충돌 방지
+  const handleSelect = (newDate: SelectedValue) => {
     onSelect?.(newDate);
 
     // mode가 single일 때만 선택 시 해당 월로 이동하는 로직 처리
@@ -135,16 +139,16 @@ export function CalendarWithSelects({
         </Select>
       </div>
 
-      <Calendar
-        mode={mode as any}
-        selected={selected}
-        onSelect={handleSelect}
-        month={displayMonth}
-        className="px-0 py-0 pt-2"
-        onMonthChange={setMonthState}
-        fixedWeeks={fixedWeeks}
-        numberOfMonths={numberOfMonths}
-      />
+      {React.createElement(Calendar as React.ComponentType<Record<string, unknown>>, {
+        mode,
+        selected,
+        onSelect: handleSelect,
+        month: displayMonth,
+        className: "px-0 py-0 pt-2",
+        onMonthChange: setMonthState,
+        fixedWeeks,
+        numberOfMonths,
+      })}
     </div>
   );
 }

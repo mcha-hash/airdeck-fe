@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Plus, AlertCircle, Loader2 } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
+import type { FilterRecord } from "@/components/common/dynamic-filters";
 
 export default function UsersPageClient() {
   const { t } = useLanguage();
@@ -26,7 +27,7 @@ export default function UsersPageClient() {
   const [selectedItem, setSelectedItem] = React.useState<UserResponse | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
-  const [filters, setFilters] = React.useState<Record<string, string>>({});
+  const [filters, setFilters] = React.useState<FilterRecord>({});
 
   const { data: users = [], isLoading, isError } = useUserList();
   const createUser = useCreateUser();
@@ -48,24 +49,28 @@ export default function UsersPageClient() {
 
   // 클라이언트 사이드 필터링
   const filteredUsers = React.useMemo(() => {
+    const fullName = typeof filters.fullName === "string" ? filters.fullName : undefined;
+    const userId = typeof filters.userId === "string" ? filters.userId : undefined;
+    const role = typeof filters.role === "string" ? filters.role : undefined;
+
     let result = [...users];
-    if (filters.fullName) {
+    if (fullName) {
       result = result.filter((u) =>
-        (u.fullName ?? "").toLowerCase().includes(filters.fullName.toLowerCase())
+        (u.fullName ?? "").toLowerCase().includes(fullName.toLowerCase())
       );
     }
-    if (filters.userId) {
+    if (userId) {
       result = result.filter((u) =>
-        (u.userId ?? "").toLowerCase().includes(filters.userId.toLowerCase())
+        (u.userId ?? "").toLowerCase().includes(userId.toLowerCase())
       );
     }
-    if (filters.role && filters.role !== "All") {
-      result = result.filter((u) => (u.roles ?? []).includes(filters.role));
+    if (role && role !== "All") {
+      result = result.filter((u) => (u.roles ?? []).includes(role));
     }
     return result;
   }, [users, filters]);
 
-  const handleFilter = (f: Record<string, string>) => setFilters(f);
+  const handleFilter = (f: FilterRecord) => setFilters(f);
 
   const handleSelectItem = (item: UserResponse) => {
     setSelectedItem(item);

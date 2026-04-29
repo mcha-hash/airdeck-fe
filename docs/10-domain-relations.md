@@ -2,10 +2,11 @@
 
 | 항목       | 내용       |
 | ---------- | ---------- |
-| 버전       | 1.0.0      |
+| 버전       | 1.1.0      |
 | 작성일     | 2026-04-22 |
+| 최종 수정일 | 2026-04-28 |
 | 작성자     | junghoon   |
-| 기준 ERD   | v2.0.1     |
+| 기준 ERD   | v2.2.0     |
 
 ### 참조 문서
 
@@ -24,33 +25,33 @@
 
 ---
 
-## 1. 세 엔티티의 역할과 생명주기
+## 1. 두 엔티티의 역할과 생명주기
 
 | 엔티티 | 역할 | 생성 타이밍 |
 |---|---|---|
-| `reservation_contract` | 거래처와 체결하는 기간 단위 계약. 여러 운항편을 하나의 계약으로 묶는 최상위 단위 | 영업이 거래처와 합의 후 수동 생성 |
-| `reservation_schedule` | 계약 내 개별 운항편 예약 단위. 아직 실제 자원 미배정 "요청" 상태 | 계약 생성 시 또는 이후 편 단위 추가 |
-| `operation_schedule` | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위 | 디스패처가 예약 확정 시 생성 (or B-007 독립 생성) |
+| `reservation_contract` | 거래처와 체결하는 계약 메타데이터(기간/비용/상태). 여러 운항편을 하나의 계약으로 묶는 최상위 단위 | 영업이 거래처와 합의 후 수동 생성 |
+| `operation_schedule` | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위. 승무원(`crew_assignments[]`) 과 탑승객(`passengers[]`) 을 임베디드 리스트로 보유 | 디스패처가 계약 확정 후 직접 생성 (or B-007 독립 생성) |
+
+> **v2.2.0 변경**: `reservation_schedule` 엔티티가 폐기되어 `reservation_contract` 가 `operation_schedule` 에 1:N 직결된다. 편 단위 정보(origin/destination/시간/탑승인원) 는 `operation_schedule` 에서만 관리.
 
 **카디널리티**
 
 ```
 customer_company  1 ── *  reservation_contract
-                            1 ── *  reservation_schedule
-                                    1 ── 0..1  operation_schedule
+                            1 ── *  operation_schedule
 ```
 
-- 예약 → 운항이 `0..1`인 이유: 예약이 확정 없이 취소될 수 있고, 확정 시 정확히 1건의 운항 레코드만 매핑 (`operation_schedule.reservation_schedule_id` nullable).
-- **B-007**: 자체 훈련·정비 비행처럼 예약 없이 운항을 독립 생성 가능.
+- 계약 → 운항이 `1:*` 인 이유: 한 계약 내에 여러 운항편(편도/왕복/다구간) 을 직접 연결.
+- `operation_schedule.reservation_contract_id` 는 nullable.
+- **B-007**: 자체 훈련·정비 비행처럼 계약 없이 운항을 독립 생성 가능 (`reservation_contract_id = NULL`).
 
 ---
 
 ## 2. 상태 전환 흐름
 
 ```
-[contract]       DRAFT → CONFIRMED → EXECUTING → COMPLETED
-                             ↘ CANCELED → (B-008) 하위 operation 모두 CANCELED
-[reservation_schedule]  PENDING → CONFIRMED → EXECUTING → COMPLETED / CANCELED
+[contract]              DRAFT → CONFIRMED → EXECUTING → COMPLETED
+                                    ↘ CANCELED → (B-008) 하위 operation 모두 CANCELED
 [operation_schedule]    PENDING ─(B-010 기체+PIC)─→ PLANNED
                                  ─(B-011 FPL 승인)─→ CONFIRMED
                                  ─(B-012 ATD)─→ IN_FLIGHT
@@ -60,11 +61,11 @@ customer_company  1 ── *  reservation_contract
 | 규칙 | 트리거 | 결과 |
 |---|---|---|
 | B-008 | contract CANCELED | 하위 모든 operation_schedule → CANCELED |
-| B-009 | 모든 reservation_schedule COMPLETED | contract → COMPLETED 자동 |
-| B-010 | 기체 + PIC 모두 배정 완료 | operation PENDING → PLANNED |
+| B-009 | 계약 내 모든 operation_schedule FINISHED | contract → COMPLETED 자동 |
+| B-010 | 기체 + PIC(`crew_assignments[].role='pic'`) 배정 완료 | operation PENDING → PLANNED |
 | B-011 | FPL 승인 완료 | PLANNED → CONFIRMED |
 | B-012 | actual_departure(ATD) 기록 | CONFIRMED → IN_FLIGHT |
-| B-013 | actual_arrival(ATA) 기록 | IN_FLIGHT → FINISHED + 비행시간 자동 갱신 |
+| B-013 | actual_arrival(ATA) 기록 | IN_FLIGHT → FINISHED + crew_assignments[] PIC/SIC 비행시간 자동 갱신 |
 | B-014 | (제약) IN_FLIGHT 상태 | CANCELED 전환 불가. 그 외 상태에서만 취소 가능 |
 
 ---
@@ -85,23 +86,24 @@ customer_company  1 ── *  reservation_contract
 
 ```
 crew_member  1:N  crew_experience (기종별 자격 보유 이력)
-crew_member  1:N  operation_crew  N:1  operation_schedule   ← N:N 해소 테이블
+crew_member  ↘  operation_schedule.crew_assignments[].crew_member_id (임베디드 참조)
 ```
 
-- `operation_crew.role`로 PIC/SIC/CREW 구분
-- **B-003**: PIC 1건 필수 (SIC는 선택)
-- **B-001**: 배정할 기체의 `aircraft_type`에 대한 `crew_experience.qualification_status = QUALIFIED` 필수
-- **B-002**: 동일 시간대 중복 배정 금지
+- `operation_schedule.crew_assignments[]` 임베디드 리스트의 `role` 으로 PIC/SIC/CREW 구분
+- **B-003**: `crew_assignments[].role='pic'` 1건 필수 (SIC 는 0~1 선택)
+- **B-001**: 배정할 기체의 `aircraft_type` 에 대한 `crew_experience.qualification_status = QUALIFIED` 필수
+- **B-002**: 동일 시간대 한 crew_member 가 여러 operation_schedule 의 crew_assignments[] 에 동시 등장 금지
 
 ---
 
 ## 4. 탑승객 연결 (스냅샷 의미)
 
 ```
-customer_passenger  N:N  flight_passenger_manifest  N:1  operation_schedule
+customer_passenger  ↘  operation_schedule.passengers[].customer_passenger_id (임베디드 참조)
 ```
 
-- `flight_passenger_manifest`는 **운항 생성 시점의 스냅샷**. 이후 `customer_passenger` 원본이 수정/삭제되어도 과거 명단은 불변(**B-016/017**) — 항공법상 증거 자료 보존 목적.
+- `operation_schedule.passengers[]` 는 **운항 생성/탑승 확정 시점의 스냅샷**. 각 항목에 `customer_passenger_id`, `name_snapshot`, `contact_snapshot`, `seat_number`, `notes` 를 보유.
+- `name_snapshot` / `contact_snapshot` 복사 보존으로 `customer_passenger` 원본이 수정/삭제되어도 과거 명단은 불변(**B-016/017**) — 항공법상 증거 자료 보존 목적.
 - `deleted_at` soft delete, `data_expiry_date` 경과 시 자동 아카이빙(**B-015/022**).
 
 ---
@@ -135,25 +137,23 @@ customer_passenger  N:N  flight_passenger_manifest  N:1  operation_schedule
   │ 계약 체결
   ▼
 reservation_contract  [DRAFT → CONFIRMED]
-  │ 편 단위 추가
-  ▼
-reservation_schedule  [PENDING → CONFIRMED]
-  │ 디스패처 확정 (B-006)  ※ B-007: 예약 없이도 아래 단계 직접 생성 가능
+  │ 디스패처가 계약 기반으로 운항편 직접 생성 (B-006)  ※ B-007: 계약 없이도 직접 생성 가능
   ▼
 operation_schedule  [PENDING]
     ├─ 기체(aircraft_info) 배정 ─┐
-    ├─ PIC(crew_member) 배정   ─┴─→ [PLANNED]  (B-010)
+    ├─ crew_assignments[] 에 PIC 추가 ─┴─→ [PLANNED]  (B-010)
+    ├─ crew_assignments[] 에 SIC/Crew 추가 (선택)
+    ├─ passengers[] 에 탑승객 스냅샷 임베디드 (name/contact 복사)
     ├─ 헬리포트 인가 검증 (B-019)
     ├─ FPL 승인              → [CONFIRMED] (B-011)
-    ├─ 탑승객 manifest 스냅샷 고정
     ├─ briefing_packet / weight_balance / operation_flightplan 작성
     │
     │ ATD 기록               → [IN_FLIGHT] (B-012)
     │ ATA 기록               → [FINISHED]  (B-013)
-    │     └─ 승무원 비행시간 자동 갱신 (B-020)
-    │     └─ daily_operation_log에 귀속
+    │     └─ crew_assignments[] PIC/SIC 비행시간 자동 갱신 (B-020)
+    │     └─ daily_operation_log 에 귀속
     │
-    ▼ (모든 편 FINISHED)
+    ▼ (계약 내 모든 편 FINISHED)
 reservation_contract → [COMPLETED] 자동 전환 (B-009)
 ```
 
@@ -165,17 +165,17 @@ reservation_contract → [COMPLETED] 자동 전환 (B-009)
    - `operation_schedule` 상태(PENDING → PLANNED → … → FINISHED)는 **BE가 트리거** (B-010/011/012/013).
    - FE는 상태를 직접 PATCH하지 말고 "ATD 입력", "FPL 승인" 같은 **액션 버튼**을 제공해 규칙 우회를 방지할 것.
 
-2. **flight_passenger_manifest 스냅샷 불변성**
-   - "customer_passenger 마스터 편집" vs "이번 운항 명단 편집"을 UI에서 명확히 분리.
-   - 운항 확정 후 마스터 수정은 과거 명단에 반영되지 않음을 사용자에게 가시적으로 알릴 것(배지, 섹션 분리 등).
+2. **passengers[] 스냅샷 불변성**
+   - "customer_passenger 마스터 편집" vs "이번 운항의 passengers[] 편집"을 UI에서 명확히 분리.
+   - 운항 확정 시점에 `name_snapshot`/`contact_snapshot` 이 복사되며, 이후 마스터 수정은 과거 운항의 passengers[] 에 반영되지 않음을 사용자에게 가시적으로 알릴 것(배지, 섹션 분리 등).
 
 3. **weight_balance 1:N 이력 뷰**
    - 운항 상세에서 "**현재 APPROVED인 최신 W&B**" + "**이력 목록**"을 분리해 표시.
    - FE 쿼리/필터에 `status=APPROVED` 조건 명시.
 
 4. **B-007 독립 운항 생성 경로 분기**
-   - `reservation_schedule_id = null`을 허용.
-   - FE 운항 생성 폼에서 "예약 연결 없이 생성" 경로 시 거래처/계약 필드를 optional로 렌더링.
+   - `reservation_contract_id = null` 을 허용.
+   - FE 운항 생성 폼에서 "계약 연결 없이 생성" 경로 시 거래처/계약 필드를 optional 로 렌더링.
 
 5. **B-008 계약 취소 연쇄 경고**
    - 계약 취소 전에 "하위 운항 N건이 함께 취소됩니다" 확인 다이얼로그 필수.
@@ -212,6 +212,6 @@ reservation_contract → [COMPLETED] 자동 전환 (B-009)
 
 | 항목 | 내용 |
 |---|---|
-| 최종 검토일 | 2026-04-22 |
+| 최종 검토일 | 2026-04-28 |
 | 갱신 트리거 | ERD 버전 변경, 비즈니스 규칙(B-00x) 추가/변경, 새 도메인 엔티티 추가 시 |
 | 담당자 | junghoon |

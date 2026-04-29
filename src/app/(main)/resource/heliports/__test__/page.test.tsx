@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import HeliportsPage from "@/app/(main)/resource/heliports/page";
 
 const getMock = jest.fn();
@@ -20,16 +20,11 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <HeliportsPage />
-    </QueryClientProvider>
-  );
-}
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  usePathname: () => "/resource/heliports",
+}));
 
 describe("HeliportsPage", () => {
   beforeEach(() => {
@@ -49,7 +44,7 @@ describe("HeliportsPage", () => {
         status: "ACTIVE",
       },
     ]);
-    renderPage();
+    renderWithProviders(<HeliportsPage />);
     await waitFor(() => {
       expect(screen.getByText("RKSS")).toBeInTheDocument();
     });
@@ -63,7 +58,7 @@ describe("HeliportsPage", () => {
 
   test("에러 상태 노출", async () => {
     getMock.mockRejectedValue(new Error("boom"));
-    renderPage();
+    renderWithProviders(<HeliportsPage />);
     await waitFor(() => {
       expect(screen.getByTestId("heliport-error")).toBeInTheDocument();
     });

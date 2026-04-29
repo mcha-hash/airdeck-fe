@@ -314,3 +314,29 @@ gray
 zinc
 neutral
 stone*/
+
+/* View Transitions API — 한영 토글 시 앱 전체에 cross-fade 효과.
+   `language-provider.toggleLang` 이 document.startViewTransition 으로 setLang 을 감싸면
+   브라우저가 자동으로 old/new snapshot 을 cross-fade. 아래는 그 duration·easing 만 통일. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 700ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /* old 는 좀 더 천천히 사라지고 new 는 약간 늦게 등장 → 더 매끄러운 cross-fade */
+  ::view-transition-old(root) {
+    animation-delay: 0ms;
+  }
+  ::view-transition-new(root) {
+    animation-delay: 150ms;
+    animation-duration: 550ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

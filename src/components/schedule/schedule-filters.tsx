@@ -4,13 +4,14 @@ import * as React from "react";
 import {
   DynamicFilters,
   FilterFieldConfig,
+  FilterRecord,
 } from "@/components/common/dynamic-filters";
 import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useReservationList } from "@/services/reservation";
 
 interface ScheduleFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+  onFilter: (filters: FilterRecord) => void;
 }
 
 // BE/도메인 표준은 UPPERCASE_SNAKE (lib/status.ts SCHEDULE_STATUS, lib/validation.ts SCHEDULE_TRANSITIONS 와 동일).

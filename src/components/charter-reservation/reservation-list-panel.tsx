@@ -18,13 +18,14 @@ import { ReservationCard } from "./reservation-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import type { FilterRecord } from "@/components/common/dynamic-filters";
 
 interface ReservationListPanelProps {
   reservations: Reservation[];
   selectedId: string | null;
   viewMode: "card" | "grid";
   onViewModeChange: (mode: "card" | "grid") => void;
-  onFilter: (filters: Record<string, any>) => void;
+  onFilter: (filters: FilterRecord) => void;
   onSelect: (reservation: Reservation) => void;
   onCreate: () => void;
   isLoading?: boolean;

@@ -1,5 +1,5 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import FleetPage from "@/app/(main)/resource/fleet/page";
 
 const postMock = jest.fn();
@@ -23,16 +23,11 @@ jest.mock("sonner", () => ({
   },
 }));
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <FleetPage />
-    </QueryClientProvider>
-  );
-}
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  usePathname: () => "/resource/fleet",
+}));
 
 describe("FleetPage", () => {
   beforeEach(() => {
@@ -53,7 +48,7 @@ describe("FleetPage", () => {
       },
     ]);
 
-    renderPage();
+    renderWithProviders(<FleetPage />);
 
     await waitFor(() => {
       expect(screen.getByText("HL-9201")).toBeInTheDocument();
@@ -70,17 +65,17 @@ describe("FleetPage", () => {
   test("에러 상태에서 재시도 버튼이 노출된다", async () => {
     getMock.mockRejectedValue(new Error("boom"));
 
-    renderPage();
+    renderWithProviders(<FleetPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("fleet-error")).toBeInTheDocument();
     });
-    expect(screen.getByText("다시 시도")).toBeInTheDocument();
+    expect(screen.getByText("Retry")).toBeInTheDocument();
   });
 
   test("생성 mutation 후 목록 쿼리가 refetch 된다", async () => {
     getMock.mockResolvedValueOnce([]);
-    renderPage();
+    renderWithProviders(<FleetPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("fleet-empty")).toBeInTheDocument();

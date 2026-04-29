@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 // 지원 언어 타입
 type Lang = "ko" | "en";
@@ -27,23 +28,38 @@ export function LanguageProvider({
   children,
   defaultLang = "en",
 }: LanguageProviderProps) {
-  const [lang, setLang] = useState<Lang>(defaultLang);
-
-  // mount 시 localStorage 에서 저장된 언어를 복원
-  useEffect(() => {
+  const [lang, setLang] = useState<Lang>(() => {
+    // SSR 안전: window 없으면 defaultLang 사용
+    if (typeof window === "undefined") return defaultLang;
     const saved = localStorage.getItem("lang") as Lang | null;
-    if (saved === "ko" || saved === "en") {
-      setLang(saved);
-      document.documentElement.setAttribute("lang", saved);
-    }
-  }, []);
+    return saved === "ko" || saved === "en" ? saved : defaultLang;
+  });
+
+  // mount 시 document.lang 속성 동기화 (DOM 사이드이펙트만 처리)
+  useEffect(() => {
+    document.documentElement.setAttribute("lang", lang);
+  }, [lang]);
 
   const toggleLang = () => {
     const newLang: Lang = lang === "ko" ? "en" : "ko";
-    setLang(newLang);
-    localStorage.setItem("lang", newLang);
-    // 접근성 및 브라우저 lang 속성 동기화
-    document.documentElement.setAttribute("lang", newLang);
+    // flushSync 로 React batching 을 강제 종료해 view-transition snapshot 이
+    // 새 DOM 을 반영하도록 보장. 미지원 브라우저(Firefox stable 등)는 즉시 전환으로 fallback.
+    const apply = () => {
+      flushSync(() => {
+        setLang(newLang);
+      });
+      localStorage.setItem("lang", newLang);
+      document.documentElement.setAttribute("lang", newLang);
+    };
+    if (typeof document !== "undefined" && "startViewTransition" in document) {
+      (
+        document as Document & {
+          startViewTransition: (cb: () => void) => unknown;
+        }
+      ).startViewTransition(apply);
+    } else {
+      apply();
+    }
   };
 
   // 인라인 번역 헬퍼 — 카탈로그 없이 호출부에서 직접 맵 전달

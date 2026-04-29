@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import { SessionCountdown } from "@/components/layout/session-countdown";
 import { setSessionExpiresAt } from "@/lib/auth/token-expiry";
 import { refresh as refreshSession } from "@/services/auth";
@@ -41,7 +42,7 @@ describe("SessionCountdown", () => {
   });
 
   test("저장된 만료 시각이 없으면 아무것도 렌더하지 않는다", () => {
-    const { container } = render(<SessionCountdown />);
+    const { container } = renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -49,7 +50,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(125);
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
 
     expect(screen.getByTestId("session-countdown")).toHaveTextContent("02:05");
   });
@@ -58,7 +59,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(600);
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
     expect(screen.getByTestId("session-countdown")).toHaveTextContent("10:00");
 
     act(() => {
@@ -72,7 +73,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(2);
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
 
     act(() => {
       jest.advanceTimersByTime(5000);
@@ -85,7 +86,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(120);
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
 
     act(() => {
       jest.advanceTimersByTime(30_000);
@@ -99,7 +100,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(70); // 1분 10초
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
     expect(refreshMock).not.toHaveBeenCalled();
 
     // 11초 진행 → 남은 59초 (임계 진입)
@@ -120,7 +121,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(600);
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
 
     await act(async () => {
       fireEvent.click(screen.getByTestId("session-countdown"));
@@ -135,7 +136,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(600);
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
 
     await act(async () => {
       fireEvent.click(screen.getByTestId("session-countdown"));
@@ -151,7 +152,7 @@ describe("SessionCountdown", () => {
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(2);
 
-    render(<SessionCountdown />);
+    renderWithProviders(<SessionCountdown />, { defaultLang: "ko" });
 
     act(() => {
       jest.advanceTimersByTime(5000);

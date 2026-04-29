@@ -31,7 +31,7 @@ import {
   formatLocalTime,
   parseLocalTime,
   type Schedule,
-  type ScheduleUpdateRequest,
+  type ScheduleRequest,
 } from "@/services/schedule";
 import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
@@ -89,7 +89,9 @@ export function ScheduleEditDialog({
       typeof h.heliportCode === "string" && h.heliportCode.length > 0
   );
 
-  const schedule = detailQuery.data?.schedule as Schedule | undefined;
+  // BE 통합 (sync 2026-04-28): ScheduleDetailResponse 가 ScheduleResponse 로
+  // 평탄화되어 detail.schedule nested 필드 제거 — data 자체가 곧 Schedule.
+  const schedule = detailQuery.data as Schedule | undefined;
   const [form, setForm] = React.useState<FormState>(emptyForm);
 
   React.useEffect(() => {
@@ -135,7 +137,7 @@ export function ScheduleEditDialog({
       return;
     }
 
-    const body: ScheduleUpdateRequest = {
+    const body: ScheduleRequest = {
       aircraftId: form.aircraftId,
       flightDate: form.flightDate,
       departureHeliportId: form.departureHeliportId,

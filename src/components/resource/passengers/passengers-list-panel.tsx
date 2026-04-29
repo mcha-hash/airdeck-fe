@@ -29,6 +29,10 @@ interface PassengersListPanelProps {
   viewMode: "card" | "grid";
   onViewModeChange: (mode: "card" | "grid") => void;
   onFilter: (filters: PassengerFilterValues) => void;
+  /** 거래처 콤보 옵션 (companyName 문자열 배열). 비어있으면 필터에서 거래처 선택 안 보임. */
+  companyOptions?: readonly string[];
+  /** companyId(businessNo) → companyName 역색인. 카드/리스트의 거래처명 표시에 사용. */
+  companyMap?: Record<string, string>;
   onSelect: (p: Passenger) => void;
   onCreate: () => void;
   isLoading?: boolean;
@@ -36,10 +40,16 @@ interface PassengersListPanelProps {
   onRetry?: () => void;
 }
 
-const columns: ColumnDef<Passenger & { id: string }>[] = [
+const buildColumns = (
+  companyMap: Record<string, string>
+): ColumnDef<Passenger & { id: string }>[] => [
   { header: "Name", cell: (p) => p.passengerName ?? "-" },
   { header: "Name(EN)", cell: (p) => p.nameEn ?? "-" },
   { header: "Phone", cell: (p) => p.phone ?? "-" },
+  {
+    header: "Company",
+    cell: (p) => (p.companyId ? companyMap[p.companyId] ?? p.companyId : "-"),
+  },
   { header: "Nationality", cell: (p) => p.nationality ?? "-" },
 ];
 
@@ -49,6 +59,8 @@ export function PassengersListPanel({
   viewMode,
   onViewModeChange,
   onFilter,
+  companyOptions,
+  companyMap = {},
   onSelect,
   onCreate,
   isLoading,
@@ -56,10 +68,14 @@ export function PassengersListPanel({
   onRetry,
 }: PassengersListPanelProps) {
   const { t } = useLanguage();
+  const columns = React.useMemo(() => buildColumns(companyMap), [companyMap]);
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
-        <PassengersFilters onFilter={onFilter} />
+        <PassengersFilters
+          onFilter={onFilter}
+          companyOptions={companyOptions}
+        />
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
@@ -138,6 +154,9 @@ export function PassengersListPanel({
                 <PassengerCard
                   key={p.id}
                   passenger={p}
+                  companyName={
+                    p.companyId ? companyMap[p.companyId] : undefined
+                  }
                   isSelected={selectedId === p.id}
                   onSelect={onSelect}
                 />

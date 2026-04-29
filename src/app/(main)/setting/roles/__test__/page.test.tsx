@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import RolesPage from "@/app/(main)/setting/roles/page";
 
 const getMock = jest.fn();
@@ -19,17 +19,6 @@ jest.mock("@/lib/api/client", () => ({
 jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
-
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <RolesPage />
-    </QueryClientProvider>
-  );
-}
 
 describe("RolesPage", () => {
   beforeEach(() => {
@@ -51,7 +40,7 @@ describe("RolesPage", () => {
       },
     ]);
 
-    renderPage();
+    renderWithProviders(<RolesPage />);
 
     await waitFor(() => {
       expect(screen.getByText("Administrator")).toBeInTheDocument();
@@ -62,7 +51,7 @@ describe("RolesPage", () => {
   test("빈 목록 상태에서 No roles defined 메시지가 표시된다", async () => {
     getMock.mockResolvedValue([]);
 
-    renderPage();
+    renderWithProviders(<RolesPage />);
 
     await waitFor(() => {
       expect(screen.getByText("No roles defined")).toBeInTheDocument();
@@ -72,7 +61,7 @@ describe("RolesPage", () => {
   test("에러 상태에서 Failed to load roles 메시지가 표시된다", async () => {
     getMock.mockRejectedValue(new Error("Network Error"));
 
-    renderPage();
+    renderWithProviders(<RolesPage />);
 
     await waitFor(() => {
       expect(screen.getByText("Failed to load roles")).toBeInTheDocument();

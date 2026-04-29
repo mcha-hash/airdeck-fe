@@ -160,7 +160,13 @@ describe("schedule services", () => {
       undefined
     );
 
-    const updateBody = { callsign: "KAV123" };
+    const updateBody = {
+      aircraftId: "a1",
+      departureHeliportId: "h1",
+      arrivalHeliportId: "h2",
+      flightDate: "2026-04-20",
+      callsign: "KAV123",
+    };
     await updateSchedule("s1", updateBody);
     expect(putMock).toHaveBeenCalledWith("/api/v1/operational-schedules/s1", updateBody);
 
@@ -227,12 +233,17 @@ describe("schedule services", () => {
 
     postMock.mockResolvedValue({ id: "p1" });
     await addSchedulePassenger("s1", {
+      passengerId: "kim@example.com",
       passengerName: "John Doe",
       seatNo: "2A",
     });
     expect(postMock).toHaveBeenCalledWith(
       "/api/v1/operational-schedules/s1/passengers",
-      { passengerName: "John Doe", seatNo: "2A" }
+      {
+        passengerId: "kim@example.com",
+        passengerName: "John Doe",
+        seatNo: "2A",
+      }
     );
 
     deleteApiMock.mockResolvedValue(undefined);

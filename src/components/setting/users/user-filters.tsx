@@ -3,11 +3,12 @@
 import {
   DynamicFilters,
   FilterFieldConfig,
+  FilterRecord,
 } from "@/components/common/dynamic-filters";
 import { useRoleList } from "@/services/role";
 
 interface UserFiltersProps {
-  onFilter: (filters: Record<string, string>) => void;
+  onFilter: (filters: FilterRecord) => void;
 }
 
 export function UserFilters({ onFilter }: UserFiltersProps) {

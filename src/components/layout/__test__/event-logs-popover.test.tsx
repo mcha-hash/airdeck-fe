@@ -1,5 +1,5 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import { EventLogsPopover } from "@/components/layout/event-logs-popover";
 
 const getMock = jest.fn();
@@ -12,17 +12,6 @@ jest.mock("@/lib/api/client", () => ({
     delete: jest.fn(),
   },
 }));
-
-function renderPopover() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <EventLogsPopover />
-    </QueryClientProvider>
-  );
-}
 
 describe("EventLogsPopover", () => {
   beforeEach(() => {
@@ -40,7 +29,7 @@ describe("EventLogsPopover", () => {
       },
     ]);
 
-    renderPopover();
+    renderWithProviders(<EventLogsPopover />);
 
     await waitFor(() => {
       expect(
@@ -71,7 +60,7 @@ describe("EventLogsPopover", () => {
       },
     ]);
 
-    renderPopover();
+    renderWithProviders(<EventLogsPopover />);
 
     await waitFor(() => {
       const badge = screen.getByTestId("event-logs-popover-badge");
@@ -90,7 +79,7 @@ describe("EventLogsPopover", () => {
     }));
     getMock.mockResolvedValue(logs);
 
-    renderPopover();
+    renderWithProviders(<EventLogsPopover />);
 
     await waitFor(() => {
       expect(screen.getByTestId("event-logs-popover-badge").textContent).toBe(
@@ -108,7 +97,7 @@ describe("EventLogsPopover", () => {
     }));
     getMock.mockResolvedValue(logs);
 
-    renderPopover();
+    renderWithProviders(<EventLogsPopover />);
 
     await waitFor(() => {
       expect(
@@ -132,7 +121,7 @@ describe("EventLogsPopover", () => {
   test("빈 결과에서 empty 메시지", async () => {
     getMock.mockResolvedValue([]);
 
-    renderPopover();
+    renderWithProviders(<EventLogsPopover />);
 
     await waitFor(() => {
       expect(
@@ -152,7 +141,7 @@ describe("EventLogsPopover", () => {
   test("View All 링크가 /event-logs 로 연결된다", async () => {
     getMock.mockResolvedValue([]);
 
-    renderPopover();
+    renderWithProviders(<EventLogsPopover />);
 
     await waitFor(() => {
       expect(

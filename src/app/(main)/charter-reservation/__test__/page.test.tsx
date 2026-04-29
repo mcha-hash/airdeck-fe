@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import ReservationPage from "@/app/(main)/charter-reservation/page";
 
 const getMock = jest.fn();
@@ -21,17 +21,6 @@ jest.mock("@/lib/api/client", () => ({
 jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
-
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <ReservationPage />
-    </QueryClientProvider>
-  );
-}
 
 describe("ReservationPage", () => {
   beforeEach(() => {
@@ -66,7 +55,7 @@ describe("ReservationPage", () => {
       ]);
     });
 
-    renderPage();
+    renderWithProviders(<ReservationPage />);
 
     await waitFor(() => {
       expect(screen.getByText("R-2026-001")).toBeInTheDocument();
@@ -95,7 +84,7 @@ describe("ReservationPage", () => {
       ]);
     });
 
-    renderPage();
+    renderWithProviders(<ReservationPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("status-count-All")).toHaveTextContent("3");
@@ -107,7 +96,7 @@ describe("ReservationPage", () => {
 
   test("빈 목록이면 empty 상태 표시", async () => {
     getMock.mockResolvedValue([]);
-    renderPage();
+    renderWithProviders(<ReservationPage />);
     await waitFor(() => {
       expect(screen.getByTestId("reservation-list-empty")).toBeInTheDocument();
     });
@@ -123,7 +112,7 @@ describe("ReservationPage", () => {
       }
       return Promise.reject(new Error("network down"));
     });
-    renderPage();
+    renderWithProviders(<ReservationPage />);
     await waitFor(() => {
       expect(screen.getByTestId("reservation-list-error")).toBeInTheDocument();
     });
@@ -173,7 +162,7 @@ describe("ReservationPage", () => {
       ]);
     });
 
-    renderPage();
+    renderWithProviders(<ReservationPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("reservation-segs-r1")).toHaveTextContent("2");

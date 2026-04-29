@@ -28,12 +28,13 @@ export function DatePickerWithSelect({
 }: DatePickerProps) {
   const date = value ? new Date(value) : undefined;
 
-  const handleSelect = (newDate: Date | undefined) => {
-    if (newDate && onChange) {
-      const localISOTime = format(newDate, "yyyy-MM-dd");
+  const handleSelect = (newDate: Date | import("react-day-picker").DateRange | Date[] | undefined) => {
+    const d = newDate instanceof Date ? newDate : undefined;
+    if (d && onChange) {
+      const localISOTime = format(d, "yyyy-MM-dd");
       onChange(localISOTime);
     } else if (onChange) {
-        onChange("");
+      onChange("");
     }
   };
 

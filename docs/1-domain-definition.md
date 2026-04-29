@@ -3,9 +3,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.1.0      |
+| 버전     | 2.2.0      |
 | 작성일    | 2026-04-20 |
-| 최종 수정일 | 2026-04-21 |
+| 최종 수정일 | 2026-04-28 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -26,6 +26,7 @@
 | 1.2.0 | 2026-04-16 | junghoon | 문서 교차 검토 반영 — Heliport status 필드 추가, P003 설명 보완, Executed 자동 전환 조건 명시, 스케줄 수동 생성 명확화, CrewScheduleEntry 취소 시 삭제 규칙, planned→confirmed 전환 조건에 허가 추가 |
 | 2.0.0 | 2026-04-20 | junghoon | snake_case 20개 테이블 스키마로 전면 개편: 도메인 재분류 (Sales/Operation/Resource/System), Keycloak 인증 이관, 신규 엔티티 추가 (crew_experience, briefing_packet, weight_balance, operation_flightplan, weather_cache, file_metadata, heliport_clearance, system_event_log) |
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 도메인 엔티티/필드 네이밍 정렬 (TitleCase/camelCase), 예약 상태 5단계로 통일, USER/ROLE/PERMISSION 레이어 제거 반영, 엔티티명 FE TS 기준 통합 (ReservationContract, OperationSchedule, AircraftInfo, CustomerCompany, CustomerPassenger 등) |
+| 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 엔티티 제거 — reservation_contract → operation_schedule 직결 (1:N), 탑승객·승무원 리스트를 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존) |
 
 
 ---
@@ -54,8 +55,9 @@ AirDeck은 헬리콥터 운항사의 핵심 운영 활동을 통합 관리하는
 ---
 
 **주석:**
-- ¹ CrewScheduleEntry는 v2.0.0 ERD에서 `OperationCrew` 로 개명됨.
-- ² FlightSegment는 `ReservationSchedule`, FlightSchedule는 `OperationSchedule` 로 개명됨.
+- ¹ CrewScheduleEntry는 v2.0.0 ERD에서 `OperationCrew` 로 개명되었다가, v2.2.0 에서 별도 엔티티가 폐기되고 `operation_schedule.crew_assignments[]` 임베디드 리스트로 통합됨.
+- ² FlightSegment는 `ReservationSchedule` 로 개명 후 v2.2.0 에서 제거됨 (`reservation_contract → operation_schedule` 1:N 직결). FlightSchedule는 `OperationSchedule` 로 개명됨.
+- ³ FlightPassengerManifest는 v2.2.0 에서 제거되고 `operation_schedule.passengers[]` 임베디드 리스트로 통합됨 (운항 시점 스냅샷은 name_snapshot/contact_snapshot 복사로 보존).
 
 ---
 
@@ -90,10 +92,8 @@ AirDeck은 헬리콥터 운항사의 핵심 운영 활동을 통합 관리하는
 **핵심 엔티티**:
 
 - customer_company: 거래처 정보
-- reservation_contract: 예약 계약 (고객사, 기간 단위)
-- reservation_schedule: 계약 내 개별 운항편
-- customer_passenger: 탑승객 정보
-- flight_passenger_manifest: 운항별 탑승객 명단 (스냅샷)
+- reservation_contract: 예약 계약 (고객사, 기간, 비용 등 계약 메타데이터)
+- customer_passenger: 탑승객 마스터 정보
 
 **주요 기능**:
 
@@ -101,8 +101,8 @@ AirDeck은 헬리콥터 운항사의 핵심 운영 활동을 통합 관리하는
 - 계약 접수 및 기간 단위 예약 관리
 - 비행 목적별 분류 및 계약 유형 관리 (단일편, 패키지, 월정액, 사용자정의)
 - 계약 상태 추적 (`DRAFT` → `CONFIRMED` → `EXECUTING` → `COMPLETED`)
-- 다중 스케줄 지원 (편도, 왕복, 다구간)
-- 탑승객 명부 관리 및 스냅샷 유지 (flight_passenger_manifest)
+- 계약별 다수의 운항편 연결 (편도, 왕복, 다구간) — 편 단위 정보는 operation_schedule 에서 관리
+- 탑승객 마스터 관리 (운항 시점 스냅샷은 operation_schedule.passengers[] 에 보존)
 - 운항 문서 메타데이터 중앙화 관리 (file_metadata)
 
 **상태 흐름** (`ReservationContract.status`):
@@ -129,23 +129,21 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 **핵심 엔티티**:
 
-- operation_schedule: 개별 운항편 (출발지, 목적지, 시간, 항공기, 승무원)
-- operation_crew: 운항별 승무원 배정 (PIC, SIC, 기타 승무원)
+- operation_schedule: 개별 운항편 (출발지, 목적지, 시간, 항공기) — 승무원 배정(`crew_assignments[]`) 과 탑승객 명단(`passengers[]`) 을 임베디드 리스트로 보유
 - operation_flightplan: 비행계획서 (ICAO FPL 양식 기반)
 - briefing_packet: 운항 브리핑 자료 (기상, NOTAM, 지도)
 - weight_balance: 중량 및 평형 계산 문서
 - weather_cache: 외부 기상 API 캐시 (briefing_packet에 참조)
-- flight_passenger_manifest: 운항별 탑승객 명단
 
 **주요 기능**:
 
 - 운항 기본 정보 입력 (출발지, 목적지, 시간)
-- 항공기 및 승무원 배정 (기종별 자격 검증)
+- 항공기 및 승무원 배정 — `crew_assignments[]` 에 PIC/SIC/Crew 추가 (기종별 자격 검증)
 - 예정 시간(ETD/ETA) 및 예상 비행 시간(ETE) 관리
 - 실제 시간(ATD/ATA) 기록
 - 연료 관리 (출발 연료, 도착 연료, 소비량)
 - 지연 상태 추적 및 사유 기록
-- 탑승객 수 및 탑승자 명부 연동
+- 탑승객 명단 임베디드 관리 (`passengers[]`, 운항 시점 스냅샷)
 - 비행계획서 및 브리핑 자료 생성·관리
 
 ---
@@ -160,16 +158,17 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 - crew_member: 승무원 정보 (사원번호, 면허, 비행시간, 상태)
 - crew_experience: 기종별 경력 이력 (자격 검증용, 누적시간/착륙 기록)
-- operation_crew: 운항별 승무원 배정 (역할, 근무 특수사항)
+
+> 승무원의 운항 배정은 `operation_schedule.crew_assignments[]` 임베디드 리스트로 관리된다 (역할: pic/sic/crew, 근무 특수사항).
 
 **주요 기능**:
 
-- 승무원별 근무 일정 조회 (일별/주별/월별)
+- 승무원별 근무 일정 조회 (일별/주별/월별) — `operation_schedule.crew_assignments[]` 역인덱스
 - 기종별 한정자격(Type Rating) 확인 및 관리
 - 누적 비행시간 자동 관리 (운항 완료 시)
 - 승무원 역할별 관리 (PIC, SIC, Crew)
 - 기종별 경력 이력 추적 (자격 상태, 착륙 회수)
-- operation_schedule 배정 시 자격 검증 자동화
+- operation_schedule.crew_assignments[] 추가 시 자격 검증 자동화
 
 ---
 
@@ -344,19 +343,12 @@ customer_company (거래처)
 └─ status (ACTIVE/SUSPENDED/INACTIVE)
 
 customer_company → reservation_contract (1:*)
-    reservation_contract (예약 계약)
+    reservation_contract (예약 계약, 계약 메타데이터)
     ├─ contract_number, contract_type (UK)
     ├─ contract_start_date, contract_end_date
     ├─ status (DRAFT→CONFIRMED→EXECUTING→COMPLETED / CANCELED)
-    └─ estimated_cost, notes
-    
-    reservation_contract → reservation_schedule (1:*)
-        reservation_schedule (예약 스케줄)
-        ├─ estimated_departure, estimated_arrival
-        ├─ origin, destination (헬리포트 코드)
-        ├─ estimated_passenger_count
-        ├─ status (PENDING→CONFIRMED→EXECUTING→COMPLETED / CANCELED)
-        └─ operation_schedule_id (예약→스케줄 매핑)
+    ├─ estimated_cost, notes
+    └─ → operation_schedule (1:*)   ※ 계약별 운항편 직결, 편 단위 정보는 operation_schedule 에서 관리
 
 customer_passenger (탑승객 마스터, 원본 데이터)
 ├─ name, contact, group (internal/external)
@@ -364,37 +356,32 @@ customer_passenger (탑승객 마스터, 원본 데이터)
 ├─ data_expiry_date
 └─ deleted_at (soft delete)
 
-customer_passenger ↔ flight_passenger_manifest (N:M)
-    flight_passenger_manifest (운항별 탑승객 명단, 스냅샷)
-    ├─ operation_schedule_id (운항)
-    ├─ customer_passenger_id (탑승객)
-    ├─ seat_number
-    └─ manifest_notes
-
-※ customer_passenger는 마스터 정보 (원본)
-  flight_passenger_manifest는 운항 시점의 스냅샷 (이력)
-  → 원본이 변경되어도 과거 운항 기록 보존
+customer_passenger ↘ operation_schedule.passengers[].customer_passenger_id (참조)
+    ※ operation_schedule.passengers[] 는 운항 시점 스냅샷 임베디드 리스트
+       (name_snapshot, contact_snapshot 복사 보존 → 원본 변경/삭제 시에도 과거 운항 기록 보존)
 ```
 
 ### 3.2 운항 도메인 (Operations Domain)
 
 ```
 operation_schedule (운항 스케줄)
-├─ reservation_schedule_id (FK, nullable - 예약 없이 직접 생성 가능)
+├─ reservation_contract_id (FK, nullable - 예약 없이 직접 생성 가능)
 ├─ aircraft_info_id (FK, 기체)
 ├─ origin_heliport_id, destination_heliport_id (헬리포트 코드)
 ├─ estimated_departure, estimated_arrival
 ├─ actual_departure (ATD), actual_arrival (ATA)
 ├─ status (PENDING→PLANNED→CONFIRMED→IN_FLIGHT→FINISHED / CANCELED)
 ├─ fuel_departure, fuel_arrival, fuel_consumption
-├─ delay_reason, passenger_count
-└─ notes
-
-operation_schedule → operation_crew (1:*)
-    operation_crew (승무원 배정)
-    ├─ crew_member_id (FK)
-    ├─ role (pic/sic/crew) ← PIC 필수, SIC 선택
-    └─ duty_notes
+├─ delay_reason, passenger_count, notes
+├─ crew_assignments[] (임베디드 리스트, 승무원 배정)
+│    ├─ crew_member_id (FK)
+│    ├─ role (pic/sic/crew)   ※ pic 1건 필수, sic 0~1건
+│    └─ duty_notes
+└─ passengers[] (임베디드 리스트, 운항 시점 스냅샷)
+     ├─ customer_passenger_id (FK)
+     ├─ name_snapshot, contact_snapshot   ※ 운항 당시 값 복사 보존
+     ├─ seat_number
+     └─ notes
 
 operation_schedule → operation_flightplan (1:1)
     operation_flightplan (ICAO FPL 양식 기반 비행계획서)
@@ -419,9 +406,6 @@ operation_schedule → weight_balance (1:*)
     ├─ status (DRAFT→CALCULATED→APPROVED→EXECUTED)
     ├─ calculated_at
     └─ file_metadata_id (파일 링크)
-
-operation_schedule → flight_passenger_manifest (1:*)
-    (탑승객 명단 - customer_passenger와의 매핑)
 
 operation_schedule → daily_operation_log (*:1)
     daily_operation_log (일일 운항 로그)
@@ -473,7 +457,7 @@ crew_member → crew_experience (1:*)
     ├─ qualification_status (qualified/expired/suspended)
     └─ created_at, updated_at
 
-crew_member → operation_crew (1:*)
+crew_member ↘ operation_schedule.crew_assignments[].crew_member_id (참조)
     (여러 운항에 배정, 동일 시간대 중복 금지)
 
 heliport_info (헬리포트)
@@ -560,7 +544,7 @@ CANCELED (취소) ← IN_FLIGHT 를 제외한 모든 상태에서 가능
 - `PLANNED`: 항공기, PIC가 배정되어 운항 계획이 수립된 상태
 - `CONFIRMED`: 항공기, 승무원, 비행계획서 승인 모두 완료된 상태
 - `IN_FLIGHT`: actual_departure (ATD) 기록 시 자동 전환
-- `FINISHED`: actual_arrival (ATA) 기록 시 자동 전환 → crew_member.total_flight_hours 자동 갱신
+- `FINISHED`: actual_arrival (ATA) 기록 시 자동 전환 → crew_assignments[] 의 PIC, SIC crew_member.total_flight_hours 자동 갱신
 - `CANCELED`: 운항이 취소된 최종 상태 (`IN_FLIGHT` 상태에서는 불가)
 
 ### 4.2 reservation_contract Status (계약 상태)
@@ -572,7 +556,7 @@ CONFIRMED (확정, 운항 가능)
     ↓
 EXECUTING (운항 진행 중)
     ↓
-COMPLETED (완료) ← 모든 reservation_schedule 완료 시 자동
+COMPLETED (완료) ← 계약 내 모든 operation_schedule이 FINISHED 시 자동
 
 CANCELED (취소) ← 어느 단계에서든 가능
 ```
@@ -629,15 +613,15 @@ INACTIVE (비활성)
 ### 5.1 승무원 배정 규칙 (B-001 ~ B-003)
 
 **B-001: 기종 한정자격 보유 필수**
-- operation_crew로 crew_member를 배정할 때, 해당 crew_member는 operation_schedule의 기체 기종에 대한 crew_experience 레코드를 반드시 보유해야 함
-- crew_experience.qualification_status가 'qualified'인 경우만 배정 가능
+- operation_schedule.crew_assignments[] 에 crew_member 를 추가할 때, 해당 crew_member 는 operation_schedule 의 기체 기종에 대한 crew_experience 레코드를 반드시 보유해야 함
+- crew_experience.qualification_status 가 'qualified' 인 경우만 추가 가능
 
 **B-002: 시간대별 중복 배정 금지**
-- 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 crew_member를 여러 operation_schedule에 배정할 수 없음
+- 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 crew_member 가 여러 operation_schedule 의 crew_assignments[] 에 동시 등장할 수 없음
 
 **B-003: PIC 필수, SIC 선택**
-- operation_crew.role이 'pic'인 배정은 운항마다 정확히 1건 필수
-- operation_crew.role이 'sic'인 배정은 선택 (0~1건)
+- operation_schedule.crew_assignments[].role 이 'pic' 인 항목은 운항마다 정확히 1건 필수
+- operation_schedule.crew_assignments[].role 이 'sic' 인 항목은 선택 (0~1건)
 
 ### 5.2 항공기 배정 규칙 (B-004 ~ B-005)
 
@@ -651,23 +635,23 @@ INACTIVE (비활성)
 ### 5.3 예약 → 스케줄 전환 규칙 (B-006 ~ B-009)
 
 **B-006: Confirmed 상태에서만 스케줄 생성**
-- reservation_contract.status가 `CONFIRMED`일 때, 디스패처가 operation_schedule을 생성 가능
-- reservation_schedule을 기반으로 operation_schedule이 생성되며, reservation_schedule_id로 추적
+- reservation_contract.status 가 `CONFIRMED` 일 때, 디스패처가 해당 계약에 연결된 operation_schedule 을 생성 가능
+- operation_schedule.reservation_contract_id 로 계약-운항 관계 추적
 
 **B-007: 스케줄 독립 생성 허용**
-- operation_schedule을 예약 없이 직접 생성할 수 있음 (reservation_schedule_id = NULL)
+- operation_schedule 을 계약 없이 직접 생성할 수 있음 (reservation_contract_id = NULL)
 
 **B-008: 예약 취소 시 스케줄 상태 변경**
-- reservation_contract.status가 `CANCELED`로 전환되면, 연관된 모든 operation_schedule은 `CANCELED` 상태로 변경
+- reservation_contract.status 가 `CANCELED` 로 전환되면, 연관된 모든 operation_schedule 은 `CANCELED` 상태로 변경
 
 **B-009: 모든 스케줄 완료 시 계약 자동 완료**
-- reservation_contract의 모든 reservation_schedule이 완료되면, reservation_contract.status는 자동으로 `COMPLETED`로 전환 가능
+- reservation_contract 에 연결된 모든 operation_schedule 이 `FINISHED` 가 되면, reservation_contract.status 는 자동으로 `COMPLETED` 로 전환 가능
 
 ### 5.4 운항 상태 전환 규칙 (B-010 ~ B-014)
 
 **B-010: Pending → Planned 자동 전환**
 - operation_schedule 생성 직후 상태는 `PENDING`
-- aircraft_info_id와 PIC(operation_crew.role='pic')가 모두 배정되면 자동으로 `PLANNED`로 전환
+- aircraft_info_id 와 PIC(`crew_assignments[].role='pic'` 항목 1건) 가 모두 배정되면 자동으로 `PLANNED` 로 전환
 
 **B-011: Planned → Confirmed 조건부 전환**
 - `PLANNED`에서 `CONFIRMED`로 전환하려면 운항 허가(비행계획서 승인 등)가 완료되어야 함
@@ -676,8 +660,8 @@ INACTIVE (비활성)
 - operation_schedule.actual_departure (ATD)가 기록되면 status는 자동으로 `IN_FLIGHT`로 전환
 
 **B-013: ATA 기록 시 Finished 전환**
-- operation_schedule.actual_arrival (ATA)가 기록되면 status는 자동으로 `FINISHED`로 전환
-- 이때 PIC 및 SIC의 crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
+- operation_schedule.actual_arrival (ATA) 가 기록되면 status 는 자동으로 `FINISHED` 로 전환
+- 이때 crew_assignments[] 에 포함된 PIC 및 SIC 의 crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
 
 **B-014: 취소 상태 전환**
 - operation_schedule은 `IN_FLIGHT` 상태를 제외한 모든 상태에서 `CANCELED`로 전환 가능
@@ -685,15 +669,16 @@ INACTIVE (비활성)
 ### 5.5 탑승객 정보 관리 규칙 (B-015 ~ B-017)
 
 **B-015: 탑승객 마스터는 원본 데이터 보유**
-- customer_passenger는 개인 정보의 원본
+- customer_passenger 는 개인 정보의 원본
 - soft delete 적용: deleted_at 필드로 논리적 삭제
 
-**B-016: 운항 탑승객 명단은 스냅샷**
-- operation_schedule 생성 시, 해당 reservation_schedule의 탑승객을 flight_passenger_manifest에 기록
-- 이후 customer_passenger 원본이 변경되어도 과거 운항 기록의 flight_passenger_manifest는 변경되지 않음 (중요 증거 자료)
+**B-016: 운항 탑승객 명단은 스냅샷 (임베디드)**
+- operation_schedule 생성/탑승 확정 시, 해당 운항의 탑승객을 operation_schedule.passengers[] 에 임베디드 항목으로 기록
+- 각 항목은 customer_passenger_id 외에도 name_snapshot, contact_snapshot 을 함께 복사 보존
+- 이후 customer_passenger 원본이 변경/삭제되어도 과거 운항 기록의 passengers[] 는 변경되지 않음 (규제 제출용 증거 자료)
 
 **B-017: 탑승객 정보 일관성**
-- flight_passenger_manifest의 탑승객 목록은 reservation_schedule 생성 시점의 탑승객 리스트와 일치
+- operation_schedule.passengers[] 의 탑승객 목록은 운항 확정 시점에 reservation_contract 합의된 탑승객 리스트와 일치해야 함
 
 ### 5.6 헬리포트 운영 규칙 (B-018 ~ B-019)
 
@@ -708,7 +693,7 @@ INACTIVE (비활성)
 ### 5.7 데이터 무결성 규칙 (B-020 ~ B-022)
 
 **B-020: 비행시간 자동 갱신**
-- operation_schedule.status가 `FINISHED`가 되면, PIC 및 SIC의 crew_member.total_flight_hours에 실제 비행시간(actual_arrival - actual_departure)을 추가
+- operation_schedule.status 가 `FINISHED` 가 되면, crew_assignments[] 에 포함된 PIC 및 SIC 의 crew_member.total_flight_hours 에 실제 비행시간(actual_arrival - actual_departure) 을 추가
 
 **B-021: 일일 운항 로그 중복 방지**
 - daily_operation_log는 operation_date 필드가 UNIQUE
@@ -760,10 +745,10 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 
 | 용어       | 영문                                | 설명 | 데이터베이스 매핑 |
 | -------- | --------------------------------- | ----- | --- |
-| 기장       | PIC (Pilot in Command)            | 운항 책임자, 최고 책임 조종사 | operation_crew.role='pic' |
-| 부기장      | SIC (Second in Command)           | 기장을 보조하는 조종사 | operation_crew.role='sic' |
+| 기장       | PIC (Pilot in Command)            | 운항 책임자, 최고 책임 조종사 | operation_schedule.crew_assignments[].role='pic' |
+| 부기장      | SIC (Second in Command)           | 기장을 보조하는 조종사 | operation_schedule.crew_assignments[].role='sic' |
 | 탑승객      | Passenger (customer_passenger)    | 항공편에 탑승하는 사람 | customer_passenger |
-| 운항 명단    | Flight Manifest                   | 특정 운항의 탑승객 명단 | flight_passenger_manifest |
+| 운항 명단    | Flight Manifest                   | 특정 운항의 탑승객 명단 (스냅샷 임베디드) | operation_schedule.passengers[] |
 | 운항편수     | Flight (operation_schedule)       | 출발지에서 목적지까지의 단일 구간 운항 | operation_schedule |
 | 예정 출발    | ETD (Estimated Time of Departure) | 계획된 이륙 시각 | operation_schedule.estimated_departure |
 | 예정 도착    | ETA (Estimated Time of Arrival)   | 계획된 착륙 시각 | operation_schedule.estimated_arrival |
@@ -830,9 +815,9 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 ### 8.1 데이터 일관성
 
 - 항공기 상태(aircraft_info.status) 변경 시 향후 operation_schedule과 자동 검증
-- 승무원 비행시간(crew_member.total_flight_hours)은 operation_schedule.status=`FINISHED` 시에만 자동 갱신
-- 탑승객 정보(flight_passenger_manifest)는 운항 시점의 스냅샷 → customer_passenger 원본 변경과 무관
-- crew_experience 자격 검증: qualification_status='qualified'인 경우만 operation_crew 배정 가능
+- 승무원 비행시간(crew_member.total_flight_hours)은 operation_schedule.status=`FINISHED` 시에만 자동 갱신 (대상: crew_assignments[] 의 PIC, SIC)
+- 탑승객 정보(operation_schedule.passengers[])는 운항 시점의 스냅샷 (name_snapshot/contact_snapshot 복사) → customer_passenger 원본 변경과 무관
+- crew_experience 자격 검증: qualification_status='qualified'인 경우만 operation_schedule.crew_assignments[] 에 추가 가능
 
 ### 8.2 규제 준수
 
@@ -847,7 +832,7 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 - 인증 흐름: `POST /api/v1/auth/login` → access/refresh 토큰 → FE localStorage → `GET /api/v1/auth/me` 로 `UserInfoResponse` 조회
 - Pilot: 자신의 operation_schedule 조회만 가능 (생성/수정/삭제 불가)
 - Sales Rep: reservation_contract, customer_company 관리 가능
-- Dispatcher: operation_schedule, operation_crew, operation_flightplan 등 운항 관리
+- Dispatcher: operation_schedule (crew_assignments[], passengers[] 포함), operation_flightplan 등 운항 관리
 - Viewer: 대시보드 및 operation_schedule 조회만 가능 (읽기 전용)
 - Administrator: 모든 엔티티 접근 및 system_event_log, app_setting 관리
 
@@ -872,33 +857,29 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
    - 내부 검토 및 확정
    - reservation_contract.status: `CONFIRMED`
    
-3. 운항 스케줄 생성
-   - reservation_contract 기반 reservation_schedule 생성 (편도, 왕복, 다구간)
-   - reservation_schedule.status: `PENDING`
-   
-4. 실제 배차 (Dispatcher)
-   - reservation_schedule 기반 operation_schedule 생성
-   - aircraft_info, crew_member (PIC, SIC) 배정
-   - operation_schedule.status: `PENDING` → `PLANNED` (필수 정보 충족 시)
-   
-5. 운항 허가 확정
+3. 운항 배차 (Dispatcher)
+   - 확정된 reservation_contract 기반으로 operation_schedule 직접 생성 (편도, 왕복, 다구간 — 각 편을 개별 operation_schedule 로)
+   - aircraft_info 배정, crew_assignments[] 에 PIC(필수)/SIC(선택)/Crew 추가
+   - 탑승객은 passengers[] 에 임베디드로 추가 (name_snapshot/contact_snapshot 복사)
+   - operation_schedule.status: `PENDING` → `PLANNED` (aircraft + PIC 충족 시 자동)
+
+4. 운항 허가 확정
    - operation_flightplan 작성 및 승인
    - operation_schedule.status: `CONFIRMED`
-   
-6. 브리핑 및 문서 준비
+
+5. 브리핑 및 문서 준비
    - briefing_packet 생성 (weather_cache, NOTAM 참조)
    - weight_balance 계산
    - file_metadata로 모든 문서 등록
-   
-7. 운항 실행
+
+6. 운항 실행
    - actual_departure (ATD) 기록 → operation_schedule.status: `IN_FLIGHT`
    - actual_arrival (ATA) 기록 → operation_schedule.status: `FINISHED`
-   
-8. 완료 및 기록
+
+7. 완료 및 기록
    - daily_operation_log 작성 (해당 날짜)
-   - crew_member.total_flight_hours 자동 갱신
-   - reservation_schedule.status: `COMPLETED`
-   - 모든 reservation_schedule 완료 시 reservation_contract.status: `COMPLETED`
+   - crew_assignments[] 의 PIC/SIC crew_member.total_flight_hours 자동 갱신
+   - 계약 내 모든 operation_schedule 이 FINISHED 면 reservation_contract.status: `COMPLETED`
 ```
 
 ### 9.2 일일 운항 준비 프로세스
@@ -915,8 +896,8 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
    - daily_operation_log: morning_duty_summary, day_duty_summary 등 설정
    
 4. 운항별 승무원 배정
-   - operation_crew 정의 (각 operation_schedule마다)
-   - PIC, SIC 역할 확정
+   - operation_schedule.crew_assignments[] 정의 (각 operation_schedule 마다)
+   - PIC 1건 필수, SIC 0~1건, 추가 Crew 선택
    - crew_experience 자격 검증 (qualification_status='qualified')
    
 5. 기상 및 허가 확인

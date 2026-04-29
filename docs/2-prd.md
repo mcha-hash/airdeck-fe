@@ -136,7 +136,7 @@
 | 상태 변경                | P0       | ❌   | ReservationContract.status 전환 (DRAFT→CONFIRMED→EXECUTING→COMPLETED/CANCELED) |
 | 스케줄 생성 (수동)       | P0       | ❌   | CONFIRMED 상태에서 디스패처가 수동으로 OperationSchedule 생성   |
 | 예약 취소 시 스케줄 연동 | P0       | ❌   | CANCELED 전환 시 연관 스케줄 연동                                |
-| 다중 세그먼트 관리       | P0       | ❌   | ReservationSchedule 추가, 수정, 삭제                            |
+| 다중 운항편 관리       | P0       | ❌   | 계약별 다수 OperationSchedule 추가, 수정, 삭제 (편 단위 정보는 OperationSchedule 에 직접 입력) |
 | 탑승객 명부 관리         | P0       | ❌   | CustomerPassenger 관리                                           |
 | 첨부 문서 관리           | P1       | ❌   | 파일 업로드/다운로드                                             |
 
@@ -173,7 +173,7 @@
 | 실제 시간 기록   | P0       | ❌   | ATD, ATA 입력 시 IN_FLIGHT/FINISHED 자동 전환 미구현                     |
 | 연료 관리        | P1       | ❌   | 미구현                                                                    |
 | 지연 사유 기록   | P1       | ❌   | 미구현                                                                    |
-| 탑승객 명부 연동 | P1       | ❌   | FlightPassengerManifest 연동 미구현                                      |
+| 탑승객 명부 연동 | P1       | ❌   | OperationSchedule.passengers[] 임베디드 명단 (운항 시점 스냅샷) 미구현                                      |
 
 **권한**:
 
@@ -189,7 +189,7 @@
 
 | 기능                   | 우선순위 | 구현 | 설명                                           |
 | ---------------------- | -------- | ---- | ---------------------------------------------- |
-| 승무원 스케줄 조회     | P0       | ✅   | OperationCrew 타임라인으로 시간대별 일정 표시 |
+| 승무원 스케줄 조회     | P0       | ✅   | OperationSchedule.crew_assignments[] 임베디드 항목 기반 타임라인으로 시간대별 일정 표시 |
 | 일별/주별/월별 뷰 전환 | P0       | ❌   | 미구현                                         |
 | 근무 유형 표시         | P0       | ✅   | 타임라인에서 색상 구분 (역할별)               |
 | 근무 일정 등록         | P0       | ❌   | 콘솔 로깅만 구현                               |

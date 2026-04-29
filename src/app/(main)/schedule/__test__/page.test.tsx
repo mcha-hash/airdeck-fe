@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import SchedulePage from "@/app/(main)/schedule/page";
 
 const getMock = jest.fn();
@@ -28,17 +28,6 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/schedule",
 }));
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <SchedulePage />
-    </QueryClientProvider>
-  );
-}
-
 describe("SchedulePage", () => {
   beforeEach(() => {
     getMock.mockReset();
@@ -63,7 +52,7 @@ describe("SchedulePage", () => {
         passengerCount: 4,
       },
     ]);
-    renderPage();
+    renderWithProviders(<SchedulePage />);
     await waitFor(() => {
       expect(screen.getByText("HL9201")).toBeInTheDocument();
     });
@@ -75,7 +64,7 @@ describe("SchedulePage", () => {
 
   test("빈 목록이면 empty 상태 표시", async () => {
     getMock.mockResolvedValue([]);
-    renderPage();
+    renderWithProviders(<SchedulePage />);
     await waitFor(() => {
       expect(screen.getByTestId("schedule-list-empty")).toBeInTheDocument();
     });
@@ -83,7 +72,7 @@ describe("SchedulePage", () => {
 
   test("에러 상태 표시", async () => {
     getMock.mockRejectedValue(new Error("server down"));
-    renderPage();
+    renderWithProviders(<SchedulePage />);
     await waitFor(() => {
       expect(screen.getByTestId("schedule-list-error")).toBeInTheDocument();
     });

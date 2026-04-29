@@ -31,6 +31,7 @@ import {
   Briefcase,
   Armchair,
   Scale,
+  Download,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -50,20 +51,23 @@ import {
   useRemoveCrew,
   useAddSchedulePassenger,
   useRemoveSchedulePassenger,
+  fetchOperationExport,
   formatLocalTime,
   parseLocalTime,
   type Schedule,
-  type ScheduleCreateRequest,
-  type ScheduleUpdateRequest,
+  type ScheduleRequest,
   type CrewAssignRequest,
   type PassengerAddRequest,
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { nextScheduleStatuses } from "@/lib/validation";
+import { ScheduleBriefingTab } from "./schedule-briefing-tab";
 import { cn } from "@/lib/utils";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { StatusBadge } from "@/components/common/status-badge";
+import { PASSENGER_BOARDING_STATUS } from "@/lib/status";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
-import { useAircraftList } from "@/services/aircraft";
+import { useAircraftList, useUpdateAircraft, type AircraftRequest } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useCrewList } from "@/services/crew";
 import { usePassengerList } from "@/services/passenger";
@@ -75,6 +79,11 @@ const SINGLETON_CREW_ROLES = new Set<string>(["PIC", "SIC"]);
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
+  /**
+   * BE detail 응답에 일부 FK 필드(aircraftId/heliportId 등) 가 누락되는 경우
+   * list 에서 받은 같은 schedule 객체를 fallback 으로 받아 누락 필드를 보강.
+   */
+  fallbackSchedule?: Schedule;
   isCreating: boolean;
   onSaved: (id: string) => void;
   onClose: () => void;
@@ -109,6 +118,7 @@ const emptyForm: FormState = {
 
 export function ScheduleDetailPanel({
   scheduleId,
+  fallbackSchedule,
   isCreating,
   onSaved,
   onClose,
@@ -131,6 +141,7 @@ export function ScheduleDetailPanel({
   const removePassengerMutation = useRemoveSchedulePassenger(
     scheduleId ?? ""
   );
+  const updateAircraftMutation = useUpdateAircraft();
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [atd, setAtd] = React.useState("");
@@ -145,11 +156,14 @@ export function ScheduleDetailPanel({
     crewId: "",
     role: "PIC",
   });
-  const [passengerForm, setPassengerForm] = React.useState<PassengerAddRequest>(
-    { passengerName: "" }
-  );
+  // 폼 단계에서는 passengerId 가 picker 선택 전까지 비어있을 수 있어 Partial 로 운용,
+  // 제출 시점에 passengerId 존재를 검증 (BE 는 passengerId required).
+  const [passengerForm, setPassengerForm] = React.useState<
+    Partial<PassengerAddRequest>
+  >({ passengerName: "" });
 
-  const schedule = detailQuery.data?.schedule as Schedule | undefined;
+  // sync 2026-04-28: ScheduleDetailResponse 가 ScheduleResponse 로 평탄화됨.
+  const schedule = detailQuery.data as Schedule | undefined;
 
   React.useEffect(() => {
     if (isCreating) {
@@ -160,31 +174,39 @@ export function ScheduleDetailPanel({
       setCancelReason("");
       return;
     }
-    if (schedule) {
+    // detail 또는 fallback 중 하나만 있어도 hydrate.
+    // - 대시보드 등 외부 진입 시 list 가 다른 필터로 fetch 되어 fallbackSchedule
+    //   이 비어있을 수 있고, detail 응답이 늦게 오거나 일부 필드가 비어 오는
+    //   경우에도 form 이 emptyForm 그대로 남는 것을 방지.
+    const src = schedule ?? fallbackSchedule;
+    if (src) {
+      const fb = fallbackSchedule;
       setForm({
-        aircraftId: schedule.aircraftId ?? "",
-        departureHeliportId: schedule.departureHeliportId ?? "",
-        arrivalHeliportId: schedule.arrivalHeliportId ?? "",
-        flightDate: schedule.flightDate ?? "",
-        etd: formatLocalTime(schedule.etd),
-        eta: formatLocalTime(schedule.eta),
-        callsign: schedule.callsign ?? "",
-        routeDescription: schedule.routeDescription ?? "",
-        memo: schedule.memo ?? "",
-        passengerCount: schedule.passengerCount ?? 0,
+        aircraftId: schedule?.aircraftId || fb?.aircraftId || "",
+        departureHeliportId:
+          schedule?.departureHeliportId || fb?.departureHeliportId || "",
+        arrivalHeliportId:
+          schedule?.arrivalHeliportId || fb?.arrivalHeliportId || "",
+        flightDate: schedule?.flightDate || fb?.flightDate || "",
+        etd: formatLocalTime(schedule?.etd ?? fb?.etd),
+        eta: formatLocalTime(schedule?.eta ?? fb?.eta),
+        callsign: schedule?.callsign ?? fb?.callsign ?? "",
+        routeDescription:
+          schedule?.routeDescription ?? fb?.routeDescription ?? "",
+        memo: schedule?.memo ?? fb?.memo ?? "",
+        passengerCount: schedule?.passengerCount ?? fb?.passengerCount ?? 0,
       });
-      setAtd(formatLocalTime(schedule.atd));
-      setAta(formatLocalTime(schedule.ata));
-      const normalizedCurrent = schedule.status
-        ? schedule.status.toUpperCase().replace(/-/g, "_")
+      setAtd(formatLocalTime(schedule?.atd ?? fb?.atd));
+      setAta(formatLocalTime(schedule?.ata ?? fb?.ata));
+      const status = schedule?.status ?? fb?.status;
+      const normalizedCurrent = status
+        ? status.toUpperCase().replace(/-/g, "_")
         : "PLANNED";
-      const allowed = nextScheduleStatuses(schedule.status);
-      // 비-terminal: 첫 허용 전이를 디폴트로 (Select.value 가 항상 SelectItem 과 매칭).
-      // terminal: 현재 상태를 그대로 보여줌 (disabled 표시).
+      const allowed = nextScheduleStatuses(status);
       setNextStatus(allowed.length > 0 ? allowed[0] : normalizedCurrent);
-      setCancelReason(schedule.cancelReason ?? "");
+      setCancelReason(schedule?.cancelReason ?? fb?.cancelReason ?? "");
     }
-  }, [schedule, isCreating]);
+  }, [schedule, fallbackSchedule, isCreating]);
 
   const update = (partial: Partial<FormState>) =>
     setForm((prev) => ({ ...prev, ...partial }));
@@ -212,7 +234,7 @@ export function ScheduleDetailPanel({
     }
 
     if (isCreating) {
-      const body: ScheduleCreateRequest = {
+      const body: ScheduleRequest = {
         aircraftId: form.aircraftId,
         departureHeliportId: form.departureHeliportId,
         arrivalHeliportId: form.arrivalHeliportId,
@@ -229,11 +251,11 @@ export function ScheduleDetailPanel({
         onSaved(created.id);
       }
     } else if (scheduleId) {
-      const body: ScheduleUpdateRequest = {
-        aircraftId: form.aircraftId || undefined,
-        departureHeliportId: form.departureHeliportId || undefined,
-        arrivalHeliportId: form.arrivalHeliportId || undefined,
-        flightDate: form.flightDate || undefined,
+      const body: ScheduleRequest = {
+        aircraftId: form.aircraftId,
+        departureHeliportId: form.departureHeliportId,
+        arrivalHeliportId: form.arrivalHeliportId,
+        flightDate: form.flightDate,
         etd: parseLocalTime(form.etd),
         eta: parseLocalTime(form.eta),
         callsign: form.callsign || undefined,
@@ -251,6 +273,41 @@ export function ScheduleDetailPanel({
     setDeleteOpen(true);
   };
 
+  const [isExporting, setIsExporting] = React.useState(false);
+  const handleExport = async () => {
+    if (!scheduleId) return;
+    try {
+      setIsExporting(true);
+      const data = await fetchOperationExport(scheduleId);
+      const filename = `${data.scheduleNo ?? scheduleId}.operation-export.json`;
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(
+        t({
+          ko: "운항 문서를 내보냈습니다.",
+          en: "Operation document exported.",
+        })
+      );
+    } catch (err) {
+      toast.error(
+        t({
+          ko: "운항 문서 내보내기 실패",
+          en: "Failed to export operation document",
+        })
+      );
+      console.error(err);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleChangeStatus = async () => {
     if (!scheduleId) return;
     const target = displayedSelectValue;
@@ -266,6 +323,43 @@ export function ScheduleDetailPanel({
 
   const handleRecordTimes = async () => {
     if (!scheduleId) return;
+
+    // 어느 시각이 새로 채워졌는지 detect — 기존 빈값 → 신규 입력만 트리거.
+    // typo 정정·retroactive 수정에는 항공기 상태 자동 변경 안 함.
+    const oldAtd = formatLocalTime(schedule?.atd);
+    const oldAta = formatLocalTime(schedule?.ata);
+    const atdJustSet = !oldAtd && Boolean(atd);
+    const ataJustSet = !oldAta && Boolean(ata);
+
+    // 항공기 lookup
+    const aircraftKey = schedule?.aircraftId;
+    const aircraft = aircraftKey
+      ? aircrafts.find((a) => a.registrationNo === aircraftKey)
+      : undefined;
+    const acStatus = (aircraft?.status ?? "").toUpperCase();
+
+    // 사전 가드 — MAINT/GROUNDED 항공기 ATD 거부, ATA 는 IN_FLIGHT 항공기에만 허용.
+    // BE 가드가 아직 없어 클라이언트 사이드 임시 보강 (docs/04-backend-todo.md §12 참조).
+    if (atdJustSet && acStatus !== "AVAILABLE") {
+      toast.error(
+        t({
+          ko: `항공기가 가용 상태가 아닙니다 (현재: ${acStatus || "—"}). 먼저 AVAILABLE 로 변경해 주세요.`,
+          en: `Aircraft is not available (current: ${acStatus || "—"}). Set to AVAILABLE first.`,
+        })
+      );
+      return;
+    }
+    if (ataJustSet && acStatus !== "IN_FLIGHT") {
+      toast.error(
+        t({
+          ko: `항공기가 운항 중 상태가 아닙니다 (현재: ${acStatus || "—"}). ATD 부터 기록해 주세요.`,
+          en: `Aircraft is not in flight (current: ${acStatus || "—"}). Record ATD first.`,
+        })
+      );
+      return;
+    }
+
+    // 1단계: 시간 기록
     await timesMutation.mutateAsync({
       id: scheduleId,
       body: {
@@ -273,7 +367,70 @@ export function ScheduleDetailPanel({
         ata: parseLocalTime(ata),
       },
     });
-    toast.success(t({ ko: "운항 시간이 기록되었습니다.", en: "Flight times recorded." }));
+
+    // 2단계: 항공기 상태 자동 전이 — ATA 우선 (둘 다 신규 입력 시 최종 AVAILABLE).
+    let nextAircraftStatus: "AVAILABLE" | "IN_FLIGHT" | null = null;
+    if (ataJustSet) nextAircraftStatus = "AVAILABLE";
+    else if (atdJustSet) nextAircraftStatus = "IN_FLIGHT";
+
+    if (nextAircraftStatus && aircraft && aircraft.registrationNo) {
+      // PUT /aircrafts/{id} 는 full AircraftRequest payload 요구.
+      // 응답 전용 필드(id/createdAt/updatedAt) 제외하고 status 만 override.
+      const body: AircraftRequest = {
+        registrationNo: aircraft.registrationNo,
+        aircraftType: aircraft.aircraftType,
+        aircraftModel: aircraft.aircraftModel,
+        manufacturer: aircraft.manufacturer,
+        serialNo: aircraft.serialNo,
+        manufactureDate: aircraft.manufactureDate,
+        maxPassenger: aircraft.maxPassenger,
+        maxWeightKg: aircraft.maxWeightKg,
+        emptyWeightKg: aircraft.emptyWeightKg,
+        maxZeroFuelWeight: aircraft.maxZeroFuelWeight,
+        maxLandingWeight: aircraft.maxLandingWeight,
+        fuelCapacityLiter: aircraft.fuelCapacityLiter,
+        cruiseSpeedKt: aircraft.cruiseSpeedKt,
+        rangeNm: aircraft.rangeNm,
+        emptyWeightCg: aircraft.emptyWeightCg,
+        cgForwardLimit: aircraft.cgForwardLimit,
+        cgAftLimit: aircraft.cgAftLimit,
+        totalFlightHours: aircraft.totalFlightHours,
+        registrationExpiry: aircraft.registrationExpiry,
+        insuranceExpiry: aircraft.insuranceExpiry,
+        aocNo: aircraft.aocNo,
+        memo: aircraft.memo,
+        status: nextAircraftStatus,
+      };
+      try {
+        await updateAircraftMutation.mutateAsync({
+          id: aircraft.registrationNo,
+          body,
+        });
+      } catch (err) {
+        console.error("aircraft status auto-transition failed", err);
+        toast.warning(
+          t({
+            ko: "운항 시간은 기록됐지만 항공기 상태 자동 갱신에 실패했습니다. Fleet 에서 수동 변경해 주세요.",
+            en: "Times recorded but aircraft status auto-update failed. Please update fleet status manually.",
+          })
+        );
+        return;
+      }
+    }
+
+    toast.success(
+      nextAircraftStatus === "IN_FLIGHT"
+        ? t({
+            ko: "운항 시간이 기록되고 항공기가 운항 중으로 전환되었습니다.",
+            en: "Times recorded; aircraft set to IN_FLIGHT.",
+          })
+        : nextAircraftStatus === "AVAILABLE"
+          ? t({
+              ko: "운항 시간이 기록되고 항공기가 가용 상태로 복귀했습니다.",
+              en: "Times recorded; aircraft set to AVAILABLE.",
+            })
+          : t({ ko: "운항 시간이 기록되었습니다.", en: "Flight times recorded." })
+    );
   };
 
   const handleAssignCrew = async () => {
@@ -302,20 +459,23 @@ export function ScheduleDetailPanel({
       toast.error(t({ ko: "Passenger Name 은 필수입니다.", en: "Passenger Name is required." }));
       return;
     }
+    if (!passengerForm.passengerId) {
+      toast.error(t({ ko: "Passenger 를 선택하세요.", en: "Please select a passenger." }));
+      return;
+    }
     // 중복 추가 방어 — 이미 배정된 탑승객이면 차단 (콤보 필터의 refetch 레이스 보강).
-    const pickedKey = passengerForm.passengerId ?? "";
-    if (pickedKey && assignedPassengerKeys.has(pickedKey)) {
+    if (assignedPassengerKeys.has(passengerForm.passengerId)) {
       toast.error(t({ ko: "이미 배정된 탑승객입니다.", en: "Passenger is already assigned." }));
       return;
     }
-    await addPassengerMutation.mutateAsync(passengerForm);
-    setPassengerForm({
-      passengerId: undefined,
-      passengerName: "",
-      passengerWeight: undefined,
-      baggageWeight: undefined,
-      seatNo: undefined,
+    await addPassengerMutation.mutateAsync({
+      passengerId: passengerForm.passengerId,
+      passengerName: passengerForm.passengerName,
+      passengerWeight: passengerForm.passengerWeight,
+      baggageWeight: passengerForm.baggageWeight,
+      seatNo: passengerForm.seatNo,
     });
+    setPassengerForm({ passengerName: "" });
     toast.success(t({ ko: "탑승객이 추가되었습니다.", en: "Passenger added." }));
   };
 
@@ -354,19 +514,17 @@ export function ScheduleDetailPanel({
   const currentRoleTaken = isRoleTaken(crewForm.role);
   const passengers = passengersQuery.data ?? [];
   // 이미 배정된 탑승객은 후보에서 제외 (중복 추가 방지).
-  // BE 실제 응답 — schedule passenger row 의 `id` 는 assignment UUID 이고,
-  // master 의 email PK 는 `passengerId` 필드로 내려온다 (OpenAPI 의 PassengerResponse
-  // 재사용 타입과 어긋나므로 런타임 캐스트로 접근).
+  // schedule passenger row 의 `id` 는 assignment UUID, master(customer-passenger)
+  // PK(email) 는 `passengerId` 필드로 내려온다.
   const assignedPassengerKeys = new Set<string>();
   for (const p of passengers) {
-    const linkKey = (p as { passengerId?: string }).passengerId;
-    if (typeof linkKey === "string" && linkKey.length > 0)
-      assignedPassengerKeys.add(linkKey);
-    if (typeof p.email === "string" && p.email.length > 0)
-      assignedPassengerKeys.add(p.email);
+    if (typeof p.passengerId === "string" && p.passengerId.length > 0)
+      assignedPassengerKeys.add(p.passengerId);
   }
   const availablePassengers = passengerList.filter(
-    (p) => !assignedPassengerKeys.has(p.id) && !assignedPassengerKeys.has(p.email)
+    (p) =>
+      !(p.id && assignedPassengerKeys.has(p.id)) &&
+      !(p.email && assignedPassengerKeys.has(p.email))
   );
   const allowedNextStatuses = nextScheduleStatuses(schedule?.status);
   const isTerminalStatus = !isCreating && allowedNextStatuses.length === 0;
@@ -481,9 +639,9 @@ export function ScheduleDetailPanel({
             >
               {(
                 [
-                  { label: "FPL", done: detailQuery.data.hasFpl },
-                  { label: "W&B", done: detailQuery.data.hasWb },
-                  { label: "Briefing", done: detailQuery.data.hasBriefing },
+                  { label: "FPL", done: !!detailQuery.data.fplId },
+                  { label: "W&B", done: !!detailQuery.data.wbId },
+                  { label: "Briefing", done: !!detailQuery.data.briefingId },
                 ] as const
               ).map((d) => (
                 <Badge
@@ -504,6 +662,23 @@ export function ScheduleDetailPanel({
           ) : null}
         </div>
         <div className="flex items-center gap-2">
+          {!isCreating && scheduleId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              data-testid="schedule-export-button"
+              disabled={isExporting}
+              title={t({ ko: "운항 문서 내보내기", en: "Export operation doc" })}
+            >
+              {isExporting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+            </Button>
+          )}
           {!isCreating && scheduleId && (
             <Button
               type="button"
@@ -531,11 +706,14 @@ export function ScheduleDetailPanel({
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
           <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="basic">{t({ ko: "기본", en: "Basic" })}</TabsTrigger>
               <TabsTrigger value="ops">{t({ ko: "운항", en: "Ops" })}</TabsTrigger>
               <TabsTrigger value="crew">{t({ ko: "승무원", en: "Crew" })} ({crews.length})</TabsTrigger>
               <TabsTrigger value="pax">{t({ ko: "승객", en: "PAX" })} ({passengers.length})</TabsTrigger>
+              <TabsTrigger value="briefing" disabled={isCreating}>
+                {t({ ko: "브리핑", en: "Briefing" })}
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -557,6 +735,9 @@ export function ScheduleDetailPanel({
                           {t({ ko: "항공기 *", en: "Aircraft *" })}
                         </Label>
                         <Select
+                          // master list 가 mount 이후 도착하면 Radix 의 controlled value <-> SelectItem
+                          // 매칭이 자동 갱신되지 않는 문제(빈 trigger) 우회 — list 길이 변동 시 re-mount.
+                          key={`aircraft-${aircrafts.length}`}
                           value={form.aircraftId}
                           onValueChange={(v) => update({ aircraftId: v })}
                           disabled={aircraftsQuery.isPending}
@@ -612,6 +793,8 @@ export function ScheduleDetailPanel({
                           {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
                         </Label>
                         <Select
+                          // master list 도착 시 Radix Select 가 매칭을 재평가하도록 re-mount.
+                          key={`dep-heliport-${heliports.length}`}
                           value={form.departureHeliportId}
                           onValueChange={(v) =>
                             update({ departureHeliportId: v })
@@ -653,6 +836,8 @@ export function ScheduleDetailPanel({
                           {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
                         </Label>
                         <Select
+                          // master list 도착 시 Radix Select 가 매칭을 재평가하도록 re-mount.
+                          key={`arr-heliport-${heliports.length}`}
                           value={form.arrivalHeliportId}
                           onValueChange={(v) =>
                             update({ arrivalHeliportId: v })
@@ -1092,7 +1277,9 @@ export function ScheduleDetailPanel({
                             variant="ghost"
                             size="icon"
                             className="shrink-0 ml-2"
-                            onClick={() => c.id && handleRemoveCrew(c.id)}
+                            onClick={() =>
+                              c.crewId && handleRemoveCrew(c.crewId)
+                            }
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -1195,23 +1382,20 @@ export function ScheduleDetailPanel({
                     </div>
                   ) : (
                     passengers.map((p) => {
-                      const pRuntime = p as typeof p & {
-                        seatNo?: string;
-                        baggageWeight?: number;
-                        passengerId?: string;
-                      };
-                      // BE schedule-passenger 응답이 phone/nationality/position 등을
-                      // 누락할 때를 대비해 master(passengerList) 에서 fallback.
-                      const masterKey = pRuntime.passengerId ?? p.email ?? "";
+                      // BE schedule-passenger manifest 응답은 phone/nationality/
+                      // position/nameEn/weightKg/internalExternal 등 customer
+                      // registry 필드를 enrichment 해주지 않으므로 master 만 사용.
+                      const masterKey = p.passengerId ?? "";
                       const master = masterKey ? passengerByKey.get(masterKey) : undefined;
-                      const phone = p.phone ?? master?.phone;
-                      const nationality = p.nationality ?? master?.nationality;
-                      const position = p.position ?? master?.position;
-                      const nameEn = p.nameEn ?? master?.nameEn;
+                      const phone = master?.phone;
+                      const nationality = master?.nationality;
+                      const position = master?.position;
+                      const nameEn = master?.nameEn;
                       const weightKg =
-                        typeof p.weightKg === "number" ? p.weightKg : master?.weightKg;
-                      const intExtRaw = p.internalExternal ?? master?.internalExternal;
-                      const intExt = intExtRaw?.toUpperCase();
+                        typeof p.passengerWeight === "number"
+                          ? p.passengerWeight
+                          : master?.weightKg;
+                      const intExt = master?.internalExternal?.toUpperCase();
                       const intExtBadge =
                         intExt === "INTERNAL"
                           ? { label: "Internal", cls: "bg-blue-500/10 text-blue-600 border-blue-500/20" }
@@ -1242,6 +1426,12 @@ export function ScheduleDetailPanel({
                                   {intExtBadge.label}
                                 </Badge>
                               )}
+                              {p.boardingStatus && (
+                                <StatusBadge
+                                  config={PASSENGER_BOARDING_STATUS}
+                                  value={p.boardingStatus}
+                                />
+                              )}
                             </div>
                             {/* Meta line 1 */}
                             {(phone || nationality || position) && (
@@ -1267,12 +1457,12 @@ export function ScheduleDetailPanel({
                               </div>
                             )}
                             {/* Meta line 2 — flight-specific chips */}
-                            {(pRuntime.seatNo || typeof weightKg === "number" || typeof pRuntime.baggageWeight === "number") && (
+                            {(p.seatNo || typeof weightKg === "number" || typeof p.baggageWeight === "number") && (
                               <div className="flex flex-wrap gap-1.5">
-                                {pRuntime.seatNo && (
+                                {p.seatNo && (
                                   <Badge variant="secondary" className="text-xs h-5 px-1.5 flex items-center gap-1">
                                     <Armchair className="h-3 w-3 shrink-0" />
-                                    {pRuntime.seatNo}
+                                    {p.seatNo}
                                   </Badge>
                                 )}
                                 {typeof weightKg === "number" && (
@@ -1281,10 +1471,10 @@ export function ScheduleDetailPanel({
                                     {weightKg} kg
                                   </Badge>
                                 )}
-                                {typeof pRuntime.baggageWeight === "number" && (
+                                {typeof p.baggageWeight === "number" && (
                                   <Badge variant="secondary" className="text-xs h-5 px-1.5 flex items-center gap-1">
                                     <Briefcase className="h-3 w-3 shrink-0" />
-                                    {pRuntime.baggageWeight} kg bag
+                                    {p.baggageWeight} kg bag
                                   </Badge>
                                 )}
                               </div>
@@ -1304,6 +1494,19 @@ export function ScheduleDetailPanel({
                     })
                   )}
                     </>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="briefing" className="mt-0">
+                  {scheduleId ? (
+                    <ScheduleBriefingTab scheduleId={scheduleId} />
+                  ) : (
+                    <p className="py-6 text-center text-sm text-muted-foreground">
+                      {t({
+                        ko: "스케줄 저장 후 브리핑을 작성할 수 있습니다.",
+                        en: "Briefing is available after saving the schedule.",
+                      })}
+                    </p>
                   )}
                 </TabsContent>
               </div>

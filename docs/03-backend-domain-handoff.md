@@ -2,13 +2,15 @@
 
 | 항목       | 내용       |
 | ---------- | ---------- |
-| 버전       | 1.2.0      |
+| 버전       | 1.3.0      |
 | 작성일     | 2026-04-22 |
-| 수정일     | 2026-04-24 (sync-api — 7개 테이블 PK 비즈니스 키 전환, `ScheduleListRequest.reservationContractId` 쿼리 필터 추가 반영) |
+| 수정일     | 2026-04-28 (operation_crew / flight_passenger_manifest 임베디드 통합 반영) |
 | 작성자     | junghoon   |
 | 대상 독자  | 백엔드 개발자 |
-| 기준 ERD   | v2.0.1 (§3.3 deprecated) |
+| 기준 ERD   | v2.2.0 (reservation_schedule / operation_crew / flight_passenger_manifest 폐기) |
 
+> **2026-04-28 업데이트 (v1.3.0)**: `operation_crew` / `flight_passenger_manifest` 두 테이블이 추가로 폐기되어, 운항 승무원 배정과 탑승객 명단이 모두 `operation_schedule` 의 임베디드 리스트(`crew_assignments[]` / `passengers[]`) 로 통합됨. 탑승객 스냅샷 의미는 `passengers[].name_snapshot` / `passengers[].contact_snapshot` 복사 보존 방식으로 유지 (B-016).
+>
 > **2026-04-24 업데이트**: 핵심 도메인 7개 테이블 PK 가 UUID → 비즈니스 키(`registration_no`/`heliport_code`/`business_no`/`employee_no`/`email`/`contract_no`/`setting_key`)로 전환. Response 에 `id?` 호환 shim 유지(값은 PK 와 동일). `AircraftResponse` 만 shim 없이 `registrationNo?` 직접 노출. `ScheduleListRequest.reservationContractId` 서버 필터 파라미터 추가(#5 완료). FE 측 UI Selector/FK body/폼 required 필드(email, businessNo) 반영 완료. (`04-backend-todo.md` #8, #5 완료 섹션 참조)
 >
 > **2026-04-23 업데이트**: `reservation_schedule` 제거 반영. 이제 `reservation_contract` → `operation_schedule` 직결. `/api/v1/user-roles/{userId}`, `/api/v1/frontend-settings`, `/api/v1/user-settings` 신규 엔드포인트 반영.
@@ -53,13 +55,12 @@ customer_company  1 ── *  reservation_contract  1 ── *  operation_schedu
 ### 3.1 상태 전환 다이어그램
 
 ```
-[contract]       DRAFT → CONFIRMED → EXECUTING → COMPLETED
-                             ↘ CANCELED → 하위 운항 모두 CANCELED (B-008)
-[reservation_schedule]  PENDING → CONFIRMED → EXECUTING → COMPLETED / CANCELED
-[operation_schedule]    PENDING ─→ PLANNED (B-010)
-                                ─→ CONFIRMED (B-011)
-                                ─→ IN_FLIGHT (B-012)
-                                ─→ FINISHED → crew 비행시간 갱신 (B-013, B-020)
+[contract]              DRAFT → CONFIRMED → EXECUTING → COMPLETED
+                                    ↘ CANCELED → 하위 운항 모두 CANCELED (B-008)
+[operation_schedule]    PENDING ─→ PLANNED (B-010, 기체 + crew_assignments[].role='pic')
+                                ─→ CONFIRMED (B-011, FPL 승인)
+                                ─→ IN_FLIGHT (B-012, ATD 기록)
+                                ─→ FINISHED → crew_assignments[] PIC/SIC 비행시간 갱신 (B-013, B-020)
 ```
 
 ### 3.2 각 규칙별 BE 구현 관점
@@ -67,8 +68,8 @@ customer_company  1 ── *  reservation_contract  1 ── *  operation_schedu
 | 규칙 | 트리거 | BE 책임 | 체크포인트 |
 |---|---|---|---|
 | **B-008** | contract CANCELED | 하위 모든 operation_schedule → CANCELED 자동 전이 | 트랜잭션 원자성. IN_FLIGHT 운항 포함 시 거부(B-014). CASCADE DELETE vs 상태 UPDATE 판단 필요 |
-| **B-009** | 모든 reservation_schedule COMPLETED | contract → COMPLETED 자동 전환 | 배치 확인 쿼리 vs 이벤트 기반 판단 필요 |
-| **B-010** | 기체 + PIC 모두 배정 완료 | operation PENDING → PLANNED 자동 | operation_crew 테이블에서 `role='pic'` 레코드 존재 + aircraft_info_id NOT NULL 확인 시점. 어느 API에서 실행? (POST crew, PUT schedule 등) |
+| **B-009** | 계약 내 모든 operation_schedule FINISHED | contract → COMPLETED 자동 전환 | 배치 확인 쿼리 vs 이벤트 기반 판단 필요 |
+| **B-010** | 기체 + PIC 모두 배정 완료 | operation PENDING → PLANNED 자동 | `operation_schedule.crew_assignments[]` 임베디드 리스트에서 `role='pic'` 항목 1건 존재 + `aircraft_info_id` NOT NULL 확인 시점. 어느 API에서 실행? (POST/PUT schedule 의 crew_assignments 변경 시) |
 | **B-011** | FPL 승인 완료 | PLANNED → CONFIRMED 자동 | operation_flightplan.status=APPROVED 감지 시 실행. 이벤트 훅 or 폴링? |
 | **B-012** | actual_departure(ATD) 기록 | CONFIRMED → IN_FLIGHT 자동 | PATCH `/operation-schedules/{id}/times`에서 actual_departure 입력 시 실행. 검증: 예정 시간보다 뒤일 수 없음? |
 | **B-013** | actual_arrival(ATA) 기록 | IN_FLIGHT → FINISHED + crew 비행시간 갱신 | B-020과 동일 트랜잭션. 비행시간 = ATA - ATD (분 or 시간 단위?). PIC/SIC만 갱신 or CREW도? |
@@ -81,30 +82,34 @@ customer_company  1 ── *  reservation_contract  1 ── *  operation_schedu
 ### 4.1 기종 자격 (B-001)
 
 ```sql
--- FE가 operation_crew 생성하기 전에, BE가 다음을 검증해야 함
-SELECT crew_experience 
-  FROM crew_experience 
+-- FE가 operation_schedule.crew_assignments[] 에 신규 항목 추가 요청 시, BE가 다음을 검증해야 함
+SELECT crew_experience
+  FROM crew_experience
  WHERE crew_member_id = ?
    AND aircraft_type = (SELECT aircraft_type FROM aircraft_info WHERE id = ?)
    AND qualification_status = 'QUALIFIED'
 ```
 
-**BE 구현점**: `POST /operation-schedules/{id}/crew` 또는 `PUT /crew/{crewId}` 시 반드시 validation layer에서 위 쿼리 실행.
+**BE 구현점**: `POST /operation-schedules` / `PUT /operation-schedules/{id}` 의 `crew_assignments` 필드 변경 시(또는 별도 서브리소스 PATCH 가 있다면 거기서) validation layer 에서 위 쿼리 실행.
 
 ### 4.2 동일 시간대 중복 배정 금지 (B-002: 승무원, B-005: 기체)
 
 ```sql
--- 승무원 중복 배정 check (B-002)
-SELECT COUNT(*) 
-  FROM operation_crew oc
-  JOIN operation_schedule os ON oc.operation_schedule_id = os.id
- WHERE oc.crew_member_id = ?
+-- 승무원 중복 배정 check (B-002) — crew_assignments[] 가 JSON 배열인 경우 (Postgres 가정)
+SELECT COUNT(*)
+  FROM operation_schedule os
+ WHERE EXISTS (
+         SELECT 1
+           FROM jsonb_array_elements(os.crew_assignments) ca
+          WHERE ca->>'crew_member_id' = ?
+       )
    AND os.estimated_departure < ? (신규 ATA)
    AND os.estimated_arrival > ? (신규 ETD)
    AND os.status NOT IN ('CANCELED', 'FINISHED')  -- 제외할 상태?
+-- ※ 보조 매핑 테이블(예: operation_schedule_crew_member_idx) 운영 시 단순 JOIN 으로 대체 가능
 
 -- 기체 중복 배정 check (B-005)
-SELECT COUNT(*) 
+SELECT COUNT(*)
   FROM operation_schedule
  WHERE aircraft_info_id = ?
    AND estimated_departure < ? (신규 ATA)
@@ -136,20 +141,22 @@ SELECT * FROM heliport_clearance
 ## 5. 탑승객 스냅샷 모델 (B-016/017)
 
 ```
-customer_passenger (원본)
-    ↓ (operation_schedule 생성 시점)
-flight_passenger_manifest (스냅샷)
-    ├─ operation_schedule_id
-    ├─ customer_passenger_id (스냅샷 시점의 원본 참조)
+customer_passenger (원본 마스터)
+    ↓ (operation_schedule 생성/탑승 확정 시점에 임베디드 스냅샷 복사)
+operation_schedule.passengers[] (임베디드 스냅샷 리스트)
+    ├─ customer_passenger_id (원본 참조)
+    ├─ name_snapshot         (운항 당시 마스터 name 복사)
+    ├─ contact_snapshot      (운항 당시 마스터 contact 복사)
     ├─ seat_number
-    └─ (이후 원본 변경과 무관 — 항공법 증거 자료 보존)
+    ├─ notes
+    └─ (이후 원본 변경/삭제와 무관 — 항공법 증거 자료 보존)
 ```
 
-**BE 책임**: 
-1. `POST /operation-schedules` 생성 시, reservation_schedule 연결 여부 확인
-2. 연결되어 있으면, 해당 reservation의 탑승객 목록을 `flight_passenger_manifest`에 스냅샷 기록
-3. 스냅샷 이후 customer_passenger 원본 수정은 과거 flight_passenger_manifest에 영향 X
-4. 스냅샷 불변 강제: flight_passenger_manifest 직접 UPDATE 제약
+**BE 책임**:
+1. `POST /operation-schedules` 또는 `PUT /operation-schedules/{id}` 의 `passengers` 필드 처리 시, 각 항목에 대해 `customer_passenger` 마스터에서 `name`/`contact` 를 읽어 `name_snapshot`/`contact_snapshot` 에 복사 저장 (FE 가 보낸 값을 신뢰하지 않고 BE 에서 복사 — 위변조 방지).
+2. 이미 저장된 `passengers[]` 항목의 `name_snapshot`/`contact_snapshot` 은 customer_passenger 원본 수정/삭제와 무관하게 보존.
+3. 스냅샷 불변성 강제: 운항이 `FINISHED` / `CANCELED` 상태로 종결된 후에는 `passengers[]` 의 `name_snapshot`/`contact_snapshot` 직접 변경을 거부 (좌석 정정 등 운영상 수정이 필요한 경우 별도 정책 정의).
+4. 영업/계약 단계에서 합의된 탑승객 목록(예: 계약서 첨부)과 `passengers[]` 의 일관성 검증 (B-017).
 
 ---
 
@@ -165,6 +172,11 @@ flight_passenger_manifest (스냅샷)
 | `weather_cache` | briefing_packet 경유 | 외부 기상 API 캐시, `valid_until` 유효성 제어 |
 
 **BE 주의**: `weight_balance`는 1:N이므로, 운항별 "최신 APPROVED W&B" + "이력 목록" 조회 API 분리 설계 필요. FE에서 "현재 W&B"와 "이력 뷰" 구분해 표시.
+
+**Endpoint 노출 현황 (sync 2026-04-28)**:
+- `briefing_packet`: `GET/POST /api/v1/operational-schedules/{id}/briefing`, `POST .../briefing/confirm`
+- 운항 문서 일괄 export: `GET /api/v1/operational-schedules/{id}/operation-export`
+- `ScheduleResponse` 가 `fplId`/`wbId`/`briefingId` 합성 ID 를 직접 노출 — DB 컬럼 아닌 BE 조회용 필드. FE 는 ID 존재 여부로 문서 보유 판단 가능.
 
 ---
 
@@ -287,23 +299,23 @@ flight_passenger_manifest (스냅샷)
 
 | 규칙 | 검증 대상 | BE 구현 위치 (권장) |
 |---|---|---|
-| B-001 | 기종 자격 | `POST /crew`, `PUT /crew` validation layer |
-| B-002 | 승무원 중복 배정 | `POST /operation-schedules/{id}/crew` save layer |
-| B-003 | PIC 필수 | operation_crew 영속화 전 COUNT check |
+| B-001 | 기종 자격 | `POST/PUT /operation-schedules` 의 `crew_assignments[]` 항목 변경 시 validation layer |
+| B-002 | 승무원 중복 배정 | `POST/PUT /operation-schedules` save layer (crew_assignments[] 변경 검증) |
+| B-003 | PIC 필수 | operation_schedule.crew_assignments[] 영속화 전 `role='pic'` 1건 COUNT check |
 | B-004 | 기체 상태(AVAILABLE 필수) | `POST /operation-schedules` validation |
 | B-005 | 기체 중복 배정 | `POST /operation-schedules` save layer |
-| B-006 | Confirmed 계약에서만 스케줄 생성 | `POST /operation-schedules` check |
-| B-007 | 스케줄 독립 생성 허용 | reservation_schedule_id nullable |
+| B-006 | Confirmed 계약에서만 스케줄 생성 | `POST /operation-schedules` check (reservation_contract.status='CONFIRMED') |
+| B-007 | 스케줄 독립 생성 허용 | `operation_schedule.reservation_contract_id` nullable |
 | B-008 | 계약 취소 → 운항 취소 연쇄 | `PUT /contracts/{id}/status=CANCELED` 트랜잭션 |
-| B-009 | 모든 예약 완료 → 계약 완료 | `PATCH /schedules/{id}/status=FINISHED` 후 배치 확인 |
-| B-010 | 기체+PIC 배정 → PLANNED 자동 | operation_crew 또는 aircraft 배정 순간 이벤트 |
+| B-009 | 계약 내 모든 운항 FINISHED → 계약 COMPLETED | `PATCH /operation-schedules/{id}/status=FINISHED` 후 배치/이벤트 확인 |
+| B-010 | 기체+PIC 배정 → PLANNED 자동 | crew_assignments[] 또는 aircraft 변경 순간 이벤트 (PIC 항목 1건 + aircraft_info_id NOT NULL) |
 | B-011 | FPL 승인 → CONFIRMED | operation_flightplan.status=APPROVED 감지 |
 | B-012 | ATD 기록 → IN_FLIGHT | `PATCH /operation-schedules/{id}/times` |
-| B-013 | ATA 기록 → FINISHED + 비행시간 갱신 | 동일 트랜잭션 (B-020) |
+| B-013 | ATA 기록 → FINISHED + 비행시간 갱신 | 동일 트랜잭션 (B-020), crew_assignments[] PIC/SIC 대상 |
 | B-014 | IN_FLIGHT 취소 불가 | `PATCH /status=CANCELED` status check |
 | B-015 | 탑승객 soft delete | customer_passenger.deleted_at |
-| B-016 | 운항 명단 스냅샷 | `POST /operation-schedules` 시 manifest 자동 생성 |
-| B-017 | 스냅샷 불변성 | flight_passenger_manifest UPDATE 제약 |
+| B-016 | 운항 명단 스냅샷 | `POST/PUT /operation-schedules` 의 `passengers[]` 처리 시 BE 가 마스터로부터 name/contact 를 복사하여 `name_snapshot`/`contact_snapshot` 에 저장 |
+| B-017 | 스냅샷 불변성 | 운항 종결 후 passengers[] 의 name_snapshot/contact_snapshot UPDATE 거부 |
 | B-018 | 비활성 헬리포트 차단 | operation_schedule 생성 시 heliport_info.status=ACTIVE check |
 | B-019 | 헬리포트 인가 유효성 | origin + destination clearance valid_from/until check |
 | B-020 | 비행시간 자동 갱신 | `PATCH /status=FINISHED` 동일 트랜잭션 |
@@ -351,14 +363,14 @@ FE가 현재 기준으로 기대하는 응답 형식 (ERD 기반):
 
 | 용어 | 설명 | 예시 |
 |---|---|---|
-| PIC | Pilot in Command (기장) | operation_crew.role = 'pic' |
-| SIC | Second in Command (부기장) | operation_crew.role = 'sic' |
-| CREW | 일반 승무원/기술진 | operation_crew.role = 'crew' |
+| PIC | Pilot in Command (기장) | operation_schedule.crew_assignments[].role = 'pic' |
+| SIC | Second in Command (부기장) | operation_schedule.crew_assignments[].role = 'sic' |
+| CREW | 일반 승무원/기술진 | operation_schedule.crew_assignments[].role = 'crew' |
 | ATD | Actual Time of Departure (실제 출발 시각) | operation_schedule.actual_departure |
 | ATA | Actual Time of Arrival (실제 도착 시각) | operation_schedule.actual_arrival |
 | FPL | Flight Plan (비행계획서) | operation_flightplan |
 | W&B | Weight & Balance (중량 및 평형) | weight_balance |
-| manifest | 탑승객 명단 스냅샷 | flight_passenger_manifest |
+| manifest | 탑승객 명단 스냅샷 (임베디드) | operation_schedule.passengers[] |
 | clearance | 헬리포트 인가 | heliport_clearance |
 | **상태 enum** | **대문자 + 언더스코어** | `PENDING`, `IN_FLIGHT` (NOT `pending`, `in-flight`) |
 

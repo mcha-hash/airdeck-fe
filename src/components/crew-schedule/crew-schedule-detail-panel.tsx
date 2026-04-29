@@ -11,7 +11,7 @@ import { useCrewDetail } from "@/services/crew";
 import { useFlightHours } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
-import { CREW_STATUS, SCHEDULE_STATUS, getStatusConfig } from "@/lib/status";
+import { CREW_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { components } from "@/types/api";
 import { useLanguage } from "@/components/layout/language-provider";

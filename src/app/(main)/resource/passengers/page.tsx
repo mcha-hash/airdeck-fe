@@ -16,6 +16,7 @@ import {
   type Passenger,
   type PassengerRequest,
 } from "@/services/passenger";
+import { useCompanyList } from "@/services/company";
 import { useLanguage } from "@/components/layout/language-provider";
 
 export default function PassengersPage() {
@@ -28,23 +29,53 @@ export default function PassengersPage() {
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
+  const [companyName, setCompanyName] = React.useState<string | undefined>(
+    undefined
+  );
 
   const listQuery = usePassengerList({
     keyword: keyword || undefined,
     status,
   });
+  const companyQuery = useCompanyList({});
+
+  // companyId(=businessNo) → companyName 역색인. card/list 에서 회사명 표시 + 필터 매칭에 재사용.
+  const companyMap = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of companyQuery.data ?? []) {
+      if (c.businessNo && c.companyName) map[c.businessNo] = c.companyName;
+    }
+    return map;
+  }, [companyQuery.data]);
+
+  const companyOptions = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const c of companyQuery.data ?? []) {
+      if (c.companyName) set.add(c.companyName);
+    }
+    return Array.from(set).sort();
+  }, [companyQuery.data]);
 
   const createMutation = useCreatePassenger();
   const updateMutation = useUpdatePassenger();
   const deleteMutation = useDeletePassenger();
 
-  const items = listQuery.data ?? [];
+  // BE customer-passengers GET 은 query param 미지원 → 거래처 필터는 클라이언트 사이드.
+  const items = React.useMemo(() => {
+    const base = listQuery.data ?? [];
+    if (!companyName) return base;
+    return base.filter((p) => {
+      const name = p.companyId ? companyMap[p.companyId] ?? "" : "";
+      return name === companyName;
+    });
+  }, [listQuery.data, companyName, companyMap]);
 
   const handleFilter = (filters: PassengerFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
     setStatus(
       !filters.status || filters.status === "All" ? undefined : filters.status
     );
+    setCompanyName(filters.companyName?.trim() || undefined);
   };
 
   const handleSave = async (request: PassengerRequest, id?: string) => {
@@ -88,6 +119,8 @@ export default function PassengersPage() {
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onFilter={handleFilter}
+            companyOptions={companyOptions}
+            companyMap={companyMap}
             onSelect={(p) => {
               setSelectedItem(p);
               setIsCreating(false);

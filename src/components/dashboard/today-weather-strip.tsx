@@ -1,0 +1,511 @@
+"use client";
+
+import { useId, useState } from "react";
+import { format } from "date-fns";
+import {
+  CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useLanguage } from "@/components/layout/language-provider";
+import {
+  useHourlyWeather,
+  type HourlyWeatherPoint,
+} from "@/services/weather";
+import {
+  TIMELINE_END_HOUR,
+  TIMELINE_HOURS,
+  TIMELINE_START_HOUR,
+  todayInTz,
+} from "./_constants";
+
+type LangMap = { ko: string; en: string };
+
+interface Airport {
+  code: string;
+  lat: number;
+  lon: number;
+  ko: string;
+  en: string;
+}
+
+const AIRPORTS: Airport[] = [
+  { code: "RKSS", lat: 37.5583, lon: 126.7906, ko: "김포", en: "Gimpo" },
+  { code: "RKSI", lat: 37.4602, lon: 126.4407, ko: "인천", en: "Incheon" },
+  { code: "RKPK", lat: 35.1795, lon: 128.9382, ko: "김해", en: "Gimhae" },
+  { code: "RKPC", lat: 33.5113, lon: 126.493, ko: "제주", en: "Jeju" },
+  { code: "RKTU", lat: 36.7166, lon: 127.499, ko: "청주", en: "Cheongju" },
+  { code: "RKTN", lat: 35.8941, lon: 128.6587, ko: "대구", en: "Daegu" },
+  { code: "RKJB", lat: 34.9913, lon: 126.3826, ko: "무안", en: "Muan" },
+  { code: "RKNY", lat: 38.0612, lon: 128.6694, ko: "양양", en: "Yangyang" },
+];
+
+const PRECIP: LangMap = { ko: "강수", en: "Precip" };
+const TEMP: LangMap = { ko: "기온", en: "Temp" };
+const ERROR: LangMap = {
+  ko: "기상 정보를 불러올 수 없습니다",
+  en: "Weather unavailable",
+};
+const CHART_LABEL: LangMap = {
+  ko: "시간별 기상 차트",
+  en: "Hourly weather chart",
+};
+const PICK_DATE: LangMap = { ko: "날짜 선택", en: "Pick a date" };
+const PREV_DAY: LangMap = { ko: "이전 날짜", en: "Previous day" };
+const NEXT_DAY: LangMap = { ko: "다음 날짜", en: "Next day" };
+const TODAY_BTN: LangMap = { ko: "오늘", en: "Today" };
+const GO_TODAY: LangMap = { ko: "오늘로 이동", en: "Go to today" };
+
+const STRIP_HEIGHT = 48;
+const PAD_TOP = 4;
+const PAD_BOTTOM = 4;
+const CHART_H = STRIP_HEIGHT - PAD_TOP - PAD_BOTTOM;
+const SLOT_PCT = 100 / TIMELINE_HOURS;
+const BAR_WIDTH_PCT = SLOT_PCT * 0.6;
+const PRECIP_AREA_H = CHART_H * 0.65;
+
+interface ChartScales {
+  precipMax: number;
+  tempMin: number;
+  tempMax: number;
+}
+
+function computeScales(points: HourlyWeatherPoint[]): ChartScales {
+  const temps = points.map((p) => p.temperature);
+  const precs = points.map((p) => p.precipitation);
+  const precipMax = Math.max(5, ...precs);
+  return {
+    precipMax,
+    tempMin: Math.min(...temps) - 2,
+    tempMax: Math.max(...temps) + 2,
+  };
+}
+
+// 정시 위치 매핑 — 11시 데이터는 11:00 마커 바로 위(왼쪽 경계).
+function toX(hour: number): number {
+  return ((hour - TIMELINE_START_HOUR) / TIMELINE_HOURS) * 100;
+}
+
+function tempToY(temp: number, scales: ChartScales): number {
+  const range = scales.tempMax - scales.tempMin || 1;
+  const norm = (temp - scales.tempMin) / range;
+  return PAD_TOP + (1 - norm) * CHART_H;
+}
+
+// 온도 → OKLCH 색상. 0°C(blue) → 30°C(red) 절대 기준 매핑.
+// OKLCH hue: 240=blue → 200=cyan → 160=green → 100=yellow → 50=orange → 25=red
+// Lightness/chroma 는 styleguide §2 chart-1 (oklch 0.76/0.09) 톤에 맞춰 차분하게.
+const TEMP_COLOR_MIN = 0;
+const TEMP_COLOR_MAX = 30;
+function tempToHue(temp: number): number {
+  const norm = Math.max(
+    0,
+    Math.min(1, (temp - TEMP_COLOR_MIN) / (TEMP_COLOR_MAX - TEMP_COLOR_MIN))
+  );
+  return 240 - norm * 215; // 240 → 25
+}
+function tempToColor(temp: number, alpha = 1): string {
+  const hue = tempToHue(temp).toFixed(0);
+  return alpha < 1
+    ? `oklch(0.68 0.16 ${hue} / ${alpha})`
+    : `oklch(0.68 0.16 ${hue})`;
+}
+
+// Catmull-Rom 스플라인을 cubic Bezier 로 변환해 부드러운 path 문자열 생성.
+function buildSmoothPath(coords: { x: number; y: number }[]): string {
+  if (coords.length === 0) return "";
+  if (coords.length === 1) {
+    return `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+  }
+  const tension = 0.5; // 낮을수록 평평. 기상 그래프 대시보드용으로 부드러우면서 차분한 0.5
+  let d = `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const p0 = coords[i - 1] ?? coords[i];
+    const p1 = coords[i];
+    const p2 = coords[i + 1];
+    const p3 = coords[i + 2] ?? p2;
+    const cp1x = p1.x + ((p2.x - p0.x) / 6) * tension;
+    const cp1y = p1.y + ((p2.y - p0.y) / 6) * tension;
+    const cp2x = p2.x - ((p3.x - p1.x) / 6) * tension;
+    const cp2y = p2.y - ((p3.y - p1.y) / 6) * tension;
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)} ${cp2x.toFixed(
+      2
+    )} ${cp2y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+  return d;
+}
+
+function toIsoLocalDate(d: Date): string {
+  const offset = d.getTimezoneOffset() * 60_000;
+  return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return toIsoLocalDate(d);
+}
+
+interface TodayWeatherStripProps {
+  date: string;
+  onDateChange: (date: string) => void;
+}
+
+export function TodayWeatherStrip({
+  date,
+  onDateChange,
+}: TodayWeatherStripProps) {
+  const { t } = useLanguage();
+  const [airport, setAirport] = useState<Airport>(AIRPORTS[0]);
+  const [hoveredHour, setHoveredHour] = useState<number | null>(null);
+
+  const { data, isLoading, isError } = useHourlyWeather(
+    airport.lat,
+    airport.lon,
+    date
+  );
+
+  const points = (data ?? []).filter(
+    (p) => p.hour >= TIMELINE_START_HOUR && p.hour <= TIMELINE_END_HOUR
+  );
+
+  const hovered =
+    hoveredHour === null ? null : points.find((p) => p.hour === hoveredHour);
+
+  return (
+    <div className="flex flex-col gap-1 pb-1">
+      <div className="grid grid-cols-[120px_1fr] items-center gap-2">
+        <Select
+          value={airport.code}
+          onValueChange={(code) => {
+            const next = AIRPORTS.find((a) => a.code === code);
+            if (next) setAirport(next);
+          }}
+        >
+          <SelectTrigger className="h-7 w-full px-2 text-xxs font-medium">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {AIRPORTS.map((a) => (
+              <SelectItem key={a.code} value={a.code} className="text-xs">
+                {`${t({ ko: a.ko, en: a.en })} (${a.code})`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div className="flex items-center justify-end gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={() => onDateChange(shiftDate(date, -1))}
+            aria-label={t(PREV_DAY)}
+            title={t(PREV_DAY)}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => onDateChange(todayInTz())}
+            disabled={date === todayInTz()}
+            aria-label={t(GO_TODAY)}
+            title={t(GO_TODAY)}
+          >
+            {t(TODAY_BTN)}
+          </Button>
+          <CompactDatePicker
+            value={date}
+            onChange={onDateChange}
+            label={t(PICK_DATE)}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={() => onDateChange(shiftDate(date, 1))}
+            aria-label={t(NEXT_DAY)}
+            title={t(NEXT_DAY)}
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-[120px_1fr] gap-2">
+        <div className="flex min-w-0 flex-col justify-center gap-0.5 px-1 text-xxs">
+          {hovered ? (
+            <>
+              <span className="font-semibold tabular-nums text-foreground">
+                {`${String(hovered.hour).padStart(2, "0")}:00`}
+              </span>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <span className="h-1.5 w-2 rounded-sm bg-sky-500/70" />
+                <span className="tabular-nums text-foreground">
+                  {hovered.precipitation.toFixed(1)}
+                </span>
+                mm
+              </span>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{
+                    backgroundColor: tempToColor(hovered.temperature),
+                  }}
+                />
+                <span
+                  className="font-semibold tabular-nums"
+                  style={{ color: tempToColor(hovered.temperature) }}
+                >
+                  {hovered.temperature.toFixed(1)}
+                </span>
+                °C
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <span className="h-1.5 w-2 rounded-sm bg-sky-500/70" />
+                {t(PRECIP)}
+                <span className="text-foreground/70">(mm)</span>
+              </span>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <span
+                  className="h-1 w-3 rounded-sm"
+                  style={{
+                    background:
+                      "linear-gradient(to right, oklch(0.68 0.16 240), oklch(0.68 0.16 160), oklch(0.68 0.16 90), oklch(0.68 0.16 25))",
+                  }}
+                />
+                {t(TEMP)}
+                <span className="text-foreground/70">(°C)</span>
+              </span>
+            </>
+          )}
+        </div>
+        <div
+          className="relative"
+          style={{ height: STRIP_HEIGHT }}
+          onMouseLeave={() => setHoveredHour(null)}
+        >
+          {isLoading ? (
+            <Skeleton className="h-full w-full" />
+          ) : isError || points.length === 0 ? (
+            <div className="flex h-full items-center justify-center rounded-md bg-muted/20 text-xxs text-muted-foreground">
+              {t(ERROR)}
+            </div>
+          ) : (
+            <WeatherChart
+              points={points}
+              ariaLabel={t(CHART_LABEL)}
+              hoveredHour={hoveredHour}
+              onHover={setHoveredHour}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WeatherChart({
+  points,
+  ariaLabel,
+  hoveredHour,
+  onHover,
+}: {
+  points: HourlyWeatherPoint[];
+  ariaLabel: string;
+  hoveredHour: number | null;
+  onHover: (hour: number | null) => void;
+}) {
+  const scales = computeScales(points);
+
+  const lineCoords = points.map((p) => ({
+    x: toX(p.hour),
+    y: tempToY(p.temperature, scales),
+  }));
+  const linePath = buildSmoothPath(lineCoords);
+
+  const hovered = points.find((p) => p.hour === hoveredHour) ?? null;
+  const gradId = useId();
+
+  return (
+    <>
+      {/*
+        SVG 는 viewBox + preserveAspectRatio="none" 으로 가로/세로가 비대칭으로 늘어난다.
+        path/line/rect 는 vectorEffect 또는 가로 직사각형 형태라 큰 문제 없지만,
+        circle 은 가로로 stretched ellipse 가 되어 dot 들이 두꺼운 띠처럼 보였다.
+        해결: 선/막대만 SVG, dot 은 HTML span 으로 절대 배치 → 픽셀 단위 정원.
+      */}
+      <svg
+        className="absolute inset-0 h-full w-full"
+        viewBox={`0 0 100 ${STRIP_HEIGHT}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={ariaLabel}
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
+            {points.map((p) => (
+              <stop
+                key={p.hour}
+                offset={(toX(p.hour) / 100).toFixed(4)}
+                stopColor={tempToColor(p.temperature)}
+              />
+            ))}
+          </linearGradient>
+        </defs>
+
+        {hovered && (
+          <line
+            x1={toX(hovered.hour)}
+            x2={toX(hovered.hour)}
+            y1={0}
+            y2={STRIP_HEIGHT}
+            className="stroke-foreground/30"
+            strokeWidth={1}
+            strokeDasharray="2 2"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        )}
+
+        {points.map((p) => {
+          if (p.precipitation <= 0) return null;
+          const h = Math.max(
+            1,
+            (p.precipitation / scales.precipMax) * PRECIP_AREA_H
+          );
+          const x = toX(p.hour) - BAR_WIDTH_PCT / 2;
+          const y = STRIP_HEIGHT - PAD_BOTTOM - h;
+          const isHover = hoveredHour === p.hour;
+          return (
+            <rect
+              key={`bar-${p.hour}`}
+              x={x}
+              y={y}
+              width={BAR_WIDTH_PCT}
+              height={h}
+              className={cn(
+                "transition-colors",
+                isHover ? "fill-sky-500" : "fill-sky-500/70"
+              )}
+              pointerEvents="none"
+            />
+          );
+        })}
+
+        <path
+          d={linePath}
+          stroke={`url(#${gradId})`}
+          fill="none"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+          pointerEvents="none"
+        />
+
+        {points.map((p) => {
+          const x = toX(p.hour) - SLOT_PCT / 2;
+          return (
+            <rect
+              key={`hit-${p.hour}`}
+              x={x}
+              y={0}
+              width={SLOT_PCT}
+              height={STRIP_HEIGHT}
+              fill="transparent"
+              className="cursor-pointer"
+              onMouseEnter={() => onHover(p.hour)}
+            />
+          );
+        })}
+      </svg>
+
+      {/* 기온 데이터 포인트 — HTML 절대 배치 (정원, 온도 색 매핑) */}
+      {points.map((p) => {
+        const x = toX(p.hour);
+        const y = tempToY(p.temperature, scales);
+        const isHover = hoveredHour === p.hour;
+        const color = tempToColor(p.temperature);
+        const ringColor = tempToColor(p.temperature, 0.3);
+        return (
+          <span
+            key={`pt-${p.hour}`}
+            className={cn(
+              "pointer-events-none absolute rounded-full transition-all",
+              isHover ? "h-2.5 w-2.5" : "h-1.5 w-1.5"
+            )}
+            style={{
+              left: `${x}%`,
+              top: `${y}px`,
+              transform: "translate(-50%, -50%)",
+              backgroundColor: color,
+              boxShadow: isHover ? `0 0 0 4px ${ringColor}` : undefined,
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function CompactDatePicker({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (date: string) => void;
+  label: string;
+}) {
+  const date = value ? new Date(`${value}T00:00:00`) : undefined;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(
+            "h-7 px-2 text-xxs font-normal tabular-nums",
+            !date && "text-muted-foreground"
+          )}
+          aria-label={label}
+        >
+          <CalendarIcon className="mr-1 h-3 w-3" />
+          {date ? format(date, "yyyy-MM-dd") : label}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="end">
+        <Calendar
+          mode="single"
+          selected={date}
+          onSelect={(d) => {
+            if (d) onChange(toIsoLocalDate(d));
+          }}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}

@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.1.0      |
+| 버전     | 2.2.0      |
 | 작성일    | 2026-04-16 |
-| 최종 수정일 | 2026-04-21 |
+| 최종 수정일 | 2026-04-28 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -22,6 +22,7 @@
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성 — 시스템 아키텍처 개요, 프론트엔드 레이어 아키텍처, 도메인 모듈 구조, ER 다이어그램, 상태 흐름도, 인증 흐름도, 비즈니스 프로세스, RBAC 권한 모델 |
 | 2.0.0 | 2026-04-20 | junghoon | snake_case 스키마 개편 적용: ER 다이어그램 엔티티명 교체 (AIRCRAFT→aircraft_info, RESERVATION→reservation_contract 등), 상태값 소문자 통일 (Requested→requested 등), Keycloak 인증 관계 유지, 신규 엔티티 추가 (briefing_packet, weight_balance, operation_flightplan, crew_experience, heliport_clearance 등), USER/ROLE/PERMISSION 제거 |
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티명 정렬 (FE TS 도메인명), 상태값 UPPERCASE 통일 (pending/planned/confirmed/in_flight/finished/canceled), 인증 흐름도 Keycloak 제거·BE 경유 토큰 전환 반영 |
+| 2.2.0 | 2026-04-28 | junghoon | ERD 다이어그램에서 reservation_schedule / flight_passenger_manifest / operation_crew 3종 엔티티 제거 (v2.2.0 ERD 반영), reservation_contract → operation_schedule 직결, 승무원 배정·탑승객 명단을 operation_schedule 의 crew_assignments[] / passengers[] 임베디드 리스트로 표현 |
 
 ---
 
@@ -229,33 +230,30 @@ graph TB
 
 ## 4. 엔티티 관계도 (ER Diagram)
 
-핵심 도메인 엔티티 간의 관계를 표현한 다이어그램입니다 (snake_case 스키마 기준, 20개 테이블).
+핵심 도메인 엔티티 간의 관계를 표현한 다이어그램입니다 (v2.2.0 ERD 기준, 17개 테이블 — reservation_schedule / flight_passenger_manifest / operation_crew 폐기, 임베디드 리스트로 통합).
 
 ```mermaid
 erDiagram
     %% 영업/계약 도메인
     customer_company ||--o{ reservation_contract : "makes"
-    reservation_contract ||--o{ reservation_schedule : "contains"
-    reservation_schedule ||--|| operation_schedule : "confirmed_to"
-    customer_passenger }o--o{ flight_passenger_manifest : "boards"
-    
+    reservation_contract ||--o{ operation_schedule : "produces"
+    customer_passenger }o..o{ operation_schedule : "boards (passengers[] 임베디드)"
+
     %% 운항 도메인
-    operation_schedule ||--o{ operation_crew : "assigns"
     operation_schedule ||--|| operation_flightplan : "has"
     operation_schedule ||--o{ weight_balance : "documents"
     operation_schedule ||--|| briefing_packet : "has"
     operation_schedule }o--|| daily_operation_log : "belongs_to"
     weather_cache ||--o{ briefing_packet : "references"
-    operation_schedule ||--|| flight_passenger_manifest : "carries"
-    
+
     %% 자원 도메인
     aircraft_info ||--o{ operation_schedule : "operates"
     crew_member ||--o{ crew_experience : "has"
-    crew_member ||--o{ operation_crew : "assigned_as"
+    crew_member }o..o{ operation_schedule : "assigned (crew_assignments[] 임베디드)"
     heliport_info ||--o{ heliport_clearance : "grants"
     heliport_info ||--o{ operation_schedule : "origin"
     heliport_info ||--o{ operation_schedule : "destination"
-    
+
     %% 파일 메타데이터
     file_metadata ||--|| briefing_packet : "documents"
     file_metadata ||--|| operation_flightplan : "documents"
@@ -276,20 +274,15 @@ erDiagram
         datetime created_at
     }
 
-    reservation_schedule {
-        uuid id PK
-        uuid reservation_contract_id FK
-        uuid operation_schedule_id FK
-        datetime estimated_departure
-        datetime estimated_arrival
-    }
-
     operation_schedule {
         uuid id PK
+        uuid reservation_contract_id FK
         uuid aircraft_info_id FK
         string origin_heliport_id FK
         string destination_heliport_id FK
         string status
+        json crew_assignments "임베디드: PIC/SIC/CREW"
+        json passengers "임베디드 스냅샷"
         datetime created_at
     }
 
@@ -320,13 +313,6 @@ erDiagram
         string aircraft_type
     }
 
-    operation_crew {
-        uuid id PK
-        uuid operation_schedule_id FK
-        uuid crew_member_id FK
-        string role
-    }
-
     operation_flightplan {
         uuid id PK
         uuid operation_schedule_id FK
@@ -351,13 +337,6 @@ erDiagram
         uuid id PK
         date operation_date UK
         uuid file_metadata_id FK
-    }
-
-    flight_passenger_manifest {
-        uuid id PK
-        uuid operation_schedule_id FK
-        uuid customer_passenger_id FK
-        string seat_number
     }
 
     customer_passenger {
@@ -552,19 +531,19 @@ sequenceDiagram
 
 ## 7. 핵심 비즈니스 프로세스
 
-### 7.1 ReservationSchedule → OperationSchedule 전환 프로세스
+### 7.1 ReservationContract → OperationSchedule 전환 프로세스
 
 ```mermaid
 graph TD
     subgraph Reservation["📝 계약 단계<br/>(Charter Reservation 모듈)"]
-        R1["1. 예약 초안 작성<br/>status: DRAFT"]
-        R2["2. ReservationSchedule 등록<br/>예상 출발/도착"]
+        R1["1. 예약 계약 초안 작성<br/>ReservationContract.status: DRAFT"]
+        R2["2. 계약 단위 정보 입력<br/>고객사/기간/비용"]
         R3["3. 고객 확정<br/>status: CONFIRMED"]
     end
 
     subgraph Scheduling["🗓️ 배차 단계<br/>(Schedule 모듈)"]
-        S1["4. OperationSchedule 생성<br/>status: PENDING"]
-        S2["5. OperationCrew 배정"]
+        S1["4. OperationSchedule 생성<br/>(reservation_contract_id 연결)<br/>status: PENDING"]
+        S2["5. crew_assignments[] 임베디드<br/>PIC/SIC/CREW 추가"]
         S3["6. AircraftInfo 배정<br/>status → PLANNED"]
         S4["7. 모든 준비 완료<br/>status: CONFIRMED"]
     end

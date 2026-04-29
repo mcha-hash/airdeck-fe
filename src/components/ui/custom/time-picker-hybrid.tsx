@@ -23,6 +23,8 @@ export function TimePickerHybrid({
   value,
   onChange,
   className,
+  // placeholder prop은 외부 API 인터페이스 용도로 노출되지만 현재 내부적으로 미사용
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   placeholder = "Pick a time",
 }: TimePickerProps) {
   const { t } = useLanguage();

@@ -36,8 +36,7 @@ import {
   useUpdateReservation,
   useDeleteReservation,
   useConfirmReservation,
-  type ReservationCreateRequest,
-  type ReservationUpdateRequest,
+  type ReservationRequest,
 } from "@/services/reservation";
 import {
   useScheduleList,
@@ -47,7 +46,7 @@ import {
   scheduleKeys,
   formatLocalTime,
   parseLocalTime,
-  type ScheduleCreateRequest,
+  type ScheduleRequest,
 } from "@/services/schedule";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
@@ -224,7 +223,7 @@ export function ReservationDetailPanel({
     React.useState<ScheduleFormState>(emptyScheduleForm);
   const { t } = useLanguage();
   const [recurWeekdays, setRecurWeekdays] = React.useState<number[]>([]);
-  const [draftSchedules, setDraftSchedules] = React.useState<ScheduleCreateRequest[]>([]);
+  const [draftSchedules, setDraftSchedules] = React.useState<ScheduleRequest[]>([]);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [deleteReservationOpen, setDeleteReservationOpen] = React.useState(false);
   const [deleteScheduleId, setDeleteScheduleId] = React.useState<string | null>(
@@ -286,7 +285,7 @@ export function ReservationDetailPanel({
     setErrors({});
 
     if (isCreating) {
-      const body: ReservationCreateRequest = {
+      const body: ReservationRequest = {
         companyId: form.companyId,
         startDate: form.startDate,
         endDate: form.endDate,
@@ -329,10 +328,10 @@ export function ReservationDetailPanel({
         onSaved(created.id);
       }
     } else if (reservationId) {
-      const body: ReservationUpdateRequest = {
-        companyId: form.companyId || undefined,
-        startDate: form.startDate || undefined,
-        endDate: form.endDate || undefined,
+      const body: ReservationRequest = {
+        companyId: form.companyId,
+        startDate: form.startDate,
+        endDate: form.endDate,
         contactPerson: form.contactPerson || undefined,
         contactPhone: form.contactPhone || undefined,
         contactCategory: form.contactCategory || undefined,
@@ -359,7 +358,7 @@ export function ReservationDetailPanel({
     if (nextStatus === currentStatus) return;
 
     // BE 는 현재 DRAFT → CONFIRMED 전용 엔드포인트(/confirm)만 지원.
-    // 그 외 전이는 ReservationUpdateRequest 에 status 필드가 없어 불가.
+    // 그 외 전이는 ReservationRequest 에 status 필드가 없어 불가.
     if (currentStatus === "DRAFT" && nextStatus === "CONFIRMED") {
       await confirmMutation.mutateAsync(reservationId);
       toast.success(t({ ko: "예약이 확정되었습니다.", en: "Reservation confirmed." }));
@@ -390,7 +389,7 @@ export function ReservationDetailPanel({
       eta: parseLocalTime(scheduleForm.eta),
       callsign: scheduleForm.callsign || undefined,
       memo: scheduleForm.memo || undefined,
-    } satisfies Omit<ScheduleCreateRequest, "flightDate">;
+    } satisfies Omit<ScheduleRequest, "flightDate">;
 
     const rangeStart = isCreating ? form.startDate : detail?.startDate ?? "";
     const rangeEnd = isCreating ? form.endDate : detail?.endDate ?? "";
@@ -407,7 +406,7 @@ export function ReservationDetailPanel({
         toast.error(t({ ko: "선택한 요일에 해당하는 날짜가 예약 기간 내에 없습니다.", en: "No dates matching the selected weekdays exist within the reservation period." }));
         return;
       }
-      const bodies: ScheduleCreateRequest[] = dates.map((d) => ({
+      const bodies: ScheduleRequest[] = dates.map((d) => ({
         ...baseBody,
         flightDate: d,
       }));
@@ -424,7 +423,7 @@ export function ReservationDetailPanel({
 
       const failures: Array<{
         index: number;
-        body: ScheduleCreateRequest;
+        body: ScheduleRequest;
         jsonSent: string;
         error: unknown;
         errorBody?: unknown;
@@ -489,7 +488,7 @@ export function ReservationDetailPanel({
       return;
     }
 
-    const body: ScheduleCreateRequest = {
+    const body: ScheduleRequest = {
       ...baseBody,
       flightDate: scheduleForm.flightDate,
     };

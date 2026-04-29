@@ -4,10 +4,11 @@ import * as React from "react";
 import {
   DynamicFilters,
   FilterFieldConfig,
+  FilterRecord,
 } from "@/components/common/dynamic-filters";
 
 interface ReservationFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+  onFilter: (filters: FilterRecord) => void;
   companyOptions?: readonly string[];
   contractNoOptions?: readonly string[];
 }

@@ -156,6 +156,31 @@ export const PASSENGER_STATUS: Record<string, StatusConfig> = {
   },
 };
 
+// SchedulePassengerEntry.boardingStatus: 운항 직전 ~ 진행 중 탑승 상태 (5단계).
+// BE OpenAPI 의 boardingStatus enum 과 일치 — BOOKED / CHECKED_IN / BOARDED / NO_SHOW / CANCELED.
+export const PASSENGER_BOARDING_STATUS: Record<string, StatusConfig> = {
+  BOOKED: {
+    label: { ko: "예약", en: "BOOKED" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+  },
+  CHECKED_IN: {
+    label: { ko: "체크인", en: "CHECKED IN" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  },
+  BOARDED: {
+    label: { ko: "탑승", en: "BOARDED" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20",
+  },
+  NO_SHOW: {
+    label: { ko: "미탑승", en: "NO SHOW" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20",
+  },
+  CANCELED: {
+    label: { ko: "취소", en: "CANCELED" },
+    color: "bg-gray-500/10 text-gray-500 border-gray-500/20",
+  },
+};
+
 // Heliport: UPPERCASE
 export const HELIPORT_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {

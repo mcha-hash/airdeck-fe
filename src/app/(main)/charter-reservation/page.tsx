@@ -13,6 +13,7 @@ import {
 import { useCompanyList } from "@/services/company";
 import { useScheduleList } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
+import type { FilterRecord } from "@/components/common/dynamic-filters";
 
 interface ReservationFilters {
   contractNo?: string;
@@ -145,7 +146,7 @@ export default function ReservationPage() {
     });
   }, [listQuery.data, filters.contractNo, filters.companyName, companyMap]);
 
-  const handleFilter = (next: Record<string, any>) => {
+  const handleFilter = (next: FilterRecord) => {
     setFilters(next as ReservationFilters);
   };
 

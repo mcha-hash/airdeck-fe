@@ -13,13 +13,17 @@
 - [실행계획](./02-execution-plan.md)
 - [백엔드 도메인 핸드오프](./03-backend-domain-handoff.md) — 이 대기 항목들을 포함한 FE 관점 도메인 요약
 
-### 요약 (2026-04-24 기준)
+### 요약 (2026-04-29 기준)
 
 | #  | 항목                                        | 상태         | 다음 액션 / 잔여                                       |
 | -- | ----------------------------------------- | ---------- | ------------------------------------------------- |
+| 12 | ATD/ATA 기입 시 aircraft 자동 전이 + 사전 가드 | 🟡 요청 전 | 2026-04-29 — FE 임시 처리 완료(클라이언트 사이드 가드 + 추가 PUT). BE 정공법 요청 |
+| 11 | `PassengerResponse` customer registry 스키마 복원 + `SchedulePassengerEntry` 분리 | ✅ 완료 | 2026-04-29 — sync-api 로 BE 반영 확인. **완료** 섹션 참조 |
+| 10 | `ScheduleUpdateRequest.versionNo` 동봉 지원   | 🟡 요청 전    | 2026-04-28 — body 또는 If-Match 헤더 방식 택1 답변 대기      |
+| 9  | Detail 응답 통합 + briefing endpoint 분리       | ✅ 완료       | 2026-04-28 — sync-api 로 BE 반영 확인. **완료** 섹션 참조    |
 | 8  | 핵심 도메인 PK 비즈니스 키 전환 (7개 테이블)               | ✅ 완료       | 2026-04-24 — sync-api 로 BE 반영 확인, FE UI Selector/FK body/폼 PK required 반영 완료. **완료** 섹션 참조 |
 | 7  | `POST /customer-passengers` 500 오류        | 🟢 FE 대응 완료 | #8 `email` PK 확정 — FE email 필수화로 해결 (2026-04-23) |
-| 6  | HTTPS 전환 + HttpOnly Cookie 인증 (통합)        | 🟡 요청 전    | BE 논의 (Phase 0 질문 8개, 2026-04-24 예정)              |
+| 6  | HTTPS 전환 + HttpOnly Cookie 인증 (통합)        | ✅ 완료 | 2026-04-29 — BE HTTPS 서빙 + FE 4 Phase 반영 확인. **완료** 섹션 참조 |
 | 5  | `ScheduleListRequest` 서버 필터 추가            | ✅ 완료       | 2026-04-24 — `reservationContractId?` 쿼리 파라미터 추가 반영. **완료** 섹션 참조 |
 | 1  | Crew 비활성화 경로 단일화 — **옵션 A 채택**            | 🟢 부분 반영   | BE `PUT /crew-members/{id}` 에서 status 전이 거부 정책 요청 |
 | 2  | Crew `isDeletable` 필드 + flight-hours 일관성  | 🟠 요청됨     | BE 구현 대기 (실사례 T-4vakh3)                           |
@@ -29,6 +33,45 @@
 ---
 
 ## 대기 중
+
+### 12. ATD/ATA 기입 시 항공기 상태 자동 전이 + 사전 가드
+- **상태**: 🟡 요청 전 (2026-04-29 발견 — IN_FLIGHT 전이 경로 검토 후속)
+
+#### 현상 / 필요성
+- 현재 항공기 상태 변경은 `PUT /api/v1/aircrafts/{id}` 풀-페이로드 한 가지뿐. 디스패처가 Fleet 패널에서 수동 토글하는 게 유일한 IN_FLIGHT 전이 경로 (`docs/2-prd.md:297` 명시).
+- 결과: `schedule.status=IN_FLIGHT` 인데 `aircraft.status=AVAILABLE` 같은 drift 가 발생 가능.
+- B-012 (ATD → schedule.IN_FLIGHT) 는 이미 BE 가 자동 전이하므로, 항공기 상태도 같은 트랜잭션에서 동기화하는 게 자연스러움.
+
+#### 요청 사항
+1. **자동 전이** (`POST /api/v1/operational-schedules/{id}/times` 확장):
+   - atd 신규 기입 케이스 → `aircraft.status = IN_FLIGHT` 갱신
+   - ata 신규 기입 케이스 → `aircraft.status = AVAILABLE` 갱신
+   - 두 갱신 모두 schedule status 갱신과 같은 트랜잭션 (atomic)
+2. **사전 가드** (요청 거부):
+   - ATD 신규 기입 시 항공기가 `AVAILABLE` 아니면 `400 + AIRCRAFT_NOT_AVAILABLE`
+   - ATA 신규 기입 시 항공기가 `IN_FLIGHT` 아니면 `400 + AIRCRAFT_NOT_IN_FLIGHT`
+   - error response `message` 는 사용자 친화적 한국어 ("항공기가 가용 상태가 아닙니다 (현재: MAINTENANCE)" 식)
+3. **별건 (선택)**: 항공기 전용 status 전이 endpoint 도입 검토 (예: `PATCH /aircrafts/{id}/status`). crew 의 `/activate`·`/deactivate` 패턴과 정합 + PUT 풀-페이로드 비효율 해소.
+
+#### FE 임시 처리 (반영 완료)
+- `src/components/schedule/schedule-detail-panel.tsx` 의 `handleRecordTimes` 가:
+  - `atdJustSet` / `ataJustSet` detect (기존 빈값 → 신규 입력만 트리거 — typo 정정 케이스 회피)
+  - 클라이언트 사이드 사전 가드 (MAINT/GROUNDED 항공기 ATD 거부, ATA 는 IN_FLIGHT 항공기에만)
+  - `POST /times` 후 추가 `PUT /aircrafts/{id}` 명시 호출로 `status` 동기화
+- **한계**: atomic 보장 안 됨 (POST 성공 후 PUT 실패 시 drift 가능 — toast.warning 으로 사용자에게 수동 복구 안내). 모바일 등 미래 클라이언트는 가드를 모름.
+
+#### BE 반영 후 후속 (FE 측)
+- `handleRecordTimes` 의 `updateAircraftMutation` 호출 블록 제거
+- 사전 가드도 BE 응답 코드(`AIRCRAFT_NOT_AVAILABLE` 등) 기반 toast 로 위임
+
+### 10. `ScheduleUpdateRequest.versionNo` 동봉 지원 (낙관적 락)
+- **상태**: 🟡 요청 전 (2026-04-28 발견 — sync-api §9 후속)
+- **배경**: `ScheduleResponse` 가 `versionNo: number` 필드를 노출 (`Format: int64`, "낙관적 락 버전. 수정 PUT 시 동봉 → 서버가 충돌 감지" swagger description). 그러나 `ScheduleUpdateRequest` 스키마에 `versionNo` 필드가 부재 → FE 가 PUT body 에 동봉할 자리 없음.
+- **요청 사항**: 다음 둘 중 하나로 통일.
+  - (A) `ScheduleUpdateRequest` 에 `versionNo?: number` 추가 (body 동봉 방식). FE 가 `useUpdateSchedule` 호출 시 자동 첨부.
+  - (B) `If-Match: <versionNo>` 헤더 방식 (REST 표준). swagger description 에 명시 + apiClient 가 헤더 주입.
+- **충돌 응답 스펙**: 409 + `{ error: { code: "SCHEDULE_VERSION_CONFLICT", message: "..." } }` 권장. FE 가 사용자 친화 토스트로 처리.
+- **프런트 영향**: BE 반영 후 `src/services/schedule.ts` `updateSchedule` 시그니처 + `schedule-detail-panel.tsx` 편집 모드 hidden field. 0.3일 예상.
 
 ### 7. `POST /api/v1/customer-passengers` 500 Internal Server Error — FE 대응 완료
 - **상태**: 🟢 FE 대응 완료 (2026-04-23)
@@ -45,88 +88,6 @@
 - **BE 잔여 사항**:
   - OpenAPI 스키마 `PassengerRequest.required` 에 `email` 포함시켜야 함. 현재 스펙상 `email?: string` 이라 타입이 허용 → 일반 typo 잡기 어려움. sync-api 로 required 승격 후 자동 반영되면 완전 정합.
   - 중복 email 등록 시 의미 있는 에러 코드(예: `DUPLICATE_EMAIL`) 반환 권장.
-
-### 6. HTTPS 전환 + HttpOnly Cookie 인증 (통합 작업)
-- **상태**: 🟡 요청 전 (2026-04-23 제기, BE 담당자 출근일 2026-04-24 논의 예정)
-- **배경**:
-  - 현재 FE 는 `localStorage` 에 `access_token`/`refresh_token` 저장 → XSS 노출 위험.
-  - BE 가 HttpOnly Cookie 방식을 지원한다는 이야기가 있어 전환 예정.
-  - **HTTPS 전환이 선행 조건** — HttpOnly 쿠키의 `Secure` 속성은 HTTPS 에서만 동작, 또한 크로스 오리진(FE 3000 ↔ BE 8093) 쿠키는 `SameSite=None; Secure` 요구. HTTP 상태로 Cookie 만 전환 시 MITM 스니핑에 취약.
-  - 따라서 **Phase 1: HTTPS 전환 → Phase 2~6: Cookie 인증 전환** 순서로 진행.
-
-#### Phase 0 — BE 스펙 확인 (착수 전 필수)
-> BE 담당자 답변을 받지 못하면 FE 작업 착수 불가. 아래 질문지를 공유할 것.
-
-**🔐 HTTPS 관련**
-  1. BE 호스트가 HTTPS 로 서빙되는지, 인증서 전략은 무엇인지 (Let's Encrypt / 사내 CA / self-signed).
-  2. 리버스 프록시(nginx/traefik) 로 FE/BE 를 같은 도메인 하위 경로에 얹을 계획이 있는지 (→ 있으면 `SameSite=Lax` 가능, 없으면 `SameSite=None; Secure` 강제).
-  3. HTTPS 종료 지점이 BE 애플리케이션 앞단인지(프록시), 애플리케이션 자체인지.
-
-**🍪 Cookie 관련**
-  4. **CORS**: `Access-Control-Allow-Credentials: true` + `Access-Control-Allow-Origin` 이 와일드카드(`*`) 가 아닌 **명시적 origin**(예: `https://192.168.0.20:3000`, 스테이징/로컬 포함) 으로 설정되어 있는지.
-  5. **로그인 응답 형태**: `POST /api/v1/auth/login` 응답이 `Set-Cookie` 로만 토큰을 내려주는지, 아니면 기존 body(`TokenResponse`) 에도 함께 포함되는지 (FE 가 body 토큰 처리 코드를 완전히 제거할지 공존시킬지 결정 근거).
-  6. **CSRF 방어 방식**: 쿠키 기반 인증은 CSRF 에 취약 — BE 는 어떻게 방어하는지.
-     - (a) `SameSite=Strict/Lax` 쿠키 단독 (같은 도메인 구성 시 가능)
-     - (b) Spring Security 기본 — `X-XSRF-TOKEN` 헤더 + `XSRF-TOKEN` 쿠키 (Double Submit)
-     - (c) 별도 CSRF 토큰 엔드포인트 발급
-  7. **Refresh 동작**: `POST /api/v1/auth/refresh` 가 body 없이 쿠키만으로 동작하는지, 아니면 기존 `{ refreshToken }` body 가 여전히 필요한지.
-  8. **Logout 동작**: `POST /api/v1/auth/logout` 이 BE 에서 `Set-Cookie: ... Max-Age=0` 으로 쿠키 제거를 완전히 처리하는지, FE 가 추가로 수행할 정리가 있는지.
-
-#### Phase 1 — HTTPS 전환 (인프라 + FE env)
-> BE 인프라 측 HTTPS 서빙 준비 완료 후 착수.
-
-- **환경변수 4종 갱신**: `.env`, `.env.deploy`, `.env.deploy.example`, `.env.example` 의 `NEXT_PUBLIC_API_BASE_URL` 값 `http://` → `https://`
-- **이미지 재빌드 필수**: `NEXT_PUBLIC_*` 은 빌드타임에 번들에 박히므로 `scripts/deploy.sh` 재실행 → `airdeck-fe:latest` 이미지 재생성 + 컨테이너 재기동
-- **FE 서빙 HTTPS 화**: Mixed Content 차단 방지를 위해 FE(3000) 도 HTTPS 로 서빙. 인프라 결정에 따라 (a) nginx/traefik 리버스 프록시 앞단, (b) Next.js 자체 HTTPS (비권장), (c) 기존 CDN/LB 위임 중 선택.
-- **인증서 배포**: self-signed 인 경우 사원 PC 에 루트 인증서 설치 가이드 필요.
-- **로컬 dev 환경**: `npm run dev` 는 기본 HTTP. BE 가 `Secure` 쿠키를 주면 로컬에서 수신 실패 → `next dev --experimental-https` + mkcert 또는 dev 전용 BE `Secure` off 협의.
-- **검증 포인트**: 브라우저에서 `https://FE-host` 접속 → 자물쇠 정상 → BE API 호출 네트워크 탭에서 `https://...` 로 나가는지 확인.
-
-#### Phase 2 — API 클라이언트 전환 (`src/lib/api/client.ts`)
-- `attachAuthHeader()` **제거** — Authorization 헤더 주입 삭제.
-- 모든 `fetch` 호출에 **`credentials: "include"`** 추가.
-- `refreshAccessToken()` 재작성: body 없이 `POST /auth/refresh` 호출 (쿠키만으로 갱신).
-- Phase 0-6 결과에 따라 CSRF 토큰 주입 로직 추가:
-  - (b) 선택 시 → 쿠키 `XSRF-TOKEN` 값을 읽어 `X-XSRF-TOKEN` 헤더로 주입
-  - (c) 선택 시 → 앱 부팅 시 `/csrf` 엔드포인트 호출해 토큰 캐시
-- 401 처리 로직 유지하되 `clearTokens()` 호출부 제거.
-
-#### Phase 3 — 토큰 저장소 폐기
-- **`src/lib/auth/token-storage.ts` — 파일 삭제**.
-- `src/services/auth.ts` 수정:
-  - `login()`: `setTokens()` 호출 제거 (body 응답이 남아있어도 무시).
-  - `refresh()`: `refreshToken` body 없이 호출.
-  - `logout()`: `refreshToken` body 없이 호출, `clearTokens()` 제거.
-  - `useMe().enabled: !!getAccessToken()` → **`enabled: true`** (세션 여부 서버 판정).
-  - `getAccessToken`/`setTokens`/`clearTokens` re-export 제거.
-
-#### Phase 4 — AuthProvider 재설계 (`src/components/providers/auth-provider.tsx`)
-- 마운트 시 `getAccessToken()` 체크 로직 → **`fetchMe()` 직접 호출** 로 변경.
-  - 성공 → 로그인 상태, `user` 세팅.
-  - 실패(401) → `/login` 리다이렉트.
-- 2단 체크가 1번 호출로 단순화.
-
-#### Phase 5 — 로그인 페이지 + 테스트 업데이트
-- `src/app/login/page.tsx` — 성공 후 토큰 저장 로직 제거 확인 (이미 없으면 무변경), 성공 시 `/dashboard` 리다이렉트만 유지.
-- 테스트 3종 업데이트:
-  - `src/lib/api/__test__/client.test.ts` — `Authorization` 헤더 단언 제거 + `credentials: "include"` 단언 추가, refresh 시 body 없는 요청 mock.
-  - `src/services/__test__/auth.test.ts` — `setTokens/clearTokens` mock 제거, fetch mock 만 유지.
-  - `src/components/providers/__test__/auth-provider.test.tsx` — `getAccessToken` mock 제거, `fetchMe` 직접 mock (성공/401 두 케이스).
-
-#### Phase 6 — 배포 & 검증
-1. 로컬 dev: login → /dashboard → **새로고침 후 세션 유지** 확인.
-2. DevTools Application 탭: **Cookies** 에 HttpOnly 토큰 존재, **localStorage** 에 `airdeck.*_token` 부재 확인.
-3. 401 시뮬레이션: BE 세션 만료 유도 → refresh 동작 or `/login` 이동 확인.
-4. 로그아웃: 쿠키 삭제 + `/login` 이동 확인.
-5. `/deploy` 로 192.168.0.20 배포, 운영 환경에서 1~4 재검증.
-
-- **영향 파일 요약 (7개 핵심 + 테스트 3종 + env 4종 + 배포 스크립트)**:
-  - `.env*` 4종, `scripts/deploy.sh`
-  - `src/lib/api/client.ts`, `src/services/auth.ts`, `src/components/providers/auth-provider.tsx`, `src/app/login/page.tsx`
-  - `src/lib/auth/token-storage.ts` — **삭제**
-  - 테스트 3종
-- **작업 규모**: 1인 기준 **2~4시간** (Phase 0 BE 답변이 매끄러울 때), HTTPS 인프라 준비 시간 제외.
-- **진행 일정**: BE 답변 수령 → `feat/auth-httponly-cookie` 브랜치 생성 → Phase 1~6 순차 수행 → PR → 스테이징 검증 → main merge.
 
 ### 1. Crew 비활성화 이중 경로 정리 — 옵션 A 채택
 - **상태**: 🟢 부분 반영 (2026-04-23)
@@ -191,6 +152,56 @@
 ---
 
 ## 완료
+
+### 6. HTTPS 전환 + HttpOnly Cookie 인증 (통합 작업) — 2026-04-29 반영 완료
+- **BE 변경 확인**: BE 가 HTTPS(self-signed cert) 로 서빙 중 — `npm run gen:api` 가 `https://192.168.0.20:8093/api-docs` 호출. 자체 서명 cert 라 dev 머신에선 `NODE_TLS_REJECT_UNAUTHORIZED=0` 1회 우회 필요 (별도 follow-up — BE 담당자에게 mkcert 또는 사내 CA cert 적용 요청 메시지 정리됨).
+- **FE 반영 완료** (Phase 1~4 모두 적용 확인):
+  - **Phase 1 — 환경변수 4종**: `.env`, `.env.deploy`, `.env.deploy.example`, `.env.example` 의 `NEXT_PUBLIC_API_BASE_URL` 모두 `https://` 로 전환.
+  - **Phase 2 — API 클라이언트** (`src/lib/api/client.ts`): `Authorization` 헤더 주입 제거, 모든 fetch 호출에 `credentials: "include"` 적용, `refreshAccessToken` 가 body 없이 쿠키만으로 호출.
+  - **Phase 3 — 토큰 저장소 폐기**: `src/lib/auth/token-storage.ts` 파일 삭제 확인. `src/services/auth.ts` 의 `useMe.enabled: true` (세션 서버 판정) 적용.
+  - **Phase 4 — AuthProvider 재설계** (`src/components/providers/auth-provider.tsx`): mount 시 `fetchMe()` 직접 호출, 401 시 `/login` 리다이렉트.
+- **잔여 후속**:
+  - BE cert 정상화 (mkcert 등) 적용 시 `NODE_TLS_REJECT_UNAUTHORIZED=0` 우회 영구 불요. 별도 운영 작업 (코드 변경 없음).
+  - CSRF 방어 방식 (Phase 0 질문 6번) 가 (a)`SameSite` 단독 / (b)`X-XSRF-TOKEN` / (c)별도 endpoint 중 무엇으로 결정됐는지 — 현재 FE 는 별도 CSRF 토큰 주입 로직 없음. 운영 환경에서 cross-origin POST 차단 발생하면 그때 보강.
+
+### 11. PassengerResponse customer registry 복원 + SchedulePassengerEntry 분리 — 2026-04-29 반영 완료
+- **BE 변경 (sync-api 감지)**:
+  - `PassengerResponse` 가 customer registry 전체 필드(22개) 로 복원 — `id`(호환 shim), `email`(PK), `companyId`, `passengerName`, `nameEn`, `birthDate`, `gender`, `nationality`, `idType`, `idNumber`, `phone`, `weightKg`, `emergencyContact`, `emergencyPhone`, `position`, `address`, `internalExternal`, `privacyConsent`, `privacyExpiryDate`, `memo`, `createdAt`, `updatedAt` 모두 복귀.
+  - schedule manifest 행 전용 schema 로 `SchedulePassengerEntry` 신규 분리 (`id?`, `passengerId?`, `passengerName?`, `passengerWeight?`, `baggageWeight?`, `seatNo?`, `boardingStatus?`).
+  - `PassengerRequest.companyId` 도 함께 복원.
+  - 별건 정리: `/api/v1/flight-passenger-manifests` endpoint 폐기 (FE 미사용 확인됨).
+  - 추가 BE 정리: `ScheduleCreateRequest` + `ScheduleUpdateRequest` → 단일 `ScheduleRequest` / `ReservationCreateRequest` + `ReservationUpdateRequest` → 단일 `ReservationRequest` 로 통합. `/api/v1/operational-crews` endpoint 도 폐기.
+- **FE 반영 완료**:
+  - `src/services/passenger.ts` — self-contained `Passenger` / `PassengerRequest` interface 제거 → OpenAPI 타입(`components["schemas"]["PassengerResponse"|"PassengerRequest"]`) 직접 alias.
+  - `src/services/schedule.ts` — `ScheduleCreateRequest`/`ScheduleUpdateRequest` → `ScheduleRequest` 단일화. `SchedulePassengerEntry` 타입 export 추가, `useSchedulePassengers`/`fetchSchedulePassengers`/`addSchedulePassenger` 반환 타입 동기화.
+  - `src/services/reservation.ts` — `ReservationCreateRequest`/`ReservationUpdateRequest` → `ReservationRequest` 단일화.
+  - `src/components/schedule/schedule-detail-panel.tsx`, `src/components/charter-reservation/{schedule-edit-dialog,reservation-detail-panel}.tsx` — import 갱신, update 분기 required 필드 `|| undefined` 제거 (단일 schema 모든 분기 required 명시).
+  - 테스트 (`services/__test__/{schedule,reservation}.test.ts`) — updateBody mock 에 required 필드 추가.
+- **검증**: tsc 0 / lint 0 / jest 227 pass.
+
+### 9. Detail 응답 통합 + briefing endpoint 분리 + crew path 자연키 — 2026-04-28 반영 완료
+- **BE 변경 (sync-api 감지)**:
+  - `ScheduleDetailResponse` / `ReservationDetailResponse` / `CrewMemberDetailResponse` / `FlightHistoryDetailResponse` / `HeliportDetailResponse` 5종 **삭제** → 각각 List 응답(`ScheduleResponse` 등)에 통합. 새 `ScheduleResponse` 가 `fplId`/`wbId`/`briefingId`/`versionNo` 등 detail 전용 필드를 모두 흡수.
+  - `ScheduleResponse` 의 nested `schedule` 필드 제거 (평탄화).
+  - 신규 endpoint:
+    - `POST/GET /api/v1/operational-schedules/{id}/briefing` — briefing_packet 노출
+    - `POST /api/v1/operational-schedules/{id}/briefing/confirm`
+    - `GET /api/v1/operational-schedules/{id}/operation-export`
+  - `BriefingCreateRequest` 신규 스키마.
+  - Crew path 변경: `/operational-schedules/{id}/crew/{crewId}` → `/{id}/crew/{employeeNo}` (PK 자연키 전환의 추가 적용 — §8 의 "path `/{id}` 통일 원칙" 에서 예외).
+  - `PassengerAddRequest.passengerId` required 승격.
+- **FE 반영 완료**:
+  - `src/services/reservation.ts` — `ReservationDetail = Reservation` alias.
+  - `src/services/schedule.ts` — `ScheduleDetail = Schedule` alias, `removeCrew(scheduleId, employeeNo)` / `useRemoveCrew` 시그니처 변경.
+  - `src/components/schedule/schedule-detail-panel.tsx` — crew remove 버튼 호출부 `c.employeeNo` 로 교체.
+  - `src/components/charter-reservation/schedule-edit-dialog.tsx` — `detailQuery.data?.schedule` → `detailQuery.data` (평탄화 대응).
+  - `src/services/__test__/schedule.test.ts` — `addSchedulePassenger` mock 에 `passengerId` 추가.
+- **잔여 후속**:
+  - ✅ briefing endpoint UI 반영 완료 (2026-04-29) — `services/schedule.ts` 의 `useBriefing/useUpsertBriefing/useConfirmBriefing` + `schedule-briefing-tab.tsx` (브리핑 유형/위험등급/위험평가/승무원·승객 브리핑/특이사항 폼 + 확정 버튼) + ScheduleDetailPanel "브리핑" 탭으로 노출.
+  - ✅ operation-export endpoint UI 반영 완료 (2026-04-29) — `fetchOperationExport` + ScheduleDetailPanel 헤더 Export 버튼 (JSON 다운로드). 추후 PDF 렌더 도입 시 OperationExport 합성 데이터로 클라이언트 사이드 PDF 변환 권장.
+  - ✅ ScheduleResponse 의 `fplId/wbId/briefingId` 필드 노출 — schedule-card 우측 chip(FPL/W&B/BRIEF), schedule-detail-panel 헤더 chip 모두 신규 필드 기반 (이전 `hasFpl/hasWb/hasBriefing` 제거).
+  - ✅ Crew remove path `/{id}/crew/{employeeNo}` 반영 (`removeCrew`/`useRemoveCrew` 시그니처 변경).
+  - ✅ `CrewResponse.employeeNo` 검증 결과 (2026-04-29): OpenAPI `CrewResponse` 스키마에는 `employeeNo` 필드 자체가 없고 **`crewId` 가 직원번호 역할** (path `/{id}/crew/{employeeNo}` 의 값으로 그대로 전달됨). FE 호출부 `schedule-detail-panel.tsx:1179` 를 `c.employeeNo` → `c.crewId` 로 교체. 옵셔널 가드 뒤 silent fail 이었던 문제 해소.
 
 ### 8. 핵심 도메인 PK 를 비즈니스 키로 전환 — 2026-04-24 반영 완료
 - **배경**: DB 스키마에서 7개 테이블의 PK 가 **UUID → 도메인 비즈니스 키**로 변경. FE 는 대부분 리소스를 UUID 로 참조하고 있어 전수 리팩토링 필요.

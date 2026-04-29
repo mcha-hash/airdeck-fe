@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.0.1      |
+| 버전     | 2.2.0      |
 | 작성일    | 2026-04-20 |
-| 최종 수정일 | 2026-04-21 |
+| 최종 수정일 | 2026-04-28 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -23,6 +23,7 @@
 | 2.0.0 | 2026-04-20 | junghoon | snake_case 전면 개편, 20개 테이블 구조로 재설계 (USER/ROLE/PERMISSION 제거, briefing_packet/weight_balance 등 신규 테이블 추가) |
 | 2.0.1 | 2026-04-21 | junghoon | status/enum 값 대/소문자 정렬 (lowercase → UPPERCASE + underscore), BE 반환값 합의 반영 |
 | 2.0.2 | 2026-04-24 | junghoon | (예정) 7개 테이블 PK 비즈니스 키 전환 반영 — `aircraft_info.registration_no`, `crew_member.employee_no`, `customer_company.business_no`, `customer_passenger.email`, `heliport_info.heliport_code`, `reservation_contract.contract_no`, `frontend_setting.setting_key`. BE 및 FE 는 2026-04-24 반영 완료 (`04-backend-todo.md` #8), ERD 본문 필드 테이블/mermaid 의 `uuid id PK` 표기 일괄 교체는 다음 개정에서 진행. |
+| 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 3종 엔티티 제거 — reservation_contract 가 operation_schedule 에 1:N 직결, 탑승객 명단과 승무원 배정은 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존). |
 
 ---
 
@@ -34,34 +35,33 @@
 erDiagram
     %% 영업/계약 도메인
     customer_company ||--o{ reservation_contract : "makes"
-    reservation_contract ||--o{ reservation_schedule : "contains"
-    reservation_schedule ||--|| operation_schedule : "confirmed_to"
-    customer_passenger }o--o{ flight_passenger_manifest : "boards"
-    
+    reservation_contract ||--o{ operation_schedule : "produces"
+    customer_passenger }o..o{ operation_schedule : "boards (passengers[] 임베디드)"
+
     %% 운항 도메인
-    operation_schedule ||--o{ operation_crew : "assigns"
     operation_schedule ||--|| operation_flightplan : "has"
     operation_schedule ||--o{ weight_balance : "documents"
     operation_schedule ||--|| briefing_packet : "has"
     operation_schedule }o--|| daily_operation_log : "belongs_to"
     weather_cache ||--o{ briefing_packet : "references"
-    operation_schedule ||--|| flight_passenger_manifest : "carries"
-    
+
     %% 자원 도메인
     aircraft_info ||--o{ operation_schedule : "operates"
     crew_member ||--o{ crew_experience : "has"
-    crew_member ||--o{ operation_crew : "assigned_as"
+    crew_member }o..o{ operation_schedule : "assigned (crew_assignments[] 임베디드)"
     heliport_info ||--o{ heliport_clearance : "grants"
     heliport_info ||--o{ operation_schedule : "origin"
     heliport_info ||--o{ operation_schedule : "destination"
-    
+
     %% 파일 메타데이터
     file_metadata ||--|| briefing_packet : "documents"
     file_metadata ||--|| operation_flightplan : "documents"
     file_metadata ||--|| weight_balance : "documents"
     file_metadata ||--|| daily_operation_log : "documents"
-    
+
     %% 독립 엔티티 (관계 없음): app_setting, system_event_log
+    %% v2.2.0: reservation_schedule, flight_passenger_manifest, operation_crew 제거
+    %% → 탑승객/승무원은 operation_schedule 의 임베디드 리스트(passengers[]/crew_assignments[]) 로 통합
 ```
 
 ---
@@ -73,10 +73,8 @@ erDiagram
 ```mermaid
 erDiagram
     customer_company ||--o{ reservation_contract : "makes"
-    reservation_contract ||--o{ reservation_schedule : "contains"
-    reservation_schedule ||--|| operation_schedule : "confirmed_to"
-    customer_passenger }o--o{ flight_passenger_manifest : "boards"
-    operation_schedule ||--|| flight_passenger_manifest : "carries"
+    reservation_contract ||--o{ operation_schedule : "produces"
+    customer_passenger }o..o{ operation_schedule : "boards (passengers[] 임베디드)"
 
     customer_company {
         uuid id PK
@@ -106,20 +104,6 @@ erDiagram
         datetime updated_at
     }
 
-    reservation_schedule {
-        uuid id PK
-        uuid reservation_contract_id FK
-        uuid operation_schedule_id FK
-        datetime estimated_departure
-        datetime estimated_arrival
-        string origin
-        string destination
-        int estimated_passenger_count
-        string status
-        datetime created_at
-        datetime updated_at
-    }
-
     customer_passenger {
         uuid id PK
         string name
@@ -132,35 +116,27 @@ erDiagram
         datetime updated_at
     }
 
-    flight_passenger_manifest {
-        uuid id PK
-        uuid operation_schedule_id FK
-        uuid customer_passenger_id FK
-        string seat_number
-        string manifest_notes
-        datetime created_at
-        datetime updated_at
-    }
+    %% v2.2.0: reservation_schedule, flight_passenger_manifest 제거
+    %% 탑승객 명단은 operation_schedule.passengers[] (name_snapshot/contact_snapshot 복사 보존)
 ```
 
 ### 2.2 운항 도메인 (Operations Domain)
 
 ```mermaid
 erDiagram
-    operation_schedule ||--o{ operation_crew : "assigns"
     operation_schedule ||--|| operation_flightplan : "has"
     operation_schedule ||--o{ weight_balance : "documents"
     operation_schedule ||--|| briefing_packet : "has"
     operation_schedule }o--|| daily_operation_log : "belongs_to"
-    operation_schedule ||--|| flight_passenger_manifest : "carries"
     aircraft_info ||--o{ operation_schedule : "operates"
     heliport_info ||--o{ operation_schedule : "origin"
     heliport_info ||--o{ operation_schedule : "destination"
     weather_cache ||--o{ briefing_packet : "references"
+    reservation_contract ||--o{ operation_schedule : "produces"
 
     operation_schedule {
         uuid id PK
-        uuid reservation_schedule_id FK
+        uuid reservation_contract_id FK
         uuid aircraft_info_id FK
         string origin_heliport_id FK
         string destination_heliport_id FK
@@ -176,16 +152,8 @@ erDiagram
         string delay_reason
         int passenger_count
         string notes
-        datetime created_at
-        datetime updated_at
-    }
-
-    operation_crew {
-        uuid id PK
-        uuid operation_schedule_id FK
-        uuid crew_member_id FK
-        string role
-        string duty_notes
+        json crew_assignments "임베디드: [{crew_member_id, role(pic/sic/crew), duty_notes}]"
+        json passengers "임베디드 스냅샷: [{customer_passenger_id, name_snapshot, contact_snapshot, seat_number, notes}]"
         datetime created_at
         datetime updated_at
     }
@@ -260,7 +228,7 @@ erDiagram
 erDiagram
     aircraft_info ||--o{ operation_schedule : "operates"
     crew_member ||--o{ crew_experience : "has"
-    crew_member ||--o{ operation_crew : "assigned_as"
+    crew_member }o..o{ operation_schedule : "assigned (crew_assignments[] 임베디드)"
     heliport_info ||--o{ heliport_clearance : "grants"
     heliport_info ||--o{ operation_schedule : "serves"
 
@@ -481,19 +449,11 @@ erDiagram
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
-### 3.5 flight_passenger_manifest (운항 탑승객 명단)
+### 3.5 flight_passenger_manifest (운항 탑승객 명단) — ⚠️ **DEPRECATED (2026-04-28)**
 
-운항별 탑승객 명단 (operation_schedule과 customer_passenger의 N:M 관계).
-
-| 필드명 | 타입 | 제약조건 | 설명 |
-| --- | --- | --- | --- |
-| id | UUID | PK | 명단 레코드 ID |
-| operation_schedule_id | UUID | FK → operation_schedule, NOT NULL | 운항 스케줄 ID |
-| customer_passenger_id | UUID | FK → customer_passenger, NOT NULL | 탑승객 ID |
-| seat_number | String | - | 좌석 번호 |
-| manifest_notes | String | - | 특수 요청사항 |
-| created_at | DateTime | NOT NULL | 생성 일시 |
-| updated_at | DateTime | NOT NULL | 수정 일시 |
+> **이 테이블은 제거되었습니다 (v2.2.0).** `operation_schedule.passengers[]` 임베디드 리스트로 통합되었습니다.
+> 각 항목 구조: `{ customer_passenger_id, name_snapshot, contact_snapshot, seat_number, notes }`.
+> 운항 시점의 스냅샷 의미는 `name_snapshot`/`contact_snapshot` 필드에 운항 당시 값을 복사 보존하는 방식으로 유지 (B-016).
 
 ### 3.6 aircraft_info (기체 정보)
 
@@ -598,12 +558,12 @@ erDiagram
 
 ### 3.11 operation_schedule (운항 스케줄)
 
-실제 운항 스케줄 (예약에서 확정되어 배차된 편).
+실제 운항 스케줄 (계약에서 확정되어 배차된 편). v2.2.0 부터 승무원 배정과 탑승객 명단을 임베디드 리스트로 보유.
 
 | 필드명 | 타입 | 제약조건 | 설명 |
 | --- | --- | --- | --- |
 | id | UUID | PK | 운항 스케줄 고유 ID |
-| reservation_schedule_id | UUID | FK → reservation_schedule | 예약 스케줄 ID (nullable) |
+| reservation_contract_id | UUID | FK → reservation_contract | 예약 계약 ID (nullable, B-007 독립 생성 허용) |
 | aircraft_info_id | UUID | FK → aircraft_info, NOT NULL | 기체 ID |
 | origin_heliport_id | String | FK → heliport_info, NOT NULL | 출발지 헬리포트 코드 |
 | destination_heliport_id | String | FK → heliport_info, NOT NULL | 목적지 헬리포트 코드 |
@@ -619,22 +579,16 @@ erDiagram
 | delay_reason | String | - | 지연 사유 |
 | passenger_count | Int | - | 탑승 인원 |
 | notes | String | - | 운항 기록 메모 |
+| crew_assignments | JSON Array | - | 임베디드 승무원 배정 리스트. 항목: `{ crew_member_id (FK), role (pic/sic/crew), duty_notes }`. PIC 1건 필수(B-003), SIC 0~1건. |
+| passengers | JSON Array | - | 임베디드 탑승객 스냅샷 리스트. 항목: `{ customer_passenger_id (FK), name_snapshot, contact_snapshot, seat_number, notes }`. B-016 스냅샷 보존. |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
-### 3.12 operation_crew (운항 승무원 배정)
+### 3.12 operation_crew (운항 승무원 배정) — ⚠️ **DEPRECATED (2026-04-28)**
 
-운항 승무원 배정 (스케줄-승무원 매핑).
-
-| 필드명 | 타입 | 제약조건 | 설명 |
-| --- | --- | --- | --- |
-| id | UUID | PK | 배정 레코드 ID |
-| operation_schedule_id | UUID | FK → operation_schedule, NOT NULL | 운항 스케줄 ID |
-| crew_member_id | UUID | FK → crew_member, NOT NULL | 승무원 ID |
-| role | String(Enum) | NOT NULL | 역할 (pic, sic, crew) |
-| duty_notes | String | - | 근무 특수사항 |
-| created_at | DateTime | NOT NULL | 생성 일시 |
-| updated_at | DateTime | NOT NULL | 수정 일시 |
+> **이 테이블은 제거되었습니다 (v2.2.0).** `operation_schedule.crew_assignments[]` 임베디드 리스트로 통합되었습니다.
+> 각 항목 구조: `{ crew_member_id, role (pic/sic/crew), duty_notes }`.
+> 비즈니스 규칙(B-001 ~ B-003): PIC 1건 필수, SIC 0~1건, 동일 시간대 중복 금지, 기종 한정자격(`crew_experience.qualification_status='QUALIFIED'`) 보유 필수.
 
 ### 3.13 operation_flightplan (비행 계획서)
 
@@ -785,17 +739,20 @@ erDiagram
 | 관계명 | 카디널리티 | 설명 |
 | --- | --- | --- |
 | customer_company → reservation_contract | 1 : * | 거래처는 여러 계약을 체결 |
-| ~~reservation_contract → reservation_schedule~~ | ~~1 : *~~ | ⚠️ **제거됨 (2026-04-23)** — reservation_schedule 테이블 drop. 연결 FK는 후속 작업(#5) 대기. |
-| ~~reservation_schedule → operation_schedule~~ | ~~1 : 0..1~~ | ⚠️ **제거됨** — 동일 |
-| customer_passenger ↔ flight_passenger_manifest | * : * | N:M (탑승객은 여러 운항에 탑승, 운항은 여러 탑승객 보유) |
-| operation_schedule → operation_crew | 1 : * | 운항은 여러 승무원을 배정 |
+| reservation_contract → operation_schedule | 1 : * | **v2.2.0**: 계약 1건이 여러 운항편을 직접 보유 (`operation_schedule.reservation_contract_id`, nullable, B-007 독립 생성 허용) |
+| ~~reservation_contract → reservation_schedule~~ | ~~1 : *~~ | ⚠️ **제거됨 (v2.2.0)** — reservation_schedule 테이블 drop |
+| ~~reservation_schedule → operation_schedule~~ | ~~1 : 0..1~~ | ⚠️ **제거됨 (v2.2.0)** — 동일 |
+| customer_passenger ↘ operation_schedule.passengers[] | * : * | **v2.2.0**: 임베디드 리스트 참조. 운항 시점 스냅샷 (name_snapshot/contact_snapshot 복사) |
+| ~~customer_passenger ↔ flight_passenger_manifest~~ | ~~* : *~~ | ⚠️ **제거됨 (v2.2.0)** — 임베디드 통합 |
+| crew_member ↘ operation_schedule.crew_assignments[] | * : * | **v2.2.0**: 임베디드 리스트 참조. 동일 시간대 중복 금지(B-002) |
+| ~~operation_schedule → operation_crew~~ | ~~1 : *~~ | ⚠️ **제거됨 (v2.2.0)** — 임베디드 통합 |
+| ~~crew_member → operation_crew~~ | ~~1 : *~~ | ⚠️ **제거됨 (v2.2.0)** — 임베디드 통합 |
 | operation_schedule → operation_flightplan | 1 : 1 | 운항은 정확히 1개의 비행계획서 보유 |
 | operation_schedule → weight_balance | 1 : * | 운항은 여러 W&B 이력을 가질 수 있음 |
 | operation_schedule → briefing_packet | 1 : 1 | 운항은 정확히 1개의 브리핑 자료 보유 |
 | operation_schedule → daily_operation_log | * : 1 | 여러 운항이 1일 로그에 속함 |
 | aircraft_info → operation_schedule | 1 : * | 기체는 여러 운항에 배정 |
 | crew_member → crew_experience | 1 : * | 승무원은 여러 기종별 경력 보유 |
-| crew_member → operation_crew | 1 : * | 승무원은 여러 운항에 배정 |
 | heliport_info → heliport_clearance | 1 : * | 헬리포트는 여러 인가 이력 보유 |
 | heliport_info → operation_schedule (origin) | 1 : * | 헬리포트는 여러 운항의 출발지 |
 | heliport_info → operation_schedule (destination) | 1 : * | 헬리포트는 여러 운항의 목적지 |
@@ -809,15 +766,15 @@ erDiagram
 ### 5.1 승무원 배정 규칙
 
 **규칙 B-001**: 기종 한정자격 보유 필수
-- operation_crew로 crew_member를 배정할 때, 해당 crew_member는 operation_schedule의 기체 기종에 대한 crew_experience 레코드를 반드시 보유해야 함
-- qualification_status가 QUALIFIED인 경우만 배정 가능
+- operation_schedule.crew_assignments[] 에 crew_member 를 추가할 때, 해당 crew_member 는 operation_schedule 의 기체 기종에 대한 crew_experience 레코드를 반드시 보유해야 함
+- qualification_status 가 QUALIFIED 인 경우만 추가 가능
 
 **규칙 B-002**: 시간대별 중복 배정 금지
-- 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 crew_member를 여러 operation_schedule에 배정할 수 없음
+- 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 crew_member 가 여러 operation_schedule 의 crew_assignments[] 에 동시 등장할 수 없음
 
 **규칙 B-003**: PIC 필수, SIC 선택
-- operation_crew.role이 'pic'인 배정은 운항마다 정확히 1건 필수 (NOT NULL)
-- operation_crew.role이 'sic'인 배정은 선택 (0~1건)
+- operation_schedule.crew_assignments[].role 이 'pic' 인 항목은 운항마다 정확히 1건 필수
+- operation_schedule.crew_assignments[].role 이 'sic' 인 항목은 선택 (0~1건)
 
 ### 5.2 항공기 배정 규칙
 
@@ -831,23 +788,23 @@ erDiagram
 ### 5.3 예약 → 스케줄 전환 규칙
 
 **규칙 B-006**: Confirmed 상태에서만 스케줄 생성
-- reservation_contract.status가 CONFIRMED일 때, 디스패처가 operation_schedule을 생성 가능
-- reservation_schedule을 기반으로 operation_schedule이 생성되며, reservation_schedule_id로 추적
+- reservation_contract.status 가 CONFIRMED 일 때, 디스패처가 해당 계약에 연결된 operation_schedule 을 생성 가능
+- operation_schedule.reservation_contract_id 로 계약-운항 관계 추적
 
 **규칙 B-007**: 스케줄 독립 생성 허용
-- operation_schedule을 예약 없이 직접 생성할 수 있음 (reservation_schedule_id = NULL)
+- operation_schedule 을 계약 없이 직접 생성할 수 있음 (reservation_contract_id = NULL)
 
 **규칙 B-008**: 예약 취소 시 스케줄 상태 변경
-- reservation_contract.status가 CANCELED로 전환되면, 연관된 모든 operation_schedule은 CANCELED 상태로 변경
+- reservation_contract.status 가 CANCELED 로 전환되면, 연관된 모든 operation_schedule 은 CANCELED 상태로 변경
 
 **규칙 B-009**: 모든 스케줄 완료 시 계약 자동 완료
-- reservation_contract의 모든 reservation_schedule이 완료되면, reservation_contract.status는 자동으로 COMPLETED로 전환 가능
+- reservation_contract 에 연결된 모든 operation_schedule 이 FINISHED 가 되면, reservation_contract.status 는 자동으로 COMPLETED 로 전환 가능
 
 ### 5.4 운항 상태 전환 규칙
 
 **규칙 B-010**: PENDING → PLANNED 자동 전환
 - operation_schedule 생성 직후 상태는 PENDING
-- aircraft_info_id와 PIC(operation_crew.role=pic)가 모두 배정되면 자동으로 PLANNED로 전환
+- aircraft_info_id 와 PIC(`crew_assignments[].role='pic'` 항목 1건) 가 모두 배정되면 자동으로 PLANNED 로 전환
 
 **규칙 B-011**: PLANNED → CONFIRMED 조건부 전환
 - PLANNED에서 CONFIRMED로 전환하려면 운항 허가(비행계획서 승인 등)가 완료되어야 함
@@ -856,8 +813,8 @@ erDiagram
 - operation_schedule.actual_departure (ATD)가 기록되면 status는 자동으로 IN_FLIGHT로 전환
 
 **규칙 B-013**: ATA 기록 시 FINISHED 전환
-- operation_schedule.actual_arrival (ATA)가 기록되면 status는 자동으로 FINISHED로 전환
-- 이때 PIC 및 SIC의 crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
+- operation_schedule.actual_arrival (ATA) 가 기록되면 status 는 자동으로 FINISHED 로 전환
+- 이때 crew_assignments[] 의 PIC 및 SIC crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
 
 **규칙 B-014**: 취소 상태 전환
 - operation_schedule은 IN_FLIGHT 상태를 제외한 모든 상태에서 CANCELED로 전환 가능
@@ -868,12 +825,13 @@ erDiagram
 - customer_passenger는 개인 정보의 원본
 - soft delete 적용: deleted_at 필드로 논리적 삭제
 
-**규칙 B-016**: 운항 탑승객 명단은 스냅샷
-- operation_schedule 생성 시, 해당 reservation_schedule의 탑승객을 flight_passenger_manifest에 기록
-- 이후 customer_passenger 원본이 변경되어도 과거 운항 기록의 flight_passenger_manifest는 변경되지 않음 (중요 증거 자료)
+**규칙 B-016**: 운항 탑승객 명단은 스냅샷 (임베디드)
+- operation_schedule 생성/탑승 확정 시, 해당 운항의 탑승객을 operation_schedule.passengers[] 에 임베디드 항목으로 기록
+- 각 항목은 customer_passenger_id 외에도 name_snapshot, contact_snapshot 을 함께 복사 보존
+- 이후 customer_passenger 원본이 변경/삭제되어도 과거 운항 기록의 passengers[] 는 변경되지 않음 (규제 제출용 증거 자료)
 
 **규칙 B-017**: 탑승객 정보 일관성
-- flight_passenger_manifest의 탑승객 목록은 reservation_schedule 생성 시점의 탑승객 리스트와 일치
+- operation_schedule.passengers[] 의 탑승객 목록은 운항 확정 시점에 reservation_contract 합의된 탑승객 리스트와 일치해야 함
 
 ### 5.6 헬리포트 운영 규칙
 
@@ -888,7 +846,7 @@ erDiagram
 ### 5.7 데이터 무결성 규칙
 
 **규칙 B-020**: 비행시간 자동 갱신
-- operation_schedule.status가 FINISHED가 되면, PIC 및 SIC의 crew_member.total_flight_hours에 실제 비행시간(actual_arrival - actual_departure)을 추가
+- operation_schedule.status 가 FINISHED 가 되면, crew_assignments[] 에 포함된 PIC 및 SIC 의 crew_member.total_flight_hours 에 실제 비행시간(actual_arrival - actual_departure) 을 추가
 
 **규칙 B-021**: 일일 운항 로그 중복 방지
 - daily_operation_log는 operation_date 필드가 UNIQUE
@@ -908,7 +866,7 @@ erDiagram
 - H160: 에어버스 H160
 - (조직에서 정의한 다른 기종 추가)
 
-**crew_role** (operation_crew.role)
+**crew_role** (operation_schedule.crew_assignments[].role)
 - pic: Pilot in Command (기장)
 - sic: Second in Command (부기장)
 - crew: 일반 승무원/기술진
@@ -1008,14 +966,12 @@ erDiagram
 customer_company (거래처)
     ↓ (계약 체결)
 reservation_contract (예약 계약, status: CONFIRMED)
-    ↓ (계약 내 개별편)
-reservation_schedule (예약 스케줄, N건)
-    ├─ estimated_departure, estimated_arrival
-    ├─ origin, destination
-    └─ → (디스패처가 수동 확정)
-        operation_schedule (운항 스케줄)
+    └─ → (디스패처가 계약 기반으로 운항편 직접 생성, B-006)
+        operation_schedule (운항 스케줄, 1:N)
+            ├─ origin/destination/estimated_departure/estimated_arrival (편 단위 정보)
             ├─ aircraft_info (기체 배정)
-            ├─ operation_crew (승무원 배정, PIC 필수)
+            ├─ crew_assignments[] (임베디드: PIC 필수, SIC/Crew 선택)
+            ├─ passengers[] (임베디드 스냅샷: name_snapshot/contact_snapshot 복사)
             ├─ operation_flightplan (비행계획서)
             ├─ briefing_packet (브리핑 자료)
             ├─ weight_balance (W&B 계산)
@@ -1023,8 +979,8 @@ reservation_schedule (예약 스케줄, N건)
             └─ → (실제 운항)
                 actual_departure 기록 → status: IN_FLIGHT
                 actual_arrival 기록 → status: FINISHED
-                    └─ crew_member.total_flight_hours 자동 갱신
-                    └─ reservation_contract.status: COMPLETED (모든 일정 완료 시)
+                    └─ crew_assignments[] PIC/SIC 의 crew_member.total_flight_hours 자동 갱신
+                    └─ reservation_contract.status: COMPLETED (계약 내 모든 편 FINISHED 시)
 ```
 
 ### 7.2 승무원 배정 데이터 흐름
@@ -1039,9 +995,8 @@ crew_member (승무원)
     │   ├─ total_hours (기종별 누적 시간)
     │   └─ qualification_status (QUALIFIED 필수)
     │
-    ├─ operation_crew로 배정
-    │   ├─ operation_schedule과의 연결
-    │   └─ role (PIC, SIC, CREW)
+    ├─ operation_schedule.crew_assignments[] 임베디드 항목으로 배정
+    │   └─ { crew_member_id, role (PIC/SIC/CREW), duty_notes }
     │
     └─ operation_schedule.status=FINISHED 시
         └─ total_flight_hours 자동 갱신
@@ -1081,13 +1036,13 @@ customer_passenger (탑승객 마스터, 원본 데이터)
     ├─ data_expiry_date
     └─ deleted_at (soft delete)
 
-    ↓ (운항 시점에 스냅샷 생성)
-    
-flight_passenger_manifest (운항 탑승객 명단)
-    ├─ operation_schedule_id
-    ├─ customer_passenger_id
-    ├─ seat_number
-    └─ (스냅샷이므로 이후 원본 변경과 무관)
+    ↓ (운항 시점에 임베디드 스냅샷 생성)
+
+operation_schedule.passengers[] (운항 탑승객 명단, 임베디드 리스트)
+    ├─ customer_passenger_id (원본 참조)
+    ├─ name_snapshot, contact_snapshot (운항 당시 값 복사 보존)
+    ├─ seat_number, notes
+    └─ (스냅샷이므로 이후 원본 변경/삭제와 무관)
 ```
 
 ---
@@ -1112,16 +1067,15 @@ flight_passenger_manifest (운항 탑승객 명단)
 | 관계 | ON DELETE | 설명 |
 | --- | --- | --- |
 | reservation_contract → customer_company | RESTRICT | 고객사 삭제 시 계약 삭제 불가 |
-| reservation_schedule → reservation_contract | CASCADE | 계약 삭제 시 예약 스케줄 자동 삭제 |
-| operation_schedule → reservation_schedule | SET NULL | 예약 스케줄 삭제 시 운항의 예약 참조만 제거 |
-| operation_crew → operation_schedule | CASCADE | 운항 삭제 시 승무원 배정 자동 삭제 |
+| operation_schedule → reservation_contract | SET NULL | **v2.2.0**: 계약 삭제 시 운항의 계약 참조만 제거 (운항 자체는 보존) |
 | operation_flightplan → operation_schedule | CASCADE | 운항 삭제 시 비행계획서 자동 삭제 |
 | briefing_packet → operation_schedule | CASCADE | 운항 삭제 시 브리핑 자동 삭제 |
 | weight_balance → operation_schedule | CASCADE | 운항 삭제 시 W&B 자동 삭제 |
-| flight_passenger_manifest → operation_schedule | CASCADE | 운항 삭제 시 탑승객 명단 자동 삭제 |
 | daily_operation_log → operation_date | - | 날짜는 유니크하며 단일 레코드 |
 | crew_experience → crew_member | CASCADE | 승무원 삭제 시 기종별 경력 자동 삭제 |
 | heliport_clearance → heliport_info | CASCADE | 헬리포트 삭제 시 인가 이력 자동 삭제 |
+
+> **v2.2.0 임베디드 리스트 무결성**: `operation_schedule.crew_assignments[].crew_member_id` / `operation_schedule.passengers[].customer_passenger_id` 는 임베디드 참조이므로 별도 FK 가 아니나, 애플리케이션 레이어에서 유효성 검증(존재·자격·중복) 필수. customer_passenger 는 soft delete 이므로 마스터가 삭제되어도 임베디드 스냅샷은 그대로 보존됨.
 
 ### 8.3 인덱스 전략
 
@@ -1137,11 +1091,10 @@ flight_passenger_manifest (운항 탑승객 명단)
 - operation_schedule.estimated_departure (시간 범위 조회)
 - operation_schedule.aircraft_info_id (항공기별 스케줄)
 - operation_schedule.origin_heliport_id, destination_heliport_id (노선별 조회)
-- operation_crew.operation_schedule_id (운항별 승무원)
-- operation_crew.crew_member_id (승무원별 배정)
+- operation_schedule.reservation_contract_id (계약별 운항 조회)
 - daily_operation_log.operation_date (날짜별 조회)
-- flight_passenger_manifest.operation_schedule_id (운항별 탑승객)
-- flight_passenger_manifest.customer_passenger_id (탑승객별 이력)
+
+> **v2.2.0 임베디드 리스트 인덱스**: `operation_schedule.crew_assignments[].crew_member_id` / `operation_schedule.passengers[].customer_passenger_id` 는 임베디드 항목이므로 BE 가 사용하는 DB 엔진에 따라 별도 GIN/JSON 경로 인덱스 또는 보조 매핑 테이블 운영이 필요할 수 있음 — 승무원별/탑승객별 운항 이력 조회 성능 검증 후 결정.
 
 ---
 
@@ -1187,22 +1140,23 @@ flight_cost {
 ### 10.1 스키마 버전 관리
 
 1. **초기 데이터 로드**: aircraft_info, heliport_info, crew_member, customer_company 등 마스터 데이터 먼저 로드
-2. **운영 데이터 이행**: 기존 시스템의 예약/운항 데이터를 새 구조로 변환
-3. **스냅샷 생성**: flight_passenger_manifest 초기 데이터 생성
+2. **운영 데이터 이행**: 기존 시스템의 예약/운항 데이터를 새 구조로 변환 — reservation_schedule 데이터는 operation_schedule 로 1:1 이행, flight_passenger_manifest 데이터는 operation_schedule.passengers[] 임베디드로 이행 (이행 시점에 customer_passenger 로부터 name/contact 를 snapshot 으로 복사), operation_crew 데이터는 operation_schedule.crew_assignments[] 로 이행
+3. **임베디드 스냅샷 보존**: passengers[].name_snapshot/contact_snapshot 이 이행 시점 마스터 값을 정확히 복사했는지 검증
 4. **관계 검증**: 모든 FK 관계 및 제약조건 검증
 
 ### 10.2 배포 순서
 
 1. **스키마 생성**: 모든 테이블 및 인덱스 생성 (롤백 계획 수립)
 2. **마스터 데이터**: aircraft_info, heliport_info, crew_member, customer_company 로드
-3. **운영 데이터**: reservation_contract, reservation_schedule, operation_schedule 이행
+3. **운영 데이터**: reservation_contract, operation_schedule (crew_assignments[]/passengers[] 임베디드 포함) 이행
 4. **문서 데이터**: operation_flightplan, briefing_packet, weight_balance, daily_operation_log 이행
-5. **검증 및 테스트**: FK, UNIQUE 제약 검증 및 비즈니스 규칙 테스트
+5. **검증 및 테스트**: FK, UNIQUE 제약 검증 및 비즈니스 규칙 테스트, 임베디드 스냅샷 무결성 검증
 
 ### 10.3 검증 체크리스트
 
-- [ ] 모든 20개 테이블 생성 완료
+- [ ] v2.2.0 기준 17개 테이블 생성 완료 (reservation_schedule / flight_passenger_manifest / operation_crew 제외)
 - [ ] PK, UK, FK 모두 정의 완료
+- [ ] operation_schedule.crew_assignments / passengers JSON 컬럼 정의 및 검증 로직 구현
 - [ ] NOT NULL 제약 정확함
 - [ ] ON DELETE 정책 설정 완료
 - [ ] 모든 인덱스 생성 완료
@@ -1229,7 +1183,7 @@ flight_cost {
 
 | 항목 | 내용 |
 | --- | --- |
-| 최종 검토일 | 2026-04-20 |
+| 최종 검토일 | 2026-04-28 |
 | 다음 검토 예정일 | 백엔드 구현 완료 후 |
 | 담당자 | junghoon |
 | 승인 상태 | 진행 중 |

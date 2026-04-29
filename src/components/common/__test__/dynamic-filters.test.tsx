@@ -1,5 +1,6 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import {
   DynamicFilters,
   type FilterFieldConfig,
@@ -27,7 +28,7 @@ describe("DynamicFilters date-range presets", () => {
   });
 
   it("presets 가 ToggleGroup 으로 렌더된다", () => {
-    render(<DynamicFilters filterConfig={dateRangeConfig} onFilter={jest.fn()} />);
+    renderWithProviders(<DynamicFilters filterConfig={dateRangeConfig} onFilter={jest.fn()} />);
     expect(screen.getByTestId("dateRange-presets")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Today" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Next 7d" })).toBeInTheDocument();
@@ -39,7 +40,7 @@ describe("DynamicFilters date-range presets", () => {
 
   it("Today 클릭 → Search 시 onFilter 가 today 일자 from/to 로 호출된다", () => {
     const onFilter = jest.fn();
-    render(<DynamicFilters filterConfig={dateRangeConfig} onFilter={onFilter} />);
+    renderWithProviders(<DynamicFilters filterConfig={dateRangeConfig} onFilter={onFilter} />);
 
     fireEvent.click(screen.getByRole("radio", { name: "Today" }));
     fireEvent.click(screen.getByRole("button", { name: /search/i }));
@@ -56,7 +57,7 @@ describe("DynamicFilters date-range presets", () => {
 
   it("Next 7d 클릭 → from=today, to=today+6 으로 세팅된다", () => {
     const onFilter = jest.fn();
-    render(<DynamicFilters filterConfig={dateRangeConfig} onFilter={onFilter} />);
+    renderWithProviders(<DynamicFilters filterConfig={dateRangeConfig} onFilter={onFilter} />);
 
     fireEvent.click(screen.getByRole("radio", { name: "Next 7d" }));
     fireEvent.click(screen.getByRole("button", { name: /search/i }));
@@ -71,7 +72,7 @@ describe("DynamicFilters date-range presets", () => {
 
   it("This Month 클릭 → 이번 달 1일~말일로 세팅된다", () => {
     const onFilter = jest.fn();
-    render(<DynamicFilters filterConfig={dateRangeConfig} onFilter={onFilter} />);
+    renderWithProviders(<DynamicFilters filterConfig={dateRangeConfig} onFilter={onFilter} />);
 
     fireEvent.click(screen.getByRole("radio", { name: "This Month" }));
     fireEvent.click(screen.getByRole("button", { name: /search/i }));
@@ -86,7 +87,7 @@ describe("DynamicFilters date-range presets", () => {
   });
 
   it("Today 활성화 후 동일 항목 다시 클릭해도 unselect 되지 않는다", () => {
-    render(<DynamicFilters filterConfig={dateRangeConfig} onFilter={jest.fn()} />);
+    renderWithProviders(<DynamicFilters filterConfig={dateRangeConfig} onFilter={jest.fn()} />);
 
     const today = screen.getByRole("radio", { name: "Today" });
     fireEvent.click(today);
@@ -105,7 +106,7 @@ describe("DynamicFilters date-range presets", () => {
         defaultValue: { from: undefined, to: undefined },
       },
     ];
-    render(<DynamicFilters filterConfig={noPresetConfig} onFilter={jest.fn()} />);
+    renderWithProviders(<DynamicFilters filterConfig={noPresetConfig} onFilter={jest.fn()} />);
     expect(screen.queryByTestId("dateRange-presets")).not.toBeInTheDocument();
   });
 });

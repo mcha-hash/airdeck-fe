@@ -15,7 +15,6 @@ import {
   AlertTriangle,
   Info,
   ChevronRight,
-  Plane,
   Save,
   X,
   Plus,
@@ -40,8 +39,11 @@ export function DailyFlightLogDetailPanel() {
 
   useEffect(() => {
     if (selectedLog) {
+      // 외부(store)에서 선택된 항목이 바뀔 때 편집 상태를 새 항목으로 초기화하는 의도적 패턴.
+      /* eslint-disable react-hooks/set-state-in-effect */
       setEditData(selectedLog);
       setIsEditing(false);
+      /* eslint-enable react-hooks/set-state-in-effect */
     }
   }, [selectedLog]);
 

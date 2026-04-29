@@ -10,13 +10,19 @@ import {
 describe("getStatusConfig", () => {
   it("정의된 UPPERCASE 키로 올바른 config를 반환한다", () => {
     const config = getStatusConfig(SCHEDULE_STATUS, "CONFIRMED");
-    expect(config.label).toBe("CONFIRMED");
+    expect(config.label).toEqual({ ko: "확정", en: "CONFIRMED" });
     expect(config.color).toContain("bg-blue-500/10");
   });
 
   it("lowercase/TitleCase 입력도 내부 정규화로 매치된다", () => {
-    expect(getStatusConfig(SCHEDULE_STATUS, "confirmed").label).toBe("CONFIRMED");
-    expect(getStatusConfig(RESERVATION_STATUS, "Confirmed").label).toBe("CONFIRMED");
+    expect(getStatusConfig(SCHEDULE_STATUS, "confirmed").label).toEqual({
+      ko: "확정",
+      en: "CONFIRMED",
+    });
+    expect(getStatusConfig(RESERVATION_STATUS, "Confirmed").label).toEqual({
+      ko: "확정",
+      en: "CONFIRMED",
+    });
   });
 
   it("정의되지 않은 키는 value 원문을 label로, fallback color를 반환한다", () => {

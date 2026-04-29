@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react-compiler/react-compiler -- AuthProvider 는 mount-once 패턴으로 exhaustive-deps 를 의도적으로 비활성화하며, React Compiler 최적화 대상에서 제외됨 */
 
 import {
   createContext,

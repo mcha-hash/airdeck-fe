@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import UsersPage from "@/app/(main)/setting/users/page";
 
 const getMock = jest.fn();
@@ -24,17 +24,6 @@ jest.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
-
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <UsersPage />
-    </QueryClientProvider>
-  );
-}
 
 describe("UsersPage", () => {
   beforeEach(() => {
@@ -61,7 +50,7 @@ describe("UsersPage", () => {
       ]);
     });
 
-    renderPage();
+    renderWithProviders(<UsersPage />);
 
     await waitFor(() => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
@@ -75,7 +64,7 @@ describe("UsersPage", () => {
       return Promise.resolve([]);
     });
 
-    renderPage();
+    renderWithProviders(<UsersPage />);
 
     await waitFor(() => {
       expect(screen.getByText("No users found")).toBeInTheDocument();
@@ -88,7 +77,7 @@ describe("UsersPage", () => {
       return Promise.reject(new Error("Network Error"));
     });
 
-    renderPage();
+    renderWithProviders(<UsersPage />);
 
     await waitFor(() => {
       expect(screen.getByText("Failed to load users")).toBeInTheDocument();

@@ -219,9 +219,11 @@ export function CrewScheduleTimelineView({
             <CalendarWithSelects
               mode="single"
               selected={startDate}
-              onSelect={(date) =>
-                setStartDate(Array.isArray(date) ? date[0] : date)
-              }
+              onSelect={(date) => {
+                if (date instanceof Date) setStartDate(date);
+                else if (Array.isArray(date)) setStartDate(date[0]);
+                else setStartDate(undefined);
+              }}
               month={startDate}
               onMonthChange={setStartDate}
               initialFocus

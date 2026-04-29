@@ -7,11 +7,11 @@ import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
 
 export type Reservation = components["schemas"]["ReservationResponse"];
-export type ReservationDetail = components["schemas"]["ReservationDetailResponse"];
-export type ReservationCreateRequest =
-  components["schemas"]["ReservationCreateRequest"];
-export type ReservationUpdateRequest =
-  components["schemas"]["ReservationUpdateRequest"];
+// BE 가 ReservationDetailResponse 를 ReservationResponse 로 통합 (sync 2026-04-28).
+// 기존 호출부 호환을 위해 alias 만 유지.
+export type ReservationDetail = Reservation;
+// BE ReservationCreateRequest + ReservationUpdateRequest → 단일 ReservationRequest (sync 2026-04-29).
+export type ReservationRequest = components["schemas"]["ReservationRequest"];
 
 export interface ReservationListParams {
   status?: string;
@@ -44,14 +44,14 @@ export async function fetchReservationDetail(
 }
 
 export async function createReservation(
-  body: ReservationCreateRequest
+  body: ReservationRequest
 ): Promise<Reservation> {
   return apiClient.post<Reservation>(BASE, body);
 }
 
 export async function updateReservation(
   id: string,
-  body: ReservationUpdateRequest
+  body: ReservationRequest
 ): Promise<Reservation> {
   return apiClient.put<Reservation>(`${BASE}/${id}`, body);
 }
@@ -83,7 +83,7 @@ export function useReservationDetail(id: string | null | undefined) {
 export function useCreateReservation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: ReservationCreateRequest) => createReservation(body),
+    mutationFn: (body: ReservationRequest) => createReservation(body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: reservationKeys.lists() });
     },
@@ -98,7 +98,7 @@ export function useUpdateReservation() {
       body,
     }: {
       id: string;
-      body: ReservationUpdateRequest;
+      body: ReservationRequest;
     }) => updateReservation(id, body),
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: reservationKeys.lists() });

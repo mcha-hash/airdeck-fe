@@ -36,13 +36,15 @@ export type DateRangePresetKey = "today" | "next7" | "next30" | "thisMonth";
 // 한영 번역 맵 타입
 type LangMap = { ko: string; en: string };
 
+export type FilterValue = string | { from?: Date; to?: Date } | undefined;
+
 export type FilterFieldConfig = {
   type: "text" | "select" | "combobox" | "date-range";
   name: string;
   label: string | LangMap;
   placeholder?: string | LangMap;
   options?: readonly string[];
-  defaultValue?: any;
+  defaultValue?: FilterValue;
   minWidth?: string;
   presets?: readonly DateRangePresetKey[]; // date-range 전용 빠른 선택 버튼
 };
@@ -99,9 +101,11 @@ function findMatchedPreset(
   return presets.find((p) => isSamePresetRange(range, p)) ?? "";
 }
 
+export type FilterRecord = Record<string, FilterValue>;
+
 interface DynamicFiltersProps {
   filterConfig: FilterFieldConfig[];
-  onFilter: (filters: Record<string, any>) => void;
+  onFilter: (filters: FilterRecord) => void;
 }
 
 const createDefaultDateRange = () => {
@@ -112,7 +116,7 @@ const createDefaultDateRange = () => {
 };
 
 const getInitialState = (config: FilterFieldConfig[]) => {
-  const initialState: Record<string, any> = {};
+  const initialState: FilterRecord = {};
   config.forEach((field) => {
     if (field.defaultValue) {
       initialState[field.name] = field.defaultValue;
@@ -144,11 +148,11 @@ export function DynamicFilters({
   onFilter,
 }: DynamicFiltersProps) {
   const { t } = useLanguage();
-  const [filters, setFilters] = React.useState<Record<string, any>>(() =>
+  const [filters, setFilters] = React.useState<FilterRecord>(() =>
     getInitialState(filterConfig)
   );
 
-  const handleValueChange = (name: string, value: any) => {
+  const handleValueChange = (name: string, value: FilterValue) => {
     setFilters((prev) => {
       const fieldConfig = filterConfig.find((f) => f.name === name);
       if (fieldConfig?.type === "date-range" && value === undefined) {
@@ -182,7 +186,10 @@ export function DynamicFilters({
     if (!field) return false;
     if (field.type === "select") return value !== "All";
     if (field.type === "combobox") return !!value;
-    if (field.type === "date-range") return !!value.from || !!value.to;
+    if (field.type === "date-range") {
+      const dr = value as { from?: Date; to?: Date } | undefined;
+      return !!dr?.from || !!dr?.to;
+    }
     return !!value;
   });
 
@@ -217,7 +224,7 @@ export function DynamicFilters({
                 <Input
                   id={name}
                   placeholder={placeholder}
-                  value={value}
+                  value={typeof value === "string" ? value : ""}
                   onChange={(e) => handleValueChange(name, e.target.value)}
                   className="h-8 text-sm"
                 />
@@ -225,7 +232,7 @@ export function DynamicFilters({
             case "select":
               return (
                 <Select
-                  value={value}
+                  value={typeof value === "string" ? value : undefined}
                   onValueChange={(val) => handleValueChange(name, val)}
                 >
                   <SelectTrigger className="h-8 text-sm">

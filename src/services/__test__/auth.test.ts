@@ -55,7 +55,7 @@ describe("auth API 함수 (Cookie 기반)", () => {
 
     await refresh();
 
-    expect(apiPostMock).toHaveBeenCalledWith("/api/v1/auth/refresh", undefined);
+    expect(apiPostMock).toHaveBeenCalledWith("/api/v1/auth/refresh", undefined, { skipErrorToast: true });
   });
 
   test("refresh: 응답의 expires_in 으로 세션 만료 시각을 갱신한다", async () => {

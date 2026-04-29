@@ -3,10 +3,11 @@
 import {
   DynamicFilters,
   FilterFieldConfig,
+  FilterRecord,
 } from "@/components/common/dynamic-filters";
 
 interface DailyFlightLogFiltersProps {
-  onFilter: (filters: Record<string, any>) => void;
+  onFilter: (filters: FilterRecord) => void;
 }
 
 const dailyFlightLogFilterConfig: FilterFieldConfig[] = [

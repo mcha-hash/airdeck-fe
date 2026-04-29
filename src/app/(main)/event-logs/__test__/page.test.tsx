@@ -1,5 +1,5 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import EventLogsPage from "@/app/(main)/event-logs/page";
 
 const getMock = jest.fn();
@@ -17,17 +17,6 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <EventLogsPage />
-    </QueryClientProvider>
-  );
-}
-
 describe("EventLogsPage", () => {
   beforeEach(() => {
     getMock.mockReset();
@@ -36,7 +25,7 @@ describe("EventLogsPage", () => {
   test("빈 목록에서 empty 메시지가 표시된다", async () => {
     getMock.mockResolvedValue([]);
 
-    renderPage();
+    renderWithProviders(<EventLogsPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("event-log-empty")).toBeInTheDocument();
@@ -61,7 +50,7 @@ describe("EventLogsPage", () => {
       },
     ]);
 
-    renderPage();
+    renderWithProviders(<EventLogsPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("event-log-card-old")).toBeInTheDocument();
@@ -93,7 +82,7 @@ describe("EventLogsPage", () => {
       },
     ]);
 
-    renderPage();
+    renderWithProviders(<EventLogsPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("event-log-card-info-1")).toBeInTheDocument();
@@ -125,7 +114,7 @@ describe("EventLogsPage", () => {
       },
     ]);
 
-    renderPage();
+    renderWithProviders(<EventLogsPage />);
 
     await waitFor(() => {
       expect(screen.getByTestId("event-log-card-l1")).toBeInTheDocument();

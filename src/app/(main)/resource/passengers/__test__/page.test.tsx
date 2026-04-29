@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import PassengersPage from "@/app/(main)/resource/passengers/page";
 
 const getMock = jest.fn();
@@ -20,17 +20,6 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <PassengersPage />
-    </QueryClientProvider>
-  );
-}
-
 describe("PassengersPage", () => {
   beforeEach(() => {
     getMock.mockReset();
@@ -40,7 +29,7 @@ describe("PassengersPage", () => {
     getMock.mockResolvedValue([
       { id: "p1", passengerName: "Kim", phone: "010-1234-5678" },
     ]);
-    renderPage();
+    renderWithProviders(<PassengersPage />);
     await waitFor(() => {
       expect(screen.getByText("Kim")).toBeInTheDocument();
     });

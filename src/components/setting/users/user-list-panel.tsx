@@ -15,13 +15,14 @@ import type { UserResponse } from "@/services/user";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { UserCard } from "./user-card";
 import { Badge } from "@/components/ui/badge";
+import type { FilterRecord } from "@/components/common/dynamic-filters";
 
 interface UserListPanelProps {
   users: UserResponse[];
   selectedId: string | null;
   viewMode: "card" | "grid";
   onViewModeChange: (mode: "card" | "grid") => void;
-  onFilter: (filters: Record<string, string>) => void;
+  onFilter: (filters: FilterRecord) => void;
   onSelect: (user: UserResponse) => void;
   onCreate: () => void;
 }

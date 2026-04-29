@@ -12,6 +12,7 @@ import {
   GanttChartSquare,
 } from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
+import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { ScheduleStatusCards } from "@/components/schedule/schedule-status-cards";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { ColumnDef } from "@/components/common/data-table";
@@ -30,7 +31,7 @@ interface ScheduleListPanelProps {
   selectedId: string | null;
   viewMode: "card" | "grid" | "timeline";
   onViewModeChange: (mode: "card" | "grid" | "timeline") => void;
-  onFilter: (filters: Record<string, any>) => void;
+  onFilter: (filters: FilterRecord) => void;
   onSelect: (schedule: Schedule) => void;
   onCreate: () => void;
   isLoading?: boolean;
@@ -133,6 +134,8 @@ export function ScheduleListPanel({
           <PaginatedList
             items={schedules}
             pageSize={20}
+            selectedKey={selectedId}
+            getKey={(schedule) => schedule.id}
             renderItem={(schedule) => (
               <ScheduleCard
                 key={schedule.id}

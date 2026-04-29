@@ -99,8 +99,13 @@ export function ScheduleCard({
             ) : null}
           </div>
 
-          {/* 우측: Contract + Delayed badge + StatusBadge */}
+          {/* 우측: 운항 문서 보유 chip + Contract + Delayed + StatusBadge */}
           <div className="flex items-center gap-2 shrink-0 ml-2">
+            <DocsChips
+              fplId={schedule.fplId}
+              wbId={schedule.wbId}
+              briefingId={schedule.briefingId}
+            />
             {schedule.reservationContractId ? (
               <Badge
                 variant="outline"
@@ -226,5 +231,52 @@ export function ScheduleCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * 운항 문서 보유 chip — fplId/wbId/briefingId 존재 여부로 FPL/W&B/BRIEF 표시.
+ * 셋 다 없으면 렌더하지 않음. 디스패처가 운항 문서 준비도를 한눈에 인지.
+ */
+function DocsChips({
+  fplId,
+  wbId,
+  briefingId,
+}: {
+  fplId?: string;
+  wbId?: string;
+  briefingId?: string;
+}) {
+  if (!fplId && !wbId && !briefingId) return null;
+  return (
+    <div className="flex items-center gap-1">
+      {fplId && (
+        <Badge
+          variant="outline"
+          className="text-[10px] h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20 font-mono"
+          title="Flight Plan"
+        >
+          FPL
+        </Badge>
+      )}
+      {wbId && (
+        <Badge
+          variant="outline"
+          className="text-[10px] h-5 px-1.5 bg-purple-500/10 text-purple-600 border-purple-500/20 font-mono"
+          title="Weight & Balance"
+        >
+          W&B
+        </Badge>
+      )}
+      {briefingId && (
+        <Badge
+          variant="outline"
+          className="text-[10px] h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20 font-mono"
+          title="Briefing"
+        >
+          BRIEF
+        </Badge>
+      )}
+    </div>
   );
 }

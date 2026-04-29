@@ -15,7 +15,6 @@
 %% operation_flightplan       : 비행 계획서 (FPL — 국제 양식 기반)
 %% operation_schedule         : 실제 운항 스케줄 (예약에서 확정되어 배차된 편)
 %% reservation_contract       : 전세 예약 계약 (기간 단위, 여러 스케줄을 묶음)
-%% reservation_schedule       : 예약 스케줄 (계약 내 개별 운항 편)
 %% system_event_log           : 감사 로그 (시스템 이벤트 기록)
 %% weather_cache              : 외부 기상 API 응답 캐시
 %% weight_balance             : 중량 및 평형 (W&B) — 이륙 안전 계산 (문서 형태로 저장)
@@ -65,9 +64,6 @@ erDiagram
     reservation_contract {
         string desc "전세 예약 계약(기간 단위)"
     }
-    reservation_schedule {
-        string desc "계약 내 개별 예약 편"
-    }
     system_event_log {
         string desc "감사 로그 - 관계없음"
     }
@@ -80,8 +76,7 @@ erDiagram
 
     %% 예약 관련
     customer_company ||--o{ reservation_contract : "계약 체결"
-    reservation_contract ||--o{ reservation_schedule : "1:N"
-    reservation_schedule ||--|| operation_schedule : "1:1 확정"
+    reservation_contract ||--o{ operation_schedule : "1:N"
 
     %% 탑승객 관련
     customer_passenger }o--o{ operation_schedule : "N:M 탑승"

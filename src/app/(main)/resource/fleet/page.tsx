@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
@@ -20,6 +21,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 
 export default function FleetPage() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Aircraft | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -29,6 +31,27 @@ export default function FleetPage() {
   const listQuery = useAircraftList({
     keyword: keyword || undefined,
   });
+
+  // 외부 진입 (?id=registrationNo) 시 목록 로드 후 자동 선택.
+  // 동일 id 에 대해 1회만 적용 — 사용자가 그 후 다른 기체를 클릭하거나
+  // listQuery 가 refetch 되어도 effect 가 selectedItem 을 덮어쓰지 않도록 ref 로 추적.
+  const appliedExternalIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const id = searchParams.get("id");
+    if (!id) {
+      appliedExternalIdRef.current = null;
+      return;
+    }
+    if (appliedExternalIdRef.current === id) return;
+    const data = listQuery.data;
+    if (!data) return; // 데이터 로드 대기
+    const match = data.find((a) => a.registrationNo === id);
+    if (match) {
+      setSelectedItem(match);
+      setIsCreating(false);
+      appliedExternalIdRef.current = id;
+    }
+  }, [searchParams, listQuery.data]);
 
   const createMutation = useCreateAircraft();
   const updateMutation = useUpdateAircraft();

@@ -1,5 +1,5 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import UserSettingsPage from "@/app/(main)/setting/user-settings/page";
 
 const getMock = jest.fn();
@@ -17,17 +17,6 @@ jest.mock("@/lib/api/client", () => ({
 jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
-
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <UserSettingsPage />
-    </QueryClientProvider>
-  );
-}
 
 describe("UserSettingsPage", () => {
   beforeEach(() => {
@@ -47,7 +36,7 @@ describe("UserSettingsPage", () => {
       listPageSize: 20,
     });
 
-    renderPage();
+    renderWithProviders(<UserSettingsPage />);
 
     await waitFor(() => {
       expect(
@@ -83,7 +72,7 @@ describe("UserSettingsPage", () => {
       notificationsEmailEnabled: true,
     });
 
-    renderPage();
+    renderWithProviders(<UserSettingsPage />);
 
     await waitFor(() => {
       expect(
@@ -109,7 +98,7 @@ describe("UserSettingsPage", () => {
   test("에러 상태 → Failed to load 메시지", async () => {
     getMock.mockRejectedValue(new Error("Network"));
 
-    renderPage();
+    renderWithProviders(<UserSettingsPage />);
 
     await waitFor(() => {
       expect(
@@ -128,7 +117,7 @@ describe("UserSettingsPage", () => {
       dashboardFontSizePx: 18,
     });
 
-    renderPage();
+    renderWithProviders(<UserSettingsPage />);
 
     await waitFor(() => {
       expect(
@@ -159,7 +148,7 @@ describe("UserSettingsPage", () => {
       notificationsEmailEnabled: true,
     });
 
-    renderPage();
+    renderWithProviders(<UserSettingsPage />);
 
     await waitFor(() => {
       expect(

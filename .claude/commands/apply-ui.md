@@ -10,9 +10,10 @@
 
 1. **최근 변경 식별**
    - `git log --oneline -10` 및 `git show HEAD -- src/types/api.ts` 로 최근 sync-api 반영 내용 추출.
-   - 다음 3종으로 분류:
+   - 다음 4종으로 분류:
      - ➕ **신규 엔드포인트** (`paths`에 추가된 것)
      - ✏️ **DTO 필드 변화** (추가/rename/enum 값 증감)
+     - 🔄 **DTO 필드 rename/제거** (같은 DTO 인터페이스 블록 안에 `+ newName` 과 `- oldName` 이 동시에 등장 → rename 후보. 의미는 같지만 키 이름이 바뀐 경우.)
      - ➖ **폐기 엔드포인트** (UI에 dead reference 남아있는지)
    - @docs/04-backend-todo.md 완료 섹션에서 최근 🟢 반영 항목도 참조.
 
@@ -22,8 +23,12 @@
      - 신규 응답 필드 → 기존 리스트/상세/카드 컴포넌트에 노출이 필요한가?
      - 신규 요청 필드 → 기존 생성/수정 폼에 입력 필드 추가 필요?
      - 폐기 엔드포인트 → 아직 남은 dead UI 요소 정리.
+     - **필드 rename/제거 → 옛 필드명 참조 잔존 grep**: `src/components/**`, `src/services/**` 에서 옛 키 이름을 검색. 옵셔널 필드라 TS strict 가 못 잡으면 런타임 silent fail 이 되므로 다음 패턴은 P0:
+       - 옵셔널 가드 뒤 사용: `obj.oldField && handler(obj.oldField)` (가드가 항상 false → 클릭이 무동작)
+       - fallback chain: `a.oldField ?? b.oldField ?? ...`
+       - 핸들러 인자로 전달: `onClick={() => handler(c.oldField)}`
    - 분석 결과를 **P0/P1/P2** 우선순위 리포트로 출력:
-     - P0 (필수): BE에 있는데 UI에 없음 (기능 누락)
+     - P0 (필수): BE에 있는데 UI에 없음 (기능 누락) **또는 BE 가 더 이상 내려주지 않는 필드를 UI 가 silent 하게 참조 중 (런타임 무동작)**
      - P1 (권장): 새 필드 노출로 UX 개선 (예: `isDeletable` → 삭제 버튼 사전 disable)
      - P2 (선택): 삭제된 API의 잔존 UI 정리
 
@@ -53,6 +58,7 @@
      7. ☐ 토스트는 `sonner`의 `toast.*` 기본 + 필요 시 `persistentToast` (`@/lib/toast`). 4-project-structure §12 참조.
      8. ☐ 버튼 사이즈는 `size="sm"` (h-8) 또는 기본(h-9) — 높이 혼재 금지.
      9. ☐ `cn()` 유틸리티 필수 사용 (조건부 클래스).
+     10. ☐ 핸들러 인자로 전달되는 객체 필드가 **현재 BE 응답 타입에 실제로 존재**하는지 확인 — 옵셔널 가드(`x && f(x)`) 뒤일수록 silent fail 위험. (같은 의미가 다른 키 이름으로 옮겨졌을 수 있으므로 `src/types/api.ts` 의 해당 DTO 정의를 직접 열어 대조.)
 
    - **반례(하지 말 것)**:
      - 순수 `<div>`에 raw padding/margin 으로 섹션 구성 (Card 또는 rounded 컨테이너 사용)

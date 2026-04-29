@@ -9,6 +9,7 @@ import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
 import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
+import type { FilterRecord } from "@/components/common/dynamic-filters";
 
 interface ScheduleFilters {
   contractId?: string;
@@ -31,19 +32,32 @@ export default function SchedulePage() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
-  const [selectedId, setSelectedId] = React.useState<string | null>(
-    searchParams.get("id")
-  );
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">(
     "card"
   );
   const [filters, setFilters] = React.useState<ScheduleFilters>({});
 
-  // 외부 진입 (?id=...) 변경 시 선택 동기화. 같은 탭 client navigation 도 반영.
+  // 외부 진입 (?id=...&date=YYYY-MM-DD) 변경 시 선택 + 날짜 필터 동기화.
+  // - dashboard timeline → /schedule?id=...&date=... 로 들어올 때 그 날짜의
+  //   list 를 함께 fetch 해 fallbackSchedule lookup 이 성공하도록 한다.
   React.useEffect(() => {
     const id = searchParams.get("id");
-    if (id) setSelectedId(id);
+    if (id) {
+      setSelectedId(id);
+      setIsCreating(false);
+    }
+    const date = searchParams.get("date");
+    if (date) {
+      const d = new Date(`${date}T00:00:00`);
+      if (!Number.isNaN(d.getTime())) {
+        setFilters((prev) => ({
+          ...prev,
+          dateRange: { from: d, to: d },
+        }));
+      }
+    }
   }, [searchParams]);
 
   const listParams = React.useMemo(() => {
@@ -107,7 +121,7 @@ export default function SchedulePage() {
     filters.destination,
   ]);
 
-  const handleFilter = (next: Record<string, any>) => {
+  const handleFilter = (next: FilterRecord) => {
     setFilters(next as ScheduleFilters);
   };
 
@@ -140,6 +154,12 @@ export default function SchedulePage() {
 
   const showDetail = selectedId !== null || isCreating;
 
+  // detail 응답에 일부 필드(aircraftId/heliportId 등) 가 누락되어 와도 list 응답으로 보강하기 위함.
+  const selectedSchedule = React.useMemo(
+    () => schedules.find((s) => s.id === selectedId),
+    [schedules, selectedId]
+  );
+
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
@@ -169,6 +189,7 @@ export default function SchedulePage() {
             showDetail ? (
               <ScheduleDetailPanel
                 scheduleId={selectedId}
+                fallbackSchedule={selectedSchedule}
                 isCreating={isCreating}
                 onSaved={handleSaved}
                 onClose={handleClose}

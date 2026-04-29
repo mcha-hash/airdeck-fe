@@ -13,6 +13,7 @@ import {
   FileText 
 } from "lucide-react";
 import { DailyFlightLogFilters } from "./daily-flight-log-filters";
+import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { DailyFlightLog } from "@/types/documentation";
 import { Card } from "@/components/ui/card";
@@ -49,7 +50,7 @@ export function DailyFlightLogListPanel() {
   const { t } = useLanguage();
   const { logs, setLogs, selectedLog, setSelectedLog } = useDailyFlightLogStore();
   const [viewMode, setViewMode] = useState<"card" | "grid">("card");
-  const [filters, setFilters] = useState<Record<string, any>>({});
+  const [filters, setFilters] = useState<FilterRecord>({});
 
   useEffect(() => {
     // Simulate API fetch
@@ -57,46 +58,52 @@ export function DailyFlightLogListPanel() {
   }, [setLogs]);
 
   const filteredLogs = useMemo(() => {
+    const dateRange = filters.dateRange;
+    const isDateRangeObj = (v: unknown): v is { from?: Date; to?: Date } =>
+      typeof v === "object" && v !== null && !Array.isArray(v);
+    const drFrom = isDateRangeObj(dateRange) ? dateRange.from : undefined;
+    const drTo = isDateRangeObj(dateRange) ? dateRange.to : undefined;
+    const crewSearch = typeof filters.crew === "string" ? filters.crew : undefined;
+    const routeSearch = typeof filters.route === "string" ? filters.route : undefined;
+    const modifierSearch = typeof filters.modifier === "string" ? filters.modifier : undefined;
+
     return logs.filter((log) => {
       // Date Range Filter
-      if (filters.dateRange?.from || filters.dateRange?.to) {
+      if (drFrom || drTo) {
         const logDate = parseISO(log.date);
-        const from = filters.dateRange.from;
-        const to = filters.dateRange.to || from; // If only from is selected
-        
+        const from = drFrom;
+        const to = drTo || from; // If only from is selected
+
         if (from && to) {
           if (!isWithinInterval(logDate, { start: from, end: to })) {
             return false;
           }
-        } else if (from) {
-            // Should not happen with isWithinInterval if both are defined, but for safety
-            if (logDate < from) return false;
         }
       }
 
       // Crew Filter (Search in all routes)
-      if (filters.crew) {
-        const search = filters.crew.toLowerCase();
+      if (crewSearch) {
+        const search = crewSearch.toLowerCase();
         const hasCrew = log.flightCrews.some(
-          (c) => 
-            c.pic.toLowerCase().includes(search) || 
+          (c) =>
+            c.pic.toLowerCase().includes(search) ||
             c.sic.toLowerCase().includes(search)
         );
         if (!hasCrew) return false;
       }
 
       // Route Filter
-      if (filters.route) {
-        const search = filters.route.toLowerCase();
-        const hasRoute = log.flightCrews.some((c) => 
+      if (routeSearch) {
+        const search = routeSearch.toLowerCase();
+        const hasRoute = log.flightCrews.some((c) =>
           c.route.toLowerCase().includes(search)
         );
         if (!hasRoute) return false;
       }
 
       // Modifier Filter
-      if (filters.modifier) {
-        const search = filters.modifier.toLowerCase();
+      if (modifierSearch) {
+        const search = modifierSearch.toLowerCase();
         if (!log.modifier.toLowerCase().includes(search)) return false;
       }
 

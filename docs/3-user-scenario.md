@@ -2,9 +2,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.1.0      |
+| 버전     | 2.2.0      |
 | 작성일    | 2026-04-16 |
-| 최종 수정일 | 2026-04-21 |
+| 최종 수정일 | 2026-04-28 |
 | 작성자    | junghoon   |
 
 ### 변경 이력
@@ -14,6 +14,7 @@
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성 — Dispatcher 역할 시나리오     |
 | 2.0.0 | 2026-04-21 | junghoon | Keycloak 제거(BE 경유 인증 전환) 반영, v2.1.0 응답 슬림화에 따른 필드 변경 반영, 미구현 기능 현황 표기 |
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티/필드 네이밍 정렬, 예약 상태 5단계(DRAFT~CANCELED) 통일, OperationSchedule/ReservationSchedule/OperationCrew 등 구 네이밍 교체 |
+| 2.2.0 | 2026-04-28 | junghoon | ReservationSchedule / FlightPassengerManifest / OperationCrew 엔티티 폐기 반영 — ReservationContract 가 OperationSchedule 에 직결, 승무원 배정과 탑승객 명단을 OperationSchedule.crew_assignments[] / passengers[] 임베디드 리스트로 표현 |
 
 ### 참조 문서
 
@@ -257,19 +258,19 @@
 5. 전체 예약 목록이 다시 표시된다
 ```
 
-### 정상 흐름: 다중 스케줄 예약 (왕복)
+### 정상 흐름: 다중 운항편 예약 (왕복)
 
 ```
-1. 디스패처가 신규 예약 계약 등록 폼을 연다
-2. 첫 번째 예약 스케줄을 추가한다:
+1. 디스패처가 신규 예약 계약 등록 폼을 연다 (ReservationContract DRAFT)
+2. 계약 단위 정보를 입력한다 (고객사, 계약 기간, 비용 등)
+3. 계약 확정 (CONFIRMED) 후, "운항편 추가" 버튼으로 첫 번째 OperationSchedule 을 추가한다:
    - 출발지: 서울 헬리포트 → 목적지: 울산 병원 헬리포트
    - 출발 일시: 2026-04-20 09:00
-3. "스케줄 추가" 버튼을 클릭한다
-4. 두 번째 예약 스케줄을 추가한다:
+4. "운항편 추가" 버튼을 다시 클릭하여 두 번째 OperationSchedule 을 추가한다:
    - 출발지: 울산 병원 헬리포트 → 목적지: 서울 헬리포트
    - 출발 일시: 2026-04-20 15:00
-5. 탑승객 명부를 추가한다 (두 스케줄에서 공유)
-6. 저장하면 2개의 ReservationSchedule을 가진 1건의 ReservationContract가 생성된다 (DRAFT 상태)
+5. 두 운항편 각각의 passengers[] 임베디드 리스트에 탑승객을 추가한다 (운항 시점에 name_snapshot/contact_snapshot 자동 복사)
+6. 저장하면 2개의 OperationSchedule 이 1건의 ReservationContract 에 연결된 상태로 생성된다
 ```
 
 ### 예외 흐름
@@ -389,62 +390,62 @@
 
 ### 사전 조건
 
-- ReservationContract가 CONFIRMED 상태이다
-- 예약에 하나 이상의 ReservationSchedule이 존재한다
+- ReservationContract 가 CONFIRMED 상태이다
 
 ### 정상 흐름
 
 ```
-1. 디스패처가 Charter Reservation에서 CONFIRMED 상태의 예약을 선택한다
-2. 예약 상세에서 "스케줄 생성" 버튼을 클릭한다
-3. 시스템이 각 ReservationSchedule 기반의 OperationSchedule을 생성한다
-   - OperationSchedule.reservationScheduleId ← ReservationSchedule ID
+1. 디스패처가 Charter Reservation 에서 CONFIRMED 상태의 예약을 선택한다
+2. 예약 상세에서 "운항편 추가" 버튼을 클릭한다
+3. 시스템이 신규 OperationSchedule 을 생성한다
+   - OperationSchedule.reservationContractId ← ReservationContract ID
    - OperationSchedule.status: PENDING (초기 상태)
-4. 예약 상세에서 "연관 스케줄" 섹션에 생성된 OperationSchedule 링크가 표시된다
-5. 디스패처가 Schedule 페이지로 이동하여 생성된 스케줄을 확인한다
-6. 각 스케줄에 항공기와 승무원을 배정한다 → SC-04 참조
+   - 출발지/목적지/시간/탑승객 등 편 단위 정보를 입력
+4. 예약 상세의 "연관 운항편" 섹션에 생성된 OperationSchedule 링크가 표시된다
+5. 디스패처가 Schedule 페이지로 이동하여 생성된 운항편을 확인한다
+6. 각 운항편에 항공기와 승무원(crew_assignments[])을 배정한다 → SC-04 참조
 ```
 
 ### 예외 흐름
 
-#### EX-03-1: CONFIRMED 이전 상태에서 스케줄 생성 시도
+#### EX-03-1: CONFIRMED 이전 상태에서 운항편 생성 시도
 
 ```
-1a. 디스패처가 DRAFT 상태의 예약에서 스케줄 생성을 시도한다
-2a. 스케줄 생성 버튼이 비활성화 상태이다
-3a. 툴팁: "예약이 CONFIRMED 상태일 때만 스케줄을 생성할 수 있습니다"
+1a. 디스패처가 DRAFT 상태의 예약에서 운항편 생성을 시도한다
+2a. "운항편 추가" 버튼이 비활성화 상태이다
+3a. 툴팁: "예약이 CONFIRMED 상태일 때만 운항편을 생성할 수 있습니다"
 ```
 
-#### EX-03-2: 이미 스케줄이 생성된 예약
+#### EX-03-2: 운항편 추가 후 추가 운항편 등록
 
 ```
-1a. 디스패처가 이미 OperationSchedule이 생성된 CONFIRMED 예약을 다시 확인한다
-2a. 스케줄 생성 버튼 대신 "연관 스케줄 보기" 링크가 표시된다
-3a. 중복 생성이 방지된다
+1a. 디스패처가 이미 OperationSchedule 이 생성된 CONFIRMED 예약을 다시 확인한다
+2a. "연관 운항편 보기" 영역에 기존 운항편 목록이 표시되며, 동일한 폼으로 추가 운항편을 등록할 수 있다
+3a. 중복 검증은 BE 가 시간/자원 충돌 기준으로 수행한다
 ```
 
-#### EX-03-3: ReservationSchedule 없는 예약이 CONFIRMED로 전환
+#### EX-03-3: 운항편 없는 계약을 EXECUTING 으로 전환 시도
 
 ```
-1a. 예약에 ReservationSchedule이 하나도 등록되지 않은 상태이다
-2a. CONFIRMED로 상태 전환을 시도한다
-3a. 시스템이 경고: "스케줄이 없는 예약은 확정할 수 없습니다. 최소 1개의 스케줄을 추가해주세요."
+1a. ReservationContract 에 연결된 OperationSchedule 이 하나도 없는 상태이다
+2a. EXECUTING 으로 상태 전환을 시도한다
+3a. 시스템이 경고: "운항편이 없는 계약은 실행 상태로 전환할 수 없습니다. 최소 1개의 운항편을 추가해주세요."
 4a. 상태 전환이 차단된다
 ```
 
-#### EX-03-4: 스케줄의 헬기장이 비활성화된 경우
+#### EX-03-4: 운항편의 헬기장이 비활성화된 경우
 
 ```
-1a. 예약 확정 시 ReservationSchedule에 참조된 HeliportInfo가 INACTIVE 상태이다
-2a. 시스템이 경고: "스케줄 1의 목적지 헬기장(ICN-H)이 비활성화 상태입니다."
+1a. 운항편 등록 시 OperationSchedule 의 origin/destination 헬리포트가 INACTIVE 상태이다
+2a. 시스템이 경고: "운항편 1의 목적지 헬기장(ICN-H)이 비활성화 상태입니다."
 3a. 디스패처가 헬기장을 변경하거나 관리자에게 헬기장 활성화를 요청한다
 ```
 
 ### 사후 조건
 
-- 예약의 각 ReservationSchedule에 대응하는 OperationSchedule이 생성된다
-- OperationSchedule이 PENDING 상태로 Schedule 목록에 표시된다
-- OperationSchedule에 reservationScheduleId 참조가 유지된다
+- ReservationContract 에 연결된 OperationSchedule 이 1건 이상 생성된다
+- OperationSchedule 이 PENDING 상태로 Schedule 목록에 표시된다
+- OperationSchedule.reservationContractId 참조가 유지된다
 
 ---
 
@@ -606,9 +607,9 @@
 #### EX-04-8: 스케줄 삭제 시 연관 예약 존재
 
 ```
-1a. 디스패처가 예약 기반으로 생성된 OperationSchedule을 삭제하려 한다
-2a. 확인 다이얼로그: "이 스케줄은 ReservationSchedule에서 생성되었습니다. 삭제하면 예약과의 연결이 끊어집니다. 계속하시겠습니까?"
-3a-1. 확인 → 스케줄이 삭제되지만 원본 예약은 유지된다
+1a. 디스패처가 ReservationContract 에 연결된 OperationSchedule 을 삭제하려 한다
+2a. 확인 다이얼로그: "이 운항편은 예약 계약(ReservationContract)에 연결되어 있습니다. 삭제하면 계약과의 연결이 끊어집니다. 계속하시겠습니까?"
+3a-1. 확인 → 운항편이 삭제되지만 ReservationContract 는 유지된다
 3a-2. 취소 → 변경 없음
 ```
 
@@ -681,21 +682,18 @@
 2. 근무 등록 폼이 표시된다
 3. 다음 정보를 입력한다:
    - 근무 유형: flight / standby / off / training / leave
-   - flight인 경우: 연관 OperationSchedule 선택
+   - flight 인 경우: 연관 OperationSchedule 선택
    - 시작 시간 / 종료 시간
-4. 저장하면 OperationCrew가 생성된다
+4. 저장하면 해당 OperationSchedule.crew_assignments[] 에 항목이 추가된다 (또는 비행 외 근무는 별도 근무 캘린더에 기록)
 5. 타임라인에 새 근무 블록이 표시된다
 ```
 
 ### 정상 흐름: OperationSchedule 배정과 자동 연동
 
 ```
-1. 디스패처가 SC-04에서 스케줄에 PIC/SIC를 배정한다
-2. 시스템이 해당 승무원의 OperationCrew를 자동 생성한다
-   - dutyType: flight
-   - flightScheduleId: 배정된 스케줄 ID
-   - date: 운항 날짜
-3. Crew Schedule 타임라인에 해당 근무가 자동 반영된다
+1. 디스패처가 SC-04 에서 OperationSchedule 의 crew_assignments[] 에 PIC/SIC 항목을 추가한다
+2. 시스템이 BE 에서 자격(B-001) 및 시간대 중복(B-002) 을 검증한다
+3. 추가된 crew_assignments[] 항목 정보(crew_member_id, role, 운항 날짜) 를 기준으로 Crew Schedule 타임라인이 자동 반영된다
 ```
 
 ### 예외 흐름
@@ -727,9 +725,9 @@
 #### EX-05-4: OperationSchedule 취소 시 근무 일정 연동
 
 ```
-1a. 디스패처가 SC-04에서 스케줄을 취소한다
-2a. 해당 스케줄에 연관된 OperationCrew가 자동 삭제된다
-3a. 타임라인에서 해당 근무 블록이 사라진다
+1a. 디스패처가 SC-04 에서 OperationSchedule 을 취소(CANCELED) 한다
+2a. 해당 OperationSchedule.crew_assignments[] 항목들은 운항이 취소되었으므로 더 이상 활성 근무로 집계되지 않는다 (운항 자체가 CANCELED)
+3a. 타임라인에서 해당 근무 블록이 사라진다 (CANCELED 운항 필터)
 4a. 승무원이 해당 시간대에 다시 가용 상태가 된다
 ```
 
@@ -744,7 +742,7 @@
 ### 사후 조건
 
 - 승무원의 근무 일정이 타임라인에 반영된다
-- OperationSchedule과 OperationCrew가 동기화된다
+- OperationSchedule.crew_assignments[] 임베디드 항목과 Crew Schedule 타임라인이 동기화된다
 
 ---
 
@@ -1215,7 +1213,7 @@
 1a. 기상 정보 확인 결과 시정이 VFR 최저 기준 미달이다
 2a. 디스패처가 해당 스케줄을 취소 처리한다
     → `OperationSchedule.status: CONFIRMED → CANCELED`
-3a. 연관 승무원의 OperationCrew가 삭제된다 (해당 시간대가 비어 새 배정 가능)
+3a. 연관 OperationSchedule 의 crew_assignments[] 항목들은 운항 CANCELED 로 인해 활성 근무에서 제외된다 (해당 시간대가 비어 새 배정 가능)
 4a. 고객에게 취소를 통보하고, 예약 상태를 조정한다
 5a. Daily Flight Log에 취소 사유(기상 악화)를 기록한다
 ```
@@ -1242,8 +1240,8 @@
 2a. 디스패처가 Crew Schedule에서 대체 가능한 PIC를 확인한다
     - 동일 기종 한정자격 보유
     - 해당 시간대 가용 (off/leave가 아닌 상태)
-3a-1. 대체 PIC 확보 → 스케줄의 PIC를 변경한다
-      OperationCrew도 자동 갱신
+3a-1. 대체 PIC 확보 → 운항편의 crew_assignments[] 에서 기존 PIC 항목을 대체 PIC 로 갱신한다
+      (BE 가 자격 검증 B-001 + 시간대 중복 B-002 재검증)
 3a-2. 대체 PIC 없음 → 운항 지연 또는 취소 결정
       지연 시: ETD를 조정하고 지연 사유 기록
       취소 시: EX-08-1과 유사한 후속 조치

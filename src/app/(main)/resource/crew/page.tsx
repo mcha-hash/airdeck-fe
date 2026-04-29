@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
@@ -24,6 +25,7 @@ function normalizeSelect(value?: string) {
 
 export default function CrewPage() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Crew | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
@@ -37,6 +39,25 @@ export default function CrewPage() {
     status,
     crewRole,
   });
+
+  // 외부 진입 (?id=employeeNo) 시 목록 로드 후 자동 선택. 동일 id 1회만 적용.
+  const appliedExternalIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const id = searchParams.get("id");
+    if (!id) {
+      appliedExternalIdRef.current = null;
+      return;
+    }
+    if (appliedExternalIdRef.current === id) return;
+    const data = listQuery.data;
+    if (!data) return;
+    const match = data.find((c) => c.employeeNo === id);
+    if (match) {
+      setSelectedItem(match);
+      setIsCreating(false);
+      appliedExternalIdRef.current = id;
+    }
+  }, [searchParams, listQuery.data]);
 
   const createMutation = useCreateCrew();
   const updateMutation = useUpdateCrew();

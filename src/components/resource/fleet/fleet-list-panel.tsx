@@ -154,6 +154,8 @@ export function FleetListPanel({
             <PaginatedList
               items={aircrafts}
               pageSize={20}
+              selectedKey={selectedId}
+              getKey={(aircraft) => aircraft.registrationNo}
               renderItem={(aircraft) => (
                 <FleetCard
                   key={aircraft.registrationNo}

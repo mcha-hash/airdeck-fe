@@ -5,7 +5,7 @@
 ### 작업 내용
 
 1. **타입 재생성**
-   - `npm run gen:api` 실행 (내부적으로 `openapi-typescript http://192.168.0.20:8093/api-docs -o src/types/api.ts`).
+   - `npm run gen:api` 실행 (내부적으로 `openapi-typescript https://192.168.0.20:8093/api-docs -o src/types/api.ts`).
    - 실행 실패(BE 서버 접근 불가 등) 시 원인 보고 후 중단.
 
 2. **변경 분석**

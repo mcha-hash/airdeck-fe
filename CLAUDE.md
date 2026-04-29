@@ -8,3 +8,4 @@
 
 - docs/2-prd.md의 기술 스택 내용을 참조하여 개발한다.
 - docs/4-project-structure.md의 프로젝트 구조 원칙을 적용한다 (테스트 컨벤션 포함).
+- UI 관련 작업은 docs/9-style-guide.md 내용을 참조하여 적절한 에이전트를 통해 개발한다.

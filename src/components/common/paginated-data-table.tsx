@@ -27,9 +27,19 @@ export function PaginatedDataTable<T extends { id: string }>({
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
+  // 데이터/선택 변경 시 페이지 동기화:
+  //  - selectedId 가 있고 해당 행이 데이터에 있으면 그 행이 속한 페이지로 자동 점프
+  //  - 그 외(미선택, 또는 selected 가 결과에 없음)에는 1페이지로 리셋
   React.useEffect(() => {
+    if (selectedId) {
+      const idx = data.findIndex((d) => d.id === selectedId);
+      if (idx >= 0) {
+        setPage(Math.floor(idx / pageSize) + 1);
+        return;
+      }
+    }
     setPage(1);
-  }, [data.length]);
+  }, [selectedId, data, pageSize]);
 
   const start = (page - 1) * pageSize;
   const pageRows = data.slice(start, start + pageSize);

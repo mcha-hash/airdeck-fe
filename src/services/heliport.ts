@@ -27,6 +27,7 @@ export const heliportKeys = {
   detail: (id: string) => [...heliportKeys.details(), id] as const,
   clearances: (heliportId: string) =>
     [...heliportKeys.detail(heliportId), "clearances"] as const,
+  allClearances: () => [...heliportKeys.all, "clearances", "all"] as const,
 };
 
 export async function fetchHeliportList(
@@ -60,6 +61,10 @@ export async function deleteHeliport(id: string): Promise<void> {
 
 export async function fetchClearances(heliportId: string): Promise<Clearance[]> {
   return apiClient.get<Clearance[]>(`${BASE}/${heliportId}/clearances`);
+}
+
+export async function fetchAllClearances(): Promise<Clearance[]> {
+  return apiClient.get<Clearance[]>("/api/v1/heliport-clearances");
 }
 
 export async function addClearance(
@@ -143,6 +148,14 @@ export function useDeleteHeliport() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: heliportKeys.lists() });
     },
+  });
+}
+
+export function useAllClearances() {
+  return useQuery<Clearance[]>({
+    queryKey: heliportKeys.allClearances(),
+    queryFn: fetchAllClearances,
+    placeholderData: (prev) => prev,
   });
 }
 

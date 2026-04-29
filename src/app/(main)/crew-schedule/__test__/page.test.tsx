@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import CrewSchedulePage from "@/app/(main)/crew-schedule/page";
 
 const getMock = jest.fn();
@@ -18,17 +18,6 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <CrewSchedulePage />
-    </QueryClientProvider>
-  );
-}
-
 describe("CrewSchedulePage", () => {
   beforeEach(() => {
     getMock.mockReset();
@@ -40,7 +29,7 @@ describe("CrewSchedulePage", () => {
       if (url === "/api/v1/schedules") return Promise.resolve([]);
       return Promise.resolve([]);
     });
-    renderPage();
+    renderWithProviders(<CrewSchedulePage />);
     await waitFor(() => {
       expect(screen.getByTestId("crew-timeline-empty")).toBeInTheDocument();
     });
@@ -79,7 +68,7 @@ describe("CrewSchedulePage", () => {
       return Promise.resolve([]);
     });
 
-    renderPage();
+    renderWithProviders(<CrewSchedulePage />);
     expect(await screen.findByText("Kim")).toBeInTheDocument();
     expect(screen.getByTestId("crew-schedule-timeline")).toBeInTheDocument();
   });

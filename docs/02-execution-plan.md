@@ -220,10 +220,12 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [x] Impl: 확정(`POST /reservations/{id}/confirm`) mutation — `useConfirmReservation`
 - [x] Impl(N/A): 페이지네이션 — BE list 가 `page/size` 를 받지 않음. 서버 필터(status/companyId/startDate/endDate)만 연결
 
-### 2.2 예약-스케줄 서브리소스
+### 2.2 예약-스케줄 서브리소스 — ⚠️ **SUPERSEDED (v2.4.0)**
 
-- [x] Impl: `/reservation-contracts/{id}/schedules` GET/POST/PUT/DELETE — Schedules 탭 연결 (`useReservationSchedules`, `useAddReservationSchedule`, `useUpdateReservationSchedule`, `useDeleteReservationSchedule`)
-- [x] Impl: 일정 CRUD mutation + 상위 예약 캐시 invalidate
+> **이 단계는 폐기되었습니다.** v2.4.0 sync-api 에서 `reservation_schedule` 테이블·엔드포인트가 제거되고 `operation_schedule` 단일 테이블로 통합됨. v2.7.0 에서 `ScheduleResponse/Create/Update` 에 `reservationContractId` 필드가 추가되어 reservation-detail-panel Schedules 탭에서 클라이언트 사이드 필터링 + 생성 시 자동 세팅으로 동작.
+
+- [x] ~~Impl: `/reservation-contracts/{id}/schedules` GET/POST/PUT/DELETE~~ → 폐기. `useReservationSchedules` / `useAddReservationSchedule` / `useUpdateReservationSchedule` / `useDeleteReservationSchedule` 훅은 `operation_schedule` API 기반으로 교체됨.
+- [x] Impl: 일정 CRUD mutation + 상위 예약 캐시 invalidate (현재 OperationSchedule 기반)
 
 ### Phase 2 검증
 
@@ -321,7 +323,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 4.7 탑승자 명단 이메일
 
-- [ ] Impl: `POST /operation-schedules/{id}/passenger-list/send` (`flight_passenger_manifest`)
+- [ ] Impl: `POST /operation-schedules/{id}/passenger-list/send` — `operation_schedule.passengers[]` 임베디드 명단 기반 (v2.2.0 ERD 기준, 구 `flight_passenger_manifest` 폐기)
 - [ ] Test: 발송 성공/실패 토스트
 
 ### Phase 4 마무리

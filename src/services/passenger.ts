@@ -6,6 +6,9 @@ import {
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
 
+// BE §11 customer-passenger 스키마 복원 완료 (sync 2026-04-29):
+// PassengerResponse 가 customer registry 전체 필드로 복원됨.
+// PassengerRequest 에 companyId 포함 확인.
 export type Passenger = components["schemas"]["PassengerResponse"];
 export type PassengerRequest = components["schemas"]["PassengerRequest"];
 

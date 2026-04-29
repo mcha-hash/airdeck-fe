@@ -55,6 +55,10 @@ export function DatePickerHybrid({
   const [inputValue, setInputValue] = React.useState("");
   const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
 
+  // 달력 네비게이션용 상태 (useEffect 보다 먼저 선언해야 함)
+  const dateObj = value ? new Date(value) : undefined;
+  const [month, setMonthState] = React.useState<Date>(dateObj || new Date());
+
   // value(외부 props)가 변경되면 내부 텍스트(inputValue)도 동기화
   React.useEffect(() => {
     if (value) {
@@ -65,10 +69,6 @@ export function DatePickerHybrid({
       setInputValue("");
     }
   }, [value]);
-
-  // 달력 네비게이션용 상태
-  const dateObj = value ? new Date(value) : undefined;
-  const [month, setMonthState] = React.useState<Date>(dateObj || new Date());
 
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 100 }, (_, i) => currentYear - i);

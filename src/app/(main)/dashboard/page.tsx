@@ -1,16 +1,39 @@
 import { PageHeader } from "@/components/common/page-header";
+import { KpiRow } from "@/components/dashboard/kpi-row";
+import { TodayTimelineWidget } from "@/components/dashboard/today-timeline-widget";
+import { DispatchSummaryCard } from "@/components/dashboard/dispatch-summary-card";
+import { AircraftStatusPanel } from "@/components/dashboard/aircraft-status-panel";
+import { QuickActionPanel } from "@/components/dashboard/quick-action-panel";
 
 export default function DashboardPage() {
   return (
-    <div className="flex flex-col gap-4 p-4 w-full h-full">
+    <div className="flex flex-col gap-4 w-full h-full overflow-hidden">
       <PageHeader
         title={{ ko: "대시보드", en: "Dashboard" }}
-        description={{ ko: "K-Aviation 대시보드", en: "K-Aviation Dashboard" }}
-      ></PageHeader>
-      <div className="flex-1 rounded-xl border bg-card text-card-foreground shadow-sm p-6">
-        {/* 🟩 Content goes here */}
-        <div>
-          <p> test </p>
+        description={{
+          ko: "당일 운항 현황과 자원 가용성을 한눈에 확인합니다",
+          en: "At-a-glance view of today's operations and resource availability",
+        }}
+      />
+
+      <KpiRow />
+
+      <div className="flex-1 grid gap-4 lg:grid-cols-[2fr_1fr] min-h-0">
+        <div className="flex flex-col gap-4 min-h-0">
+          <div className="flex-[3] min-h-0">
+            <TodayTimelineWidget />
+          </div>
+          <div className="shrink-0">
+            <DispatchSummaryCard />
+          </div>
+        </div>
+        <div className="flex flex-col gap-4 min-h-0">
+          <div className="flex-1 min-h-0">
+            <AircraftStatusPanel />
+          </div>
+          <div className="shrink-0">
+            <QuickActionPanel />
+          </div>
         </div>
       </div>
     </div>

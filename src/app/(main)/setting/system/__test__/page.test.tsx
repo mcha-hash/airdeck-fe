@@ -1,5 +1,5 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import SystemPage from "@/app/(main)/setting/system/page";
 
 const getMock = jest.fn();
@@ -17,17 +17,6 @@ jest.mock("@/lib/api/client", () => ({
 jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
-
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <SystemPage />
-    </QueryClientProvider>
-  );
-}
 
 describe("SystemPage", () => {
   beforeEach(() => {
@@ -64,7 +53,7 @@ describe("SystemPage", () => {
       },
     ]);
 
-    renderPage();
+    renderWithProviders(<SystemPage />);
 
     // 카테고리(좌측)
     await waitFor(() => {
@@ -101,7 +90,7 @@ describe("SystemPage", () => {
       },
     ]);
 
-    renderPage();
+    renderWithProviders(<SystemPage />);
 
     await waitFor(() => {
       expect(
@@ -122,7 +111,7 @@ describe("SystemPage", () => {
   test("에러 상태에서 Failed to load settings 메시지가 표시된다", async () => {
     getMock.mockRejectedValue(new Error("Network Error"));
 
-    renderPage();
+    renderWithProviders(<SystemPage />);
 
     await waitFor(() => {
       expect(screen.getByText("Failed to load settings")).toBeInTheDocument();
@@ -132,7 +121,7 @@ describe("SystemPage", () => {
   test("빈 데이터 상태에서 No settings found 메시지가 표시된다", async () => {
     getMock.mockResolvedValue([]);
 
-    renderPage();
+    renderWithProviders(<SystemPage />);
 
     await waitFor(() => {
       expect(screen.getByText("No settings found")).toBeInTheDocument();
@@ -155,7 +144,7 @@ describe("SystemPage", () => {
       settingValue: "NewTitle",
     });
 
-    renderPage();
+    renderWithProviders(<SystemPage />);
 
     await waitFor(() => {
       expect(screen.getByText("Site Title")).toBeInTheDocument();

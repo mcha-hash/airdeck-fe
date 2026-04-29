@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import {
   DynamicFilters,
   FilterFieldConfig,
@@ -8,28 +9,44 @@ import {
 export interface PassengerFilterValues {
   keyword?: string;
   status?: string;
+  companyName?: string;
 }
 
 interface PassengersFiltersProps {
   onFilter: (filters: PassengerFilterValues) => void;
+  companyOptions?: readonly string[];
 }
 
-const config: FilterFieldConfig[] = [
-  {
-    type: "text",
-    name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "이름 / 연락처", en: "Name / Phone" },
-  },
-  {
-    type: "select",
-    name: "status",
-    label: { ko: "상태", en: "Status" },
-    options: ["All", "ACTIVE", "INACTIVE"],
-    minWidth: "120px",
-  },
-];
+export function PassengersFilters({
+  onFilter,
+  companyOptions = [],
+}: PassengersFiltersProps) {
+  const config: FilterFieldConfig[] = React.useMemo(
+    () => [
+      {
+        type: "text",
+        name: "keyword",
+        label: { ko: "키워드", en: "Keyword" },
+        placeholder: { ko: "이름 / 연락처", en: "Name / Phone" },
+      },
+      {
+        type: "combobox",
+        name: "companyName",
+        label: { ko: "거래처", en: "Company" },
+        placeholder: { ko: "거래처 선택", en: "Select company" },
+        options: companyOptions,
+        minWidth: "160px",
+      },
+      {
+        type: "select",
+        name: "status",
+        label: { ko: "상태", en: "Status" },
+        options: ["All", "ACTIVE", "INACTIVE"],
+        minWidth: "120px",
+      },
+    ],
+    [companyOptions]
+  );
 
-export function PassengersFilters({ onFilter }: PassengersFiltersProps) {
   return <DynamicFilters filterConfig={config} onFilter={onFilter} />;
 }

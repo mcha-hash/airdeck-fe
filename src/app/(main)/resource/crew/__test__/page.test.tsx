@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import CrewPage from "@/app/(main)/resource/crew/page";
 
 const getMock = jest.fn();
@@ -22,16 +22,11 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <CrewPage />
-    </QueryClientProvider>
-  );
-}
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  usePathname: () => "/resource/crew",
+}));
 
 describe("CrewPage", () => {
   beforeEach(() => {
@@ -52,7 +47,7 @@ describe("CrewPage", () => {
       ],
     });
 
-    renderPage();
+    renderWithProviders(<CrewPage />);
 
     await waitFor(() => {
       expect(screen.getByText("EMP001")).toBeInTheDocument();
@@ -71,7 +66,7 @@ describe("CrewPage", () => {
       kpi: { activeCount: 0, totalCount: 0, totalFlightHoursSum: 0 },
       content: [],
     });
-    renderPage();
+    renderWithProviders(<CrewPage />);
     await waitFor(() => {
       expect(screen.getByTestId("crew-empty")).toBeInTheDocument();
     });
