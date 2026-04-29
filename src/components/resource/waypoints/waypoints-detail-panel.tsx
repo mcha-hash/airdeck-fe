@@ -7,11 +7,52 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Loader2, X, Trash2, Save, MapPin } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Loader2, X, Trash2, Save, MapPin, Navigation, Layers, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import mapboxgl from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Waypoint, WaypointRequest } from "@/services/waypoint";
+
+const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+
+const DEFAULT_LAT = 37.5665;
+const DEFAULT_LNG = 126.978;
+
+const MAP_STYLES = [
+  { id: "streets", label: "Streets", url: "mapbox://styles/mapbox/streets-v12" },
+  {
+    id: "satellite",
+    label: "Satellite",
+    url: "mapbox://styles/mapbox/satellite-streets-v12",
+  },
+  { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
+  { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
+];
+
+const createWaypointMarkerElement = () => {
+  const el = document.createElement("div");
+  el.className = "waypoint-custom-marker";
+  el.style.cursor = "pointer";
+  el.innerHTML = `
+    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="18" cy="18" r="16" fill="#3b82f6" stroke="white" stroke-width="2.5" />
+      <circle cx="18" cy="18" r="5" fill="white" />
+      <line x1="18" y1="2" x2="18" y2="10" stroke="white" stroke-width="2" stroke-linecap="round" />
+      <line x1="18" y1="26" x2="18" y2="34" stroke="white" stroke-width="2" stroke-linecap="round" />
+      <line x1="2" y1="18" x2="10" y2="18" stroke="white" stroke-width="2" stroke-linecap="round" />
+      <line x1="26" y1="18" x2="34" y2="18" stroke="white" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  `;
+  return el;
+};
 
 interface WaypointsDetailPanelProps {
   waypoint: Waypoint | null;
@@ -64,6 +105,19 @@ export function WaypointsDetailPanel({
   );
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [mapError, setMapError] = React.useState<string | null>(null);
+  const [currentStyle, setCurrentStyle] = React.useState(MAP_STYLES[0]);
+
+  const [mapContainer, setMapContainer] =
+    React.useState<HTMLDivElement | null>(null);
+  const mapRef = React.useRef<mapboxgl.Map | null>(null);
+  const markerRef = React.useRef<mapboxgl.Marker | null>(null);
+  const lastWaypointCodeRef = React.useRef<string | null>(null);
+
+  const formDataRef = React.useRef(formData);
+  React.useEffect(() => {
+    formDataRef.current = formData;
+  }, [formData]);
 
   React.useEffect(() => {
     setFormData(toRequest(waypoint));
@@ -80,6 +134,123 @@ export function WaypointsDetailPanel({
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+  };
+
+  // Initialize Mapbox once per container mount
+  React.useEffect(() => {
+    if (!mapContainer || mapRef.current) return;
+
+    if (!MAPBOX_ACCESS_TOKEN) {
+      setMapError(
+        "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 환경변수가 설정되지 않았습니다."
+      );
+      return;
+    }
+
+    try {
+      mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+
+      const initLat = formDataRef.current.latitude ?? DEFAULT_LAT;
+      const initLng = formDataRef.current.longitude ?? DEFAULT_LNG;
+
+      const map = new mapboxgl.Map({
+        container: mapContainer,
+        style: currentStyle.url,
+        center: [initLng, initLat],
+        zoom: 13,
+        pitch: 0,
+        trackResize: true,
+        attributionControl: false,
+      });
+
+      const marker = new mapboxgl.Marker({
+        element: createWaypointMarkerElement(),
+        draggable: true,
+      })
+        .setLngLat([initLng, initLat])
+        .addTo(map);
+
+      mapRef.current = map;
+      markerRef.current = marker;
+
+      map.on("style.load", () => {
+        map.resize();
+      });
+
+      marker.on("dragend", () => {
+        const lngLat = marker.getLngLat();
+        setFormData((prev) => ({
+          ...prev,
+          latitude: lngLat.lat,
+          longitude: lngLat.lng,
+        }));
+      });
+
+      map.on("click", (e) => {
+        const { lat, lng } = e.lngLat;
+        marker.setLngLat([lng, lat]);
+        setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
+      });
+
+      const resizeObserver = new ResizeObserver(() => map.resize());
+      resizeObserver.observe(mapContainer);
+
+      setTimeout(() => map.resize(), 300);
+
+      return () => {
+        resizeObserver.disconnect();
+        if (mapRef.current) {
+          mapRef.current.remove();
+          mapRef.current = null;
+        }
+      };
+    } catch (err) {
+      console.error("Mapbox Init Error:", err);
+      setMapError("Failed to load map");
+    }
+  }, [mapContainer, currentStyle.url]);
+
+  // Sync Map Position (flyTo for new waypoint selection, easeTo for edits)
+  React.useEffect(() => {
+    if (!mapRef.current) return;
+    const lat = formData.latitude;
+    const lng = formData.longitude;
+
+    const effectiveLat = typeof lat === "number" ? lat : DEFAULT_LAT;
+    const effectiveLng = typeof lng === "number" ? lng : DEFAULT_LNG;
+
+    const currentCode = waypoint?.waypointCode ?? null;
+    const isNewWaypoint = currentCode !== lastWaypointCodeRef.current;
+
+    if (isNewWaypoint && currentCode) {
+      mapRef.current.flyTo({
+        center: [effectiveLng, effectiveLat],
+        zoom: 13,
+        speed: 1.5,
+        essential: true,
+      });
+      lastWaypointCodeRef.current = currentCode;
+    } else {
+      const current = mapRef.current.getCenter();
+      const distance = Math.sqrt(
+        Math.pow(current.lat - effectiveLat, 2) +
+          Math.pow(current.lng - effectiveLng, 2)
+      );
+      if (distance > 0.0001) {
+        mapRef.current.easeTo({ center: [effectiveLng, effectiveLat], duration: 500 });
+      }
+    }
+
+    if (markerRef.current) {
+      markerRef.current.setLngLat([effectiveLng, effectiveLat]);
+    }
+  }, [formData.latitude, formData.longitude, waypoint?.waypointCode]);
+
+  const handleStyleChange = (style: (typeof MAP_STYLES)[number]) => {
+    if (mapRef.current) {
+      setCurrentStyle(style);
+      mapRef.current.setStyle(style.url);
     }
   };
 
@@ -358,6 +529,77 @@ export function WaypointsDetailPanel({
                       ) : null}
                     </div>
                   </div>
+                </div>
+
+                {/* 지도 카드 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
+                    <Navigation className="h-4 w-4 text-primary" />
+                    {t({ ko: "지도 미리보기", en: "Map Preview" })}
+                  </h3>
+
+                  <div className="relative">
+                    <div
+                      ref={setMapContainer}
+                      className="w-full h-[280px] rounded-md border overflow-hidden bg-muted relative group"
+                      style={{ zIndex: 1 }}
+                    />
+
+                    {!mapError && (
+                      <div className="absolute top-2 right-2 z-10">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="h-8 px-2 gap-1.5 shadow-md bg-background/90 backdrop-blur-sm border-border/50"
+                            >
+                              <Layers className="h-3.5 w-3.5" />
+                              <span className="text-[10px] font-bold uppercase tracking-tight">
+                                Layers
+                              </span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            {MAP_STYLES.map((style) => (
+                              <DropdownMenuItem
+                                key={style.id}
+                                onClick={() => handleStyleChange(style)}
+                                className="text-xs flex justify-between items-center"
+                              >
+                                {style.label}
+                                {currentStyle.id === style.id && (
+                                  <Check className="h-3.5 w-3.5 text-primary" />
+                                )}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    )}
+
+                    {!mapError && (
+                      <div className="absolute top-2 left-2 z-10 bg-background/90 backdrop-blur-md px-2 py-1 rounded border shadow-sm flex items-center gap-1.5 pointer-events-none">
+                        <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                        <span className="text-[9px] font-bold uppercase tracking-tight">
+                          {currentStyle.label} View
+                        </span>
+                      </div>
+                    )}
+
+                    {mapError ? (
+                      <div className="absolute inset-0 flex items-center justify-center bg-background/80 text-sm text-destructive">
+                        {mapError}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <p className="text-[10px] text-muted-foreground italic text-center">
+                    {t({
+                      ko: "* 마커를 드래그하거나 지도를 클릭하면 좌표가 자동 동기화됩니다.",
+                      en: "* Drag the marker or click the map to auto-sync coordinates.",
+                    })}
+                  </p>
                 </div>
               </TabsContent>
 
