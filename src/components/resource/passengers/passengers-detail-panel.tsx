@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { Loader2, X, Trash2, Save, UserCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Passenger, PassengerRequest } from "@/services/passenger";
@@ -316,35 +317,28 @@ export function PassengersDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                    {/* companyId */}
+                    {/* companyId — 거래처 마스터 PK 참조: SearchableCombobox 의무 적용 */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium text-muted-foreground">
                         Company
                       </Label>
-                      <Select
+                      <SearchableCombobox
+                        items={companies}
                         value={formData.companyId ?? ""}
-                        onValueChange={(v) =>
-                          update("companyId", v || undefined)
+                        onChange={(v) => update("companyId", v || undefined)}
+                        getKey={(c) => c.id}
+                        getSearchText={(c) => c.companyName ?? ""}
+                        renderItem={(c) => (
+                          <span className="min-w-0 truncate">{c.companyName ?? "-"}</span>
+                        )}
+                        placeholder={
+                          companiesQuery.isPending
+                            ? t({ ko: "불러오는 중…", en: "Loading…" })
+                            : t({ ko: "회사 선택", en: "Select company" })
                         }
+                        searchPlaceholder={t({ ko: "회사명 검색", en: "Search company" })}
                         disabled={companiesQuery.isPending}
-                      >
-                        <SelectTrigger className="h-9 text-sm">
-                          <SelectValue
-                            placeholder={
-                              companiesQuery.isPending
-                                ? "Loading..."
-                                : "회사 선택"
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {companies.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.companyName ?? "-"}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      />
                     </div>
                     {/* internalExternal */}
                     <div className="space-y-1.5">

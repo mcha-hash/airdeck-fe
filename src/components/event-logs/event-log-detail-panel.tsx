@@ -47,7 +47,7 @@ function DetailField({
 }) {
   return (
     <div className="space-y-1">
-      <dt className="text-xxs font-medium uppercase tracking-wide text-muted-foreground">
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
       <dd className="text-sm">{children}</dd>
@@ -135,19 +135,19 @@ export function EventLogDetailPanel({
                     />
                   )}
                   {log.eventType && (
-                    <Badge variant="secondary" className="text-[10px] h-5">
+                    <Badge variant="secondary" className="text-xs h-5">
                       {log.eventType}
                     </Badge>
                   )}
                   {log.eventCategory && (
-                    <Badge variant="outline" className="text-[10px] h-5">
+                    <Badge variant="outline" className="text-xs h-5">
                       {log.eventCategory}
                     </Badge>
                   )}
                   {log.isRead === false && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] h-5 bg-blue-500/10 text-blue-600 border-blue-500/20"
+                      className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20"
                     >
                       UNREAD
                     </Badge>
@@ -217,7 +217,7 @@ export function EventLogDetailPanel({
                   </h3>
                   {log.oldValue && (
                     <div className="space-y-1">
-                      <p className="text-xxs font-medium uppercase tracking-wide text-muted-foreground">
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         Old Value
                       </p>
                       <pre className="rounded-md bg-muted/50 p-3 text-xs overflow-x-auto font-mono">
@@ -227,7 +227,7 @@ export function EventLogDetailPanel({
                   )}
                   {log.newValue && (
                     <div className="space-y-1">
-                      <p className="text-xxs font-medium uppercase tracking-wide text-muted-foreground">
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         New Value
                       </p>
                       <pre className="rounded-md bg-muted/50 p-3 text-xs overflow-x-auto font-mono">

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import * as React from "react";
 import type { ElementType } from "react";
 import Link from "next/link";
 import {
@@ -152,23 +152,20 @@ export function AircraftStatusPanel() {
   });
   const allSchedules = schedulesData ?? [];
 
-  const grouped = React.useMemo(() => {
-    const out: Record<GroupKey, Aircraft[]> = {
-      AVAILABLE: [],
-      IN_FLIGHT: [],
-      MAINTENANCE: [],
-      GROUNDED: [],
-    };
-    for (const ac of aircrafts ?? []) {
-      out[groupKeyOf(ac.status)].push(ac);
-    }
-    for (const k of GROUP_ORDER) {
-      out[k].sort((a, b) =>
-        (a.registrationNo ?? "").localeCompare(b.registrationNo ?? "")
-      );
-    }
-    return out;
-  }, [aircrafts]);
+  const grouped: Record<GroupKey, Aircraft[]> = {
+    AVAILABLE: [],
+    IN_FLIGHT: [],
+    MAINTENANCE: [],
+    GROUNDED: [],
+  };
+  for (const ac of aircrafts ?? []) {
+    grouped[groupKeyOf(ac.status)].push(ac);
+  }
+  for (const k of GROUP_ORDER) {
+    grouped[k].sort((a, b) =>
+      (a.registrationNo ?? "").localeCompare(b.registrationNo ?? "")
+    );
+  }
 
   const [nowMin, setNowMin] = React.useState<number>(() => nowMinutesInTz());
   React.useEffect(() => {
@@ -327,7 +324,7 @@ export function AircraftStatusPanel() {
                                     </span>
                                     <Badge
                                       variant="secondary"
-                                      className="shrink-0 h-5 px-1.5 text-xxs font-mono tabular-nums"
+                                      className="shrink-0 h-5 px-1.5 text-xs font-mono tabular-nums"
                                     >
                                       {utilTextFor(schs)}
                                     </Badge>

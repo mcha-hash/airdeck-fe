@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://airdeck.k-aviation/schemas/fpl-icao-doc4444.json",
+  "title": "Flight Plan (ICAO Doc 4444 Appendix 2)",
+  "description": "AirDeck FPL data model. ICAO Doc 4444 Appendix 2 의 비행계획서(FPL) 양식을 JSON 화. PK 는 scheduleId (operation_schedule FK), 개정은 version 필드를 +1 (1:N 이력). 필드 description 의 'Item N' 은 ICAO 양식의 항목 번호.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scheduleId"],
+  "properties": {
+    "scheduleId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "PK. operation_schedule.id 와 동일 (FK 1:1). FPL 은 운항편 단위로 1건 또는 다중 revision."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "개정 번호 (1 부터). 동일 scheduleId 의 새 revision 마다 +1. 낙관적 락에도 활용 가능."
+    },
+    "flightRules": {
+      "type": "string",
+      "enum": ["I", "V", "Y", "Z"],
+      "description": "Item 8a — 비행 규칙. I:IFR / V:VFR / Y:IFR→VFR / Z:VFR→IFR. AirDeck 헬기 운항 기본값 V."
+    },
+    "flightType": {
+      "type": "string",
+      "enum": ["S", "N", "G", "M", "X"],
+      "description": "Item 8b — 비행 유형. S:Scheduled / N:Non-scheduled / G:General aviation / M:Military / X:Other. AirDeck 기본값 G."
+    },
+    "departureAerodrome": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}$",
+      "description": "Item 13a — 출발 비행장 ICAO 4-letter code (예: RKSS). heliport_info.heliportCode 마스터 참조."
+    },
+    "departureTime": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+      "description": "Item 13b — EOBT (Estimated Off-Block Time). LocalTime. HH:mm 또는 HH:mm:ss. operation_schedule.etd 에서 derive 가능."
+    },
+    "departureAlternate": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}$",
+      "description": "Item 18 DEP/ — 이륙 교체 비행장 (출발 직후 회항 가능 비행장). heliport_info.heliportCode 참조."
+    },
+    "cruisingSpeed": {
+      "type": "string",
+      "pattern": "^(N\\d{4}|M\\d{3}|K\\d{4})$",
+      "description": "Item 15a — 순항 속도. N0165 (TAS 165kt) / M082 (Mach 0.82) / K0250 (250 km/h). 헬기 일반: N + 4자리 KT. aircraft_info.cruiseSpeedKt 에서 derive 가능."
+    },
+    "cruisingLevel": {
+      "type": "string",
+      "pattern": "^(F\\d{3}|A\\d{3}|S\\d{4}|M\\d{4}|VFR)$",
+      "description": "Item 15b — 순항 고도. F250 (FL250) / A025 (2,500 ft AMSL) / S/M (미터, 러시아·중국) / VFR. AirDeck 헬기 기본값 A025."
+    },
+    "route": {
+      "type": "string",
+      "description": "Item 15c — 경로. 단거리 단순 운항은 'DCT'. 다구간은 waypoint 코드 + 항로 식별자 공백 구분 (예: 'DCT KAGIS UB601 KIPOS DCT')."
+    },
+    "destinationAerodrome": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}$",
+      "description": "Item 16a — 도착 비행장 ICAO 코드. heliport_info.heliportCode 참조. operation_schedule.arrivalHeliportId 에서 derive."
+    },
+    "totalEet": {
+      "type": "string",
+      "pattern": "^\\d{4}$",
+      "description": "Item 16b — Total EET (Estimated Elapsed Time). HHmm 4자리 (예: 0130 = 1시간 30분). operation_schedule.flightTimeMinutes 에서 변환 derive."
+    },
+    "alternateAerodrome": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}$",
+      "description": "Item 16c — 1st alternate (목적지 교체 비행장 1). heliport_info.heliportCode 참조."
+    },
+    "secondAlternate": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}$",
+      "description": "Item 16d — 2nd alternate. heliport_info.heliportCode 참조."
+    },
+    "dof": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Item 18 DOF/ — Date of Flight (운항 일자, 비행일 자정 기준 UTC). YYYY-MM-DD. operation_schedule.flightDate 에서 derive."
+    },
+    "operator": {
+      "type": "string",
+      "description": "Item 18 OPR/ — 운항사 식별자. AirDeck 기본값 'AIRDECK'."
+    },
+    "regMark": {
+      "type": "string",
+      "description": "Item 18 REG/ — 항공기 등록기호 (예: HL1234). aircraft_info.registrationNo 마스터 참조. operation_schedule.aircraftId 에서 derive."
+    },
+    "selcalCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}$",
+      "description": "Item 18 SEL/ — SELCAL 코드 (선택적 호출). 항공기 마스터에 등록되어 있으면 그 값 사용."
+    },
+    "otherInfo": {
+      "type": "string",
+      "description": "Item 18 — 위 구조화된 키 외 raw 추가 코드 보관용 (STS/, PBN/, NAV/, COM/, DAT/, SUR/, DEST/, EET/, TYP/, CODE/, DLE/, ORGN/, PER/, RIF/, RMK/, RALT/, TALT/). 공백 구분된 'KEY/VALUE' 시퀀스."
+    },
+    "endurance": {
+      "type": "string",
+      "pattern": "^\\d{4}$",
+      "description": "Item 19a — 총 연료 잔여 비행시간 HHmm (예: 0300 = 3시간)."
+    },
+    "personsOnBoard": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Item 19b — 탑승 인원 (승무원 + 승객). operation_schedule.crew.length + passengers.length 에서 derive 가능."
+    },
+    "emergencyEquipment": {
+      "type": "string",
+      "description": "Item 19c~h — 비상장비 코드. R(라디오)·U(UHF)·V(VHF)·E(ELT)·S(survival)·P(polar)·D(dinghy)·M(maritime)·J(jacket)·L(light)·F(fluorescein) 단일 문자 조합 (공백 없이 또는 단일 토큰). AirDeck 헬기 기본 'RV'."
+    },
+    "pilotInCommand": {
+      "type": "string",
+      "description": "Item 19l — 기장 이름. operation_schedule.crew_assignments[].role='pic' 인 crew_member.crewName 에서 derive."
+    },
+    "sarTime": {
+      "type": "string",
+      "pattern": "^\\d{4}$",
+      "description": "Item 19a 부속 — SAR (Search and Rescue) 발동 대기시간 HHmm. AirDeck 기본값 '0030' (30분)."
+    },
+    "remarks": {
+      "type": "string",
+      "description": "Item 19k — 비고 (자유 텍스트). 야간 운항, 특수 임무 등."
+    },
+    "supplementaryInfo": {
+      "type": "string",
+      "description": "Item 19 — 위 구조화된 키 외 raw 추가 보관용. 공백 구분된 'KEY/VALUE' 시퀀스 (예: 'FUEL/0300 PIC/홍길동')."
+    },
+    "takeoffFuel": {
+      "type": "number",
+      "minimum": 0,
+      "description": "운항 부가 (ICAO 표준 외) — 이륙 시점 연료 (kg). weight_balance.fuelWeight 에서 derive 가능."
+    },
+    "enrouteFuel": {
+      "type": "number",
+      "minimum": 0,
+      "description": "운항 부가 — 항로(enroute) 소비 예상 연료 (kg)."
+    },
+    "reserveFuel": {
+      "type": "number",
+      "minimum": 0,
+      "description": "운항 부가 — 예비 연료 (kg). 30분 비행 예비량 권장."
+    },
+    "finalReserveFuel": {
+      "type": "number",
+      "minimum": 0,
+      "description": "운항 부가 — 최종 예비 연료 (kg). 비상 상황 대비 (헬기 일반 30분 분량)."
+    },
+    "diversionFuel": {
+      "type": "number",
+      "minimum": 0,
+      "description": "운항 부가 — 회항(diversion) 연료 (kg). alternateAerodrome 비행에 필요한 추가량."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "메타 — 최초 생성 시각 (서버 기록, 클라이언트 무시)."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "메타 — 마지막 수정 시각 (서버 기록, 클라이언트 무시)."
+    },
+    "createdBy": {
+      "type": "string",
+      "description": "메타 — 최초 생성자 (JWT subject)."
+    },
+    "updatedBy": {
+      "type": "string",
+      "description": "메타 — 마지막 수정자 (JWT subject)."
+    }
+  },
+  "examples": [
+    {
+      "scheduleId": "11111111-2222-3333-4444-555555555555",
+      "version": 1,
+      "flightRules": "V",
+      "flightType": "G",
+      "departureAerodrome": "RKSS",
+      "departureTime": "08:30:00",
+      "departureAlternate": "RKSI",
+      "cruisingSpeed": "N0165",
+      "cruisingLevel": "A025",
+      "route": "DCT",
+      "destinationAerodrome": "RKPC",
+      "totalEet": "0130",
+      "alternateAerodrome": "RKPK",
+      "secondAlternate": "RKTU",
+      "dof": "2026-05-12",
+      "operator": "AIRDECK",
+      "regMark": "HL1234",
+      "selcalCode": "ABCD",
+      "otherInfo": "STS/MEDEVAC PBN/A1B2",
+      "endurance": "0300",
+      "personsOnBoard": 5,
+      "emergencyEquipment": "RV",
+      "pilotInCommand": "홍길동",
+      "sarTime": "0030",
+      "remarks": "야간 운항",
+      "supplementaryInfo": "FUEL/0300 PIC/홍길동",
+      "takeoffFuel": 800,
+      "enrouteFuel": 600,
+      "reserveFuel": 200,
+      "finalReserveFuel": 100,
+      "diversionFuel": 80
+    }
+  ]
+}

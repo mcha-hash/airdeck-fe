@@ -17,7 +17,7 @@ export function LanguageToggle() {
     >
       <Languages className="w-5 h-5" />
       {/* 현재 언어를 아이콘 우측 하단에 소형 라벨로 표시 */}
-      <span className="absolute bottom-0.5 right-0.5 text-[9px] font-bold leading-none">
+      <span className="absolute bottom-0.5 right-0.5 text-xs font-bold leading-none">
         {lang === "ko" ? "KO" : "EN"}
       </span>
     </Button>

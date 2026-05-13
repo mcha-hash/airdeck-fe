@@ -17,6 +17,9 @@ import {
   removeSchedulePassenger,
   formatLocalTime,
   parseLocalTime,
+  fetchBriefingById,
+  upsertBriefing,
+  confirmBriefing,
 } from "@/services/schedule";
 
 const getMock = jest.fn();
@@ -250,6 +253,51 @@ describe("schedule services", () => {
     await removeSchedulePassenger("s1", "p1");
     expect(deleteApiMock).toHaveBeenCalledWith(
       "/api/v1/operational-schedules/s1/passengers/p1"
+    );
+  });
+});
+
+describe("briefing-sheets services (Phase C-2)", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    postMock.mockReset();
+    putMock.mockReset();
+    patchMock.mockReset();
+    deleteApiMock.mockReset();
+  });
+
+  test("fetchBriefingById: GET /api/v1/briefing-sheets/{id}", async () => {
+    getMock.mockResolvedValue({ id: "b1", briefingNo: "BRF-001" });
+    const result = await fetchBriefingById("b1");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/briefing-sheets/b1", {
+      skipErrorToast: true,
+    });
+    expect(result.briefingNo).toBe("BRF-001");
+  });
+
+  test("upsertBriefing: POST 신규 생성 (briefingId 없음) — scheduleId 쿼리 파라미터", async () => {
+    postMock.mockResolvedValue({ id: "b1" });
+    const body = { briefingType: "PRE_FLIGHT", riskLevel: "LOW" };
+    await upsertBriefing("s1", body);
+    expect(postMock).toHaveBeenCalledWith(
+      "/api/v1/briefing-sheets",
+      body,
+      { query: { scheduleId: "s1" } }
+    );
+  });
+
+  test("upsertBriefing: PUT 수정 (briefingId 있음)", async () => {
+    putMock.mockResolvedValue({ id: "b1" });
+    const body = { briefingType: "PRE_FLIGHT", riskLevel: "MEDIUM" };
+    await upsertBriefing("s1", body, "b1");
+    expect(putMock).toHaveBeenCalledWith("/api/v1/briefing-sheets/b1", body);
+  });
+
+  test("confirmBriefing: PATCH /api/v1/briefing-sheets/{id}/confirm-pic", async () => {
+    patchMock.mockResolvedValue({ id: "b1", picConfirmed: true });
+    await confirmBriefing("b1");
+    expect(patchMock).toHaveBeenCalledWith(
+      "/api/v1/briefing-sheets/b1/confirm-pic"
     );
   });
 });

@@ -30,13 +30,13 @@ export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-bold leading-none">{role.displayName ?? role.userId}</p>
                 {role.builtIn && (
-                  <Badge variant="secondary" className="text-[10px] h-4 px-1">Built-in</Badge>
+                  <Badge variant="secondary" className="text-xs h-4 px-1">Built-in</Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{role.description}</p>
             </div>
           </div>
-          <Badge variant="outline" className="text-[10px] h-5">
+          <Badge variant="outline" className="text-xs h-5">
             Lv {role.permissionLevel ?? 0}
           </Badge>
         </div>

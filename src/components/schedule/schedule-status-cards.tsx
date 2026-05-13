@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import type { Schedule } from "@/services/schedule";
 import { scheduleStatuses } from "./schedule-filters";
@@ -20,16 +19,13 @@ const STATUS_DOT_COLOR: Record<string, string> = {
 };
 
 export function ScheduleStatusCards({ schedules }: ScheduleStatusCardsProps) {
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: schedules.length };
-    for (const status of scheduleStatuses) {
-      if (status === "All") continue;
-      counts[status] = schedules.filter(
-        (schedule) => schedule.status === status
-      ).length;
-    }
-    return counts;
-  }, [schedules]);
+  const statusCounts: Record<string, number> = { All: schedules.length };
+  for (const status of scheduleStatuses) {
+    if (status === "All") continue;
+    statusCounts[status] = schedules.filter(
+      (schedule) => schedule.status === status
+    ).length;
+  }
 
   return (
     <div

@@ -38,17 +38,14 @@ export default function ReservationPage() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
 
-  const listParams = React.useMemo(() => {
-    const params: { status?: string; startDate?: string; endDate?: string } = {};
-    if (filters.status && filters.status !== "All") {
-      params.status = filters.status;
-    }
-    const start = toYmd(filters.dateRange?.from);
-    const end = toYmd(filters.dateRange?.to);
-    if (start) params.startDate = start;
-    if (end) params.endDate = end;
-    return params;
-  }, [filters.status, filters.dateRange]);
+  const listParams: { status?: string; startDate?: string; endDate?: string } = {};
+  if (filters.status && filters.status !== "All") {
+    listParams.status = filters.status;
+  }
+  const _rStart = toYmd(filters.dateRange?.from);
+  const _rEnd = toYmd(filters.dateRange?.to);
+  if (_rStart) listParams.startDate = _rStart;
+  if (_rEnd) listParams.endDate = _rEnd;
 
   const listQuery = useReservationList(listParams);
   const companyQuery = useCompanyList({});
@@ -59,92 +56,77 @@ export default function ReservationPage() {
     endDate: listParams.endDate,
   });
 
-  const companyMap = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const c of companyQuery.data ?? []) {
-      // PK 정책상 businessNo 기준 (reservation.companyId 값이 businessNo)
-      if (c.businessNo && c.companyName) map[c.businessNo] = c.companyName;
-    }
-    return map;
-  }, [companyQuery.data]);
+  const companyMap: Record<string, string> = {};
+  for (const c of companyQuery.data ?? []) {
+    // PK 정책상 businessNo 기준 (reservation.companyId 값이 businessNo)
+    if (c.businessNo && c.companyName) companyMap[c.businessNo] = c.companyName;
+  }
 
-  const companyOptions = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const c of companyQuery.data ?? []) {
-      if (c.companyName) set.add(c.companyName);
-    }
-    return Array.from(set).sort();
-  }, [companyQuery.data]);
+  const _companyNameSet = new Set<string>();
+  for (const c of companyQuery.data ?? []) {
+    if (c.companyName) _companyNameSet.add(c.companyName);
+  }
+  const companyOptions = Array.from(_companyNameSet).sort();
 
-  const contractNoOptions = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const r of listQuery.data ?? []) {
-      if (r.contractNo) set.add(r.contractNo);
-    }
-    return Array.from(set).sort();
-  }, [listQuery.data]);
+  const _contractNoSet = new Set<string>();
+  for (const r of listQuery.data ?? []) {
+    if (r.contractNo) _contractNoSet.add(r.contractNo);
+  }
+  const contractNoOptions = Array.from(_contractNoSet).sort();
 
-  const { scheduleCountMap, nextFlightDateMap, aircraftsMap } = React.useMemo(() => {
-    const countMap: Record<string, number> = {};
-    const nextMap: Record<string, string> = {};
-    const aircraftsByReservation: Record<string, Set<string>> = {};
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    for (const s of scheduleQuery.data ?? []) {
-      const rid = s.reservationContractId;
-      if (!rid) continue;
-      countMap[rid] = (countMap[rid] ?? 0) + 1;
-      if (s.flightDate) {
-        const [y, m, d] = s.flightDate.split("-").map(Number);
-        if (y && m && d) {
-          const date = new Date(y, m - 1, d);
-          if (date >= today) {
-            const current = nextMap[rid];
-            if (!current || s.flightDate < current) {
-              nextMap[rid] = s.flightDate;
-            }
+  const scheduleCountMap: Record<string, number> = {};
+  const nextFlightDateMap: Record<string, string> = {};
+  const _aircraftsByReservation: Record<string, Set<string>> = {};
+  const _today = new Date();
+  _today.setHours(0, 0, 0, 0);
+  for (const s of scheduleQuery.data ?? []) {
+    const rid = s.reservationContractId;
+    if (!rid) continue;
+    scheduleCountMap[rid] = (scheduleCountMap[rid] ?? 0) + 1;
+    if (s.flightDate) {
+      const [y, m, d] = s.flightDate.split("-").map(Number);
+      if (y && m && d) {
+        const date = new Date(y, m - 1, d);
+        if (date >= _today) {
+          const current = nextFlightDateMap[rid];
+          if (!current || s.flightDate < current) {
+            nextFlightDateMap[rid] = s.flightDate;
           }
         }
       }
-      const acft = s.aircraftId;
-      if (acft) {
-        if (!aircraftsByReservation[rid]) {
-          aircraftsByReservation[rid] = new Set();
-        }
-        aircraftsByReservation[rid].add(acft);
-      }
     }
-    const acftMap: Record<string, string[]> = {};
-    for (const [rid, set] of Object.entries(aircraftsByReservation)) {
-      acftMap[rid] = Array.from(set).sort();
+    const acft = s.aircraftId;
+    if (acft) {
+      if (!_aircraftsByReservation[rid]) _aircraftsByReservation[rid] = new Set();
+      _aircraftsByReservation[rid].add(acft);
     }
-    return {
-      scheduleCountMap: countMap,
-      nextFlightDateMap: nextMap,
-      aircraftsMap: acftMap,
-    };
-  }, [scheduleQuery.data]);
+  }
+  const aircraftsMap: Record<string, string[]> = {};
+  for (const [rid, set] of Object.entries(_aircraftsByReservation)) {
+    aircraftsMap[rid] = Array.from(set).sort();
+  }
 
-  const filteredReservations: Reservation[] = React.useMemo(() => {
-    const raw = listQuery.data ?? [];
-    return raw.filter((r) => {
-      if (
-        filters.contractNo &&
-        !(r.contractNo ?? "")
-          .toLowerCase()
-          .includes(filters.contractNo.toLowerCase())
-      ) {
-        return false;
-      }
+  const _rawReservations = listQuery.data ?? [];
+  const _hasDateFilter = Boolean(filters.dateRange?.from || filters.dateRange?.to);
+  const _todayDate = new Date();
+  const _todayYmd = `${_todayDate.getFullYear()}-${String(_todayDate.getMonth() + 1).padStart(2, "0")}-${String(_todayDate.getDate()).padStart(2, "0")}`;
+
+  const filteredReservations: Reservation[] = _rawReservations
+    .filter((r) => {
+      if (filters.contractNo && !(r.contractNo ?? "").toLowerCase().includes(filters.contractNo.toLowerCase())) return false;
       if (filters.companyName) {
         const name = (r.companyId && companyMap[r.companyId]) ?? "";
-        if (!name.toLowerCase().includes(filters.companyName.toLowerCase())) {
-          return false;
-        }
+        if (!name.toLowerCase().includes(filters.companyName.toLowerCase())) return false;
       }
+      // dateRange 미설정 시에만 과거 자동 숨김. endDate 가 null/undefined 인 open-ended 계약은 노출 유지.
+      if (!_hasDateFilter && r.endDate && r.endDate < _todayYmd) return false;
       return true;
+    })
+    .sort((a, b) => {
+      const ka = a.contractNo ?? "￿";
+      const kb = b.contractNo ?? "￿";
+      return ka.localeCompare(kb);
     });
-  }, [listQuery.data, filters.contractNo, filters.companyName, companyMap]);
 
   const handleFilter = (next: FilterRecord) => {
     setFilters(next as ReservationFilters);

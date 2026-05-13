@@ -213,7 +213,7 @@ export function DynamicFilters({
       <div key={`${name}-${idx}`} className="flex-1 space-y-1" style={{ minWidth }}>
         <Label
           htmlFor={name}
-          className="text-xxs font-medium text-muted-foreground"
+          className="text-xs font-medium text-muted-foreground"
         >
           {label}
         </Label>
@@ -316,7 +316,7 @@ export function DynamicFilters({
                           key={p}
                           value={p}
                           aria-label={t(PRESET_LABEL_MAP[p])}
-                          className="h-7 px-1 min-w-0 text-[10px] font-medium"
+                          className="h-7 px-1 min-w-0 text-xs font-medium"
                         >
                           {PRESET_SHORT[p]}
                         </ToggleGroupItem>
@@ -384,11 +384,10 @@ function ComboboxField({
   const { t } = useLanguage();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
-  const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter((o) => o.toLowerCase().includes(q));
-  }, [options, query]);
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? options.filter((o) => o.toLowerCase().includes(q))
+    : options;
 
   return (
     <Popover

@@ -85,7 +85,7 @@ export function UserSettingsForm() {
     setDirty(init);
   }, [data]);
 
-  const groupedFields = React.useMemo(() => groupFieldsByCategory(), []);
+  const groupedFields = groupFieldsByCategory();
 
   React.useEffect(() => {
     if (!selectedGroup) {
@@ -93,15 +93,12 @@ export function UserSettingsForm() {
     }
   }, [selectedGroup]);
 
-  const changedFields = React.useMemo(() => {
-    const list: UserSettingField[] = [];
-    for (const field of Object.keys(USER_SETTING_META) as UserSettingField[]) {
-      const a = (original as Record<string, unknown>)[field];
-      const b = (dirty as Record<string, unknown>)[field];
-      if (a !== b) list.push(field);
-    }
-    return list;
-  }, [original, dirty]);
+  const changedFields: UserSettingField[] = [];
+  for (const field of Object.keys(USER_SETTING_META) as UserSettingField[]) {
+    const a = (original as Record<string, unknown>)[field];
+    const b = (dirty as Record<string, unknown>)[field];
+    if (a !== b) changedFields.push(field);
+  }
 
   const isDirty = changedFields.length > 0;
 
@@ -192,12 +189,12 @@ export function UserSettingsForm() {
                 {changed > 0 && (
                   <Badge
                     variant="outline"
-                    className="text-[10px] h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                    className="text-xs h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
                   >
                     {changed}
                   </Badge>
                 )}
-                <Badge variant="secondary" className="text-[10px] h-5">
+                <Badge variant="secondary" className="text-xs h-5">
                   {fields.length}
                 </Badge>
               </button>
@@ -244,7 +241,7 @@ export function UserSettingsForm() {
                       <Label htmlFor={field} className="text-sm font-medium">
                         {meta.label}
                       </Label>
-                      <p className="text-xxs text-muted-foreground font-mono mt-0.5">
+                      <p className="text-xs text-muted-foreground font-mono mt-0.5">
                         {field}
                       </p>
                     </div>
@@ -262,7 +259,7 @@ export function UserSettingsForm() {
                       <Label htmlFor={field} className="text-sm font-medium">
                         {meta.label}
                       </Label>
-                      <span className="text-xxs text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {field}
                       </span>
                     </div>
@@ -288,12 +285,12 @@ export function UserSettingsForm() {
                       <Label htmlFor={field} className="text-sm font-medium">
                         {meta.label}
                         {meta.unit && (
-                          <span className="ml-1 text-xxs text-muted-foreground">
+                          <span className="ml-1 text-xs text-muted-foreground">
                             ({meta.unit})
                           </span>
                         )}
                       </Label>
-                      <span className="text-xxs text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {field}
                       </span>
                     </div>
@@ -326,7 +323,7 @@ export function UserSettingsForm() {
                       <Label htmlFor={field} className="text-sm font-medium">
                         {meta.label}
                       </Label>
-                      <span className="text-xxs text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {field}
                       </span>
                     </div>

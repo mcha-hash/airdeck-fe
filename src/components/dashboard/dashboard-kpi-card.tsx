@@ -76,7 +76,7 @@ export function DashboardKpiCard({
   const body = (
     <CardContent className="flex h-full flex-col gap-1 p-3">
       <div className="flex items-start justify-between gap-2">
-        <span className="line-clamp-1 text-xxs font-medium text-muted-foreground">
+        <span className="line-clamp-1 text-xs font-medium text-muted-foreground">
           {t(label)}
         </span>
         {icon && (
@@ -106,7 +106,7 @@ export function DashboardKpiCard({
       {showFooter && (
         <div className="mt-auto flex items-center justify-between gap-2">
           {hintText ? (
-            <span className="line-clamp-1 text-xxs text-muted-foreground">
+            <span className="line-clamp-1 text-xs text-muted-foreground">
               {hintText}
             </span>
           ) : (

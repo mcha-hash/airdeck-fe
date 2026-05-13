@@ -334,7 +334,7 @@ export function CrewDetailPanel({
                     </p>
                     {typeof flightHoursQuery.data?.monthlyHours === "number" ||
                     typeof flightHoursQuery.data?.weeklyHours === "number" ? (
-                      <p className="mt-1 font-mono text-[11px] opacity-80">
+                      <p className="mt-1 font-mono text-xs opacity-80">
                         Weekly {flightHoursQuery.data?.weeklyHours?.toFixed(1) ?? "-"}h
                         {" · "}
                         Monthly {flightHoursQuery.data?.monthlyHours?.toFixed(1) ?? "-"}h
@@ -540,7 +540,7 @@ export function CrewDetailPanel({
                 {/* Stats */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "통계", en: "Stats" })}</h3>
-                  <p className="text-[11px] text-muted-foreground -mt-2">
+                  <p className="text-xs text-muted-foreground -mt-2">
                     {t({
                       ko: "상태 전이는 상단 헤더의 Ban / Activate 버튼으로만 수행합니다.",
                       en: "Status transitions are performed only via the Ban / Activate buttons in the header.",

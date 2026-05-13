@@ -45,7 +45,7 @@ describe("SchedulePage", () => {
         aircraftId: "HL9201",
         departureHeliportId: "GMP",
         arrivalHeliportId: "PUS",
-        flightDate: "2026-04-20",
+        flightDate: "2099-04-20",
         etd: "09:30:00",
         eta: "10:45:00",
         status: "confirmed",

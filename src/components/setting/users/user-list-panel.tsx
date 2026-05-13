@@ -45,7 +45,7 @@ const columns: ColumnDef<UserResponse>[] = [
   {
     header: "Role",
     cell: (user) => (
-      <Badge variant="outline" className="text-[10px] px-2 py-0 h-5 uppercase">
+      <Badge variant="outline" className="text-xs px-2 py-0 h-5 uppercase">
         {(user.roles ?? [])[0] ?? "-"}
       </Badge>
     ),
@@ -59,7 +59,7 @@ const columns: ColumnDef<UserResponse>[] = [
     cell: (user) => (
       <Badge
         variant={user.status === "ACTIVE" ? "default" : "outline"}
-        className="text-[10px] h-5"
+        className="text-xs h-5"
       >
         {user.status ?? "-"}
       </Badge>

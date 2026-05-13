@@ -13,12 +13,20 @@
 - [실행계획](./02-execution-plan.md)
 - [백엔드 도메인 핸드오프](./03-backend-domain-handoff.md) — 이 대기 항목들을 포함한 FE 관점 도메인 요약
 
-### 요약 (2026-04-29 기준)
+### 요약 (2026-05-12 기준)
 
 | #  | 항목                                        | 상태         | 다음 액션 / 잔여                                       |
 | -- | ----------------------------------------- | ---------- | ------------------------------------------------- |
+| 22 | W&B 리소스 standalone 화 + Response 스키마 재설계 | ✅ 완료 | 2026-05-12 sync-api — `/operational-schedules/{id}/wb` 폐기 → `/weight-balances` standalone. 평면 필드 → nested (`load: { fuelKg, baggageKg }`, `result: { aggregates, checks }`). `WeightBalanceCreateRequest` / `UpdateRequest` 분리. FE: weight-balance.ts·schedule-wb-tab·flightplan-derive·wb-manifest-calculator·테스트 일괄 마이그레이션 완료. |
+| 21 | Daily Flight Log endpoint 신설 | 🟢 반영됨 | 2026-05-12 — BE `POST/GET/PUT/DELETE /api/v1/daily-flight-logs` + `/{id}` 신설. 상태 ✅ 완료 |
+| 20 | Briefing → Briefing Sheet rename + PIC 확인 endpoint | 🟢 반영됨 | 2026-05-12 — BE `POST/GET/PUT/DELETE /api/v1/briefing-sheets` + `/{id}/confirm-pic` 신설. FE 측 schedule-briefing-tab 의 confirm-pic 워크플로우 보강 필요 (Phase C). 상태 ✅ 완료 |
+| 19 | File DB Management 기능 명세 (Documentation → Management) | 🟢 반영됨 | 2026-05-12 — file-metadata 폐기 → documents 단일 리소스로 통합. Trash/Archive 라이프사이클 신설. 상태 부분 완료 (BE endpoint 반영, FE Management 페이지 UI 마이그레이션은 Phase C 작업) |
+| 18 | 운항 문서 4종 통합 — PK 전략 확정 + Document Data endpoint 정합 | ✅ 완료 | 2026-05-12 — FPL/W&B/Briefing 은 scheduleID+`version`, Daily Flight Log 는 `operation_date` PK. PDF gen 은 document-{type}-controller 4종 → `/documents/{type}/{key}` 통합. Data endpoint: FPL `POST/GET/PUT /api/v1/flightplans/{id}`, W&B `/operational-schedules/{id}/wb` 유지, Briefing Sheet `/briefing-sheets/{id}` 신설, Daily Flight Log `/daily-flight-logs/{id}` 신설. file-metadata → documents 단일 통합. **완료 섹션 참조** |
+| 17 | FPL 수정 흐름 — 데이터 영속화 정책으로 재전환 | ✅ 완료 | 2026-05-12 — BE FPL 데이터 영속화 정책 복귀. `POST/GET/PUT /api/v1/flightplans` + `/{id}` 신설. FE 어댑터 보강 필요. **완료 섹션 참조** |
+| 16 | W&B 1:N 이력 조회 endpoint | ✅ 완료 | 2026-05-24 — `GET /documents/wb/{scheduleId}/list` 신설 확인 (sync-api). 화면 반영 완료 (schedule-wb-tab History 섹션) |
+| 15 | 운항 문서 신규 endpoint 4종 (W&B / Flightplan / Build-Schedule / Trash·Archive) | ✅ 완료 | 2026-05-11 — BE 다수 endpoint + 6개 schema 추가. FE **화면 신설 완료** (탭 2종 + 페이지 3종) |
 | 14 | 헬리포트 Clearance 필드 rename + status enum 좁힘 | ✅ 완료 | 2026-04-29 — BE 갱신, FE 18개 위치 + dashboard 1건 정합화. **완료** 섹션 참조 |
-| 13 | 신규 도메인 3종 (ops-clearances / military-permits / waypoints) | 🟢 BE 반영 | 2026-04-29 — BE 신규 endpoint 7개 + 3개 schema 추가. FE 신규 페이지 **3종 신설 대기** (별도 apply-ui) |
+| 13 | 신규 도메인 3종 (ops-clearances / military-permits / waypoints) | ✅ 완료 | 2026-04-29 BE 신규 endpoint 7개 + 3개 schema 추가. FE 신규 페이지 3종 신설 완료 (커밋 934cfc0, 15e36ea) |
 | 12 | ATD/ATA 기입 시 aircraft 자동 전이 + 사전 가드 | 🟡 요청 전 | 2026-04-29 — FE 임시 처리 완료(클라이언트 사이드 가드 + 추가 PUT). BE 정공법 요청 |
 | 11 | `PassengerResponse` customer registry 스키마 복원 + `SchedulePassengerEntry` 분리 | ✅ 완료 | 2026-04-29 — sync-api 로 BE 반영 확인. **완료** 섹션 참조 |
 | 10 | `ScheduleUpdateRequest.versionNo` 동봉 지원   | 🟡 요청 전    | 2026-04-28 — body 또는 If-Match 헤더 방식 택1 답변 대기      |
@@ -35,6 +43,70 @@
 ---
 
 ## 대기 중
+
+### 21. Daily Flight Log endpoint 신설
+- **상태**: 🟢 BE 반영 (2026-05-12 sync 감지)
+- **요약**: `/api/v1/daily-flight-logs` POST/GET/PUT/DELETE + `/{id}` 신설. DailyFlightLogRequest/Response 스키마 추가.
+- **FE 영향 (Phase C)**:
+  - `src/services/daily-flight-log.ts` 신설 — list/detail/create/update/delete 훅
+  - `/documentation/daily-operation-log` 페이지 미반영 상태로 BE 엔드포인트 대기 중이었음 → 이제 연결 가능
+  - 근무 인원(morning/day/evening/night duty) + 노선별 승무원 폼 필드는 BE 스키마 구조 확인 후 추진
+
+### 20. Briefing → Briefing Sheet rename + PIC 확인 endpoint
+- **상태**: 🟢 BE 반영 (2026-05-12 sync 감지)
+- **요약**: `/api/v1/briefing-sheets` POST/GET/PUT/DELETE + `/{id}/confirm-pic` 신설. BriefingSheetRequest/Response 스키마 신규.
+- **FE 영향 (Phase C)**:
+  - `src/services/schedule.ts` 의 `useBriefing` 훅이 기존 `/operational-schedules/{id}/briefing` 호출 → 미마이그레이션
+  - `/schedule-briefing-tab.tsx` 의 confirm-pic 워크플로우 보강 필요 (제출→확인→PIC 서명 플로우)
+  - Briefing Sheet 데이터 모델(위험등급·위험평가·유효기간 등)을 Briefing Packet 개념과 정확히 정의 필요
+
+### 19. File DB Management 기능 명세 (Documentation → Management)
+- **상태**: 🟡 요청 전 (2026-05-12 등록 — 운항 문서 통합 설계의 후속)
+- **배경 / 현황**
+  - 백엔드는 4종 운항 문서(FPL · W&B · Briefing Sheet · Daily Flight Log) 의 PDF 파일을 **단일 `file_metadata` 스키마** 로 통합 보관한다 (#15 / sync 2026-05-24 결과).
+  - 현재 FE `Documentation → Management` 페이지는 **Trash / Archive 관리** 만 노출 (`management-content.tsx`). Admin 전용으로 휴지통·아카이브 라이프사이클을 제공.
+  - 그러나 "File DB 전체에 대한 조회·필터·통계·재발급·일괄 메타 편집" 같은 본격적 관리 기능은 미정.
+- **요청 / 합의 필요 사항**
+  1. **Swagger 의 file_metadata 관리용 endpoint 일람**: BE 가 Trash/Archive 외에 admin 이 사용할 수 있는 endpoint (조회 필터, 메타 수정, 강제 재첨부 등) 를 정리해 공유.
+  2. **Management 기능 목록 확정** — 후보:
+     - 문서 타입별 전수 조회 (4종 cross filter)
+     - 업로드 상태(`PENDING/COMPLETED/FAILED`) 별 집계 + 재시도
+     - `content_hash` 기준 중복 탐지
+     - 발급 주체(`uploaded_by_user_id`) / 기간 필터 + CSV export
+     - 메타 강제 수정 (file_name rename, 잘못 분류된 document_type 정정)
+  3. **권한 경계**: 현재 ADMINISTRATOR only. Dispatcher/Sales Rep 이 자기 문서만 보는 뷰가 필요한지 결정.
+- **프런트 영향 (BE 확정 후 진행)**
+  - `src/components/documentation/management/management-content.tsx` 에 Trash/Archive 외 "File 통합 관리" 탭 추가
+  - `src/services/documents.ts` 의 `fetchDocumentGlobalList` 확장 (필터 파라미터) 또는 신규 `services/file-management.ts` 분리
+  - 메타 수정 ConfirmationModal · audit log 연계 (`system_event_log` 자동 기록 확인)
+
+### 18. 운항 문서 4종 통합 — PK 전략 확정 + Document Data endpoint 정합
+- **상태**: 🟡 요청 전 (2026-05-12 등록 — 운항 문서 통합 설계 캡처)
+- **PK 전략** (확정)
+
+  | 문서 | PK | 개정 처리 |
+  |---|---|---|
+  | FPL (Flight Plan) | `scheduleId` (UUID, operation_schedule FK) | `version` 필드 +1 (1:N) |
+  | Weight & Balance | `scheduleId` (UUID) | `version` 필드 +1 (1:N) |
+  | Briefing Sheet | `scheduleId` (UUID) | `version` 필드 +1 (1:N) |
+  | Daily Flight Log | `operation_date` (DATE, B-021 UNIQUE) | 동일 날짜 단건, 수정만 가능 |
+
+- **Endpoint 분리 원칙**
+
+  | 영역 | 책임 | 현재 BE 상태 |
+  |---|---|---|
+  | 4종 PDF 생성·보관 | `document-fpl-controller` / `document-wb-controller` / `document-briefing-sheet-controller` / `document-daily-flight-log-controller` — 각 컨트롤러가 PDF 렌더 + file_metadata 영속화 담당 | sync 2026-05-24 — `/api/v1/documents/{type}/{key}` 4종 endpoint 통합 완료 (`documents.ts` 의 `DocumentType` 4종과 정합) |
+  | Document Data | 각 문서 본문(W&B 계산값, FPL 라우트, Briefing 요약 등) CRUD | 부분 반영 — `/operational-schedules/{id}/wb`·`/briefing`·`/flightplan` 존재, FPL 은 #17 보류로 BE 데이터 저장 폐기. **Briefing Sheet 의 Document Data 모델은 미확정** (현재 briefing_packet 만 존재) |
+  | 단일 File DB | `file_metadata` 1개 스키마에 4종 파일 + 라이프사이클(Trash/Archive) 통합 | sync 2026-05-24 — `DocumentResponse.type` enum (`DAILY_FLIGHT_LOG | FPL | WB | BRIEFING_SHEET`) 로 통합 완료 |
+
+- **확인 필요**
+  1. **Briefing Sheet ↔ briefing_packet 관계**: "Briefing Sheet (출력 문서)" 와 "briefing_packet (운항 브리핑 데이터)" 가 동일 실체인지, 별도 출력 포맷인지 BE 확정 필요.
+  2. **W&B / FPL `version` 필드 노출**: 현재 `DocumentResponse` 의 revision 필드명 / 증가 시점 / 동시성 충돌 처리 정책.
+  3. **Daily Flight Log `operation_date` 충돌**: B-021 UNIQUE 위반 시 BE 에러 코드 (`DAILY_LOG_DUPLICATE` 등) 확정.
+- **프런트 영향 (BE 확정 후 진행)**
+  - `src/services/documents.ts` — `DocumentType` 4종 정합 ✅. `version` 파라미터 처리도 이미 골격 존재. BE 응답의 revision 필드명 확정 후 `fetchDocumentSingle` 의 `version` query param 명세만 보강.
+  - `src/services/flightplan.ts` / `weight-balance.ts` — Data endpoint 의 PK/응답 필드 변경 시 OpenAPI 재생성 + 호출부 업데이트.
+  - 신규 화면: Briefing Sheet 출력 (`/documentation/briefing` 은 현재 placeholder) — Data endpoint 확정 후 schedule-briefing-tab 패턴 재사용.
 
 ### 12. ATD/ATA 기입 시 항공기 상태 자동 전이 + 사전 가드
 - **상태**: 🟡 요청 전 (2026-04-29 발견 — IN_FLIGHT 전이 경로 검토 후속)
@@ -155,6 +227,59 @@
 
 ## 완료
 
+### 13. 신규 도메인 3종 추가 (Ops Clearance / Military Permit / Waypoint) — 2026-04-29 BE 반영, 2026-05-12 FE 완료
+- **BE 변경 (sync-api 감지)**:
+  - **운항 허가** — `/api/v1/ops-clearances` (list/create), `/{clearanceNo}` (detail), `/by-schedule/{scheduleId}` (스케줄별 조회). Schema `OpsClearanceResponse` + Request.
+  - **군 허가** — `/api/v1/military-permits` (list/create), `/{permitNo}` (detail). Schema `MilitaryPermitResponse` + Request. 노선마다 허가 필요 여부 변경, 허가 번호 관리.
+  - **웨이포인트** — `/api/v1/waypoints` (list/create), `/{code}` (detail). 헬리포트 외에 경유점으로 관리. Schema `WaypointResponse` + Request.
+- **FE 반영 완료 (2026-05-12)**:
+  - `src/app/(main)/resource/ops-clearances/page.tsx` + list/detail panels + 사이드바 링크 신설 (커밋 934cfc0)
+  - `src/app/(main)/resource/military-permits/page.tsx` + 동일 패턴 신설 (커밋 934cfc0)
+  - `src/app/(main)/resource/waypoints/page.tsx` + Mapbox 지도 카드 추가 (커밋 15e36ea)
+  - 검증: tsc 0 / lint 0
+
+### 17. FPL 수정 흐름 — 데이터 영속화 정책으로 재전환 — 2026-05-12
+- **2026-05-12 결정 (재전환)**: ICAO Doc 4444 양식 항목을 BE 에 영속화하기로 변경. FPL 을 데이터 + PDF 이중 보관.
+- **BE 에 전달한 자료**:
+  - [`docs/12-fpl-icao-doc4444.md`](./12-fpl-icao-doc4444.md) — ICAO Item 매핑 + 검증 규칙 + 자동채우기 derive 로직 + 샘플 페이로드
+  - [`docs/fpl-icao-doc4444.schema.json`](./fpl-icao-doc4444.schema.json) — JSON Schema (draft-07), 32개 필드 + 메타
+- **BE 구현 요청**:
+  - `POST /api/v1/operational-schedules/{scheduleId}/flightplan` — upsert (신규 또는 새 revision)
+  - `GET /api/v1/operational-schedules/{scheduleId}/flightplan` — 최신 revision
+  - `PUT` 또는 `PATCH` — 수정 정책 확정 (낙관적 락 `version` 충돌 시 409 + `FPL_VERSION_CONFLICT`)
+  - `GET /api/v1/documents/fpl/{scheduleId}/list` — 이력 list (이미 `#18` 통합 PDF 패턴 정렬)
+- **이전 결정 (2026-05-24 보류) — 폐기**:
+  - 그동안 FE 는 `useFlightplanDraftStore` (zustand 메모리) + PDF 파일 첨부 only 로 운영
+  - 본 재전환 후 zustand draft 는 BE 응답으로 hydrate 하도록 후속 작업 필요
+- **FE 후속 (BE 반영 후 진행)**:
+  - `useFlightplan` / `useUpsertFlightplan` (현재 dead code) 재활성화
+  - `schedule-fpl-tab.tsx` 의 Save 버튼이 zustand commit 대신 BE POST 호출
+  - 이력 list 화면 (sync-api 의 `/documents/fpl/{id}/list` 결과 활용)
+
+### 16. W&B 1:N 이력 조회 endpoint — 2026-05-24 BE 반영
+- **BE 변경 (sync-api 2026-05-24 감지)**: 문서 타입별 신규 endpoint 다수 신설:
+  - `GET /api/v1/documents/wb/{scheduleId}/list` — W&B 이력 list (1:N 모델 활용)
+  - 동일 패턴으로 FPL / Briefing Sheet / Daily Flight Log 도 `{scheduleId}/list` 신설
+  - 폐기: `/api/v1/weight-balances`, `/api/v1/operational-flightplans`, `/api/v1/briefing-packets` 전사 list endpoint (`documents/{type}` 으로 통합)
+- **FE 영향**: 아직 화면 반영 안 함. W&B 탭의 "이력 타임라인" 섹션은 후속 `/apply-ui` 작업.
+
+### 15. 운항 문서 신규 endpoint 4종 (W&B / Flightplan / Build-Schedule / Trash·Archive) — 2026-05-11 반영 완료
+- **BE 변경 (sync-api 감지)**:
+  - **W&B (weight_balance)**: `GET/PUT/POST /api/v1/operational-schedules/{id}/wb` + alias `/.../weight-balance`. Schema `WeightBalanceCreateRequest` / `WeightBalanceUpdateRequest` 신설.
+  - **Flightplan (operation_flightplan)**: `GET/POST /api/v1/operational-schedules/{id}/flightplan`. Schema `FlightplanRequest` / `FlightplanResponse` 신설.
+  - **Build-Schedule helper**: `POST /api/v1/reservation-contracts/{id}/build-schedule` — FE 는 기존 `POST /operational-schedules` body 동봉 흐름 유지 (no-op 결정, D4).
+  - **Trash / Archive 라이프사이클** (file-metadata + documents 양쪽 동일 패턴, 총 24 endpoint).
+- **FE 반영 완료 (apply-ui)**:
+  - `src/services/weight-balance.ts` / `src/services/flightplan.ts` / `src/services/document-lifecycle.ts` 3종 신설.
+  - `src/components/schedule/schedule-wb-tab.tsx`, `schedule-fpl-tab.tsx` — schedule-detail-panel 에 탭 2개 추가 (`grid-cols-5` → `grid-cols-7`, FPL/W&B 탭 신설).
+  - `/documentation/wb` 페이지 — `wbId` 보유 스케줄 필터 리스트 + 우측 W&B 상세 (`ScheduleWbTab` 재사용).
+  - `/documentation/operational-fpl` 페이지 — 동일 패턴, `fplId` 보유 스케줄 리스트.
+  - `/documentation/management` 페이지 — **Admin only** Trash/Archive 통합 UI. file-metadata + documents 리소스 토글, 휴지통/아카이브 탭 분리, batch 액션(empty/run-now/purge/restore/archive/unarchive) 전체 노출. `ConfirmationModal` 로 destructive ops 사전 확인.
+- **잔여 후속**:
+  - W&B 1:N 이력 뷰 → 별도 #16 항목 (BE endpoint 요청).
+  - FPL POST upsert 가정 확인 → 별도 #17 항목.
+- **검증**: tsc 0 / lint 0 / jest 227 pass.
+
 ### 14. 헬리포트 Clearance 필드 rename + status enum 좁힘 — 2026-04-29 반영 완료
 - **BE 변경 (sync-api 감지)**:
   - `ClearanceRequest` / `ClearanceResponse` 의 `issuer` → `issuerCompany`, `issueDate` → `validFrom`, `expiryDate` → `validTo` rename.
@@ -164,17 +289,6 @@
   - `src/components/dashboard/kpi-row.tsx` `c.expiryDate` → `c.validTo` 1건.
 - **검증**: tsc 0 / lint 0 / jest 227 pass.
 
-### 13. 신규 도메인 3종 추가 (Ops Clearance / Military Permit / Waypoint) — 2026-04-29 BE 반영, FE 페이지 대기
-- **BE 변경 (sync-api 감지)**:
-  - **운항 허가** — `/api/v1/ops-clearances` (list/create), `/{clearanceNo}` (detail), `/by-schedule/{scheduleId}` (스케줄별 조회). Schema `OpsClearanceResponse` + Request.
-  - **군 허가** — `/api/v1/military-permits` (list/create), `/{permitNo}` (detail). Schema `MilitaryPermitResponse` + Request. 노선마다 허가 필요 여부 변경, 허가 번호 관리.
-  - **웨이포인트** — `/api/v1/waypoints` (list/create), `/{code}` (detail). 헬리포트 외에 경유점으로 관리. Schema `WaypointResponse` + Request.
-- **FE 잔여 (3개 신규 페이지)**:
-  - `src/app/(main)/resource/ops-clearances/page.tsx` + list/detail panels + 사이드바 링크
-  - `src/app/(main)/resource/military-permits/page.tsx` + 동일 패턴
-  - `src/app/(main)/resource/waypoints/page.tsx` + 동일 패턴
-  - 각 도메인은 서로 독립 — 분할 진행 가능.
-- **다음 단계**: `/apply-ui` 또는 `/ui-task` 로 페이지 신설 (resource/fleet, resource/heliports 패턴 답습).
 
 ### 6. HTTPS 전환 + HttpOnly Cookie 인증 (통합 작업) — 2026-04-29 반영 완료
 - **BE 변경 확인**: BE 가 HTTPS(self-signed cert) 로 서빙 중 — `npm run gen:api` 가 `https://192.168.0.20:8093/api-docs` 호출. 자체 서명 cert 라 dev 머신에선 `NODE_TLS_REJECT_UNAUTHORIZED=0` 1회 우회 필요 (별도 follow-up — BE 담당자에게 mkcert 또는 사내 CA cert 적용 요청 메시지 정리됨).

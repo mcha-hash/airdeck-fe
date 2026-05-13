@@ -48,8 +48,8 @@ describe("ReservationPage", () => {
           companyId: "123-45-67890",
           status: "DRAFT",
           purpose: "VIP",
-          startDate: "2026-04-20",
-          endDate: "2026-04-21",
+          startDate: "2099-04-20",
+          endDate: "2099-04-21",
           passengerCount: 3,
         },
       ]);

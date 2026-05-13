@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { GanttChartSquare, TableOfContents } from "lucide-react";
 import {
@@ -86,32 +86,18 @@ export function TodayTimelineWidget() {
   const isLoading = scheduleQuery.isLoading || aircraftQuery.isLoading;
   const isError = scheduleQuery.isError || aircraftQuery.isError;
 
-  const schedules = useMemo(() => scheduleQuery.data ?? [], [
-    scheduleQuery.data,
-  ]);
-  const aircrafts = useMemo(() => aircraftQuery.data ?? [], [
-    aircraftQuery.data,
-  ]);
+  const schedules = scheduleQuery.data ?? [];
+  const aircrafts = aircraftQuery.data ?? [];
 
   // Timeline 시간축(06–22) 외부 운항은 별도 안내 — 두 뷰 공통 노출
-  const dayFlights = useMemo(
-    () => schedules.filter((s) => !isNightFlight(s)),
-    [schedules]
-  );
+  const dayFlights = schedules.filter((s) => !isNightFlight(s));
   const nightCount = schedules.length - dayFlights.length;
 
-  const companyLookup = useMemo(
-    () =>
-      buildCompanyLookup(
-        reservationQuery.data ?? [],
-        companyQuery.data ?? []
-      ),
-    [reservationQuery.data, companyQuery.data]
+  const companyLookup = buildCompanyLookup(
+    reservationQuery.data ?? [],
+    companyQuery.data ?? []
   );
-  const crewLookup = useMemo(
-    () => buildCrewLookup(crewQuery.data ?? []),
-    [crewQuery.data]
-  );
+  const crewLookup = buildCrewLookup(crewQuery.data ?? []);
 
   const total = schedules.length;
 
@@ -131,7 +117,6 @@ export function TodayTimelineWidget() {
             className="h-7 px-2"
             onClick={() => setViewMode("timeline")}
             aria-label={t(VIEW_TIMELINE)}
-            title={t(VIEW_TIMELINE)}
           >
             <GanttChartSquare className="h-3.5 w-3.5" />
           </Button>
@@ -141,7 +126,6 @@ export function TodayTimelineWidget() {
             className="h-7 px-2"
             onClick={() => setViewMode("grid")}
             aria-label={t(VIEW_GRID)}
-            title={t(VIEW_GRID)}
           >
             <TableOfContents className="h-3.5 w-3.5" />
           </Button>

@@ -39,7 +39,7 @@ function ExpiryBadge({
     return (
       <Badge
         variant="outline"
-        className="text-[10px] px-1 py-0 bg-red-500/10 text-red-600 border-red-500/20"
+        className="text-xs px-1 py-0 bg-red-500/10 text-red-600 border-red-500/20"
       >
         {expiredLabel}
       </Badge>
@@ -48,7 +48,7 @@ function ExpiryBadge({
     return (
       <Badge
         variant="outline"
-        className="text-[10px] px-1 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+        className="text-xs px-1 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
       >
         D-{days}
       </Badge>
@@ -103,7 +103,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
               <Badge
                 variant="outline"
                 className={cn(
-                  "text-[10px] px-1.5 py-0 h-5 shrink-0 font-semibold uppercase tracking-wide",
+                  "text-xs px-1.5 py-0 h-5 shrink-0 font-semibold uppercase tracking-wide",
                   roleBadgeClass(crew.crewRole)
                 )}
               >
@@ -122,10 +122,10 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
             {hasHistory ? (
               <Badge
                 variant="outline"
-                className="text-[10px] gap-1 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                className="text-xs gap-1 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
                 title={t({ ko: "비행 이력 있음 — 삭제 불가, 비활성화 권장", en: "Has flight history — cannot delete, deactivate instead" })}
               >
-                <Plane className="h-2.5 w-2.5" />
+                <Plane className="h-3 w-3" />
                 {t({ ko: "이력 있음", en: "Has History" })}
               </Badge>
             ) : null}
@@ -136,7 +136,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
         <div className="grid grid-cols-4 gap-x-3 gap-y-2">
           {/* 면허 종류 + 번호 */}
           <div className="min-w-0 space-y-0.5">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground leading-none">
               {t({ ko: "면허", en: "License" })}
             </p>
             <p
@@ -149,7 +149,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
 
           {/* 면허 만료 */}
           <div className="min-w-0 space-y-0.5">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground leading-none">
               {t({ ko: "면허만료", en: "License Exp." })}
             </p>
             <p className="text-xs font-medium font-mono truncate text-foreground flex items-center gap-1">
@@ -160,7 +160,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
 
           {/* 신검 만료 */}
           <div className="min-w-0 space-y-0.5">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground leading-none">
               {t({ ko: "신검만료", en: "Medical Exp." })}
             </p>
             <p className="text-xs font-medium font-mono truncate text-foreground flex items-center gap-1">
@@ -171,7 +171,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
 
           {/* 총 비행시간 */}
           <div className="min-w-0 space-y-0.5">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground leading-none">
               {t({ ko: "비행시간", en: "Flight Hours" })}
             </p>
             <p

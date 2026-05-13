@@ -54,7 +54,7 @@ export function ScheduleTimelineView({
   selectedId,
   onSelect,
 }: ScheduleTimelineViewProps) {
-  const grouped = React.useMemo(() => groupByAircraft(schedules), [schedules]);
+  const grouped = groupByAircraft(schedules);
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
   if (schedules.length === 0) {
@@ -78,7 +78,7 @@ export function ScheduleTimelineView({
         <div className="relative flex-1">
           <div className="flex w-full">
             {hours.map((h) => (
-              <div key={h} className="flex-1 text-center text-xxs">
+              <div key={h} className="flex-1 text-center text-xs">
                 {String(h).padStart(2, "0")}
               </div>
             ))}
@@ -107,7 +107,7 @@ export function ScheduleTimelineView({
                       onClick={() => onSelect(schedule)}
                       style={getBarStyles(schedule)}
                       className={cn(
-                        "absolute top-2 bottom-2 rounded border text-xxs px-1 truncate hover:brightness-110",
+                        "absolute top-2 bottom-2 rounded border text-xs px-1 truncate hover:brightness-110",
                         colors.bg,
                         colors.border,
                         isSelected && "ring-2 ring-primary"

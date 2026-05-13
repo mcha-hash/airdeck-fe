@@ -76,7 +76,7 @@ export function QuickActionPanel() {
               <Icon className="h-4 w-4 shrink-0" />
               <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
                 <span className="text-sm font-medium">{label}</span>
-                <span className="text-xxs text-muted-foreground truncate">
+                <span className="text-xs text-muted-foreground truncate">
                   {t(hint)}
                 </span>
               </span>

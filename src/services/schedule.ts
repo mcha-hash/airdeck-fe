@@ -59,10 +59,11 @@ export type SchedulePassenger = SchedulePassengerEntry;
 export type PassengerAddRequest =
   components["schemas"]["PassengerAddRequest"];
 
-// Briefing (sync 2026-04-28 신규)
-export type Briefing = components["schemas"]["BriefingResponse"];
+// Briefing (sync 2026-05-12 rename: BriefingResponse→BriefingSheetResponse, BriefingCreateRequest→BriefingSheetRequest)
+// export 이름(Briefing, BriefingCreateRequest)은 호환성 유지.
+export type Briefing = components["schemas"]["BriefingSheetResponse"];
 export type BriefingCreateRequest =
-  components["schemas"]["BriefingCreateRequest"];
+  components["schemas"]["BriefingSheetRequest"];
 
 // 운항 export (briefing + flightplan + weightBalance + meta 합성)
 export type OperationExport = components["schemas"]["OperationExport"];
@@ -106,6 +107,8 @@ export const scheduleKeys = {
     [...scheduleKeys.detail(scheduleId), "passengers"] as const,
   briefing: (scheduleId: string) =>
     [...scheduleKeys.detail(scheduleId), "briefing"] as const,
+  briefingVersions: (scheduleId: string) =>
+    [...scheduleKeys.detail(scheduleId), "briefing-versions"] as const,
 };
 
 /** 스케줄 식별 레이블 생성 유틸 (ops-clearances 등 여러 도메인에서 공용) */
@@ -408,22 +411,49 @@ export function useRemoveSchedulePassenger(scheduleId: string) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// Briefing & Operation Export (sync 2026-04-28 신규)
+// Briefing & Operation Export (sync 2026-05-12 Phase C-2: /briefing-sheets endpoint 마이그레이션)
 // ────────────────────────────────────────────────────────────────────────────
 
-export async function fetchBriefing(scheduleId: string): Promise<Briefing> {
-  return apiClient.get<Briefing>(`${BASE}/${scheduleId}/briefing`);
+const BRIEFING_BASE = "/api/v1/briefing-sheets";
+
+/**
+ * Briefing Sheet 단건 조회.
+ * briefingId = ScheduleResponse.briefingSheetId (합성 필드).
+ * briefingId 미존재(미생성) 시 호출 자체를 skip — useBriefing 에서 enabled 로 제어.
+ */
+export async function fetchBriefingById(briefingId: string): Promise<Briefing> {
+  return apiClient.get<Briefing>(`${BRIEFING_BASE}/${briefingId}`, {
+    skipErrorToast: true,
+  });
 }
 
+/**
+ * Briefing Sheet 생성 (POST) 또는 수정 (PUT).
+ * - briefingId 없음 → POST /api/v1/briefing-sheets?scheduleId={scheduleId}
+ * - briefingId 있음 → PUT  /api/v1/briefing-sheets/{briefingId}
+ */
 export async function upsertBriefing(
   scheduleId: string,
-  body: BriefingCreateRequest
+  body: BriefingCreateRequest,
+  briefingId?: string
 ): Promise<Briefing> {
-  return apiClient.post<Briefing>(`${BASE}/${scheduleId}/briefing`, body);
+  if (briefingId) {
+    return apiClient.put<Briefing>(`${BRIEFING_BASE}/${briefingId}`, body);
+  }
+  return apiClient.post<Briefing>(BRIEFING_BASE, body, {
+    query: { scheduleId },
+  });
 }
 
-export async function confirmBriefing(scheduleId: string): Promise<void> {
-  await apiClient.post<void>(`${BASE}/${scheduleId}/briefing/confirm`, {});
+/**
+ * Briefing Sheet PIC 확정.
+ * PATCH /api/v1/briefing-sheets/{briefingId}/confirm-pic
+ * 반환값: BriefingSheetResponse (picConfirmed=true)
+ */
+export async function confirmBriefing(briefingId: string): Promise<Briefing> {
+  return apiClient.patch<Briefing>(
+    `${BRIEFING_BASE}/${briefingId}/confirm-pic`
+  );
 }
 
 export async function fetchOperationExport(
@@ -432,23 +462,34 @@ export async function fetchOperationExport(
   return apiClient.get<OperationExport>(`${BASE}/${scheduleId}/operation-export`);
 }
 
+/**
+ * Briefing Sheet 조회 hook.
+ * scheduleDetail 의 briefingSheetId 를 통해 단건 GET.
+ * briefingSheetId 가 없으면 (미생성) query 를 skip 하여 빈 폼 표시.
+ */
 export function useBriefing(scheduleId: string | null | undefined) {
+  const scheduleQuery = useScheduleDetail(scheduleId);
+  const briefingSheetId = scheduleQuery.data?.briefingSheetId;
+
   return useQuery<Briefing>({
     queryKey: scheduleKeys.briefing(scheduleId ?? ""),
-    queryFn: () => fetchBriefing(scheduleId as string),
-    enabled: Boolean(scheduleId),
-    // 404 (브리핑 미생성) 는 정상 케이스. retry off.
+    queryFn: () => fetchBriefingById(briefingSheetId as string),
+    enabled: Boolean(scheduleId) && Boolean(briefingSheetId),
     retry: false,
   });
 }
 
-export function useUpsertBriefing(scheduleId: string) {
+export function useUpsertBriefing(
+  scheduleId: string,
+  briefingId?: string | undefined
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: BriefingCreateRequest) =>
-      upsertBriefing(scheduleId, body),
+      upsertBriefing(scheduleId, body, briefingId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.briefing(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.briefingVersions(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
     },
   });
@@ -457,10 +498,26 @@ export function useUpsertBriefing(scheduleId: string) {
 export function useConfirmBriefing(scheduleId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => confirmBriefing(scheduleId),
+    mutationFn: (briefingId: string) => confirmBriefing(briefingId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.briefing(scheduleId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.briefingVersions(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
     },
+  });
+}
+
+// Briefing 버전 이력 조회 — GET /api/v1/briefing-sheets/{scheduleId}/versions
+export async function fetchBriefingVersions(
+  scheduleId: string
+): Promise<Briefing[]> {
+  return apiClient.get<Briefing[]>(`${BRIEFING_BASE}/${scheduleId}/versions`);
+}
+
+export function useBriefingVersions(scheduleId: string | null | undefined) {
+  return useQuery<Briefing[]>({
+    queryKey: scheduleKeys.briefingVersions(scheduleId ?? ""),
+    queryFn: () => fetchBriefingVersions(scheduleId as string),
+    enabled: Boolean(scheduleId),
   });
 }

@@ -76,7 +76,7 @@ const columns: ColumnDef<SystemEventLog & { id: string }>[] = [
     header: "Category",
     cell: (log) =>
       log.eventCategory ? (
-        <Badge variant="secondary" className="text-[10px] h-5">
+        <Badge variant="secondary" className="text-xs h-5">
           {log.eventCategory}
         </Badge>
       ) : (
@@ -124,18 +124,12 @@ export function EventLogListPanel({
 }: EventLogListPanelProps) {
   const { t } = useLanguage();
   const markAllRead = useMarkAllEventLogsRead();
-  const unreadIds = React.useMemo(
-    () =>
-      logs
-        .filter((l) => l.isRead === false && typeof l.id === "string")
-        .map((l) => l.id as string),
-    [logs]
-  );
+  const unreadIds = logs
+    .filter((l) => l.isRead === false && typeof l.id === "string")
+    .map((l) => l.id as string);
 
-  const gridRows = React.useMemo(
-    () =>
-      logs.filter((l): l is SystemEventLog & { id: string } => Boolean(l.id)),
-    [logs]
+  const gridRows = logs.filter(
+    (l): l is SystemEventLog & { id: string } => Boolean(l.id)
   );
 
   const handleMarkAllRead = () => {
@@ -230,7 +224,7 @@ export function EventLogListPanel({
                 className="text-center text-muted-foreground"
                 data-testid="event-log-empty"
               >
-                <ScrollText className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <ScrollText className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm">No event logs found</p>
               </div>
             </Card>

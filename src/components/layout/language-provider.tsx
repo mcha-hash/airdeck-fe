@@ -28,15 +28,21 @@ export function LanguageProvider({
   children,
   defaultLang = "en",
 }: LanguageProviderProps) {
-  const [lang, setLang] = useState<Lang>(() => {
-    // SSR 안전: window 없으면 defaultLang 사용
-    if (typeof window === "undefined") return defaultLang;
-    const saved = localStorage.getItem("lang") as Lang | null;
-    return saved === "ko" || saved === "en" ? saved : defaultLang;
-  });
+  // SSR/CSR 동일하게 항상 defaultLang 으로 시작 → hydration mismatch 방지.
+  // localStorage 동기화는 mount 후 useEffect 에서 처리 (Next.js 권장 패턴).
+  const [lang, setLang] = useState<Lang>(defaultLang);
 
-  // mount 시 document.lang 속성 동기화 (DOM 사이드이펙트만 처리)
+  // mount 시 localStorage 의 저장 값으로 보정 + document.lang 속성 동기화.
+  // SSR/CSR 초기값이 항상 defaultLang 이라야 hydration mismatch 없음 → mount 후
+  // localStorage 반영하는 의도적 setState. cascading render 1회는 의도된 트레이드오프.
   useEffect(() => {
+    const saved = localStorage.getItem("lang") as Lang | null;
+    if ((saved === "ko" || saved === "en") && saved !== lang) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLang(saved);
+      document.documentElement.setAttribute("lang", saved);
+      return;
+    }
     document.documentElement.setAttribute("lang", lang);
   }, [lang]);
 

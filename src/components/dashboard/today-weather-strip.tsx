@@ -199,7 +199,7 @@ export function TodayWeatherStrip({
             if (next) setAirport(next);
           }}
         >
-          <SelectTrigger className="h-7 w-full px-2 text-xxs font-medium">
+          <SelectTrigger className="h-7 w-full px-2 text-xs font-medium">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -217,7 +217,6 @@ export function TodayWeatherStrip({
             className="h-7 w-7"
             onClick={() => onDateChange(shiftDate(date, -1))}
             aria-label={t(PREV_DAY)}
-            title={t(PREV_DAY)}
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
@@ -228,7 +227,6 @@ export function TodayWeatherStrip({
             onClick={() => onDateChange(todayInTz())}
             disabled={date === todayInTz()}
             aria-label={t(GO_TODAY)}
-            title={t(GO_TODAY)}
           >
             {t(TODAY_BTN)}
           </Button>
@@ -243,7 +241,6 @@ export function TodayWeatherStrip({
             className="h-7 w-7"
             onClick={() => onDateChange(shiftDate(date, 1))}
             aria-label={t(NEXT_DAY)}
-            title={t(NEXT_DAY)}
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
@@ -251,7 +248,7 @@ export function TodayWeatherStrip({
       </div>
 
       <div className="grid grid-cols-[120px_1fr] gap-2">
-        <div className="flex min-w-0 flex-col justify-center gap-0.5 px-1 text-xxs">
+        <div className="flex min-w-0 flex-col justify-center gap-0.5 px-1 text-xs">
           {hovered ? (
             <>
               <span className="font-semibold tabular-nums text-foreground">
@@ -309,7 +306,7 @@ export function TodayWeatherStrip({
           {isLoading ? (
             <Skeleton className="h-full w-full" />
           ) : isError || points.length === 0 ? (
-            <div className="flex h-full items-center justify-center rounded-md bg-muted/20 text-xxs text-muted-foreground">
+            <div className="flex h-full items-center justify-center rounded-md bg-muted/20 text-xs text-muted-foreground">
               {t(ERROR)}
             </div>
           ) : (
@@ -487,7 +484,7 @@ function CompactDatePicker({
           variant="outline"
           size="sm"
           className={cn(
-            "h-7 px-2 text-xxs font-normal tabular-nums",
+            "h-7 px-2 text-xs font-normal tabular-nums",
             !date && "text-muted-foreground"
           )}
           aria-label={label}

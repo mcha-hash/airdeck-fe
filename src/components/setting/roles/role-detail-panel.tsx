@@ -203,7 +203,7 @@ export function RoleDetailPanel({
                           <p className="text-destructive text-xs">{userIdError}</p>
                         )}
                         {!isCreating && !userIdError && (
-                          <p className="text-[10px] text-muted-foreground">User ID cannot be changed after creation.</p>
+                          <p className="text-xs text-muted-foreground">User ID cannot be changed after creation.</p>
                         )}
                       </div>
                       <div className="space-y-1.5">
@@ -262,11 +262,11 @@ export function RoleDetailPanel({
                         <dt className="text-muted-foreground">{t({ ko: "내장 여부", en: "Built-in" })}</dt>
                         <dd>
                           {isBuiltIn ? (
-                            <Badge variant="secondary" className="text-[10px]">
+                            <Badge variant="secondary" className="text-xs">
                               Built-in
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-xs">
                               Custom
                             </Badge>
                           )}

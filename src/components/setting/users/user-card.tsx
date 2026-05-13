@@ -34,18 +34,18 @@ export function UserCard({ user, isSelected, onSelect }: UserCardProps) {
           <div className="text-right space-y-1">
             <div className="flex flex-wrap justify-end gap-1">
               {(user.roles ?? []).slice(0, 1).map((r) => (
-                <Badge key={r} variant="secondary" className="text-[10px] h-5 uppercase">
+                <Badge key={r} variant="secondary" className="text-xs h-5 uppercase">
                   {r}
                 </Badge>
               ))}
               <Badge
                 variant={user.status === "ACTIVE" ? "default" : "outline"}
-                className="text-[10px] h-5"
+                className="text-xs h-5"
               >
                 {user.status ?? "-"}
               </Badge>
             </div>
-            <p className="text-[10px] text-muted-foreground font-mono">{user.userId}</p>
+            <p className="text-xs text-muted-foreground font-mono">{user.userId}</p>
           </div>
         </div>
       </CardContent>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -246,77 +246,65 @@ export function KpiRow() {
   const crewQuery = useCrewList({});
   const clearancesQuery = useAllClearances();
 
-  const scheduleStats = useMemo(() => {
-    const list = scheduleQuery.data ?? [];
-    let inFlight = 0;
-    let finished = 0;
-    let canceled = 0;
-    let remaining = 0;
-    for (const s of list) {
-      const status = (s.status ?? "").toUpperCase();
-      if (status === "IN_FLIGHT") inFlight += 1;
-      else if (status === "FINISHED") finished += 1;
-      else if (status === "CANCELED") canceled += 1;
-      else if (SCHEDULE_TODO.has(status)) remaining += 1;
-    }
-    const processed = finished + canceled;
-    return {
-      total: list.length,
-      processed,
-      finished,
-      canceled,
-      inFlight,
-      remaining,
-    };
-  }, [scheduleQuery.data]);
+  const scheduleList = scheduleQuery.data ?? [];
+  let _inFlight = 0;
+  let _finished = 0;
+  let _canceled = 0;
+  let _remaining = 0;
+  for (const s of scheduleList) {
+    const status = (s.status ?? "").toUpperCase();
+    if (status === "IN_FLIGHT") _inFlight += 1;
+    else if (status === "FINISHED") _finished += 1;
+    else if (status === "CANCELED") _canceled += 1;
+    else if (SCHEDULE_TODO.has(status)) _remaining += 1;
+  }
+  const scheduleStats = {
+    total: scheduleList.length,
+    processed: _finished + _canceled,
+    finished: _finished,
+    canceled: _canceled,
+    inFlight: _inFlight,
+    remaining: _remaining,
+  };
 
-  const nextEtd = useMemo(() => {
-    const list = scheduleQuery.data ?? [];
-    return findNextEtd(list, nowMin);
-  }, [scheduleQuery.data, nowMin]);
+  const nextEtd = findNextEtd(scheduleList, nowMin);
 
-  const reservationStats = useMemo(() => {
-    const list = reservationQuery.data ?? [];
-    let draft = 0;
-    let confirmed = 0;
-    let executing = 0;
-    for (const r of list) {
-      const status = (r.status ?? "").toUpperCase();
-      if (status === "DRAFT") draft += 1;
-      else if (status === "CONFIRMED") confirmed += 1;
-      else if (status === "EXECUTING") executing += 1;
-    }
-    return { draft, confirmed, executing, active: draft + confirmed + executing };
-  }, [reservationQuery.data]);
+  const reservationList = reservationQuery.data ?? [];
+  let _draft = 0;
+  let _confirmed = 0;
+  let _executing = 0;
+  for (const r of reservationList) {
+    const status = (r.status ?? "").toUpperCase();
+    if (status === "DRAFT") _draft += 1;
+    else if (status === "CONFIRMED") _confirmed += 1;
+    else if (status === "EXECUTING") _executing += 1;
+  }
+  const reservationStats = { draft: _draft, confirmed: _confirmed, executing: _executing, active: _draft + _confirmed + _executing };
 
-  const aircraftStats = useMemo(() => {
-    const list = aircraftQuery.data ?? [];
-    let available = 0;
-    let maint = 0;
-    let grounded = 0;
-    for (const a of list) {
-      const status = (a.status ?? "").toUpperCase();
-      if (status === "AVAILABLE") available += 1;
-      else if (status === "MAINTENANCE") maint += 1;
-      else if (status === "GROUNDED") grounded += 1;
-    }
-    return { available, maint, grounded, total: list.length };
-  }, [aircraftQuery.data]);
+  const aircraftList = aircraftQuery.data ?? [];
+  let _available = 0;
+  let _acInFlight = 0;
+  let _maint = 0;
+  let _grounded = 0;
+  let _other = 0;
+  for (const a of aircraftList) {
+    const status = (a.status ?? "").toUpperCase();
+    if (status === "AVAILABLE") _available += 1;
+    else if (status === "IN_FLIGHT") _acInFlight += 1;
+    else if (status === "MAINTENANCE") _maint += 1;
+    else if (status === "GROUNDED") _grounded += 1;
+    else _other += 1;
+  }
+  const aircraftStats = { available: _available, inFlight: _acInFlight, maint: _maint, grounded: _grounded, other: _other, total: aircraftList.length };
 
-  const aircraftExpiry = useMemo(() => {
-    const items = findExpiringAircraft(aircraftQuery.data ?? []);
-    return { items, ...bucketize(items.map((i) => i.daysLeft)) };
-  }, [aircraftQuery.data]);
+  const _aircraftExpiryItems = findExpiringAircraft(aircraftQuery.data ?? []);
+  const aircraftExpiry = { items: _aircraftExpiryItems, ...bucketize(_aircraftExpiryItems.map((i) => i.daysLeft)) };
 
-  const crewExpiry = useMemo(() => {
-    const items = findExpiringCrew(crewQuery.data ?? []);
-    return { items, ...bucketize(items.map((i) => i.daysLeft)) };
-  }, [crewQuery.data]);
+  const _crewExpiryItems = findExpiringCrew(crewQuery.data ?? []);
+  const crewExpiry = { items: _crewExpiryItems, ...bucketize(_crewExpiryItems.map((i) => i.daysLeft)) };
 
-  const clearanceExpiry = useMemo(() => {
-    const items = findExpiringClearance(clearancesQuery.data ?? []);
-    return { items, ...bucketize(items.map((i) => i.daysLeft)) };
-  }, [clearancesQuery.data]);
+  const _clearanceExpiryItems = findExpiringClearance(clearancesQuery.data ?? []);
+  const clearanceExpiry = { items: _clearanceExpiryItems, ...bucketize(_clearanceExpiryItems.map((i) => i.daysLeft)) };
 
   // ─── Tint 결정 ───
   const todayTint =
@@ -382,18 +370,27 @@ export function KpiRow() {
     return `${reg} → ${arr} · ${inMins}`;
   };
 
-  const fleetHint = (lang: "ko" | "en"): string =>
-    aircraftStats.total === 0
-      ? lang === "ko"
-        ? "데이터 없음"
-        : "No data"
-      : aircraftStats.maint === 0 && aircraftStats.grounded === 0
-      ? lang === "ko"
-        ? "전 기체 가용"
-        : "All available"
-      : lang === "ko"
-      ? `정비 ${aircraftStats.maint} · 정지 ${aircraftStats.grounded}`
-      : `MAINT ${aircraftStats.maint} · GROUNDED ${aircraftStats.grounded}`;
+  const fleetHint = (lang: "ko" | "en"): string => {
+    if (aircraftStats.total === 0) {
+      return lang === "ko" ? "데이터 없음" : "No data";
+    }
+    const parts: string[] = [];
+    if (lang === "ko") {
+      if (aircraftStats.inFlight > 0) parts.push(`운항 ${aircraftStats.inFlight}`);
+      if (aircraftStats.maint > 0) parts.push(`정비 ${aircraftStats.maint}`);
+      if (aircraftStats.grounded > 0) parts.push(`정지 ${aircraftStats.grounded}`);
+      if (aircraftStats.other > 0) parts.push(`기타 ${aircraftStats.other}`);
+    } else {
+      if (aircraftStats.inFlight > 0) parts.push(`IN-FLIGHT ${aircraftStats.inFlight}`);
+      if (aircraftStats.maint > 0) parts.push(`MAINT ${aircraftStats.maint}`);
+      if (aircraftStats.grounded > 0) parts.push(`GROUNDED ${aircraftStats.grounded}`);
+      if (aircraftStats.other > 0) parts.push(`OTHER ${aircraftStats.other}`);
+    }
+    if (parts.length === 0) {
+      return lang === "ko" ? "전 기체 가용" : "All available";
+    }
+    return parts.join(" · ");
+  };
 
   const reservationHint = (lang: "ko" | "en"): string =>
     reservationStats.active === 0
@@ -454,7 +451,7 @@ export function KpiRow() {
           nextEtd && nextEtdTint === "destructive" ? (
             <Badge
               variant="outline"
-              className="border-red-500/20 bg-red-500/10 text-xxs text-red-600"
+              className="border-red-500/20 bg-red-500/10 text-xs text-red-600"
             >
               SOON
             </Badge>
@@ -687,7 +684,7 @@ function AircraftExpiryList({ items }: { items: ExpiryItem[] }) {
         <span className="text-xs font-semibold">
           {t({ ko: "기체 만료 임박", en: "Aircraft Expiring Soon" })}
         </span>
-        <span className="text-xxs text-muted-foreground">{items.length}</span>
+        <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
       <ScrollArea className="max-h-72">
         <ul className="divide-y">
@@ -701,12 +698,12 @@ function AircraftExpiryList({ items }: { items: ExpiryItem[] }) {
                 <span className="flex-1 truncate font-mono text-sm font-medium">
                   {a.registrationNo}
                 </span>
-                <span className="text-xxs text-muted-foreground capitalize">
+                <span className="text-xs text-muted-foreground capitalize">
                   {a.reason}
                 </span>
                 <Badge
                   variant="outline"
-                  className={cn("h-5 text-xxs", daysLeftBadgeClass(a.daysLeft))}
+                  className={cn("h-5 text-xs", daysLeftBadgeClass(a.daysLeft))}
                 >
                   {a.daysLeft}d
                 </Badge>
@@ -734,7 +731,7 @@ function CrewExpiryList({ items }: { items: CrewExpiryItem[] }) {
         <span className="text-xs font-semibold">
           {t({ ko: "면허·신검 만료 임박", en: "Crew Cert Expiring Soon" })}
         </span>
-        <span className="text-xxs text-muted-foreground">{items.length}</span>
+        <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
       <ScrollArea className="max-h-72">
         <ul className="divide-y">
@@ -748,12 +745,12 @@ function CrewExpiryList({ items }: { items: CrewExpiryItem[] }) {
                 <span className="flex-1 truncate text-sm font-medium">
                   {c.crewName}
                 </span>
-                <span className="text-xxs text-muted-foreground capitalize">
+                <span className="text-xs text-muted-foreground capitalize">
                   {c.reason}
                 </span>
                 <Badge
                   variant="outline"
-                  className={cn("h-5 text-xxs", daysLeftBadgeClass(c.daysLeft))}
+                  className={cn("h-5 text-xs", daysLeftBadgeClass(c.daysLeft))}
                 >
                   {c.daysLeft}d
                 </Badge>
@@ -781,7 +778,7 @@ function ClearanceExpiryList({ items }: { items: ClearanceExpiryItem[] }) {
         <span className="text-xs font-semibold">
           {t({ ko: "Clearance 만료 임박", en: "Clearance Expiring Soon" })}
         </span>
-        <span className="text-xxs text-muted-foreground">{items.length}</span>
+        <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
       <ScrollArea className="max-h-72">
         <ul className="divide-y">
@@ -795,12 +792,12 @@ function ClearanceExpiryList({ items }: { items: ClearanceExpiryItem[] }) {
                 <span className="flex-1 truncate font-mono text-sm font-medium">
                   {c.heliportId}
                 </span>
-                <span className="text-xxs text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {c.clearanceType}
                 </span>
                 <Badge
                   variant="outline"
-                  className={cn("h-5 text-xxs", daysLeftBadgeClass(c.daysLeft))}
+                  className={cn("h-5 text-xs", daysLeftBadgeClass(c.daysLeft))}
                 >
                   {c.daysLeft}d
                 </Badge>

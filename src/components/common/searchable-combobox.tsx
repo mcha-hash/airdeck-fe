@@ -45,16 +45,12 @@ export function SearchableCombobox<T>({
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
 
-  const selected = React.useMemo(
-    () => items.find((it) => getKey(it) === value),
-    [items, value, getKey]
-  );
+  const selected = items.find((it) => getKey(it) === value);
 
-  const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((it) => getSearchText(it).toLowerCase().includes(q));
-  }, [items, query, getSearchText]);
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? items.filter((it) => getSearchText(it).toLowerCase().includes(q))
+    : items;
 
   return (
     <Popover

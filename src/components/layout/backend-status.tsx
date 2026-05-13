@@ -23,12 +23,14 @@ async function pingBackend(): Promise<PingResult> {
   const base = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!base) return { ok: false, error: "NEXT_PUBLIC_API_BASE_URL 미설정" };
   try {
-    // Swagger 스펙 엔드포인트로 가벼운 live check (공개 경로)
+    // 가벼운 live check — fetch 가 응답을 받았다 = BE 살아있음.
+    // status code 자체(200/401/404 등)는 무관하고, 5xx 만 "BE 죽음" 으로 간주.
+    // 네트워크/DNS/TLS 실패만 catch 로 빠져 offline.
     const res = await fetch(`${base.replace(/\/$/, "")}/api-docs`, {
       method: "GET",
       cache: "no-store",
     });
-    return { ok: res.ok, status: res.status };
+    return { ok: res.status < 500, status: res.status };
   } catch (err) {
     return {
       ok: false,
@@ -114,19 +116,19 @@ export function BackendStatus() {
                 ? "백엔드 서버 응답 없음"
                 : "백엔드 상태 확인 중..."}
           </p>
-          <p className="font-mono text-[10px] opacity-80">{base}</p>
+          <p className="font-mono text-xs opacity-80">{base}</p>
           {query.data?.status ? (
-            <p className="text-[10px]">HTTP {query.data.status}</p>
+            <p className="text-xs">HTTP {query.data.status}</p>
           ) : null}
           {query.data?.error ? (
-            <p className="text-[10px] text-red-300">{query.data.error}</p>
+            <p className="text-xs text-red-300">{query.data.error}</p>
           ) : null}
           {lastChecked ? (
-            <p className="text-[10px] opacity-70">
+            <p className="text-xs opacity-70">
               {t({ ko: "마지막 체크", en: "Last checked" })}: {lastChecked}
             </p>
           ) : null}
-          <p className="text-[10px] opacity-70">
+          <p className="text-xs opacity-70">
             {t({ ko: "클릭 시 즉시 재확인 (자동 30초)", en: "Click to re-check now (auto every 30s)" })}
           </p>
         </div>

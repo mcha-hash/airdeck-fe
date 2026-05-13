@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.1.0      |
+| 버전        | 1.4.0      |
 | 작성일      | 2026-04-17 |
-| 최종 수정일 | 2026-04-21 |
+| 최종 수정일 | 2026-05-12 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -18,6 +18,8 @@
 | 1.0.0 | 2026-04-17 | junghoon | 최초 작성 |
 | 1.1.0 | 2026-04-21 | junghoon | StatusBadge 색상 매핑을 ReservationContract 5단계 / OperationSchedule 6단계 UPPERCASE 기준으로 재정의 |
 | 1.2.0 | 2026-04-27 | junghoon | §7 에 툴팁(Tooltip) 표준 패턴 추가 (헤더 도구 모음 일관화) |
+| 1.3.0 | 2026-05-11 | junghoon | §7 "날짜/시간/Enum 입력 규칙" → "구조화 입력 컴포넌트 규칙" 으로 확장: 마스터 PK 참조(`SearchableCombobox`) / Duration 카테고리 추가, BE swagger string 타입에 속지 말고 *의미* 로 매핑하는 사전 체크리스트 명시 |
+| 1.4.0 | 2026-05-12 | junghoon | 최소 폰트 크기 정책 12px 명시. text-xxxs(8px)·text-xxs(10px) 행 제거 및 코드 베이스 일괄 치환과 동기화 |
 
 ---
 
@@ -248,11 +250,11 @@ const typeConfig = {
 
 ### 크기 체계
 
+**중요**: 본문·UI 전반의 **최소 폰트 크기는 12px (`text-xs`)**. 임의 픽셀(`text-[10px]`, `text-[11px]` 등 12px 미만) 사용은 금지. 식별자(코드·ID) 등 작아 보이게 하고 싶을 때는 `text-xs font-mono text-muted-foreground` 같은 보조 스타일로 대응.
+
 | Tailwind 클래스 | 픽셀     | 정의 위치            | 주요 용도             |
 | --------------- | -------- | -------------------- | --------------------- |
-| `text-xxxs`     | 8px      | `globals.css` 커스텀 | 매우 작은 보조 텍스트 |
-| `text-xxs`      | 10px     | `globals.css` 커스텀 | 필터 라벨, 식별자     |
-| `text-xs`       | 12px     | Tailwind 기본        | 부가 설명, 배지       |
+| `text-xs`       | 12px     | Tailwind 기본        | 부가 설명, 배지, 필터 라벨, 식별자 |
 | `text-sm`       | 14px     | Tailwind 기본        | 본문, 폼 입력값 (가장 일반적) |
 | `text-base`     | 16px     | Tailwind 기본        | 카드 제목, 강조 텍스트 |
 | `text-lg`       | 18px     | Tailwind 기본        | 섹션 제목             |
@@ -284,7 +286,7 @@ const typeConfig = {
 <h3 className="font-bold text-base text-foreground">HL1234</h3>
 
 // 필터 입력 라벨
-<Label className="text-xxs font-medium text-muted-foreground">Status</Label>
+<Label className="text-xs font-medium text-muted-foreground">Status</Label>
 
 // 본문 텍스트
 <p className="text-sm text-muted-foreground">...</p>
@@ -293,7 +295,7 @@ const typeConfig = {
 <p className="text-xs text-muted-foreground">Select an item from the list</p>
 
 // 식별자 / 코드
-<span className="text-xxs font-mono text-muted-foreground">LOG-0001</span>
+<span className="text-xs font-mono text-muted-foreground">LOG-0001</span>
 
 // 상단 날짜 표시 (헤더)
 <time className="text-sm font-medium text-foreground">2026.4.17 FRI</time>
@@ -483,28 +485,45 @@ shadcn/ui `Badge`의 `outline` 변형에 색상 클래스를 조합하는 패턴
 </Button>
 ```
 
-### 날짜 / 시간 / Enum 입력 규칙 (필수)
+### 구조화 입력 컴포넌트 규칙 (필수)
 
-폼에서 아래 성격의 값을 받을 때는 **항상 지정된 커스텀 컴포넌트/shadcn Select 를 사용**하고, 브라우저 기본 `<input type="date">` / `<input type="time">` / 자유 텍스트 Input 은 **사용 금지**한다. 네이티브 UI는 브라우저/OS 간 편차가 크고, 우리 달력 팝오버·시분 휠 UX와 일관되지 않는다.
+폼 필드의 *의미* 가 아래 6가지 카테고리 중 하나에 해당하면 **반드시 지정된 컴포넌트를 사용**한다. 브라우저 기본 `<input type="date">` / `<input type="time">` / 자유 텍스트 `<Input>` 으로 의미를 우회하는 것은 **금지**한다. 네이티브 UI는 브라우저/OS 간 편차가 크고, 마스터 PK 자유 입력은 오타·정합성 깨짐의 주된 원인.
 
-| 필드 성격        | 반드시 사용할 컴포넌트 | 경로                                                        |
-| ---------------- | -------------------- | ----------------------------------------------------------- |
-| 날짜 (YYYY-MM-DD) | `DatePickerHybrid`   | `@/components/ui/custom/date-picker-hybrid`                 |
-| 시간 (HH:mm)     | `TimePickerHybrid`   | `@/components/ui/custom/time-picker-hybrid`                 |
-| 열거형(enum) 값  | shadcn `Select`      | `@/components/ui/select`                                    |
+> **중요**: BE swagger 가 `string` 으로 직렬화하더라도 필드 의미를 식별해 정확한 컴포넌트를 골라야 한다. `dof: string`, `regMark: string`, `departureTime: string` 같은 케이스도 모두 아래 표에 매핑된다.
+
+| 필드 성격 | 의무 컴포넌트 | import 경로 |
+| --------- | ------------- | ----------- |
+| 날짜 (YYYY-MM-DD) | `DatePickerHybrid` | `@/components/ui/custom/date-picker-hybrid` |
+| 시각 (HH:mm 또는 HH:mm:ss) | `TimePickerHybrid` + `formatLocalTime`/`parseLocalTime` 변환 | `@/components/ui/custom/time-picker-hybrid`, `@/services/schedule` |
+| 열거형 (4~20개 후보 집합) | shadcn `Select` | `@/components/ui/select` |
+| 마스터 데이터 PK 참조 (heliport_code / registration_no / employee_no / email / business_no / contract_no) | `SearchableCombobox` + 해당 마스터의 `useXxxList` 훅 | `@/components/common/searchable-combobox` |
+| Duration (HHmm 경과시간, 예: EET 0130) | 표준 컴포넌트 부재 — text `<Input>` + `font-mono` + 마스크/검증 (후속 표준화 검토) | — |
+| 자유 텍스트 (이름·메모·코드 등 비구조화) | `<Input>` 또는 `<Textarea>` | — |
 
 **규칙**
 - 날짜/시간 값은 항상 **문자열**(`"YYYY-MM-DD"` / `"HH:mm"`)로 state 관리. `Date` 객체를 form state 에 두지 말 것.
-- 상태(`status`), 분류(`category`), 유형(`type`, `role`) 등 **고정된 후보 집합**이 있는 필드는 Select 로 구현. 자유 텍스트 Input + `placeholder="ACTIVE / PENDING ..."` 같은 임시 방편은 금지.
-- 후보 목록은 파일 상단에 `const X_OPTIONS = ["..."] as const;` 상수로 선언. 여러 곳에서 쓰이면 `src/lib/status.ts` 또는 도메인 상수 모듈로 분리.
+- BE 가 시각을 `HH:mm:ss` (LocalTime) 로 직렬화하는 케이스(`ScheduleResponse.etd`, `FlightplanRequest.departureTime` 등) → `formatLocalTime`/`parseLocalTime` 으로 picker 와 BE 사이 변환 필수.
+- 상태(`status`), 분류(`category`), 유형(`type`, `role`) 등 **고정된 후보 집합**이 있는 필드는 Select. 자유 텍스트 Input + `placeholder="ACTIVE / PENDING ..."` 같은 임시 방편은 금지.
+- 후보 목록은 파일 상단에 `const X_OPTIONS = ["..."] as const;` 상수로 선언. 여러 곳에서 쓰이면 `src/lib/status.ts` 또는 도메인 상수 모듈(`src/lib/flightplan-options.ts` 등)로 분리.
+- 마스터 PK 참조 필드(공항 ICAO 코드, 등록기호, 직원번호, 이메일 등) 는 자유 텍스트 입력 금지. 항상 `SearchableCombobox` 로 검색·선택. 마스터에 없는 값을 받아야 하는 케이스가 발생하면 별도 협의 (스타일 가이드 갱신 안건).
 - 폼 높이 표준: 필터 `h-8`, 일반 폼 `h-9`. DatePickerHybrid/TimePickerHybrid 는 기본 `h-10` 이므로 필요 시 `className="h-9"` 로 override.
+
+**폼 작업 사전 체크리스트 (매번 확인)**
+1. ☐ 필드의 swagger 정의(`@description`/`@example`) 를 읽어 *의미* 식별 — 단순 `string?` 이라는 타입만 보고 결정 금지.
+2. ☐ 위 표의 6개 카테고리 중 어디에 속하는지 매핑.
+3. ☐ 매핑된 컴포넌트가 자유 텍스트 외라면 **반드시** 그 컴포넌트로 구현. placeholder 만으로 형식 안내는 우회 금지.
+4. ☐ 마스터 PK 참조면 해당 도메인의 `useXxxList` 훅을 import 했는지 확인.
+5. ☐ 시각 필드면 BE 직렬화 포맷(`HH:mm` vs `HH:mm:ss`)에 따라 변환 헬퍼 적용 여부 확인.
 
 **예시 (올바른 사용)**
 
 ```tsx
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { TimePickerHybrid } from "@/components/ui/custom/time-picker-hybrid";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useHeliportList } from "@/services/heliport";
+import { formatLocalTime, parseLocalTime } from "@/services/schedule";
 
 const CLEARANCE_STATUS_OPTIONS = ["ACTIVE", "PENDING", "EXPIRED", "SUSPENDED"] as const;
 
@@ -515,10 +534,10 @@ const CLEARANCE_STATUS_OPTIONS = ["ACTIVE", "PENDING", "EXPIRED", "SUSPENDED"] a
   className="h-9"
 />
 
-// 시간
+// 시각 (BE 가 HH:mm:ss 로 직렬화하는 경우 변환)
 <TimePickerHybrid
-  value={form.etd ?? ""}
-  onChange={(v) => update("etd", v)}
+  value={formatLocalTime(form.departureTime)}
+  onChange={(v) => update("departureTime", parseLocalTime(v))}
   className="h-9"
 />
 
@@ -536,19 +555,50 @@ const CLEARANCE_STATUS_OPTIONS = ["ACTIVE", "PENDING", "EXPIRED", "SUSPENDED"] a
     ))}
   </SelectContent>
 </Select>
+
+// 마스터 PK 참조 (헬리포트 ICAO 코드)
+const heliportsQuery = useHeliportList({});
+const heliports = (heliportsQuery.data ?? []).filter(
+  (h): h is NonNullable<typeof h> & { heliportCode: string } =>
+    typeof h.heliportCode === "string" && h.heliportCode.length > 0
+);
+
+<SearchableCombobox
+  items={heliports}
+  value={form.departureAerodrome ?? ""}
+  onChange={(code) => update("departureAerodrome", code || undefined)}
+  getKey={(h) => h.heliportCode}
+  getSearchText={(h) => `${h.heliportCode} ${h.heliportName ?? ""}`}
+  renderItem={(h) => (
+    <span className="flex items-center gap-2 min-w-0">
+      <span className="font-mono">{h.heliportCode}</span>
+      {h.heliportName && <span className="text-muted-foreground truncate">{h.heliportName}</span>}
+    </span>
+  )}
+  placeholder="비행장 선택"
+  searchPlaceholder="코드·이름 검색"
+  disabled={heliportsQuery.isPending}
+/>
 ```
 
 **안티패턴 (금지)**
 
 ```tsx
-// ❌ 브라우저 네이티브 날짜 피커 — 사용 금지
+// ❌ 브라우저 네이티브 날짜 피커
 <Input type="date" value={...} />
 
-// ❌ 네이티브 시간 피커 — 사용 금지
+// ❌ 네이티브 시간 피커
 <Input type="time" value={...} />
 
-// ❌ enum 값을 자유 텍스트로 받음 — 사용 금지
+// ❌ enum 값을 자유 텍스트로 받음
 <Input placeholder="ACTIVE / PENDING ..." value={...} />
+
+// ❌ ICAO 공항 코드·등록기호 등 마스터 PK 를 자유 텍스트로
+<Input placeholder="RKSS" value={form.departureAerodrome} ... />
+<Input placeholder="HL1234" value={form.regMark} ... />
+
+// ❌ swagger 가 string 이라고 의미 무시하고 모든 필드를 Input 으로
+//    → 위 6개 카테고리 매핑 후 의무 컴포넌트 적용
 ```
 
 ### 테이블
@@ -612,9 +662,9 @@ shadcn/ui `Tooltip` (`@/components/ui/tooltip`) 을 기본으로 사용한다. �
 - 트리거가 인터랙티브 요소(`button` 등)인 경우 `<TooltipTrigger asChild>` 로 감싼다.
 - `TooltipContent` 의 위치는 헤더 도구 모음의 경우 `side="bottom"` 으로 통일.
 - 너비 제한이 필요할 때만 `max-w-xs` 를 부여 (한 줄 짧은 안내는 무지정).
-- 본문은 `space-y-1` 컨테이너 안에서 1) 제목 (`font-semibold`), 2) 핵심 값 (`text-[10px] opacity-80`), 3) 부가 정보 (`text-[10px] opacity-70`) 순으로 구성.
-- 식별자/원격 URL/시각 등 모노스페이스가 필요한 값은 `font-mono text-[10px] opacity-80`.
-- 에러 보조 텍스트는 `text-[10px] text-red-300` (다크 배경 위).
+- 본문은 `space-y-1` 컨테이너 안에서 1) 제목 (`font-semibold`), 2) 핵심 값 (`text-xs opacity-80`), 3) 부가 정보 (`text-xs opacity-70`) 순으로 구성.
+- 식별자/원격 URL/시각 등 모노스페이스가 필요한 값은 `font-mono text-xs opacity-80`.
+- 에러 보조 텍스트는 `text-xs text-red-300` (다크 배경 위).
 - 트리거 버튼은 §3 시맨틱 색상에 맞춰 `online → green-600`, `warning → yellow-600`, `offline/expired → red-600`, `info/in-progress → primary` 토널 클래스를 적용한다.
 - 트리거 너비를 조절할 때 라벨은 `<span className="hidden sm:inline">` 로 감싸 모바일에서는 아이콘만 노출.
 
@@ -639,9 +689,9 @@ shadcn/ui `Tooltip` (`@/components/ui/tooltip`) 을 기본으로 사용한다. �
   <TooltipContent side="bottom" className="max-w-xs">
     <div className="space-y-1">
       <p className="font-semibold">상태 요약</p>
-      <p className="font-mono text-[10px] opacity-80">https://api.example.com</p>
-      <p className="text-[10px] opacity-70">마지막 체크: 13:42:08</p>
-      <p className="text-[10px] opacity-70">클릭 시 즉시 재확인</p>
+      <p className="font-mono text-xs opacity-80">https://api.example.com</p>
+      <p className="text-xs opacity-70">마지막 체크: 13:42:08</p>
+      <p className="text-xs opacity-70">클릭 시 즉시 재확인</p>
     </div>
   </TooltipContent>
 </Tooltip>

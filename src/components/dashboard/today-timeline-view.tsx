@@ -266,7 +266,7 @@ function TimelineHeader({
             <span
               key={hour}
               className={cn(
-                "absolute top-0 text-xxs tabular-nums text-muted-foreground",
+                "absolute top-0 text-xs tabular-nums text-muted-foreground",
                 isLast && "-translate-x-full",
                 !isFirst && !isLast && "-translate-x-1/2"
               )}
@@ -278,7 +278,7 @@ function TimelineHeader({
         })}
         {nowLeftPct !== null && nowLabel && (
           <span
-            className="absolute -top-0.5 -translate-x-1/2 rounded-sm bg-red-500 px-1 py-px text-xxs font-semibold tabular-nums text-white shadow-sm"
+            className="absolute -top-0.5 -translate-x-1/2 rounded-sm bg-red-500 px-1 py-px text-xs font-semibold tabular-nums text-white shadow-sm"
             style={{ left: `${nowLeftPct}%` }}
           >
             {nowLabel}
@@ -365,9 +365,9 @@ function FlightBarView({ bar }: { bar: FlightBar }) {
   return (
     <Link
       href={href}
-      title={tooltipParts.join(" · ")}
+      aria-label={tooltipParts.join(" · ")}
       className={cn(
-        "absolute top-1 bottom-1 flex items-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xxs font-medium transition-colors hover:brightness-95",
+        "absolute top-1 bottom-1 flex items-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xs font-medium transition-colors hover:brightness-95",
         bg,
         border,
         clippedLeft && "rounded-l-none",

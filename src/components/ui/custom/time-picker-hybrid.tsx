@@ -17,6 +17,7 @@ interface TimePickerProps {
   onChange?: (time: string) => void;
   className?: string;
   placeholder?: string;
+  disabled?: boolean;
 }
 
 export function TimePickerHybrid({
@@ -26,6 +27,7 @@ export function TimePickerHybrid({
   // placeholder prop은 외부 API 인터페이스 용도로 노출되지만 현재 내부적으로 미사용
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   placeholder = "Pick a time",
+  disabled = false,
 }: TimePickerProps) {
   const { t } = useLanguage();
   const hours = Array.from({ length: 24 }, (_, i) =>
@@ -130,6 +132,7 @@ export function TimePickerHybrid({
     <div
       className={cn(
         "flex items-center h-10 w-full rounded-md border border-input bg-background px-2 py-2 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+        disabled && "cursor-not-allowed opacity-50",
         className
       )}
     >
@@ -140,6 +143,7 @@ export function TimePickerHybrid({
             size="icon"
             className="h-6 w-6 mr-2 text-muted-foreground hover:bg-chart-1"
             tabIndex={-1}
+            disabled={disabled}
           >
             <Clock className="h-4 w-4" />
           </Button>
@@ -201,7 +205,8 @@ export function TimePickerHybrid({
         onChange={handleHourChange}
         onBlur={() => handleBlur("hour")}
         onFocus={handleFocus}
-        className="bg-transparent text-left outline-none p-0 placeholder:text-muted-foreground font-mono w-5"
+        disabled={disabled}
+        className="bg-transparent text-left outline-none p-0 placeholder:text-muted-foreground font-mono w-5 disabled:cursor-not-allowed"
         placeholder="HH"
       />
       <span className="mx-1 text-center text-muted-foreground w-1"> : </span>
@@ -214,7 +219,8 @@ export function TimePickerHybrid({
         onBlur={() => handleBlur("minute")}
         onFocus={handleFocus}
         onKeyDown={handleMinuteKeyDown}
-        className=" bg-transparent text-left outline-none p-0 placeholder:text-muted-foreground font-mono w-5"
+        disabled={disabled}
+        className=" bg-transparent text-left outline-none p-0 placeholder:text-muted-foreground font-mono w-5 disabled:cursor-not-allowed"
         placeholder="MM"
       />
     </div>

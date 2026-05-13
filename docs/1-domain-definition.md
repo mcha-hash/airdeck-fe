@@ -3,9 +3,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.2.0      |
+| 버전     | 2.3.0      |
 | 작성일    | 2026-04-20 |
-| 최종 수정일 | 2026-04-28 |
+| 최종 수정일 | 2026-05-12 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -27,6 +27,7 @@
 | 2.0.0 | 2026-04-20 | junghoon | snake_case 20개 테이블 스키마로 전면 개편: 도메인 재분류 (Sales/Operation/Resource/System), Keycloak 인증 이관, 신규 엔티티 추가 (crew_experience, briefing_packet, weight_balance, operation_flightplan, weather_cache, file_metadata, heliport_clearance, system_event_log) |
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 도메인 엔티티/필드 네이밍 정렬 (TitleCase/camelCase), 예약 상태 5단계로 통일, USER/ROLE/PERMISSION 레이어 제거 반영, 엔티티명 FE TS 기준 통합 (ReservationContract, OperationSchedule, AircraftInfo, CustomerCompany, CustomerPassenger 등) |
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 엔티티 제거 — reservation_contract → operation_schedule 직결 (1:N), 탑승객·승무원 리스트를 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존) |
+| 2.3.0 | 2026-05-12 | junghoon | §2.5 Documentation 보강 — 4종 출력 문서(FPL · W&B · Briefing Sheet · Daily Flight Log) 의 PK 전략(scheduleID+version 3종, operation_date 1종)·PDF 컨트롤러 분리·단일 file_metadata 통합 보관 명시. Management 페이지의 후속 admin 기능 TODO 연결 |
 
 
 ---
@@ -178,6 +179,23 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 **목적**: 운항과 관련된 필수 문서를 중앙에서 생성, 저장, 배포
 
+#### 문서 종류 및 PK 전략 (2026-05-12)
+
+| 출력 문서 | PK | 개정 처리 | Data 엔티티 |
+|---|---|---|---|
+| FPL (Flight Plan) | `scheduleId` (UUID, operation_schedule FK) | `version` 필드 +1 | `operation_flightplan` ※ BE 데이터 저장은 폐기, PDF 첨부 only (04-backend-todo #17) |
+| Weight & Balance | `scheduleId` (UUID) | `version` 필드 +1 (1:N 이력 보존) | `weight_balance` |
+| Briefing Sheet | `scheduleId` (UUID) | `version` 필드 +1 | `briefing_packet` ※ Data 모델 관계 확정 필요 (04-backend-todo #18) |
+| Daily Flight Log | `operation_date` (DATE) | 날짜당 1건(B-021 UNIQUE) — 수정만 가능 | `daily_operation_log` |
+
+#### Endpoint 분리 원칙
+
+- **PDF 생성·보관**: 각 문서별 전용 컨트롤러 4종 (`document-fpl-controller` / `document-wb-controller` / `document-briefing-sheet-controller` / `document-daily-flight-log-controller`) → 통합 path `GET /api/v1/documents/{type}/{key}` 로 노출.
+- **Document Data CRUD**: `/api/v1/operational-schedules/{id}/wb`·`/briefing`·`/flightplan` (Briefing Sheet 의 Data 모델은 미확정).
+- **단일 File DB**: 4종 PDF 파일은 모두 `file_metadata` 1개 스키마에 통합 보관. `DocumentResponse.type` enum (`FPL | WB | BRIEFING_SHEET | DAILY_FLIGHT_LOG`).
+
+> 상세 endpoint 매트릭스는 [백엔드 도메인 핸드오프 §6](./03-backend-domain-handoff.md#6-운항-문서-관계), 미해결 BE 요청은 [백엔드 수정 요청 #18 / #19](./04-backend-todo.md) 참조.
+
 **서브 페이지**:
 
 #### 2.5.1 Briefing (브리핑)
@@ -194,8 +212,10 @@ CANCELED (취소) ← 어느 단계에서든 가능
 **경로**: `/documentation/management`
 
 - file_metadata로 모든 운항 문서 메타데이터 중앙화 (파일명, 경로, 크기, 해시값, 상태)
-- 문서 타입별 분류 (briefing, fpl, wb, log)
+- 문서 타입별 분류 (FPL, WB, BRIEFING_SHEET, DAILY_FLIGHT_LOG)
 - 업로드 상태 추적 (`PENDING` / `COMPLETED` / `FAILED`)
+- **현재**: Trash / Archive 라이프사이클 통합 관리 (ADMINISTRATOR 전용)
+- **예정**: BE Swagger 의 file_metadata 관리 endpoint 확정 후, 전수 조회·중복 탐지·메타 강제 수정·CSV export 등 본격 admin 기능 추가 (04-backend-todo #19)
 
 #### 2.5.3 Operational FPL (운항 비행계획서)
 

@@ -2,13 +2,17 @@
 
 | 항목       | 내용       |
 | ---------- | ---------- |
-| 버전       | 1.3.0      |
+| 버전       | 1.6.0      |
 | 작성일     | 2026-04-22 |
-| 수정일     | 2026-04-28 (operation_crew / flight_passenger_manifest 임베디드 통합 반영) |
+| 수정일     | 2026-05-12 |
 | 작성자     | junghoon   |
 | 대상 독자  | 백엔드 개발자 |
 | 기준 ERD   | v2.2.0 (reservation_schedule / operation_crew / flight_passenger_manifest 폐기) |
 
+> **2026-05-12 업데이트 (v1.6.0)** [sync-api 후속]: **W&B 리소스 독립화 + 스키마 재설계**. `/operational-schedules/{id}/wb` (및 alias `/.../weight-balance`) 폐기 → `POST /api/v1/weight-balances?scheduleId=...` (생성), `GET/PUT /api/v1/weight-balances/{scheduleId}` (단건/수정), `GET /api/v1/weight-balances/{scheduleId}/versions` (이력) 으로 standalone 리소스화. `WeightBalanceRequest` 단일 스키마 → `WeightBalanceCreateRequest` / `WeightBalanceUpdateRequest` 분리. **Response 구조 재설계**: 기존 평면 필드(`fuelWeight`/`baggageWeight`/`takeoffWeight`/`cgPosition`/`withinLimits` 등) → nested 구조 (`aircraft: { type, regNo, ... }` / `load: { fuelKg, baggageKg, paxZones[] }` / `snapshot: {...}` / `result: { takeoffWeightKg, landingWeightKg, cgPercentMac, checks: { withinLimits }, aggregates: { takeoffWeight: { weightKg }, ... } }`). FE 영향: `src/services/weight-balance.ts` BASE 경로 변경 + `src/components/schedule/schedule-wb-tab.tsx` 폼 nested 접근 일괄 마이그레이션 완료.
+>
+> **2026-05-12 업데이트 (v1.5.0)**: BE FPL 데이터 영속화 정책 복귀, Briefing Packet→Briefing Sheet rename, file-metadata→documents 통합, Daily Flight Log 신설 반영. §6.2 Endpoint 분리 표의 PDF 생성·보관 endpoint 4종 모두 `{scheduleId|date}` path 로 정확히 반영. Document Data endpoint: FPL `POST/GET/PUT /api/v1/flightplans/{id}`, W&B `/operational-schedules/{id}/wb` 유지(v1.6 에서 standalone 으로 재이전), Briefing Sheet `POST/GET/PUT /api/v1/briefing-sheets/{id}` 신규, Daily Flight Log `POST/GET/PUT /api/v1/daily-flight-logs/{id}` 신규. 단일 File DB: file-metadata 폐기 → documents 단일 리소스로 통합. archive 라이프사이클 추가. 후속 FE 요청 사항은 `04-backend-todo.md` #20 / #21 참조.
+>
 > **2026-04-28 업데이트 (v1.3.0)**: `operation_crew` / `flight_passenger_manifest` 두 테이블이 추가로 폐기되어, 운항 승무원 배정과 탑승객 명단이 모두 `operation_schedule` 의 임베디드 리스트(`crew_assignments[]` / `passengers[]`) 로 통합됨. 탑승객 스냅샷 의미는 `passengers[].name_snapshot` / `passengers[].contact_snapshot` 복사 보존 방식으로 유지 (B-016).
 >
 > **2026-04-24 업데이트**: 핵심 도메인 7개 테이블 PK 가 UUID → 비즈니스 키(`registration_no`/`heliport_code`/`business_no`/`employee_no`/`email`/`contract_no`/`setting_key`)로 전환. Response 에 `id?` 호환 shim 유지(값은 PK 와 동일). `AircraftResponse` 만 shim 없이 `registrationNo?` 직접 노출. `ScheduleListRequest.reservationContractId` 서버 필터 파라미터 추가(#5 완료). FE 측 UI Selector/FK body/폼 required 필드(email, businessNo) 반영 완료. (`04-backend-todo.md` #8, #5 완료 섹션 참조)
@@ -162,21 +166,57 @@ operation_schedule.passengers[] (임베디드 스냅샷 리스트)
 
 ## 6. 운항 문서 관계
 
-| 문서 | operation_schedule 관계 | 특이사항 |
+### 6.1 문서 4종 PK 전략 (2026-05-12 통합 정리)
+
+| 출력 문서 | PK | 개정 처리 | Data 모델 |
+|---|---|---|---|
+| **FPL** (Flight Plan) | `scheduleId` (UUID, operation_schedule FK) | `version` 필드 +1 (1:N) | `operation_flightplan` ※ #17 — BE 데이터 저장 폐기, PDF 첨부 only |
+| **Weight & Balance** | `scheduleId` (UUID) | `version` 필드 +1 (1:N) | `weight_balance` |
+| **Briefing Sheet** | `scheduleId` (UUID) | `version` 필드 +1 (1:N) | `briefing_packet` (관계 확정 필요 — #18) |
+| **Daily Flight Log** | `operation_date` (DATE) | 날짜당 1건(B-021 UNIQUE) — 수정만 | `daily_operation_log` |
+
+### 6.2 Endpoint 분리 (sync 2026-05-12 확인)
+
+| 영역 | 책임 | Controller / Endpoint |
 |---|---|---|
-| `operation_flightplan` | 1:1 | FPL. DRAFT→FILED→APPROVED→ACTIVE→CLOSED |
-| `briefing_packet` | 1:1 | 기상/NOTAM 요약. weather_cache 참조(N:0..1) |
-| `weight_balance` | **1:N** | 재계산 이력 누적. DRAFT→CALCULATED→APPROVED→EXECUTED. **이력 보존 필수** |
-| `daily_operation_log` | N:1 | 날짜당 1건(`operation_date` UNIQUE, B-021) |
-| `file_metadata` | 각 문서와 1:1 | 실파일 메타 |
-| `weather_cache` | briefing_packet 경유 | 외부 기상 API 캐시, `valid_until` 유효성 제어 |
+| **PDF 생성·보관** | 각 문서별 PDF 렌더 + documents 영속화 | `document-fpl-controller` / `document-wb-controller` / `document-briefing-sheet-controller` / `document-daily-flight-log-controller` → 통합 `GET /api/v1/documents/{type}/{key}` (FPL/WB/Briefing: `{scheduleId}`, Daily Log: `{date}`) ※ sync 2026-05-12 확인 |
+| **Document Data** | 본문 데이터 CRUD (계산값·요약·라우트 등) | FPL: `POST/GET/PUT /api/v1/flightplans/{id}` (신규, 데이터 영속화 정책 복귀), W&B: `POST /api/v1/weight-balances?scheduleId=...` + `GET/PUT /api/v1/weight-balances/{scheduleId}` + `GET /.../versions` (v1.6.0 standalone 화), Briefing Sheet: `POST/GET/PUT /api/v1/briefing-sheets/{id}` (신규, briefing_packet 개념 정의 필요), Daily Flight Log: `POST/GET/PUT /api/v1/daily-flight-logs/{id}` (신규) |
+| **단일 File DB** | 4종 PDF 파일 통합 보관 + Trash/Archive 라이프사이클 | file-metadata 폐기 → documents 단일 리소스로 통합. `DocumentResponse.type` enum (`DAILY_FLIGHT_LOG | FPL | WB | BRIEFING_SHEET`). Archive 라이프사이클 추가 |
+
+### 6.3 도메인 매핑
+
+| 도메인 엔티티 | operation_schedule 관계 | 특이사항 |
+|---|---|---|
+| `operation_flightplan` (폐기) → `flightplan` (신규) | 1:1 | FPL. BE 가 데이터 영속화 정책으로 복귀. `/api/v1/flightplans/{id}` POST/GET/PUT 신설 (sync 2026-05-12). 상태: DRAFT→FILED→APPROVED→ACTIVE→CLOSED |
+| `briefing_packet` → `briefing_sheet` (rename) | 1:1 | 기상/NOTAM 요약. weather_cache 참조(N:0..1). `/api/v1/briefing-sheets/{id}` POST/GET/PUT/DELETE + `/{id}/confirm-pic` 신설 (sync 2026-05-12). 상태 및 데이터 모델 확정 필요 (#20) |
+| `weight_balance` | **1:N** | 재계산 이력 누적. DRAFT→CALCULATED→APPROVED→EXECUTED. **이력 보존 필수**. `/documents/wb/{scheduleId}/list` 로 이력 조회 (sync 2026-05-11) |
+| `daily_operation_log` → `daily_flight_log` (rename) | N:1 | 날짜당 1건(`operation_date` UNIQUE, B-021). `/api/v1/daily-flight-logs/{id}` POST/GET/PUT/DELETE 신설 (sync 2026-05-12) |
+| `file_metadata` (폐기) → `documents` (신규) | 각 문서와 1:1 | 4종 파일 단일 스키마 통합. Trash/Archive 라이프사이클 신설 (sync 2026-05-12) |
+| `weather_cache` | briefing_sheet 경유 | 외부 기상 API 캐시, `valid_until` 유효성 제어 |
 
 **BE 주의**: `weight_balance`는 1:N이므로, 운항별 "최신 APPROVED W&B" + "이력 목록" 조회 API 분리 설계 필요. FE에서 "현재 W&B"와 "이력 뷰" 구분해 표시.
 
-**Endpoint 노출 현황 (sync 2026-04-28)**:
+**Endpoint 노출 현황 (sync 2026-05-11)** ※ §6.2 표와 함께 참조:
 - `briefing_packet`: `GET/POST /api/v1/operational-schedules/{id}/briefing`, `POST .../briefing/confirm`
+- `weight_balance` (🆕 2026-05-11 신설, 🔄 2026-05-12 v1.6.0 재구성): standalone 리소스로 분리됨. `POST /api/v1/weight-balances?scheduleId=...` (생성, CreateRequest 본문), `GET/PUT /api/v1/weight-balances/{scheduleId}` (단건 조회/수정, UpdateRequest), `GET /api/v1/weight-balances/{scheduleId}/versions` (이력 1:N). 기존 `/operational-schedules/{id}/wb` (및 alias) **폐기**. Response 구조: 평면 필드(`fuelWeight` 등) → nested (`aircraft` / `load: { fuelKg, baggageKg, paxZones[] }` / `snapshot` / `result: { takeoffWeightKg, cgPercentMac, checks: { withinLimits }, aggregates }`).
+- `operation_flightplan` (🆕 2026-05-11): `GET/POST /api/v1/operational-schedules/{id}/flightplan`. `FlightplanRequest` / `FlightplanResponse` 신설.
+- 예약 → 스케줄 자동 생성 (🆕 2026-05-11): `POST /api/v1/reservation-contracts/{id}/build-schedule`.
 - 운항 문서 일괄 export: `GET /api/v1/operational-schedules/{id}/operation-export`
 - `ScheduleResponse` 가 `fplId`/`wbId`/`briefingId` 합성 ID 를 직접 노출 — DB 컬럼 아닌 BE 조회용 필드. FE 는 ID 존재 여부로 문서 보유 판단 가능.
+
+**문서 라이프사이클 — Trash / Archive (sync 2026-05-11, 2026-05-24 갱신)**:
+- 통합 `documents` 리소스 + 기존 `file-metadata` 리소스 모두 동일한 라이프사이클 API 제공.
+- 휴지통: `GET /api/v1/{documents|file-metadata}/trash` (목록), `GET .../trash/summary`, `GET .../trash/{id}`, `PUT .../trash/{id}/restore`, `PUT .../trash/{id}/archive`, `DELETE .../trash/{id}` (즉시 영구삭제), `POST .../trash/restore-batch`, `POST .../trash/purge-batch`, `POST .../trash/empty`.
+- 아카이브: `GET /api/v1/{documents|file-metadata}/archive`, `GET .../archive/{id}`, `GET .../archive/summary`, `PUT .../archive/{id}/unarchive`.
+- 스키마: `TrashSummaryResponse`, `ArchiveSummaryResponse`. `DocumentResponse.type` enum (`DAILY_FLIGHT_LOG | FPL | WB | BRIEFING_SHEET`) — 4종 문서 통합 entity.
+- **2026-05-24 폐기**: `POST /api/v1/documents/trash/run-now` (자동 purge 즉시 실행) + `RunResult` schema. BE 가 자동 purge 트리거를 제거 — 휴지통 정리는 retention 기반 자동 실행만 사용. FE `useRunNow` / "자동 정리 실행" 버튼 제거 (`document-lifecycle.ts`, `management-content.tsx`).
+
+**Document 타입별 PDF endpoint 재구성 (sync 2026-05-24)**:
+- BE 가 문서 타입(FPL/WB/Briefing/Daily Flight Log) 별 전용 PDF endpoint 신설:
+  - **scheduleId 기반** (FPL/WB/Briefing): `GET /api/v1/documents/{type}/{scheduleId}` (단건), `GET .../{scheduleId}/list` (1:N 이력 — W&B 의 다중 revision 등), `GET .../{scheduleId}/file` (PDF binary), `GET .../list` (전사 list)
+  - **date 기반** (Daily Flight Log): `GET /api/v1/documents/daily-flight-log/{date}` 외 동일 변형
+- 폐기: `/api/v1/weight-balances`, `/api/v1/operational-flightplans`, `/api/v1/briefing-packets` 전사 list endpoints (모두 `/documents/{type}` 으로 통합).
+- W&B 1:N 이력 조회는 `/documents/wb/{scheduleId}/list` 로 제공됨 — docs/04 #16 BE 요청 반영.
 
 ---
 

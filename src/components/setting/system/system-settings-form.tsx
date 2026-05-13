@@ -94,14 +94,8 @@ export function SystemSettingsForm() {
     setDirty(init);
   }, [data]);
 
-  const groups = React.useMemo(
-    () => (data ? groupSettings(data) : {}),
-    [data]
-  );
-  const groupNames = React.useMemo(
-    () => orderCategories(Object.keys(groups)),
-    [groups]
-  );
+  const groups = data ? groupSettings(data) : {};
+  const groupNames = orderCategories(Object.keys(groups));
 
   // 기본 선택: 첫 번째 그룹
   React.useEffect(() => {
@@ -223,12 +217,12 @@ export function SystemSettingsForm() {
                 {changed > 0 && (
                   <Badge
                     variant="outline"
-                    className="text-[10px] h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                    className="text-xs h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
                   >
                     {changed}
                   </Badge>
                 )}
-                <Badge variant="secondary" className="text-[10px] h-5">
+                <Badge variant="secondary" className="text-xs h-5">
                   {items.length}
                 </Badge>
               </button>
@@ -286,7 +280,7 @@ export function SystemSettingsForm() {
                         <Label htmlFor={key} className="text-sm font-medium">
                           {labelText}
                         </Label>
-                        <p className="text-xxs text-muted-foreground font-mono mt-0.5">
+                        <p className="text-xs text-muted-foreground font-mono mt-0.5">
                           {key}
                         </p>
                       </div>
@@ -304,7 +298,7 @@ export function SystemSettingsForm() {
                         <Label htmlFor={key} className="text-sm font-medium">
                           {labelText}
                         </Label>
-                        <span className="text-xxs text-muted-foreground font-mono">
+                        <span className="text-xs text-muted-foreground font-mono">
                           {key}
                         </span>
                       </div>

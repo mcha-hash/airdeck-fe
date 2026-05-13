@@ -78,14 +78,14 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
                   />
                 )}
                 {log.eventType && (
-                  <Badge variant="secondary" className="text-[10px] h-5">
+                  <Badge variant="secondary" className="text-xs h-5">
                     {log.eventType}
                   </Badge>
                 )}
                 {log.sourceTable && (
                   <Badge
                     variant="outline"
-                    className="text-[10px] h-5 font-mono"
+                    className="text-xs h-5 font-mono"
                   >
                     {log.sourceTable}
                   </Badge>
@@ -96,7 +96,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
                   {log.description}
                 </p>
               )}
-              <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="font-mono">{formatDateTime(log.actionAt)}</span>
                 {log.actionBy && <span>by {log.actionBy}</span>}
               </div>

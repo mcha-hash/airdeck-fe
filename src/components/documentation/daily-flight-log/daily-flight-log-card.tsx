@@ -1,4 +1,4 @@
-import { DailyFlightLog } from "@/types/documentation";
+import { DailyFlightLog } from "@/services/daily-flight-log";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +8,11 @@ interface DailyFlightLogCardProps {
   onClick: () => void;
 }
 
-export function DailyFlightLogCard({ log, isSelected, onClick }: DailyFlightLogCardProps) {
+export function DailyFlightLogCard({
+  log,
+  isSelected,
+  onClick,
+}: DailyFlightLogCardProps) {
   return (
     <Card
       onClick={onClick}
@@ -18,17 +22,24 @@ export function DailyFlightLogCard({ log, isSelected, onClick }: DailyFlightLogC
       )}
     >
       <div className="flex justify-between items-start mb-2">
-        <h3 className="font-semibold text-base">{log.date}</h3>
-        <span className="text-xxs text-muted-foreground uppercase tracking-wider">{log.id}</span>
+        <h3 className="font-semibold text-base">{log.logDate ?? "-"}</h3>
+        <span className="text-xs text-muted-foreground font-mono">
+          {log.id?.slice(0, 8) ?? "-"}
+        </span>
       </div>
       <div className="space-y-1 text-xs text-muted-foreground">
         <div className="flex justify-between">
-          <span>PIC: {log.flightCrews[0]?.pic}</span>
-          <span>Modifier: {log.modifier}</span>
+          <span>
+            {log.totalFlights != null ? `총 ${log.totalFlights}편` : ""}
+            {log.completedFlights != null
+              ? ` / 완료 ${log.completedFlights}편`
+              : ""}
+          </span>
+          <span>{log.dutyDispatcher ?? ""}</span>
         </div>
-        <div className="truncate italic">
-          {log.performance.regularRoutes}
-        </div>
+        {log.weatherSummary && (
+          <div className="truncate italic">{log.weatherSummary}</div>
+        )}
       </div>
     </Card>
   );

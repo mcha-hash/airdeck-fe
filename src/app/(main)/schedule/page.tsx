@@ -60,66 +60,39 @@ function SchedulePageInner() {
     }
   }, [searchParams]);
 
-  const listParams = React.useMemo(() => {
-    const params: {
-      startDate?: string;
-      endDate?: string;
-      status?: string;
-    } = {};
-    if (filters.status && filters.status !== "All") {
-      params.status = filters.status;
-    }
-    const start = toYmd(filters.dateRange?.from);
-    const end = toYmd(filters.dateRange?.to);
-    if (start) params.startDate = start;
-    if (end) params.endDate = end;
-    return params;
-  }, [filters.status, filters.dateRange]);
+  const listParams: { startDate?: string; endDate?: string; status?: string } = {};
+  if (filters.status && filters.status !== "All") {
+    listParams.status = filters.status;
+  }
+  const _start = toYmd(filters.dateRange?.from);
+  const _end = toYmd(filters.dateRange?.to);
+  if (_start) listParams.startDate = _start;
+  if (_end) listParams.endDate = _end;
 
   const listQuery = useScheduleList(listParams);
 
-  const schedules: Schedule[] = React.useMemo(() => {
-    const raw = listQuery.data ?? [];
-    return raw.filter((s) => {
-      if (
-        filters.contractId &&
-        (s.reservationContractId ?? "") !== filters.contractId
-      ) {
-        return false;
-      }
-      if (
-        filters.aircraftId &&
-        !(s.aircraftId ?? "")
-          .toLowerCase()
-          .includes(filters.aircraftId.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        filters.origin &&
-        !(s.departureHeliportId ?? "")
-          .toLowerCase()
-          .includes(filters.origin.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        filters.destination &&
-        !(s.arrivalHeliportId ?? "")
-          .toLowerCase()
-          .includes(filters.destination.toLowerCase())
-      ) {
-        return false;
-      }
+  const _raw = listQuery.data ?? [];
+  const _hasDateFilter = Boolean(filters.dateRange?.from || filters.dateRange?.to);
+  const _today = new Date();
+  const _todayYmd = `${_today.getFullYear()}-${String(_today.getMonth() + 1).padStart(2, "0")}-${String(_today.getDate()).padStart(2, "0")}`;
+
+  const schedules: Schedule[] = _raw
+    .filter((s) => {
+      if (filters.contractId && (s.reservationContractId ?? "") !== filters.contractId) return false;
+      if (filters.aircraftId && !(s.aircraftId ?? "").toLowerCase().includes(filters.aircraftId.toLowerCase())) return false;
+      if (filters.origin && !(s.departureHeliportId ?? "").toLowerCase().includes(filters.origin.toLowerCase())) return false;
+      if (filters.destination && !(s.arrivalHeliportId ?? "").toLowerCase().includes(filters.destination.toLowerCase())) return false;
+      if (!_hasDateFilter && s.flightDate && s.flightDate < _todayYmd) return false;
       return true;
+    })
+    .sort((a, b) => {
+      const da = a.flightDate ?? "9999-99-99";
+      const db = b.flightDate ?? "9999-99-99";
+      if (da !== db) return da.localeCompare(db);
+      const ta = a.etd ?? "99:99:99";
+      const tb = b.etd ?? "99:99:99";
+      return ta.localeCompare(tb);
     });
-  }, [
-    listQuery.data,
-    filters.contractId,
-    filters.aircraftId,
-    filters.origin,
-    filters.destination,
-  ]);
 
   const handleFilter = (next: FilterRecord) => {
     setFilters(next as ScheduleFilters);
@@ -155,10 +128,7 @@ function SchedulePageInner() {
   const showDetail = selectedId !== null || isCreating;
 
   // detail 응답에 일부 필드(aircraftId/heliportId 등) 가 누락되어 와도 list 응답으로 보강하기 위함.
-  const selectedSchedule = React.useMemo(
-    () => schedules.find((s) => s.id === selectedId),
-    [schedules, selectedId]
-  );
+  const selectedSchedule = schedules.find((s) => s.id === selectedId);
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">

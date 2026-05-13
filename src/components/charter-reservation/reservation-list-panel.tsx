@@ -57,65 +57,62 @@ export function ReservationListPanel({
 }: ReservationListPanelProps) {
   const { t } = useLanguage();
 
-  const columns = React.useMemo<ColumnDef<Reservation>[]>(
-    () => [
-      {
-        header: t({ ko: "계약번호", en: "Contract No." }),
-        accessorKey: "contractNo",
+  const columns: ColumnDef<Reservation>[] = [
+    {
+      header: t({ ko: "계약번호", en: "Contract No." }),
+      accessorKey: "contractNo",
+    },
+    {
+      header: t({ ko: "거래처", en: "Company" }),
+      cell: (reservation) =>
+        (reservation.companyId && companyMap[reservation.companyId]) || "-",
+      cellClassName: "max-w-[150px] truncate",
+    },
+    {
+      header: t({ ko: "목적", en: "Purpose" }),
+      cell: (reservation) =>
+        reservation.purpose ? (
+          <StatusBadge config={RESERVATION_PURPOSE} value={reservation.purpose} />
+        ) : null,
+    },
+    {
+      header: t({ ko: "상태", en: "Status" }),
+      cell: (reservation) =>
+        reservation.status ? (
+          <StatusBadge config={RESERVATION_STATUS} value={reservation.status} />
+        ) : null,
+    },
+    {
+      header: t({ ko: "기간", en: "Period" }),
+      cell: (reservation) => (
+        <div>
+          {reservation.startDate || "-"}
+          <br />
+          <span className="text-sm">{reservation.endDate || "-"}</span>
+        </div>
+      ),
+      cellClassName: "text-muted-foreground whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "승객", en: "Pax" }),
+      cell: (reservation) => reservation.passengerCount ?? 0,
+      cellClassName: "text-center",
+    },
+    {
+      header: t({ ko: "편수", en: "Segs" }),
+      cell: (reservation) =>
+        (reservation.id && scheduleCountMap[reservation.id]) ?? 0,
+      cellClassName: "text-center",
+    },
+    {
+      header: t({ ko: "다음 운항", en: "Next Flight" }),
+      cell: (reservation) => {
+        const d = reservation.id && nextFlightDateMap[reservation.id];
+        return d ? <span className="font-mono text-xs">{d}</span> : "-";
       },
-      {
-        header: t({ ko: "거래처", en: "Company" }),
-        cell: (reservation) =>
-          (reservation.companyId && companyMap[reservation.companyId]) || "-",
-        cellClassName: "max-w-[150px] truncate",
-      },
-      {
-        header: t({ ko: "목적", en: "Purpose" }),
-        cell: (reservation) =>
-          reservation.purpose ? (
-            <StatusBadge config={RESERVATION_PURPOSE} value={reservation.purpose} />
-          ) : null,
-      },
-      {
-        header: t({ ko: "상태", en: "Status" }),
-        cell: (reservation) =>
-          reservation.status ? (
-            <StatusBadge config={RESERVATION_STATUS} value={reservation.status} />
-          ) : null,
-      },
-      {
-        header: t({ ko: "기간", en: "Period" }),
-        cell: (reservation) => (
-          <div>
-            {reservation.startDate || "-"}
-            <br />
-            <span className="text-sm">{reservation.endDate || "-"}</span>
-          </div>
-        ),
-        cellClassName: "text-muted-foreground whitespace-nowrap",
-      },
-      {
-        header: t({ ko: "승객", en: "Pax" }),
-        cell: (reservation) => reservation.passengerCount ?? 0,
-        cellClassName: "text-center",
-      },
-      {
-        header: t({ ko: "편수", en: "Segs" }),
-        cell: (reservation) =>
-          (reservation.id && scheduleCountMap[reservation.id]) ?? 0,
-        cellClassName: "text-center",
-      },
-      {
-        header: t({ ko: "다음 운항", en: "Next Flight" }),
-        cell: (reservation) => {
-          const d = reservation.id && nextFlightDateMap[reservation.id];
-          return d ? <span className="font-mono text-xs">{d}</span> : "-";
-        },
-        cellClassName: "text-muted-foreground whitespace-nowrap",
-      },
-    ],
-    [t, companyMap, scheduleCountMap, nextFlightDateMap]
-  );
+      cellClassName: "text-muted-foreground whitespace-nowrap",
+    },
+  ];
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">

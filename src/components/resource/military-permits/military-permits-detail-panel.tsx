@@ -324,85 +324,61 @@ export function MilitaryPermitsDetailPanel({
                     {t({ ko: "노선 정보", en: "Route" })}
                   </h3>
                   <div className="grid gap-3 grid-cols-2">
+                    {/* 출발 헬리포트 — 마스터 PK 참조: SearchableCombobox 의무 적용 */}
                     <div className="space-y-1.5">
                       <Label htmlFor="militaryPermit-departureHeliportId" className="text-xs font-medium text-muted-foreground">
                         {t({ ko: "출발 헬리포트", en: "Departure Heliport" })}
                       </Label>
-                      <Select
-                        key={`dep-heliport-${heliports.length}`}
+                      <SearchableCombobox
+                        items={heliports}
                         value={form.departureHeliportId}
-                        onValueChange={(v) =>
-                          update("departureHeliportId", v === "__NONE__" ? "" : v)
+                        onChange={(v) => update("departureHeliportId", v)}
+                        getKey={(h) => h.heliportCode}
+                        getSearchText={(h) => `${h.heliportCode} ${h.heliportName ?? ""}`}
+                        renderItem={(h) => (
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono">{h.heliportCode}</span>
+                            {h.heliportName && (
+                              <span className="text-muted-foreground truncate">{h.heliportName}</span>
+                            )}
+                          </span>
+                        )}
+                        placeholder={
+                          heliportsQuery.isPending
+                            ? t({ ko: "불러오는 중…", en: "Loading…" })
+                            : t({ ko: "헬기장 선택", en: "Select heliport" })
                         }
+                        searchPlaceholder={t({ ko: "코드 / 이름 검색", en: "Search code / name" })}
                         disabled={heliportsQuery.isPending}
-                      >
-                        <SelectTrigger id="militaryPermit-departureHeliportId" className="h-9 text-sm">
-                          <SelectValue
-                            placeholder={
-                              heliportsQuery.isPending
-                                ? "Loading..."
-                                : t({ ko: "헬기장 선택", en: "Select heliport" })
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__NONE__">
-                            <span className="text-muted-foreground">
-                              {t({ ko: "— 없음 —", en: "— None —" })}
-                            </span>
-                          </SelectItem>
-                          {heliports.map((h) => (
-                            <SelectItem key={h.heliportCode} value={h.heliportCode}>
-                              <span className="font-mono">{h.heliportCode}</span>
-                              {h.heliportName ? (
-                                <span className="text-muted-foreground ml-2">
-                                  {h.heliportName}
-                                </span>
-                              ) : null}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      />
                     </div>
+                    {/* 도착 헬리포트 — 마스터 PK 참조: SearchableCombobox 의무 적용 */}
                     <div className="space-y-1.5">
                       <Label htmlFor="militaryPermit-arrivalHeliportId" className="text-xs font-medium text-muted-foreground">
                         {t({ ko: "도착 헬리포트", en: "Arrival Heliport" })}
                       </Label>
-                      <Select
-                        key={`arr-heliport-${heliports.length}`}
+                      <SearchableCombobox
+                        items={heliports}
                         value={form.arrivalHeliportId}
-                        onValueChange={(v) =>
-                          update("arrivalHeliportId", v === "__NONE__" ? "" : v)
+                        onChange={(v) => update("arrivalHeliportId", v)}
+                        getKey={(h) => h.heliportCode}
+                        getSearchText={(h) => `${h.heliportCode} ${h.heliportName ?? ""}`}
+                        renderItem={(h) => (
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono">{h.heliportCode}</span>
+                            {h.heliportName && (
+                              <span className="text-muted-foreground truncate">{h.heliportName}</span>
+                            )}
+                          </span>
+                        )}
+                        placeholder={
+                          heliportsQuery.isPending
+                            ? t({ ko: "불러오는 중…", en: "Loading…" })
+                            : t({ ko: "헬기장 선택", en: "Select heliport" })
                         }
+                        searchPlaceholder={t({ ko: "코드 / 이름 검색", en: "Search code / name" })}
                         disabled={heliportsQuery.isPending}
-                      >
-                        <SelectTrigger id="militaryPermit-arrivalHeliportId" className="h-9 text-sm">
-                          <SelectValue
-                            placeholder={
-                              heliportsQuery.isPending
-                                ? "Loading..."
-                                : t({ ko: "헬기장 선택", en: "Select heliport" })
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__NONE__">
-                            <span className="text-muted-foreground">
-                              {t({ ko: "— 없음 —", en: "— None —" })}
-                            </span>
-                          </SelectItem>
-                          {heliports.map((h) => (
-                            <SelectItem key={h.heliportCode} value={h.heliportCode}>
-                              <span className="font-mono">{h.heliportCode}</span>
-                              {h.heliportName ? (
-                                <span className="text-muted-foreground ml-2">
-                                  {h.heliportName}
-                                </span>
-                              ) : null}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      />
                     </div>
                   </div>
 

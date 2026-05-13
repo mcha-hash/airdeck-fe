@@ -51,54 +51,51 @@ export function ScheduleListPanel({
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
 
-  const columns = React.useMemo<ColumnDef<Schedule>[]>(
-    () => [
-      {
-        header: t({ ko: "스케줄 번호", en: "Schedule No." }),
-        accessorKey: "scheduleNo",
-        cellClassName: "whitespace-nowrap",
-      },
-      {
-        header: t({ ko: "기체", en: "Aircraft" }),
-        accessorKey: "aircraftId",
-      },
-      {
-        header: t({ ko: "노선", en: "Route" }),
-        cell: (schedule) =>
-          `${schedule.departureHeliportId ?? "-"} → ${
-            schedule.arrivalHeliportId ?? "-"
-          }`,
-        cellClassName: "font-medium",
-      },
-      {
-        header: t({ ko: "일정", en: "Schedule" }),
-        cell: (schedule) => (
-          <div>
-            {schedule.flightDate ?? "-"}
-            <br />
-            <span className="text-xs">
-              {formatLocalTime(schedule.etd) || "-"} ~{" "}
-              {formatLocalTime(schedule.eta) || "-"}
-            </span>
-          </div>
-        ),
-        cellClassName: "text-muted-foreground whitespace-nowrap",
-      },
-      {
-        header: t({ ko: "상태", en: "Status" }),
-        cell: (schedule) =>
-          schedule.status ? (
-            <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
-          ) : null,
-      },
-      {
-        header: t({ ko: "승객", en: "Pax" }),
-        cell: (schedule) => schedule.passengerCount ?? 0,
-        cellClassName: "text-center",
-      },
-    ],
-    [t]
-  );
+  const columns: ColumnDef<Schedule>[] = [
+    {
+      header: t({ ko: "스케줄 번호", en: "Schedule No." }),
+      accessorKey: "scheduleNo",
+      cellClassName: "whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "기체", en: "Aircraft" }),
+      accessorKey: "aircraftId",
+    },
+    {
+      header: t({ ko: "노선", en: "Route" }),
+      cell: (schedule) =>
+        `${schedule.departureHeliportId ?? "-"} → ${
+          schedule.arrivalHeliportId ?? "-"
+        }`,
+      cellClassName: "font-medium",
+    },
+    {
+      header: t({ ko: "일정", en: "Schedule" }),
+      cell: (schedule) => (
+        <div>
+          {schedule.flightDate ?? "-"}
+          <br />
+          <span className="text-xs">
+            {formatLocalTime(schedule.etd) || "-"} ~{" "}
+            {formatLocalTime(schedule.eta) || "-"}
+          </span>
+        </div>
+      ),
+      cellClassName: "text-muted-foreground whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "상태", en: "Status" }),
+      cell: (schedule) =>
+        schedule.status ? (
+          <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
+        ) : null,
+    },
+    {
+      header: t({ ko: "승객", en: "Pax" }),
+      cell: (schedule) => schedule.passengerCount ?? 0,
+      cellClassName: "text-center",
+    },
+  ];
 
   const renderContent = () => {
     if (isLoading) {

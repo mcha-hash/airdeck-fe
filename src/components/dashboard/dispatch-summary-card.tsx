@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import * as React from "react";
 import { Clock, Droplet, Users, ListChecks } from "lucide-react";
 import {
   Card,
@@ -98,7 +98,7 @@ export function DispatchSummaryCard() {
     endDate: today,
   });
 
-  const stats = useMemo(() => aggregate(data ?? []), [data]);
+  const stats = aggregate(data ?? []);
 
   return (
     <Card className="flex h-full flex-col gap-0 overflow-hidden">

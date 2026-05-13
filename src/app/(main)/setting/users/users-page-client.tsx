@@ -48,27 +48,24 @@ export default function UsersPageClient() {
   }, [initialLoginId, users]);
 
   // 클라이언트 사이드 필터링
-  const filteredUsers = React.useMemo(() => {
-    const fullName = typeof filters.fullName === "string" ? filters.fullName : undefined;
-    const userId = typeof filters.userId === "string" ? filters.userId : undefined;
-    const role = typeof filters.role === "string" ? filters.role : undefined;
+  const fullNameFilter = typeof filters.fullName === "string" ? filters.fullName : undefined;
+  const userIdFilter = typeof filters.userId === "string" ? filters.userId : undefined;
+  const roleFilter = typeof filters.role === "string" ? filters.role : undefined;
 
-    let result = [...users];
-    if (fullName) {
-      result = result.filter((u) =>
-        (u.fullName ?? "").toLowerCase().includes(fullName.toLowerCase())
-      );
-    }
-    if (userId) {
-      result = result.filter((u) =>
-        (u.userId ?? "").toLowerCase().includes(userId.toLowerCase())
-      );
-    }
-    if (role && role !== "All") {
-      result = result.filter((u) => (u.roles ?? []).includes(role));
-    }
-    return result;
-  }, [users, filters]);
+  let filteredUsers = [...users];
+  if (fullNameFilter) {
+    filteredUsers = filteredUsers.filter((u) =>
+      (u.fullName ?? "").toLowerCase().includes(fullNameFilter.toLowerCase())
+    );
+  }
+  if (userIdFilter) {
+    filteredUsers = filteredUsers.filter((u) =>
+      (u.userId ?? "").toLowerCase().includes(userIdFilter.toLowerCase())
+    );
+  }
+  if (roleFilter && roleFilter !== "All") {
+    filteredUsers = filteredUsers.filter((u) => (u.roles ?? []).includes(roleFilter));
+  }
 
   const handleFilter = (f: FilterRecord) => setFilters(f);
 

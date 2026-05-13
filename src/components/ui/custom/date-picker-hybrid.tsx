@@ -35,6 +35,7 @@ interface DatePickerProps {
   placeholder?: string;
   minDate?: string; // "YYYY-MM-DD" inclusive
   maxDate?: string; // "YYYY-MM-DD" inclusive
+  disabled?: boolean;
 }
 
 // "YYYY-MM-DD" → 로컬 자정 Date. UTC 파싱으로 인한 하루 밀림 방지.
@@ -50,6 +51,7 @@ export function DatePickerHybrid({
   placeholder = "YYYY-MM-DD",
   minDate,
   maxDate,
+  disabled = false,
 }: DatePickerProps) {
   // --- 상태 관리 ---
   const [inputValue, setInputValue] = React.useState("");
@@ -183,6 +185,7 @@ export function DatePickerHybrid({
       className={cn(
         "flex items-center h-10 w-full rounded-md border border-input bg-background px-2 py-2 text-sm ring-offset-background",
         "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+        disabled && "cursor-not-allowed opacity-50",
         className
       )}
     >
@@ -194,6 +197,7 @@ export function DatePickerHybrid({
             size="icon"
             className="h-6 w-6 mr-2 text-muted-foreground hover:bg-chart-1"
             tabIndex={-1} // 탭 이동 제외 (Input 우선)
+            disabled={disabled}
           >
             <CalendarIcon className="h-4 w-4" />
           </Button>
@@ -258,7 +262,8 @@ export function DatePickerHybrid({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         maxLength={10}
-        className="w-full bg-transparent outline-none placeholder:text-muted-foreground font-mono"
+        disabled={disabled}
+        className="w-full bg-transparent outline-none placeholder:text-muted-foreground font-mono disabled:cursor-not-allowed"
       />
     </div>
   );

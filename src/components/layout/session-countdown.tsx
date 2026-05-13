@@ -138,14 +138,14 @@ export function SessionCountdown() {
                 : t({ ko: "세션 활성", en: "Session active" })}
           </p>
           {!isExpired && (
-            <p className="text-[10px] opacity-80">
+            <p className="text-xs opacity-80">
               {t({ ko: "남은 시간", en: "Time remaining" })}: {formatRemaining(remainingMs)}
             </p>
           )}
-          <p className="text-[10px] opacity-70">
+          <p className="text-xs opacity-70">
             {t({ ko: "만료 시각", en: "Expires at" })}: {formatExpiresAt(expiresAt)}
           </p>
-          <p className="text-[10px] opacity-70">
+          <p className="text-xs opacity-70">
             {isExpired
               ? t({ ko: "클릭 시 로그인 페이지로 이동", en: "Click to go to the login page" })
               : t({ ko: "만료 1분 전 자동 갱신 / 클릭 시 즉시 연장", en: "Auto-refresh 1 min before expiry / click to extend now" })}

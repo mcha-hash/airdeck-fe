@@ -351,7 +351,7 @@ export function FleetDetailPanel({
                                 variant="outline"
                                 className={cn(
                                   currentInfo.color,
-                                  "border-none px-2 py-0 h-5 text-[10px] uppercase"
+                                  "border-none px-2 py-0 h-5 text-xs uppercase"
                                 )}
                               >
                                 {currentStatus}
@@ -371,7 +371,7 @@ export function FleetDetailPanel({
                                     variant="outline"
                                     className={cn(
                                       info.color,
-                                      "border-none px-2 py-0 h-5 text-[10px] uppercase"
+                                      "border-none px-2 py-0 h-5 text-xs uppercase"
                                     )}
                                   >
                                     {status}

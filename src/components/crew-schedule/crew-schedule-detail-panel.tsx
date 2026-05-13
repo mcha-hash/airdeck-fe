@@ -80,7 +80,7 @@ function InfoRow({ label, value, mono }: { label: string; value: React.ReactNode
   return (
     <div className="flex items-start gap-2">
       <dt className="text-xs text-muted-foreground w-28 shrink-0 pt-0.5">{label}</dt>
-      <dd className={cn("text-sm text-foreground flex-1", mono && "font-mono text-xxs text-muted-foreground")}>
+      <dd className={cn("text-sm text-foreground flex-1", mono && "font-mono text-xs text-muted-foreground")}>
         {value ?? "-"}
       </dd>
     </div>
@@ -182,7 +182,7 @@ export function CrewScheduleDetailPanel({
             )}
             <StatusBadge config={CREW_STATUS} value={data.status} />
           </div>
-          <p className="font-mono text-xxs text-muted-foreground">
+          <p className="font-mono text-xs text-muted-foreground">
             {data.employeeNo ?? "-"}
           </p>
         </div>
@@ -192,7 +192,7 @@ export function CrewScheduleDetailPanel({
       {detailQuery.isFetching && (
         <div className="flex-none flex items-center gap-1.5 px-4 py-1 bg-muted/30">
           <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-          <span className="text-xxs text-muted-foreground">{t({ ko: "불러오는 중…", en: "Loading…" })}</span>
+          <span className="text-xs text-muted-foreground">{t({ ko: "불러오는 중…", en: "Loading…" })}</span>
         </div>
       )}
 
@@ -204,7 +204,7 @@ export function CrewScheduleDetailPanel({
           <TabsTrigger value="schedules">
             {t({ ko: "스케줄", en: "Schedules" })}
             {assignedSchedules.length > 0 && (
-              <Badge variant="secondary" className="ml-1 text-xxs px-1 py-0">
+              <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
                 {assignedSchedules.length}
               </Badge>
             )}
@@ -285,7 +285,7 @@ export function CrewScheduleDetailPanel({
                     { label: "누적", value: flightHours.totalHours },
                   ].map(({ label, value }) => (
                     <div key={label} className="rounded-md border p-2 text-center bg-muted/30">
-                      <p className="text-xxs text-muted-foreground">{label}</p>
+                      <p className="text-xs text-muted-foreground">{label}</p>
                       <p className="text-sm font-semibold text-foreground">
                         {value != null ? `${value}h` : "-"}
                       </p>
@@ -354,10 +354,10 @@ export function CrewScheduleDetailPanel({
                 <div className="space-y-2">
                   <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1">
                     {/* 헤더 */}
-                    <span className="text-xxs font-medium text-muted-foreground">{t({ ko: "기종", en: "Aircraft Type" })}</span>
-                    <span className="text-xxs font-medium text-muted-foreground text-right">{t({ ko: "경력 유형", en: "Experience Type" })}</span>
-                    <span className="text-xxs font-medium text-muted-foreground text-right">{t({ ko: "비행시간", en: "Flight Hours" })}</span>
-                    <span className="text-xxs font-medium text-muted-foreground text-right">{t({ ko: "착륙 횟수", en: "Landing Count" })}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{t({ ko: "기종", en: "Aircraft Type" })}</span>
+                    <span className="text-xs font-medium text-muted-foreground text-right">{t({ ko: "경력 유형", en: "Experience Type" })}</span>
+                    <span className="text-xs font-medium text-muted-foreground text-right">{t({ ko: "비행시간", en: "Flight Hours" })}</span>
+                    <span className="text-xs font-medium text-muted-foreground text-right">{t({ ko: "착륙 횟수", en: "Landing Count" })}</span>
 
                     {/* 데이터 행 */}
                     {experiences.map((exp, idx) => (
@@ -365,7 +365,7 @@ export function CrewScheduleDetailPanel({
                         <div className="text-sm text-foreground font-medium py-1 border-t border-border/40">
                           {exp.aircraftType ?? "-"}
                           {exp.organization && (
-                            <span className="ml-1 text-xxs text-muted-foreground font-normal">
+                            <span className="ml-1 text-xs text-muted-foreground font-normal">
                               ({exp.organization})
                             </span>
                           )}

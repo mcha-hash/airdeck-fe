@@ -11,11 +11,9 @@ export default function DailyFlightLogPage() {
   const { selectedLog } = useDailyFlightLogStore();
 
   useEffect(() => {
-    // Update right panel when selection changes
     setRightPanel(<DailyFlightLogDetailPanel />);
-    
+
     return () => {
-      // Clear right panel when leaving the page
       setRightPanel(null);
     };
   }, [setRightPanel, selectedLog]);

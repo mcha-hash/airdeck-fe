@@ -23,45 +23,40 @@ export default function EventLogsPageClient() {
   const { data: logs = [], isLoading, isError, refetch } = useEventLogList();
 
   // 클라이언트 사이드 필터링 — BE 는 필터 파라미터 미지원
-  const filtered = React.useMemo(() => {
-    let result = [...logs];
-    if (filters.keyword) {
-      const q = filters.keyword.toLowerCase();
-      result = result.filter((l) => {
-        return (
-          (l.title ?? "").toLowerCase().includes(q) ||
-          (l.description ?? "").toLowerCase().includes(q) ||
-          (l.sourceTable ?? "").toLowerCase().includes(q) ||
-          (l.actionBy ?? "").toLowerCase().includes(q)
-        );
-      });
-    }
-    if (filters.severity && filters.severity !== "All") {
-      result = result.filter(
-        (l) => (l.severity ?? "").toUpperCase() === filters.severity
+  let filtered = [...logs];
+  if (filters.keyword) {
+    const q = filters.keyword.toLowerCase();
+    filtered = filtered.filter((l) => {
+      return (
+        (l.title ?? "").toLowerCase().includes(q) ||
+        (l.description ?? "").toLowerCase().includes(q) ||
+        (l.sourceTable ?? "").toLowerCase().includes(q) ||
+        (l.actionBy ?? "").toLowerCase().includes(q)
       );
-    }
-    if (filters.eventCategory && filters.eventCategory !== "All") {
-      result = result.filter(
-        (l) => l.eventCategory === filters.eventCategory
-      );
-    }
-    // 최신순 정렬
-    result.sort((a, b) => {
-      const aT = a.actionAt ? new Date(a.actionAt).getTime() : 0;
-      const bT = b.actionAt ? new Date(b.actionAt).getTime() : 0;
-      return bT - aT;
     });
-    return result;
-  }, [logs, filters]);
+  }
+  if (filters.severity && filters.severity !== "All") {
+    filtered = filtered.filter(
+      (l) => (l.severity ?? "").toUpperCase() === filters.severity
+    );
+  }
+  if (filters.eventCategory && filters.eventCategory !== "All") {
+    filtered = filtered.filter(
+      (l) => l.eventCategory === filters.eventCategory
+    );
+  }
+  // 최신순 정렬
+  filtered.sort((a, b) => {
+    const aT = a.actionAt ? new Date(a.actionAt).getTime() : 0;
+    const bT = b.actionAt ? new Date(b.actionAt).getTime() : 0;
+    return bT - aT;
+  });
 
-  const categories = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const l of logs) {
-      if (l.eventCategory) set.add(l.eventCategory);
-    }
-    return Array.from(set).sort();
-  }, [logs]);
+  const categorySet = new Set<string>();
+  for (const l of logs) {
+    if (l.eventCategory) categorySet.add(l.eventCategory);
+  }
+  const categories = Array.from(categorySet).sort();
 
   if (isLoading) {
     return (

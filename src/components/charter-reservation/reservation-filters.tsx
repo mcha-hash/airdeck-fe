@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import {
   DynamicFilters,
   FilterFieldConfig,
@@ -29,42 +28,39 @@ export function ReservationFilters({
   companyOptions = [],
   contractNoOptions = [],
 }: ReservationFiltersProps) {
-  const reservationFilterConfig: FilterFieldConfig[] = React.useMemo(
-    () => [
-      {
-        type: "combobox",
-        name: "contractNo",
-        label: { ko: "계약 번호", en: "Contract No." },
-        placeholder: { ko: "계약 선택", en: "Select contract" },
-        options: contractNoOptions,
-        minWidth: "160px",
-      },
-      {
-        type: "combobox",
-        name: "companyName",
-        label: { ko: "거래처", en: "Company" },
-        placeholder: { ko: "거래처 선택", en: "Select company" },
-        options: companyOptions,
-        minWidth: "160px",
-      },
-      {
-        type: "select",
-        name: "status",
-        label: { ko: "상태", en: "Status" },
-        options: reservationStatuses,
-        minWidth: "120px",
-      },
-      {
-        type: "date-range",
-        name: "dateRange",
-        label: { ko: "비행 기간", en: "Flight Period" },
-        placeholder: { ko: "기간 선택", en: "Select period" },
-        minWidth: "200px",
-        defaultValue: { from: undefined, to: undefined },
-      },
-    ],
-    [companyOptions, contractNoOptions]
-  );
+  const reservationFilterConfig: FilterFieldConfig[] = [
+    {
+      type: "combobox",
+      name: "contractNo",
+      label: { ko: "계약 번호", en: "Contract No." },
+      placeholder: { ko: "계약 선택", en: "Select contract" },
+      options: contractNoOptions,
+      minWidth: "160px",
+    },
+    {
+      type: "combobox",
+      name: "companyName",
+      label: { ko: "거래처", en: "Company" },
+      placeholder: { ko: "거래처 선택", en: "Select company" },
+      options: companyOptions,
+      minWidth: "160px",
+    },
+    {
+      type: "select",
+      name: "status",
+      label: { ko: "상태", en: "Status" },
+      options: reservationStatuses,
+      minWidth: "120px",
+    },
+    {
+      type: "date-range",
+      name: "dateRange",
+      label: { ko: "비행 기간", en: "Flight Period" },
+      placeholder: { ko: "기간 선택", en: "Select period" },
+      minWidth: "200px",
+      defaultValue: { from: undefined, to: undefined },
+    },
+  ];
 
   return (
     <DynamicFilters filterConfig={reservationFilterConfig} onFilter={onFilter} />

@@ -229,16 +229,16 @@ function ExperienceRow({
               {exp.aircraftType || "-"}
             </span>
             {exp.experienceType ? (
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-xs">
                 {exp.experienceType}
               </Badge>
             ) : null}
             {exp.verified ? (
               <Badge
                 variant="outline"
-                className="text-[10px] gap-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                className="text-xs gap-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
               >
-                <BadgeCheck className="h-2.5 w-2.5" />
+                <BadgeCheck className="h-3 w-3" />
                 Verified
               </Badge>
             ) : null}
@@ -247,11 +247,11 @@ function ExperienceRow({
             <p className="text-xs text-muted-foreground">{exp.organization}</p>
           ) : null}
           {range ? (
-            <p className="text-[11px] font-mono text-muted-foreground">
+            <p className="text-xs font-mono text-muted-foreground">
               {range}
             </p>
           ) : null}
-          <div className="flex gap-3 text-[11px] font-mono text-muted-foreground">
+          <div className="flex gap-3 text-xs font-mono text-muted-foreground">
             {typeof exp.flightHours === "number" ? (
               <span>Hours {exp.flightHours.toFixed(1)}h</span>
             ) : null}

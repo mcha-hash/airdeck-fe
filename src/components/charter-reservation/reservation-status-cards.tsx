@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import type { Reservation } from "@/services/reservation";
 import { reservationStatuses } from "./reservation-filters";
@@ -21,16 +20,13 @@ const STATUS_DOT_COLOR: Record<string, string> = {
 export function ReservationStatusCards({
   reservations,
 }: ReservationStatusCardsProps) {
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: reservations.length };
-    for (const status of reservationStatuses) {
-      if (status === "All") continue;
-      counts[status] = reservations.filter(
-        (reservation) => reservation.status === status
-      ).length;
-    }
-    return counts;
-  }, [reservations]);
+  const statusCounts: Record<string, number> = { All: reservations.length };
+  for (const status of reservationStatuses) {
+    if (status === "All") continue;
+    statusCounts[status] = reservations.filter(
+      (reservation) => reservation.status === status
+    ).length;
+  }
 
   return (
     <div

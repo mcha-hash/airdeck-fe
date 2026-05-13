@@ -555,7 +555,7 @@ export function WaypointsDetailPanel({
                               className="h-8 px-2 gap-1.5 shadow-md bg-background/90 backdrop-blur-sm border-border/50"
                             >
                               <Layers className="h-3.5 w-3.5" />
-                              <span className="text-[10px] font-bold uppercase tracking-tight">
+                              <span className="text-xs font-bold uppercase tracking-tight">
                                 Layers
                               </span>
                             </Button>
@@ -581,7 +581,7 @@ export function WaypointsDetailPanel({
                     {!mapError && (
                       <div className="absolute top-2 left-2 z-10 bg-background/90 backdrop-blur-md px-2 py-1 rounded border shadow-sm flex items-center gap-1.5 pointer-events-none">
                         <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                        <span className="text-[9px] font-bold uppercase tracking-tight">
+                        <span className="text-xs font-bold uppercase tracking-tight">
                           {currentStyle.label} View
                         </span>
                       </div>
@@ -594,7 +594,7 @@ export function WaypointsDetailPanel({
                     ) : null}
                   </div>
 
-                  <p className="text-[10px] text-muted-foreground italic text-center">
+                  <p className="text-xs text-muted-foreground italic text-center">
                     {t({
                       ko: "* 마커를 드래그하거나 지도를 클릭하면 좌표가 자동 동기화됩니다.",
                       en: "* Drag the marker or click the map to auto-sync coordinates.",

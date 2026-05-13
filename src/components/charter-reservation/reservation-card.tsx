@@ -25,16 +25,15 @@ import {
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 
-// Status 별 진한 색상 — Tailwind JIT 정적 스캔을 위해 명시적으로 선언.
-// (reservation-card.tsx 의 좌측 컬러 바 / progress fill 에서 사용)
+// 기간 progress bar fill — §3 시맨틱 토큰 기반. 배지 /10·/20 패턴 아닌 fill이므로 /30 사용.
 const STATUS_BAR_COLOR: Record<string, string> = {
-  DRAFT: "bg-gray-500",
-  CONFIRMED: "bg-green-500",
-  EXECUTING: "bg-blue-500",
-  COMPLETED: "bg-purple-500",
-  CANCELED: "bg-red-500",
+  DRAFT: "bg-muted-foreground/30",
+  CONFIRMED: "bg-success/60",
+  EXECUTING: "bg-primary/60",
+  COMPLETED: "bg-success/80",
+  CANCELED: "bg-destructive/40",
 };
-const DEFAULT_BAR_COLOR = "bg-gray-400";
+const DEFAULT_BAR_COLOR = "bg-muted-foreground/20";
 
 interface ReservationCardProps {
   reservation: Reservation;
@@ -176,7 +175,7 @@ export function ReservationCard({
               <Badge
                 variant="outline"
                 className={cn(
-                  "text-[10px] px-1.5 py-0 h-5 gap-1",
+                  "text-xs px-1.5 py-0 h-5 gap-1",
                   flightTypeStyle
                 )}
                 data-testid={`reservation-flight-type-${reservation.id ?? ""}`}
@@ -198,7 +197,7 @@ export function ReservationCard({
               )}
             </h3>
           </div>
-          <div className="text-[10px] text-muted-foreground flex items-center gap-1 flex-none">
+          <div className="text-xs text-muted-foreground flex items-center gap-1 flex-none">
             <Calendar className="h-3 w-3" />
             <span className="font-mono">
               {reservation.createdAt
@@ -240,7 +239,7 @@ export function ReservationCard({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1" title="Passengers">
+            <div className="flex items-center gap-1" aria-label="Passengers">
               <Users className="h-3.5 w-3.5" />
               <span className="font-medium text-foreground">
                 {reservation.passengerCount ?? 0}
@@ -250,7 +249,7 @@ export function ReservationCard({
             <Separator orientation="vertical" className="h-3" />
             <div
               className="flex items-center gap-1"
-              title="Schedules"
+              aria-label="Schedules"
               data-testid={`reservation-segs-${reservation.id ?? ""}`}
             >
               <Calendar className="h-3.5 w-3.5" />
@@ -265,7 +264,7 @@ export function ReservationCard({
         {/* ③ 기간 progress bar — 예약 기간(start~end) 내 오늘 위치 */}
         {progress ? (
           <div className="space-y-0.5">
-            <div className="flex justify-between items-center text-[10px] text-muted-foreground">
+            <div className="flex justify-between items-center text-xs text-muted-foreground">
               <span className="font-medium uppercase tracking-wide">
                 {t({ ko: "기간 진행", en: "Period Progress" })}
               </span>
@@ -291,11 +290,11 @@ export function ReservationCard({
 
         {/* ② 다음 운항일 + ⑥ 기체 요약 */}
         {(nextFlightLabel || displayedAircrafts.length > 0) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground pt-1.5 border-t border-border/60">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pt-1.5 border-t border-border/60">
             {nextFlightLabel ? (
               <div
                 className="flex items-center gap-1"
-                title={t({ ko: "다음 비행", en: "Next flight" })}
+                aria-label={t({ ko: "다음 비행", en: "Next flight" })}
                 data-testid={`reservation-next-flight-${reservation.id ?? ""}`}
               >
                 <Calendar className="h-3 w-3 text-primary" />
@@ -306,7 +305,7 @@ export function ReservationCard({
             {displayedAircrafts.length > 0 ? (
               <div
                 className="flex items-center gap-1 min-w-0"
-                title="Aircraft"
+                aria-label="Aircraft"
                 data-testid={`reservation-aircrafts-${reservation.id ?? ""}`}
               >
                 <Plane className="h-3 w-3" />

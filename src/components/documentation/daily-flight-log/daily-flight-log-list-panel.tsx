@@ -1,153 +1,107 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useState } from "react";
 import { useDailyFlightLogStore } from "@/store/use-daily-flight-log-store";
-import { mockDailyFlightLogs } from "@/data/mock-daily-flight-log";
+import {
+  useDailyFlightLogList,
+  DailyFlightLog,
+  DailyFlightLogListParams,
+} from "@/services/daily-flight-log";
 import { DailyFlightLogCard } from "./daily-flight-log-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { 
-  LayoutList, 
-  TableOfContents, 
-  Plus,
-  FileText 
-} from "lucide-react";
-import { DailyFlightLogFilters } from "./daily-flight-log-filters";
+import { LayoutList, TableOfContents, FileText } from "lucide-react";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
-import { DailyFlightLog } from "@/types/documentation";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { isWithinInterval, parseISO } from "date-fns";
-import { toast } from "sonner";
 import { useLanguage } from "@/components/layout/language-provider";
+import { DailyFlightLogFilters } from "./daily-flight-log-filters";
 
 const columns: ColumnDef<DailyFlightLog>[] = [
   {
     header: "Date",
-    accessorKey: "date",
+    accessorKey: "logDate",
     cellClassName: "font-medium",
   },
   {
     header: "ID",
     accessorKey: "id",
-    cellClassName: "text-xxs font-mono text-muted-foreground",
+    cellClassName: "text-xs font-mono text-muted-foreground",
   },
   {
-    header: "PIC",
-    cell: (log) => log.flightCrews[0]?.pic || "-",
+    header: "Total Flights",
+    accessorKey: "totalFlights",
   },
   {
-    header: "Modifier",
-    accessorKey: "modifier",
+    header: "Completed",
+    accessorKey: "completedFlights",
+  },
+  {
+    header: "Duty Dispatcher",
+    accessorKey: "dutyDispatcher",
   },
   {
     header: "Updated At",
-    cell: (log) => new Date(log.updatedAt).toLocaleDateString(),
-  }
+    cell: (log) =>
+      log.updatedAt ? new Date(log.updatedAt).toLocaleDateString() : "-",
+  },
 ];
 
 export function DailyFlightLogListPanel() {
   const { t } = useLanguage();
-  const { logs, setLogs, selectedLog, setSelectedLog } = useDailyFlightLogStore();
+  const { selectedLog, setSelectedLog } = useDailyFlightLogStore();
   const [viewMode, setViewMode] = useState<"card" | "grid">("card");
   const [filters, setFilters] = useState<FilterRecord>({});
 
-  useEffect(() => {
-    // Simulate API fetch
-    setLogs(mockDailyFlightLogs);
-  }, [setLogs]);
+  // BE query params — 날짜 범위 필터는 클라이언트 사이드 처리 (dateRange 객체)
+  const listParams: DailyFlightLogListParams = {};
+  const { data: logs = [], isLoading } = useDailyFlightLogList(listParams);
 
-  const filteredLogs = useMemo(() => {
-    const dateRange = filters.dateRange;
-    const isDateRangeObj = (v: unknown): v is { from?: Date; to?: Date } =>
-      typeof v === "object" && v !== null && !Array.isArray(v);
-    const drFrom = isDateRangeObj(dateRange) ? dateRange.from : undefined;
-    const drTo = isDateRangeObj(dateRange) ? dateRange.to : undefined;
-    const crewSearch = typeof filters.crew === "string" ? filters.crew : undefined;
-    const routeSearch = typeof filters.route === "string" ? filters.route : undefined;
-    const modifierSearch = typeof filters.modifier === "string" ? filters.modifier : undefined;
+  // 클라이언트 사이드 필터링 — React Compiler 자동 메모이제이션 (useMemo 금지)
+  const dateRange = filters.dateRange;
+  const isDateRangeObj = (v: unknown): v is { from?: Date; to?: Date } =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  const drFrom = isDateRangeObj(dateRange) ? dateRange.from : undefined;
+  const drTo = isDateRangeObj(dateRange) ? dateRange.to : undefined;
+  const dispatcherSearch =
+    typeof filters.modifier === "string" ? filters.modifier : undefined;
 
-    return logs.filter((log) => {
-      // Date Range Filter
-      if (drFrom || drTo) {
-        const logDate = parseISO(log.date);
-        const from = drFrom;
-        const to = drTo || from; // If only from is selected
-
-        if (from && to) {
-          if (!isWithinInterval(logDate, { start: from, end: to })) {
-            return false;
-          }
+  const filteredLogs = logs.filter((log) => {
+    if ((drFrom || drTo) && log.logDate) {
+      const logDate = parseISO(log.logDate);
+      const from = drFrom;
+      const to = drTo ?? from;
+      if (from && to) {
+        if (!isWithinInterval(logDate, { start: from, end: to })) {
+          return false;
         }
       }
+    }
 
-      // Crew Filter (Search in all routes)
-      if (crewSearch) {
-        const search = crewSearch.toLowerCase();
-        const hasCrew = log.flightCrews.some(
-          (c) =>
-            c.pic.toLowerCase().includes(search) ||
-            c.sic.toLowerCase().includes(search)
-        );
-        if (!hasCrew) return false;
+    if (dispatcherSearch) {
+      const search = dispatcherSearch.toLowerCase();
+      if (
+        !log.dutyDispatcher?.toLowerCase().includes(search) &&
+        !log.dutyManager?.toLowerCase().includes(search)
+      ) {
+        return false;
       }
+    }
 
-      // Route Filter
-      if (routeSearch) {
-        const search = routeSearch.toLowerCase();
-        const hasRoute = log.flightCrews.some((c) =>
-          c.route.toLowerCase().includes(search)
-        );
-        if (!hasRoute) return false;
-      }
-
-      // Modifier Filter
-      if (modifierSearch) {
-        const search = modifierSearch.toLowerCase();
-        if (!log.modifier.toLowerCase().includes(search)) return false;
-      }
-
-      return true;
-    });
-  }, [logs, filters]);
-
-  const handleCreate = () => {
-    const newLog: DailyFlightLog = {
-      id: `LOG-${Date.now().toString().slice(-4)}`,
-      date: new Date().toISOString().split('T')[0],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      modifier: "Current User",
-      morningDuty: "",
-      dayDuty: "",
-      eveningDuty: "",
-      nightDuty: "",
-      flightCrews: [],
-      performance: {
-        regularRoutes: "",
-        specialNotes: "",
-        trainingAndEvaluation: ""
-      },
-      weather: {
-        departure: "",
-        destination: "",
-        route: ""
-      },
-      notams: ""
-    };
-    
-    setLogs([newLog, ...logs]);
-    setSelectedLog(newLog);
-    toast.success(t({ ko: "새로운 일일 운항 일지가 생성되었습니다.", en: "New daily flight log created." }));
-  };
+    return true;
+  });
 
   return (
     <div className="h-full min-h-0 flex flex-col p-4 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold tracking-tight">{t({ ko: "일간 비행 일지", en: "Daily Flight Log" })}</h2>
+          <h2 className="text-xl font-bold tracking-tight">
+            {t({ ko: "일간 비행 일지", en: "Daily Flight Log" })}
+          </h2>
         </div>
-        
+
         <DailyFlightLogFilters onFilter={setFilters} />
 
         <div className="flex justify-end items-center gap-2">
@@ -169,21 +123,30 @@ export function DailyFlightLogListPanel() {
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
           </div>
-          <Button size="sm" onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            New Log
-          </Button>
         </div>
       </div>
 
       <ScrollArea className="flex-1 min-h-0 pr-1">
         <div className="space-y-3 pb-4">
-          {filteredLogs.length === 0 ? (
+          {isLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-24 w-full rounded-xl" />
+              ))}
+            </div>
+          ) : filteredLogs.length === 0 ? (
             <Card className="p-8 bg-background/50">
               <div className="text-center text-muted-foreground">
                 <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                <p className="text-sm font-medium">No flight logs found</p>
-                <p className="text-xs">Try adjusting your filters</p>
+                <p className="text-sm font-medium">
+                  {t({ ko: "비행 일지 없음", en: "No flight logs found" })}
+                </p>
+                <p className="text-xs">
+                  {t({
+                    ko: "필터를 조정해보세요",
+                    en: "Try adjusting your filters",
+                  })}
+                </p>
               </div>
             </Card>
           ) : viewMode === "card" ? (
@@ -200,10 +163,13 @@ export function DailyFlightLogListPanel() {
           ) : (
             <div className="bg-background rounded-lg">
               <DataTable
-                data={filteredLogs}
-                columns={columns}
-                selectedId={selectedLog?.id || null}
-                onRowClick={setSelectedLog}
+                data={filteredLogs.map((l) => ({ ...l, id: l.id ?? "" }))}
+                columns={columns as ColumnDef<DailyFlightLog & { id: string }>[]}
+                selectedId={selectedLog?.id ?? null}
+                onRowClick={(row) => {
+                  const log = filteredLogs.find((l) => l.id === row.id);
+                  if (log) setSelectedLog(log);
+                }}
               />
             </div>
           )}

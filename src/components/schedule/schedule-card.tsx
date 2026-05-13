@@ -104,12 +104,12 @@ export function ScheduleCard({
             <DocsChips
               fplId={schedule.fplId}
               wbId={schedule.wbId}
-              briefingId={schedule.briefingId}
+              briefingId={schedule.briefingSheetId}
             />
             {schedule.reservationContractId ? (
               <Badge
                 variant="outline"
-                className="text-[10px] h-5 px-1.5 bg-muted/40 font-mono"
+                className="text-xs h-5 px-1.5 bg-muted/40 font-mono"
               >
                 <FileText className="h-3 w-3 mr-1" />
                 {schedule.reservationContractId}
@@ -138,7 +138,7 @@ export function ScheduleCard({
       <CardContent className="p-3 text-xs">
         <div className="grid grid-cols-2 gap-x-4 gap-y-2">
           {/* Row 1 col 1: Aircraft */}
-          <div className="flex items-center gap-2" title="Aircraft">
+          <div className="flex items-center gap-2" aria-label="Aircraft">
             <Plane className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="font-mono font-semibold text-foreground">
               {schedule.aircraftId ?? "-"}
@@ -146,7 +146,7 @@ export function ScheduleCard({
           </div>
 
           {/* Row 1 col 2: Flight Date */}
-          <div className="flex items-center gap-2" title="Date">
+          <div className="flex items-center gap-2" aria-label="Date">
             <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="font-medium text-foreground">
               {schedule.flightDate ?? "-"}
@@ -165,7 +165,7 @@ export function ScheduleCard({
               {scheduledDuration ? (
                 <Badge
                   variant="outline"
-                  className="ml-1 text-[10px] h-5 px-1.5 bg-muted/60 font-mono"
+                  className="ml-1 text-xs h-5 px-1.5 bg-muted/60 font-mono"
                 >
                   {scheduledDuration}
                 </Badge>
@@ -199,7 +199,7 @@ export function ScheduleCard({
               {actualDuration ? (
                 <Badge
                   variant="outline"
-                  className="ml-1 text-[10px] h-5 px-1.5 bg-muted/60 font-mono"
+                  className="ml-1 text-xs h-5 px-1.5 bg-muted/60 font-mono"
                 >
                   {actualDuration}
                 </Badge>
@@ -253,8 +253,8 @@ function DocsChips({
       {fplId && (
         <Badge
           variant="outline"
-          className="text-[10px] h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20 font-mono"
-          title="Flight Plan"
+          className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20 font-mono"
+          aria-label="Flight Plan"
         >
           FPL
         </Badge>
@@ -262,8 +262,8 @@ function DocsChips({
       {wbId && (
         <Badge
           variant="outline"
-          className="text-[10px] h-5 px-1.5 bg-purple-500/10 text-purple-600 border-purple-500/20 font-mono"
-          title="Weight & Balance"
+          className="text-xs h-5 px-1.5 bg-purple-500/10 text-purple-600 border-purple-500/20 font-mono"
+          aria-label="Weight & Balance"
         >
           W&B
         </Badge>
@@ -271,8 +271,8 @@ function DocsChips({
       {briefingId && (
         <Badge
           variant="outline"
-          className="text-[10px] h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20 font-mono"
-          title="Briefing"
+          className="text-xs h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20 font-mono"
+          aria-label="Briefing"
         >
           BRIEF
         </Badge>

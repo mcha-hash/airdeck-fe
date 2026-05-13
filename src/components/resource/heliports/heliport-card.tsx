@@ -25,7 +25,7 @@ function Cell({
 }) {
   return (
     <div className="min-w-0 space-y-0.5">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground leading-none">
         {label}
       </p>
       <p
@@ -96,8 +96,8 @@ export function HeliportCard({
                 variant="outline"
                 className={
                   heliport.nightOps
-                    ? "text-[10px] px-1.5 py-0 border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
-                    : "text-[10px] px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
+                    ? "text-xs px-1.5 py-0 border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                    : "text-xs px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
                 }
               >
                 {t({ ko: "야간운항", en: "Night Ops" })} {heliport.nightOps ? "✓" : "✗"}
@@ -108,8 +108,8 @@ export function HeliportCard({
                 variant="outline"
                 className={
                   heliport.fuelAvailable
-                    ? "text-[10px] px-1.5 py-0 border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300"
-                    : "text-[10px] px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
+                    ? "text-xs px-1.5 py-0 border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300"
+                    : "text-xs px-1.5 py-0 border-gray-400/30 bg-gray-500/10 text-gray-500"
                 }
               >
                 {t({ ko: "연료", en: "Fuel" })} {heliport.fuelAvailable ? "✓" : "✗"}

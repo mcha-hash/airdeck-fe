@@ -280,33 +280,36 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 4.1 일일운항로그 — `/documentation/daily-operation-log`
 
-- [ ] Impl: `src/services/document.ts` daily-log — list/detail/CRUD
-- [ ] Impl: 페이지/리스트 mock 제거 → API (`DailyOperationLogResponse`)
+- [ ] Impl: `src/services/daily-flight-log.ts` 신설 — list/detail/CRUD (2026-05-12 BE endpoint 신설 대기 확인)
+- [ ] Impl: 페이지/리스트 mock 제거 → API (`DailyFlightLogResponse`)
 - [ ] Impl: zustand `use-daily-flight-log-store` 를 폼 입력 상태 전용으로 축소, 서버 데이터는 TanStack Query 캐시
 - [ ] Impl: 근무 인원(morningDuty/dayDuty/eveningDuty/nightDuty) + 노선별 승무원(PIC/SIC/Mechanic/Dispatcher) 폼 필드
 - [ ] Impl: 기상·NOTAM·운항 성과 텍스트 영역
 - [ ] Test: services 단위 테스트 + 폼 검증 테스트
 
-### 4.2 브리핑 — `/documentation/briefing` (내부 `briefing_packet`)
+### 4.2 브리핑 시트 — `/documentation/briefing` (내부 `briefing_sheet`, 구 `briefing_packet`)
 
-- [ ] Impl: `/operation-schedules/{id}/briefing` GET/POST (`BriefingPacketResponse`)
-- [ ] Impl: 브리핑 PDF 다운로드 (`file_metadata` 참조)
-- [ ] Impl: 화면 골격 신규 구현 (UI 미존재)
-- [ ] Test: 브리핑 생성 후 상태 반영
+- [ ] Impl: `/api/v1/briefing-sheets` GET/POST/PUT/DELETE + `/{id}/confirm-pic` (2026-05-12 BE endpoint 신설 확인)
+- [ ] Impl: 브리핑 PDF 다운로드 (`documents` 참조)
+- [ ] Impl: 화면 골격 신규 구현 (UI 미존재), PIC 확인 워크플로우 추가
+- [ ] Impl: Briefing Sheet 데이터 모델(위험등급·위험평가·유효기간 등) 확정 후 구현 (#20 대기)
+- [ ] Test: 브리핑 생성 후 상태 반영 + confirm-pic 호출
 
-### 4.3 비행계획서(FPL) — `/documentation/operational-fpl` (내부 `operation_flightplan`)
+### 4.3 비행계획서(FPL) — `/documentation/operational-fpl` (내부 `flightplan`, 구 `operation_flightplan`)
 
-- [ ] Impl: `/operation-schedules/{id}/flightplan` GET/POST/PUT, `PATCH /status` (`OperationFlightplanResponse`)
+- [ ] Impl: `/api/v1/flightplans` GET/POST/PUT + `/{id}` (2026-05-12 BE endpoint 신설 확인, 데이터 영속화 정책 복귀)
 - [ ] Impl: 외부 제출(`POST /external/fpl/submit`) 버튼
-- [ ] Impl: 화면 골격 신규 구현
-- [ ] Test: 상태 전환 시나리오
+- [ ] Impl: 화면 골격 신규 구현, zustand draft → BE 응답 hydrate 전환 (#17 완료)
+- [ ] Impl: 이력 list 화면 (`GET /documents/fpl/{scheduleId}/list`)
+- [ ] Test: 상태 전환 시나리오 + 데이터 영속화 검증
 
 ### 4.4 중량배분(W&B) — `/documentation/wb` (내부 `weight_balance`)
 
-- [ ] Impl: `/operation-schedules/{id}/weight-balance` GET/POST/PUT (`WeightBalanceResponse`)
+- [ ] Impl: `/api/v1/operational-schedules/{id}/wb` GET/POST/PUT (기존, 유지)
 - [ ] Impl: 화면 골격 신규 구현, 자동계산 `totalWeight = basicWeight + payload + fuel`
 - [ ] Impl: 안전성 검증 UI — `totalWeight > aircraft.maxTakeoffWeight` 시 경고
-- [ ] Test: 한도 위반 시 에러 표시
+- [ ] Impl: 이력 list 화면 (`GET /documents/wb/{scheduleId}/list`)
+- [ ] Test: 한도 위반 시 에러 표시 + 이력 조회
 
 ### 4.5 첨부파일 (`file-controller`, 5 EP) — 도메인 공통 (`file_metadata`)
 

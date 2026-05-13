@@ -47,24 +47,18 @@ export function EventLogsPopover() {
   const { data, isLoading, isError } = useEventLogList();
   const markRead = useMarkEventLogRead();
 
-  const sorted = React.useMemo(() => {
-    const arr = [...(data ?? [])];
-    arr.sort((a, b) => {
-      const aT = a.actionAt ? new Date(a.actionAt).getTime() : 0;
-      const bT = b.actionAt ? new Date(b.actionAt).getTime() : 0;
-      return bT - aT;
-    });
-    return arr;
-  }, [data]);
+  const arr = [...(data ?? [])];
+  arr.sort((a, b) => {
+    const aT = a.actionAt ? new Date(a.actionAt).getTime() : 0;
+    const bT = b.actionAt ? new Date(b.actionAt).getTime() : 0;
+    return bT - aT;
+  });
+  const sorted = arr;
 
   const total = sorted.length;
-  const unreadIds = React.useMemo(
-    () =>
-      (data ?? [])
-        .filter((l) => l.isRead === false && typeof l.id === "string")
-        .map((l) => l.id as string),
-    [data]
-  );
+  const unreadIds = (data ?? [])
+    .filter((l) => l.isRead === false && typeof l.id === "string")
+    .map((l) => l.id as string);
   const unread = unreadIds.length;
   const markAllRead = useMarkAllEventLogsRead();
 
@@ -103,7 +97,7 @@ export function EventLogsPopover() {
           <ScrollText className="w-5 h-5" />
           {unread > 0 && (
             <span
-              className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[11px] font-bold min-w-[18px] h-[18px] px-1 ring-2 ring-background"
+              className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-bold min-w-[18px] h-[18px] px-1 ring-2 ring-background"
               aria-label={`${unread} unread`}
               data-testid="event-logs-popover-badge"
             >
@@ -125,7 +119,7 @@ export function EventLogsPopover() {
             {unread > 0 && (
               <Badge
                 variant="outline"
-                className="text-[10px] h-5 bg-blue-500/10 text-blue-600 border-blue-500/20"
+                className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20"
               >
                 {unread} unread
               </Badge>
@@ -205,7 +199,7 @@ export function EventLogsPopover() {
                             value={(log.severity ?? "").toUpperCase()}
                           />
                         ) : (
-                          <Badge variant="outline" className="text-[10px] h-5">
+                          <Badge variant="outline" className="text-xs h-5">
                             -
                           </Badge>
                         )}
@@ -222,7 +216,7 @@ export function EventLogsPopover() {
                             />
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground min-w-0">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
                           {log.actionBy && (
                             <span className="truncate">by {log.actionBy}</span>
                           )}
@@ -256,7 +250,7 @@ export function EventLogsPopover() {
         </div>
 
         {total > 0 && (
-          <div className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground">
+          <div className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
             {t({
               ko: `전체 ${total}건 · 스크롤로 전체 로그 확인`,
               en: `${total} total · scroll to view all logs`,

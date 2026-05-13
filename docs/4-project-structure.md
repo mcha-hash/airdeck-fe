@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.7.0      |
+| 버전        | 1.9.0      |
 | 작성일      | 2026-04-16 |
-| 최종 수정일 | 2026-04-28 |
+| 최종 수정일 | 2026-05-13 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -28,6 +28,8 @@
 | 1.5.0 | 2026-04-21 | junghoon | §5.4 스토어 패턴 및 §7.2 타입 배치 예시를 FE TS 도메인 네이밍(OperationSchedule/ReservationContract/AircraftInfo)으로 정렬, §13.2 상태값 상수 예시 UPPERCASE 통일 |
 | 1.6.0 | 2026-04-27 | junghoon | §10 파일 네이밍에 E2E (`.spec.ts`, `e2e/<카테고리>/`) 추가, §2.2 에 e2e/ 루트 디렉토리 메모 추가, §14 테스트 절 신설 (Jest 단위 + Playwright E2E 통합) |
 | 1.7.0 | 2026-04-28 | junghoon | §15 i18n 한영 변환 컨벤션 추가 |
+| 1.8.0 | 2026-05-13 | junghoon | §16 데이터 hydration·표시 검증 컨벤션 추가 (spread overlay 분기 매핑, 필드-레벨 전수 검증) |
+| 1.9.0 | 2026-05-13 | junghoon | §16.5 readOnly prop 패턴 가이드 추가 (schedule 탭 재사용 시 편집 전용 누수 점검: hook enabled, 폼 컨트롤 disabled, 자동 보정 로직 분기) |
 
 ---
 
@@ -949,3 +951,133 @@ grep -rn "t({" src/components/<new-feature> --include="*.tsx"
 ---
 
 라운드 1~5 누적 변환 약 250건+ 적용 완료. 신규 화면은 본 컨벤션을 default 로 작성한다.
+
+---
+
+## 16. 데이터 hydration · 표시 검증
+
+폼/패널의 데이터 hydration, version 전환, readOnly·편집 모드 전환 같은 **데이터 표시 작업**을 작성·검토할 때는 본 절의 규칙을 적용한다.
+"코드 변경 → tsc/lint 통과 → 보고" 패턴으로 끝내지 말고, 각 컨텍스트에서 **모든 표시 필드가 의도된 값** 인지 확인까지가 한 작업 단위다.
+
+### 16.1 Spread merge 분기 매핑 (필수)
+
+`setForm({ ...DEFAULTS, ...BE_snapshot, ...liveOverlay })` 같은 spread merge 패턴을 작성할 때, 각 source 가 **어느 컨텍스트** 에서 적용되어야 하는지 작성 시점에 명시한다.
+
+| Spread source 예시        | 의미                                                                                     | 적용 컨텍스트                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `DEFAULTS`                | 표준값 (BE 가 echo 안 하는 enum 기본값 등)                                                | 항상                                                            |
+| `BE_snapshot`             | BE 응답 그대로 (해당 version 의 historical 데이터 포함)                                   | 항상                                                            |
+| `liveOverlay` (live derive) | 외부 상태(`schedule.crew`, 현재 시각, 마스터 데이터 등) 에서 derive 한 값 — BE 를 덮어씀  | **latest 편집 / 신규 작성** 한정. historical 조회·readOnly 시 제외 |
+
+**핵심 규칙**: `liveOverlay` (또는 `derive*` / `useLive*` 류 함수의 spread 결과) 가 외부 상태에서 값을 가져와 BE 스냅샷 위에 덮어쓰는 경우, **historical version 조회 / readOnly 진입** 컨텍스트에서는 반드시 비활성화한다.
+
+**안티패턴 (실제 사례, 2026-05-13 FPL version 전환 버그)**
+
+```tsx
+// ❌ liveCrewOverlay 가 모든 컨텍스트에 무조건 적용됨
+const liveCrewOverlay = derivePilotInCommand(
+  scheduleQuery.data?.crew,
+  crewListQuery.data
+);
+setForm({
+  ...FLIGHTPLAN_DEFAULTS,
+  ...toFlightplanRequest(selectedFplRow),
+  ...liveCrewOverlay,  // historical version 조회 시에도 현재 PIC 으로 덮어씀
+});
+```
+
+→ FPL version 1/2/3/4 의 PIC 이 BE 응답에서는 각각 다른 인물인데, FE 에서 schedule 의 현재 PIC 으로 모두 덮어써져 어느 version 을 골라도 같은 이름만 표시됨.
+
+**바른 패턴**
+
+```tsx
+// ✅ historical / readOnly 컨텍스트에서는 overlay 제외
+const isHistoricalView =
+  readOnly ||
+  (effectiveVersion !== undefined && effectiveVersion !== latestVersion);
+const liveCrewOverlay = isHistoricalView
+  ? {}
+  : derivePilotInCommand(scheduleQuery.data?.crew, crewListQuery.data);
+setForm({
+  ...FLIGHTPLAN_DEFAULTS,
+  ...toFlightplanRequest(selectedFplRow),
+  ...liveCrewOverlay,
+});
+```
+
+### 16.2 필드-레벨 전수 검증
+
+데이터 표시·전환 작업 후 보고 시 **단순 "tsc/lint 통과" 는 검증으로 인정하지 않는다**. 다음을 추가로 확인한다.
+
+1. **컨텍스트 × 필드 표** 를 머릿속에라도 그린다. 각 셀에 "어떤 값이 표시되어야 하는가" 매핑.
+   - 컨텍스트 예: latest 편집 / latest readOnly / historical version 조회 / 신규 작성 / FPL 미생성
+   - 필드 예: PIC, 출발 비행장, 출발 시각, 비행 규칙, 등록기호 …
+2. **모든 컨텍스트에서 모든 필드** 가 BE 응답 또는 derive 결과와 일치하는지 확인. 한 필드만 골라 확인하지 말 것.
+3. **보고문에 검증 범위 명시**:
+   - ❌ "tsc/lint 통과"
+   - ✅ "version 1/2/3/4 전환 시 form 의 모든 필드(PIC/규칙/시각/공항/REG)가 BE 응답값으로 갱신됨 확인"
+
+### 16.3 에이전트 위임 시 검증 위임
+
+frontend-developer 등 에이전트에 hydration·표시 작업을 위임할 때 프롬프트에 다음을 **명시적으로 포함** 한다.
+
+```
+검증 요구사항:
+1. tsc/lint 통과 (필수)
+2. spread merge 의 각 source 가 컨텍스트별로 의도대로 적용되는지 분기 매핑
+3. 필드-레벨 전수 검증 — 모든 컨텍스트에서 모든 표시 필드가 BE 응답 또는 derive 결과와 일치하는지 확인
+4. 보고문에 검증 범위 명시 (어떤 필드까지 확인했는지)
+```
+
+에이전트가 단순 코드 흐름 검증으로 끝내고 "PASS" 보고하는 패턴을 차단한다.
+
+### 16.4 점검 체크리스트
+
+신규 hydration·표시 코드 추가, 또는 기존 코드 수정 시 다음을 확인한다.
+
+- [ ] setForm/setState 의 spread merge 에서 각 source 의 적용 컨텍스트가 코멘트나 분기로 명시되어 있는가?
+- [ ] `derive*` / `useLive*` / `compute*` 류 함수가 외부 상태를 BE 위에 덮어쓰는 경우, historical/readOnly 분기가 있는가?
+- [ ] hydration useEffect 의 deps 에 컨텍스트 판별 변수(`effectiveVersion`, `latestVersion`, `readOnly` 등)가 포함되어 있는가?
+- [ ] 모든 컨텍스트(latest/historical/readOnly/신규/빈 상태) 에서 모든 표시 필드를 실제로 확인했는가?
+- [ ] 보고문에 검증 범위가 명시되어 있는가?
+
+### 16.5 readOnly prop 패턴 가이드
+
+`schedule/*-tab.tsx` 류의 편집 가능한 탭 컴포넌트를 `documentation/*/detail-panel.tsx` 에서 **`readOnly={true}` 로 wrap 하여 재사용** 하는 패턴이 있다 (예: `FplDetailPanel` → `ScheduleFplTab readOnly`). 이 경우 편집 컨텍스트 전용 로직이 readOnly 컨텍스트에 누수되지 않도록 다음 규칙을 적용한다.
+
+> **재사용 자체는 권장 패턴**. 폼 정의(SECTIONS 배열) 중복을 피하고 단일 진실 소스를 유지하기 위해 readOnly prop 으로 분기하는 방식이 4-project-structure.md §4 의 컴포넌트 재사용 원칙에 부합. 단 누수 점검은 본 절을 의무 적용.
+
+#### 16.5.1 누수가 자주 발생하는 위치 (실제 사례 기반)
+
+| 위치                                         | 누수 양상                                                                                       | 해결                                                                       |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 자동 보정·overlay 함수 (`derive*` / `live*Overlay`) | 외부 상태(현재 `schedule.crew` 등) 를 BE 스냅샷 위에 spread 덮어씀 → historical PIC 등이 항상 현재값으로 표시 | `isHistoricalView` 분기 + 인라인 주석으로 `readOnly` 와 `version` 조건의 OR 의도 명시 |
+| Autofill·create 전용 derive source (`useWeightBalance` 등) | readOnly=true 에서도 항상 fetch — 호출 안 되는 핸들러 위해 네트워크 낭비                            | hook 호출 시 `scheduleId` 대신 `readOnly ? undefined : scheduleId` 전달 (또는 `enabled: !readOnly`) |
+| 커스텀 폼 컨트롤 (`DatePickerHybrid`, `TimePickerHybrid`, `SearchableCombobox` 등) | `disabled` prop 누락 시 readOnly 모드에서도 사용자 조작 가능 — DOF/EOBT 가 detail panel 에서 편집됨 | 모든 폼 컨트롤에 `disabled={readOnly}` 의무 전달. 컴포넌트 측은 `disabled?: boolean` 지원 필수 |
+| 액션 버튼 / mutation 핸들러                    | UI 는 `{!readOnly && ...}` 로 가드되지만 mutation hook (`useUpsertX` 등) 정의 자체는 실행됨           | 기능 누수는 없으나 dead code 가능성. 250라인 이상이면 추출 고려 (그 미만이면 유지하고 본 절 점검만 수행) |
+
+#### 16.5.2 신규 schedule 탭 추가 시 사전 점검 체크리스트
+
+`schedule/<feature>-tab.tsx` 신규 추가, 또는 기존 탭에 새 필드/로직 추가 시 다음을 *작성 시점에* 확인한다.
+
+- [ ] 새 폼 컨트롤(input/select/picker)에 `disabled={readOnly}` 또는 동등 가드가 적용되어 있는가? 특히 커스텀 컴포넌트(`*PickerHybrid`, `SearchableCombobox`)는 자체 disabled 지원 여부 확인.
+- [ ] 새 mutation hook (`useUpsert*` / `useDelete*` / `useUpload*`) 의 호출부 UI 가 `{!readOnly && ...}` 로 가드되는가?
+- [ ] 새 derive·overlay 함수가 외부 상태를 BE 스냅샷 위에 덮어쓰는가? 그렇다면 §16.1 의 spread merge 분기 매핑 적용. historical/readOnly 컨텍스트에서 overlay 비활성화.
+- [ ] autofill/create 전용 source 쿼리(예: `useWeightBalance`, `useCrewList` 의 일부 용도)가 readOnly 컨텍스트에서 불필요한 fetch 를 발생시키는가? 그렇다면 조건부 호출.
+- [ ] 복합 조건(`readOnly || historicalVersion`)이 있다면 각 조건이 어떤 시나리오를 커버하는지 인라인 주석으로 명시.
+
+#### 16.5.3 documentation detail panel 측 점검
+
+`documentation/*/detail-panel.tsx` 에서 schedule 탭을 wrap 할 때:
+
+- [ ] 항상 `readOnly={true}` 명시 전달 (`readOnly` 단독 prop 형태 OK).
+- [ ] detail panel 헤더에서 별도 액션 버튼(다운로드, 인쇄 등) 을 제공할 경우, schedule 탭 내부의 동일 기능 액션과 시각적·기능적 중복이 없는지 검토.
+- [ ] PR 리뷰 시 §16.5.2 체크리스트를 schedule 탭 변경분에 대해 재확인 (탭에 추가된 새 컨트롤이 readOnly 에서 비활성화되는지).
+
+#### 16.5.4 커스텀 폼 컨트롤 작성 규칙
+
+`src/components/ui/custom/` 에 새 폼 컨트롤을 추가할 때:
+
+- **`disabled?: boolean` props 의무 지원**. 기본값 `false`. 내부의 input/Button/PopoverTrigger 등 모든 인터랙티브 요소에 전파.
+- **시각 피드백**: 컨테이너에 `disabled && "cursor-not-allowed opacity-50"` 등 시각 단서.
+- **shadcn/ui 1차 컴포넌트는 이미 `disabled` 지원**. 커스텀 wrapper 작성 시 빠뜨리지 말 것.

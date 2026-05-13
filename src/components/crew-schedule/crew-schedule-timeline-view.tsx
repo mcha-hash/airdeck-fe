@@ -98,7 +98,7 @@ function FlightPopover({
             <Badge
               className={cn(
                 getTimelineBarClass(SCHEDULE_STATUS, status).bg,
-                "text-foreground border-none px-2 py-0 h-5 text-[10px] font-bold uppercase tracking-wider"
+                "text-foreground border-none px-2 py-0 h-5 text-xs font-bold uppercase tracking-wider"
               )}
             >
               {status}
@@ -107,7 +107,7 @@ function FlightPopover({
           <Separator className="opacity-50" />
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <p className="text-[10px] text-muted-foreground uppercase font-bold">
+              <p className="text-xs text-muted-foreground uppercase font-bold">
                 Schedule
               </p>
               <div className="flex items-center gap-1.5">
@@ -119,7 +119,7 @@ function FlightPopover({
               </div>
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] text-muted-foreground uppercase font-bold">
+              <p className="text-xs text-muted-foreground uppercase font-bold">
                 PIC
               </p>
               <div className="flex items-center gap-1.5">
@@ -147,42 +147,37 @@ export function CrewScheduleTimelineView({
   );
   const [durationDays, setDurationDays] = React.useState<number>(7);
 
-  const days = React.useMemo(() => {
-    if (!startDate) return [];
-    return eachDayOfInterval({
-      start: startDate,
-      end: addDays(startDate, durationDays - 1),
-    });
-  }, [startDate, durationDays]);
+  const days = !startDate
+    ? []
+    : eachDayOfInterval({
+        start: startDate,
+        end: addDays(startDate, durationDays - 1),
+      });
 
   // BE 가 ScheduleResponse.crew[] 에 배정 정보를 내려주므로, crewId(=employeeNo PK) 기준으로 매칭한다.
-  const schedulesByCrew = React.useMemo(() => {
-    const map: Record<string, Record<string, Schedule[]>> = {};
-    const safeCrew = crew || [];
-    const safeSchedules = schedules || [];
+  const schedulesByCrew: Record<string, Record<string, Schedule[]>> = {};
+  const safeCrew = crew || [];
+  const safeSchedules = schedules || [];
 
-    safeCrew.forEach((member) => {
-      const key = member.employeeNo ?? "";
-      if (!key) return;
-      map[key] = {};
-      days.forEach((day) => {
-        map[key][format(day, "yyyy-MM-dd")] = [];
-      });
+  safeCrew.forEach((member) => {
+    const key = member.employeeNo ?? "";
+    if (!key) return;
+    schedulesByCrew[key] = {};
+    days.forEach((day) => {
+      schedulesByCrew[key][format(day, "yyyy-MM-dd")] = [];
     });
+  });
 
-    safeSchedules.forEach((s) => {
-      const date = s.flightDate ?? "";
-      if (!date) return;
-      (s.crew ?? []).forEach((c) => {
-        const cid = c.crewId;
-        if (cid && map[cid] && map[cid][date]) {
-          map[cid][date].push(s);
-        }
-      });
+  safeSchedules.forEach((s) => {
+    const date = s.flightDate ?? "";
+    if (!date) return;
+    (s.crew ?? []).forEach((c) => {
+      const cid = c.crewId;
+      if (cid && schedulesByCrew[cid] && schedulesByCrew[cid][date]) {
+        schedulesByCrew[cid][date].push(s);
+      }
     });
-
-    return map;
-  }, [crew, schedules, days]);
+  });
 
   return (
     <div
@@ -248,13 +243,13 @@ export function CrewScheduleTimelineView({
               minWidth: "1000px",
             }}
           >
-            <div className="sticky left-0 z-20 bg-muted/90 backdrop-blur-sm font-bold text-center border-r border-b text-[11px] py-4 flex items-center justify-center uppercase tracking-wider text-muted-foreground">
+            <div className="sticky left-0 z-20 bg-muted/90 backdrop-blur-sm font-bold text-center border-r border-b text-xs py-4 flex items-center justify-center uppercase tracking-wider text-muted-foreground">
               Crew Member
             </div>
             {days.map((day) => (
               <div
                 key={day.toString()}
-                className="text-center font-bold text-[11px] py-4 border-r border-b last:border-r-0 bg-muted/50 uppercase tracking-tight text-muted-foreground"
+                className="text-center font-bold text-xs py-4 border-r border-b last:border-r-0 bg-muted/50 uppercase tracking-tight text-muted-foreground"
               >
                 {format(day, "MM/dd (eee)")}
               </div>
@@ -279,7 +274,7 @@ export function CrewScheduleTimelineView({
                       </span>
                       {member.employeeNo && (
                         <span
-                          className="ml-1 text-[10px] font-mono text-muted-foreground"
+                          className="ml-1 text-xs font-mono text-muted-foreground"
                           title={member.employeeNo}
                         >
                           (
@@ -295,7 +290,7 @@ export function CrewScheduleTimelineView({
                       <Badge
                         variant="outline"
                         className={cn(
-                          "px-1.5 py-0 h-4 text-[10px] font-semibold uppercase tracking-wide border",
+                          "px-1.5 py-0 h-4 text-xs font-semibold uppercase tracking-wide border",
                           CREW_ROLE_COLOR[member.crewRole ?? ""] ??
                             "bg-gray-500/10 text-gray-600 border-gray-500/20"
                         )}
@@ -338,13 +333,13 @@ export function CrewScheduleTimelineView({
                                 )}
                               >
                                 {showText && (
-                                  <div className="text-[10px] font-bold leading-none truncate">
+                                  <div className="text-xs font-bold leading-none truncate">
                                     {schedule.departureHeliportId ?? "-"}→
                                     {schedule.arrivalHeliportId ?? "-"}
                                   </div>
                                 )}
                                 {showText && durationMinutes >= threshold + 60 && (
-                                  <div className="text-[9px] text-muted-foreground leading-tight mt-1 truncate tabular-nums">
+                                  <div className="text-xs text-muted-foreground leading-tight mt-1 truncate tabular-nums">
                                     {formatLocalTime(schedule.etd)}-
                                     {formatLocalTime(schedule.eta)}
                                   </div>

@@ -471,12 +471,12 @@ export function UserDetailPanel({
                           {user.emailVerified ? (
                             <Badge
                               variant="outline"
-                              className="text-[10px] border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                              className="text-xs bg-success/10 text-success border-success/30"
                             >
                               Verified
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-xs">
                               Unverified
                             </Badge>
                           )}

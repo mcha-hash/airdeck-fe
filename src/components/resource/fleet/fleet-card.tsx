@@ -24,7 +24,7 @@ function Cell({
 }) {
   return (
     <div className="min-w-0 space-y-0.5">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-none">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground leading-none">
         {label}
       </p>
       <p

@@ -34,10 +34,7 @@ import {
   SidebarContent,
   SidebarHeader,
 } from "@/components/ui/sidebar";
-import {
-  usePermissions,
-  resolveModuleFromHref,
-} from "@/hooks/use-permissions";
+import { usePermissions, resolveModuleFromHref } from "@/hooks/use-permissions";
 import { useLanguage } from "@/components/layout/language-provider";
 
 // 한영 번역 맵 타입
@@ -73,7 +70,7 @@ const navItems: NavItem[] = [
     icon: <Clock className="w-5 h-5" />,
   },
   {
-    title: { ko: "크루 스케줄", en: "Crew Schedule" },
+    title: { ko: "승무원 스케줄", en: "Crew Schedule" },
     href: "/crew-schedule",
     icon: <Users className="w-5 h-5" />,
   },
@@ -222,8 +219,8 @@ export function AppLNB() {
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
             <BringToFront className="w-5 h-5 text-primary-foreground" />
           </div>
-          <span className="text-md font-semibold ">ACROSS</span>
-          <span className="text-md font-normal ">AIRDECK</span>
+          <span className="text-base font-semibold">ACROSS</span>
+          <span className="text-base font-normal">AIRDECK</span>
         </Link>
       </SidebarHeader>
       <SidebarContent className="p-4">
