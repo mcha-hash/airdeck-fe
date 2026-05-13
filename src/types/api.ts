@@ -324,6 +324,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-passengers/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 탑승객 사진 조회 (binary) */
+        get: operations["getPassengerPhoto"];
+        /** 탑승객 사진 업로드/교체 (multipart, image/jpeg|png|webp, max 5MB) */
+        put: operations["uploadPassengerPhoto"];
+        post?: never;
+        /** 탑승객 사진 삭제 */
+        delete: operations["deletePassengerPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer-companies/{id}": {
         parameters: {
             query?: never;
@@ -357,6 +376,25 @@ export interface paths {
         post?: never;
         /** 승무원 삭제 (force=true 로 활성 배정 무시) */
         delete: operations["deleteCrewMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crew-members/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 승무원 사진 조회 (binary) */
+        get: operations["getCrewPhoto"];
+        /** 승무원 사진 업로드/교체 (multipart, image/jpeg|png|webp, max 5MB) */
+        put: operations["uploadCrewPhoto"];
+        post?: never;
+        /** 승무원 사진 삭제 */
+        delete: operations["deleteCrewPhoto"];
         options?: never;
         head?: never;
         patch?: never;
@@ -430,6 +468,25 @@ export interface paths {
         post?: never;
         /** 기체 삭제 (force=true 로 활성 운항 무시) */
         delete: operations["deleteAircraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/aircrafts/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 기체 사진 조회 (binary) */
+        get: operations["getAircraftPhoto"];
+        /** 기체 사진 업로드/교체 (multipart, image/jpeg|png|webp, max 5MB) */
+        put: operations["uploadAircraftPhoto"];
+        post?: never;
+        /** 기체 사진 삭제 */
+        delete: operations["deleteAircraftPhoto"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3517,6 +3574,13 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        PhotoInfoResponse: {
+            contentType?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         /** @description 고객사 등록/수정 요청 — PK=businessNo 자연키 */
         CompanyRequest: {
             companyName: string;
@@ -4111,12 +4175,12 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
+            /** Format: int32 */
+            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
             unpaged?: boolean;
-            /** Format: int32 */
-            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -5536,6 +5600,89 @@ export interface operations {
             };
         };
     };
+    getPassengerPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일
+                 * @example passenger@example.com
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    uploadPassengerPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일
+                 * @example passenger@example.com
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PhotoInfoResponse"];
+                };
+            };
+        };
+    };
+    deletePassengerPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 이메일
+                 * @example passenger@example.com
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getCompany: {
         parameters: {
             query?: never;
@@ -5677,6 +5824,89 @@ export interface operations {
             query?: {
                 force?: boolean;
             };
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
+                 * @example P001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCrewPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
+                 * @example P001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    uploadCrewPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
+                 * @example P001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PhotoInfoResponse"];
+                };
+            };
+        };
+    };
+    deleteCrewPhoto: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 /**
@@ -5909,6 +6139,89 @@ export interface operations {
             query?: {
                 force?: boolean;
             };
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 등록번호
+                 * @example HL-1001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAircraftPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 등록번호
+                 * @example HL-1001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    uploadAircraftPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 등록번호
+                 * @example HL-1001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PhotoInfoResponse"];
+                };
+            };
+        };
+    };
+    deleteAircraftPhoto: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 /**

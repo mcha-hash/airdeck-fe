@@ -4,6 +4,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import {
+  deletePhoto,
+  fetchPhotoBlob,
+  uploadPhoto,
+} from "@/lib/api/photo";
 import type { components } from "@/types/api";
 
 // BE §11 customer-passenger 스키마 복원 완료 (sync 2026-04-29):
@@ -27,6 +32,7 @@ export const passengerKeys = {
     [...passengerKeys.lists(), params] as const,
   details: () => [...passengerKeys.all, "detail"] as const,
   detail: (id: string) => [...passengerKeys.details(), id] as const,
+  photo: (id: string) => [...passengerKeys.detail(id), "photo"] as const,
 };
 
 export async function fetchPassengerList(
@@ -99,6 +105,40 @@ export function useDeletePassenger() {
   return useMutation({
     mutationFn: (id: string) => deletePassenger(id),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: passengerKeys.lists() });
+    },
+  });
+}
+
+// 사진: 404 (미등록) 은 정상 케이스로 간주, retry 비활성화.
+export function usePassengerPhoto(id: string | null | undefined) {
+  return useQuery<Blob | null>({
+    queryKey: passengerKeys.photo(id ?? ""),
+    queryFn: () => fetchPhotoBlob(BASE, id as string),
+    enabled: Boolean(id),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+}
+
+export function useUploadPassengerPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file }: { id: string; file: File }) =>
+      uploadPhoto(BASE, id, file),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: passengerKeys.photo(v.id) });
+      qc.invalidateQueries({ queryKey: passengerKeys.lists() });
+    },
+  });
+}
+
+export function useDeletePassengerPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deletePhoto(BASE, id),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: passengerKeys.photo(id) });
       qc.invalidateQueries({ queryKey: passengerKeys.lists() });
     },
   });

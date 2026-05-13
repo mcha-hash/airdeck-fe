@@ -24,6 +24,7 @@
 | 2.0.1 | 2026-04-21 | junghoon | status/enum 값 대/소문자 정렬 (lowercase → UPPERCASE + underscore), BE 반환값 합의 반영 |
 | 2.0.2 | 2026-04-24 | junghoon | (예정) 7개 테이블 PK 비즈니스 키 전환 반영 — `aircraft_info.registration_no`, `crew_member.employee_no`, `customer_company.business_no`, `customer_passenger.email`, `heliport_info.heliport_code`, `reservation_contract.contract_no`, `frontend_setting.setting_key`. BE 및 FE 는 2026-04-24 반영 완료 (`04-backend-todo.md` #8), ERD 본문 필드 테이블/mermaid 의 `uuid id PK` 표기 일괄 교체는 다음 개정에서 진행. |
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 3종 엔티티 제거 — reservation_contract 가 operation_schedule 에 1:N 직결, 탑승객 명단과 승무원 배정은 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존). |
+| 2.3.0 | 2026-05-13 | junghoon | customer_passenger / aircraft_info / crew_member 3종 엔티티에 프로필 사진 컬럼 3개씩 추가 — `profile_photo` (bytea, binary), `profile_photo_content_type` (image/jpeg\|png\|webp), `profile_photo_updated_at` (timestamp). BE 가 `/api/v1/{resource}/{id}/photo` GET/PUT/DELETE endpoint 9종 신설(2026-05-13 sync-api 감지) + FE apply-ui 로 detail-panel·list-card 통합 완료. file_metadata 별도 테이블 신설 없이 각 리소스 테이블에 컬럼 추가 방식 채택. |
 
 ---
 
@@ -445,6 +446,9 @@ erDiagram
 | group | String(Enum) | NOT NULL | 그룹 (internal, external) |
 | consent_status | String(Enum) | NOT NULL | 개인정보 동의 상태 (AGREED, PENDING, WITHDRAWN) |
 | data_expiry_date | Date | - | 데이터 만료일 |
+| profile_photo | Bytea | - | 프로필 사진 binary (image/jpeg·png·webp, ≤5MB). 2026-05-13 신설 |
+| profile_photo_content_type | String | - | 사진 MIME type. 2026-05-13 신설 |
+| profile_photo_updated_at | DateTime | - | 사진 최종 갱신 시각 (cache busting 키). 2026-05-13 신설 |
 | deleted_at | DateTime | - | 소프트 삭제 시각 (NULL = 활성) |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
@@ -475,6 +479,9 @@ erDiagram
 | last_maintenance_date | DateTime | - | 마지막 정비일 |
 | next_maintenance_date | DateTime | - | 다음 정비 예정일 |
 | notes | String | - | 비고 |
+| profile_photo | Bytea | - | 기단 사진 binary (image/jpeg·png·webp, ≤5MB). 2026-05-13 신설 |
+| profile_photo_content_type | String | - | 사진 MIME type. 2026-05-13 신설 |
+| profile_photo_updated_at | DateTime | - | 사진 최종 갱신 시각 (cache busting 키). 2026-05-13 신설 |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 
@@ -496,6 +503,9 @@ erDiagram
 | license_expiry_date | Date | NOT NULL | 면허 만료일 |
 | status | String(Enum) | NOT NULL | 상태 (ACTIVE, ON_LEAVE, RETIRED) |
 | total_flight_hours | Int | - | 누적 비행 시간 |
+| profile_photo | Bytea | - | 얼굴 사진 binary (image/jpeg·png·webp, ≤5MB). 2026-05-13 신설 |
+| profile_photo_content_type | String | - | 사진 MIME type. 2026-05-13 신설 |
+| profile_photo_updated_at | DateTime | - | 사진 최종 갱신 시각 (cache busting 키). 2026-05-13 신설 |
 | created_at | DateTime | NOT NULL | 생성 일시 |
 | updated_at | DateTime | NOT NULL | 수정 일시 |
 

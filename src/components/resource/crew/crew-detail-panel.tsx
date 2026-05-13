@@ -27,8 +27,11 @@ import {
 import { cn } from "@/lib/utils";
 import {
   useActivateCrew,
+  useCrewPhoto,
   useDeactivateCrew,
+  useDeleteCrewPhoto,
   useFlightHours,
+  useUploadCrewPhoto,
   type Crew,
   type CrewRequest,
 } from "@/services/crew";
@@ -36,6 +39,7 @@ import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { crewSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
+import { PhotoUploader } from "@/components/common/photo-uploader";
 import { CrewExperienceSection } from "@/components/resource/crew/crew-experience-section";
 import { useLanguage } from "@/components/layout/language-provider";
 
@@ -111,6 +115,11 @@ export function CrewDetailPanel({
   const flightHoursQuery = useFlightHours(crewMember?.id);
   const loggedHours = flightHoursQuery.data?.totalHours ?? 0;
   const hasFlightHistory = loggedHours > 0;
+
+  // 사진 (employeeNo = id shim)
+  const photoQuery = useCrewPhoto(crewMember?.id);
+  const uploadPhotoMutation = useUploadCrewPhoto();
+  const deletePhotoMutation = useDeleteCrewPhoto();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -211,18 +220,52 @@ export function CrewDetailPanel({
       />
       {/* 상단 헤더 */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
-        <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Users className="h-5 w-5 text-primary" />
-            {isCreating
-              ? t({ ko: "신규 승무원", en: "New Crew" })
-              : t({ ko: "승무원 수정", en: "Edit Crew" })}
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating
-              ? t({ ko: "승무원 신규 등록", en: "Register new crew member" })
-              : `Crew ID: ${crewMember?.id ?? "-"}`}
-          </p>
+        <div className="flex items-center gap-3 min-w-0">
+          <PhotoUploader
+            blob={photoQuery.data}
+            name={crewMember?.crewName}
+            fallbackIcon={Users}
+            size={32}
+            isLoading={
+              uploadPhotoMutation.isPending ||
+              deletePhotoMutation.isPending ||
+              (photoQuery.isFetching && !photoQuery.data)
+            }
+            disabled={isCreating || !crewMember?.id}
+            onUpload={async (file) => {
+              if (!crewMember?.id) return;
+              try {
+                await uploadPhotoMutation.mutateAsync({
+                  id: crewMember.id,
+                  file,
+                });
+                toast.success(t({ ko: "사진이 업로드되었습니다.", en: "Photo uploaded." }));
+              } catch {
+                // apiClient 가 toast 처리
+              }
+            }}
+            onDelete={async () => {
+              if (!crewMember?.id) return;
+              try {
+                await deletePhotoMutation.mutateAsync(crewMember.id);
+                toast.success(t({ ko: "사진이 삭제되었습니다.", en: "Photo removed." }));
+              } catch {
+                // apiClient 가 toast 처리
+              }
+            }}
+          />
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold leading-tight">
+              {isCreating
+                ? t({ ko: "신규 승무원", en: "New Crew" })
+                : t({ ko: "승무원 수정", en: "Edit Crew" })}
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5 truncate">
+              {isCreating
+                ? t({ ko: "승무원 신규 등록", en: "Register new crew member" })
+                : `Crew ID: ${crewMember?.id ?? "-"}`}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {!isCreating && crewMember?.id ? (

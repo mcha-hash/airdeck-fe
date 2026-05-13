@@ -20,10 +20,17 @@ import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { Loader2, X, Trash2, Save, UserCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Passenger, PassengerRequest } from "@/services/passenger";
+import {
+  useDeletePassengerPhoto,
+  usePassengerPhoto,
+  useUploadPassengerPhoto,
+  type Passenger,
+  type PassengerRequest,
+} from "@/services/passenger";
 import { useCompanyList } from "@/services/company";
 import { passengerSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { PhotoUploader } from "@/components/common/photo-uploader";
 import { useLanguage } from "@/components/layout/language-provider";
 
 const GENDER_OPTIONS = ["MALE", "FEMALE", "OTHER"] as const;
@@ -103,6 +110,11 @@ export function PassengersDetailPanel({
   const isCreating = passenger === null;
   const isBusy = isSaving || isDeleting;
 
+  // 사진 (email PK = id shim)
+  const photoQuery = usePassengerPhoto(passenger?.id);
+  const uploadPhotoMutation = useUploadPassengerPhoto();
+  const deletePhotoMutation = useDeletePassengerPhoto();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -148,18 +160,52 @@ export function PassengersDetailPanel({
       />
       {/* 상단 헤더 */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
-        <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <UserCircle className="h-5 w-5 text-primary" />
-            {isCreating
-              ? t({ ko: "신규 승객", en: "New Passenger" })
-              : t({ ko: "승객 수정", en: "Edit Passenger" })}
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating
-              ? "탑승객 신규 등록"
-              : `Passenger ID: ${passenger?.id ?? "-"}`}
-          </p>
+        <div className="flex items-center gap-3 min-w-0">
+          <PhotoUploader
+            blob={photoQuery.data}
+            name={passenger?.passengerName}
+            fallbackIcon={UserCircle}
+            size={32}
+            isLoading={
+              uploadPhotoMutation.isPending ||
+              deletePhotoMutation.isPending ||
+              (photoQuery.isFetching && !photoQuery.data)
+            }
+            disabled={isCreating || !passenger?.id}
+            onUpload={async (file) => {
+              if (!passenger?.id) return;
+              try {
+                await uploadPhotoMutation.mutateAsync({
+                  id: passenger.id,
+                  file,
+                });
+                toast.success(t({ ko: "사진이 업로드되었습니다.", en: "Photo uploaded." }));
+              } catch {
+                // apiClient 가 toast 처리
+              }
+            }}
+            onDelete={async () => {
+              if (!passenger?.id) return;
+              try {
+                await deletePhotoMutation.mutateAsync(passenger.id);
+                toast.success(t({ ko: "사진이 삭제되었습니다.", en: "Photo removed." }));
+              } catch {
+                // apiClient 가 toast 처리
+              }
+            }}
+          />
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold leading-tight">
+              {isCreating
+                ? t({ ko: "신규 승객", en: "New Passenger" })
+                : t({ ko: "승객 수정", en: "Edit Passenger" })}
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5 truncate">
+              {isCreating
+                ? "탑승객 신규 등록"
+                : `Passenger ID: ${passenger?.id ?? "-"}`}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {!isCreating && passenger?.id ? (

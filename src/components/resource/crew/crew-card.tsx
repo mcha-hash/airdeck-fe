@@ -1,13 +1,17 @@
 "use client";
 
+import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { User, Plane } from "lucide-react";
-import type { Crew } from "@/services/crew";
+import { useCrewPhoto, type Crew } from "@/services/crew";
 import { StatusBadge } from "@/components/common/status-badge";
+import { PhotoAvatar } from "@/components/common/photo-avatar";
+import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { CREW_STATUS } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
+import { useLazyVisible } from "@/hooks/use-lazy-visible";
 
 interface CrewCardProps {
   crew: Crew;
@@ -75,19 +79,47 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
   const { t } = useLanguage();
   const hours = crew.totalFlightHours ?? 0;
   const hasHistory = hours > 0;
+  const { ref, visible } = useLazyVisible<HTMLDivElement>();
+  const photoQuery = useCrewPhoto(visible ? crew.id : null);
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
   return (
+    <div ref={ref}>
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md ${
         isSelected ? "border-primary bg-primary/5 shadow-md" : "hover:border-primary/50"
       }`}
       onClick={() => onSelect(crew)}
     >
-      <CardContent className="p-4 space-y-3">
-        {/* 헤더: [Role 배지] 이름·영문명·사번 ─── [Status · 이력 가로 한 줄] */}
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3">
+          <PhotoAvatar
+            blob={photoQuery.data}
+            name={crew.crewName}
+            fallbackIcon={User}
+            size={40}
+            onClick={
+              photoQuery.data
+                ? (e) => {
+                    e.stopPropagation();
+                    setLightboxOpen(true);
+                  }
+                : undefined
+            }
+            clickLabel={t({ ko: "사진 보기", en: "View photo" })}
+          />
+          {photoQuery.data && (
+            <PhotoLightbox
+              open={lightboxOpen}
+              onOpenChange={setLightboxOpen}
+              blob={photoQuery.data}
+              alt={crew.crewName ?? undefined}
+            />
+          )}
+          <div className="flex-1 min-w-0 space-y-3">
+        {/* 헤더: 이름·영문명·사번·Role 배지 ─── [Status · 이력 가로 한 줄] */}
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-bold text-base flex items-center gap-2 leading-tight min-w-0">
-            <User className="h-4 w-4 text-primary shrink-0" />
             <span className="truncate">{crew.crewName ?? "-"}</span>
             {crew.nameEn ? (
               <span className="text-xs font-normal text-muted-foreground truncate">
@@ -186,7 +218,10 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
             </p>
           </div>
         </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
+    </div>
   );
 }

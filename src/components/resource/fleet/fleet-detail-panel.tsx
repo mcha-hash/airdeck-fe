@@ -18,9 +18,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, X, Trash2, Save, Plane } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { Aircraft, AircraftRequest } from "@/services/aircraft";
+import {
+  useAircraftPhoto,
+  useDeleteAircraftPhoto,
+  useUploadAircraftPhoto,
+  type Aircraft,
+  type AircraftRequest,
+} from "@/services/aircraft";
 import { FLEET_STATUS, getStatusConfig } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { PhotoUploader } from "@/components/common/photo-uploader";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { useLanguage } from "@/components/layout/language-provider";
 
@@ -105,6 +112,11 @@ export function FleetDetailPanel({
   const isCreating = aircraft === null;
   const isBusy = isSaving || isDeleting;
 
+  // 사진 (registrationNo PK)
+  const photoQuery = useAircraftPhoto(aircraft?.registrationNo);
+  const uploadPhotoMutation = useUploadAircraftPhoto();
+  const deletePhotoMutation = useDeleteAircraftPhoto();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -154,18 +166,52 @@ export function FleetDetailPanel({
 
       {/* 헤더 */}
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Plane className="h-5 w-5 text-primary" />
-            {isCreating
-              ? t({ ko: "신규 항공기", en: "New Aircraft" })
-              : t({ ko: "항공기 수정", en: "Edit Aircraft" })}
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating
-              ? "Register a new aircraft to the fleet"
-              : `Registration: ${aircraft?.registrationNo ?? "-"}`}
-          </p>
+        <div className="flex items-center gap-3 min-w-0">
+          <PhotoUploader
+            blob={photoQuery.data}
+            name={aircraft?.registrationNo}
+            fallbackIcon={Plane}
+            size={32}
+            isLoading={
+              uploadPhotoMutation.isPending ||
+              deletePhotoMutation.isPending ||
+              (photoQuery.isFetching && !photoQuery.data)
+            }
+            disabled={isCreating || !aircraft?.registrationNo}
+            onUpload={async (file) => {
+              if (!aircraft?.registrationNo) return;
+              try {
+                await uploadPhotoMutation.mutateAsync({
+                  id: aircraft.registrationNo,
+                  file,
+                });
+                toast.success(t({ ko: "사진이 업로드되었습니다.", en: "Photo uploaded." }));
+              } catch {
+                // apiClient 가 toast 처리
+              }
+            }}
+            onDelete={async () => {
+              if (!aircraft?.registrationNo) return;
+              try {
+                await deletePhotoMutation.mutateAsync(aircraft.registrationNo);
+                toast.success(t({ ko: "사진이 삭제되었습니다.", en: "Photo removed." }));
+              } catch {
+                // apiClient 가 toast 처리
+              }
+            }}
+          />
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-foreground leading-tight">
+              {isCreating
+                ? t({ ko: "신규 항공기", en: "New Aircraft" })
+                : t({ ko: "항공기 수정", en: "Edit Aircraft" })}
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5 truncate">
+              {isCreating
+                ? "Register a new aircraft to the fleet"
+                : `Registration: ${aircraft?.registrationNo ?? "-"}`}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {!isCreating && aircraft?.registrationNo ? (

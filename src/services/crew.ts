@@ -4,6 +4,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import {
+  deletePhoto,
+  fetchPhotoBlob,
+  uploadPhoto,
+} from "@/lib/api/photo";
 import type { components } from "@/types/api";
 
 export type Crew = components["schemas"]["CrewMemberResponse"];
@@ -34,6 +39,7 @@ export const crewKeys = {
     [...crewKeys.detail(id), "flight-hours", period ?? "all"] as const,
   availability: (id: string, params: AvailabilityParams) =>
     [...crewKeys.detail(id), "availability", params] as const,
+  photo: (id: string) => [...crewKeys.detail(id), "photo"] as const,
 };
 
 export async function fetchCrewList(
@@ -184,6 +190,40 @@ export function useActivateCrew() {
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: crewKeys.lists() });
       qc.invalidateQueries({ queryKey: crewKeys.detail(v.id) });
+    },
+  });
+}
+
+// 사진: 404 (미등록) 은 정상 케이스로 간주, retry 비활성화.
+export function useCrewPhoto(id: string | null | undefined) {
+  return useQuery<Blob | null>({
+    queryKey: crewKeys.photo(id ?? ""),
+    queryFn: () => fetchPhotoBlob(BASE, id as string),
+    enabled: Boolean(id),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+}
+
+export function useUploadCrewPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file }: { id: string; file: File }) =>
+      uploadPhoto(BASE, id, file),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: crewKeys.photo(v.id) });
+      qc.invalidateQueries({ queryKey: crewKeys.lists() });
+    },
+  });
+}
+
+export function useDeleteCrewPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deletePhoto(BASE, id),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: crewKeys.photo(id) });
+      qc.invalidateQueries({ queryKey: crewKeys.lists() });
     },
   });
 }

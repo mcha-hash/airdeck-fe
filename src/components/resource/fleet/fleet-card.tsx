@@ -1,10 +1,15 @@
 "use client";
 
+import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import type { Aircraft } from "@/services/aircraft";
+import { Plane } from "lucide-react";
+import { useAircraftPhoto, type Aircraft } from "@/services/aircraft";
 import { StatusBadge } from "@/components/common/status-badge";
+import { PhotoAvatar } from "@/components/common/photo-avatar";
+import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { FLEET_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { useLazyVisible } from "@/hooks/use-lazy-visible";
 
 interface FleetCardProps {
   aircraft: Aircraft;
@@ -42,15 +47,46 @@ function Cell({
 export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
   const { t } = useLanguage();
   const model = aircraft.aircraftModel ?? aircraft.aircraftType;
+  const { ref, visible } = useLazyVisible<HTMLDivElement>();
+  const photoQuery = useAircraftPhoto(
+    visible ? aircraft.registrationNo : null
+  );
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
   return (
+    <div ref={ref}>
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md group ${
         isSelected ? "border-primary bg-primary/5 shadow-md" : "hover:border-primary/50"
       }`}
       onClick={() => onSelect(aircraft)}
     >
-      <CardContent className="p-4 space-y-3">
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3">
+          <PhotoAvatar
+            blob={photoQuery.data}
+            name={aircraft.registrationNo}
+            fallbackIcon={Plane}
+            size={40}
+            onClick={
+              photoQuery.data
+                ? (e) => {
+                    e.stopPropagation();
+                    setLightboxOpen(true);
+                  }
+                : undefined
+            }
+            clickLabel={t({ ko: "사진 보기", en: "View photo" })}
+          />
+          {photoQuery.data && (
+            <PhotoLightbox
+              open={lightboxOpen}
+              onOpenChange={setLightboxOpen}
+              blob={photoQuery.data}
+              alt={aircraft.registrationNo ?? undefined}
+            />
+          )}
+          <div className="flex-1 min-w-0 space-y-3">
         {/* 헤더: 등록번호 + 기종·제조사(우측) + 상태 배지 */}
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-bold text-base font-mono leading-tight flex items-center gap-2 min-w-0">
@@ -97,7 +133,10 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
           />
           <Cell label="AOC" value={aircraft.aocNo ?? ""} mono />
         </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
+    </div>
   );
 }

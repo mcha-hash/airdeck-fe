@@ -1,10 +1,14 @@
 "use client";
 
+import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Building2, UserCircle, Phone, Mail, Globe } from "lucide-react";
-import type { Passenger } from "@/services/passenger";
+import { usePassengerPhoto, type Passenger } from "@/services/passenger";
+import { PhotoAvatar } from "@/components/common/photo-avatar";
+import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { useLanguage } from "@/components/layout/language-provider";
+import { useLazyVisible } from "@/hooks/use-lazy-visible";
 
 interface PassengerCardProps {
   passenger: Passenger;
@@ -28,19 +32,47 @@ export function PassengerCard({
       : intExt === "EXTERNAL"
         ? { label: t({ ko: "외부", en: "External" }), cls: "bg-purple-500/10 text-purple-600 border-purple-500/20" }
         : null;
+  const { ref, visible } = useLazyVisible<HTMLDivElement>();
+  const photoQuery = usePassengerPhoto(visible ? passenger.id : null);
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
   return (
+    <div ref={ref}>
     <Card
       className={`py-0 cursor-pointer transition-all hover:shadow-md ${
         isSelected ? "border-primary bg-primary/5 shadow-md" : "hover:border-primary/50"
       }`}
       onClick={() => onSelect(passenger)}
     >
-      <CardContent className="p-4 space-y-2">
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3">
+          <PhotoAvatar
+            blob={photoQuery.data}
+            name={passenger.passengerName}
+            fallbackIcon={UserCircle}
+            size={40}
+            onClick={
+              photoQuery.data
+                ? (e) => {
+                    e.stopPropagation();
+                    setLightboxOpen(true);
+                  }
+                : undefined
+            }
+            clickLabel={t({ ko: "사진 보기", en: "View photo" })}
+          />
+          {photoQuery.data && (
+            <PhotoLightbox
+              open={lightboxOpen}
+              onOpenChange={setLightboxOpen}
+              blob={photoQuery.data}
+              alt={passenger.passengerName ?? undefined}
+            />
+          )}
+          <div className="flex-1 min-w-0 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <h3 className="font-bold text-base flex items-center gap-2 leading-tight">
-              <UserCircle className="h-4 w-4 text-primary shrink-0" />
               <span className="truncate">{passenger.passengerName ?? "-"}</span>
               {passenger.nameEn ? (
                 <span className="text-xs font-normal text-muted-foreground truncate">
@@ -56,7 +88,7 @@ export function PassengerCard({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground pl-6">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {passenger.email ? (
             <span className="flex items-center gap-1 min-w-0">
               <Mail className="h-3 w-3 shrink-0" />
@@ -84,7 +116,10 @@ export function PassengerCard({
             </span>
           ) : null}
         </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
+    </div>
   );
 }

@@ -13,10 +13,11 @@
 - [실행계획](./02-execution-plan.md)
 - [백엔드 도메인 핸드오프](./03-backend-domain-handoff.md) — 이 대기 항목들을 포함한 FE 관점 도메인 요약
 
-### 요약 (2026-05-12 기준)
+### 요약 (2026-05-13 기준)
 
 | #  | 항목                                        | 상태         | 다음 액션 / 잔여                                       |
 | -- | ----------------------------------------- | ---------- | ------------------------------------------------- |
+| 23 | 리소스 사진 업로드 API 3종 (passenger/crew/aircraft) | ✅ 완료 | 2026-05-13 sync-api — `GET/PUT/DELETE /api/v1/{customer-passengers\|crew-members\|aircrafts}/{id}/photo` 신설. 2026-05-13 apply-ui — FE 반영 완료 (공통 `PhotoAvatar`/`PhotoUploader` + 3 service photo hooks + detail-panel 헤더 32px + list-card 40px). 사람 판단: BE 저장 방식 불명 → 01-erd.md 보류 |
 | 22 | W&B 리소스 standalone 화 + Response 스키마 재설계 | ✅ 완료 | 2026-05-12 sync-api — `/operational-schedules/{id}/wb` 폐기 → `/weight-balances` standalone. 평면 필드 → nested (`load: { fuelKg, baggageKg }`, `result: { aggregates, checks }`). `WeightBalanceCreateRequest` / `UpdateRequest` 분리. FE: weight-balance.ts·schedule-wb-tab·flightplan-derive·wb-manifest-calculator·테스트 일괄 마이그레이션 완료. |
 | 21 | Daily Flight Log endpoint 신설 | 🟢 반영됨 | 2026-05-12 — BE `POST/GET/PUT/DELETE /api/v1/daily-flight-logs` + `/{id}` 신설. 상태 ✅ 완료 |
 | 20 | Briefing → Briefing Sheet rename + PIC 확인 endpoint | 🟢 반영됨 | 2026-05-12 — BE `POST/GET/PUT/DELETE /api/v1/briefing-sheets` + `/{id}/confirm-pic` 신설. FE 측 schedule-briefing-tab 의 confirm-pic 워크플로우 보강 필요 (Phase C). 상태 ✅ 완료 |
@@ -226,6 +227,32 @@
 ---
 
 ## 완료
+
+### 23. 리소스 사진 업로드 API 3종 (passenger / crew / aircraft) — 2026-05-13 BE 자발 추가 + 같은 날 FE 반영 완료
+- **상태**: 🟢 BE/FE 모두 반영
+  - BE: 2026-05-13 sync-api 감지 (FE 요청 항목이 아닌 BE 측 신규 추가)
+  - FE: 2026-05-13 apply-ui 로 detail-panel + list-card 통합 완료
+- **신규 endpoint (9개, 3 리소스 × GET/PUT/DELETE)**:
+  - `GET/PUT/DELETE /api/v1/customer-passengers/{id}/photo`
+  - `GET/PUT/DELETE /api/v1/crew-members/{id}/photo`
+  - `GET/PUT/DELETE /api/v1/aircrafts/{id}/photo`
+- **요청/응답 스펙**:
+  - `GET`: binary 응답 (`*/*` content-type, 저장된 이미지 형식 그대로). 사진 미등록 시 4xx → FE 가 placeholder 폴백
+  - `PUT`: `multipart/form-data` `file` 필드. 허용 mime: `image/jpeg | png | webp`, 최대 5MB → `PhotoInfoResponse`
+  - `DELETE`: 204 No Content
+- **신규 DTO**: `PhotoInfoResponse { contentType?: string, sizeBytes?: number, updatedAt?: date-time }`
+- **FE 반영 완료**:
+  - `src/lib/api/photo.ts` 신설 — `validatePhotoFile`(mime/5MB), `fetchPhotoBlob`, `uploadPhoto`(multipart), `deletePhoto` 공통 헬퍼
+  - `src/services/{crew,passenger,aircraft}.ts` — 각각 `useXxxPhoto` / `useUploadXxxPhoto` / `useDeleteXxxPhoto` hooks 추가
+  - `src/components/common/photo-avatar.tsx` (40px 원형, initials/icon fallback)
+  - `src/components/common/photo-uploader.tsx` (32px 원형 + Dropdown 메뉴 Upload/Change/Remove, hover camera overlay, 로딩 spinner)
+  - detail-panel 3종 헤더 좌측 아이콘 자리 → `PhotoUploader` 교체
+  - list-card 3종 좌측 → `PhotoAvatar` 추가
+  - 단위 테스트: `lib/api/__test__/photo.test.ts` (6 case), `components/common/__test__/photo-avatar.test.tsx` (6 case)
+- **BE 저장 방식 확정 (2026-05-13)**:
+  - 각 리소스 테이블 (`crew_member` / `customer_passenger` / `aircraft_info`) 에 3컬럼 추가 방식 — `profile_photo` (bytea), `profile_photo_content_type` (text), `profile_photo_updated_at` (timestamp)
+  - 01-erd.md §3.4 / §3.6 / §3.7 갱신 완료 (v2.3.0)
+  - file_metadata 통합 스키마(§3.18) 와 분리 — 운항 문서 PDF 와 리소스 사진은 라이프사이클이 다름
 
 ### 13. 신규 도메인 3종 추가 (Ops Clearance / Military Permit / Waypoint) — 2026-04-29 BE 반영, 2026-05-12 FE 완료
 - **BE 변경 (sync-api 감지)**:
