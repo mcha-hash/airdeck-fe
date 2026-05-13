@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   type Schedule,
   type ScheduleRequest,
@@ -30,8 +31,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CalendarWithSelects } from "@/components/ui/custom/calendar-with-selects";
-import { format, addDays, eachDayOfInterval, startOfWeek } from "date-fns";
-import { SCHEDULE_STATUS, getTimelineBarClass } from "@/lib/status";
+import { format, addDays, eachDayOfInterval, startOfWeek, startOfMonth, endOfMonth, addMonths } from "date-fns";
+import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,11 +45,12 @@ const DRAG_THRESHOLD_PX = 3;
 const LOCKED_STATUSES = new Set(["IN_FLIGHT", "FINISHED", "CANCELED"]);
 
 // 뷰 모드(durationDays)별 시간 마커 — 헤더 라벨·셀 내부 vertical grid line 모두 같은 배열 사용
-// 1일: 매 2시간 (12개), 3일: 매 6시간 (4개), 7일: 매 12시간 (2개)
+// 1일: 매 2시간 (12개), 3일: 매 6시간 (4개), 7일: 매 12시간 (2개), 30일: 없음(셀 폭 부족)
 const HOUR_MARKERS_BY_DURATION: Record<number, readonly number[]> = {
   1: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22],
   3: [0, 6, 12, 18],
   7: [0, 12],
+  30: [],
 };
 
 function getHourMarkers(durationDays: number): readonly number[] {
@@ -220,7 +222,6 @@ function getBarStyles(schedule: Schedule) {
     style: {
       left: `${(startMinutes / total) * 100}%`,
       width: `${(duration / total) * 100}%`,
-      minWidth: "24px",
     } as React.CSSProperties,
     durationMinutes: duration,
     startMinutes,
@@ -256,6 +257,19 @@ const POPOVER_STATUS_COLORS: Record<string, string> = {
   CANCELED:  "bg-red-500/10 text-red-600 border-red-500/20",
 };
 
+// 타임라인 바 전용 진한 톤 — 작은 셀에서도 색 식별이 쉽도록 bg /30, border /70 적용
+const TIMELINE_BAR_COLORS: Record<string, { bg: string; border: string }> = {
+  PENDING:   { bg: "bg-yellow-500/30", border: "border-yellow-600/70" },
+  PLANNED:   { bg: "bg-gray-400/40",   border: "border-gray-500/70" },
+  CONFIRMED: { bg: "bg-blue-500/30",   border: "border-blue-600/70" },
+  IN_FLIGHT: { bg: "bg-green-500/35",  border: "border-green-600/80" },
+  FINISHED:  { bg: "bg-purple-500/30", border: "border-purple-600/70" },
+  CANCELED:  { bg: "bg-red-500/30",    border: "border-red-600/70" },
+};
+const DEFAULT_BAR_COLOR = { bg: "bg-gray-400/40", border: "border-gray-500/70" };
+const getBarColor = (status: string | undefined) =>
+  TIMELINE_BAR_COLORS[(status ?? "").toUpperCase()] ?? DEFAULT_BAR_COLOR;
+
 function FlightPopover({
   schedule,
   children,
@@ -281,12 +295,25 @@ function FlightPopover({
         align="start"
       >
         <div className="p-4 space-y-3">
-          {/* 헤더: aircraft + route / status badge */}
+          {/* 헤더: aircraft + route / status badge — aircraft 클릭 시 스케줄 상세로 이동 */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-col gap-1 min-w-0">
-              <p className="font-semibold text-base leading-none tracking-tight text-foreground truncate">
-                {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
-              </p>
+              {schedule.id ? (
+                <Link
+                  href={`/schedule?id=${encodeURIComponent(schedule.id)}`}
+                  className="font-semibold text-base leading-none tracking-tight text-foreground truncate hover:text-primary hover:underline underline-offset-2 transition-colors"
+                  title={t({
+                    ko: "스케줄 상세로 이동",
+                    en: "Open schedule detail",
+                  })}
+                >
+                  {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
+                </Link>
+              ) : (
+                <p className="font-semibold text-base leading-none tracking-tight text-foreground truncate">
+                  {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground font-medium">
                 {schedule.departureHeliportId ?? "-"} →{" "}
                 {schedule.arrivalHeliportId ?? "-"}
@@ -716,10 +743,11 @@ export function CrewScheduleTimelineView({
     };
   }, [drag, updateMutation, qc, safeSchedules, t]);
 
-  // 7일 모드는 항상 해당 주의 월요일을 기준으로 days 생성
+  // 7일 모드는 해당 주의 월요일, 30일 모드는 해당 월의 1일을 기준으로 days 생성
   const effectiveStart = React.useMemo(() => {
     if (!startDate) return undefined;
     if (durationDays === 7) return startOfWeek(startDate, { weekStartsOn: 1 });
+    if (durationDays === 30) return startOfMonth(startDate);
     return startDate;
   }, [startDate, durationDays]);
 
@@ -738,7 +766,11 @@ export function CrewScheduleTimelineView({
     ? []
     : eachDayOfInterval({
         start: effectiveStart,
-        end: addDays(effectiveStart, durationDays - 1),
+        // 30일 모드는 해당 월의 마지막 날까지(28~31일), 그 외는 고정 N일
+        end:
+          durationDays === 30
+            ? endOfMonth(effectiveStart)
+            : addDays(effectiveStart, durationDays - 1),
       });
 
   // BE 가 ScheduleResponse.crew[] 에 배정 정보를 내려주므로, crewId(=employeeNo PK) 기준으로 매칭한다.
@@ -769,16 +801,17 @@ export function CrewScheduleTimelineView({
       className="w-full h-full flex flex-col space-y-4"
       data-testid="crew-schedule-timeline"
     >
-      <div className="flex items-center gap-4 mb-2 flex-none">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 flex-none">
         <h3 className="text-sm font-semibold">{t({ ko: "타임라인 범위", en: "Timeline Range" })}</h3>
         <Select
           value={String(durationDays)}
           onValueChange={(value) => {
             const next = Number(value);
             setDurationDays(next);
-            // 7일 모드로 전환 시 현재 startDate 를 해당 주 월요일로 보정
             if (next === 7 && startDate) {
               setStartDate(startOfWeek(startDate, { weekStartsOn: 1 }));
+            } else if (next === 30 && startDate) {
+              setStartDate(startOfMonth(startDate));
             }
           }}
         >
@@ -789,6 +822,7 @@ export function CrewScheduleTimelineView({
             <SelectItem value="1">{t({ ko: "1일", en: "1 Day" })}</SelectItem>
             <SelectItem value="3">{t({ ko: "3일", en: "3 Days" })}</SelectItem>
             <SelectItem value="7">{t({ ko: "7일", en: "7 Days" })}</SelectItem>
+            <SelectItem value="30">{t({ ko: "한 달", en: "1 Month" })}</SelectItem>
           </SelectContent>
         </Select>
         <div className="flex items-center gap-1">
@@ -803,6 +837,8 @@ export function CrewScheduleTimelineView({
               setStartDate(
                 durationDays === 7
                   ? startOfWeek(today, { weekStartsOn: 1 })
+                  : durationDays === 30
+                  ? startOfMonth(today)
                   : today
               );
             }}
@@ -818,6 +854,7 @@ export function CrewScheduleTimelineView({
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
+                if (durationDays === 30) return startOfMonth(addMonths(prev, -1));
                 const shifted = addDays(prev, -durationDays);
                 if (durationDays === 7) return startOfWeek(shifted, { weekStartsOn: 1 });
                 return shifted;
@@ -846,9 +883,10 @@ export function CrewScheduleTimelineView({
                   if (date instanceof Date) resolved = date;
                   else if (Array.isArray(date)) resolved = date[0];
                   else resolved = undefined;
-                  // 7일 모드면 선택한 날짜가 속한 주의 월요일로 스냅
                   if (resolved && durationDays === 7) {
                     resolved = startOfWeek(resolved, { weekStartsOn: 1 });
+                  } else if (resolved && durationDays === 30) {
+                    resolved = startOfMonth(resolved);
                   }
                   setStartDate(resolved);
                 }}
@@ -867,6 +905,7 @@ export function CrewScheduleTimelineView({
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
+                if (durationDays === 30) return startOfMonth(addMonths(prev, 1));
                 const shifted = addDays(prev, durationDays);
                 if (durationDays === 7) return startOfWeek(shifted, { weekStartsOn: 1 });
                 return shifted;
@@ -875,6 +914,46 @@ export function CrewScheduleTimelineView({
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
+        </div>
+
+        {/* 범례 — 우측 상단 (좁은 화면에선 다음 줄로 wrap) */}
+        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {t({ ko: "범례", en: "Legend" })}
+          </span>
+          {Object.entries(SCHEDULE_STATUS).map(([key, config]) => {
+            const { bg, border } = getBarColor(key);
+            return (
+              <span key={key} className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-block h-3 w-4 rounded border shrink-0",
+                    bg,
+                    border
+                  )}
+                />
+                <span>
+                  {typeof config.label === "string"
+                    ? config.label
+                    : t(config.label)}
+                </span>
+              </span>
+            );
+          })}
+          <span className="flex items-center gap-1.5">
+            <span
+              className="inline-block h-3 w-4 rounded border border-dashed border-muted-foreground/30 shrink-0"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(45deg, rgba(148,163,184,0.4) 0 3px, rgba(148,163,184,0.1) 3px 6px)",
+              }}
+            />
+            <span>{t({ ko: "12h 휴식", en: "12h Rest" })}</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-0.5 bg-red-500/70 shrink-0" />
+            <span>{t({ ko: "현재 시각", en: "Now" })}</span>
+          </span>
         </div>
       </div>
 
@@ -891,7 +970,8 @@ export function CrewScheduleTimelineView({
             className="grid transition-all duration-200"
             style={{
               gridTemplateColumns: `140px repeat(${days.length}, 1fr)`,
-              minWidth: "1000px",
+              // 30일 모드는 셀이 너무 좁아지지 않도록 grid 폭 확대 (가로 스크롤)
+              minWidth: durationDays === 30 ? "1800px" : "1000px",
             }}
           >
             <div className="sticky left-0 z-20 bg-muted/90 backdrop-blur-sm font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
@@ -911,7 +991,11 @@ export function CrewScheduleTimelineView({
                       : "bg-muted/50 text-muted-foreground"
                   )}
                 >
-                  <div className="py-2">{format(day, "MM/dd (eee)")}</div>
+                  <div className="py-2">
+                    {durationDays === 30
+                      ? format(day, "d")
+                      : format(day, "MM/dd (eee)")}
+                  </div>
                   <HourLabelsBand
                     markers={hourMarkers}
                     nowMinutes={isToday ? nowMinutes : undefined}
@@ -1010,11 +1094,10 @@ export function CrewScheduleTimelineView({
                             const restEnd = Math.min(etaMin + 720, 1440);
                             const widthMin = restEnd - etaMin;
                             if (widthMin <= 0) return null;
-                            const showLabel = widthMin >= 180; // 3h 이상이면 라벨
                             return (
                               <div
                                 key={`rest-${s.id ?? Math.random()}`}
-                                className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3]"
+                                className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border"
                                 style={{
                                   left: `${(etaMin / 1440) * 100}%`,
                                   width: `${(widthMin / 1440) * 100}%`,
@@ -1022,13 +1105,7 @@ export function CrewScheduleTimelineView({
                                     "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                 }}
                                 title={t({ ko: "12시간 휴식 (이동 불가)", en: "12h rest (locked)" })}
-                              >
-                                {showLabel && (
-                                  <span className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted-foreground/70 select-none">
-                                    REST 12h
-                                  </span>
-                                )}
-                              </div>
+                              />
                             );
                           })}
 
@@ -1044,11 +1121,10 @@ export function CrewScheduleTimelineView({
                               const etaMin = timeToMinutes(etaHhmm);
                               const overflow = etaMin + 720 - 1440;
                               if (overflow <= 0) return null;
-                              const showLabel = overflow >= 180;
                               return (
                                 <div
                                   key={`rest-overflow-${s.id ?? Math.random()}`}
-                                  className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3]"
+                                  className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border"
                                   style={{
                                     left: "0%",
                                     width: `${(overflow / 1440) * 100}%`,
@@ -1056,13 +1132,7 @@ export function CrewScheduleTimelineView({
                                       "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                   }}
                                   title={t({ ko: "이전 운항의 12시간 휴식 (이동 불가)", en: "12h rest (locked)" })}
-                                >
-                                  {showLabel && (
-                                    <span className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted-foreground/70 select-none">
-                                      REST
-                                    </span>
-                                  )}
-                                </div>
+                                />
                               );
                             });
                         })()}
@@ -1078,7 +1148,9 @@ export function CrewScheduleTimelineView({
                               ? 45
                               : durationDays === 3
                               ? 90
-                              : 150;
+                              : durationDays === 7
+                              ? 150
+                              : 1441; // 30일 모드: 사실상 텍스트 표시 안 함
                           const showText = durationMinutes >= threshold;
                           const status = schedule.status ?? "planned";
                           const locked = isScheduleLocked(schedule, dateStr);
@@ -1133,9 +1205,12 @@ export function CrewScheduleTimelineView({
                                     : undefined
                                 }
                                 className={cn(
-                                  "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg p-2 flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10",
-                                  getTimelineBarClass(SCHEDULE_STATUS, status).bg,
-                                  getTimelineBarClass(SCHEDULE_STATUS, status).border,
+                                  // p-2 는 showText 일 때만 — padding 16 + border 2 = 18px 최소폭이 강제되어
+                                  // 짧은 운항 바가 부풀어 REST 와 겹치는 문제 방지
+                                  "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border",
+                                  showText && "p-2",
+                                  getBarColor(status).bg,
+                                  getBarColor(status).border,
                                   locked
                                     ? "cursor-not-allowed opacity-70"
                                     : isDragging
