@@ -44,7 +44,8 @@ type DocGroup = {
 // filteredDocs 를 scheduleId 별로 묶어 그룹 배열로 변환
 function groupBySchedule(
   docs: Document[],
-  scheduleById: Map<string, Schedule>
+  scheduleById: Map<string, Schedule>,
+  t: (m: { ko: string; en: string }) => string
 ): DocGroup[] {
   const map = new Map<string, Document[]>();
   for (const doc of docs) {
@@ -61,7 +62,7 @@ function groupBySchedule(
     const latestCreatedAt = list[0]?.createdAt;
     const scheduleNo =
       scheduleId === "__orphan__"
-        ? "기타"
+        ? t({ ko: "기타", en: "Others" })
         : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
     groups.push({ scheduleId, scheduleNo, docs: list, latestCreatedAt });
   }
@@ -76,12 +77,13 @@ function groupBySchedule(
   return groups;
 }
 
-// 그리드뷰 컬럼 — scheduleById 는 렌더 시점 클로저 참조
+// 그리드뷰 컬럼 — scheduleById 와 t 를 인자로 받아 컴포넌트 외부에서 호출 가능
 const buildColumns = (
-  scheduleById: Map<string, Schedule>
+  scheduleById: Map<string, Schedule>,
+  t: (m: { ko: string; en: string }) => string
 ): ColumnDef<DocRow>[] => [
   {
-    header: "Schedule No",
+    header: t({ ko: "스케줄 번호", en: "Schedule No" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-";
@@ -89,12 +91,12 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: "Version",
+    header: t({ ko: "버전", en: "Version" }),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: "Date",
+    header: t({ ko: "날짜", en: "Date" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.flightDate ?? doc.docDate ?? "-";
@@ -102,7 +104,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: "Callsign",
+    header: t({ ko: "콜사인", en: "Callsign" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.callsign ?? "-";
@@ -110,7 +112,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: "Aircraft",
+    header: t({ ko: "기체", en: "Aircraft" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.aircraftId ?? "-";
@@ -118,7 +120,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: "Route",
+    header: t({ ko: "노선", en: "Route" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       if (!s) return "-";
@@ -127,7 +129,7 @@ const buildColumns = (
     cellClassName: "text-xs",
   },
   {
-    header: "Status",
+    header: t({ ko: "상태", en: "Status" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.status ?? "-";
@@ -135,17 +137,17 @@ const buildColumns = (
     cellClassName: "text-xs font-mono",
   },
   {
-    header: "Created By",
+    header: t({ ko: "등록자", en: "Created By" }),
     cell: (doc) => doc.createdBy ?? "-",
     cellClassName: "text-xs text-muted-foreground",
   },
   {
-    header: "Created At",
+    header: t({ ko: "등록일시", en: "Created At" }),
     cell: (doc) => (doc.createdAt ? doc.createdAt.slice(0, 10) : "-"),
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: "Filename",
+    header: t({ ko: "파일명", en: "Filename" }),
     cell: (doc) => doc.originalFilename ?? "-",
     cellClassName: "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
   },
@@ -170,7 +172,7 @@ export function FplListPanel() {
     if (s.id) scheduleById.set(s.id, s);
   }
 
-  const columns = buildColumns(scheduleById);
+  const columns = buildColumns(scheduleById, t);
 
   const handleSelect = (doc: Document) => {
     const key = `${doc.scheduleId ?? doc.id ?? ""}-${doc.version ?? 0}`;
@@ -327,7 +329,7 @@ export function FplListPanel() {
           ) : (
             // 그리드뷰 — scheduleId 기반 섹션 헤더 그룹핑 (옵션 B: 자체 table)
             (() => {
-              const groups = groupBySchedule(filteredDocs, scheduleById);
+              const groups = groupBySchedule(filteredDocs, scheduleById, t);
               if (groups.length === 0) {
                 return (
                   <Card className="p-8 bg-background/50">
@@ -356,7 +358,9 @@ export function FplListPanel() {
                       </tr>
                     </thead>
                     <tbody>
-                      {groups.map((group) => (
+                      {groups.map((group) => {
+                        const groupSchedule = scheduleById.get(group.scheduleId);
+                        return (
                         <React.Fragment key={group.scheduleId}>
                           {/* 섹션 헤더 row */}
                           <tr className="bg-muted/40 border-t-2 border-primary/30">
@@ -364,10 +368,15 @@ export function FplListPanel() {
                               <div className="flex items-center gap-2 text-sm font-semibold">
                                 <SquareChartGantt className="h-3.5 w-3.5 text-primary" />
                                 <span>{group.scheduleNo}</span>
+                                {groupSchedule?.callsign && (
+                                  <span className="font-mono text-xs text-muted-foreground font-normal">
+                                    {groupSchedule.callsign}
+                                  </span>
+                                )}
                                 <span className="text-muted-foreground">·</span>
                                 <Badge variant="outline" className="font-mono text-xs">
                                   {group.docs.length}{" "}
-                                  {t({ ko: "revisions", en: "revisions" })}
+                                  {t({ ko: "개정본", en: "revisions" })}
                                 </Badge>
                               </div>
                             </td>
@@ -399,7 +408,8 @@ export function FplListPanel() {
                             );
                           })}
                         </React.Fragment>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -446,6 +456,11 @@ function FplCard({
               doc.originalFilename ??
               "-"}
           </span>
+          {schedule?.callsign && (
+            <span className="font-mono text-xs text-muted-foreground font-normal flex-none">
+              {schedule.callsign}
+            </span>
+          )}
         </h3>
         <div className="flex items-center gap-1 flex-none">
           <Badge variant="outline" className="font-mono text-xs">

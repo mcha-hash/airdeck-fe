@@ -166,6 +166,63 @@ export async function request<T>(
   return parsed as T;
 }
 
+/**
+ * Blob 전용 요청 함수. `request<T>` 와 401 refresh 흐름을 공유하되,
+ * parseBody (JSON/text) 대신 `response.blob()` 으로 읽어 반환.
+ * @param path  API 경로 (쿼리스트링 제외 — query 옵션으로 전달)
+ * @param init  ApiRequestInit + AbortSignal (호출부 AbortController.signal 전달)
+ */
+async function requestBlob(
+  path: string,
+  init?: ApiRequestInit & { signal?: AbortSignal },
+  _retry = false
+): Promise<Blob> {
+  const {
+    query,
+    skipErrorToast = false,
+    headers: initHeaders,
+    signal,
+    // body, _retry 등 fetch RequestInit 에 불필요한 필드는 추출해 제외.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    body: _body,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    _retry: _retryFlag,
+    ...restFetchInit
+  } = init ?? {};
+
+  const headers = new Headers(initHeaders);
+  attachCsrfHeader(headers);
+
+  const response = await fetch(buildUrl(path, query), {
+    ...restFetchInit,
+    method: "GET",
+    credentials: "include",
+    headers,
+    signal,
+  });
+
+  // 401: refresh 시도 → 실패 시 로그인 이동 (request<T> 와 동일 정책).
+  const isAuthPath = /^\/?api\/v1\/auth\//.test(path);
+  if (response.status === 401 && !isAuthPath) {
+    if (!_retry) {
+      const refreshed = await refreshAccessToken();
+      if (refreshed) {
+        return requestBlob(path, init, true);
+      }
+    }
+    redirectToLogin();
+    throw new ApiError(401, "인증이 필요합니다.", null);
+  }
+
+  if (!response.ok) {
+    const message = `HTTP ${response.status}`;
+    if (!skipErrorToast) toast.error(message);
+    throw new ApiError(response.status, message, null);
+  }
+
+  return response.blob();
+}
+
 export const apiClient = {
   get: <T>(path: string, init?: ApiRequestInit) =>
     request<T>(path, { ...init, method: "GET" }),
@@ -177,4 +234,13 @@ export const apiClient = {
     request<T>(path, { ...init, method: "PATCH", body }),
   delete: <T>(path: string, init?: ApiRequestInit) =>
     request<T>(path, { ...init, method: "DELETE" }),
+  /**
+   * Binary 파일(PDF 등) 다운로드용 GET 헬퍼.
+   * request<T> 와 동일한 401 자동 refresh + redirectToLogin 흐름을 공유.
+   * AbortController signal 을 받아 호출부에서 취소 가능.
+   */
+  getBlob: (
+    path: string,
+    init?: ApiRequestInit & { signal?: AbortSignal }
+  ): Promise<Blob> => requestBlob(path, init),
 };

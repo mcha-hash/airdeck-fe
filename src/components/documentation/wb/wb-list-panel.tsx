@@ -19,10 +19,11 @@ import { useLanguage } from "@/components/layout/language-provider";
 type DocWithId = Document & { id: string };
 
 const buildColumns = (
-  scheduleById: Map<string, Schedule>
+  scheduleById: Map<string, Schedule>,
+  t: (m: { ko: string; en: string }) => string
 ): ColumnDef<DocWithId>[] => [
   {
-    header: "Date",
+    header: t({ ko: "날짜", en: "Date" }),
     cell: (doc) => {
       const schedule = doc.scheduleId
         ? scheduleById.get(doc.scheduleId)
@@ -32,7 +33,7 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: "Reg Mark",
+    header: t({ ko: "등록기호", en: "Reg Mark" }),
     cell: (doc) => {
       const schedule = doc.scheduleId
         ? scheduleById.get(doc.scheduleId)
@@ -42,7 +43,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: "Schedule",
+    header: t({ ko: "스케줄", en: "Schedule" }),
     cell: (doc) => {
       const schedule = doc.scheduleId
         ? scheduleById.get(doc.scheduleId)
@@ -52,12 +53,12 @@ const buildColumns = (
     cellClassName: "text-xs",
   },
   {
-    header: "Version",
+    header: t({ ko: "버전", en: "Version" }),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: "Created At",
+    header: t({ ko: "등록일시", en: "Created At" }),
     cell: (doc) =>
       doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : "-",
   },
@@ -125,7 +126,7 @@ export function WbListPanel() {
     return true;
   });
 
-  const columns = buildColumns(scheduleById);
+  const columns = buildColumns(scheduleById, t);
 
   const docsWithId: DocWithId[] = filteredDocs.map((d) => ({
     ...d,

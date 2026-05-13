@@ -19,12 +19,13 @@ import { isWithinInterval, parseISO } from "date-fns";
 
 type DocWithId = Document & { id: string };
 
-// 그리드 뷰용 컬럼 정의 — scheduleById 는 렌더 시점에 클로저로 참조
+// 그리드 뷰용 컬럼 정의 — scheduleById 와 t 를 인자로 받아 컴포넌트 외부에서 호출 가능
 const buildColumns = (
-  scheduleById: Map<string, Schedule>
+  scheduleById: Map<string, Schedule>,
+  t: (m: { ko: string; en: string }) => string
 ): ColumnDef<DocWithId>[] => [
   {
-    header: "Schedule",
+    header: t({ ko: "스케줄", en: "Schedule" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-";
@@ -32,7 +33,7 @@ const buildColumns = (
     cellClassName: "font-medium text-xs",
   },
   {
-    header: "Date",
+    header: t({ ko: "날짜", en: "Date" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.flightDate ?? doc.docDate ?? "-";
@@ -40,7 +41,7 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: "Reg Mark",
+    header: t({ ko: "등록기호", en: "Reg Mark" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.aircraftId ?? "-";
@@ -48,7 +49,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: "Route",
+    header: t({ ko: "노선", en: "Route" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       if (!s) return "-";
@@ -57,7 +58,7 @@ const buildColumns = (
     cellClassName: "text-xs",
   },
   {
-    header: "Version",
+    header: t({ ko: "버전", en: "Version" }),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
@@ -82,7 +83,7 @@ export function BriefingListPanel() {
     if (s.id) scheduleById.set(s.id, s);
   }
 
-  const columns = buildColumns(scheduleById);
+  const columns = buildColumns(scheduleById, t);
 
   // 클라이언트 사이드 필터링 — 4종 필터 적용
   const filteredDocs = docs.filter((doc) => {

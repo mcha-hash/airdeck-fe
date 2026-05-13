@@ -1,5 +1,9 @@
 "use client";
 
+// React Compiler 최적화 skip — mount-only useEffect + 의도적 set-state-in-effect 패턴 사용.
+// LanguageProvider 는 단순 컨텍스트 컴포넌트라 compiler 최적화 손실 영향 적음.
+/* eslint-disable react-compiler/react-compiler */
+
 import { createContext, useContext, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -32,17 +36,22 @@ export function LanguageProvider({
   // localStorage 동기화는 mount 후 useEffect 에서 처리 (Next.js 권장 패턴).
   const [lang, setLang] = useState<Lang>(defaultLang);
 
-  // mount 시 localStorage 의 저장 값으로 보정 + document.lang 속성 동기화.
-  // SSR/CSR 초기값이 항상 defaultLang 이라야 hydration mismatch 없음 → mount 후
-  // localStorage 반영하는 의도적 setState. cascading render 1회는 의도된 트레이드오프.
+  // mount 1회만: localStorage 의 저장 값으로 lang 보정. deps=[] 로 mount 만 실행.
+  // 과거 deps=[lang] 일 때 toggleLang 의 flushSync 직후 effect 가 동기 발화하는데
+  // localStorage.setItem 이 아직 실행 전이라 saved(stale) 가 newLang 과 달라 보여
+  // setLang(saved) 로 *방금 토글한 값을 이전 값으로 복원* 하는 race 가 있었음.
+  // → mount 1회로 제한해 race 원천 차단.
   useEffect(() => {
     const saved = localStorage.getItem("lang") as Lang | null;
     if ((saved === "ko" || saved === "en") && saved !== lang) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLang(saved);
-      document.documentElement.setAttribute("lang", saved);
-      return;
     }
+    // mount 만 실행 — deps 의도적 누락 (saved 가 lang 과 다를 때만 setLang).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // lang 변경 시 document attribute 만 동기화. localStorage 는 toggleLang 이 직접 set.
+  useEffect(() => {
     document.documentElement.setAttribute("lang", lang);
   }, [lang]);
 
