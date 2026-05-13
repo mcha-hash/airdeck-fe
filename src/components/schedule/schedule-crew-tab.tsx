@@ -218,7 +218,7 @@ export function ScheduleCrewTab({
                       {c.crewRole && (
                         <Badge
                           variant="outline"
-                          className="text-xs h-4 px-1 ml-auto bg-blue-500/10 text-blue-600 border-blue-500/20"
+                          className="text-xs h-4 px-1 ml-auto bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
                         >
                           {c.crewRole}
                         </Badge>
@@ -279,10 +279,10 @@ export function ScheduleCrewTab({
 
               const roleColorClass =
                 c.role === "PIC"
-                  ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
+                  ? "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
                   : c.role === "SIC"
-                    ? "bg-green-500/10 text-green-600 border-green-500/20"
-                    : "bg-gray-500/10 text-gray-600 border-gray-500/20";
+                    ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+                    : "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
 
               const licenseWarn = checkExpiry(licenseExpiry);
               const medicalWarn = checkExpiry(medicalExpiry);
@@ -349,8 +349,8 @@ export function ScheduleCrewTab({
                             className={cn(
                               "text-xs h-5 px-1.5 flex items-center gap-1",
                               licenseWarn.tone === "expired"
-                                ? "bg-red-500/10 text-red-600 border-red-500/20"
-                                : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                                ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+                                : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
                             )}
                           >
                             <AlertTriangle className="h-3 w-3 shrink-0" />
@@ -366,8 +366,8 @@ export function ScheduleCrewTab({
                             className={cn(
                               "text-xs h-5 px-1.5 flex items-center gap-1",
                               medicalWarn.tone === "expired"
-                                ? "bg-red-500/10 text-red-600 border-red-500/20"
-                                : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                                ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+                                : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
                             )}
                           >
                             <AlertTriangle className="h-3 w-3 shrink-0" />

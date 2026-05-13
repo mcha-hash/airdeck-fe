@@ -51,22 +51,22 @@ const GROUP_META: Record<
   AVAILABLE: {
     label: { ko: "가용", en: "Available" },
     icon: CheckCircle2,
-    iconClass: "text-green-600",
+    iconClass: "text-green-600 dark:text-green-400",
   },
   IN_FLIGHT: {
     label: { ko: "운항 중", en: "In-Flight" },
     icon: Plane,
-    iconClass: "text-blue-600",
+    iconClass: "text-blue-600 dark:text-blue-400",
   },
   MAINTENANCE: {
     label: { ko: "정비", en: "Maintenance" },
     icon: Wrench,
-    iconClass: "text-yellow-600",
+    iconClass: "text-yellow-600 dark:text-yellow-400",
   },
   GROUNDED: {
     label: { ko: "운항 정지", en: "Grounded" },
     icon: ShieldAlert,
-    iconClass: "text-red-600",
+    iconClass: "text-red-600 dark:text-red-400",
   },
 };
 

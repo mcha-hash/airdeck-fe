@@ -53,10 +53,10 @@ const BRIEFING_TYPE_OPTIONS = [
 const AIRCRAFT_STATUS_OPTIONS = ["AVAILABLE", "MAINTENANCE", "GROUNDED"] as const;
 
 const RISK_TONE: Record<string, string> = {
-  LOW: "bg-green-500/10 text-green-600 border-green-500/20",
-  MEDIUM: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-  HIGH: "bg-orange-500/10 text-orange-600 border-orange-500/20",
-  CRITICAL: "bg-red-500/10 text-red-600 border-red-500/20",
+  LOW: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  MEDIUM: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
+  HIGH: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30",
+  CRITICAL: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
 };
 
 interface Props {
@@ -181,7 +181,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             {isApproved ? (
               <Badge
                 variant="outline"
-                className="border-green-500/20 bg-green-500/10 text-green-600"
+                className="border-green-500/20 bg-green-500/10 text-green-600 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
               >
                 <CheckCircle2 className="mr-1 h-3 w-3" />
                 {t({ ko: "PIC 확정", en: "PIC Confirmed" })}
@@ -189,7 +189,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             ) : (
               <Badge
                 variant="outline"
-                className="border-yellow-500/20 bg-yellow-500/10 text-yellow-600"
+                className="border-yellow-500/20 bg-yellow-500/10 text-yellow-600 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
               >
                 <AlertTriangle className="mr-1 h-3 w-3" />
                 {t({ ko: "초안", en: "Draft" })}
@@ -516,9 +516,9 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
               >
                 {/* PIC 확정 여부 아이콘 */}
                 {b.picConfirmed ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-green-600 flex-none" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-green-600 dark:text-green-400 flex-none" />
                 ) : (
-                  <AlertTriangle className="h-3.5 w-3.5 text-yellow-500 flex-none" />
+                  <AlertTriangle className="h-3.5 w-3.5 text-yellow-500 dark:text-yellow-400 flex-none" />
                 )}
                 <span className="text-muted-foreground flex-1 min-w-0 truncate">
                   {b.briefedBy ?? "-"}

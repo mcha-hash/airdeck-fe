@@ -106,7 +106,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
             <Button
               size="icon"
               variant="ghost"
-              className="h-7 w-7 flex-none text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10"
+              className="h-7 w-7 flex-none text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10 dark:hover:text-blue-400 dark:hover:bg-blue-500/20"
               onClick={handleMarkRead}
               disabled={markRead.isPending}
               aria-label={t({ ko: "읽음 처리", en: "Mark as read" })}

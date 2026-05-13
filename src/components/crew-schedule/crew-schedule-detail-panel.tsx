@@ -38,15 +38,15 @@ const FDP_LIMITS = {
 
 // CrewRole 색상 (style-guide §3)
 const CREW_ROLE_COLOR: Record<string, string> = {
-  PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  SIC: "bg-green-500/10 text-green-600 border-green-500/20",
-  LOADMASTER: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  MAINTENANCE: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  SIC: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  LOADMASTER: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  MAINTENANCE: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
 };
 
 function crewRoleColor(role: string | undefined): string {
-  if (!role) return "bg-gray-500/10 text-gray-600 border-gray-500/20";
-  return CREW_ROLE_COLOR[role.toUpperCase()] ?? "bg-gray-500/10 text-gray-600 border-gray-500/20";
+  if (!role) return "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
+  return CREW_ROLE_COLOR[role.toUpperCase()] ?? "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
 }
 
 function formatDate(val: string | undefined): string {
@@ -86,14 +86,14 @@ function ExpiryWarning({
 
   if (isExpired) {
     return (
-      <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 ml-1">
+      <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30 ml-1">
         {t({ ko: "만료됨", en: "Expired" })}
       </Badge>
     );
   }
   if (isSoon) {
     return (
-      <Badge variant="outline" className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 ml-1">
+      <Badge variant="outline" className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 ml-1">
         D-{days}
       </Badge>
     );
@@ -318,7 +318,7 @@ export function CrewScheduleDetailPanel({
               {showExpiryAlert && (
                 <Badge
                   variant="outline"
-                  className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 flex items-center gap-1"
+                  className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 flex items-center gap-1"
                 >
                   <AlertTriangle className="h-3 w-3" />
                   {t({ ko: "면허/신검 만료 임박", en: "License/Medical Expiring" })}
@@ -497,7 +497,7 @@ export function CrewScheduleDetailPanel({
                           {monthlyPct >= 90 && (
                             <Badge
                               variant="outline"
-                              className="text-xs bg-red-500/10 text-red-600 border-red-500/20"
+                              className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
                             >
                               {t({ ko: "한계 임박", en: "Near Limit" })}
                             </Badge>
@@ -533,7 +533,7 @@ export function CrewScheduleDetailPanel({
                           {totalPct >= 90 && (
                             <Badge
                               variant="outline"
-                              className="text-xs bg-red-500/10 text-red-600 border-red-500/20"
+                              className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
                             >
                               {t({ ko: "한계 임박", en: "Near Limit" })}
                             </Badge>
@@ -570,7 +570,7 @@ export function CrewScheduleDetailPanel({
                       {isAvailableNow ? (
                         <Badge
                           variant="outline"
-                          className="text-xs bg-green-500/10 text-green-600 border-green-500/20"
+                          className="text-xs bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
                         >
                           {t({ ko: "즉시 가용", en: "Available Now" })}
                         </Badge>
@@ -662,9 +662,9 @@ export function CrewScheduleDetailPanel({
                   className={cn(
                     "flex items-start gap-2 rounded-md px-2 py-1 -mx-2",
                     daysUntil(data.licenseExpiry) !== null && daysUntil(data.licenseExpiry)! < 0
-                      ? "bg-red-500/5 border border-red-500/20"
+                      ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
                       : licenseExpiringSoon
-                      ? "bg-yellow-500/5"
+                      ? "bg-yellow-500/5 dark:bg-yellow-500/15"
                       : ""
                   )}
                 >
@@ -688,9 +688,9 @@ export function CrewScheduleDetailPanel({
                   className={cn(
                     "flex items-start gap-2 rounded-md px-2 py-1 -mx-2",
                     daysUntil(data.medicalExpiry) !== null && daysUntil(data.medicalExpiry)! < 0
-                      ? "bg-red-500/5 border border-red-500/20"
+                      ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
                       : medicalExpiringSoon
-                      ? "bg-yellow-500/5"
+                      ? "bg-yellow-500/5 dark:bg-yellow-500/15"
                       : ""
                   )}
                 >
@@ -736,7 +736,7 @@ export function CrewScheduleDetailPanel({
                       <Badge
                         key={type}
                         variant="outline"
-                        className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/20"
+                        className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
                       >
                         {type}
                         {hours > 0 && (

@@ -4,6 +4,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Link from "next/link";
 import {
   Loader2,
   Trash2,
@@ -11,6 +12,8 @@ import {
   X as CloseIcon,
   Plane,
   Download,
+  ArrowRight,
+  FileText,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -37,7 +40,6 @@ import {
   type PassengerAddRequest,
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
-import { nextScheduleStatuses } from "@/lib/validation";
 import { ScheduleBriefingTab } from "./schedule-briefing-tab";
 import { ScheduleWbTab } from "./schedule-wb-tab";
 import { ScheduleFplTab } from "./schedule-fpl-tab";
@@ -48,7 +50,9 @@ import { SchedulePaxTab } from "./schedule-pax-tab";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/types";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
-import { useAircraftList, useUpdateAircraft, type AircraftRequest } from "@/services/aircraft";
+import { StatusBadge } from "@/components/common/status-badge";
+import { SCHEDULE_STATUS } from "@/lib/status";
+import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useCrewList } from "@/services/crew";
 import { usePassengerList } from "@/services/passenger";
@@ -126,7 +130,6 @@ export function ScheduleDetailPanel({
   const removePassengerMutation = useRemoveSchedulePassenger(
     scheduleId ?? ""
   );
-  const updateAircraftMutation = useUpdateAircraft();
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [atd, setAtd] = React.useState("");
@@ -135,6 +138,14 @@ export function ScheduleDetailPanel({
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
+  // ATD/ATA 기록 직후 자동 status 전이 컨펌용. 사용자 OK 시 statusMutation 호출.
+  // - ATA 신규 입력 → FINISHED (운항 종료)
+  // - ATD 신규 입력 only → IN_FLIGHT (운항 시작)
+  const [pendingStatusTransition, setPendingStatusTransition] = React.useState<{
+    from: string;
+    target: "IN_FLIGHT" | "FINISHED";
+    trigger: "ATD" | "ATA" | "ATD/ATA";
+  } | null>(null);
 
   // sync 2026-04-28: ScheduleDetailResponse 가 ScheduleResponse 로 평탄화됨.
   const schedule = detailQuery.data as Schedule | undefined;
@@ -173,8 +184,8 @@ export function ScheduleDetailPanel({
       const normalizedCurrent = status
         ? status.toUpperCase().replace(/-/g, "_")
         : "PLANNED";
-      const allowed = nextScheduleStatuses(status);
-      setNextStatus(allowed.length > 0 ? allowed[0] : normalizedCurrent);
+      // 초기값은 현재 상태 — 사용자가 Select 에서 자유롭게 변경 가능.
+      setNextStatus(normalizedCurrent);
       setCancelReason(schedule?.cancelReason ?? fb?.cancelReason ?? "");
     }
   }, [schedule, fallbackSchedule, isCreating]);
@@ -184,6 +195,21 @@ export function ScheduleDetailPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // FINISHED / CANCELED 상태는 BE 가 PUT 을 거부함.
+    // Save 버튼 클릭이 아닌 Enter 키 등 우발적 form submit 시 명확한 안내 제공.
+    if (!isCreating) {
+      const blockedStatuses = ["FINISHED", "CANCELED", "IN_FLIGHT"];
+      if (blockedStatuses.includes(currentNormalizedStatus)) {
+        toast.warning(
+          t({
+            ko: `${currentNormalizedStatus} 상태에서는 기본 정보를 수정할 수 없습니다. 상태 변경이 필요하면 운항 탭을 이용하세요.`,
+            en: `Cannot edit basic info in ${currentNormalizedStatus} status. Use the Ops tab to change status.`,
+          })
+        );
+        return;
+      }
+    }
 
     const parsed = scheduleSchema.safeParse({
       flightDate: form.flightDate,
@@ -307,34 +333,30 @@ export function ScheduleDetailPanel({
     }
   };
 
-  const allowedNextStatuses = nextScheduleStatuses(schedule?.status);
-  const isTerminalStatus = !isCreating && allowedNextStatuses.length === 0;
+  // FE 사전 가드 없음 — 모든 6개 status 옵션을 항상 표시. 상태 전이 룰은 BE 가 강제.
+  const allowedNextStatuses = [
+    "PENDING",
+    "PLANNED",
+    "CONFIRMED",
+    "IN_FLIGHT",
+    "FINISHED",
+    "CANCELED",
+  ];
   const currentNormalizedStatus = schedule?.status
     ? schedule.status.toUpperCase().replace(/-/g, "_")
     : "PLANNED";
-  // 이미 CANCELED 인 스케줄의 사유만 갱신하는 케이스
-  const isCancelReasonEditable =
-    isTerminalStatus && currentNormalizedStatus === "CANCELED";
+  // CANCELED 선택 시 사유 input 표시 (UX 차원, 가드 아님).
+  const isCancelReasonEditable = nextStatus === "CANCELED";
   const cancelReasonChanged =
     isCancelReasonEditable && cancelReason !== (schedule?.cancelReason ?? "");
-  // Select 표시값 — 항상 매칭 SelectItem 을 가지도록 도출
-  const displayedSelectValue = isTerminalStatus
-    ? currentNormalizedStatus
-    : allowedNextStatuses.includes(nextStatus)
-      ? nextStatus
-      : allowedNextStatuses[0] ?? currentNormalizedStatus;
+  const displayedSelectValue = allowedNextStatuses.includes(nextStatus)
+    ? nextStatus
+    : currentNormalizedStatus;
 
   const handleChangeStatus = async () => {
     if (!scheduleId) return;
     const target = displayedSelectValue;
-
-    if (target === currentNormalizedStatus && !isCancelReasonEditable) {
-      toast.info(
-        t({ ko: `이미 ${target} 상태입니다.`, en: `Already in ${target} status.` })
-      );
-      return;
-    }
-
+    // FE early return 없음 — BE 가 룰 강제. BE 거부 시 apiClient 가 toast.error 자동 표시.
     try {
       await statusMutation.mutateAsync({
         id: scheduleId,
@@ -344,12 +366,10 @@ export function ScheduleDetailPanel({
         },
       });
       toast.success(
-        isCancelReasonEditable && target === "CANCELED"
-          ? t({ ko: "취소 사유가 갱신되었습니다.", en: "Cancel reason updated." })
-          : t({
-              ko: `상태가 ${target} 로 변경되었습니다.`,
-              en: `Status changed to ${target}.`,
-            })
+        t({
+          ko: `상태가 ${target} 로 변경되었습니다.`,
+          en: `Status changed to ${target}.`,
+        })
       );
     } catch (err) {
       console.error("[changeStatus] failed", {
@@ -402,106 +422,80 @@ export function ScheduleDetailPanel({
   const handleRecordTimes = async () => {
     if (!scheduleId) return;
 
+    // 신규 입력 여부 — 자동 status 전이 컨펌 대상 판단
     const oldAtd = formatLocalTime(schedule?.atd);
     const oldAta = formatLocalTime(schedule?.ata);
     const atdJustSet = !oldAtd && Boolean(atd);
     const ataJustSet = !oldAta && Boolean(ata);
 
-    const aircraftKey = schedule?.aircraftId;
-    const aircraft = aircraftKey
-      ? aircrafts.find((a) => a.registrationNo === aircraftKey)
-      : undefined;
-    const acStatus = (aircraft?.status ?? "").toUpperCase();
+    // 작업 2 (옵션 B): dirty 추적 — 변경된 필드만 mutation body 에 포함.
+    // 변경되지 않은 필드는 전송하지 않아 실수로 덮어쓰는 것을 방지.
+    const atdDirty = atd !== oldAtd;
+    const ataDirty = ata !== oldAta;
+    const mutationBody: import("@/services/schedule").ActualTimesRequest = {};
+    if (atdDirty) mutationBody.atd = parseLocalTime(atd);
+    if (ataDirty) mutationBody.ata = parseLocalTime(ata);
 
-    // 사전 가드 — MAINT/GROUNDED 항공기 ATD 거부, ATA 는 IN_FLIGHT 항공기에만 허용.
-    if (atdJustSet && acStatus !== "AVAILABLE") {
-      toast.error(
-        t({
-          ko: `항공기가 가용 상태가 아닙니다 (현재: ${acStatus || "—"}). 먼저 AVAILABLE 로 변경해 주세요.`,
-          en: `Aircraft is not available (current: ${acStatus || "—"}). Set to AVAILABLE first.`,
-        })
-      );
-      return;
-    }
-    if (ataJustSet && acStatus !== "IN_FLIGHT") {
-      toast.error(
-        t({
-          ko: `항공기가 운항 중 상태가 아닙니다 (현재: ${acStatus || "—"}). ATD 부터 기록해 주세요.`,
-          en: `Aircraft is not in flight (current: ${acStatus || "—"}). Record ATD first.`,
-        })
-      );
-      return;
-    }
-
+    // FE 사전 가드 없음 — BE 거부 시 apiClient 가 toast.error 자동 표시.
     await timesMutation.mutateAsync({
       id: scheduleId,
-      body: {
-        atd: parseLocalTime(atd),
-        ata: parseLocalTime(ata),
-      },
+      body: mutationBody,
     });
 
-    // 항공기 상태 자동 전이 — ATA 우선
-    let nextAircraftStatus: "AVAILABLE" | "IN_FLIGHT" | null = null;
-    if (ataJustSet) nextAircraftStatus = "AVAILABLE";
-    else if (atdJustSet) nextAircraftStatus = "IN_FLIGHT";
+    toast.success(
+      t({ ko: "운항 시간이 기록되었습니다.", en: "Flight times recorded." })
+    );
 
-    if (nextAircraftStatus && aircraft && aircraft.registrationNo) {
-      const body: AircraftRequest = {
-        registrationNo: aircraft.registrationNo,
-        aircraftType: aircraft.aircraftType,
-        aircraftModel: aircraft.aircraftModel,
-        manufacturer: aircraft.manufacturer,
-        serialNo: aircraft.serialNo,
-        manufactureDate: aircraft.manufactureDate,
-        maxPassenger: aircraft.maxPassenger,
-        maxWeightKg: aircraft.maxWeightKg,
-        emptyWeightKg: aircraft.emptyWeightKg,
-        maxZeroFuelWeight: aircraft.maxZeroFuelWeight,
-        maxLandingWeight: aircraft.maxLandingWeight,
-        fuelCapacityLiter: aircraft.fuelCapacityLiter,
-        cruiseSpeedKt: aircraft.cruiseSpeedKt,
-        rangeNm: aircraft.rangeNm,
-        emptyWeightCg: aircraft.emptyWeightCg,
-        cgForwardLimit: aircraft.cgForwardLimit,
-        cgAftLimit: aircraft.cgAftLimit,
-        totalFlightHours: aircraft.totalFlightHours,
-        registrationExpiry: aircraft.registrationExpiry,
-        insuranceExpiry: aircraft.insuranceExpiry,
-        aocNo: aircraft.aocNo,
-        memo: aircraft.memo,
-        status: nextAircraftStatus,
-      };
-      try {
-        await updateAircraftMutation.mutateAsync({
-          id: aircraft.registrationNo,
-          body,
-        });
-      } catch (err) {
-        console.error("aircraft status auto-transition failed", err);
-        toast.warning(
-          t({
-            ko: "운항 시간은 기록됐지만 항공기 상태 자동 갱신에 실패했습니다. Fleet 에서 수동 변경해 주세요.",
-            en: "Times recorded but aircraft status auto-update failed. Please update fleet status manually.",
-          })
-        );
-        return;
-      }
+    // 자동 status 전이 컨펌 — ATA 신규는 FINISHED, ATD 단독 신규는 IN_FLIGHT.
+    // 둘 다 신규면 FINISHED 한 번에 (사용자가 ATD/ATA 한꺼번에 사후 입력하는 케이스).
+    let target: "IN_FLIGHT" | "FINISHED" | null = null;
+    let trigger: "ATD" | "ATA" | "ATD/ATA" | null = null;
+    if (atdJustSet && ataJustSet) {
+      target = "FINISHED";
+      trigger = "ATD/ATA";
+    } else if (ataJustSet) {
+      target = "FINISHED";
+      trigger = "ATA";
+    } else if (atdJustSet) {
+      target = "IN_FLIGHT";
+      trigger = "ATD";
     }
 
-    toast.success(
-      nextAircraftStatus === "IN_FLIGHT"
-        ? t({
-            ko: "운항 시간이 기록되고 항공기가 운항 중으로 전환되었습니다.",
-            en: "Times recorded; aircraft set to IN_FLIGHT.",
-          })
-        : nextAircraftStatus === "AVAILABLE"
-          ? t({
-              ko: "운항 시간이 기록되고 항공기가 가용 상태로 복귀했습니다.",
-              en: "Times recorded; aircraft set to AVAILABLE.",
-            })
-          : t({ ko: "운항 시간이 기록되었습니다.", en: "Flight times recorded." })
-    );
+    if (target && trigger && target !== currentNormalizedStatus) {
+      setPendingStatusTransition({
+        from: currentNormalizedStatus,
+        target,
+        trigger,
+      });
+    }
+  };
+
+  // 자동 status 전이 컨펌 — 사용자 OK 시 statusMutation 호출. BE 룰 위반 시 BE 토스트.
+  const handleConfirmStatusTransition = async () => {
+    if (!pendingStatusTransition || !scheduleId) return;
+    const { target } = pendingStatusTransition;
+    try {
+      await statusMutation.mutateAsync({
+        id: scheduleId,
+        body: { status: target },
+      });
+      toast.success(
+        t({
+          ko: `상태가 ${target} 로 변경되었습니다.`,
+          en: `Status changed to ${target}.`,
+        })
+      );
+    } catch (err) {
+      console.error("[autoStatusTransition] failed", {
+        scheduleId,
+        from: pendingStatusTransition.from,
+        to: target,
+        trigger: pendingStatusTransition.trigger,
+        error: err,
+      });
+    } finally {
+      setPendingStatusTransition(null);
+    }
   };
 
   const handleAssignCrew = async (body: CrewAssignRequest) => {
@@ -544,6 +538,48 @@ export function ScheduleDetailPanel({
         }}
       />
 
+      {/* ATD/ATA 기록 직후 자동 status 전이 컨펌 다이얼로그.
+          사용자가 OK 누르면 statusMutation 실행, Cancel 누르면 status 변경 안 함. */}
+      <ConfirmationModal
+        open={pendingStatusTransition !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingStatusTransition(null);
+        }}
+        title={t({
+          ko: "스케줄 상태 변경 확인",
+          en: "Confirm Status Change",
+        })}
+        description={
+          pendingStatusTransition ? (
+            <span className="flex flex-col gap-2">
+              <span className="text-sm text-muted-foreground">
+                {t({
+                  ko: `${pendingStatusTransition.trigger} 가 기록되었습니다. 스케줄 상태를 변경하시겠습니까?`,
+                  en: `${pendingStatusTransition.trigger} recorded. Change schedule status?`,
+                })}
+              </span>
+              <span className="flex items-center gap-1.5 flex-wrap">
+                <StatusBadge
+                  config={SCHEDULE_STATUS}
+                  value={pendingStatusTransition.from}
+                />
+                <ArrowRight className="h-3.5 w-3.5 text-muted-foreground flex-none" />
+                <StatusBadge
+                  config={SCHEDULE_STATUS}
+                  value={pendingStatusTransition.target}
+                />
+              </span>
+            </span>
+          ) : (
+            ""
+          )
+        }
+        type="info"
+        confirmText={t({ ko: "상태 변경", en: "Change Status" })}
+        cancelText={t({ ko: "변경 안 함", en: "Skip" })}
+        onConfirm={handleConfirmStatusTransition}
+      />
+
       <div className="flex-none flex items-center justify-between border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
@@ -559,7 +595,7 @@ export function ScheduleDetailPanel({
           </p>
           {!isCreating && detailQuery.data ? (
             <div
-              className="flex items-center gap-1.5 mt-1.5"
+              className="flex items-center gap-1.5 mt-1.5 flex-wrap"
               data-testid="schedule-doc-status"
             >
               {(
@@ -575,7 +611,7 @@ export function ScheduleDetailPanel({
                   className={cn(
                     "text-xs h-5",
                     d.done
-                      ? "bg-green-500/10 text-green-600 border-green-500/20"
+                      ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
                       : "bg-muted text-muted-foreground border-border"
                   )}
                   title={d.done ? `${d.label} 준비 완료` : `${d.label} 미준비`}
@@ -583,6 +619,17 @@ export function ScheduleDetailPanel({
                   {d.label}
                 </Badge>
               ))}
+              {schedule?.reservationContractId ? (
+                <Link
+                  href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
+                  className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground"
+                  data-testid="schedule-contract-link"
+                  title={t({ ko: "계약 상세로 이동", en: "Open contract details" })}
+                >
+                  <FileText className="h-3 w-3" />
+                  <span className="font-mono">{schedule.reservationContractId}</span>
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -681,10 +728,11 @@ export function ScheduleDetailPanel({
                   cancelReason={cancelReason}
                   onCancelReasonChange={setCancelReason}
                   allowedNextStatuses={allowedNextStatuses}
-                  isTerminalStatus={isTerminalStatus}
                   isCancelReasonEditable={isCancelReasonEditable}
                   cancelReasonChanged={cancelReasonChanged}
                   currentNormalizedStatus={currentNormalizedStatus}
+                  savedAtd={formatLocalTime(schedule?.atd)}
+                  savedAta={formatLocalTime(schedule?.ata)}
                   onRecordTimes={handleRecordTimes}
                   onChangeStatus={handleChangeStatus}
                   isStatusPending={statusMutation.isPending}
@@ -762,7 +810,7 @@ export function ScheduleDetailPanel({
               <Badge variant="outline">{schedule.status}</Badge>
             )}
             {schedule?.delayYn && (
-              <span className="text-yellow-600">
+              <span className="text-yellow-600 dark:text-yellow-400">
                 Delayed {schedule.delayMinutes ?? 0}m
               </span>
             )}

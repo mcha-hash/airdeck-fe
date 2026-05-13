@@ -119,7 +119,7 @@ export function EventLogsPopover() {
             {unread > 0 && (
               <Badge
                 variant="outline"
-                className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20"
+                className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
               >
                 {unread} unread
               </Badge>
@@ -188,7 +188,7 @@ export function EventLogsPopover() {
                       key={log.id}
                       className={cn(
                         "pl-4 pr-5 py-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 hover:bg-muted/40 transition-colors",
-                        isUnread && "bg-blue-500/5"
+                        isUnread && "bg-blue-500/5 dark:bg-blue-500/15"
                       )}
                       data-testid={`event-logs-popover-row-${log.id}`}
                     >
@@ -230,7 +230,7 @@ export function EventLogsPopover() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7 text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10"
+                            className="h-7 w-7 text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10 dark:hover:text-blue-400 dark:hover:bg-blue-500/20"
                             onClick={(e) => handleMarkRead(e, log.id!)}
                             disabled={markRead.isPending}
                             aria-label={t({ ko: "읽음 처리", en: "Mark as read" })}

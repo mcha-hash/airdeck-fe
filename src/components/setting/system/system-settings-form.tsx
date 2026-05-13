@@ -217,7 +217,7 @@ export function SystemSettingsForm() {
                 {changed > 0 && (
                   <Badge
                     variant="outline"
-                    className="text-xs h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                    className="text-xs h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
                   >
                     {changed}
                   </Badge>
@@ -271,7 +271,7 @@ export function SystemSettingsForm() {
                   key={key}
                   className={cn(
                     "rounded-lg border p-4 space-y-2 bg-card transition-colors",
-                    isChanged && "border-yellow-500/40 bg-yellow-500/5"
+                    isChanged && "border-yellow-500/40 bg-yellow-500/5 dark:bg-yellow-500/15"
                   )}
                 >
                   {type === "BOOLEAN" ? (

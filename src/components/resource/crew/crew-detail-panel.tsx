@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,6 +75,16 @@ function toRequest(c: Crew | null): CrewRequest {
     hireDate: c.hireDate,
     weightKg: c.weightKg,
   };
+}
+
+// 만료까지 D-N 계산 유틸
+function daysUntilExpiry(dateStr: string | undefined): number | null {
+  if (!dateStr) return null;
+  const target = new Date(dateStr);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  return Math.floor((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 // number input → number | undefined (빈 문자열/NaN 방어)
@@ -225,7 +236,7 @@ export function CrewDetailPanel({
             blob={photoQuery.data}
             name={crewMember?.crewName}
             fallbackIcon={Users}
-            size={32}
+            size={60}
             isLoading={
               uploadPhotoMutation.isPending ||
               deletePhotoMutation.isPending ||
@@ -358,31 +369,45 @@ export function CrewDetailPanel({
             <div className="px-4 pb-4 space-y-4">
               {/* 비행 이력 경고 — 모든 탭에서 항상 보임 */}
               {hasFlightHistory ? (
-                <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                  <AlertTriangle className="h-4 w-4 mt-0.5 flex-none" />
-                  <div className="text-xs leading-relaxed">
-                    <p className="font-medium">
-                      {t({
-                        ko: `비행 이력 있음 · 누적 ${loggedHours.toFixed(1)}h`,
-                        en: `Has flight history · Total ${loggedHours.toFixed(1)}h`,
-                      })}
-                    </p>
-                    <p className="mt-0.5">
-                      {t({
-                        ko: "과거 비행 기록이 존재해 삭제할 수 없습니다. 운용을 중단하려면 상단 ",
-                        en: "Cannot delete due to existing flight history. To stop operation, use the top ",
-                      })}
-                      <span className="font-semibold">{t({ ko: "비활성화", en: "Deactivate" })}</span>
-                      {t({ ko: " 버튼을 사용하세요.", en: " button." })}
-                    </p>
-                    {typeof flightHoursQuery.data?.monthlyHours === "number" ||
-                    typeof flightHoursQuery.data?.weeklyHours === "number" ? (
-                      <p className="mt-1 font-mono text-xs opacity-80">
-                        Weekly {flightHoursQuery.data?.weeklyHours?.toFixed(1) ?? "-"}h
-                        {" · "}
-                        Monthly {flightHoursQuery.data?.monthlyHours?.toFixed(1) ?? "-"}h
+                <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  <div className="flex items-start gap-2 mb-2">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 flex-none" />
+                    <div className="text-xs leading-relaxed">
+                      <p className="font-medium">
+                        {t({
+                          ko: "비행 이력 있음 — 삭제 불가",
+                          en: "Has flight history — cannot delete",
+                        })}
                       </p>
-                    ) : null}
+                      <p className="mt-0.5">
+                        {t({
+                          ko: "운용을 중단하려면 상단 ",
+                          en: "To stop operation, use the top ",
+                        })}
+                        <span className="font-semibold">{t({ ko: "비활성화", en: "Deactivate" })}</span>
+                        {t({ ko: " 버튼을 사용하세요.", en: " button." })}
+                      </p>
+                    </div>
+                  </div>
+                  {/* 3-grid 미니 카드 */}
+                  <div className="grid grid-cols-3 gap-2 mt-1">
+                    {[
+                      { labelKo: "주간", labelEn: "Weekly", value: flightHoursQuery.data?.weeklyHours },
+                      { labelKo: "월간", labelEn: "Monthly", value: flightHoursQuery.data?.monthlyHours },
+                      { labelKo: "누적", labelEn: "Total", value: flightHoursQuery.data?.totalHours },
+                    ].map(({ labelKo, labelEn, value }) => (
+                      <div
+                        key={labelKo}
+                        className="rounded-md border border-amber-300/60 bg-amber-100/60 p-2 text-center dark:border-amber-700/50 dark:bg-amber-900/30"
+                      >
+                        <p className="text-xs text-amber-700 dark:text-amber-400">
+                          {t({ ko: labelKo, en: labelEn })}
+                        </p>
+                        <p className="text-sm font-semibold font-mono text-amber-900 dark:text-amber-200">
+                          {value != null ? `${value.toFixed(1)}h` : "-"}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               ) : null}
@@ -562,7 +587,29 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="licenseExpiry" className="text-xs font-medium text-muted-foreground">{t({ ko: "면허 만료일", en: "License Expiry" })}</Label>
+                      {/* 면허 만료일 — D-N 배지 */}
+                      {(() => {
+                        const days = daysUntilExpiry(formData.licenseExpiry);
+                        const beFlag = crewMember?.licenseExpiringSoon;
+                        const isExpired = days !== null && days < 0;
+                        const isSoon = beFlag === true || (beFlag === undefined && days !== null && days <= 30);
+                        return (
+                          <div className="flex items-center gap-2">
+                            <Label htmlFor="licenseExpiry" className="text-xs font-medium text-muted-foreground">
+                              {t({ ko: "면허 만료일", en: "License Expiry" })}
+                            </Label>
+                            {isExpired ? (
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30">
+                                {t({ ko: "만료", en: "Expired" })}
+                              </Badge>
+                            ) : isSoon && days !== null ? (
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30">
+                                D-{days}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
                       <DatePickerHybrid
                         value={formData.licenseExpiry ?? ""}
                         onChange={(v) => update("licenseExpiry", v || undefined)}
@@ -570,7 +617,29 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="medicalExpiry" className="text-xs font-medium text-muted-foreground">{t({ ko: "신검 만료일", en: "Medical Expiry" })}</Label>
+                      {/* 신검 만료일 — D-N 배지 */}
+                      {(() => {
+                        const days = daysUntilExpiry(formData.medicalExpiry);
+                        const beFlag = crewMember?.medicalExpiringSoon;
+                        const isExpired = days !== null && days < 0;
+                        const isSoon = beFlag === true || (beFlag === undefined && days !== null && days <= 30);
+                        return (
+                          <div className="flex items-center gap-2">
+                            <Label htmlFor="medicalExpiry" className="text-xs font-medium text-muted-foreground">
+                              {t({ ko: "신검 만료일", en: "Medical Expiry" })}
+                            </Label>
+                            {isExpired ? (
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30">
+                                {t({ ko: "만료", en: "Expired" })}
+                              </Badge>
+                            ) : isSoon && days !== null ? (
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30">
+                                D-{days}
+                              </Badge>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
                       <DatePickerHybrid
                         value={formData.medicalExpiry ?? ""}
                         onChange={(v) => update("medicalExpiry", v || undefined)}
@@ -589,9 +658,26 @@ export function CrewDetailPanel({
                       en: "Status transitions are performed only via the Ban / Activate buttons in the header.",
                     })}
                   </p>
+                  {/* BE FlightHoursResponse KPI 미니 카드 */}
+                  {!isCreating && flightHoursQuery.data && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { labelKo: "주간", labelEn: "Weekly", value: flightHoursQuery.data.weeklyHours },
+                        { labelKo: "월간", labelEn: "Monthly", value: flightHoursQuery.data.monthlyHours },
+                        { labelKo: "누적", labelEn: "Total", value: flightHoursQuery.data.totalHours },
+                      ].map(({ labelKo, labelEn, value }) => (
+                        <div key={labelKo} className="rounded-md border bg-muted/40 p-2 text-center">
+                          <p className="text-xs text-muted-foreground">{t({ ko: labelKo, en: labelEn })}</p>
+                          <p className="text-sm font-semibold font-mono text-foreground">
+                            {value != null ? `${value.toFixed(1)}h` : "-"}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "총 비행시간", en: "Total Flight Hours" })}</Label>
+                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "총 비행시간 (수동)", en: "Total Flight Hours (manual)" })}</Label>
                       <Input
                         id="totalFlightHours"
                         type="number"

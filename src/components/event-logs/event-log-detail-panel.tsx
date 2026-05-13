@@ -147,7 +147,7 @@ export function EventLogDetailPanel({
                   {log.isRead === false && (
                     <Badge
                       variant="outline"
-                      className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20"
+                      className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
                     >
                       UNREAD
                     </Badge>

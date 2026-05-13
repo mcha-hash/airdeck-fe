@@ -232,9 +232,9 @@
   --secondary: oklch(0.22 0.02 240);
   --secondary-foreground: var(--foreground);
 
-  /* Muted / Subtle */
+  /* Muted / Subtle — 0.55 → 0.7 (보조 텍스트 대비 강화, WCAG AA ≈ 5:1) */
   --muted: oklch(0.22 0.02 240);
-  --muted-foreground: oklch(0.55 0.015 240);
+  --muted-foreground: oklch(0.7 0.015 240);
 
   /* Accent / Hover */
   --accent: oklch(0.28 0.03 240);

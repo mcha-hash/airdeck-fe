@@ -104,7 +104,7 @@
 | `--primary`                 | `oklch(0.58 0.11 240)`           |
 | `--secondary`               | `oklch(0.22 0.02 240)`           |
 | `--muted`                   | `oklch(0.22 0.02 240)`           |
-| `--muted-foreground`        | `oklch(0.55 0.015 240)`          |
+| `--muted-foreground`        | `oklch(0.7 0.015 240)`           |
 | `--accent`                  | `oklch(0.28 0.03 240)`           |
 | `--destructive`             | `oklch(0.58 0.22 25)`            |
 | `--warning`                 | `oklch(0.7 0.18 80)`             |

@@ -23,7 +23,6 @@ import {
   X as CloseIcon,
   Plane,
   ExternalLink,
-  Eye,
   EyeOff,
   ChevronRight,
 } from "lucide-react";
@@ -1404,35 +1403,52 @@ export function ReservationDetailPanel({
 
                   {/* 지난 스케줄 표시 토글 — 지난 항목이 1건 이상일 때만 노출 */}
                   {pastCount > 0 ? (
-                    <div className="flex items-center justify-end gap-2 px-0.5">
-                      <span className="text-xs text-muted-foreground">
-                        {t({
-                          ko: `지난 스케줄 ${pastCount}건`,
-                          en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"}`,
-                        })}
-                      </span>
-                      <Button
+                    showPast ? (
+                      /* 펼침 상태: 우측 끝 작은 숨기기 버튼 */
+                      <div className="flex items-center justify-end gap-2 px-0.5">
+                        <span className="text-xs text-muted-foreground">
+                          {t({
+                            ko: `지난 스케줄 ${pastCount}건 표시 중`,
+                            en: `Showing ${pastCount} past schedule${pastCount === 1 ? "" : "s"}`,
+                          })}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs"
+                          onClick={() => setShowPast((v) => !v)}
+                          data-testid="toggle-past-schedules"
+                          aria-pressed={showPast}
+                        >
+                          <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                          {t({ ko: "숨기기", en: "Hide" })}
+                        </Button>
+                      </div>
+                    ) : (
+                      /* 접힘 상태: 풀-너비 amber 정보 배너 */
+                      <button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-xs"
                         onClick={() => setShowPast((v) => !v)}
                         data-testid="toggle-past-schedules"
                         aria-pressed={showPast}
-                      >
-                        {showPast ? (
-                          <>
-                            <EyeOff className="mr-1.5 h-3.5 w-3.5" />
-                            {t({ ko: "숨기기", en: "Hide" })}
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="mr-1.5 h-3.5 w-3.5" />
-                            {t({ ko: "표시", en: "Show" })}
-                          </>
+                        className={cn(
+                          "w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
+                          "bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15 dark:bg-amber-500/20 dark:border-amber-500/30",
                         )}
-                      </Button>
-                    </div>
+                      >
+                        <EyeOff className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span className="flex-1 text-xs font-medium text-amber-700 dark:text-amber-500">
+                          {t({
+                            ko: `지난 스케줄 ${pastCount}건이 숨겨져 있습니다`,
+                            en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"} hidden`,
+                          })}
+                        </span>
+                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-500 shrink-0 underline underline-offset-2">
+                          {t({ ko: "모두 보기", en: "Show all" })}
+                        </span>
+                      </button>
+                    )
                   ) : null}
 
                   {/* 생성 모드: draft 스케줄 목록 */}
@@ -1505,7 +1521,7 @@ export function ReservationDetailPanel({
                                   {past && (
                                     <Badge
                                       variant="outline"
-                                      className="bg-gray-500/10 text-gray-600 border-gray-500/20 text-xs shrink-0"
+                                      className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-xs shrink-0"
                                     >
                                       {t({ ko: "지남", en: "Past" })}
                                     </Badge>
@@ -1680,7 +1696,7 @@ export function ReservationDetailPanel({
                                 {past && (
                                   <Badge
                                     variant="outline"
-                                    className="bg-gray-500/10 text-gray-600 border-gray-500/20 text-xs shrink-0"
+                                    className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-xs shrink-0"
                                   >
                                     {t({ ko: "지남", en: "Past" })}
                                   </Badge>

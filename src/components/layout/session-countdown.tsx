@@ -92,9 +92,9 @@ export function SessionCountdown() {
   const isExpired = remainingMs <= 0;
 
   const toneClass = isExpired
-    ? "text-red-600 border-red-500/20 bg-red-500/10 hover:bg-red-500/15"
+    ? "text-red-600 border-red-500/20 bg-red-500/10 hover:bg-red-500/15 dark:text-red-400 dark:border-red-500/30 dark:bg-red-500/20"
     : isWarning
-      ? "text-yellow-600 border-yellow-500/20 bg-yellow-500/10 hover:bg-yellow-500/15"
+      ? "text-yellow-600 border-yellow-500/20 bg-yellow-500/10 hover:bg-yellow-500/15 dark:text-yellow-400 dark:border-yellow-500/30 dark:bg-yellow-500/20"
       : "text-muted-foreground border-border bg-background hover:bg-accent";
 
   return (

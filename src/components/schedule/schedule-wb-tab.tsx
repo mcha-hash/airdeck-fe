@@ -139,7 +139,7 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
             {withinLimits === true && (
               <Badge
                 variant="outline"
-                className="border-green-500/20 bg-green-500/10 text-green-600"
+                className="border-green-500/20 bg-green-500/10 text-green-600 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
               >
                 <CheckCircle2 className="mr-1 h-3 w-3" />
                 {t({ ko: "한도 내", en: "Within Limits" })}
@@ -148,7 +148,7 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
             {withinLimits === false && (
               <Badge
                 variant="outline"
-                className="border-red-500/20 bg-red-500/10 text-red-600"
+                className="border-red-500/20 bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
               >
                 <AlertTriangle className="mr-1 h-3 w-3" />
                 {t({ ko: "한도 초과", en: "Out of Limits" })}
@@ -300,10 +300,10 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
                     </Badge>
                   )}
                   {withinLimits === true && (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-green-600 flex-none" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-green-600 dark:text-green-400 flex-none" />
                   )}
                   {withinLimits === false && (
-                    <AlertTriangle className="h-3.5 w-3.5 text-red-600 flex-none" />
+                    <AlertTriangle className="h-3.5 w-3.5 text-red-600 dark:text-red-400 flex-none" />
                   )}
                   <span className="font-mono text-muted-foreground flex-none">
                     {wb.createdAt ? wb.createdAt.slice(0, 10) : "-"}

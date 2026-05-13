@@ -451,7 +451,7 @@ export function KpiRow() {
           nextEtd && nextEtdTint === "destructive" ? (
             <Badge
               variant="outline"
-              className="border-red-500/20 bg-red-500/10 text-xs text-red-600"
+              className="border-red-500/20 bg-red-500/10 text-xs text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
             >
               SOON
             </Badge>
@@ -657,8 +657,8 @@ export function KpiRow() {
 
 function daysLeftBadgeClass(daysLeft: number): string {
   return daysLeft <= EXPIRY_CRITICAL_DAYS
-    ? "bg-red-500/10 text-red-600 border-red-500/20"
-    : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20";
+    ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+    : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30";
 }
 
 function ExpiryListEmpty({ message }: { message: string }) {

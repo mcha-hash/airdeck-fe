@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { computeDelay } from "@/lib/schedule-delay";
 
 // 두 "HH:mm" 문자열 사이의 경과 시간을 "(hh:mm)" 으로 반환. 익일 처리 포함.
 function computeDurationHHMM(startStr: string, endStr: string): string {
@@ -65,7 +66,11 @@ export function ScheduleCard({
   const scheduledDuration = computeDurationHHMM(etd, eta);
   const actualDuration = computeDurationHHMM(atd, ata);
 
-  const primaryLabel = schedule.callsign ?? schedule.scheduleNo ?? "-";
+  // 출발/도착 지연 — BE delayMinutes 자정 wrap 버그 우회 위해 FE 직접 계산
+  const depDelay = computeDelay(schedule.etd, schedule.atd);
+  const arrDelay = computeDelay(schedule.eta, schedule.ata);
+  const hasAnyDelay = (depDelay !== null && depDelay > 0) || (arrDelay !== null && arrDelay > 0);
+
   const depId = schedule.departureHeliportId ?? "-";
   const arrId = schedule.arrivalHeliportId ?? "-";
 
@@ -79,13 +84,19 @@ export function ScheduleCard({
       onClick={() => onSelect(schedule)}
     >
       <CardHeader className="p-0">
-        <div className="flex items-start justify-between p-3 space-y-0">
-          {/* 좌측: callsign + 여정 chip + routeDescription */}
+        <div className="flex items-start justify-between px-3 py-2 space-y-0">
+          {/* 좌측: callsign + scheduleNo + 여정 chip + routeDescription */}
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-bold text-base text-foreground">
-                {primaryLabel}
+                {schedule.callsign ?? schedule.scheduleNo ?? "-"}
               </span>
+              {/* callsign 이 있고 scheduleNo 도 있을 때만 보조 식별자 표시 */}
+              {schedule.callsign && schedule.scheduleNo ? (
+                <span className="text-xs font-mono text-muted-foreground">
+                  {schedule.scheduleNo}
+                </span>
+              ) : null}
               <span className="flex items-center gap-1 text-sm text-foreground bg-secondary/60 border border-border/80 rounded-md px-2 py-0.5">
                 <span className="font-mono">{depId}</span>
                 <ArrowRight className="h-3 w-3 text-muted-foreground" />
@@ -115,10 +126,10 @@ export function ScheduleCard({
                 {schedule.reservationContractId}
               </Badge>
             ) : null}
-            {schedule.delayYn && (
+            {hasAnyDelay && (
               <Badge
                 variant="outline"
-                className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+                className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
               >
                 <AlertTriangle className="h-3 w-3 mr-1" />
                 {t({ ko: "지연", en: "Delayed" })}
@@ -135,94 +146,119 @@ export function ScheduleCard({
         <Separator />
       </div>
 
-      <CardContent className="p-3 text-xs">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-          {/* Row 1 col 1: Aircraft */}
-          <div className="flex items-center gap-2" aria-label="Aircraft">
-            <Plane className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-mono font-semibold text-foreground">
-              {schedule.aircraftId ?? "-"}
-            </span>
-          </div>
-
-          {/* Row 1 col 2: Flight Date */}
-          <div className="flex items-center gap-2" aria-label="Date">
-            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-medium text-foreground">
-              {schedule.flightDate ?? "-"}
-            </span>
-          </div>
-
-          {/* Row 2 col 1: ETD - ETA + duration */}
-          <div className="flex items-center gap-2" title={t({ ko: "예정 시각", en: "Scheduled Time" })}>
-            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-            <div className="flex items-center gap-1 flex-wrap">
-              <span className="font-semibold text-foreground">{etd || "-"}</span>
-              <span className="text-muted-foreground">(ETD)</span>
-              <span className="mx-1 text-muted-foreground">-</span>
-              <span className="font-semibold text-foreground">{eta || "-"}</span>
-              <span className="text-muted-foreground">(ETA)</span>
-              {scheduledDuration ? (
-                <Badge
-                  variant="outline"
-                  className="ml-1 text-xs h-5 px-1.5 bg-muted/60 font-mono"
-                >
-                  {scheduledDuration}
-                </Badge>
-              ) : null}
+      <CardContent className="px-3 py-2 text-xs">
+        {/* 좌측 col: Aircraft + Date 두 줄 / 우측 col: 예정·실제 시각 두 줄 */}
+        <div className="grid grid-cols-2 gap-x-4">
+          {/* col 1: Aircraft / Date */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2" aria-label="Aircraft">
+              <Plane className="h-3.5 w-3.5 text-muted-foreground flex-none" />
+              <span className="font-mono font-semibold text-foreground">
+                {schedule.aircraftId ?? "-"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2" aria-label="Date">
+              <Calendar className="h-3.5 w-3.5 text-muted-foreground flex-none" />
+              <span className="font-medium text-foreground">
+                {schedule.flightDate ?? "-"}
+              </span>
             </div>
           </div>
 
-          {/* Row 2 col 2: ATD - ATA + duration */}
-          <div className="flex items-center gap-2" title={t({ ko: "실제 시각", en: "Actual Time" })}>
-            <Clock className="h-3.5 w-3.5 text-success" />
-            <div className="flex items-center gap-1 flex-wrap">
-              <span
-                className={cn(
-                  "font-semibold",
-                  atd ? "text-foreground" : "text-muted-foreground"
-                )}
-              >
-                {atd || "N/A"}
-              </span>
-              <span className="text-muted-foreground">(ATD)</span>
-              <span className="mx-1 text-muted-foreground">-</span>
-              <span
-                className={cn(
-                  "font-semibold",
-                  ata ? "text-foreground" : "text-muted-foreground"
-                )}
-              >
-                {ata || "N/A"}
-              </span>
-              <span className="text-muted-foreground">(ATA)</span>
-              {actualDuration ? (
-                <Badge
-                  variant="outline"
-                  className="ml-1 text-xs h-5 px-1.5 bg-muted/60 font-mono"
+          {/* col 2: ETD-ETA / ATD-ATA */}
+          <div className="flex flex-col gap-1">
+            <div
+              className="flex items-center gap-2"
+              title={t({ ko: "예정 시각", en: "Scheduled Time" })}
+            >
+              <Clock className="h-3.5 w-3.5 text-muted-foreground flex-none" />
+              <div className="flex items-center gap-1 flex-wrap">
+                <span className="font-semibold text-foreground">
+                  {etd || "-"}
+                </span>
+                <span className="text-muted-foreground">(ETD)</span>
+                <span className="mx-1 text-muted-foreground">-</span>
+                <span className="font-semibold text-foreground">
+                  {eta || "-"}
+                </span>
+                <span className="text-muted-foreground">(ETA)</span>
+                {scheduledDuration ? (
+                  <Badge
+                    variant="outline"
+                    className="ml-1 text-xs h-5 px-1.5 bg-muted/60 font-mono"
+                  >
+                    {scheduledDuration}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+            <div
+              className="flex items-center gap-2"
+              title={t({ ko: "실제 시각", en: "Actual Time" })}
+            >
+              <Clock className="h-3.5 w-3.5 text-success flex-none" />
+              <div className="flex items-center gap-1 flex-wrap">
+                <span
+                  className={cn(
+                    "font-semibold",
+                    atd ? "text-foreground" : "text-muted-foreground"
+                  )}
                 >
-                  {actualDuration}
-                </Badge>
-              ) : null}
+                  {atd || "N/A"}
+                </span>
+                {/* 출발 지연 — 양수=warning, 음수=success (조기). 0/N/A 일 땐 표시 안 함 */}
+                {depDelay !== null && depDelay !== 0 && (
+                  <span
+                    className={cn(
+                      "font-mono",
+                      depDelay > 0 ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"
+                    )}
+                  >
+                    {depDelay > 0 ? `+${depDelay}m` : `${depDelay}m`}
+                  </span>
+                )}
+                <span className="text-muted-foreground">(ATD)</span>
+                <span className="mx-1 text-muted-foreground">-</span>
+                <span
+                  className={cn(
+                    "font-semibold",
+                    ata ? "text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  {ata || "N/A"}
+                </span>
+                {/* 도착 지연 — 양수=warning, 음수=success (조기). 0/N/A 일 땐 표시 안 함 */}
+                {arrDelay !== null && arrDelay !== 0 && (
+                  <span
+                    className={cn(
+                      "font-mono",
+                      arrDelay > 0 ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"
+                    )}
+                  >
+                    {arrDelay > 0 ? `+${arrDelay}m` : `${arrDelay}m`}
+                  </span>
+                )}
+                <span className="text-muted-foreground">(ATA)</span>
+                {actualDuration ? (
+                  <Badge
+                    variant="outline"
+                    className="ml-1 text-xs h-5 px-1.5 bg-muted/60 font-mono"
+                  >
+                    {actualDuration}
+                  </Badge>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Delay alert block */}
-        {schedule.delayYn && schedule.delayMinutes ? (
-          <div className="mt-2 flex items-start gap-2 rounded-md bg-yellow-500/5 p-2 border border-yellow-500/10">
-            <AlertTriangle className="h-3.5 w-3.5 text-yellow-600 mt-0.5" />
-            <div className="text-yellow-700">
-              <span className="font-semibold">{t({ ko: "지연: ", en: "Delay: " })}</span>
-              {schedule.delayMinutes} min
-            </div>
-          </div>
-        ) : null}
+        {/* Delay alert block 제거 — 출발/도착 지연을 ATD/ATA 시각 옆에 인라인 표시.
+            헤더의 "지연" 배지로 한눈에 인식, 인라인 분으로 정확한 값 확인. */}
 
         {/* Cancel alert block */}
         {status === "canceled" && schedule.cancelReason && (
-          <div className="mt-2 flex items-start gap-2 rounded-md bg-red-500/5 p-2 border border-red-500/10">
-            <AlertTriangle className="h-3.5 w-3.5 text-red-600 mt-0.5" />
+          <div className="mt-2 flex items-start gap-2 rounded-md bg-red-500/5 p-2 border border-red-500/10 dark:bg-red-500/15">
+            <AlertTriangle className="h-3.5 w-3.5 text-red-600 dark:text-red-400 mt-0.5" />
             <div className="text-red-700">
               <span className="font-semibold">{t({ ko: "취소 사유: ", en: "Cancellation: " })}</span>
               {schedule.cancelReason}
@@ -253,7 +289,7 @@ function DocsChips({
       {fplId && (
         <Badge
           variant="outline"
-          className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20 font-mono"
+          className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30 font-mono"
           aria-label="Flight Plan"
         >
           FPL
@@ -262,7 +298,7 @@ function DocsChips({
       {wbId && (
         <Badge
           variant="outline"
-          className="text-xs h-5 px-1.5 bg-purple-500/10 text-purple-600 border-purple-500/20 font-mono"
+          className="text-xs h-5 px-1.5 bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30 font-mono"
           aria-label="Weight & Balance"
         >
           W&B
@@ -271,7 +307,7 @@ function DocsChips({
       {briefingId && (
         <Badge
           variant="outline"
-          className="text-xs h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20 font-mono"
+          className="text-xs h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30 font-mono"
           aria-label="Briefing"
         >
           BRIEF

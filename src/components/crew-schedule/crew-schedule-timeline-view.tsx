@@ -183,11 +183,11 @@ function fdpBarColor(pct: number): string {
 
 // 크루 역할별 배지 색상 매핑 (crew-schedule-detail-panel.tsx 와 동일 기준)
 const CREW_ROLE_COLOR: Record<string, string> = {
-  PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  SIC: "bg-green-500/10 text-green-600 border-green-500/20",
-  LOADMASTER: "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  MAINTENANCE: "bg-amber-500/10 text-amber-600 border-amber-500/20",
-  MECHANIC: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+  PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  SIC: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  LOADMASTER: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  MAINTENANCE: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  MECHANIC: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
 };
 
 interface CrewScheduleTimelineViewProps {
@@ -259,24 +259,24 @@ interface DragState {
 
 // Popover 전용 status 색상 매핑 — §3 OperationSchedule.status 6단계 패턴
 const POPOVER_STATUS_COLORS: Record<string, string> = {
-  PENDING:   "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-  PLANNED:   "bg-gray-500/10 text-gray-600 border-gray-500/20",
-  CONFIRMED: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  IN_FLIGHT: "bg-green-500/10 text-green-600 border-green-500/20",
-  FINISHED:  "bg-purple-500/10 text-purple-600 border-purple-500/20",
-  CANCELED:  "bg-red-500/10 text-red-600 border-red-500/20",
+  PENDING:   "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
+  PLANNED:   "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  CONFIRMED: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  IN_FLIGHT: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  FINISHED:  "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
+  CANCELED:  "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
 };
 
 // 타임라인 바 전용 진한 톤 — 작은 셀에서도 색 식별이 쉽도록 bg /30, border /70 적용
 const TIMELINE_BAR_COLORS: Record<string, { bg: string; border: string }> = {
-  PENDING:   { bg: "bg-yellow-500/30", border: "border-yellow-600/70" },
-  PLANNED:   { bg: "bg-gray-400/40",   border: "border-gray-500/70" },
-  CONFIRMED: { bg: "bg-blue-500/30",   border: "border-blue-600/70" },
-  IN_FLIGHT: { bg: "bg-green-500/35",  border: "border-green-600/80" },
-  FINISHED:  { bg: "bg-purple-500/30", border: "border-purple-600/70" },
-  CANCELED:  { bg: "bg-red-500/30",    border: "border-red-600/70" },
+  PENDING:   { bg: "bg-yellow-500/30 dark:bg-yellow-400/30", border: "border-yellow-600/70 dark:border-yellow-400/70" },
+  PLANNED:   { bg: "bg-gray-400/40 dark:bg-gray-400/30",     border: "border-gray-500/70 dark:border-gray-400/70" },
+  CONFIRMED: { bg: "bg-blue-500/30 dark:bg-blue-400/30",     border: "border-blue-600/70 dark:border-blue-400/70" },
+  IN_FLIGHT: { bg: "bg-green-500/35 dark:bg-green-400/30",   border: "border-green-600/80 dark:border-green-400/70" },
+  FINISHED:  { bg: "bg-purple-500/30 dark:bg-purple-400/30", border: "border-purple-600/70 dark:border-purple-400/70" },
+  CANCELED:  { bg: "bg-red-500/30 dark:bg-red-400/30",       border: "border-red-600/70 dark:border-red-400/70" },
 };
-const DEFAULT_BAR_COLOR = { bg: "bg-gray-400/40", border: "border-gray-500/70" };
+const DEFAULT_BAR_COLOR = { bg: "bg-gray-400/40 dark:bg-gray-400/30", border: "border-gray-500/70 dark:border-gray-400/70" };
 const getBarColor = (status: string | undefined) =>
   TIMELINE_BAR_COLORS[(status ?? "").toUpperCase()] ?? DEFAULT_BAR_COLOR;
 

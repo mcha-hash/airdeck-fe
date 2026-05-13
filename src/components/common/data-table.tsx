@@ -45,10 +45,10 @@ export function DataTable<T extends { id: string }>({
             {data.map((item) => (
               <tr
                 key={item.id}
-                className={`border-b border-border cursor-pointer transition-colors ${
+                className={`border-b cursor-pointer transition-colors ${
                   selectedId === item.id
-                    ? "bg-primary/10"
-                    : "hover:bg-muted/50"
+                    ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
+                    : "border-border hover:bg-muted/50 dark:hover:bg-muted/70"
                 }`}
                 onClick={() => onRowClick(item)}
               >

@@ -18,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useScheduleList, type Schedule } from "@/services/schedule";
+import { StatusBadge } from "@/components/common/status-badge";
+import { SCHEDULE_STATUS } from "@/lib/status";
 import {
   useDocumentGlobalList,
   getDocumentFileUrl,
@@ -132,9 +134,13 @@ const buildColumns = (
     header: t({ ko: "상태", en: "Status" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
-      return s?.status ?? "-";
+      return (
+        <StatusBadge
+          config={SCHEDULE_STATUS}
+          value={(s?.status ?? "").toUpperCase()}
+        />
+      );
     },
-    cellClassName: "text-xs font-mono",
   },
   {
     header: t({ ko: "등록자", en: "Created By" }),
@@ -389,8 +395,10 @@ export function FplListPanel() {
                               <tr
                                 key={key}
                                 className={cn(
-                                  "border-b border-border cursor-pointer transition-colors hover:bg-muted/50",
-                                  isSelected && "bg-primary/10"
+                                  "border-b cursor-pointer transition-colors",
+                                  isSelected
+                                    ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
+                                    : "border-border hover:bg-muted/50 dark:hover:bg-muted/70"
                                 )}
                                 onClick={() => handleSelect(doc)}
                               >

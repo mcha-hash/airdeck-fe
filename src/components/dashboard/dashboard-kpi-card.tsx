@@ -20,17 +20,17 @@ type Tint = "default" | "success" | "warning" | "destructive";
 // 좌측 컬러 바 금지(사용자 메모리), 보더 + 옅은 틴트로만 시각 구분.
 const TINT_CARD: Record<Tint, string> = {
   default: "",
-  success: "bg-green-500/5 border-green-500/30",
-  warning: "bg-yellow-500/5 border-yellow-500/30",
-  destructive: "bg-red-500/5 border-red-500/30",
+  success: "bg-green-500/5 border-green-500/30 dark:bg-green-500/15",
+  warning: "bg-yellow-500/5 border-yellow-500/30 dark:bg-yellow-500/15",
+  destructive: "bg-red-500/5 border-red-500/30 dark:bg-red-500/15",
 };
 
 // 우상단 아이콘 배지 — /10 배경 + 토널 텍스트 (styleguide §3 status 패턴)
 const TINT_ICON: Record<Tint, string> = {
   default: "bg-muted text-muted-foreground",
-  success: "bg-green-500/10 text-green-600",
-  warning: "bg-yellow-500/10 text-yellow-600",
-  destructive: "bg-red-500/10 text-red-600",
+  success: "bg-green-500/10 text-green-600 dark:bg-green-500/20 dark:text-green-400",
+  warning: "bg-yellow-500/10 text-yellow-600 dark:bg-yellow-500/20 dark:text-yellow-400",
+  destructive: "bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400",
 };
 
 interface DashboardKpiCardProps {
