@@ -171,6 +171,16 @@ function HourGridLines({ markers }: { markers: readonly number[] }) {
   );
 }
 
+// FDP 비행시간 한도 (ICAO / EASA 참조)
+const FDP_LIMITS = { monthly: 100, yearly: 1000 } as const;
+
+// FDP 진척바 색상 — 70% 미만 success, 70~89 warning, 90 이상 destructive
+function fdpBarColor(pct: number): string {
+  if (pct >= 90) return "bg-destructive";
+  if (pct >= 70) return "bg-warning";
+  return "bg-success";
+}
+
 // 크루 역할별 배지 색상 매핑 (crew-schedule-detail-panel.tsx 와 동일 기준)
 const CREW_ROLE_COLOR: Record<string, string> = {
   PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20",
@@ -796,6 +806,48 @@ export function CrewScheduleTimelineView({
     });
   });
 
+  // 모든 크루의 주간·월간·연간 비행시간 — effectiveStart 를 referenceDate 로 사용
+  const crewFlightHours = React.useMemo(() => {
+    const ref = effectiveStart ? new Date(effectiveStart) : new Date();
+    ref.setHours(0, 0, 0, 0);
+    const year = ref.getFullYear();
+    const month = ref.getMonth();
+    const monthStart = new Date(year, month, 1);
+    const monthEnd = new Date(year, month + 1, 0);
+    const yearStart = new Date(year, 0, 1);
+    const yearEnd = new Date(year, 11, 31);
+
+    const result: Record<string, { monthly: number; yearly: number }> = {};
+    for (const member of safeCrew) {
+      const empNo = member.employeeNo ?? "";
+      if (!empNo) continue;
+      let monthly = 0;
+      let yearly = 0;
+      for (const s of safeSchedules) {
+        if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+        if (!s.flightDate) continue;
+        const isAssigned = (s.crew ?? []).some((c) => c.crewId === empNo);
+        if (!isAssigned) continue;
+        const d = new Date(s.flightDate);
+        d.setHours(0, 0, 0, 0);
+        const etd = formatLocalTime(s.etd);
+        const eta = formatLocalTime(s.eta);
+        if (!etd || !eta) continue;
+        const [eh, em] = etd.split(":").map(Number);
+        const [ah, am] = eta.split(":").map(Number);
+        if ([eh, em, ah, am].some(Number.isNaN)) continue;
+        let mins = ah * 60 + am - (eh * 60 + em);
+        if (mins < 0) mins += 24 * 60;
+        const hours = mins / 60;
+        if (d >= monthStart && d <= monthEnd) monthly += hours;
+        if (d >= yearStart && d <= yearEnd) yearly += hours;
+      }
+      const r1 = (n: number) => Math.round(n * 10) / 10;
+      result[empNo] = { monthly: r1(monthly), yearly: r1(yearly) };
+    }
+    return result;
+  }, [safeCrew, safeSchedules, effectiveStart]);
+
   return (
     <div
       className="w-full h-full flex flex-col space-y-4"
@@ -969,12 +1021,12 @@ export function CrewScheduleTimelineView({
           <div
             className="grid transition-all duration-200"
             style={{
-              gridTemplateColumns: `140px repeat(${days.length}, 1fr)`,
-              // 30일 모드는 셀이 너무 좁아지지 않도록 grid 폭 확대 (가로 스크롤)
-              minWidth: durationDays === 30 ? "1800px" : "1000px",
+              gridTemplateColumns: `140px repeat(${days.length}, 1fr) 200px`,
+              // 30일 모드는 셀이 너무 좁아지지 않도록 grid 폭 확대 (가로 스크롤) + 비행시간 컬럼 200px
+              minWidth: durationDays === 30 ? "2000px" : "1200px",
             }}
           >
-            <div className="sticky left-0 z-20 bg-muted/90 backdrop-blur-sm font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
+            <div className="sticky left-0 z-20 bg-muted/90 backdrop-blur-sm font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground rounded-tl-xl">
               {t({ ko: "승무원", en: "Crew" })}
             </div>
             {days.map((day) => {
@@ -1003,6 +1055,11 @@ export function CrewScheduleTimelineView({
                 </div>
               );
             })}
+
+            {/* 비행시간 헤더 — sticky right */}
+            <div className="sticky right-0 z-30 bg-muted/90 backdrop-blur-sm font-bold text-center border-l border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground rounded-tr-xl">
+              {t({ ko: "비행시간", en: "Duty Hours" })}
+            </div>
 
             {crew.map((member) => {
               const name = member.crewName ?? "";
@@ -1263,6 +1320,58 @@ export function CrewScheduleTimelineView({
                       </div>
                     );
                   })}
+                  {/* 비행시간 패널 — sticky right */}
+                  {(() => {
+                    const hours = crewFlightHours[empNo] ?? { monthly: 0, yearly: 0 };
+                    const monthlyPct = Math.min(Math.round((hours.monthly / FDP_LIMITS.monthly) * 100), 100);
+                    const yearlyPct = Math.min(Math.round((hours.yearly / FDP_LIMITS.yearly) * 100), 100);
+                    return (
+                      <div className="sticky right-0 z-10 bg-background border-l border-b px-3 py-2 flex items-center">
+                        <div className="space-y-1.5 w-full">
+                          {/* 월간 */}
+                          <div className="space-y-0.5">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs text-muted-foreground">{t({ ko: "월", en: "Month" })}</span>
+                              <div className="flex items-center gap-1">
+                                {monthlyPct >= 90 && (
+                                  <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none">
+                                    !
+                                  </Badge>
+                                )}
+                                <span className="font-mono text-xs text-foreground">{hours.monthly}/{FDP_LIMITS.monthly}h</span>
+                              </div>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                              <div
+                                className={cn("h-full rounded-full", fdpBarColor(monthlyPct))}
+                                style={{ width: `${monthlyPct}%` }}
+                              />
+                            </div>
+                          </div>
+                          {/* 연간 */}
+                          <div className="space-y-0.5">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs text-muted-foreground">{t({ ko: "연", en: "Year" })}</span>
+                              <div className="flex items-center gap-1">
+                                {yearlyPct >= 90 && (
+                                  <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none">
+                                    !
+                                  </Badge>
+                                )}
+                                <span className="font-mono text-xs text-foreground">{hours.yearly}/{FDP_LIMITS.yearly}h</span>
+                              </div>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                              <div
+                                className={cn("h-full rounded-full", fdpBarColor(yearlyPct))}
+                                style={{ width: `${yearlyPct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </React.Fragment>
               );
             })}

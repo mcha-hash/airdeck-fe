@@ -29,8 +29,10 @@ import { useLanguage } from "@/components/layout/language-provider";
 import type { ScheduleCrew, CrewAssignRequest } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
 
-const CREW_ROLE_OPTIONS = ["PIC", "SIC", "Loadmaster"] as const;
-// PIC/SIC 는 한 스케줄당 최대 1명만 배정. Loadmaster 등은 다수 허용.
+// BE swagger CrewAssignRequest.role 허용 값: PIC / SIC / MECHANIC (UPPERCASE only).
+// Loadmaster·소문자 변형은 BE 가 400 으로 reject.
+const CREW_ROLE_OPTIONS = ["PIC", "SIC", "MECHANIC"] as const;
+// PIC/SIC 는 한 스케줄당 최대 1명만 배정. MECHANIC 은 다수 허용.
 const SINGLETON_CREW_ROLES = new Set<string>(["PIC", "SIC"]);
 
 interface ScheduleCrewTabProps {
@@ -90,6 +92,13 @@ export function ScheduleCrewTab({
   const isRoleTaken = (role: string) =>
     SINGLETON_CREW_ROLES.has(role) && assignedRoles.has(role);
   const currentRoleTaken = isRoleTaken(crewForm.role);
+
+  // 선택된 Role 에 자격이 있는 Crew 만 필터링 (대소문자 무시)
+  const normalizedRole = (crewForm.role ?? "").toUpperCase();
+  const filteredCrewList = React.useMemo(
+    () => crewList.filter((c) => (c.crewRole ?? "").toUpperCase() === normalizedRole),
+    [crewList, normalizedRole]
+  );
 
   const handleAssign = async () => {
     if (!crewForm.crewId || !crewForm.role) {
@@ -154,10 +163,42 @@ export function ScheduleCrewTab({
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-sm">
+                  {t({ ko: "역할 *", en: "Role *" })}
+                </Label>
+                <Select
+                  value={crewForm.role}
+                  onValueChange={(v) =>
+                    setCrewForm({ role: v, crewId: "" })
+                  }
+                >
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue
+                      placeholder={t({ ko: "Role 선택", en: "Select role" })}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CREW_ROLE_OPTIONS.map((r) => {
+                      const taken = isRoleTaken(r);
+                      return (
+                        <SelectItem key={r} value={r} disabled={taken}>
+                          {r}
+                          {taken ? (
+                            <span className="text-muted-foreground ml-2 text-xs">
+                              {t({ ko: "(배정됨)", en: "(assigned)" })}
+                            </span>
+                          ) : null}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm">
                   {t({ ko: "승무원 *", en: "Crew *" })}
                 </Label>
                 <SearchableCombobox
-                  items={crewList}
+                  items={filteredCrewList}
                   value={crewForm.crewId}
                   onChange={(employeeNo) =>
                     setCrewForm({ ...crewForm, crewId: employeeNo })
@@ -174,45 +215,30 @@ export function ScheduleCrewTab({
                       <span className="font-mono text-xs text-muted-foreground">
                         ({c.employeeNo})
                       </span>
+                      {c.crewRole && (
+                        <Badge
+                          variant="outline"
+                          className="text-xs h-4 px-1 ml-auto bg-blue-500/10 text-blue-600 border-blue-500/20"
+                        >
+                          {c.crewRole}
+                        </Badge>
+                      )}
                     </span>
                   )}
-                  placeholder={isCrewListPending ? "Loading..." : "승무원 선택"}
+                  placeholder={
+                    isCrewListPending
+                      ? t({ ko: "로딩 중...", en: "Loading..." })
+                      : filteredCrewList.length === 0 && crewForm.role
+                        ? t({
+                            ko: `${crewForm.role} 자격 승무원 없음`,
+                            en: `No ${crewForm.role} qualified crew`,
+                          })
+                        : t({ ko: "승무원 선택", en: "Select crew" })
+                  }
                   disabled={isCrewListPending}
-                  searchPlaceholder="이름·사번 검색"
+                  searchPlaceholder={t({ ko: "이름·사번 검색", en: "Search by name or ID" })}
                   data-testid="crew-picker"
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "역할 *", en: "Role *" })}
-                </Label>
-                <Select
-                  value={crewForm.role}
-                  onValueChange={(v) =>
-                    setCrewForm({ ...crewForm, role: v })
-                  }
-                >
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue
-                      placeholder={t({ ko: "Role 선택", en: "Select role" })}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CREW_ROLE_OPTIONS.map((r) => {
-                      const taken = isRoleTaken(r);
-                      return (
-                        <SelectItem key={r} value={r} disabled={taken}>
-                          {r}
-                          {taken ? (
-                            <span className="text-muted-foreground ml-2 text-xs">
-                              (배정됨)
-                            </span>
-                          ) : null}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
               </div>
             </div>
             <Button
