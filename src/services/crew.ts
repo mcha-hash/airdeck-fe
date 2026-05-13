@@ -170,6 +170,25 @@ export function useFlightHours(
   });
 }
 
+/**
+ * 이번 주 / 이번 달 / 연 누적 비행시간을 각 윈도우로 명시 호출해 합쳐서 반환.
+ * BE 가 단일 호출에서 모든 윈도우를 일관되게 채우지 못하는 케이스를 우회하기 위함.
+ * 각 응답에서 해당 윈도우의 필드만 채택한다.
+ */
+export function useFlightHoursWindowed(id: string | null | undefined) {
+  const weekly = useFlightHours(id, "WEEK");
+  const monthly = useFlightHours(id, "MONTH");
+  const yearly = useFlightHours(id, "YEAR");
+  return {
+    weeklyHours: weekly.data?.weeklyHours,
+    monthlyHours: monthly.data?.monthlyHours,
+    totalHours: yearly.data?.totalHours,
+    isLoading: weekly.isLoading || monthly.isLoading || yearly.isLoading,
+    isFetching: weekly.isFetching || monthly.isFetching || yearly.isFetching,
+    isError: weekly.isError || monthly.isError || yearly.isError,
+  };
+}
+
 export function useDeactivateCrew() {
   const qc = useQueryClient();
   return useMutation({

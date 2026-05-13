@@ -11,6 +11,8 @@ import { useLanguage } from "@/components/layout/language-provider";
 export default function CrewSchedulePage() {
   const { t } = useLanguage();
   const [selectedItem, setSelectedItem] = React.useState<Crew | null>(null);
+  // 타임라인이 현재 보고 있는 시작일 — 다이얼로그 windowed 비행시간의 reference 로 전달.
+  const [timelineStartDate, setTimelineStartDate] = React.useState<Date | undefined>(undefined);
 
   const crewQuery = useCrewList({});
   const scheduleQuery = useScheduleList({});
@@ -21,18 +23,24 @@ export default function CrewSchedulePage() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "크루 스케줄", en: "Crew Schedule" }}
-        description={{ ko: "조종사 근무 로테이션과 운항 배정을 관리합니다", en: "Monitor and manage pilot duty rotations and flight assignments" }}
+        title={{ ko: "승무원 스케줄", en: "Crew Schedule" }}
+        description={{
+          ko: "조종사 근무 로테이션과 운항 배정을 관리합니다",
+          en: "Monitor and manage pilot duty rotations and flight assignments",
+        }}
       />
 
-      <div className="flex-1 overflow-hidden p-4">
+      <div className="flex-1 overflow-hidden py-4">
         <div className="h-full bg-card border rounded-xl p-4 shadow-sm overflow-hidden flex flex-col">
           {crewQuery.isError || scheduleQuery.isError ? (
             <div
               className="flex-1 flex items-center justify-center text-sm text-destructive"
               data-testid="crew-schedule-error"
             >
-              {t({ ko: "크루/스케줄 데이터를 불러오지 못했습니다", en: "Failed to load crew/schedule data" })}
+              {t({
+                ko: "크루/스케줄 데이터를 불러오지 못했습니다",
+                en: "Failed to load crew/schedule data",
+              })}
             </div>
           ) : (
             <CrewScheduleTimelineView
@@ -40,6 +48,7 @@ export default function CrewSchedulePage() {
               schedules={schedules}
               selectedId={selectedItem?.id ?? null}
               onSelect={setSelectedItem}
+              onStartDateChange={setTimelineStartDate}
             />
           )}
         </div>
@@ -49,11 +58,12 @@ export default function CrewSchedulePage() {
         open={!!selectedItem}
         onOpenChange={(open) => !open && setSelectedItem(null)}
       >
-        <DialogContent className="max-w-2xl p-0 overflow-hidden h-[80vh]">
+        <DialogContent className="sm:max-w-4xl p-0 overflow-hidden h-[80vh]">
           {selectedItem && (
             <CrewScheduleDetailPanel
               crewMember={selectedItem}
               schedules={schedules}
+              referenceDate={timelineStartDate}
               onClose={() => setSelectedItem(null)}
             />
           )}

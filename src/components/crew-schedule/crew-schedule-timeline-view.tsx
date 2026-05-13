@@ -65,11 +65,11 @@ function HourLabelsBand({
   nowMinutes?: number;
 }) {
   return (
-    <div className="relative h-3.5 w-full border-t border-border/40 bg-muted/30 pointer-events-none">
+    <div className="relative h-5 w-full border-t border-border/40 bg-muted/30 pointer-events-none">
       {markers.map((h) => (
         <span
           key={h}
-          className="absolute top-0 -translate-x-1/2 text-[9px] font-mono tabular-nums text-muted-foreground/70 leading-3"
+          className="absolute top-0.5 -translate-x-1/2 text-xs font-mono tabular-nums text-muted-foreground/70 leading-none"
           style={{ left: `${(h / 24) * 100}%` }}
         >
           {String(h).padStart(2, "0")}
@@ -77,7 +77,7 @@ function HourLabelsBand({
       ))}
       {nowMinutes != null && (
         <span
-          className="absolute top-0 -translate-x-1/2 z-10 px-1 rounded-sm bg-red-500 text-white text-[9px] font-mono tabular-nums leading-3 shadow-sm"
+          className="absolute top-0.5 -translate-x-1/2 z-10 px-1 rounded-sm bg-red-500 text-white text-xs font-mono tabular-nums leading-none py-0.5 shadow-sm"
           style={{ left: `${(nowMinutes / 1440) * 100}%` }}
         >
           {String(Math.floor(nowMinutes / 60)).padStart(2, "0")}:
@@ -90,12 +90,15 @@ function HourLabelsBand({
 
 // 바 내부 텍스트 — 실제 픽셀 폭 측정해 잘릴 경우 텍스트 대신 "..." 만 표기
 // (truncate 의 "R..." 같은 단일 문자 + ellipsis 패턴 방지)
+// hideWhenTruncated: 폭 부족 시 "..." 도 생략하고 빈 칸으로 (여러 행 중 한 행만 "..." 표기시 사용)
 function EllipsisIfTruncated({
   text,
   className,
+  hideWhenTruncated = false,
 }: {
   text: string;
   className?: string;
+  hideWhenTruncated?: boolean;
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [truncated, setTruncated] = React.useState(false);
@@ -120,6 +123,21 @@ function EllipsisIfTruncated({
     ro.observe(el);
     return () => ro.disconnect();
   }, [text]);
+
+  // truncated && hideWhenTruncated → 측정용 컨테이너만 남기고 텍스트 숨김 (다음 폭에서 재측정 가능)
+  if (truncated && hideWhenTruncated) {
+    return (
+      <div
+        ref={containerRef}
+        className={cn(
+          "relative w-full max-w-full overflow-hidden whitespace-nowrap pointer-events-none",
+          className
+        )}
+        style={{ height: 0, margin: 0 }}
+        aria-hidden
+      />
+    );
+  }
 
   return (
     <div
@@ -166,6 +184,8 @@ interface CrewScheduleTimelineViewProps {
   selectedId: string | null;
   onSelect: (crewMember: Crew) => void;
   readOnly?: boolean;
+  /** 타임라인이 보고 있는 시작일이 바뀔 때 호출. 7일 모드는 Mon-snap 후 effectiveStart 를 통지. */
+  onStartDateChange?: (date: Date | undefined) => void;
 }
 
 function timeToMinutes(time: string): number {
@@ -226,6 +246,16 @@ interface DragState {
   hoverReason: string;      // hoverInvalid 사유 텍스트 (UI 표시용)
 }
 
+// Popover 전용 status 색상 매핑 — §3 OperationSchedule.status 6단계 패턴
+const POPOVER_STATUS_COLORS: Record<string, string> = {
+  PENDING:   "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
+  PLANNED:   "bg-gray-500/10 text-gray-600 border-gray-500/20",
+  CONFIRMED: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  IN_FLIGHT: "bg-green-500/10 text-green-600 border-green-500/20",
+  FINISHED:  "bg-purple-500/10 text-purple-600 border-purple-500/20",
+  CANCELED:  "bg-red-500/10 text-red-600 border-red-500/20",
+};
+
 function FlightPopover({
   schedule,
   children,
@@ -234,60 +264,72 @@ function FlightPopover({
   children: React.ReactNode;
 }) {
   const { t } = useLanguage();
-  const status = schedule.status ?? "planned";
+  const status = (schedule.status ?? "PLANNED").toUpperCase();
   // PIC 표기 — BE ScheduleResponse.crew[] 에서 role=PIC 인 배정 찾기 (없으면 "N/A")
   const pic = schedule.crew?.find(
     (c) => (c.role ?? "").toUpperCase() === "PIC"
   );
   const picLabel = pic?.crewId ?? "N/A";
+  const statusColorClass =
+    POPOVER_STATUS_COLORS[status] ?? "bg-gray-500/10 text-gray-600 border-gray-500/20";
+
   return (
     <Popover>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
-        className="w-72 p-0 text-sm z-30 bg-background shadow-2xl border-border"
+        className="w-80 p-0 text-sm z-30 shadow-2xl border-border"
         align="start"
       >
-        <div className="p-3 space-y-3">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="font-bold text-base leading-none tracking-tight">
+        <div className="p-4 space-y-3">
+          {/* 헤더: aircraft + route / status badge */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col gap-1 min-w-0">
+              <p className="font-semibold text-base leading-none tracking-tight text-foreground truncate">
                 {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
               </p>
-              <p className="text-xs text-muted-foreground mt-1 font-medium">
+              <p className="text-xs text-muted-foreground font-medium">
                 {schedule.departureHeliportId ?? "-"} →{" "}
                 {schedule.arrivalHeliportId ?? "-"}
               </p>
             </div>
             <Badge
+              variant="outline"
               className={cn(
-                getTimelineBarClass(SCHEDULE_STATUS, status).bg,
-                "text-foreground border-none px-2 py-0 h-5 text-xs font-bold uppercase tracking-wider"
+                "shrink-0 px-2 py-0.5 text-xs font-medium uppercase tracking-wide border",
+                statusColorClass
               )}
             >
               {status}
             </Badge>
           </div>
-          <Separator className="opacity-50" />
+          <Separator />
+          {/* 본문: Schedule / PIC 2열 */}
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground uppercase font-bold">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t({ ko: "일정", en: "Schedule" })}
-              </p>
+              </span>
               <div className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-primary/60" />
-                <span className="text-xs font-semibold tabular-nums">
-                  {formatLocalTime(schedule.etd)} -{" "}
-                  {formatLocalTime(schedule.eta)}
+                <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="text-sm font-semibold tabular-nums text-foreground">
+                  {formatLocalTime(schedule.etd)}–{formatLocalTime(schedule.eta)}
                 </span>
               </div>
             </div>
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground uppercase font-bold">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 PIC
-              </p>
+              </span>
               <div className="flex items-center gap-1.5">
-                <User className="h-3 w-3 text-primary" />
-                <span className="text-xs font-medium">
+                <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span
+                  className={cn(
+                    "text-sm font-semibold truncate",
+                    picLabel === "N/A"
+                      ? "text-muted-foreground"
+                      : "text-foreground"
+                  )}
+                >
                   {picLabel}
                 </span>
               </div>
@@ -305,6 +347,7 @@ export function CrewScheduleTimelineView({
   selectedId,
   onSelect,
   readOnly = false,
+  onStartDateChange,
 }: CrewScheduleTimelineViewProps) {
   const { t } = useLanguage();
   const [startDate, setStartDate] = React.useState<Date | undefined>(
@@ -414,11 +457,24 @@ export function CrewScheduleTimelineView({
   React.useEffect(() => {
     if (!drag) return;
 
+    // 이전 날짜 문자열 계산 (timezone 안전, "yyyy-MM-dd" 만 가정)
+    const shiftDateStr = (yyyymmdd: string, days: number): string => {
+      const d = new Date(`${yyyymmdd}T00:00:00`);
+      d.setDate(d.getDate() + days);
+      return format(d, "yyyy-MM-dd");
+    };
+    // 두 구간 [s1,e1) [s2,e2) 가 겹치는지
+    const overlaps = (s1: number, e1: number, s2: number, e2: number) =>
+      !(e1 <= s2 || s1 >= e2);
+
     // hover 셀이 드롭 가능한지 검사 — 같은 일자 + 잠금 통과 + 같은 employee 중복 미배정
+    // + 시간 범위가 hover 크루의 다른 운항 / rest 영역과 겹치지 않을 것
     // reason 은 t() 로 변환된 현재 언어 문자열로 저장 (toast·툴팁에서 그대로 사용)
     const evaluateHover = (
       hoverEmpNo: string,
-      hoverDateStr: string
+      hoverDateStr: string,
+      newStartMin: number,
+      newEndMin: number
     ): { invalid: boolean; reason: string } => {
       if (!hoverEmpNo || !hoverDateStr) {
         return { invalid: true, reason: t({ ko: "타임라인 바깥", en: "Outside timeline" }) };
@@ -432,22 +488,88 @@ export function CrewScheduleTimelineView({
           }),
         };
       }
-      if (hoverEmpNo === drag.origCrewEmpNo) {
-        return { invalid: false, reason: "" };
+      // 대상 크루가 이 스케줄에 이미 배정돼 있으면 차단 (같은 사람 중복 배정 방지) — 행 이동 시만 의미
+      if (hoverEmpNo !== drag.origCrewEmpNo) {
+        const schedule = safeSchedules.find((s) => s.id === drag.scheduleId);
+        const alreadyAssigned = (schedule?.crew ?? []).some(
+          (c) => c.crewId === hoverEmpNo
+        );
+        if (alreadyAssigned) {
+          return {
+            invalid: true,
+            reason: t({
+              ko: "해당 크루는 이미 이 스케줄에 배정돼 있습니다.",
+              en: "This crew member is already assigned to this schedule.",
+            }),
+          };
+        }
       }
-      // 대상 크루가 이 스케줄에 이미 배정돼 있으면 차단 (같은 사람 중복 배정 방지)
-      const schedule = safeSchedules.find((s) => s.id === drag.scheduleId);
-      const alreadyAssigned = (schedule?.crew ?? []).some(
-        (c) => c.crewId === hoverEmpNo
+      // 시간 충돌 검사 — 드래그된 스케줄에 배정된 *모든* 크루 행을 순회.
+      // 같은 운항을 PIC+SIC 가 공유하면 한 크루의 행만 보고는 다른 크루 행의 충돌을 놓치므로
+      // post-swap 크루 구성(원본 크루 제거 + hover 크루 추가) 의 각 행을 검사한다.
+      const draggedSchedule = safeSchedules.find((s) => s.id === drag.scheduleId);
+      const newCrewIds = new Set<string>(
+        (draggedSchedule?.crew ?? [])
+          .map((c) => c.crewId)
+          .filter((id): id is string => !!id)
       );
-      if (alreadyAssigned) {
-        return {
-          invalid: true,
-          reason: t({
-            ko: "해당 크루는 이미 이 스케줄에 배정돼 있습니다.",
-            en: "This crew member is already assigned to this schedule.",
-          }),
-        };
+      if (hoverEmpNo && hoverEmpNo !== drag.origCrewEmpNo) {
+        newCrewIds.delete(drag.origCrewEmpNo);
+        newCrewIds.add(hoverEmpNo);
+      }
+      // 크루 ID → 이름 (메시지에 사번 대신 이름 표기)
+      const crewNameOf = (cid: string): string => {
+        const m = safeCrew.find((c) => c.employeeNo === cid);
+        return m?.crewName ?? cid;
+      };
+
+      const prevDay = shiftDateStr(hoverDateStr, -1);
+      for (const crewId of newCrewIds) {
+        // 같은 셀의 다른 운항 + 그 운항의 rest 영역
+        const sameCellSchedules = schedulesByCrew[crewId]?.[hoverDateStr] ?? [];
+        for (const s of sameCellSchedules) {
+          if (s.id === drag.scheduleId) continue;
+          if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+          const etd = timeToMinutes(formatLocalTime(s.etd));
+          const eta = timeToMinutes(formatLocalTime(s.eta));
+          if (overlaps(newStartMin, newEndMin, etd, eta)) {
+            return {
+              invalid: true,
+              reason: t({
+                ko: `${crewNameOf(crewId)} 의 다른 운항 시간과 겹칩니다.`,
+                en: `Overlaps another flight on ${crewNameOf(crewId)}.`,
+              }),
+            };
+          }
+          const restEnd = Math.min(eta + 720, 1440);
+          if (overlaps(newStartMin, newEndMin, eta, restEnd)) {
+            return {
+              invalid: true,
+              reason: t({
+                ko: `${crewNameOf(crewId)} 의 다른 운항 휴식 시간과 겹칩니다.`,
+                en: `Overlaps rest period on ${crewNameOf(crewId)}.`,
+              }),
+            };
+          }
+        }
+        // 이전 일자 운항의 rest overflow
+        const prevSchedules = schedulesByCrew[crewId]?.[prevDay] ?? [];
+        for (const s of prevSchedules) {
+          if (s.id === drag.scheduleId) continue;
+          if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+          const eta = timeToMinutes(formatLocalTime(s.eta));
+          const overflow = eta + 720 - 1440;
+          if (overflow <= 0) continue;
+          if (overlaps(newStartMin, newEndMin, 0, overflow)) {
+            return {
+              invalid: true,
+              reason: t({
+                ko: `${crewNameOf(crewId)} 의 이전 운항 휴식 시간과 겹칩니다.`,
+                en: `Overlaps previous flight's rest on ${crewNameOf(crewId)}.`,
+              }),
+            };
+          }
+        }
       }
       return { invalid: false, reason: "" };
     };
@@ -472,7 +594,14 @@ export function CrewScheduleTimelineView({
       ) as HTMLElement | null;
       const hoverEmpNo = cell?.getAttribute("data-crew-empno") ?? "";
       const hoverDateStr = cell?.getAttribute("data-day-date") ?? "";
-      const { invalid, reason } = evaluateHover(hoverEmpNo, hoverDateStr);
+      const newStartMin = drag.origStartMin + deltaMin;
+      const newEndMin = newStartMin + drag.duration;
+      const { invalid, reason } = evaluateHover(
+        hoverEmpNo,
+        hoverDateStr,
+        newStartMin,
+        newEndMin
+      );
       const nextHoverEmpNo = hoverEmpNo || drag.origCrewEmpNo;
 
       if (
@@ -593,6 +722,17 @@ export function CrewScheduleTimelineView({
     if (durationDays === 7) return startOfWeek(startDate, { weekStartsOn: 1 });
     return startDate;
   }, [startDate, durationDays]);
+
+  // effectiveStart 변경을 부모에게 통지 — 다이얼로그 referenceDate 동기화용.
+  // getTime() 으로 dependency 안정화 (effectiveStart 가 매 렌더마다 새 Date 객체일 수 있음).
+  const effectiveStartTime = effectiveStart?.getTime();
+  React.useEffect(() => {
+    if (effectiveStartTime != null) {
+      onStartDateChange?.(new Date(effectiveStartTime));
+    } else {
+      onStartDateChange?.(undefined);
+    }
+  }, [effectiveStartTime, onStartDateChange]);
 
   const days = !effectiveStart
     ? []
@@ -859,6 +999,74 @@ export function CrewScheduleTimelineView({
                             style={{ left: `${(nowMinutes / 1440) * 100}%` }}
                           />
                         )}
+
+                        {/* Rest block — 이 셀의 운항 ETA 부터 12h 휴식 영역 (자정 넘으면 다음 셀에서 이어 그림) */}
+                        {daySchedules
+                          .filter((s) => (s.status ?? "").toUpperCase() !== "CANCELED")
+                          .map((s) => {
+                            const etaHhmm = formatLocalTime(s.eta);
+                            if (!etaHhmm) return null;
+                            const etaMin = timeToMinutes(etaHhmm);
+                            const restEnd = Math.min(etaMin + 720, 1440);
+                            const widthMin = restEnd - etaMin;
+                            if (widthMin <= 0) return null;
+                            const showLabel = widthMin >= 180; // 3h 이상이면 라벨
+                            return (
+                              <div
+                                key={`rest-${s.id ?? Math.random()}`}
+                                className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3]"
+                                style={{
+                                  left: `${(etaMin / 1440) * 100}%`,
+                                  width: `${(widthMin / 1440) * 100}%`,
+                                  backgroundImage:
+                                    "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
+                                }}
+                                title={t({ ko: "12시간 휴식 (이동 불가)", en: "12h rest (locked)" })}
+                              >
+                                {showLabel && (
+                                  <span className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted-foreground/70 select-none">
+                                    REST 12h
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+
+                        {/* 이전 날 운항의 rest overflow — 이 셀 0:00 부터 (ETA+720-1440) 까지 */}
+                        {(() => {
+                          const prevDay = format(addDays(day, -1), "yyyy-MM-dd");
+                          const prev = schedulesByCrew[empNo]?.[prevDay] ?? [];
+                          return prev
+                            .filter((s) => (s.status ?? "").toUpperCase() !== "CANCELED")
+                            .map((s) => {
+                              const etaHhmm = formatLocalTime(s.eta);
+                              if (!etaHhmm) return null;
+                              const etaMin = timeToMinutes(etaHhmm);
+                              const overflow = etaMin + 720 - 1440;
+                              if (overflow <= 0) return null;
+                              const showLabel = overflow >= 180;
+                              return (
+                                <div
+                                  key={`rest-overflow-${s.id ?? Math.random()}`}
+                                  className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3]"
+                                  style={{
+                                    left: "0%",
+                                    width: `${(overflow / 1440) * 100}%`,
+                                    backgroundImage:
+                                      "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
+                                  }}
+                                  title={t({ ko: "이전 운항의 12시간 휴식 (이동 불가)", en: "12h rest (locked)" })}
+                                >
+                                  {showLabel && (
+                                    <span className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted-foreground/70 select-none">
+                                      REST
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            });
+                        })()}
+
                         {daySchedules.map((schedule) => {
                           const {
                             style: baseStyle,
@@ -945,12 +1153,14 @@ export function CrewScheduleTimelineView({
                                   <EllipsisIfTruncated
                                     text={`${schedule.departureHeliportId ?? "-"}→${schedule.arrivalHeliportId ?? "-"}`}
                                     className="text-xs leading-none mt-0.5"
+                                    hideWhenTruncated
                                   />
                                 )}
                                 {showText && durationMinutes >= threshold + 60 && (
                                   <EllipsisIfTruncated
                                     text={`${formatLocalTime(schedule.etd)}-${formatLocalTime(schedule.eta)}`}
-                                    className="text-[10px] text-muted-foreground leading-none mt-0.5 tabular-nums"
+                                    className="text-xs text-muted-foreground leading-none mt-0.5 tabular-nums"
+                                    hideWhenTruncated
                                   />
                                 )}
                                 {/* 드래그 중 실시간 시각·이동 대상 툴팁 */}
