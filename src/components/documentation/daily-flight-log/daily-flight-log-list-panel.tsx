@@ -18,40 +18,63 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
 import { DailyFlightLogFilters } from "./daily-flight-log-filters";
-
-const columns: ColumnDef<DailyFlightLog>[] = [
-  {
-    header: "Date",
-    accessorKey: "logDate",
-    cellClassName: "font-medium",
-  },
-  {
-    header: "ID",
-    accessorKey: "id",
-    cellClassName: "text-xs font-mono text-muted-foreground",
-  },
-  {
-    header: "Total Flights",
-    accessorKey: "totalFlights",
-  },
-  {
-    header: "Completed",
-    accessorKey: "completedFlights",
-  },
-  {
-    header: "Duty Dispatcher",
-    accessorKey: "dutyDispatcher",
-  },
-  {
-    header: "Updated At",
-    cell: (log) =>
-      log.updatedAt ? new Date(log.updatedAt).toLocaleDateString() : "-",
-  },
-];
+import { cn } from "@/lib/utils";
 
 export function DailyFlightLogListPanel() {
   const { t } = useLanguage();
   const { selectedLog, setSelectedLog } = useDailyFlightLogStore();
+
+  const columns: ColumnDef<DailyFlightLog>[] = [
+    {
+      header: t({ ko: "날짜", en: "Date" }),
+      accessorKey: "logDate",
+      cellClassName: "font-mono font-medium",
+    },
+    {
+      header: t({ ko: "ID", en: "ID" }),
+      accessorKey: "id",
+      cellClassName: "text-xs font-mono text-muted-foreground",
+    },
+    {
+      header: t({ ko: "전체 편수", en: "Total Flights" }),
+      accessorKey: "totalFlights",
+    },
+    {
+      header: t({ ko: "완료", en: "Completed" }),
+      accessorKey: "completedFlights",
+    },
+    {
+      header: t({ ko: "취소", en: "Cancelled" }),
+      cell: (log) => {
+        const v = log.cancelledFlights ?? 0;
+        return (
+          <span className={cn("font-mono text-xs", v > 0 ? "text-destructive font-semibold" : "text-muted-foreground")}>
+            {v}
+          </span>
+        );
+      },
+    },
+    {
+      header: t({ ko: "지연", en: "Delayed" }),
+      cell: (log) => {
+        const v = log.delayedFlights ?? 0;
+        return (
+          <span className={cn("font-mono text-xs", v > 0 ? "text-warning font-semibold" : "text-muted-foreground")}>
+            {v}
+          </span>
+        );
+      },
+    },
+    {
+      header: t({ ko: "당직 디스패처", en: "Duty Dispatcher" }),
+      accessorKey: "dutyDispatcher",
+    },
+    {
+      header: t({ ko: "수정일", en: "Updated At" }),
+      cell: (log) =>
+        log.updatedAt ? new Date(log.updatedAt).toLocaleDateString() : "-",
+    },
+  ];
   const [viewMode, setViewMode] = useState<"card" | "grid">("card");
   const [filters, setFilters] = useState<FilterRecord>({});
 
@@ -167,8 +190,8 @@ export function DailyFlightLogListPanel() {
                 columns={columns as ColumnDef<DailyFlightLog & { id: string }>[]}
                 selectedId={selectedLog?.id ?? null}
                 onRowClick={(row) => {
-                  const log = filteredLogs.find((l) => l.id === row.id);
-                  if (log) setSelectedLog(log);
+                  const found = filteredLogs.find((l) => l.id === row.id);
+                  if (found) setSelectedLog(found);
                 }}
               />
             </div>
