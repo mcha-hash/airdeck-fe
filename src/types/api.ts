@@ -2307,10 +2307,10 @@ export interface components {
             roles?: string[];
             /** Format: int64 */
             createdTimestamp?: number;
-            /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
-            readonly keycloakId?: string;
             /** @description 스펙 alias — userId 와 동일 값 */
             readonly username?: string;
+            /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
+            readonly keycloakId?: string;
         };
         /** @description 관리자 비밀번호 재설정 요청 — POST /users/{id}/password/reset (password + temporary 플래그) */
         PasswordResetRequest: {
@@ -4162,9 +4162,9 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
+            last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
-            last?: boolean;
             first?: boolean;
             /** Format: int32 */
             size?: number;
@@ -4186,8 +4186,8 @@ export interface components {
             sort?: components["schemas"]["SortObject"];
         };
         SortObject: {
-            sorted?: boolean;
             unsorted?: boolean;
+            sorted?: boolean;
             empty?: boolean;
         };
         /** @description 운항 스케줄 목록 조회 요청 — GET /operational-schedules?startDate=...&status=... 필터 + page/size */

@@ -12,8 +12,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Plane } from "lucide-react";
+import { Clock, Plane, ArrowRight } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
+import { StatusBadge } from "@/components/common/status-badge";
+import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 
 interface ScheduleOpsTabProps {
@@ -27,10 +29,13 @@ interface ScheduleOpsTabProps {
   cancelReason: string;
   onCancelReasonChange: (v: string) => void;
   allowedNextStatuses: string[];
-  isTerminalStatus: boolean;
   isCancelReasonEditable: boolean;
   cancelReasonChanged: boolean;
   currentNormalizedStatus: string;
+  /** BE 에 저장된 원본 ATD (dirty 추적용) */
+  savedAtd: string;
+  /** BE 에 저장된 원본 ATA (dirty 추적용) */
+  savedAta: string;
   onRecordTimes: () => void;
   onChangeStatus: () => void;
   isStatusPending: boolean;
@@ -48,16 +53,44 @@ export function ScheduleOpsTab({
   cancelReason,
   onCancelReasonChange,
   allowedNextStatuses,
-  isTerminalStatus,
   isCancelReasonEditable,
   cancelReasonChanged,
   currentNormalizedStatus,
+  savedAtd,
+  savedAta,
   onRecordTimes,
   onChangeStatus,
   isStatusPending,
   isTimesPending,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
+
+  // 작업 1: 상태 기반 ATD/ATA 활성화 가드
+  // - ATD: CONFIRMED 상태이거나 이미 값이 기록된 경우(수정 허용) 활성
+  // - ATA: IN_FLIGHT 상태이거나 이미 값이 기록된 경우(수정 허용) 활성
+  // - FINISHED: 둘 다 이미 값이 있으므로 수정 가능
+  const isAtdDisabled =
+    currentNormalizedStatus !== "CONFIRMED" && !savedAtd;
+  const isAtaDisabled =
+    currentNormalizedStatus !== "IN_FLIGHT" && !savedAta;
+
+  const atdDisabledTitle = isAtdDisabled
+    ? t({
+        ko: "ATD는 확정(CONFIRMED) 상태일 때만 기록할 수 있습니다.",
+        en: "ATD can only be recorded when the schedule is CONFIRMED.",
+      })
+    : undefined;
+  const ataDisabledTitle = isAtaDisabled
+    ? t({
+        ko: "ATA는 운항 중(IN_FLIGHT) 상태일 때만 기록할 수 있습니다.",
+        en: "ATA can only be recorded when the schedule is IN_FLIGHT.",
+      })
+    : undefined;
+
+  // 작업 2 (옵션 B): dirty 추적 — 변경된 필드가 있어야 Record Times 버튼 활성
+  const atdDirty = atd !== savedAtd;
+  const ataDirty = ata !== savedAta;
+  const hasTimesChange = atdDirty || ataDirty;
 
   return (
     <TabsContent value="ops" className="space-y-4 mt-0">
@@ -78,27 +111,41 @@ export function ScheduleOpsTab({
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-sm">ATD</Label>
-                <TimePickerHybrid
-                  value={atd}
-                  onChange={onAtdChange}
-                  className="h-9 text-sm"
-                />
+                <div title={atdDisabledTitle}>
+                  <TimePickerHybrid
+                    value={atd}
+                    onChange={onAtdChange}
+                    className="h-9 text-sm"
+                    disabled={isAtdDisabled}
+                  />
+                </div>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm">ATA</Label>
-                <TimePickerHybrid
-                  value={ata}
-                  onChange={onAtaChange}
-                  className="h-9 text-sm"
-                />
+                <div title={ataDisabledTitle}>
+                  <TimePickerHybrid
+                    value={ata}
+                    onChange={onAtaChange}
+                    className="h-9 text-sm"
+                    disabled={isAtaDisabled}
+                  />
+                </div>
               </div>
             </div>
             <Button
               type="button"
               size="sm"
               onClick={onRecordTimes}
-              disabled={isTimesPending}
+              disabled={isTimesPending || !hasTimesChange}
               data-testid="record-times-button"
+              title={
+                !hasTimesChange
+                  ? t({
+                      ko: "변경된 시간이 없습니다.",
+                      en: "No time changes to record.",
+                    })
+                  : undefined
+              }
             >
               {t({ ko: "시간 기록", en: "Record Times" })}
             </Button>
@@ -110,31 +157,33 @@ export function ScheduleOpsTab({
             </h3>
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-sm">{t({ ko: "상태", en: "Status" })}</Label>
-                <Select
-                  value={displayedSelectValue}
-                  onValueChange={onNextStatusChange}
-                  disabled={isTerminalStatus}
-                >
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {isTerminalStatus ? (
-                      <SelectItem value={currentNormalizedStatus} disabled>
-                        {currentNormalizedStatus}
-                      </SelectItem>
-                    ) : (
-                      allowedNextStatuses.map((s) =>
-                        s ? (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        ) : null
-                      )
-                    )}
-                  </SelectContent>
-                </Select>
+                <Label className="text-sm">
+                  {t({ ko: "상태", en: "Status" })}
+                </Label>
+                <div className="flex items-center gap-2 min-w-0">
+                  {/* 현재 상태 — 시각적 컨텍스트 */}
+                  <StatusBadge
+                    config={SCHEDULE_STATUS}
+                    value={currentNormalizedStatus}
+                  />
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground flex-none" />
+                  {/* 변경할 상태 — Select */}
+                  <Select
+                    value={displayedSelectValue}
+                    onValueChange={onNextStatusChange}
+                  >
+                    <SelectTrigger className="h-9 text-sm flex-1 min-w-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allowedNextStatuses.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               {displayedSelectValue === "CANCELED" && (
                 <div className="space-y-1.5">
@@ -151,33 +200,18 @@ export function ScheduleOpsTab({
               type="button"
               size="sm"
               onClick={onChangeStatus}
-              disabled={
-                isStatusPending || (isTerminalStatus && !cancelReasonChanged)
-              }
+              disabled={isStatusPending}
               data-testid="change-status-button"
               title={
-                isTerminalStatus && !cancelReasonChanged
-                  ? t({
-                      ko: `${currentNormalizedStatus} 는 종료 상태입니다. 추가 전이가 불가능합니다.`,
-                      en: `${currentNormalizedStatus} is a terminal state. No further transitions.`,
-                    })
-                  : isStatusPending
-                    ? t({ ko: "처리 중…", en: "Processing…" })
-                    : undefined
+                isStatusPending
+                  ? t({ ko: "처리 중…", en: "Processing…" })
+                  : undefined
               }
             >
               {isCancelReasonEditable && cancelReasonChanged
                 ? t({ ko: "사유 업데이트", en: "Update Reason" })
                 : t({ ko: "상태 적용", en: "Apply Status" })}
             </Button>
-            {isTerminalStatus && !isCancelReasonEditable ? (
-              <p className="text-xs text-muted-foreground">
-                {t({
-                  ko: `${currentNormalizedStatus} 는 종료 상태입니다. 추가 상태 전이는 불가능합니다.`,
-                  en: `${currentNormalizedStatus} is a terminal state. No further transitions.`,
-                })}
-              </p>
-            ) : null}
           </div>
         </>
       )}

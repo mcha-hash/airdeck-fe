@@ -413,14 +413,42 @@ export function ScheduleFplTab({
   const versionsQuery = useFlightplanVersions(scheduleId);
 
   // BE 가 version DESC 정렬을 보장하지만 안전망 차원에서 클라이언트에서도 정렬.
+  // BE 가 version 필드를 0 또는 undefined 로 반환하는 경우(배열 길이와 실제값 불일치 버그 근원)
+  // — 배열 길이 기반으로 1-indexed version 을 클라이언트에서 재부여한다.
+  // BE 가 최신순(DESC) 으로 정렬해서 보내므로 index 0 = 최신, index N-1 = 최초.
+  // 모든 row 의 version 이 올바른(>0) 경우에만 sort 로 정렬, 그렇지 않으면 BE 순서 그대로 유지.
   const sortedVersions = React.useMemo(() => {
     const arr = versionsQuery.data ?? [];
-    return [...arr].sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
+    if (arr.length === 0) return [];
+
+    const allValid = arr.every(
+      (r) => typeof r.version === "number" && r.version > 0,
+    );
+
+    if (allValid) {
+      // 정상 케이스: version 값으로 DESC 정렬
+      return [...arr].sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
+    }
+
+    // BE 가 version 을 0 또는 undefined 로 반환 — 배열 순서(BE 최신순)를 신뢰하고
+    // index 기반으로 version 을 재부여. arr[0] 이 최신 → version = arr.length, arr[N-1] = 1.
+    return arr.map((r, i) => ({
+      ...r,
+      version: arr.length - i,
+    }));
   }, [versionsQuery.data]);
 
   // effectiveVersion: 사용자 선택 → version prop → 최신 순으로 derived. effect 없이 단순 파생.
+  // selectedVersion=0 / versionProp=0 같은 invalid 값은 무시 — Radix Select 의 어떤 path 가
+  // 0 을 set 하는 회귀가 발견되어 (대상 source 미확정), 안전 fallback 으로 latest 추적.
   const latestVersion = sortedVersions[0]?.version;
-  const effectiveVersion = selectedVersion ?? version ?? latestVersion;
+  const validSelected =
+    typeof selectedVersion === "number" && selectedVersion > 0
+      ? selectedVersion
+      : undefined;
+  const validVersionProp =
+    typeof version === "number" && version > 0 ? version : undefined;
+  const effectiveVersion = validSelected ?? validVersionProp ?? latestVersion;
 
   // 선택된 version 의 FPL row — hydration 소스.
   const selectedFplRow = React.useMemo(() => {
@@ -450,18 +478,27 @@ export function ScheduleFplTab({
   // Select 가 빈 값으로 마운트되어 Radix 내부 state 에 캐싱되는 race condition 방지.
   const [formHydrated, setFormHydrated] = React.useState(false);
 
+  // hydration effect 에서 form 최신 값을 dep 없이 참조하기 위한 ref —
+  // form 을 dep 에 넣으면 사용자 타이핑마다 effect 재실행되어 성능 문제 발생.
+  const formRef = React.useRef<FlightplanRequest>(form);
+  React.useEffect(() => {
+    formRef.current = form;
+  });
+
   // 명시적 version 전환 플래그 — dirty 가드를 우회하고 새 데이터로 hydrate 해야 하는 경우.
   // 사용자가 handleVersionClick 으로 선택한 version 값을 저장; hydration 후 null 로 초기화.
   const versionSwitchRef = React.useRef<number | null>(null);
 
-  // scheduleId / effectiveVersion 변경 시 form·dirty·formHydrated 즉시 리셋 —
+  // scheduleId 변경 시 form·dirty·formHydrated 즉시 리셋 —
   // 이전 스케줄의 데이터/편집 상태가 새 스케줄에 누수되지 않도록 보장.
-  // version 이 바뀌어도 같은 scheduleId 라면 다른 BE 데이터를 가져오므로 동일하게 리셋.
+  // version 전환은 handleVersionClick 이 직접 form/formHydrated 를 리셋하므로
+  // effectiveVersion 을 dep 에서 제거 — save 후 latestVersion 변경으로 인한 의도치 않은 리셋 방지.
   React.useEffect(() => {
     setForm({});
     setDirty(false);
     setFormHydrated(false);
-  }, [scheduleId, effectiveVersion]);
+    versionSwitchRef.current = null;
+  }, [scheduleId]);
 
   // BE 데이터 변경 시 form 재-hydrate.
   // dirty 상태(사용자 편집 중)이면 BE 데이터로 덮지 않음.
@@ -495,8 +532,20 @@ export function ScheduleFplTab({
         ...toFlightplanRequest(selectedFplRow as Record<string, unknown>),
         ...liveCrewOverlay,
       });
+    } else if (versionsQuery.isFetching && Object.keys(formRef.current).length > 0) {
+      // save 직후 refetch 진행 중인데 새 row 가 아직 캐시에 없는 race window —
+      // 폼이 이미 채워져 있으면 빈 폼으로 깜박이지 않도록 보류.
+      return;
+    } else if (
+      sortedVersions.length > 0 &&
+      Object.keys(formRef.current).length > 0
+    ) {
+      // versions 캐시는 비어있지 않은데 effectiveVersion 매칭 실패 — 일시적 race
+      // (invalidate 직후 캐시 동기화 사이의 짧은 사이클). 폼이 채워져 있으면 보존.
+      // 다음 사이클에서 selectedFplRow 가 결정되면 정상 hydrate.
+      return;
     } else {
-      // versions 빈 배열 = FPL 미생성 — 빈 폼.
+      // 진정한 빈 상태(versions 없음) — 빈 폼.
       setForm({});
     }
     // 명시적 version 전환 완료 — 플래그 해제
@@ -506,6 +555,7 @@ export function ScheduleFplTab({
   }, [
     versionsQuery.dataUpdatedAt,
     versionsQuery.isPending,
+    versionsQuery.isFetching,
     selectedFplRow,
     dirty,
     scheduleId,
@@ -733,12 +783,22 @@ export function ScheduleFplTab({
 
     // 검증 통과 후 즉시 BE POST.
     try {
-      await upsertMutation.mutateAsync({
+      const created = await upsertMutation.mutateAsync({
         body: filledForm,
         existingId: undefined,
       });
       draftStore.clearDraft(scheduleId);
       setDirty(false);
+      // BE PUT/POST 응답의 version 이 부정확(0 또는 undefined)할 수 있으므로
+      // valid number(>0) 인 경우만 명시 추적, 그 외엔 versions endpoint refetch 의
+      // latestVersion 으로 자동 추적 (selectedVersion=undefined). versionSwitchRef 는
+      // dirty 가드 우회 신호로만 사용 (값 무시 — 음수 sentinel 이라도 hydration 우회 동작).
+      const newVersion =
+        typeof created.version === "number" && created.version > 0
+          ? created.version
+          : undefined;
+      versionSwitchRef.current = newVersion ?? -1;
+      setSelectedVersion(newVersion);
       toast.success(
         t({
           ko: "비행계획서가 생성되었습니다.",
@@ -756,10 +816,20 @@ export function ScheduleFplTab({
     try {
       // PK=scheduleId 이므로 existingId 도 항상 scheduleId. 단 FPL 미생성 시에만 POST 분기.
       const existingId = sortedVersions.length > 0 ? scheduleId : undefined;
-      await upsertMutation.mutateAsync({ body: form, existingId });
+      const saved = await upsertMutation.mutateAsync({ body: form, existingId });
       // 성공 시 draft 정리 + dirty 해제 (BE 가 정본).
       draftStore.clearDraft(scheduleId);
       setDirty(false);
+      // BE PUT 응답의 version 이 부정확(0 또는 undefined)할 수 있어 무조건 신뢰하지 않음.
+      // valid number(>0) 인 경우만 명시 추적, 그 외엔 versions endpoint refetch 의
+      // latestVersion 으로 자동 추적 (selectedVersion=undefined). versionSwitchRef 는
+      // dirty 가드 우회 신호로만 사용 (값 무시 — -1 sentinel 도 non-null 이라 hydration 우회 동작).
+      const newVersion =
+        typeof saved.version === "number" && saved.version > 0
+          ? saved.version
+          : undefined;
+      versionSwitchRef.current = newVersion ?? -1;
+      setSelectedVersion(newVersion);
       toast.success(
         t({
           ko: "비행계획서를 저장했습니다.",
@@ -819,6 +889,18 @@ export function ScheduleFplTab({
 
   const files = filesQuery.data ?? [];
 
+  // PDF 파일명 자동 증가 인덱스 — 기존 첨부의 trailing _N 패턴을 스캔해 max+1.
+  // 파일이 없으면 1 부터 시작. 사용자가 중간 파일을 삭제해도 충돌 없이 다음 번호 부여.
+  const nextPdfIndex = React.useMemo(() => {
+    const indices = files
+      .map((f) => {
+        const m = (f.originalFilename ?? "").match(/_(\d+)(?:\.pdf)?$/i);
+        return m ? Number(m[1]) : 0;
+      })
+      .filter((n) => n > 0);
+    return indices.length > 0 ? Math.max(...indices) + 1 : 1;
+  }, [files]);
+
   return (
     <div className="relative" data-testid="schedule-fpl-tab">
       {/* PDF 미리보기 Dialog — 페이지 이동 없이 floating 으로 표시 */}
@@ -831,6 +913,7 @@ export function ScheduleFplTab({
           <FlightplanPrintView
             scheduleId={scheduleId}
             onClose={() => setPrintOpen(false)}
+            nextPdfIndex={nextPdfIndex}
           />
         </DialogContent>
       </Dialog>
@@ -881,12 +964,17 @@ export function ScheduleFplTab({
                 }
               >
                 {(() => {
-                  if (!versionsQuery.data || effectiveVersion === undefined)
-                    return null;
-                  const row = versionsQuery.data.find(
+                  if (effectiveVersion === undefined) return null;
+                  const row = versionsQuery.data?.find(
                     (r) => r.version === effectiveVersion,
                   );
-                  if (!row) return null;
+                  // row 매칭 실패(invalidate 직후 stale refetch race) 시에도
+                  // placeholder 로 떨어지지 않도록 effectiveVersion 만으로 fallback 표시.
+                  if (!row) {
+                    return (
+                      <span className="truncate">rev {effectiveVersion}</span>
+                    );
+                  }
                   return (
                     <span className="truncate">
                       rev {row.version}

@@ -25,6 +25,8 @@ import { ScheduleTimelineView } from "./schedule-timeline-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { useCrewList } from "@/services/crew";
+import { computeDelay } from "@/lib/schedule-delay";
 
 interface ScheduleListPanelProps {
   schedules: Schedule[];
@@ -51,10 +53,52 @@ export function ScheduleListPanel({
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
 
+  // PIC 이름 lookup 용 crew master. react-query 캐시가 schedule-detail-panel 의
+  // 동일 호출과 공유되어 추가 fetch 없음.
+  const crewListQuery = useCrewList({});
+  const crewById = new Map<string, { crewName?: string }>();
+  for (const c of crewListQuery.data ?? []) {
+    if (c.employeeNo) crewById.set(c.employeeNo, { crewName: c.crewName });
+  }
+
+  // 비행시간(분) → "1h 25m" / "45m" 형태
+  const formatFlightTime = (mins: number | undefined): string | null => {
+    if (mins == null) return null;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
+  };
+
+  // delay 분을 시각 단서로 표시: 양수=warning, 음수=success(조기), 0=success(정시), null=muted
+  const renderDelay = (mins: number | null) => {
+    if (mins === null) {
+      return <span className="text-muted-foreground">-</span>;
+    }
+    if (mins === 0) {
+      return <span className="text-success">on time</span>;
+    }
+    if (mins > 0) {
+      return <span className="text-warning">+{mins}m</span>;
+    }
+    return <span className="text-success">{mins}m</span>;
+  };
+
   const columns: ColumnDef<Schedule>[] = [
     {
       header: t({ ko: "스케줄 번호", en: "Schedule No." }),
       accessorKey: "scheduleNo",
+      cellClassName: "whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "콜사인", en: "Callsign" }),
+      cell: (schedule) =>
+        schedule.callsign ? (
+          <span className="font-mono text-xs">{schedule.callsign}</span>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
       cellClassName: "whitespace-nowrap",
     },
     {
@@ -84,11 +128,78 @@ export function ScheduleListPanel({
       cellClassName: "text-muted-foreground whitespace-nowrap",
     },
     {
+      header: t({ ko: "실제 시각", en: "ATD/ATA" }),
+      cell: (schedule) => {
+        const atd = formatLocalTime(schedule.atd);
+        const ata = formatLocalTime(schedule.ata);
+        if (!atd && !ata) {
+          return <span className="text-muted-foreground text-xs">-</span>;
+        }
+        return (
+          <div className="text-xs font-mono leading-tight">
+            <div>{atd || "-"}</div>
+            <div>{ata || "-"}</div>
+          </div>
+        );
+      },
+      cellClassName: "whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "비행시간", en: "Flight Time" }),
+      cell: (schedule) => {
+        const formatted = formatFlightTime(schedule.flightTimeMinutes);
+        return formatted ? (
+          <span className="font-mono text-xs">{formatted}</span>
+        ) : (
+          <span className="text-muted-foreground text-xs">-</span>
+        );
+      },
+      cellClassName: "whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "기장", en: "PIC" }),
+      cell: (schedule) => {
+        const pic = schedule.crew?.find((c) => c.role === "PIC");
+        if (!pic?.crewId) {
+          return <span className="text-muted-foreground text-xs">-</span>;
+        }
+        const master = crewById.get(pic.crewId);
+        return (
+          <span className="text-xs">
+            {master?.crewName ?? (
+              <span className="font-mono text-muted-foreground">
+                {pic.crewId}
+              </span>
+            )}
+          </span>
+        );
+      },
+      cellClassName: "whitespace-nowrap",
+    },
+    {
       header: t({ ko: "상태", en: "Status" }),
       cell: (schedule) =>
         schedule.status ? (
           <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
         ) : null,
+    },
+    {
+      header: t({ ko: "지연", en: "Delay" }),
+      cell: (schedule) => {
+        // 출발 지연: ATD vs ETD, 도착 지연: ATA vs ETA — ATD/ATA 컬럼과 같은 행 순서 유지
+        const depDelay = computeDelay(schedule.etd, schedule.atd);
+        const arrDelay = computeDelay(schedule.eta, schedule.ata);
+        if (depDelay === null && arrDelay === null) {
+          return <span className="text-muted-foreground text-xs">-</span>;
+        }
+        return (
+          <div className="text-xs font-mono leading-tight space-y-0.5">
+            <div>{renderDelay(depDelay)}</div>
+            <div>{renderDelay(arrDelay)}</div>
+          </div>
+        );
+      },
+      cellClassName: "whitespace-nowrap",
     },
     {
       header: t({ ko: "승객", en: "Pax" }),

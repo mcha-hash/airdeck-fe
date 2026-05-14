@@ -27,6 +27,8 @@ interface Props {
   scheduleId: string;
   /** 닫기 핸들러 — Dialog 모드에서 부모가 close 처리. 미제공 시 "돌아가기" 버튼 숨김. */
   onClose?: () => void;
+  /** PDF 파일명 자동 증가 인덱스 — 동일 schedule N번째 PDF. 미지정 시 1. */
+  nextPdfIndex?: number;
 }
 
 type LangMap = { ko: string; en: string };
@@ -292,7 +294,11 @@ function PrintBody({
 
 // ─── 메인 컴포넌트 ─────────────────────────────────────────────────────────────
 
-export function FlightplanPrintView({ scheduleId, onClose }: Props) {
+export function FlightplanPrintView({
+  scheduleId,
+  onClose,
+  nextPdfIndex = 1,
+}: Props) {
   const { t, lang } = useLanguage();
   const scheduleQuery = useScheduleDetail(scheduleId);
   const aircraftsQuery = useAircraftList({});
@@ -371,9 +377,10 @@ export function FlightplanPrintView({ scheduleId, onClose }: Props) {
     const scheduleNo = schedule?.scheduleNo ?? scheduleId;
     const dof = fpl?.dof ?? schedule?.flightDate ?? "";
     const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "-");
-    const filename = dof
+    const base = dof
       ? `FPL_${safe(scheduleNo)}_${safe(dof)}`
       : `FPL_${safe(scheduleNo)}`;
+    const filename = `${base}_${nextPdfIndex}`;
     document.title = filename;
 
     // 다음 렌더 사이클에 portal 이 DOM 에 마운트된 뒤 print 호출

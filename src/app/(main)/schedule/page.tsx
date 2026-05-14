@@ -31,11 +31,11 @@ function toYmd(date: Date | undefined): string | undefined {
 function SchedulePageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
-  const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
+  const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">(
-    "card"
+    "card",
   );
   const [filters, setFilters] = React.useState<ScheduleFilters>({});
 
@@ -60,7 +60,8 @@ function SchedulePageInner() {
     }
   }, [searchParams]);
 
-  const listParams: { startDate?: string; endDate?: string; status?: string } = {};
+  const listParams: { startDate?: string; endDate?: string; status?: string } =
+    {};
   if (filters.status && filters.status !== "All") {
     listParams.status = filters.status;
   }
@@ -72,17 +73,42 @@ function SchedulePageInner() {
   const listQuery = useScheduleList(listParams);
 
   const _raw = listQuery.data ?? [];
-  const _hasDateFilter = Boolean(filters.dateRange?.from || filters.dateRange?.to);
+  const _hasDateFilter = Boolean(
+    filters.dateRange?.from || filters.dateRange?.to,
+  );
   const _today = new Date();
   const _todayYmd = `${_today.getFullYear()}-${String(_today.getMonth() + 1).padStart(2, "0")}-${String(_today.getDate()).padStart(2, "0")}`;
 
   const schedules: Schedule[] = _raw
     .filter((s) => {
-      if (filters.contractId && (s.reservationContractId ?? "") !== filters.contractId) return false;
-      if (filters.aircraftId && !(s.aircraftId ?? "").toLowerCase().includes(filters.aircraftId.toLowerCase())) return false;
-      if (filters.origin && !(s.departureHeliportId ?? "").toLowerCase().includes(filters.origin.toLowerCase())) return false;
-      if (filters.destination && !(s.arrivalHeliportId ?? "").toLowerCase().includes(filters.destination.toLowerCase())) return false;
-      if (!_hasDateFilter && s.flightDate && s.flightDate < _todayYmd) return false;
+      if (
+        filters.contractId &&
+        (s.reservationContractId ?? "") !== filters.contractId
+      )
+        return false;
+      if (
+        filters.aircraftId &&
+        !(s.aircraftId ?? "")
+          .toLowerCase()
+          .includes(filters.aircraftId.toLowerCase())
+      )
+        return false;
+      if (
+        filters.origin &&
+        !(s.departureHeliportId ?? "")
+          .toLowerCase()
+          .includes(filters.origin.toLowerCase())
+      )
+        return false;
+      if (
+        filters.destination &&
+        !(s.arrivalHeliportId ?? "")
+          .toLowerCase()
+          .includes(filters.destination.toLowerCase())
+      )
+        return false;
+      if (!_hasDateFilter && s.flightDate && s.flightDate < _todayYmd)
+        return false;
       return true;
     })
     .sort((a, b) => {
@@ -134,7 +160,10 @@ function SchedulePageInner() {
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
         title={{ ko: "운항 스케줄", en: "Operational Schedule" }}
-        description={{ ko: "일자별 운항 스케줄을 등록·확인·관리합니다", en: "Schedule, daily flight management" }}
+        description={{
+          ko: "일자별 운항 스케줄을 등록·확인·관리합니다",
+          en: "Schedule, daily flight management",
+        }}
       />
       <div className="flex-1 overflow-hidden">
         <ResizablePanel
@@ -169,10 +198,16 @@ function SchedulePageInner() {
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
                 <div className="text-center text-muted-foreground">
                   <p className="text-sm font-medium mb-2">
-                    {t({ ko: "선택된 스케줄 없음", en: "No Schedule Selected" })}
+                    {t({
+                      ko: "선택된 스케줄 없음",
+                      en: "No Schedule Selected",
+                    })}
                   </p>
                   <p className="text-xs mb-4">
-                    {t({ ko: "목록에서 스케줄을 선택하여 상세를 확인하세요", en: "Select a schedule from the list to view details" })}
+                    {t({
+                      ko: "목록에서 스케줄을 선택하여 상세를 확인하세요",
+                      en: "Select a schedule from the list to view details",
+                    })}
                   </p>
                   <Button onClick={handleCreate} variant="outline" size="sm">
                     <Plus className="mr-2 h-4 w-4" />

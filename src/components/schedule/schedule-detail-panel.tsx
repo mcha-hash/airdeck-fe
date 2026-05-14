@@ -57,6 +57,7 @@ import { useHeliportList } from "@/services/heliport";
 import { useCrewList } from "@/services/crew";
 import { usePassengerList } from "@/services/passenger";
 import { useFlightplanVersions } from "@/services/flightplan";
+import { useWeightBalanceVersions } from "@/services/weight-balance";
 import { useFileMetadataByEntity } from "@/services/file-metadata";
 import { useLanguage } from "@/components/layout/language-provider";
 
@@ -116,6 +117,12 @@ export function ScheduleDetailPanel({
   const fplVersionsQuery = useFlightplanVersions(isCreating ? null : scheduleId);
   const fplFilesQuery = useFileMetadataByEntity(
     "FPL",
+    isCreating ? null : scheduleId
+  );
+  // W&B 탭 제목 카운트용 — 동일 패턴. ScheduleWbTab 의 useWeightBalanceVersions/useFileMetadataByEntity 와 캐시 공유.
+  const wbVersionsQuery = useWeightBalanceVersions(isCreating ? null : scheduleId);
+  const wbFilesQuery = useFileMetadataByEntity(
+    "WB",
     isCreating ? null : scheduleId
   );
 
@@ -697,7 +704,9 @@ export function ScheduleDetailPanel({
                 {fplFilesQuery.data?.length ?? 0})
               </TabsTrigger>
               <TabsTrigger value="wb" disabled={isCreating}>
-                {t({ ko: "W&B", en: "W&B" })}
+                {t({ ko: "W&B", en: "W&B" })} (
+                {wbVersionsQuery.data?.length ?? 0} /{" "}
+                {wbFilesQuery.data?.length ?? 0})
               </TabsTrigger>
               <TabsTrigger value="briefing" disabled={isCreating}>
                 {t({ ko: "브리핑", en: "Briefing" })}

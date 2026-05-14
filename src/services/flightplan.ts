@@ -135,7 +135,23 @@ export function useUpsertFlightplan(scheduleId: string) {
       body: FlightplanRequest;
       existingId?: string;
     }) => upsertFlightplan(scheduleId, body, existingId),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // BE 응답 row 가 valid version (>0) 인 경우에만 versions 캐시에 prepend —
+      // BE 가 PUT 응답에 version 을 정확히 echo 하지 않거나 0 으로 반환하는 케이스가 있어
+      // invalid 응답을 캐시에 푸시하면 latestVersion 이 오염됨. 그런 경우는 invalidate 만으로
+      // versions endpoint refetch 결과를 정본으로 사용.
+      if (data && typeof data.version === "number" && data.version > 0) {
+        qc.setQueryData<Flightplan[]>(
+          [...fplKeys.detail(scheduleId), "versions"] as const,
+          (prev) => {
+            const existing = prev ?? [];
+            const filtered = existing.filter(
+              (r) => r.version !== data.version
+            );
+            return [data, ...filtered];
+          }
+        );
+      }
       qc.invalidateQueries({ queryKey: fplKeys.detail(scheduleId) });
       // fplKeys.all — list 캐시까지 함께 갱신 (목록 즉시 반영).
       qc.invalidateQueries({ queryKey: fplKeys.all });
