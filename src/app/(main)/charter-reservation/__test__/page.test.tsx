@@ -2,6 +2,10 @@ import { screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/__test-utils__/render";
 import ReservationPage from "@/app/(main)/charter-reservation/page";
 
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const getMock = jest.fn();
 const postMock = jest.fn();
 const putMock = jest.fn();

@@ -1,15 +1,13 @@
 "use client";
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { ReservationListPanel } from "@/components/charter-reservation/reservation-list-panel";
 import { ReservationDetailPanel } from "@/components/charter-reservation/reservation-detail-panel";
 import { Plus } from "lucide-react";
-import {
-  useReservationList,
-  type Reservation,
-} from "@/services/reservation";
+import { useReservationList, type Reservation } from "@/services/reservation";
 import { useCompanyList } from "@/services/company";
 import { useScheduleList } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -30,15 +28,17 @@ function toYmd(date: Date | undefined): string | undefined {
   return `${y}-${m}-${d}`;
 }
 
-export default function ReservationPage() {
+function ReservationPageInner() {
   const { t } = useLanguage();
-  const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
+  const searchParams = useSearchParams();
+  const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [filters, setFilters] = React.useState<ReservationFilters>({});
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
 
-  const listParams: { status?: string; startDate?: string; endDate?: string } = {};
+  const listParams: { status?: string; startDate?: string; endDate?: string } =
+    {};
   if (filters.status && filters.status !== "All") {
     listParams.status = filters.status;
   }
@@ -48,6 +48,26 @@ export default function ReservationPage() {
   if (_rEnd) listParams.endDate = _rEnd;
 
   const listQuery = useReservationList(listParams);
+
+  // 외부 진입 (?id=contractNo) 시 목록 로드 후 자동 선택. 동일 id 1회만 적용.
+  const appliedExternalIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const id = searchParams.get("id");
+    if (!id) {
+      appliedExternalIdRef.current = null;
+      return;
+    }
+    if (appliedExternalIdRef.current === id) return;
+    const data = listQuery.data;
+    if (!data) return;
+    const match = data.find((r) => r.id === id || r.contractNo === id);
+    if (match && match.id) {
+      setSelectedId(match.id);
+      setIsCreating(false);
+      appliedExternalIdRef.current = id;
+    }
+  }, [searchParams, listQuery.data]);
+
   const companyQuery = useCompanyList({});
   // 카드/그리드에 segs·next·aircrafts 를 채우기 위해 현재 필터 기간의 전체 스케줄을 1회 조회.
   // reservationContractId 는 생략하여 기간 내 모든 예약의 스케줄을 한 번에 집계한다.
@@ -97,7 +117,8 @@ export default function ReservationPage() {
     }
     const acft = s.aircraftId;
     if (acft) {
-      if (!_aircraftsByReservation[rid]) _aircraftsByReservation[rid] = new Set();
+      if (!_aircraftsByReservation[rid])
+        _aircraftsByReservation[rid] = new Set();
       _aircraftsByReservation[rid].add(acft);
     }
   }
@@ -107,16 +128,25 @@ export default function ReservationPage() {
   }
 
   const _rawReservations = listQuery.data ?? [];
-  const _hasDateFilter = Boolean(filters.dateRange?.from || filters.dateRange?.to);
+  const _hasDateFilter = Boolean(
+    filters.dateRange?.from || filters.dateRange?.to,
+  );
   const _todayDate = new Date();
   const _todayYmd = `${_todayDate.getFullYear()}-${String(_todayDate.getMonth() + 1).padStart(2, "0")}-${String(_todayDate.getDate()).padStart(2, "0")}`;
 
   const filteredReservations: Reservation[] = _rawReservations
     .filter((r) => {
-      if (filters.contractNo && !(r.contractNo ?? "").toLowerCase().includes(filters.contractNo.toLowerCase())) return false;
+      if (
+        filters.contractNo &&
+        !(r.contractNo ?? "")
+          .toLowerCase()
+          .includes(filters.contractNo.toLowerCase())
+      )
+        return false;
       if (filters.companyName) {
         const name = (r.companyId && companyMap[r.companyId]) ?? "";
-        if (!name.toLowerCase().includes(filters.companyName.toLowerCase())) return false;
+        if (!name.toLowerCase().includes(filters.companyName.toLowerCase()))
+          return false;
       }
       // dateRange 미설정 시에만 과거 자동 숨김. endDate 가 null/undefined 인 open-ended 계약은 노출 유지.
       if (!_hasDateFilter && r.endDate && r.endDate < _todayYmd) return false;
@@ -165,7 +195,10 @@ export default function ReservationPage() {
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
         title={{ ko: "예약 관리", en: "Charter Reservation" }}
-        description={{ ko: "차터 예약 계약을 등록·확인·관리합니다", en: "Register, review, and manage charter reservation contracts" }}
+        description={{
+          ko: "차터 예약 계약을 등록·확인·관리합니다",
+          en: "Register, review, and manage charter reservation contracts",
+        }}
       />
       <div className="flex-1 overflow-hidden">
         <ResizablePanel
@@ -205,10 +238,16 @@ export default function ReservationPage() {
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
                 <div className="text-center text-muted-foreground">
                   <p className="text-sm font-medium mb-2">
-                    {t({ ko: "선택된 예약 없음", en: "No Reservation Selected" })}
+                    {t({
+                      ko: "선택된 예약 없음",
+                      en: "No Reservation Selected",
+                    })}
                   </p>
                   <p className="text-xs mb-4">
-                    {t({ ko: "목록에서 예약을 선택하여 상세를 확인하세요", en: "Select a reservation from the list to view details" })}
+                    {t({
+                      ko: "목록에서 예약을 선택하여 상세를 확인하세요",
+                      en: "Select a reservation from the list to view details",
+                    })}
                   </p>
                   <Button onClick={handleCreate} variant="outline" size="sm">
                     <Plus className="mr-2 h-4 w-4" />
@@ -221,5 +260,14 @@ export default function ReservationPage() {
         />
       </div>
     </div>
+  );
+}
+
+// useSearchParams 가 prerender 시 CSR bailout — Suspense wrap 으로 정적 셸 분리.
+export default function ReservationPage() {
+  return (
+    <React.Suspense>
+      <ReservationPageInner />
+    </React.Suspense>
   );
 }

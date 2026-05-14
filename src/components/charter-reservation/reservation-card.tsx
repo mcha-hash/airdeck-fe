@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import {
   Users,
@@ -161,75 +160,45 @@ export function ReservationCard({
       )}
       onClick={() => onSelect(reservation)}
     >
-      <CardContent className="p-3 space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-0.5 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-medium text-muted-foreground font-mono">
-                {reservation.contractNo || "-"}
-              </span>
-              {status && (
-                <StatusBadge config={RESERVATION_STATUS} value={status} />
-              )}
-              {/* ① 정기편 / 단발 배지 */}
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-xs px-1.5 py-0 h-5 gap-1",
-                  flightTypeStyle
-                )}
-                data-testid={`reservation-flight-type-${reservation.id ?? ""}`}
-              >
-                {isRecurring ? (
-                  <Repeat2 className="h-2.5 w-2.5" />
-                ) : (
-                  <CircleDot className="h-2.5 w-2.5" />
-                )}
-                {flightType}
-              </Badge>
-            </div>
-            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2 truncate">
-              <span className="truncate">
-                {companyName || reservation.companyId || "-"}
-              </span>
-              {purpose && (
-                <StatusBadge config={RESERVATION_PURPOSE} value={purpose} />
-              )}
-            </h3>
-          </div>
-          <div className="text-xs text-muted-foreground flex items-center gap-1 flex-none">
-            <Calendar className="h-3 w-3" />
-            <span className="font-mono">
-              {reservation.createdAt
-                ? reservation.createdAt.slice(0, 10)
-                : "-"}
+      <CardContent className="p-3 space-y-1.5">
+        {/* 헤더 한 줄: companyName(좌측 flex-1) + 우측 메타 배지 그룹 */}
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-sm font-semibold truncate flex-1 min-w-0">
+            {companyName || reservation.companyId || "-"}
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <span className="text-xs font-mono text-muted-foreground">
+              {reservation.contractNo || "-"}
             </span>
+            {status && (
+              <StatusBadge config={RESERVATION_STATUS} value={status} />
+            )}
+            {purpose && (
+              <StatusBadge config={RESERVATION_PURPOSE} value={purpose} />
+            )}
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-xs px-1.5 py-0 h-5 gap-1",
+                flightTypeStyle
+              )}
+              data-testid={`reservation-flight-type-${reservation.id ?? ""}`}
+            >
+              {isRecurring ? (
+                <Repeat2 className="h-2.5 w-2.5" />
+              ) : (
+                <CircleDot className="h-2.5 w-2.5" />
+              )}
+              {flightType}
+            </Badge>
           </div>
         </div>
 
-        {/* Region + ④ Contact + Period chip + Pax/Segs (한 줄) */}
+        {/* 통합 메타 행: Period chip + Region + Contact + Pax + Segs + createdAt */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <MapPin className="h-3 w-3" />
-            <span>{reservation.region || t({ ko: "지역 없음", en: "No region" })}</span>
-          </div>
-          {reservation.contactPerson ? (
-            <div className="flex items-center gap-1">
-              <User className="h-3 w-3" />
-              <span>{reservation.contactPerson}</span>
-            </div>
-          ) : null}
-          {reservation.contactPhone ? (
-            <div className="flex items-center gap-1">
-              <Phone className="h-3 w-3" />
-              <span className="font-mono">{reservation.contactPhone}</span>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5 bg-secondary px-2 py-0.5 rounded-md border border-border/80">
-            <Clock className="h-3.5 w-3.5" />
+          {/* Period chip */}
+          <div className="flex items-center gap-1 bg-secondary px-1.5 py-0.5 rounded-md border border-border/80 h-5">
+            <Clock className="h-3 w-3" />
             <span className="font-medium text-foreground">
               {reservation.startDate || "-"}
             </span>
@@ -238,30 +207,57 @@ export function ReservationCard({
               {reservation.endDate || "-"}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1" aria-label="Passengers">
-              <Users className="h-3.5 w-3.5" />
-              <span className="font-medium text-foreground">
-                {reservation.passengerCount ?? 0}
-              </span>
-              <span className="hidden sm:inline">{t({ ko: "명", en: "Pax" })}</span>
-            </div>
-            <Separator orientation="vertical" className="h-3" />
-            <div
-              className="flex items-center gap-1"
-              aria-label="Schedules"
-              data-testid={`reservation-segs-${reservation.id ?? ""}`}
-            >
-              <Calendar className="h-3.5 w-3.5" />
-              <span className="font-medium text-foreground">
-                {scheduleCount}
-              </span>
-              <span className="hidden sm:inline">{t({ ko: "편", en: "Segs" })}</span>
-            </div>
+          {/* Region */}
+          <div className="flex items-center gap-1">
+            <MapPin className="h-3 w-3" />
+            <span>{reservation.region || t({ ko: "지역 없음", en: "No region" })}</span>
           </div>
+          {/* Contact person */}
+          {reservation.contactPerson ? (
+            <div className="flex items-center gap-1">
+              <User className="h-3 w-3" />
+              <span>{reservation.contactPerson}</span>
+            </div>
+          ) : null}
+          {/* Contact phone */}
+          {reservation.contactPhone ? (
+            <div className="flex items-center gap-1">
+              <Phone className="h-3 w-3" />
+              <span className="font-mono">{reservation.contactPhone}</span>
+            </div>
+          ) : null}
+          {/* Pax */}
+          <div className="flex items-center gap-1" aria-label="Passengers">
+            <Users className="h-3 w-3" />
+            <span className="font-medium text-foreground">
+              {reservation.passengerCount ?? 0}
+            </span>
+            <span className="hidden sm:inline">{t({ ko: "명", en: "Pax" })}</span>
+          </div>
+          {/* Segs */}
+          <div
+            className="flex items-center gap-1"
+            aria-label="Schedules"
+            data-testid={`reservation-segs-${reservation.id ?? ""}`}
+          >
+            <Calendar className="h-3 w-3" />
+            <span className="font-medium text-foreground">
+              {scheduleCount}
+            </span>
+            <span className="hidden sm:inline">{t({ ko: "편", en: "Segs" })}</span>
+          </div>
+          {/* createdAt */}
+          {reservation.createdAt ? (
+            <div className="flex items-center gap-1">
+              <Calendar className="h-3 w-3" />
+              <span className="font-mono">
+                {reservation.createdAt.slice(0, 10)}
+              </span>
+            </div>
+          ) : null}
         </div>
 
-        {/* ③ 기간 progress bar — 예약 기간(start~end) 내 오늘 위치 */}
+        {/* 기간 progress bar — 예약 기간(start~end) 내 오늘 위치 */}
         {progress ? (
           <div className="space-y-0.5">
             <div className="flex justify-between items-center text-xs text-muted-foreground">
@@ -288,9 +284,9 @@ export function ReservationCard({
           </div>
         ) : null}
 
-        {/* ② 다음 운항일 + ⑥ 기체 요약 */}
+        {/* 다음 운항일 + 기체 요약 — border-t 제거, 메타 톤으로 통합 */}
         {(nextFlightLabel || displayedAircrafts.length > 0) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pt-1.5 border-t border-border/60">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {nextFlightLabel ? (
               <div
                 className="flex items-center gap-1"
