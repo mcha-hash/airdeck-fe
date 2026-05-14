@@ -3,6 +3,7 @@
 `/sync-api` 이후, BE 신규 능력(엔드포인트·DTO 필드·enum 값)을 **실제 화면에 반영**한다. 타입·코드 정비가 아닌 **기능·UX 구현**이 목적.
 
 ### 전제
+
 - `/sync-api`가 먼저 완료되어 타입 에러 0, 테스트 통과 상태.
 - 실행 시점의 기준: **최근 sync-api 커밋** 또는 `git log --since="2 days ago"` 에서 마지막 `gen:api` 반영분.
 
@@ -15,7 +16,6 @@
      - ✏️ **DTO 필드 변화** (추가/rename/enum 값 증감)
      - 🔄 **DTO 필드 rename/제거** (같은 DTO 인터페이스 블록 안에 `+ newName` 과 `- oldName` 이 동시에 등장 → rename 후보. 의미는 같지만 키 이름이 바뀐 경우.)
      - ➖ **폐기 엔드포인트** (UI에 dead reference 남아있는지)
-   - @docs/04-backend-todo.md 완료 섹션에서 최근 🟢 반영 항목도 참조.
 
 2. **UI 갭 분석**
    - 각 변경에 대해 소비처 확인:
@@ -73,7 +73,6 @@
 
 6. **문서 후속**
    - 신규 페이지 추가 시 `@docs/02-execution-plan.md` 변경 이력에 버전 bump 및 Phase 체크박스 반영.
-   - 신규 요청 항목이 생기면 `@docs/04-backend-todo.md`에 등록.
 
 7. **보고**
    - 반영 항목 목록, 신규 파일, 추가된 테스트 수, lint/test 결과.

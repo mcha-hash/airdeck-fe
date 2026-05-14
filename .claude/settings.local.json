@@ -15,7 +15,8 @@
       "Bash(bash /c/Work/K-Aviation/AirDeck/scripts/deploy.sh)",
       "Bash(npx playwright *)",
       "Bash(ssh *)",
-      "Bash(grep -E '^\\(test-results|playwright-report|blob-report|playwright|coverage\\)$')"
+      "Bash(grep -E '^\\(test-results|playwright-report|blob-report|playwright|coverage\\)$')",
+      "PowerShell(npm run *)"
     ]
   }
 }
