@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useState } from "react";
 import { useWbStore } from "@/store/use-wb-store";
 import { useDocumentGlobalList, type Document } from "@/services/documents";
@@ -8,66 +9,123 @@ import { WbCard } from "./wb-card";
 import { WbFilters } from "./wb-filters";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { LayoutList, TableOfContents, FileText } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { LayoutList, TableOfContents, FileText, Scale } from "lucide-react";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
-import { DataTable, ColumnDef } from "@/components/common/data-table";
+import { type ColumnDef } from "@/components/common/data-table";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
+import { cn } from "@/lib/utils";
 
-type DocWithId = Document & { id: string };
+// DataTable 컬럼 타입 — { id: string } 제약을 만족시키는 wrapper 타입
+type DocRow = Document & { id: string };
+
+// scheduleId 기반 그룹 타입
+type DocGroup = {
+  scheduleId: string;
+  scheduleNo: string;
+  docs: Document[];
+  latestCreatedAt: string | undefined;
+};
+
+// filteredDocs 를 scheduleId 별로 묶어 그룹 배열로 변환
+function groupBySchedule(
+  docs: Document[],
+  scheduleById: Map<string, Schedule>,
+  t: (m: { ko: string; en: string }) => string
+): DocGroup[] {
+  const map = new Map<string, Document[]>();
+  for (const doc of docs) {
+    const key = doc.scheduleId ?? "__orphan__";
+    const arr = map.get(key) ?? [];
+    arr.push(doc);
+    map.set(key, arr);
+  }
+  const groups: DocGroup[] = [];
+  for (const [scheduleId, list] of map) {
+    // 그룹 내 정렬: version desc
+    list.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
+    const schedule = scheduleById.get(scheduleId);
+    const latestCreatedAt = list[0]?.createdAt;
+    const scheduleNo =
+      scheduleId === "__orphan__"
+        ? t({ ko: "기타", en: "Others" })
+        : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
+    groups.push({ scheduleId, scheduleNo, docs: list, latestCreatedAt });
+  }
+  // 그룹 정렬: 최신 createdAt desc, orphan 은 맨 뒤
+  groups.sort((a, b) => {
+    if (a.scheduleId === "__orphan__") return 1;
+    if (b.scheduleId === "__orphan__") return -1;
+    if (!a.latestCreatedAt) return 1;
+    if (!b.latestCreatedAt) return -1;
+    return b.latestCreatedAt.localeCompare(a.latestCreatedAt);
+  });
+  return groups;
+}
 
 const buildColumns = (
   scheduleById: Map<string, Schedule>,
   t: (m: { ko: string; en: string }) => string
-): ColumnDef<DocWithId>[] => [
+): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "날짜", en: "Date" }),
+    header: t({ ko: "스케줄 번호", en: "Schedule No" }),
     cell: (doc) => {
-      const schedule = doc.scheduleId
-        ? scheduleById.get(doc.scheduleId)
-        : undefined;
-      return schedule?.flightDate ?? doc.docDate ?? "-";
+      const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
+      return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-";
     },
     cellClassName: "font-medium",
   },
   {
-    header: t({ ko: "등록기호", en: "Reg Mark" }),
+    header: t({ ko: "버전", en: "Version" }),
+    cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
+    cellClassName: "font-mono text-xs font-semibold",
+  },
+  {
+    header: t({ ko: "날짜", en: "Date" }),
     cell: (doc) => {
-      const schedule = doc.scheduleId
-        ? scheduleById.get(doc.scheduleId)
-        : undefined;
-      return schedule?.aircraftId ?? "-";
+      const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
+      return s?.flightDate ?? doc.docDate ?? "-";
     },
     cellClassName: "font-mono text-xs",
   },
   {
-    header: t({ ko: "스케줄", en: "Schedule" }),
+    header: t({ ko: "등록기호", en: "Reg Mark" }),
     cell: (doc) => {
-      const schedule = doc.scheduleId
-        ? scheduleById.get(doc.scheduleId)
-        : undefined;
-      return schedule?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-";
+      const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
+      return s?.aircraftId ?? "-";
+    },
+    cellClassName: "font-mono text-xs",
+  },
+  {
+    header: t({ ko: "노선", en: "Route" }),
+    cell: (doc) => {
+      const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
+      if (!s) return "-";
+      return `${s.departureHeliportId ?? "?"} → ${s.arrivalHeliportId ?? "?"}`;
     },
     cellClassName: "text-xs",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
-    cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
+    header: t({ ko: "등록일시", en: "Created At" }),
+    cell: (doc) => (doc.createdAt ? doc.createdAt.slice(0, 10) : "-"),
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: t({ ko: "등록일시", en: "Created At" }),
-    cell: (doc) =>
-      doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : "-",
+    header: t({ ko: "파일명", en: "Filename" }),
+    cell: (doc) => doc.originalFilename ?? "-",
+    cellClassName:
+      "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
   },
 ];
 
 export function WbListPanel() {
   const { t } = useLanguage();
   const { selectedDoc, setSelectedDoc } = useWbStore();
-  const [viewMode, setViewMode] = useState<"card" | "grid">("card");
+  // 기본 grid 뷰 — 운항 list 컨텍스트에서 컬럼 표가 더 효율적
+  const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
 
   const { data: docs = [], isLoading } = useDocumentGlobalList("wb");
@@ -127,11 +185,6 @@ export function WbListPanel() {
   });
 
   const columns = buildColumns(scheduleById, t);
-
-  const docsWithId: DocWithId[] = filteredDocs.map((d) => ({
-    ...d,
-    id: d.scheduleId ?? d.id ?? "",
-  }));
 
   const selectedKey = selectedDoc
     ? `${selectedDoc.scheduleId ?? selectedDoc.id ?? ""}-${selectedDoc.version ?? 0}`
@@ -212,19 +265,94 @@ export function WbListPanel() {
               })}
             </div>
           ) : (
-            <div className="bg-background rounded-lg">
-              <DataTable
-                data={docsWithId}
-                columns={columns}
-                selectedId={selectedDoc?.scheduleId ?? selectedDoc?.id ?? null}
-                onRowClick={(row) => {
-                  const doc = filteredDocs.find(
-                    (d) => (d.scheduleId ?? d.id ?? "") === row.id
-                  );
-                  if (doc) setSelectedDoc(doc);
-                }}
-              />
-            </div>
+            // 그리드뷰 — scheduleId 기반 섹션 헤더 그룹핑 (옵션 B: 자체 table)
+            (() => {
+              const groups = groupBySchedule(filteredDocs, scheduleById, t);
+              if (groups.length === 0) {
+                return (
+                  <Card className="p-8 bg-background/50">
+                    <div className="text-center text-muted-foreground">
+                      <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                      <p className="text-sm font-medium">
+                        {t({ ko: "W&B 문서가 없습니다", en: "No W&B documents found" })}
+                      </p>
+                    </div>
+                  </Card>
+                );
+              }
+              return (
+                <div className="bg-background rounded-lg overflow-hidden border border-border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/50 border-b border-border">
+                      <tr>
+                        {columns.map((col) => (
+                          <th
+                            key={col.header}
+                            className="px-3 py-2 text-left font-semibold text-muted-foreground text-xs"
+                          >
+                            {col.header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groups.map((group) => {
+                        const groupSchedule = scheduleById.get(group.scheduleId);
+                        return (
+                          <React.Fragment key={group.scheduleId}>
+                            {/* 섹션 헤더 row */}
+                            <tr className="bg-muted/40 border-t-2 border-primary/30">
+                              <td colSpan={columns.length} className="px-3 py-2">
+                                <div className="flex items-center gap-2 text-sm font-semibold">
+                                  <Scale className="h-3.5 w-3.5 text-primary" />
+                                  <span>{group.scheduleNo}</span>
+                                  {groupSchedule?.callsign && (
+                                    <span className="font-mono text-xs text-muted-foreground font-normal">
+                                      {groupSchedule.callsign}
+                                    </span>
+                                  )}
+                                  <span className="text-muted-foreground">·</span>
+                                  <Badge variant="outline" className="font-mono text-xs">
+                                    {group.docs.length}{" "}
+                                    {t({ ko: "개정본", en: "revisions" })}
+                                  </Badge>
+                                </div>
+                              </td>
+                            </tr>
+                            {/* revision rows */}
+                            {group.docs.map((doc) => {
+                              const key = `${doc.scheduleId ?? doc.id ?? ""}-${doc.version ?? 0}`;
+                              const isSelected = selectedKey === key;
+                              return (
+                                <tr
+                                  key={key}
+                                  className={cn(
+                                    "border-b cursor-pointer transition-colors",
+                                    isSelected
+                                      ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
+                                      : "border-border hover:bg-muted/50 dark:hover:bg-muted/70"
+                                  )}
+                                  onClick={() => setSelectedDoc(doc)}
+                                >
+                                  {columns.map((col, idx) => (
+                                    <td
+                                      key={idx}
+                                      className={cn("px-3 py-2", col.cellClassName)}
+                                    >
+                                      {col.cell ? col.cell(doc as DocRow) : "-"}
+                                    </td>
+                                  ))}
+                                </tr>
+                              );
+                            })}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()
           )}
         </div>
       </ScrollArea>
