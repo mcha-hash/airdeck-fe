@@ -1,16 +1,16 @@
 # AirDeck 실행계획 (Execution Plan)
 
-| 항목              | 내용                                                              |
-| ----------------- | ----------------------------------------------------------------- |
-| 버전              | 2.7.0                                                             |
-| 작성일            | 2026-04-16                                                        |
-| 최종 수정일       | 2026-04-23                                                        |
-| 작성자            | junghoon                                                          |
-| 백엔드 베이스 URL | `http://192.168.0.20:8093`                                        |
-| Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                       |
+| 항목              | 내용                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| 버전              | 2.7.0                                                                    |
+| 작성일            | 2026-04-16                                                               |
+| 최종 수정일       | 2026-04-23                                                               |
+| 작성자            | junghoon                                                                 |
+| 백엔드 베이스 URL | `http://192.168.0.20:8093`                                               |
+| Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                              |
 | 인증              | BE 경유 (POST /api/v1/auth/login), JWT access/refresh, localStorage 저장 |
-| 데이터 패칭       | TanStack Query                                                    |
-| 타입 생성         | `openapi-typescript` 자동 생성 (`src/types/api.ts`)               |
+| 데이터 패칭       | TanStack Query                                                           |
+| 타입 생성         | `openapi-typescript` 자동 생성 (`src/types/api.ts`)                      |
 
 ### 참조 문서
 
@@ -20,8 +20,6 @@
 - [프로젝트 구조](./4-project-structure.md) — 환경 변수는 **9.1**, Status 배지 컨벤션은 **13**
 - [ERD](./01-erd.md)
 - [도메인 관계 가이드](./10-domain-relations.md) — FE 상세 폼 구현 시 관계·상태 전환·UX 체크포인트 요약본
-- [백엔드 수정 요청 트래커](./04-backend-todo.md) — BE 변경이 들어와야 FE 가 완결되는 대기 목록
-- [백엔드 도메인 핸드오프](./03-backend-domain-handoff.md) — BE 공유용 도메인 요약 + app_setting 분할 계획 + 현재 대기 요청 3건
 
 ---
 
@@ -87,16 +85,16 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ## 2. Phase 구조 개요
 
-| Phase | 주제                                           | 상태          | 비고                                                                |
-| ----- | ---------------------------------------------- | ------------- | ------------------------------------------------------------------- |
-| 0     | 인프라 구축                                    | **완료**      | 의존성·환경변수·OpenAPI·API 클라이언트·Auth Provider·TanStack Query |
-| 1     | 자원(마스터데이터)                             | **완료**      | 기체/헬기장/승무원/탑승객/거래처                                    |
-| 2     | 예약 (`reservation-controller`)                | **완료**      | 예약 본체 + 예약-스케줄 서브리소스                                  |
-| 3     | 운항스케줄 (`schedule-controller`)             | **완료**      | 슬림 응답 기준 안정화                                               |
-| 4     | 문서 (일일로그/브리핑/FPL/W&B/파일/외부데이터) | 예정          | BE 일부 신규 엔티티 경로 확정 필요                                  |
-| 5     | 설정 / 대시보드 / 인증 / 마무리                | 부분 완료     | 사용자/역할/시스템설정 완료, 대시보드·운항이력 예정                 |
-| 6     | 공통 기능 & UX 개선                            | 예정          | 폼 유효성/페이지네이션/정렬/로딩 상태/비즈니스 규칙 완전 구현       |
-| 7     | 통합 테스트 & 안정화                           | 예정          | E2E / 회귀 / 성능 / 배포                                            |
+| Phase | 주제                                           | 상태      | 비고                                                                |
+| ----- | ---------------------------------------------- | --------- | ------------------------------------------------------------------- |
+| 0     | 인프라 구축                                    | **완료**  | 의존성·환경변수·OpenAPI·API 클라이언트·Auth Provider·TanStack Query |
+| 1     | 자원(마스터데이터)                             | **완료**  | 기체/헬기장/승무원/탑승객/거래처                                    |
+| 2     | 예약 (`reservation-controller`)                | **완료**  | 예약 본체 + 예약-스케줄 서브리소스                                  |
+| 3     | 운항스케줄 (`schedule-controller`)             | **완료**  | 슬림 응답 기준 안정화                                               |
+| 4     | 문서 (일일로그/브리핑/FPL/W&B/파일/외부데이터) | 예정      | BE 일부 신규 엔티티 경로 확정 필요                                  |
+| 5     | 설정 / 대시보드 / 인증 / 마무리                | 부분 완료 | 사용자/역할/시스템설정 완료, 대시보드·운항이력 예정                 |
+| 6     | 공통 기능 & UX 개선                            | 예정      | 폼 유효성/페이지네이션/정렬/로딩 상태/비즈니스 규칙 완전 구현       |
+| 7     | 통합 테스트 & 안정화                           | 예정      | E2E / 회귀 / 성능 / 배포                                            |
 
 ---
 
@@ -525,43 +523,43 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 4.1 일정 개요
 
-| Phase | 주제                      | 상태                          | 비고                                |
-| ----- | ------------------------- | ----------------------------- | ----------------------------------- |
-| 0     | 인프라 구축               | **완료** 4/21                 | keycloak-js 제거, BE 경유 인증 전환 |
-| 1     | 자원(마스터데이터)        | **완료** 4/20                 | Jest 45건                           |
-| 2     | 예약                      | **완료** 4/21                 | Jest 17 스위트 56건                 |
-| 3     | 운항스케줄                | **완료** 4/21                 | 슬림 응답 기준 안정화               |
-| 4     | 문서                      | 5/29~6/18 예정                | 일부 엔티티 경로 BE 확정 필요       |
+| Phase | 주제                      | 상태                                 | 비고                                |
+| ----- | ------------------------- | ------------------------------------ | ----------------------------------- |
+| 0     | 인프라 구축               | **완료** 4/21                        | keycloak-js 제거, BE 경유 인증 전환 |
+| 1     | 자원(마스터데이터)        | **완료** 4/20                        | Jest 45건                           |
+| 2     | 예약                      | **완료** 4/21                        | Jest 17 스위트 56건                 |
+| 3     | 운항스케줄                | **완료** 4/21                        | 슬림 응답 기준 안정화               |
+| 4     | 문서                      | 5/29~6/18 예정                       | 일부 엔티티 경로 BE 확정 필요       |
 | 5     | 설정/대시보드/인증/마무리 | 5.1·5.2·5.3 완료 4/21~22, 나머지 6월 | 대시보드·운항이력·감사로그 예정     |
-| 6     | 공통 기능 & UX            | 6/19~7/2 예정                 | 검증/페이지네이션/비즈니스 규칙     |
-| 7     | 통합 테스트 & 안정화      | 7/3~7/18 예정                 | MVP 출시 예정                       |
+| 6     | 공통 기능 & UX            | 6/19~7/2 예정                        | 검증/페이지네이션/비즈니스 규칙     |
+| 7     | 통합 테스트 & 안정화      | 7/3~7/18 예정                        | MVP 출시 예정                       |
 
 ### 4.2 주간 마일스톤 (2026)
 
-| Week            | 주요 마일스톤                                                    |
-| --------------- | ---------------------------------------------------------------- |
-| 4/16 (W1)       | Phase 0 완료, Keycloak init·API client·QueryProvider             |
-| 4/20~21 (W1)    | Phase 1~2 완료, v2.0~2.3 스키마 개편 수용                        |
-| 4/21 (W1)       | Phase 3 기본 완료, Phase 5 사용자/역할 완료, Status 배지 공통화  |
+| Week            | 주요 마일스톤                                                                                                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 4/16 (W1)       | Phase 0 완료, Keycloak init·API client·QueryProvider                                                                                   |
+| 4/20~21 (W1)    | Phase 1~2 완료, v2.0~2.3 스키마 개편 수용                                                                                              |
+| 4/21 (W1)       | Phase 3 기본 완료, Phase 5 사용자/역할 완료, Status 배지 공통화                                                                        |
 | 4/22~5/7 (W2~3) | Phase 6 공통 UX 선행 (form-validation/paginated-list/validation/use-permissions) 완료, Phase 5.3 시스템 설정 BE 연동 완료 (2026-04-22) |
-| 5/8~28          | Phase 4 문서 도메인 전체 (Daily Flight Log/Briefing/FPL/WB/File) |
-| 5/29~6/18       | Phase 5 나머지 (Dashboard/History/감사로그), mock 잔여 정리      |
-| 6/19~7/2        | Phase 6 공통 UX                                                  |
-| 7/3~7/18        | Phase 7 E2E·회귀·성능·배포                                       |
+| 5/8~28          | Phase 4 문서 도메인 전체 (Daily Flight Log/Briefing/FPL/WB/File)                                                                       |
+| 5/29~6/18       | Phase 5 나머지 (Dashboard/History/감사로그), mock 잔여 정리                                                                            |
+| 6/19~7/2        | Phase 6 공통 UX                                                                                                                        |
+| 7/3~7/18        | Phase 7 E2E·회귀·성능·배포                                                                                                             |
 
 ---
 
 ## 5. 리스크 관리
 
-| ID  | 리스크                        | 영향 | 확률 | 대응                                                                        | 상태    |
-| --- | ----------------------------- | ---- | ---- | --------------------------------------------------------------------------- | ------- |
-| R1  | 백엔드 API 일정 지연 (1주+)   | 높음 | 높음 | Phase 병렬 개발, msw 선 구축, 주 2회 BE 동기화                              | 활성    |
-| R2  | 엔티티 구조 빈번 변경         | 중간 | 높음 | `openapi-typescript` 자동 생성, 주 2회 동기화, 타입 유연성(`Partial<T>`)    | 활성    |
-| R3  | 백엔드 인증 API 가용성        | 높음 | 낮음 | BE 경유 전환 완료 (v2.2.0), 로컬 mock 인증 대안, 401 refresh 자동 재시도    | 완화    |
-| R4  | 페이지 로딩 > 3초             | 중간 | 중간 | Phase 7 조기 Lighthouse, 번들 분석, lazy loading                            | Phase 7 |
-| R5  | 크로스 브라우저 호환성        | 낮음 | 중간 | Phase 7 수동 테스트, polyfill                                               | Phase 7 |
-| R6  | 테스트 커버리지 부족          | 중간 | 중간 | Phase 6~7 집중, 60% 목표                                                    | 진행 중 |
-| R7  | settings-controller BE 미구현 | 중간 | 중간 | BE `app-setting-controller` 배포(2026-04-22) 후 Phase 5.3 연동 완료         | 해소    |
+| ID  | 리스크                        | 영향 | 확률 | 대응                                                                     | 상태    |
+| --- | ----------------------------- | ---- | ---- | ------------------------------------------------------------------------ | ------- |
+| R1  | 백엔드 API 일정 지연 (1주+)   | 높음 | 높음 | Phase 병렬 개발, msw 선 구축, 주 2회 BE 동기화                           | 활성    |
+| R2  | 엔티티 구조 빈번 변경         | 중간 | 높음 | `openapi-typescript` 자동 생성, 주 2회 동기화, 타입 유연성(`Partial<T>`) | 활성    |
+| R3  | 백엔드 인증 API 가용성        | 높음 | 낮음 | BE 경유 전환 완료 (v2.2.0), 로컬 mock 인증 대안, 401 refresh 자동 재시도 | 완화    |
+| R4  | 페이지 로딩 > 3초             | 중간 | 중간 | Phase 7 조기 Lighthouse, 번들 분석, lazy loading                         | Phase 7 |
+| R5  | 크로스 브라우저 호환성        | 낮음 | 중간 | Phase 7 수동 테스트, polyfill                                            | Phase 7 |
+| R6  | 테스트 커버리지 부족          | 중간 | 중간 | Phase 6~7 집중, 60% 목표                                                 | 진행 중 |
+| R7  | settings-controller BE 미구현 | 중간 | 중간 | BE `app-setting-controller` 배포(2026-04-22) 후 Phase 5.3 연동 완료      | 해소    |
 
 ---
 
@@ -594,16 +592,16 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 7.2 Phase 별 DoD
 
-| Phase | DoD 핵심                                                                      |
-| ----- | ----------------------------------------------------------------------------- |
-| 0     | 로그인/로그아웃, API 클라이언트 Unit, Query Provider, 토스트 통합            |
-| 1     | 자원 5종 API 연동 + 테스트, mock 제거                                        |
-| 2     | 예약 CRUD + 확정 + 스케줄 서브리소스                                         |
-| 3     | 스케줄 CRUD + 상태·시간 PATCH + 승무원/탑승객 배정                         |
-| 4     | 문서 4개 화면 + 파일/외부데이터                                              |
-| 5     | 사용자/역할/설정/대시보드/운항이력/인증/감사로그, mock 완전 제거             |
-| 6     | 검증/페이지네이션/정렬/Skeleton/비즈니스 규칙 완전 구현                      |
-| 7     | E2E 5개, 커버리지 60%, Lighthouse 75+, 배포 자동화, 문서 세트                |
+| Phase | DoD 핵심                                                          |
+| ----- | ----------------------------------------------------------------- |
+| 0     | 로그인/로그아웃, API 클라이언트 Unit, Query Provider, 토스트 통합 |
+| 1     | 자원 5종 API 연동 + 테스트, mock 제거                             |
+| 2     | 예약 CRUD + 확정 + 스케줄 서브리소스                              |
+| 3     | 스케줄 CRUD + 상태·시간 PATCH + 승무원/탑승객 배정                |
+| 4     | 문서 4개 화면 + 파일/외부데이터                                   |
+| 5     | 사용자/역할/설정/대시보드/운항이력/인증/감사로그, mock 완전 제거  |
+| 6     | 검증/페이지네이션/정렬/Skeleton/비즈니스 규칙 완전 구현           |
+| 7     | E2E 5개, 커버리지 60%, Lighthouse 75+, 배포 자동화, 문서 세트     |
 
 ---
 
@@ -652,26 +650,26 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ## 11. 변경 이력
 
-| 버전  | 날짜       | 수정자   | 변경 내용                                                                                                                                                                          |
-| ----- | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.0.0 | 2026-04-16 | junghoon | (구 execution-plan) 초안                                                                                                                                                           |
-| 1.1.0 | 2026-04-17 | junghoon | (구 execution-plan) 일정 재조정, 리스크 보강, 기술 스택 태스크 추가                                                                                                                |
-| —     | 2026-04-17 | junghoon | (구 backend-sync v1.0.0) 초판                                                                                                                                                      |
-| —     | 2026-04-20 | junghoon | (구 backend-sync v2.0.0) snake_case 스키마 개편, 신규 엔티티 추가, Keycloak 기반 인증 정리                                                                                         |
-| —     | 2026-04-21 | junghoon | (구 backend-sync v2.0.1) Phase 0 재검증, Keycloak 실값 `.env` 적용, `/login` 모킹 제거, Header Logout 연결                                                                         |
-| —     | 2026-04-21 | junghoon | (구 backend-sync v2.1.0) `gen:api` 재실행, 경로 및 응답 슬림화 반영 (`/aircrafts`, `/customer-*`, `/reservation-contracts`, `/operational-schedules`), `ScheduleFullResponse` 분리 |
-| —     | 2026-04-21 | junghoon | (구 backend-sync v2.2.0) 인증 BE 경유 전환, `keycloak-js` 제거, `src/lib/auth/token-storage.ts` · `src/services/auth.ts` 신설                                                      |
-| —     | 2026-04-21 | junghoon | (구 backend-sync v2.3.0) 설정 화면 user/role API 연동, system settings placeholder 전환, Jest 24 스위트 97건                                                                       |
-| 2.0.0 | 2026-04-21 | junghoon | **backend-sync 통합**. Phase 구조를 backend-sync 기준(0~5)으로 정비, 기존 Phase 4/5(공통 UX/통합 테스트)를 Phase 6/7로 재번호. 100-backend-sync.md 는 이관 stub 으로 슬림화.       |
-| 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티/필드 네이밍 정렬, 예약 5단계·운항 6단계 상태 포맷(UPPERCASE) 통일, §10 에 status.ts 동기화 후속 이슈 추가                                                       |
-| 2.2.0 | 2026-04-22 | junghoon | Phase 3.5 (ScheduleFullResponse 재동기화) 완전 스킵 — BE `/operational-schedules/{id}/full` 엔드포인트 삭제 예정에 따라 §3.5·R7·주간 마일스톤·DoD 에서 재동기화 관련 내용 전부 제거. Phase 3 "기본 완료" → "완료" 승격. |
-| 2.3.0 | 2026-04-22 | junghoon | Phase 5.3 시스템 설정 BE 연동 완료 — `app-setting-controller` 5 EP(CRUD) 배포에 따라 `src/services/settings.ts` 신설(list/detail/update), `system-settings-form.tsx` placeholder 제거 후 `category` 기반 동적 그룹 폼으로 재작성, `settingType` 별 Input/Switch/number 분기. 재시작 배너는 BE 스키마에 `requiresRestart` 없음으로 생략. R7 해소, §10 settings-controller 항목 완료. Jest 33 스위트 169건 (+8). |
-| 2.4.0 | 2026-04-23 | junghoon | **sync-api 실행** — BE 대규모 리팩터링 반영: ① `reservation_schedule` 테이블·엔드포인트 제거 → `operation_schedule` 단일 테이블로 통합 (04-backend-todo #4 완료, #5 후속 신규). ② `app_setting` → `frontend_setting` + `user_setting` 분리 (BASE URL `/api/v1/frontend-settings`). ③ `/api/v1/roles` → `/api/v1/user-roles/{userId}` 재설계 (RoleResponse.name → userId). ④ UserResponse: `username` → `userId`(사번), `enabled:boolean` → `status:string` (enum 값 추후 정리). ⑤ Crew 재활성화 엔드포인트 `/activate` 추가 (#1 부분 반영). ⑥ `*Summary` 10개 타입 제거 (BE 내부용, FE 영향 없음). ⑦ Passenger.status 필드 삭제, `privacyConsent` boolean→string. Jest 33 스위트 169건 유지. |
-| 2.5.0 | 2026-04-23 | junghoon | **apply-ui 실행 (Option B)** — sync-api 이후 BE 신규 능력을 UI에 반영: ① Crew 재활성화 UI — `useActivateCrew` 훅 신설, `crew-detail-panel`에 `status=INACTIVE`일 때 Activate 버튼 노출(Deactivate와 대칭). ② User Settings 페이지 신설 — `/setting/user-settings` 라우트, `user-settings-form` 컴포넌트(키-값 편집 + 신규 추가 + 삭제 확인), 사이드바 Settings에 항목 추가(`UserCog` 아이콘). Jest 35 스위트 182건 (+13). System Event Logs 페이지는 별도 apply-ui 호출로 분할. |
-| 2.6.0 | 2026-04-23 | junghoon | **apply-ui (System Event Logs 추가)** — `/setting/system-event-logs` 감사/이벤트 로그 페이지 신설. `src/services/system-event-logs.ts`(list/detail 훅), List-Detail 패턴 컴포넌트 4종(`event-log-card/list-panel/detail-panel/filters`), `src/lib/status.ts`에 `EVENT_SEVERITY` 상수 5단계(INFO/WARNING/ERROR/CRITICAL/DEBUG) 추가. DynamicFilters 기반 keyword/severity/category 클라이언트 사이드 필터링(BE 필터 파라미터 미지원). 최신순 정렬, unread 표시 점, oldValue/newValue JSON pretty-print. SettingSubnav·AppLNB 동시 반영(`ScrollText` 아이콘). Jest 37 스위트 191건 (+9). |
-| 2.6.1 | 2026-04-23 | junghoon | **IA 재배치** — Event Logs 는 "설정(configuration)"이 아닌 "감사/활동 이력"이라는 지적에 따라 Settings 하위에서 제외. 라우트 `/setting/system-event-logs` → `/event-logs` (최상위) 이동, `src/components/setting/system-event-logs/` → `src/components/event-logs/` 리네이밍, 서비스 `system-event-logs.ts` → `event-logs.ts`. SettingSubnav/AppLNB 에서 Event Logs 제거. |
-| 2.6.2 | 2026-04-23 | junghoon | **Header Popover 로 재구성** — Dashboard 위젯이 아닌 **헤더 아이콘 + Popover** 패턴으로 변경. `src/components/layout/event-logs-popover.tsx` 신설 (`ScrollText` 아이콘 + unread 카운트 배지 + 최대 8건 preview + "View All" 링크). `app-header.tsx` 에 Languages 옆 배치. Dashboard 페이지는 원래 placeholder 로 복원. Jest 38 스위트 197건 (+6 popover 테스트). |
-| 2.7.0 | 2026-04-23 | junghoon | **sync-api 재실행** — BE 대형 변경 2건 반영: ① `user_settings` 를 key-value 구조에서 **strongly-typed 스키마**로 재설계 (columns: displayTheme, dashboardFontSizePx, dateFormat, timeFormat, timezone, notifications*, dashboard*, list*). `/api/v1/user-settings/{key}` 단건 API 제거되고 `/api/v1/user-settings` 단일 객체 GET/PUT 만 남음. FE 서비스 전면 재작성, `src/lib/user-settings-meta.ts` 신설(필드별 label/description/input type/category 메타), `user-settings-form.tsx` 2-column(카테고리 5종: Display/Date & Time/Notifications/Dashboard/List) + strongly-typed 입력(select/switch/number/text) 로 재구성. ② `ScheduleResponse/Create/Update` 에 `reservationContractId` 필드 추가(#5 부분 반영) → `reservation-detail-panel` Schedules 탭에서 클라이언트 필터링 + 생성 시 자동 세팅. Jest 38 스위트 193건 (-4: 기존 key-value form 테스트 정리). |
+| 버전  | 날짜       | 수정자   | 변경 내용                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0.0 | 2026-04-16 | junghoon | (구 execution-plan) 초안                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 1.1.0 | 2026-04-17 | junghoon | (구 execution-plan) 일정 재조정, 리스크 보강, 기술 스택 태스크 추가                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| —     | 2026-04-17 | junghoon | (구 backend-sync v1.0.0) 초판                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| —     | 2026-04-20 | junghoon | (구 backend-sync v2.0.0) snake_case 스키마 개편, 신규 엔티티 추가, Keycloak 기반 인증 정리                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| —     | 2026-04-21 | junghoon | (구 backend-sync v2.0.1) Phase 0 재검증, Keycloak 실값 `.env` 적용, `/login` 모킹 제거, Header Logout 연결                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| —     | 2026-04-21 | junghoon | (구 backend-sync v2.1.0) `gen:api` 재실행, 경로 및 응답 슬림화 반영 (`/aircrafts`, `/customer-*`, `/reservation-contracts`, `/operational-schedules`), `ScheduleFullResponse` 분리                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| —     | 2026-04-21 | junghoon | (구 backend-sync v2.2.0) 인증 BE 경유 전환, `keycloak-js` 제거, `src/lib/auth/token-storage.ts` · `src/services/auth.ts` 신설                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| —     | 2026-04-21 | junghoon | (구 backend-sync v2.3.0) 설정 화면 user/role API 연동, system settings placeholder 전환, Jest 24 스위트 97건                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 2.0.0 | 2026-04-21 | junghoon | **backend-sync 통합**. Phase 구조를 backend-sync 기준(0~5)으로 정비, 기존 Phase 4/5(공통 UX/통합 테스트)를 Phase 6/7로 재번호. 100-backend-sync.md 는 이관 stub 으로 슬림화.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 엔티티/필드 네이밍 정렬, 예약 5단계·운항 6단계 상태 포맷(UPPERCASE) 통일, §10 에 status.ts 동기화 후속 이슈 추가                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 2.2.0 | 2026-04-22 | junghoon | Phase 3.5 (ScheduleFullResponse 재동기화) 완전 스킵 — BE `/operational-schedules/{id}/full` 엔드포인트 삭제 예정에 따라 §3.5·R7·주간 마일스톤·DoD 에서 재동기화 관련 내용 전부 제거. Phase 3 "기본 완료" → "완료" 승격.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 2.3.0 | 2026-04-22 | junghoon | Phase 5.3 시스템 설정 BE 연동 완료 — `app-setting-controller` 5 EP(CRUD) 배포에 따라 `src/services/settings.ts` 신설(list/detail/update), `system-settings-form.tsx` placeholder 제거 후 `category` 기반 동적 그룹 폼으로 재작성, `settingType` 별 Input/Switch/number 분기. 재시작 배너는 BE 스키마에 `requiresRestart` 없음으로 생략. R7 해소, §10 settings-controller 항목 완료. Jest 33 스위트 169건 (+8).                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 2.4.0 | 2026-04-23 | junghoon | **sync-api 실행** — BE 대규모 리팩터링 반영: ① `reservation_schedule` 테이블·엔드포인트 제거 → `operation_schedule` 단일 테이블로 통합 (04-backend-todo #4 완료, #5 후속 신규). ② `app_setting` → `frontend_setting` + `user_setting` 분리 (BASE URL `/api/v1/frontend-settings`). ③ `/api/v1/roles` → `/api/v1/user-roles/{userId}` 재설계 (RoleResponse.name → userId). ④ UserResponse: `username` → `userId`(사번), `enabled:boolean` → `status:string` (enum 값 추후 정리). ⑤ Crew 재활성화 엔드포인트 `/activate` 추가 (#1 부분 반영). ⑥ `*Summary` 10개 타입 제거 (BE 내부용, FE 영향 없음). ⑦ Passenger.status 필드 삭제, `privacyConsent` boolean→string. Jest 33 스위트 169건 유지.                                                                                                                                                                        |
+| 2.5.0 | 2026-04-23 | junghoon | **apply-ui 실행 (Option B)** — sync-api 이후 BE 신규 능력을 UI에 반영: ① Crew 재활성화 UI — `useActivateCrew` 훅 신설, `crew-detail-panel`에 `status=INACTIVE`일 때 Activate 버튼 노출(Deactivate와 대칭). ② User Settings 페이지 신설 — `/setting/user-settings` 라우트, `user-settings-form` 컴포넌트(키-값 편집 + 신규 추가 + 삭제 확인), 사이드바 Settings에 항목 추가(`UserCog` 아이콘). Jest 35 스위트 182건 (+13). System Event Logs 페이지는 별도 apply-ui 호출로 분할.                                                                                                                                                                                                                                                                                                                                                                                     |
+| 2.6.0 | 2026-04-23 | junghoon | **apply-ui (System Event Logs 추가)** — `/setting/system-event-logs` 감사/이벤트 로그 페이지 신설. `src/services/system-event-logs.ts`(list/detail 훅), List-Detail 패턴 컴포넌트 4종(`event-log-card/list-panel/detail-panel/filters`), `src/lib/status.ts`에 `EVENT_SEVERITY` 상수 5단계(INFO/WARNING/ERROR/CRITICAL/DEBUG) 추가. DynamicFilters 기반 keyword/severity/category 클라이언트 사이드 필터링(BE 필터 파라미터 미지원). 최신순 정렬, unread 표시 점, oldValue/newValue JSON pretty-print. SettingSubnav·AppLNB 동시 반영(`ScrollText` 아이콘). Jest 37 스위트 191건 (+9).                                                                                                                                                                                                                                                                              |
+| 2.6.1 | 2026-04-23 | junghoon | **IA 재배치** — Event Logs 는 "설정(configuration)"이 아닌 "감사/활동 이력"이라는 지적에 따라 Settings 하위에서 제외. 라우트 `/setting/system-event-logs` → `/event-logs` (최상위) 이동, `src/components/setting/system-event-logs/` → `src/components/event-logs/` 리네이밍, 서비스 `system-event-logs.ts` → `event-logs.ts`. SettingSubnav/AppLNB 에서 Event Logs 제거.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 2.6.2 | 2026-04-23 | junghoon | **Header Popover 로 재구성** — Dashboard 위젯이 아닌 **헤더 아이콘 + Popover** 패턴으로 변경. `src/components/layout/event-logs-popover.tsx` 신설 (`ScrollText` 아이콘 + unread 카운트 배지 + 최대 8건 preview + "View All" 링크). `app-header.tsx` 에 Languages 옆 배치. Dashboard 페이지는 원래 placeholder 로 복원. Jest 38 스위트 197건 (+6 popover 테스트).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 2.7.0 | 2026-04-23 | junghoon | **sync-api 재실행** — BE 대형 변경 2건 반영: ① `user_settings` 를 key-value 구조에서 **strongly-typed 스키마**로 재설계 (columns: displayTheme, dashboardFontSizePx, dateFormat, timeFormat, timezone, notifications*, dashboard*, list\*). `/api/v1/user-settings/{key}` 단건 API 제거되고 `/api/v1/user-settings` 단일 객체 GET/PUT 만 남음. FE 서비스 전면 재작성, `src/lib/user-settings-meta.ts` 신설(필드별 label/description/input type/category 메타), `user-settings-form.tsx` 2-column(카테고리 5종: Display/Date & Time/Notifications/Dashboard/List) + strongly-typed 입력(select/switch/number/text) 로 재구성. ② `ScheduleResponse/Create/Update` 에 `reservationContractId` 필드 추가(#5 부분 반영) → `reservation-detail-panel` Schedules 탭에서 클라이언트 필터링 + 생성 시 자동 세팅. Jest 38 스위트 193건 (-4: 기존 key-value form 테스트 정리). |
 
 ---
 

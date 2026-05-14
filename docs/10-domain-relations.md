@@ -1,12 +1,12 @@
 # AirDeck 예약·운항 도메인 관계 가이드 (FE 상세 폼 참조)
 
-| 항목       | 내용       |
-| ---------- | ---------- |
-| 버전       | 1.1.0      |
-| 작성일     | 2026-04-22 |
+| 항목        | 내용       |
+| ----------- | ---------- |
+| 버전        | 1.1.0      |
+| 작성일      | 2026-04-22 |
 | 최종 수정일 | 2026-04-28 |
-| 작성자     | junghoon   |
-| 기준 ERD   | v2.2.0     |
+| 작성자      | junghoon   |
+| 기준 ERD    | v2.2.0     |
 
 ### 참조 문서
 
@@ -27,10 +27,10 @@
 
 ## 1. 두 엔티티의 역할과 생명주기
 
-| 엔티티 | 역할 | 생성 타이밍 |
-|---|---|---|
-| `reservation_contract` | 거래처와 체결하는 계약 메타데이터(기간/비용/상태). 여러 운항편을 하나의 계약으로 묶는 최상위 단위 | 영업이 거래처와 합의 후 수동 생성 |
-| `operation_schedule` | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위. 승무원(`crew_assignments[]`) 과 탑승객(`passengers[]`) 을 임베디드 리스트로 보유 | 디스패처가 계약 확정 후 직접 생성 (or B-007 독립 생성) |
+| 엔티티                 | 역할                                                                                                                               | 생성 타이밍                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `reservation_contract` | 거래처와 체결하는 계약 메타데이터(기간/비용/상태). 여러 운항편을 하나의 계약으로 묶는 최상위 단위                                  | 영업이 거래처와 합의 후 수동 생성                      |
+| `operation_schedule`   | 실제 자원(기체·승무원·헬리포트) 배정된 실행 단위. 승무원(`crew_assignments[]`) 과 탑승객(`passengers[]`) 을 임베디드 리스트로 보유 | 디스패처가 계약 확정 후 직접 생성 (or B-007 독립 생성) |
 
 > **v2.2.0 변경**: `reservation_schedule` 엔티티가 폐기되어 `reservation_contract` 가 `operation_schedule` 에 1:N 직결된다. 편 단위 정보(origin/destination/시간/탑승인원) 는 `operation_schedule` 에서만 관리.
 
@@ -58,26 +58,28 @@ customer_company  1 ── *  reservation_contract
                                  ─(B-013 ATA)─→ FINISHED ⇒ crew 비행시간 갱신(B-020)
 ```
 
-| 규칙 | 트리거 | 결과 |
-|---|---|---|
-| B-008 | contract CANCELED | 하위 모든 operation_schedule → CANCELED |
-| B-009 | 계약 내 모든 operation_schedule FINISHED | contract → COMPLETED 자동 |
-| B-010 | 기체 + PIC(`crew_assignments[].role='pic'`) 배정 완료 | operation PENDING → PLANNED |
-| B-011 | FPL 승인 완료 | PLANNED → CONFIRMED |
-| B-012 | actual_departure(ATD) 기록 | CONFIRMED → IN_FLIGHT |
-| B-013 | actual_arrival(ATA) 기록 | IN_FLIGHT → FINISHED + crew_assignments[] PIC/SIC 비행시간 자동 갱신 |
-| B-014 | (제약) IN_FLIGHT 상태 | CANCELED 전환 불가. 그 외 상태에서만 취소 가능 |
+| 규칙  | 트리거                                                | 결과                                                                 |
+| ----- | ----------------------------------------------------- | -------------------------------------------------------------------- |
+| B-008 | contract CANCELED                                     | 하위 모든 operation_schedule → CANCELED                              |
+| B-009 | 계약 내 모든 operation_schedule FINISHED              | contract → COMPLETED 자동                                            |
+| B-010 | 기체 + PIC(`crew_assignments[].role='pic'`) 배정 완료 | operation PENDING → PLANNED                                          |
+| B-011 | FPL 승인 완료                                         | PLANNED → CONFIRMED                                                  |
+| B-012 | actual_departure(ATD) 기록                            | CONFIRMED → IN_FLIGHT                                                |
+| B-013 | actual_arrival(ATA) 기록                              | IN_FLIGHT → FINISHED + crew_assignments[] PIC/SIC 비행시간 자동 갱신 |
+| B-014 | (제약) IN_FLIGHT 상태                                 | CANCELED 전환 불가. 그 외 상태에서만 취소 가능                       |
 
 ---
 
 ## 3. 자원(Resource) 연결
 
 ### 기체 (aircraft_info)
+
 - `aircraft_info` 1:N `operation_schedule` (한 기체가 시간대별로 여러 운항 수행)
 - 배정 조건: `status = AVAILABLE` (MAINTENANCE/GROUNDED 불가 — **B-004**)
 - 동일 시간대 중복 배정 금지 — **B-005**
 
 ### 헬리포트 (heliport_info)
+
 - `origin_heliport_id` / `destination_heliport_id` 두 FK가 각각 `heliport_info` 참조 → 1:N 두 개
 - 배정 조건: `heliport_clearance`가 `ACTIVE` + `valid_from ≤ now ≤ valid_until` — **B-019**
 - `status = INACTIVE` 헬리포트는 신규 예약/스케줄에 지정 불가 — **B-018**
@@ -110,14 +112,14 @@ customer_passenger  ↘  operation_schedule.passengers[].customer_passenger_id (
 
 ## 5. 운항 문서와 외부 데이터
 
-| 문서 | operation_schedule 관계 | 비고 |
-|---|---|---|
-| `operation_flightplan` | 1:1 | FPL. DRAFT→FILED→APPROVED→ACTIVE→CLOSED |
-| `briefing_packet` | 1:1 | 기상/NOTAM 요약. `weather_cache` 참조(N:0..1) |
-| `weight_balance` | **1:N** | 재계산 이력 누적. DRAFT→CALCULATED→APPROVED→EXECUTED |
-| `daily_operation_log` | N:1 | 날짜당 1건(`operation_date` UNIQUE, **B-021**) |
-| `file_metadata` | 각 문서와 1:1 | 실파일 메타, `document_type` enum 구분 |
-| `weather_cache` | briefing_packet 경유 참조 | 외부 기상 API 캐시, `valid_until`로 유효성 제어 |
+| 문서                   | operation_schedule 관계   | 비고                                                 |
+| ---------------------- | ------------------------- | ---------------------------------------------------- |
+| `operation_flightplan` | 1:1                       | FPL. DRAFT→FILED→APPROVED→ACTIVE→CLOSED              |
+| `briefing_packet`      | 1:1                       | 기상/NOTAM 요약. `weather_cache` 참조(N:0..1)        |
+| `weight_balance`       | **1:N**                   | 재계산 이력 누적. DRAFT→CALCULATED→APPROVED→EXECUTED |
+| `daily_operation_log`  | N:1                       | 날짜당 1건(`operation_date` UNIQUE, **B-021**)       |
+| `file_metadata`        | 각 문서와 1:1             | 실파일 메타, `document_type` enum 구분               |
+| `weather_cache`        | briefing_packet 경유 참조 | 외부 기상 API 캐시, `valid_until`로 유효성 제어      |
 
 `weight_balance`만 1:N인 이유: 탑승객 변경·연료 재확인 등으로 W&B를 재계산할 때 **이력을 보존**해야 하기 때문.
 
@@ -186,23 +188,23 @@ reservation_contract → [COMPLETED] 자동 전환 (B-009)
    - 기체 `status=AVAILABLE` + 승무원 `crew_experience.qualification_status=QUALIFIED` 필터링.
 
 7. **참조 무결성에 의한 삭제 실패 UX**
-   - `heliport_info`, `aircraft_info`, `crew_member`, `customer_passenger` 등은 FK 참조로 인해 삭제가 거부될 수 있음(crew의 `CREW_002` 사례 참조: `docs/04-backend-todo.md`).
+   - `heliport_info`, `aircraft_info`, `crew_member`, `customer_passenger` 등은 FK 참조로 인해 삭제가 거부될 수 있음.
    - 삭제 버튼 사전 disable 힌트, 실패 시 "비활성화를 사용하세요" 유도 필요.
 
 ---
 
 ## 9. FE 코드 참조점 (구현 시 확인)
 
-| 도메인 | 관련 FE 파일 |
-|---|---|
-| 거래처 | `src/components/resource/clients/clients-detail-panel.tsx` |
-| 예약 계약 | `src/components/charter-reservation/reservation-detail-panel.tsx` |
-| 운항 스케줄 | `src/components/schedule/schedule-detail-panel.tsx` |
-| 기체 | `src/components/resource/fleet/fleet-detail-panel.tsx` |
-| 헬리포트 | `src/components/resource/heliports/heliports-detail-panel.tsx` |
-| 승무원 | `src/components/resource/crew/crew-detail-panel.tsx` |
-| 승무원 경력 | `src/components/resource/crew/crew-experience-section.tsx` |
-| 탑승객 | `src/components/resource/passengers/passengers-detail-panel.tsx` |
+| 도메인      | 관련 FE 파일                                                      |
+| ----------- | ----------------------------------------------------------------- |
+| 거래처      | `src/components/resource/clients/clients-detail-panel.tsx`        |
+| 예약 계약   | `src/components/charter-reservation/reservation-detail-panel.tsx` |
+| 운항 스케줄 | `src/components/schedule/schedule-detail-panel.tsx`               |
+| 기체        | `src/components/resource/fleet/fleet-detail-panel.tsx`            |
+| 헬리포트    | `src/components/resource/heliports/heliports-detail-panel.tsx`    |
+| 승무원      | `src/components/resource/crew/crew-detail-panel.tsx`              |
+| 승무원 경력 | `src/components/resource/crew/crew-experience-section.tsx`        |
+| 탑승객      | `src/components/resource/passengers/passengers-detail-panel.tsx`  |
 
 서비스 레이어는 모두 `src/services/{도메인}.ts`에 위치하며, TanStack Query 훅과 에러 처리(`ApiError`, `apiClient`) 규약을 따른다.
 
@@ -210,8 +212,8 @@ reservation_contract → [COMPLETED] 자동 전환 (B-009)
 
 ## 문서 제어
 
-| 항목 | 내용 |
-|---|---|
-| 최종 검토일 | 2026-04-28 |
+| 항목        | 내용                                                                    |
+| ----------- | ----------------------------------------------------------------------- |
+| 최종 검토일 | 2026-04-28                                                              |
 | 갱신 트리거 | ERD 버전 변경, 비즈니스 규칙(B-00x) 추가/변경, 새 도메인 엔티티 추가 시 |
-| 담당자 | junghoon |
+| 담당자      | junghoon                                                                |
