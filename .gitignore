@@ -54,3 +54,6 @@ next-env.d.ts
 #AI rules
 .cursorrules
 GEMINI.md
+
+# 참조용 첨부 자료 (커밋 대상 아님)
+*.xlsx
