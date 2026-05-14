@@ -55,12 +55,26 @@ export function ClientsListPanel({
   const columns = React.useMemo<ColumnDef<Company & { id: string }>[]>(
     () => [
       {
+        header: t({ ko: "사업자번호", en: "Business No" }),
+        cell: (c) => c.businessNo ?? "-",
+        cellClassName: "font-mono",
+      },
+      {
         header: t({ ko: "거래처명", en: "Company" }),
         cell: (c) => c.companyName ?? "-",
         cellClassName: "font-medium",
       },
       { header: t({ ko: "대표", en: "CEO" }), cell: (c) => c.ceoName ?? "-" },
-      { header: t({ ko: "전화", en: "Phone" }), cell: (c) => c.phone ?? c.contactPhone ?? "-" },
+      {
+        header: t({ ko: "담당자", en: "Contact" }),
+        cell: (c) => c.contactPerson ?? "-",
+      },
+      {
+        header: t({ ko: "전화", en: "Phone" }),
+        cell: (c) => c.phone ?? c.contactPhone ?? "-",
+        cellClassName: "font-mono",
+      },
+      { header: t({ ko: "카테고리", en: "Category" }), cell: (c) => c.category ?? "-" },
       {
         header: t({ ko: "상태", en: "Status" }),
         cell: (c) => (

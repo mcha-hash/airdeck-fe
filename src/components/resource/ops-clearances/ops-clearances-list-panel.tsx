@@ -61,7 +61,10 @@ export function OpsClearancesListPanel({
       },
       {
         header: t({ ko: "스케줄", en: "Schedule" }),
-        cell: (p) => p.scheduleId ?? "-",
+        cell: (p) =>
+          p.scheduleId
+            ? (scheduleMap[p.scheduleId] ?? p.scheduleId.slice(0, 8))
+            : "-",
         cellClassName: "font-mono",
       },
       {
@@ -81,7 +84,7 @@ export function OpsClearancesListPanel({
         cell: (p) => p.approver ?? "-",
       },
     ],
-    [t]
+    [t, scheduleMap]
   );
 
   // DataTable 의 T extends { id: string } 제약 충족: clearanceNo → id 매핑

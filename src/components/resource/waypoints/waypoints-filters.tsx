@@ -18,7 +18,7 @@ const config: FilterFieldConfig[] = [
     type: "text",
     name: "keyword",
     label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "코드 / 이름 / 좌표", en: "Code / Name / Coords" },
+    placeholder: { ko: "코드 / 이름", en: "Code / Name" },
   },
 ];
 

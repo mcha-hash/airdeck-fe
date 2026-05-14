@@ -2,9 +2,8 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Stamp } from "lucide-react";
+import { Stamp, Plane, Calendar, UserCheck } from "lucide-react";
 import type { OpsClearance } from "@/services/ops-clearance";
-import { useLanguage } from "@/components/layout/language-provider";
 
 interface OpsClearanceCardProps {
   clearance: OpsClearance;
@@ -19,8 +18,6 @@ export function OpsClearanceCard({
   isSelected,
   onSelect,
 }: OpsClearanceCardProps) {
-  const { t } = useLanguage();
-
   const hasValidity = Boolean(clearance.validFrom) || Boolean(clearance.validTo);
   const displaySchedule = scheduleLabel ?? clearance.scheduleId;
 
@@ -31,44 +28,46 @@ export function OpsClearanceCard({
       }`}
       onClick={() => onSelect(clearance)}
     >
-      <CardContent className="p-4 space-y-2">
-        {/* 헤더: 아이콘 + clearanceNo + 상태 배지 */}
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-bold text-base flex items-center gap-2 leading-tight min-w-0">
-            <Stamp className="h-4 w-4 text-primary shrink-0" />
-            <span className="truncate font-mono">{clearance.clearanceNo ?? "-"}</span>
-          </h3>
+      <CardContent className="p-3 space-y-2">
+        {/* 헤더 한 줄: Stamp 아이콘 + clearanceNo + status 배지 */}
+        <div className="flex items-center gap-2 min-w-0">
+          <Stamp className="h-3.5 w-3.5 text-primary shrink-0" />
+          <span className="text-sm font-mono font-semibold truncate flex-1 min-w-0">
+            {clearance.clearanceNo ?? "-"}
+          </span>
           {clearance.status ? (
             <Badge
               variant="outline"
-              className="text-xs shrink-0 bg-muted/50 text-foreground border-border"
+              className="h-5 text-xs px-1.5 font-normal shrink-0 bg-muted/50 text-foreground border-border"
             >
               {clearance.status}
             </Badge>
           ) : null}
         </div>
 
-        {/* 스케줄 메타 라인 */}
-        {displaySchedule ? (
-          <div className="text-xs text-muted-foreground pl-6 font-mono truncate">
-            <span className="text-foreground">{displaySchedule}</span>
-          </div>
-        ) : null}
-
-        {/* 유효기간 메타 라인 */}
-        {hasValidity ? (
-          <div className="text-xs text-muted-foreground pl-6 font-mono">
-            {t({ ko: "유효", en: "Valid" })}{" "}
-            <span className="text-foreground">{clearance.validFrom ?? "—"}</span>
-            {" ~ "}
-            <span className="text-foreground">{clearance.validTo ?? "—"}</span>
-          </div>
-        ) : null}
-
-        {/* 승인자 메타 라인 */}
-        {clearance.approver ? (
-          <div className="text-xs text-muted-foreground pl-6">
-            {clearance.approver}
+        {/* 메타 행: 아이콘 prefix, 값 있는 항목만 렌더 */}
+        {(displaySchedule || hasValidity || clearance.approver) ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {displaySchedule ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <Plane className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="text-xs font-mono truncate">{displaySchedule}</span>
+              </span>
+            ) : null}
+            {hasValidity ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="text-xs font-mono truncate">
+                  {clearance.validFrom ?? "—"}{" ~ "}{clearance.validTo ?? "—"}
+                </span>
+              </span>
+            ) : null}
+            {clearance.approver ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <UserCheck className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="text-xs truncate">{clearance.approver}</span>
+              </span>
+            ) : null}
           </div>
         ) : null}
       </CardContent>

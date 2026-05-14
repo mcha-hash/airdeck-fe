@@ -24,6 +24,7 @@ import { FleetCard } from "./fleet-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { FLEET_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { ExpiryCell } from "@/components/common/expiry-cell";
 
 interface FleetListPanelProps {
   aircrafts: Aircraft[];
@@ -64,10 +65,6 @@ export function FleetListPanel({
         cell: (a) => a.aircraftModel ?? a.aircraftType ?? "-",
       },
       {
-        header: t({ ko: "최대 승객", en: "Max Pax" }),
-        cell: (a) => a.maxPassenger ?? "-",
-      },
-      {
         header: t({ ko: "상태", en: "Status" }),
         cell: (aircraft) => (
           <StatusBadge
@@ -75,6 +72,14 @@ export function FleetListPanel({
             value={(aircraft.status ?? "").toUpperCase()}
           />
         ),
+      },
+      {
+        header: t({ ko: "등록 만료", en: "Reg. Expiry" }),
+        cell: (a) => <ExpiryCell date={a.registrationExpiry} />,
+      },
+      {
+        header: t({ ko: "보험 만료", en: "Insurance Expiry" }),
+        cell: (a) => <ExpiryCell date={a.insuranceExpiry} />,
       },
     ],
     [t]

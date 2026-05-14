@@ -28,9 +28,9 @@ function WaypointsPageInner() {
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
   const [keyword, setKeyword] = React.useState<string>("");
 
-  const listQuery = useWaypointList({
-    keyword: keyword || undefined,
-  });
+  // BE swagger 가 keyword 파라미터를 받지 않음 (`query?: never`) — 전체 목록을 받아
+  // 클라이언트사이드에서 코드·이름 부분일치(대소문자 무시)로 필터링.
+  const listQuery = useWaypointList({});
 
   // 외부 진입 (?id=waypointCode) 시 목록 로드 후 자동 선택. 동일 id 1회만 적용.
   const appliedExternalIdRef = React.useRef<string | null>(null);
@@ -55,7 +55,16 @@ function WaypointsPageInner() {
   const updateMutation = useUpdateWaypoint();
   const deleteMutation = useDeleteWaypoint();
 
-  const items = listQuery.data ?? [];
+  const rawItems = listQuery.data ?? [];
+  const items = React.useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    if (!kw) return rawItems;
+    return rawItems.filter((w) => {
+      const code = (w.waypointCode ?? "").toLowerCase();
+      const name = (w.waypointName ?? "").toLowerCase();
+      return code.includes(kw) || name.includes(kw);
+    });
+  }, [rawItems, keyword]);
 
   const handleFilter = (filters: WaypointFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");

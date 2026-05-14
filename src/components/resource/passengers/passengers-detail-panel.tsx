@@ -165,7 +165,7 @@ export function PassengersDetailPanel({
             blob={photoQuery.data}
             name={passenger?.passengerName}
             fallbackIcon={UserCircle}
-            size={32}
+            size={60}
             isLoading={
               uploadPhotoMutation.isPending ||
               deletePhotoMutation.isPending ||

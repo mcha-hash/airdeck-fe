@@ -11,9 +11,7 @@ import {
   LayoutList,
   TableOfContents,
   AlertTriangle,
-  Plane,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import {
   CrewFilters,
   type CrewFilterValues,
@@ -26,6 +24,7 @@ import { CrewCard } from "./crew-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CREW_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { ExpiryCell } from "@/components/common/expiry-cell";
 
 interface CrewListPanelProps {
   crew: Crew[];
@@ -72,29 +71,12 @@ export function CrewListPanel({
         ),
       },
       {
-        header: t({ ko: "비행", en: "Flight" }),
-        cell: (c) => {
-          const hours = c.totalFlightHours ?? 0;
-          const hasHistory = hours > 0;
-          return (
-            <span
-              className={cn(
-                "font-mono inline-flex items-center gap-1",
-                hasHistory
-                  ? "text-amber-700 dark:text-amber-400 font-semibold"
-                  : "text-muted-foreground"
-              )}
-              title={
-                hasHistory
-                  ? t({ ko: "비행 이력 있음 — 삭제 불가", en: "Has flight history — cannot delete" })
-                  : t({ ko: "비행 이력 없음", en: "No flight history" })
-              }
-            >
-              {hasHistory ? <Plane className="h-3 w-3" /> : null}
-              {hours.toFixed(1)}h
-            </span>
-          );
-        },
+        header: t({ ko: "자격 만료", en: "License Expiry" }),
+        cell: (c) => <ExpiryCell date={c.licenseExpiry} />,
+      },
+      {
+        header: t({ ko: "신체 만료", en: "Medical Expiry" }),
+        cell: (c) => <ExpiryCell date={c.medicalExpiry} />,
       },
     ],
     [t]

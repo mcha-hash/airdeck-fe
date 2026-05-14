@@ -171,7 +171,7 @@ export function FleetDetailPanel({
             blob={photoQuery.data}
             name={aircraft?.registrationNo}
             fallbackIcon={Plane}
-            size={32}
+            size={60}
             isLoading={
               uploadPhotoMutation.isPending ||
               deletePhotoMutation.isPending ||

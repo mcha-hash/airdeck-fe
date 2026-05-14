@@ -2,7 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Shield } from "lucide-react";
+import { Shield, ArrowRight, Calendar, Building2, GitBranch } from "lucide-react";
 import type { MilitaryPermit } from "@/services/military-permit";
 import { useLanguage } from "@/components/layout/language-provider";
 
@@ -31,62 +31,58 @@ export function MilitaryPermitCard({
       }`}
       onClick={() => onSelect(permit)}
     >
-      <CardContent className="p-4 space-y-2">
-        {/* 헤더: 아이콘 + permitNo + 상태 배지 */}
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-bold text-base flex items-center gap-2 leading-tight min-w-0">
-            <Shield className="h-4 w-4 text-primary shrink-0" />
-            <span className="truncate font-mono">{permit.permitNo ?? "-"}</span>
-          </h3>
+      <CardContent className="p-3 space-y-2">
+        {/* 헤더 한 줄: Shield 아이콘 + permitNo + status 배지 */}
+        <div className="flex items-center gap-2 min-w-0">
+          <Shield className="h-3.5 w-3.5 text-primary shrink-0" />
+          <span className="text-sm font-mono font-semibold truncate flex-1 min-w-0">
+            {permit.permitNo ?? "-"}
+          </span>
           {permit.status ? (
             <Badge
               variant="outline"
-              className="text-xs shrink-0 bg-muted/50 text-foreground border-border"
+              className="h-5 text-xs px-1.5 font-normal shrink-0 bg-muted/50 text-foreground border-border"
             >
               {permit.status}
             </Badge>
           ) : null}
         </div>
 
-        {/* 노선 메타 라인 */}
-        {hasRoute ? (
-          <div className="text-xs text-muted-foreground pl-6 font-mono">
-            <span className="text-foreground">
-              {permit.departureHeliportId ?? "—"}
-            </span>
-            {" → "}
-            <span className="text-foreground">
-              {permit.arrivalHeliportId ?? "—"}
-            </span>
-          </div>
-        ) : null}
-
-        {/* 유효기간 메타 라인 */}
-        {hasValidity ? (
-          <div className="text-xs text-muted-foreground pl-6 font-mono">
-            {t({ ko: "유효", en: "Valid" })}{" "}
-            <span className="text-foreground">{permit.validFrom ?? "—"}</span>
-            {" ~ "}
-            <span className="text-foreground">{permit.validTo ?? "—"}</span>
-          </div>
-        ) : null}
-
-        {/* 발급 부대 메타 라인 */}
-        {permit.issuingAuthority ? (
-          <div className="text-xs text-muted-foreground pl-6">
-            {permit.issuingAuthority}
-          </div>
-        ) : null}
-
-        {/* 경유 웨이포인트 카운트 */}
-        {waypointCount > 0 ? (
-          <div className="pl-6">
-            <Badge
-              variant="secondary"
-              className="text-xs px-1.5 py-0"
-            >
-              {t({ ko: `경유 ${waypointCount}`, en: `Via ${waypointCount}` })}
-            </Badge>
+        {/* 메타 행: 모든 메타를 한 flex wrap 영역으로 통합 */}
+        {(hasRoute || hasValidity || permit.issuingAuthority || waypointCount > 0) ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {hasRoute ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="text-xs font-mono truncate">
+                  {permit.departureHeliportId ?? "—"}
+                  {" → "}
+                  {permit.arrivalHeliportId ?? "—"}
+                </span>
+              </span>
+            ) : null}
+            {hasValidity ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="text-xs font-mono truncate">
+                  {permit.validFrom ?? "—"}{" ~ "}{permit.validTo ?? "—"}
+                </span>
+              </span>
+            ) : null}
+            {permit.issuingAuthority ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <Building2 className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="text-xs truncate">{permit.issuingAuthority}</span>
+              </span>
+            ) : null}
+            {waypointCount > 0 ? (
+              <span className="flex items-center gap-1 min-w-0">
+                <GitBranch className="h-3 w-3 text-muted-foreground shrink-0" />
+                <span className="text-xs font-mono">
+                  {t({ ko: `경유 ${waypointCount}`, en: `Via ${waypointCount}` })}
+                </span>
+              </span>
+            ) : null}
           </div>
         ) : null}
       </CardContent>
