@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { AlertCircle, CheckCircle2, Info, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -18,7 +19,7 @@ interface ConfirmationModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: string;
+  description: string | React.ReactNode;
   type?: ConfirmationType;
   confirmText?: string;
   cancelText?: string;
