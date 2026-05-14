@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
   Calculator,
@@ -10,9 +11,12 @@ import {
   CheckCircle,
   AlertTriangle,
   Info,
+  Plane,
+  ClipboardList,
+  Scale,
+  BarChart3,
+  Crosshair,
 } from "lucide-react";
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,20 +30,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
-import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
-import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 
@@ -58,9 +53,13 @@ import {
   useWeightBalance,
   useCreateWeightBalance,
   useUpdateWeightBalance,
+  type WeightBalance,
 } from "@/services/weight-balance";
-import { useUploadDocument } from "@/services/documents";
-import { useScheduleList, formatScheduleLabel } from "@/services/schedule";
+import {
+  useFileMetadataByEntity,
+  useUploadFileMetadata,
+} from "@/services/file-metadata";
+import { useScheduleList } from "@/services/schedule";
 
 import { WbWeightBreakdownChart } from "./wb-weight-breakdown-chart";
 import { WbCgEnvelopeChart } from "./wb-cg-envelope-chart";
@@ -69,12 +68,31 @@ import { WbManifestPrintView } from "./wb-manifest-print-view";
 // 메인 탭 — 운영 BEW 데이터가 입력된 variant 만 (현재 11석 2종 + 6석 VIP 2종)
 const PRIMARY_VARIANTS = AW139_VARIANTS;
 
+/** 부모(액션 헤더)가 외부에서 렌더할 액션 슬롯. onActionsChange 로 emit. */
+export interface WbCalculatorActions {
+  onSave: () => void;
+  onPrint: () => void;
+  onUpload: () => void;
+  canSave: boolean;
+  canPrint: boolean;
+  canUpload: boolean;
+  isSaving: boolean;
+  isUploading: boolean;
+  hasSchedule: boolean;
+}
+
 interface WbManifestCalculatorProps {
   initialScheduleId?: string | null;
+  /** 콤보박스에서 선택된 W&B 버전. 변경 시 fuel/baggage 입력을 해당 버전 값으로 hydrate. */
+  selectedWb?: WeightBalance;
+  /** 부모가 액션 버튼을 외부에서 렌더할 때 사용. 제공 시 내부 액션 행 숨김. */
+  onActionsChange?: (actions: WbCalculatorActions) => void;
 }
 
 export function WbManifestCalculator({
   initialScheduleId,
+  selectedWb,
+  onActionsChange,
 }: WbManifestCalculatorProps = {}) {
   const { t } = useLanguage();
   const today = new Date().toISOString().slice(0, 10);
@@ -104,18 +122,22 @@ export function WbManifestCalculator({
   const { data: existingWb } = useWeightBalance(scheduleId || null);
   const createWb = useCreateWeightBalance(scheduleId);
   const updateWb = useUpdateWeightBalance(scheduleId);
-  const uploadDoc = useUploadDocument("wb");
+  // FPL 과 동일 hook — 업로드 성공 시 fileMetadataKeys.byEntity 를 invalidate 해서
+  // 카운트(W&B 탭 라벨)와 popover 첨부 목록이 즉시 갱신됨.
+  const uploadFileMutation = useUploadFileMetadata("WB", scheduleId);
+  // PDF 파일명의 N (= 동일 schedule 의 다음 PDF 인덱스) 계산용. ScheduleWbTab 과 캐시 공유.
+  const wbFilesQuery = useFileMetadataByEntity("WB", scheduleId || null);
 
   // ─── 입력 상태 ────────────────────────────────────────────────────────────
-  const [flightDate, setFlightDate] = React.useState<string>(today);
+  const flightDate = today;
   const [paxFwd, setPaxFwd] = React.useState(0);
   const [paxMid, setPaxMid] = React.useState(0);
   const [paxAft, setPaxAft] = React.useState(0);
   const [baggageKg, setBaggageKg] = React.useState(0);
   const [fuelKg, setFuelKg] = React.useState(0);
 
-  // ─── 인쇄 다이얼로그 ──────────────────────────────────────────────────────
-  const [printOpen, setPrintOpen] = React.useState(false);
+  // ─── 인쇄 portal 상태 ─────────────────────────────────────────────────────
+  const [isPrinting, setIsPrinting] = React.useState(false);
   const pdfInputRef = React.useRef<HTMLInputElement>(null);
 
   // variant 변경 시 PAX count 초기화 (새 variant 한계 초과 방지)
@@ -124,6 +146,47 @@ export function WbManifestCalculator({
     setPaxMid(0);
     setPaxAft(0);
   }, [variantId]);
+
+  // 선택된 W&B 버전 hydrate — load.fuelKg / load.baggageKg + paxZones 적용.
+  // BE Load.paxZones = [{zone:"fwd",count:N},{zone:"mid",count:N},{zone:"aft",count:N}].
+  // ScheduleWbTab 이 selectedWb.id 변경 시 key prop 으로 이 컴포넌트를 force remount 하므로
+  // Radix Select mount race 가 발생하지 않는다. 그러나 initialScheduleId 경로(standalone 사용)
+  // 를 위해 dedup ref 방어는 유지한다.
+  const lastHydratedWbIdRef = React.useRef<string | undefined>(undefined);
+  React.useEffect(() => {
+    if (!selectedWb) return;
+    // [BE echo 검증용 디버그 trace] — BE 가 paxZones 를 정상 echo 하는지 확인.
+    // 사용자가 dev console 에서 "[WB hydrate]" 로 검색하면 응답 확인 가능.
+    // paxZones 가 비어있으면 시나리오 B(BE 미 echo) 이므로 BE 수정 필요.
+    // 확인 완료 후 이 console.info 블록 제거 권장.
+    console.info("[WB hydrate]", {
+      wbId: selectedWb.id,
+      version: selectedWb.version,
+      load: selectedWb.load,
+      paxZones: selectedWb.load?.paxZones,
+    });
+    const wbId = selectedWb.id;
+    if (wbId === lastHydratedWbIdRef.current) return;
+    lastHydratedWbIdRef.current = wbId;
+    setFuelKg(selectedWb.load?.fuelKg ?? 0);
+    setBaggageKg(selectedWb.load?.baggageKg ?? 0);
+    // paxZones: response 측 swagger 타입이 generic Record 로 떨어져 cast 가 필요.
+    // runtime 키는 Create/Update 시 보낸 { zone, count } 와 동일.
+    const rawZones = (selectedWb.load?.paxZones ?? []) as Array<{
+      zone?: string;
+      count?: number;
+    }>;
+    // ⚠️ BE 가 paxZones 를 echo 하지 않으면 빈 배열로 옴 (BE 버그).
+    // 빈 배열로 PAX state 를 덮어쓰면 사용자 입력이 0 으로 사라짐.
+    // BE 가 정상 echo 시작하면 이 가드는 무해 (rawZones.length > 0).
+    if (rawZones.length > 0) {
+      const zoneCount = (z: string) =>
+        rawZones.find((r) => r.zone === z)?.count ?? 0;
+      setPaxFwd(zoneCount("fwd"));
+      setPaxMid(zoneCount("mid"));
+      setPaxAft(zoneCount("aft"));
+    }
+  }, [selectedWb]);
 
   // ─── 계산 — React Compiler 자동 메모이제이션 (useMemo 금지) ─────────────────
   const result: WbResult | null = (() => {
@@ -140,14 +203,27 @@ export function WbManifestCalculator({
   })();
 
   // ─── 저장 핸들러 ──────────────────────────────────────────────────────────
+  // BE Load 스키마: { paxZones: [{ zone, count }], baggageKg, fuelKg }
+  // zone 코드는 swagger 예제대로 소문자 fwd/mid/aft.
+  const buildPaxZones = () => [
+    { zone: "fwd", count: paxFwd },
+    { zone: "mid", count: paxMid },
+    { zone: "aft", count: paxAft },
+  ];
+
   const handleSave = async () => {
     if (!scheduleId || !result || !variant) return;
     try {
+      const loadBody = { paxZones: buildPaxZones(), fuelKg, baggageKg };
+      // [BE 송신 검증 trace] — Network 탭과 함께 BE 팀에 paxZones 미수신 issue 증거로 제출.
+      // 사용자 확인 완료 후 제거 권장.
+      console.info("[WB save request]", {
+        endpoint: existingWb ? "PUT /weight-balances" : "POST /weight-balances",
+        load: loadBody,
+      });
       if (existingWb) {
         // UpdateRequest: load 그룹만 갱신
-        await updateWb.mutateAsync({
-          load: { fuelKg, baggageKg },
-        });
+        await updateWb.mutateAsync({ load: loadBody });
       } else {
         // CreateRequest: aircraft/load/snapshot 필수
         await createWb.mutateAsync({
@@ -157,7 +233,7 @@ export function WbManifestCalculator({
             seatConfig: variant.variantLabel.ko,
             maxGrossWeightKg: variant.maxGrossWeightKg,
           },
-          load: { fuelKg, baggageKg },
+          load: loadBody,
           snapshot: {},
         });
       }
@@ -176,7 +252,7 @@ export function WbManifestCalculator({
     const file = e.target.files?.[0];
     if (!file || !scheduleId) return;
     try {
-      await uploadDoc.mutateAsync({ key: scheduleId, file });
+      await uploadFileMutation.mutateAsync(file);
       toast.success(
         t({ ko: "PDF 업로드 완료", en: "PDF uploaded successfully" })
       );
@@ -189,11 +265,82 @@ export function WbManifestCalculator({
 
   const isSaving = createWb.isPending || updateWb.isPending;
 
+  // 핸들러 ref — useEffect 의존배열 변동 없이 최신 핸들러 호출 보장.
+  // 매 commit 후 동기화 (render 중 직접 mutation 은 lint 위반).
+  const handleSaveRef = React.useRef(handleSave);
+  React.useEffect(() => {
+    handleSaveRef.current = handleSave;
+  });
+
+  const scheduleNo = selectedSchedule?.scheduleNo ?? undefined;
+
+  // ─── 인쇄 핸들러 ─────────────────────────────────────────────────────────
+  const handlePrint = () => {
+    if (!result) return;
+    setIsPrinting(true);
+
+    // PDF 파일명 = document.title — Chrome/Edge "PDF로 저장" 기본 파일명.
+    // 포맷: WB_{scheduleNo}_{flightDate}_{N}.pdf — FPL 규칙과 동일. N 은 현재 첨부 PDF 수 + 1.
+    const originalTitle = document.title;
+    const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "-");
+    const sno = scheduleNo ?? scheduleId ?? "";
+    const nextPdfIndex = (wbFilesQuery.data?.length ?? 0) + 1;
+    const base = sno
+      ? `WB_${safe(sno)}_${safe(flightDate)}`
+      : `WB_${safe(flightDate)}`;
+    const filename = `${base}_${nextPdfIndex}`;
+    document.title = filename;
+
+    // 다음 렌더 사이클에 portal 이 DOM 에 마운트된 뒤 print 호출
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const cleanup = () => {
+          setIsPrinting(false);
+          document.title = originalTitle;
+          window.removeEventListener("afterprint", cleanup);
+        };
+        window.addEventListener("afterprint", cleanup);
+        window.print();
+      });
+    });
+  };
+
+  const handlePrintRef = React.useRef(handlePrint);
+  React.useEffect(() => {
+    handlePrintRef.current = handlePrint;
+  });
+
+  // 부모 액션 헤더로 액션/상태 emit. onActionsChange 미제공 시 내부 액션 행 자체 렌더.
+  // deps 에는 primitive 만 — result 객체는 IIFE 로 매 render 새로 생성되므로
+  // 객체 reference 를 dep 에 넣으면 emit → 부모 setState → 자식 re-render → 객체 재생성 → 무한 루프.
+  const hasResult = !!result;
+  const isUploading = uploadFileMutation.isPending;
+  React.useEffect(() => {
+    if (!onActionsChange) return;
+    onActionsChange({
+      onSave: () => handleSaveRef.current(),
+      onPrint: () => handlePrintRef.current(),
+      onUpload: () => pdfInputRef.current?.click(),
+      canSave: !!scheduleId && hasResult && !isSaving,
+      canPrint: hasResult,
+      canUpload: !!scheduleId && !isUploading,
+      isSaving,
+      isUploading,
+      hasSchedule: !!scheduleId,
+    });
+  }, [
+    onActionsChange,
+    scheduleId,
+    hasResult,
+    isSaving,
+    isUploading,
+  ]);
+
   if (!variant) return null;
 
   return (
-    <div className="flex flex-col gap-4 p-4 h-full overflow-auto">
-      {/* ── 헤더: 기체 탭 ── */}
+    <div className="flex flex-col gap-2 p-2 h-full overflow-auto">
+      {/* ── 헤더: 기체 탭 + (외부 호스트 미제공 시) 액션 버튼 ── */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
           <Calculator className="h-4 w-4 text-primary flex-none" />
@@ -212,105 +359,135 @@ export function WbManifestCalculator({
         </Tabs>
       </div>
 
-      {/* ── 비행 정보 카드 ── */}
-      <Card>
-        <CardHeader className="py-3 px-4">
-          <CardTitle className="text-sm">
-            {t({ ko: "비행 정보", en: "Flight Info" })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* 기체 배지 */}
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
-              {t({ ko: "기체", en: "Aircraft" })}
-            </Label>
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary" className="font-mono text-xs">
-                {variant.regMark}
-              </Badge>
-              <Badge variant="outline" className="text-xs">
-                {t(variant.variantLabel)}
-              </Badge>
-              <Badge variant="outline" className="text-xs">
-                Max {variant.maxGrossWeightKg.toLocaleString()} kg
-              </Badge>
-            </div>
-          </div>
+      {/* ── 액션 영역 (상단) — 부모가 외부 헤더로 호스팅하지 않을 때만 렌더 ── */}
+      {!onActionsChange && (
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 저장 버튼 */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>
+                <Button
+                  onClick={handleSave}
+                  disabled={!scheduleId || !result || isSaving}
+                  size="sm"
+                  className="gap-1.5"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {isSaving
+                    ? t({ ko: "저장 중…", en: "Saving…" })
+                    : t({ ko: "저장", en: "Save" })}
+                </Button>
+              </span>
+            </TooltipTrigger>
+            {!scheduleId && (
+              <TooltipContent>
+                <p className="text-xs">
+                  {t({
+                    ko: "스케줄을 선택해야 저장할 수 있습니다",
+                    en: "Select a schedule to save",
+                  })}
+                </p>
+              </TooltipContent>
+            )}
+          </Tooltip>
 
-          {/* 비행 날짜 */}
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
-              {t({ ko: "비행 날짜", en: "Flight Date" })}
-            </Label>
-            <DatePickerHybrid
-              value={flightDate}
-              onChange={(v) => setFlightDate(v)}
-            />
-          </div>
+          {/* 인쇄 버튼 */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={handlePrint}
+            disabled={!result}
+          >
+            <Printer className="h-3.5 w-3.5" />
+            {t({ ko: "인쇄 / PDF", en: "Print / PDF" })}
+          </Button>
 
-          {/* 스케줄 선택 */}
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
-              {t({ ko: "스케줄 (선택)", en: "Schedule (optional)" })}
-            </Label>
-            <SearchableCombobox
-              items={schedules}
-              value={scheduleId}
-              onChange={(key) => setScheduleId(key)}
-              getKey={(s) => s.id ?? ""}
-              getSearchText={(s) =>
-                formatScheduleLabel(s) + " " + (s.aircraftId ?? "")
-              }
-              renderItem={(s) => (
-                <span className="text-xs">
-                  {formatScheduleLabel(s)}
-                  {s.aircraftId && (
-                    <span className="ml-1 text-muted-foreground font-mono">
-                      {s.aircraftId}
-                    </span>
-                  )}
-                </span>
-              )}
-              placeholder={t({
-                ko: "스케줄 선택 (미선택 시 계산 전용)",
-                en: "Select schedule (optional)",
-              })}
-              emptyMessage={t({ ko: "스케줄 없음", en: "No schedules" })}
-              searchPlaceholder={t({ ko: "검색…", en: "Search…" })}
-            />
-          </div>
-        </CardContent>
-      </Card>
+          {/* PDF 업로드 */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={!scheduleId || uploadFileMutation.isPending}
+                  onClick={() => pdfInputRef.current?.click()}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploadFileMutation.isPending
+                    ? t({ ko: "업로드 중…", en: "Uploading…" })
+                    : t({ ko: "PDF 업로드", en: "Upload PDF" })}
+                </Button>
+              </span>
+            </TooltipTrigger>
+            {!scheduleId && (
+              <TooltipContent>
+                <p className="text-xs">
+                  {t({
+                    ko: "스케줄을 선택해야 PDF를 업로드할 수 있습니다",
+                    en: "Select a schedule to upload PDF",
+                  })}
+                </p>
+              </TooltipContent>
+            )}
+          </Tooltip>
+        </div>
+      )}
+
+      {/* 숨겨진 파일 input — 외부 헤더에서도 동일 ref 로 트리거 */}
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf"
+        className="hidden"
+        onChange={handlePdfUpload}
+      />
+
+      {/* ── 기체 정보 카드 ── */}
+      <div className="rounded-lg border p-3 space-y-2 bg-card">
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <Plane className="h-4 w-4 text-primary" />
+          {t({ ko: "기체 정보", en: "Aircraft Information" })}
+        </h3>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Badge variant="secondary" className="font-mono text-xs">
+            {variant.regMark}
+          </Badge>
+          <Badge variant="outline" className="text-xs">
+            {t(variant.variantLabel)}
+          </Badge>
+          <Badge variant="outline" className="text-xs">
+            Max {variant.maxGrossWeightKg.toLocaleString()} kg
+          </Badge>
+        </div>
+      </div>
 
       {/* ── 입력 카드 ── */}
-      <Card>
-        <CardHeader className="py-3 px-4">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-sm">
-              {t({ ko: "입력값", en: "Inputs" })}
-            </CardTitle>
-            {result && (
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-xs",
-                  result.isSummer
-                    ? "border-chart-5 text-chart-5"
-                    : "border-chart-2 text-chart-2"
-                )}
-              >
-                {result.isSummer
-                  ? t({ ko: "하계 75 kg/인", en: "Summer 75 kg/pax" })
-                  : t({ ko: "동계 77 kg/인", en: "Winter 77 kg/pax" })}
-              </Badge>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="px-4 pb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="rounded-lg border p-3 space-y-2 bg-card">
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+          <ClipboardList className="h-4 w-4 text-primary" />
+          {t({ ko: "입력값", en: "Inputs" })}
+          {result && (
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-xs ml-1",
+                result.isSummer
+                  ? "border-chart-5 text-chart-5"
+                  : "border-chart-2 text-chart-2"
+              )}
+            >
+              {result.isSummer
+                ? t({ ko: "하계 75 kg/인", en: "Summer 75 kg/pax" })
+                : t({ ko: "동계 77 kg/인", en: "Winter 77 kg/pax" })}
+            </Badge>
+          )}
+        </h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {/* PAX FWD — 좌석이 있을 때만 표시 (HL9487 / HL9698 등 6석 변형은 FWD 없음) */}
           {variant.seats.fwd > 0 && (
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               <Label className="text-xs text-muted-foreground">
                 PAX FWD (0~{variant.seats.fwd})
               </Label>
@@ -318,13 +495,13 @@ export function WbManifestCalculator({
                 value={String(paxFwd)}
                 onValueChange={(v) => setPaxFwd(Number(v))}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: variant.seats.fwd + 1 }, (_, i) => (
                     <SelectItem key={i} value={String(i)}>
-                      {i}
+                      {String(i)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -333,7 +510,7 @@ export function WbManifestCalculator({
           )}
 
           {/* PAX MID */}
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <Label className="text-xs text-muted-foreground">
               PAX MID (0~{variant.seats.mid})
             </Label>
@@ -341,13 +518,13 @@ export function WbManifestCalculator({
               value={String(paxMid)}
               onValueChange={(v) => setPaxMid(Number(v))}
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {Array.from({ length: variant.seats.mid + 1 }, (_, i) => (
                   <SelectItem key={i} value={String(i)}>
-                    {i}
+                    {String(i)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -355,7 +532,7 @@ export function WbManifestCalculator({
           </div>
 
           {/* PAX AFT */}
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <Label className="text-xs text-muted-foreground">
               PAX AFT (0~{variant.seats.aft})
             </Label>
@@ -363,13 +540,13 @@ export function WbManifestCalculator({
               value={String(paxAft)}
               onValueChange={(v) => setPaxAft(Number(v))}
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {Array.from({ length: variant.seats.aft + 1 }, (_, i) => (
                   <SelectItem key={i} value={String(i)}>
-                    {i}
+                    {String(i)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -377,7 +554,7 @@ export function WbManifestCalculator({
           </div>
 
           {/* 수하물 */}
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <Label className="text-xs text-muted-foreground">
               {t({ ko: "수하물 (kg)", en: "Baggage (kg)" })} (0~
               {variant.maxBaggageKg})
@@ -397,6 +574,7 @@ export function WbManifestCalculator({
                 if (["e", "+", "-"].includes(e.key)) e.preventDefault();
               }}
               className={cn(
+                "h-8",
                 baggageKg > variant.maxBaggageKg && "border-destructive"
               )}
             />
@@ -411,7 +589,7 @@ export function WbManifestCalculator({
           </div>
 
           {/* 연료 */}
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <Label className="text-xs text-muted-foreground">
               {t({ ko: "연료 (kg)", en: "Fuel (kg)" })}
             </Label>
@@ -425,37 +603,37 @@ export function WbManifestCalculator({
               onKeyDown={(e) => {
                 if (["e", "+", "-"].includes(e.key)) e.preventDefault();
               }}
+              className="h-8"
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* ── 결과 테이블 ── */}
       {result && (
-        <Card>
-          <CardHeader className="py-3 px-4">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm">
-                {t({ ko: "W&B 결과표", en: "W&B Results" })}
-              </CardTitle>
-              {/* 한계 준수 배지 */}
-              {result.withinLimits ? (
-                <Badge className="bg-success text-success-foreground gap-1 text-xs">
-                  <CheckCircle className="h-3 w-3" />
-                  {t({ ko: "한계 내", en: "Within Limits" })}
-                </Badge>
-              ) : (
-                <Badge className="bg-destructive text-destructive-foreground gap-1 text-xs">
-                  <AlertTriangle className="h-3 w-3" />
-                  {t({ ko: "한계 초과", en: "Out of Limits" })}
-                </Badge>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
+        <div className="rounded-lg border p-3 space-y-2 bg-card">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Scale className="h-4 w-4 text-primary" />
+              {t({ ko: "W&B 결과표", en: "W&B Results" })}
+            </h3>
+            {/* 한계 준수 배지 */}
+            {result.withinLimits ? (
+              <Badge className="bg-success text-success-foreground gap-1 text-xs">
+                <CheckCircle className="h-3 w-3" />
+                {t({ ko: "한계 내", en: "Within Limits" })}
+              </Badge>
+            ) : (
+              <Badge className="bg-destructive text-destructive-foreground gap-1 text-xs">
+                <AlertTriangle className="h-3 w-3" />
+                {t({ ko: "한계 초과", en: "Out of Limits" })}
+              </Badge>
+            )}
+          </div>
+          <div>
             {/* 초과 항목 인라인 알림 */}
             {!result.withinLimits && (
-              <div className="mb-3 space-y-1">
+              <div className="mb-2 space-y-1">
                 {result.exceedances.maxGrossWeight && (
                   <ExceedanceAlert
                     message={t({
@@ -496,22 +674,22 @@ export function WbManifestCalculator({
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
-                    <th className="px-3 py-2 text-left font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-left font-medium text-muted-foreground">
                       {t({ ko: "항목", en: "Items" })}
                     </th>
-                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
                       {t({ ko: "수", en: "Count" })}
                     </th>
-                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
                       {t({ ko: "중량 (KG)", en: "Wt (KG)" })}
                     </th>
-                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
                       {t({ ko: "중량 (LB)", en: "Wt (LB)" })}
                     </th>
-                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
                       {t({ ko: "모멘트암 (IN)", en: "Arm (IN)" })}
                     </th>
-                    <th className="px-3 py-2 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
                       {t({ ko: "모멘트/100", en: "Moment/100" })}
                     </th>
                   </tr>
@@ -528,22 +706,22 @@ export function WbManifestCalculator({
                           "bg-muted/30 font-semibold border-b border-border"
                       )}
                     >
-                      <td className="px-3 py-2">
+                      <td className="px-2 py-1">
                         {t(row.label)}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                      <td className="px-2 py-1 text-right font-mono tabular-nums text-muted-foreground">
                         {row.count != null ? row.count : "—"}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                      <td className="px-2 py-1 text-right font-mono tabular-nums">
                         {row.weightKg.toFixed(1)}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                      <td className="px-2 py-1 text-right font-mono tabular-nums text-muted-foreground">
                         {row.weightLb.toFixed(1)}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">
+                      <td className="px-2 py-1 text-right font-mono tabular-nums text-muted-foreground">
                         {row.armIn != null ? row.armIn.toFixed(1) : "—"}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                      <td className="px-2 py-1 text-right font-mono tabular-nums">
                         {row.momentDiv100 != null
                           ? row.momentDiv100.toFixed(1)
                           : "—"}
@@ -555,7 +733,7 @@ export function WbManifestCalculator({
                   <tr>
                     <td
                       colSpan={6}
-                      className="px-3 pt-2 text-right text-xs text-muted-foreground"
+                      className="px-2 pt-1.5 text-right text-xs text-muted-foreground"
                     >
                       CG:{" "}
                       <span className="font-mono font-semibold">
@@ -579,162 +757,93 @@ export function WbManifestCalculator({
                 </tfoot>
               </table>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       {/* ── 시각화 ── */}
       {result && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
           {/* 중량 분포 */}
-          <Card>
-            <CardHeader className="py-3 px-4">
-              <CardTitle className="text-sm">
-                {t({ ko: "중량 분포", en: "Weight Breakdown" })}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-4">
-              <WbWeightBreakdownChart result={result} />
-            </CardContent>
-          </Card>
+          <div className="rounded-lg border p-3 space-y-2 bg-card">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-primary" />
+              {t({ ko: "중량 분포", en: "Weight Breakdown" })}
+            </h3>
+            <WbWeightBreakdownChart result={result} />
+          </div>
 
           {/* CG 엔벨로프 */}
-          <Card>
-            <CardHeader className="py-3 px-4">
-              <CardTitle className="text-sm">
-                {t({ ko: "CG 엔벨로프", en: "CG Envelope" })}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-4">
-              <WbCgEnvelopeChart variant={variant} result={result} />
-            </CardContent>
-          </Card>
+          <div className="rounded-lg border p-3 space-y-2 bg-card">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Crosshair className="h-4 w-4 text-primary" />
+              {t({ ko: "CG 엔벨로프", en: "CG Envelope" })}
+            </h3>
+            <WbCgEnvelopeChart variant={variant} result={result} />
+          </div>
         </div>
       )}
 
-      {/* ── 액션 영역 ── */}
-      <div className="flex flex-wrap items-center gap-2 pb-2">
-        {/* 저장 버튼 */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span>
-              <Button
-                onClick={handleSave}
-                disabled={!scheduleId || !result || isSaving}
-                size="sm"
-                className="gap-1.5"
-              >
-                <Save className="h-3.5 w-3.5" />
-                {isSaving
-                  ? t({ ko: "저장 중…", en: "Saving…" })
-                  : t({ ko: "저장", en: "Save" })}
-              </Button>
-            </span>
-          </TooltipTrigger>
-          {!scheduleId && (
-            <TooltipContent>
-              <p className="text-xs">
-                {t({
-                  ko: "스케줄을 선택해야 저장할 수 있습니다",
-                  en: "Select a schedule to save",
-                })}
-              </p>
-            </TooltipContent>
+      {/* ── 인쇄 전용 global CSS + portal ── */}
+      <>
+        <style jsx global>{`
+          @media print {
+            @page {
+              size: A4 portrait;
+              margin: 0;
+            }
+
+            /* 모든 앱 UI 숨김 */
+            body > *:not(#wb-manifest-print-portal) {
+              display: none !important;
+            }
+
+            /* portal div — 화면에선 off-screen 인라인 스타일이 잡혀있는데
+               인쇄 시에는 좌표를 reset 해서 페이지 영역 안에 그려지도록 한다. */
+            #wb-manifest-print-portal {
+              display: block !important;
+              position: static !important;
+              left: auto !important;
+              top: auto !important;
+              width: 210mm !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: white !important;
+              pointer-events: auto !important;
+            }
+
+            * {
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              box-sizing: border-box !important;
+            }
+          }
+        `}</style>
+
+        {isPrinting &&
+          result &&
+          typeof window !== "undefined" &&
+          createPortal(
+            <div
+              id="wb-manifest-print-portal"
+              style={{
+                position: "fixed",
+                left: "-10000px",
+                top: 0,
+                width: "210mm",
+                pointerEvents: "none",
+              }}
+            >
+              <WbManifestPrintView
+                variant={variant}
+                result={result}
+                flightDate={flightDate}
+                scheduleNo={scheduleNo}
+              />
+            </div>,
+            document.body
           )}
-        </Tooltip>
-
-        {/* 인쇄 미리보기 버튼 */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          onClick={() => setPrintOpen(true)}
-          disabled={!result}
-        >
-          <Printer className="h-3.5 w-3.5" />
-          {t({ ko: "인쇄 / PDF", en: "Print / PDF" })}
-        </Button>
-
-        {/* PDF 업로드 */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                disabled={!scheduleId || uploadDoc.isPending}
-                onClick={() => pdfInputRef.current?.click()}
-              >
-                <Upload className="h-3.5 w-3.5" />
-                {uploadDoc.isPending
-                  ? t({ ko: "업로드 중…", en: "Uploading…" })
-                  : t({ ko: "PDF 업로드", en: "Upload PDF" })}
-              </Button>
-            </span>
-          </TooltipTrigger>
-          {!scheduleId && (
-            <TooltipContent>
-              <p className="text-xs">
-                {t({
-                  ko: "스케줄을 선택해야 PDF를 업로드할 수 있습니다",
-                  en: "Select a schedule to upload PDF",
-                })}
-              </p>
-            </TooltipContent>
-          )}
-        </Tooltip>
-        {/* 숨겨진 파일 input */}
-        <input
-          ref={pdfInputRef}
-          type="file"
-          accept="application/pdf"
-          className="hidden"
-          onChange={handlePdfUpload}
-        />
-      </div>
-
-      {/* ── 인쇄 미리보기 다이얼로그 ── */}
-      {result && (
-        <Dialog open={printOpen} onOpenChange={setPrintOpen}>
-          <DialogContent className="max-w-3xl max-h-[90vh] p-0">
-            <DialogHeader className="p-4 pb-0">
-              <DialogTitle className="text-sm">
-                {t({ ko: "인쇄 미리보기", en: "Print Preview" })}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="flex items-center gap-2 px-4 pb-2">
-              <Button
-                size="sm"
-                onClick={() => window.print()}
-                className="gap-1.5"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                {t({
-                  ko: "인쇄 (브라우저 PDF 저장 선택)",
-                  en: "Print (choose Save as PDF)",
-                })}
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                {t({
-                  ko: "인쇄 대화상자에서 '대상: PDF로 저장' 을 선택하세요",
-                  en: "In the print dialog, select 'Save as PDF' as destination",
-                })}
-              </p>
-            </div>
-            <ScrollArea className="flex-1 max-h-[70vh]">
-              <div id="wb-print-area">
-                <WbManifestPrintView
-                  variant={variant}
-                  result={result}
-                  flightDate={flightDate}
-                  scheduleNo={selectedSchedule?.scheduleNo ?? undefined}
-                />
-              </div>
-            </ScrollArea>
-          </DialogContent>
-        </Dialog>
-      )}
+      </>
     </div>
   );
 }

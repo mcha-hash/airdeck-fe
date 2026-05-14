@@ -1,0 +1,394 @@
+/**
+ * WbManifestCalculator — PAX Select 버그 회귀 방지 테스트
+ *
+ * Root Cause (확정):
+ *   <SelectValue>{paxFwd.toString()}</SelectValue> children 을 직접 전달하면
+ *   Radix `onValueNodeHasChildrenChange(true)` 가 context 에 설정되어
+ *   내부 value text 동기화 메커니즘이 우회된다.
+ *   React Compiler 환경에서 이 children 이 memo 최적화되면 state 변경 후
+ *   re-render 에서 SelectValue 가 업데이트되지 않아 trigger 에 항상 "0" 이 표시된다.
+ *
+ * 수정: <SelectValue /> (children 없음) — Radix 가 value prop 기반으로 자동 표시
+ */
+
+import React from "react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "@/__test-utils__/render";
+import { WbManifestCalculator } from "@/components/documentation/wb/wb-manifest-calculator";
+import type { WeightBalance } from "@/services/weight-balance";
+
+// ─── 외부 의존성 Mock ───────────────────────────────────────────────────────
+
+const getMock = jest.fn();
+const postMock = jest.fn();
+const putMock = jest.fn();
+
+jest.mock("@/lib/api/client", () => ({
+  apiClient: {
+    get: (...args: unknown[]) => getMock(...args),
+    post: (...args: unknown[]) => postMock(...args),
+    put: (...args: unknown[]) => putMock(...args),
+    delete: jest.fn().mockResolvedValue(undefined),
+  },
+}));
+
+jest.mock("sonner", () => ({
+  toast: { success: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/",
+}));
+
+// ─── API Mock 기본값 ───────────────────────────────────────────────────────
+
+function setupDefaultMocks() {
+  getMock.mockImplementation((url: string) => {
+    if (url.includes("/api/v1/operational-schedules")) {
+      return Promise.resolve([]);
+    }
+    if (url.includes("/api/v1/weight-balances")) {
+      return Promise.reject(
+        Object.assign(new Error("Not Found"), { status: 404 })
+      );
+    }
+    if (url.includes("/api/v1/documents")) {
+      return Promise.resolve([]);
+    }
+    return Promise.resolve([]);
+  });
+  postMock.mockResolvedValue({ id: "wb-1", version: 1, load: {} });
+  putMock.mockResolvedValue({ id: "wb-1", version: 1, load: {} });
+}
+
+// ─── 헬퍼 ─────────────────────────────────────────────────────────────────
+
+/**
+ * Inputs 카드 안의 특정 PAX Select 를 찾아 값을 선택한다.
+ * Label 텍스트는 "PAX FWD (0~4)" 형태이므로 정규식으로 매칭.
+ * Radix Select 는 Portal 을 사용하므로 options 는 document.body 에서 탐색.
+ */
+async function selectPaxValue(
+  user: ReturnType<typeof userEvent.setup>,
+  paxLabelPrefix: "PAX FWD" | "PAX MID" | "PAX AFT",
+  value: string
+) {
+  // label 요소에서 직접 탐색
+  let targetLabel: HTMLElement | null = null;
+  for (const el of Array.from(document.querySelectorAll("label"))) {
+    if (el.textContent?.includes(paxLabelPrefix)) {
+      targetLabel = el as HTMLElement;
+      break;
+    }
+  }
+
+  if (!targetLabel) {
+    throw new Error(`Label with text "${paxLabelPrefix}" not found`);
+  }
+
+  // label 의 부모 div.space-y-0.5 → 안의 combobox
+  const container = targetLabel.closest("div") ?? targetLabel.parentElement!;
+  const trigger = within(container as HTMLElement).getByRole("combobox");
+
+  await user.click(trigger);
+
+  // Portal 로 document.body 에 append 된 listbox 에서 option 탐색
+  const option = await screen.findByRole("option", { name: value });
+  await user.click(option);
+}
+
+/**
+ * W&B Results 테이블에서 특정 행을 찾는다.
+ * key 에 매칭되는 label ("PAX FWD", "PAX MID" 등) 을 포함하는 행.
+ */
+function getResultRow(labelSubstring: string): HTMLElement {
+  const rows = screen.getAllByRole("row");
+  const matching = rows.filter((r) =>
+    r.textContent?.includes(labelSubstring)
+  );
+  if (matching.length === 0) {
+    throw new Error(`Result row with "${labelSubstring}" not found`);
+  }
+  // 테이블 행 중 td 가 있는 것 (thead tr 제외)
+  const bodyRows = matching.filter((r) =>
+    r.querySelectorAll("td").length > 0
+  );
+  return bodyRows[0] ?? matching[0];
+}
+
+// ─── Tests ─────────────────────────────────────────────────────────────────
+
+describe("WbManifestCalculator — PAX Select 동작", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    postMock.mockReset();
+    putMock.mockReset();
+    setupDefaultMocks();
+  });
+
+  // ── 케이스 1: mount 시 PAX FWD trigger 가 "0" 으로 표시된다 ──────────────
+  test("mount 시 PAX FWD 트리거가 '0' 으로 표시된다", async () => {
+    renderWithProviders(<WbManifestCalculator />);
+
+    // Inputs 카드 렌더 대기
+    await waitFor(() => {
+      expect(
+        document.querySelector('label[data-slot="label"]')
+      ).toBeInTheDocument();
+    });
+
+    // PAX FWD label 찾기
+    const paxFwdLabel = Array.from(document.querySelectorAll("label")).find(
+      (el) => el.textContent?.includes("PAX FWD")
+    );
+    expect(paxFwdLabel).toBeTruthy();
+
+    const container =
+      paxFwdLabel!.closest("div") ?? paxFwdLabel!.parentElement!;
+    const trigger = within(container as HTMLElement).getByRole("combobox");
+
+    // 초기값 "0" 표시 확인
+    expect(trigger).toHaveTextContent("0");
+  });
+
+  // ── 케이스 2: PAX FWD 에서 "3" 선택 → trigger "3", Results Count=3, Weight=225.0 ──
+  test("PAX FWD 에서 3 선택 시 trigger 가 3 으로 바뀌고 Results 에 Count=3, Weight=225.0 이 나온다", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD")
+        )
+      ).toBe(true)
+    );
+
+    await selectPaxValue(user, "PAX FWD", "3");
+
+    // trigger 표시 확인
+    const paxFwdLabel = Array.from(document.querySelectorAll("label")).find(
+      (el) => el.textContent?.includes("PAX FWD")
+    )!;
+    const container =
+      paxFwdLabel.closest("div") ?? paxFwdLabel.parentElement!;
+    const trigger = within(container as HTMLElement).getByRole("combobox");
+
+    await waitFor(() => expect(trigger).toHaveTextContent("3"));
+
+    // W&B Results 테이블 PAX FWD 행 — Count=3, Weight=225.0 (하계 75 kg/인)
+    // 테이블이 렌더되면 모든 행이 포함됨
+    await waitFor(() => {
+      const paxFwdRow = getResultRow("PAX FWD");
+      const cells = within(paxFwdRow).getAllByRole("cell");
+      // cells[1] = Count, cells[2] = Weight KG
+      expect(cells[1]).toHaveTextContent("3");
+      expect(cells[2]).toHaveTextContent("225.0");
+    });
+  });
+
+  // ── 케이스 3: PAX MID 에서 "1" 선택 → trigger "1", Results Count=1, Weight=75.0 ──
+  test("PAX MID 에서 1 선택 시 Results 에 Count=1, Weight=75.0 이 나온다", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX MID")
+        )
+      ).toBe(true)
+    );
+
+    await selectPaxValue(user, "PAX MID", "1");
+
+    const paxMidLabel = Array.from(document.querySelectorAll("label")).find(
+      (el) => el.textContent?.includes("PAX MID")
+    )!;
+    const container =
+      paxMidLabel.closest("div") ?? paxMidLabel.parentElement!;
+    const trigger = within(container as HTMLElement).getByRole("combobox");
+
+    await waitFor(() => expect(trigger).toHaveTextContent("1"));
+
+    await waitFor(() => {
+      const paxMidRow = getResultRow("PAX MID");
+      const cells = within(paxMidRow).getAllByRole("cell");
+      expect(cells[1]).toHaveTextContent("1");
+      expect(cells[2]).toHaveTextContent("75.0");
+    });
+  });
+
+  // ── 케이스 4: PAX AFT 에서 "2" 선택 → trigger "2", Results Count=2, Weight=150.0 ──
+  test("PAX AFT 에서 2 선택 시 Results 에 Count=2, Weight=150.0 이 나온다", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX AFT")
+        )
+      ).toBe(true)
+    );
+
+    await selectPaxValue(user, "PAX AFT", "2");
+
+    const paxAftLabel = Array.from(document.querySelectorAll("label")).find(
+      (el) => el.textContent?.includes("PAX AFT")
+    )!;
+    const container =
+      paxAftLabel.closest("div") ?? paxAftLabel.parentElement!;
+    const trigger = within(container as HTMLElement).getByRole("combobox");
+
+    await waitFor(() => expect(trigger).toHaveTextContent("2"));
+
+    await waitFor(() => {
+      const paxAftRow = getResultRow("PAX AFT");
+      const cells = within(paxAftRow).getAllByRole("cell");
+      expect(cells[1]).toHaveTextContent("2");
+      expect(cells[2]).toHaveTextContent("150.0");
+    });
+  });
+
+  // ── 케이스 5: Baggage 입력 시 Results 에 반영된다 ─────────────────────────
+  test("Baggage 입력 시 Inputs 에 표시되고 Results 에도 반영된다", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    // Baggage label 탐색
+    await waitFor(() => {
+      const labels = Array.from(document.querySelectorAll("label"));
+      expect(
+        labels.some((el) => el.textContent?.includes("Baggage") || el.textContent?.includes("수하물"))
+      ).toBe(true);
+    });
+
+    // Baggage input (max=200 인 number input)
+    const baggageInput = document.querySelector(
+      'input[type="number"][max="200"]'
+    ) as HTMLInputElement;
+    expect(baggageInput).toBeTruthy();
+
+    await user.clear(baggageInput!);
+    await user.type(baggageInput!, "80");
+
+    // Results 에 Baggage = 80.0 반영
+    await waitFor(() => {
+      const baggageRow = getResultRow("Baggage") ?? getResultRow("수하물");
+      expect(baggageRow).toHaveTextContent("80.0");
+    });
+  });
+
+  // ── 케이스 7: 처음 mount 시 selectedWb 있으면 paxZones 즉시 trigger 에 표시 ─
+  // ScheduleWbTab 이 key={selectedWb.id} 로 force remount 하는 시나리오를 재현.
+  // rerender 로 prop swap 하는 케이스 6 은 이미-mount 된 Radix 를 테스트하는 반면,
+  // 이 케이스는 selectedWb 가 있는 상태로 최초 mount 되었을 때 trigger 가 올바른 값을
+  // 즉시 표시하는지 검증한다 (mount race 시나리오의 진짜 재현).
+  test("처음 mount 시 selectedWb 가 있으면 paxZones 가 즉시 trigger 에 표시된다", async () => {
+    const wb = {
+      id: "wb-mount-race",
+      version: 2,
+      load: {
+        fuelKg: 500,
+        baggageKg: 100,
+        paxZones: [
+          { zone: "fwd", count: 2 },
+          { zone: "mid", count: 1 },
+          { zone: "aft", count: 3 },
+        ],
+      },
+    } as unknown as WeightBalance;
+
+    renderWithProviders(<WbManifestCalculator selectedWb={wb} />);
+
+    // PAX Select 가 렌더될 때까지 대기
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD")
+        )
+      ).toBe(true)
+    );
+
+    const findTrigger = (labelText: string) => {
+      const label = Array.from(document.querySelectorAll("label")).find(
+        (el) => el.textContent?.includes(labelText)
+      )!;
+      const container = label.closest("div") ?? label.parentElement!;
+      return within(container as HTMLElement).getByRole("combobox");
+    };
+
+    // mount 직후 trigger 가 hydrate 된 값을 표시해야 한다
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveTextContent("2"));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveTextContent("1"));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveTextContent("3"));
+
+    // Fuel input 도 500 으로 hydrate 되었는지 확인
+    await waitFor(() => {
+      const allInputs = Array.from(
+        document.querySelectorAll<HTMLInputElement>('input[type="number"]')
+      );
+      const fuelInput = allInputs.find((el) => el.value === "500");
+      expect(fuelInput).toBeTruthy();
+    });
+  });
+
+  // ── 케이스 6: selectedWb 변경 시 Fuel/Baggage + paxZones 모두 hydrate ─────
+  test("selectedWb 가 변경되면 load.fuelKg / baggageKg / paxZones 가 모두 입력에 hydrate 된다", async () => {
+    // response 측 paxZones 의 swagger 타입이 generic Record 라 cast 우회.
+    const wbV1 = {
+      id: "wb-v1",
+      version: 1,
+      load: {
+        fuelKg: 800,
+        baggageKg: 120,
+        paxZones: [
+          { zone: "fwd", count: 2 },
+          { zone: "mid", count: 1 },
+          { zone: "aft", count: 3 },
+        ],
+      },
+    } as unknown as WeightBalance;
+
+    const { rerender } = renderWithProviders(
+      <WbManifestCalculator selectedWb={undefined} />
+    );
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD")
+        )
+      ).toBe(true)
+    );
+
+    // selectedWb 주입 (새 버전 선택)
+    rerender(<WbManifestCalculator selectedWb={wbV1} />);
+
+    // PAX FWD / MID / AFT trigger 가 zone count 로 hydrate 되었는지 확인
+    const findTrigger = (labelText: string) => {
+      const label = Array.from(document.querySelectorAll("label")).find(
+        (el) => el.textContent?.includes(labelText)
+      )!;
+      const container = label.closest("div") ?? label.parentElement!;
+      return within(container as HTMLElement).getByRole("combobox");
+    };
+
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveTextContent("2"));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveTextContent("1"));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveTextContent("3"));
+
+    // Fuel input 이 800 으로 hydrate 되었는지 확인
+    await waitFor(() => {
+      const allInputs = Array.from(
+        document.querySelectorAll<HTMLInputElement>('input[type="number"]')
+      );
+      const fuelInput = allInputs.find((el) => el.value === "800");
+      expect(fuelInput).toBeTruthy();
+    });
+  });
+});
