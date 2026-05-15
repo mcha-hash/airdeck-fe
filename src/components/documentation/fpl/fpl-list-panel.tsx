@@ -5,8 +5,6 @@ import {
   SquareChartGantt,
   LayoutList,
   TableOfContents,
-  Calendar,
-  Plane,
   Download,
 } from "lucide-react";
 import { isWithinInterval, parseISO } from "date-fns";
@@ -40,7 +38,6 @@ type DocGroup = {
   scheduleId: string;
   scheduleNo: string;
   docs: Document[];
-  latestCreatedAt: string | undefined;
 };
 
 // filteredDocs 를 scheduleId 별로 묶어 그룹 배열로 변환
@@ -61,20 +58,17 @@ function groupBySchedule(
     // 그룹 내 정렬: version desc
     list.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
     const schedule = scheduleById.get(scheduleId);
-    const latestCreatedAt = list[0]?.createdAt;
     const scheduleNo =
       scheduleId === "__orphan__"
         ? t({ ko: "기타", en: "Others" })
         : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
-    groups.push({ scheduleId, scheduleNo, docs: list, latestCreatedAt });
+    groups.push({ scheduleId, scheduleNo, docs: list });
   }
-  // 그룹 정렬: 최신 createdAt desc, orphan 은 맨 뒤
+  // 그룹 정렬: scheduleNo asc, orphan 은 맨 뒤
   groups.sort((a, b) => {
     if (a.scheduleId === "__orphan__") return 1;
     if (b.scheduleId === "__orphan__") return -1;
-    if (!a.latestCreatedAt) return 1;
-    if (!b.latestCreatedAt) return -1;
-    return b.latestCreatedAt.localeCompare(a.latestCreatedAt);
+    return a.scheduleNo.localeCompare(b.scheduleNo);
   });
   return groups;
 }
@@ -430,7 +424,8 @@ export function FplListPanel() {
   );
 }
 
-// FPL 문서 카드 — schedule master 정보 + 다운로드 링크
+// FPL 문서 카드 — B안 "문서 관리형": version 대형 배지 + 등록 메타 전면, 운항 식별은 한 줄 compact.
+// 개정 이력 추적·파일 검색·감사 대응 시나리오 우선.
 function FplCard({
   doc,
   schedule,
@@ -446,74 +441,87 @@ function FplCard({
   const downloadUrl =
     doc.scheduleId && getDocumentFileUrl("fpl", doc.scheduleId, doc.version);
 
+  // ISO "2026-05-15T14:32:07" → "2026-05-15 14:32"
+  const createdAtDisplay = doc.createdAt
+    ? doc.createdAt.slice(0, 16).replace("T", " ")
+    : null;
+
   return (
     <Card
       onClick={onClick}
       className={cn(
-        "p-4 cursor-pointer transition-colors hover:bg-accent/50",
-        isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border"
+        "p-3 cursor-pointer transition-colors hover:bg-accent/50",
+        isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border",
       )}
     >
-      {/* 헤더: 스케줄 번호 + version 배지 + 다운로드 */}
-      <div className="flex justify-between items-start mb-2 gap-2">
-        <h3 className="font-semibold text-sm flex items-center gap-2 min-w-0">
-          <SquareChartGantt className="h-3.5 w-3.5 text-primary flex-none" />
-          <span className="truncate">
-            {schedule?.scheduleNo ??
-              doc.scheduleId?.slice(0, 8) ??
-              doc.originalFilename ??
-              "-"}
-          </span>
-          {schedule?.callsign && (
-            <span className="font-mono text-xs text-muted-foreground font-normal flex-none">
-              {schedule.callsign}
+      {/* Zone 1: 운항 식별 — compact 한 줄 (scheduleNo · callsign · 노선 · 날짜) */}
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2 min-w-0">
+        <SquareChartGantt className="h-3.5 w-3.5 text-primary flex-none" />
+        <span className="font-medium text-foreground truncate">
+          {schedule?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-"}
+        </span>
+        {schedule?.callsign && (
+          <span className="font-mono flex-none">{schedule.callsign}</span>
+        )}
+        {schedule ? (
+          <>
+            <span className="flex-none">·</span>
+            <span className="flex-none">
+              {schedule.departureHeliportId ?? "?"} →{" "}
+              {schedule.arrivalHeliportId ?? "?"}
             </span>
+            <span className="flex-none">·</span>
+            <span className="flex-none tabular-nums">
+              {schedule.flightDate ?? doc.docDate ?? "-"}
+            </span>
+          </>
+        ) : doc.docDate ? (
+          <>
+            <span className="flex-none">·</span>
+            <span className="flex-none tabular-nums">{doc.docDate}</span>
+          </>
+        ) : null}
+      </div>
+
+      {/* Zone 2: version 대형 배지 + 등록일시 + 등록자 */}
+      <div className="flex items-start gap-3 mb-2">
+        <Badge
+          variant="outline"
+          className="text-base font-bold font-mono px-3 py-1.5 h-auto border-primary/30 bg-primary/5 text-primary flex-none"
+        >
+          v{doc.version ?? "-"}
+        </Badge>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          {createdAtDisplay && (
+            <div className="text-xs font-medium text-foreground font-mono tabular-nums">
+              {createdAtDisplay}
+            </div>
           )}
-        </h3>
-        <div className="flex items-center gap-1 flex-none">
-          <Badge variant="outline" className="font-mono text-xs">
-            v{doc.version ?? "-"}
-          </Badge>
-          {downloadUrl && (
-            <a
-              href={downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center justify-center h-6 w-6 rounded hover:bg-accent text-muted-foreground"
-              title={t({ ko: "다운로드", en: "Download" })}
-            >
-              <Download className="h-3.5 w-3.5" />
-            </a>
+          {doc.createdBy && (
+            <div className="text-xs text-muted-foreground truncate">
+              {doc.createdBy}
+            </div>
           )}
         </div>
       </div>
 
-      {/* 운항 메타 */}
-      <div className="space-y-1 text-xs text-muted-foreground">
-        <div className="flex items-center gap-1.5">
-          <Calendar className="h-3 w-3" />
-          <span>{schedule?.flightDate ?? doc.docDate ?? "-"}</span>
-          {schedule?.aircraftId && (
-            <>
-              <span>·</span>
-              <span className="font-mono">{schedule.aircraftId}</span>
-            </>
-          )}
-        </div>
-        {schedule && (
-          <div className="flex items-center gap-1.5">
-            <Plane className="h-3 w-3" />
-            <span>
-              {schedule.departureHeliportId ?? "?"} →{" "}
-              {schedule.arrivalHeliportId ?? "?"}
-            </span>
-          </div>
-        )}
-        {doc.originalFilename && (
-          <div className="text-xs font-mono text-muted-foreground/70 truncate">
-            {doc.originalFilename}
-          </div>
+      {/* Zone 3: 파일명 + 다운로드 */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-mono text-muted-foreground truncate min-w-0">
+          {doc.originalFilename ?? "-"}
+        </span>
+        {downloadUrl && (
+          <a
+            href={downloadUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 flex-none px-2 py-1 rounded hover:bg-primary/5 transition-colors"
+            title={t({ ko: "다운로드", en: "Download" })}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{t({ ko: "다운로드", en: "DL" })}</span>
+          </a>
         )}
       </div>
     </Card>

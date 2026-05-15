@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { CompanyCombobox } from "@/components/common/domain-comboboxes";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Loader2,
@@ -37,8 +38,9 @@ import {
   useCreateReservation,
   useUpdateReservation,
   useDeleteReservation,
-  useConfirmReservation,
+  useSetReservationStatus,
   type ReservationRequest,
+  type ReservationStatus,
 } from "@/services/reservation";
 import {
   useScheduleList,
@@ -54,10 +56,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
 import { useHeliportList } from "@/services/heliport";
 import { useAircraftList } from "@/services/aircraft";
-import { useCompanyList } from "@/services/company";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 import { RESERVATION_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { PromptDialog } from "@/components/common/prompt-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleEditDialog } from "./schedule-edit-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -229,7 +231,7 @@ export function ReservationDetailPanel({
   const createMutation = useCreateReservation();
   const updateMutation = useUpdateReservation();
   const deleteMutation = useDeleteReservation();
-  const confirmMutation = useConfirmReservation();
+  const statusMutation = useSetReservationStatus();
 
   const detail = detailQuery.data;
 
@@ -253,12 +255,6 @@ export function ReservationDetailPanel({
     (a): a is NonNullable<typeof a> & { registrationNo: string } =>
       typeof a.registrationNo === "string" && a.registrationNo.length > 0,
   );
-  const companiesQuery = useCompanyList({});
-  const companies = (companiesQuery.data ?? []).filter(
-    (c): c is NonNullable<typeof c> & { businessNo: string } =>
-      typeof c.businessNo === "string" && c.businessNo.length > 0,
-  );
-
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [scheduleForm, setScheduleForm] =
     React.useState<ScheduleFormState>(emptyScheduleForm);
@@ -276,6 +272,8 @@ export function ReservationDetailPanel({
   const [editScheduleId, setEditScheduleId] = React.useState<string | null>(
     null,
   );
+  // CANCELED 전이 시 사유 입력 다이얼로그. BE 가 ?reason 으로 받아 memo 에 누적.
+  const [cancelReasonOpen, setCancelReasonOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (isCreating) {
@@ -426,21 +424,35 @@ export function ReservationDetailPanel({
     const currentStatus = detail.status ?? "DRAFT";
     if (nextStatus === currentStatus) return;
 
-    // BE 는 현재 DRAFT → CONFIRMED 전용 엔드포인트(/confirm)만 지원.
-    // 그 외 전이는 ReservationRequest 에 status 필드가 없어 불가.
-    if (currentStatus === "DRAFT" && nextStatus === "CONFIRMED") {
-      await confirmMutation.mutateAsync(reservationId);
-      toast.success(
-        t({ ko: "예약이 확정되었습니다.", en: "Reservation confirmed." }),
-      );
+    // BE sync 2026-05-15 (2차): 상태별 전용 endpoint 5종 통일 (/status/{draft|confirmed|executing|completed|canceled}).
+    // CANCELED 만 사유(?reason) 입력 다이얼로그를 경유. BE 가 memo 에 누적함.
+    // 그 외 전이는 단일 mutation 즉시 호출. 전이 제약은 BE 가 강제 (FE 사전 가드 없음).
+    if (nextStatus === "CANCELED") {
+      setCancelReasonOpen(true);
       return;
     }
-
-    toast.info(
+    await statusMutation.mutateAsync({
+      id: reservationId,
+      target: nextStatus as ReservationStatus,
+    });
+    toast.success(
       t({
-        ko: `${currentStatus} → ${nextStatus} 전이는 BE 엔드포인트가 준비되면 지원됩니다.`,
-        en: `${currentStatus} → ${nextStatus} transition will be supported once the BE endpoint is ready.`,
+        ko: `예약 상태가 ${nextStatus} 로 변경되었습니다.`,
+        en: `Reservation status changed to ${nextStatus}.`,
       }),
+    );
+  };
+
+  const handleConfirmCancel = async (reason: string) => {
+    if (!reservationId) return;
+    const trimmed = reason.trim();
+    await statusMutation.mutateAsync({
+      id: reservationId,
+      target: "CANCELED",
+      reason: trimmed.length > 0 ? trimmed : undefined,
+    });
+    toast.success(
+      t({ ko: "예약이 취소되었습니다.", en: "Reservation canceled." }),
     );
   };
 
@@ -643,7 +655,7 @@ export function ReservationDetailPanel({
   // 지난 스케줄 표시 토글. 기본 OFF — 화면을 깔끔하게 유지.
   const [showPast, setShowPast] = React.useState(false);
   // "운항 스케줄 추가" 카드 본문 접기/펴기. 기본 펼침 (기존 동작 유지).
-  const [isAddFormOpen, setIsAddFormOpen] = React.useState(true);
+  const [isAddFormOpen, setIsAddFormOpen] = React.useState(false);
 
   // 과거 → 미래 ASC 정렬 (flightDate, etd tiebreak)
   const sortedSchedules = [...(schedulesQuery.data ?? [])].sort(compareScheduleAsc);
@@ -675,6 +687,23 @@ export function ReservationDetailPanel({
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
+      <PromptDialog
+        open={cancelReasonOpen}
+        onOpenChange={setCancelReasonOpen}
+        title={t({ ko: "예약 취소", en: "Cancel Reservation" })}
+        description={t({
+          ko: "취소 사유는 메모에 누적됩니다. 비워두면 사유 없이 취소합니다.",
+          en: "The reason is appended to the memo. Leave blank to cancel without a reason.",
+        })}
+        label={t({ ko: "취소 사유", en: "Cancel reason" })}
+        placeholder={t({
+          ko: "예) 고객 요청, 기체 정비, 기상 …",
+          en: "e.g. customer request, maintenance, weather …",
+        })}
+        confirmText={t({ ko: "예약 취소", en: "Cancel reservation" })}
+        cancelText={t({ ko: "닫기", en: "Close" })}
+        onConfirm={handleConfirmCancel}
+      />
       <ConfirmationModal
         open={deleteReservationOpen}
         onOpenChange={setDeleteReservationOpen}
@@ -749,7 +778,7 @@ export function ReservationDetailPanel({
               <Select
                 value={detail.status ?? "DRAFT"}
                 onValueChange={handleStatusChange}
-                disabled={confirmMutation.isPending}
+                disabled={statusMutation.isPending}
               >
                 <SelectTrigger
                   className="h-9 w-[150px] text-sm"
@@ -840,39 +869,11 @@ export function ReservationDetailPanel({
                         >
                           {t({ ko: "회사 *", en: "Company *" })}
                         </Label>
-                        <Select
+                        <CompanyCombobox
                           value={form.companyId}
-                          onValueChange={(v) => update({ companyId: v })}
-                          disabled={companiesQuery.isPending}
-                        >
-                          <SelectTrigger
-                            className={cn(
-                              "h-9 text-sm",
-                              errors.companyId && "border-destructive",
-                            )}
-                          >
-                            <SelectValue
-                              placeholder={
-                                companiesQuery.isPending
-                                  ? t({
-                                      ko: "불러오는 중...",
-                                      en: "Loading...",
-                                    })
-                                  : t({ ko: "회사 선택", en: "Select company" })
-                              }
-                            />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {companies.map((c) => (
-                              <SelectItem
-                                key={c.businessNo}
-                                value={c.businessNo}
-                              >
-                                {c.companyName ?? "-"}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          onChange={(key) => update({ companyId: key })}
+                          error={!!errors.companyId}
+                        />
                         {errors.companyId && (
                           <p className="text-destructive text-xs">
                             {errors.companyId}

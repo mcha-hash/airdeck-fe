@@ -5,7 +5,7 @@ import {
   createReservation,
   updateReservation,
   deleteReservation,
-  confirmReservation,
+  setReservationStatus,
 } from "@/services/reservation";
 
 const getMock = jest.fn();
@@ -108,9 +108,41 @@ describe("reservation services", () => {
     expect(deleteApiMock).toHaveBeenCalledWith("/api/v1/reservation-contracts/r1");
   });
 
-  test("예약 확정: body 없이 POST /{id}/confirm 호출", async () => {
-    postMock.mockResolvedValue(undefined);
-    await confirmReservation("r1");
-    expect(postMock).toHaveBeenCalledWith("/api/v1/reservation-contracts/r1/confirm");
+  test.each([
+    ["DRAFT", "draft"],
+    ["CONFIRMED", "confirmed"],
+    ["EXECUTING", "executing"],
+    ["COMPLETED", "completed"],
+  ] as const)(
+    "상태 전이: target=%s → POST /{id}/status/%s (body·query 없음)",
+    async (target, path) => {
+      postMock.mockResolvedValue({ id: "r1" });
+      await setReservationStatus("r1", target);
+      expect(postMock).toHaveBeenCalledWith(
+        `/api/v1/reservation-contracts/r1/status/${path}`,
+        undefined,
+        undefined
+      );
+    }
+  );
+
+  test("CANCELED 전이: reason 없이 호출 시 query 미전달", async () => {
+    postMock.mockResolvedValue({ id: "r1" });
+    await setReservationStatus("r1", "CANCELED");
+    expect(postMock).toHaveBeenCalledWith(
+      "/api/v1/reservation-contracts/r1/status/canceled",
+      undefined,
+      undefined
+    );
+  });
+
+  test("CANCELED 전이: reason 지정 시 ?reason 쿼리 전달", async () => {
+    postMock.mockResolvedValue({ id: "r1" });
+    await setReservationStatus("r1", "CANCELED", "고객 요청");
+    expect(postMock).toHaveBeenCalledWith(
+      "/api/v1/reservation-contracts/r1/status/canceled",
+      undefined,
+      { query: { reason: "고객 요청" } }
+    );
   });
 });

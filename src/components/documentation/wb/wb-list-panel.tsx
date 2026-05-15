@@ -27,7 +27,6 @@ type DocGroup = {
   scheduleId: string;
   scheduleNo: string;
   docs: Document[];
-  latestCreatedAt: string | undefined;
 };
 
 // filteredDocs 를 scheduleId 별로 묶어 그룹 배열로 변환
@@ -48,20 +47,17 @@ function groupBySchedule(
     // 그룹 내 정렬: version desc
     list.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
     const schedule = scheduleById.get(scheduleId);
-    const latestCreatedAt = list[0]?.createdAt;
     const scheduleNo =
       scheduleId === "__orphan__"
         ? t({ ko: "기타", en: "Others" })
         : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
-    groups.push({ scheduleId, scheduleNo, docs: list, latestCreatedAt });
+    groups.push({ scheduleId, scheduleNo, docs: list });
   }
-  // 그룹 정렬: 최신 createdAt desc, orphan 은 맨 뒤
+  // 그룹 정렬: scheduleNo asc, orphan 은 맨 뒤
   groups.sort((a, b) => {
     if (a.scheduleId === "__orphan__") return 1;
     if (b.scheduleId === "__orphan__") return -1;
-    if (!a.latestCreatedAt) return 1;
-    if (!b.latestCreatedAt) return -1;
-    return b.latestCreatedAt.localeCompare(a.latestCreatedAt);
+    return a.scheduleNo.localeCompare(b.scheduleNo);
   });
   return groups;
 }

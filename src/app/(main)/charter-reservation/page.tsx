@@ -194,10 +194,10 @@ function ReservationPageInner() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "예약 관리", en: "Charter Reservation" }}
+        title={{ ko: "예약 관리", en: "Reservation" }}
         description={{
-          ko: "차터 예약 계약을 등록·확인·관리합니다",
-          en: "Register, review, and manage charter reservation contracts",
+          ko: "예약 계약을 등록·확인·관리합니다",
+          en: "Register, review, and manage reservation contracts",
         }}
       />
       <div className="flex-1 overflow-hidden">

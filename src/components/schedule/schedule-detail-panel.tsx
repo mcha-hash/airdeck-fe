@@ -742,6 +742,8 @@ export function ScheduleDetailPanel({
                   currentNormalizedStatus={currentNormalizedStatus}
                   savedAtd={formatLocalTime(schedule?.atd)}
                   savedAta={formatLocalTime(schedule?.ata)}
+                  scheduledEtd={formatLocalTime(schedule?.etd)}
+                  scheduledEta={formatLocalTime(schedule?.eta)}
                   onRecordTimes={handleRecordTimes}
                   onChangeStatus={handleChangeStatus}
                   isStatusPending={statusMutation.isPending}

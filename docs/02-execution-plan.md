@@ -213,9 +213,9 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 2.1 예약 본체 — `/api/v1/reservation-contracts`
 
-- [x] Impl: `src/services/reservation.ts` — list/detail/create/update/delete/confirm + 키 팩토리
+- [x] Impl: `src/services/reservation.ts` — list/detail/create/update/delete + 상태 전이 단일 함수 `setReservationStatus` + 키 팩토리
 - [x] Impl: 페이지/카드/필터/status-cards mock → API (`ReservationContractResponse`/`...DetailResponse`)
-- [x] Impl: 확정(`POST /reservations/{id}/confirm`) mutation — `useConfirmReservation`
+- [x] Impl: 상태 전이 mutation — `useSetReservationStatus({ id, target, reason? })` 단일 훅이 `POST /reservation-contracts/{id}/status/{draft|confirmed|executing|completed|canceled}` 5종 전용 endpoint 호출. CANCELED 만 `?reason` 쿼리 지원. BE sync 2026-05-15(2차): `/confirm`·`/complete`·`/cancel` deprecated, 상태별 endpoint 로 통일 — `/status/confirmed` 가 진짜 CONFIRMED 로 전환되어 이전 `/confirm` 의 EXECUTING 혼동 해결
 - [x] Impl(N/A): 페이지네이션 — BE list 가 `page/size` 를 받지 않음. 서버 필터(status/companyId/startDate/endDate)만 연결
 
 ### 2.2 예약-스케줄 서브리소스 — ⚠️ **SUPERSEDED (v2.4.0)**
@@ -227,7 +227,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### Phase 2 검증
 
-- [x] Test: `services/__test__/reservation.test.ts` — 키 팩토리/CRUD/confirm/schedules (6건)
+- [x] Test: `services/__test__/reservation.test.ts` — 키 팩토리/CRUD + 상태 전이 5종 endpoint (table.each 4건) + CANCELED reason 쿼리 유무 2건 (총 9건)
 - [x] Test: status-cards 카운트 검증 (page.test.tsx)
 - [x] Test: 페이지 골든패스(목록/빈/에러) (4건)
 - [x] Test: `mockReservations`/`permitStatuses`/`flightPurposes` 제거 후 Jest 17 스위트 56건 통과
@@ -581,7 +581,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 ### 7.1 전체 프로젝트
 
 - [ ] 7개 모듈(Dashboard/Reservation/Schedule/Crew Schedule/Documentation/Resource/Setting) API 연동 완료
-- [ ] 상태 전환 로직 완전 구현 (`ReservationContract.status` 5단계, `OperationSchedule.status` 6단계)
+- [x] 상태 전환 로직 완전 구현 (`ReservationContract.status` 5단계, `OperationSchedule.status` 6단계)
 - [ ] 비즈니스 규칙 8개 구현 + 테스트
 - [ ] BE 경유 인증 & 권한 기반 UI 완료
 - [ ] 페이지 초기 로딩 3초 이내 (Lighthouse 75+)

@@ -14,7 +14,7 @@ import {
 } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, User } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, FileText, User, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Popover,
@@ -33,6 +33,7 @@ import {
 import { CalendarWithSelects } from "@/components/ui/custom/calendar-with-selects";
 import { format, addDays, eachDayOfInterval, startOfWeek, startOfMonth, endOfMonth, addMonths } from "date-fns";
 import { SCHEDULE_STATUS } from "@/lib/status";
+import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -257,16 +258,6 @@ interface DragState {
   hoverReason: string;      // hoverInvalid 사유 텍스트 (UI 표시용)
 }
 
-// Popover 전용 status 색상 매핑 — §3 OperationSchedule.status 6단계 패턴
-const POPOVER_STATUS_COLORS: Record<string, string> = {
-  PENDING:   "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
-  PLANNED:   "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-  CONFIRMED: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
-  IN_FLIGHT: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-  FINISHED:  "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
-  CANCELED:  "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
-};
-
 // 타임라인 바 전용 진한 톤 — 작은 셀에서도 색 식별이 쉽도록 bg /30, border /70 적용
 const TIMELINE_BAR_COLORS: Record<string, { bg: string; border: string }> = {
   PENDING:   { bg: "bg-yellow-500/30 dark:bg-yellow-400/30", border: "border-yellow-600/70 dark:border-yellow-400/70" },
@@ -282,40 +273,52 @@ const getBarColor = (status: string | undefined) =>
 
 function FlightPopover({
   schedule,
+  crewNameById,
   children,
 }: {
   schedule: Schedule;
+  /** employeeNo → crewName 매핑 (없으면 employeeNo 만 표시) */
+  crewNameById?: Map<string, string>;
   children: React.ReactNode;
 }) {
   const { t } = useLanguage();
   const status = (schedule.status ?? "PLANNED").toUpperCase();
-  // PIC 표기 — BE ScheduleResponse.crew[] 에서 role=PIC 인 배정 찾기 (없으면 "N/A")
-  const pic = schedule.crew?.find(
-    (c) => (c.role ?? "").toUpperCase() === "PIC"
+
+  // 승무원 목록 — role 우선순위: PIC > SIC > 나머지
+  const crewList = schedule.crew ?? [];
+  const picCrew = crewList.filter((c) => (c.role ?? "").toUpperCase() === "PIC");
+  const sicCrew = crewList.filter((c) => (c.role ?? "").toUpperCase() === "SIC");
+  const otherCrew = crewList.filter(
+    (c) => !["PIC", "SIC"].includes((c.role ?? "").toUpperCase())
   );
-  const picLabel = pic?.crewId ?? "N/A";
-  const statusColorClass =
-    POPOVER_STATUS_COLORS[status] ?? "bg-gray-500/10 text-gray-600 border-gray-500/20";
+  const orderedCrew = [...picCrew, ...sicCrew, ...otherCrew];
+
+  // 지연 여부
+  const isDelayed = schedule.delayYn === true && (schedule.delayMinutes ?? 0) > 0;
+
+  // 운항 문서 준비 상태
+  const docs = [
+    { label: "FPL", done: !!schedule.fplId },
+    { label: "W&B", done: !!schedule.wbId },
+    { label: "Briefing", done: !!schedule.briefingSheetId },
+  ] as const;
 
   return (
     <Popover>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
-        className="w-80 p-0 text-sm z-30 shadow-2xl border-border"
+        className="w-96 p-0 text-sm z-30 shadow-2xl border-border"
         align="start"
       >
         <div className="p-4 space-y-3">
-          {/* 헤더: aircraft + route / status badge — aircraft 클릭 시 스케줄 상세로 이동 */}
-          <div className="flex items-center justify-between gap-2">
+          {/* ── 헤더: aircraft + route / 상태 배지 ── */}
+          <div className="flex items-start justify-between gap-2">
             <div className="flex flex-col gap-1 min-w-0">
               {schedule.id ? (
                 <Link
                   href={`/schedule?id=${encodeURIComponent(schedule.id)}`}
                   className="font-semibold text-base leading-none tracking-tight text-foreground truncate hover:text-primary hover:underline underline-offset-2 transition-colors"
-                  title={t({
-                    ko: "스케줄 상세로 이동",
-                    en: "Open schedule detail",
-                  })}
+                  title={t({ ko: "스케줄 상세로 이동", en: "Open schedule detail" })}
                 >
                   {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
                 </Link>
@@ -328,50 +331,169 @@ function FlightPopover({
                 {schedule.departureHeliportId ?? "-"} →{" "}
                 {schedule.arrivalHeliportId ?? "-"}
               </p>
+              {/* 콜사인 + 스케줄 번호 서브라인 */}
+              <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                {schedule.callsign && (
+                  <span className="text-xs font-mono text-foreground font-semibold">
+                    {schedule.callsign}
+                  </span>
+                )}
+                {schedule.scheduleNo && (
+                  <span className="text-xs text-muted-foreground font-mono">
+                    {schedule.scheduleNo}
+                  </span>
+                )}
+              </div>
             </div>
-            <Badge
-              variant="outline"
-              className={cn(
-                "shrink-0 px-2 py-0.5 text-xs font-medium uppercase tracking-wide border",
-                statusColorClass
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
+              {isDelayed && (
+                <span className="text-xs font-semibold tabular-nums text-yellow-600 dark:text-yellow-400">
+                  +{schedule.delayMinutes}m
+                </span>
               )}
-            >
-              {status}
-            </Badge>
+            </div>
           </div>
+
           <Separator />
-          {/* 본문: Schedule / PIC 2열 */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({ ko: "일정", en: "Schedule" })}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="text-sm font-semibold tabular-nums text-foreground">
-                  {formatLocalTime(schedule.etd)}–{formatLocalTime(schedule.eta)}
-                </span>
+
+          {/* ── 시간: 계획(ETD/ETA) vs 실제(ATD/ATA) ── */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" />
+              {t({ ko: "시간", en: "Time" })}
+            </span>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs tabular-nums">
+              <div className="text-muted-foreground">{t({ ko: "계획 출발 (ETD)", en: "ETD (Planned)" })}</div>
+              <div className="text-muted-foreground">{t({ ko: "계획 도착 (ETA)", en: "ETA (Planned)" })}</div>
+              <div className="font-semibold text-foreground">
+                {formatLocalTime(schedule.etd) ?? "—"}
               </div>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                PIC
-              </span>
-              <div className="flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span
-                  className={cn(
-                    "text-sm font-semibold truncate",
-                    picLabel === "N/A"
-                      ? "text-muted-foreground"
-                      : "text-foreground"
-                  )}
-                >
-                  {picLabel}
-                </span>
+              <div className="font-semibold text-foreground">
+                {formatLocalTime(schedule.eta) ?? "—"}
+              </div>
+              <div className="text-muted-foreground mt-1">{t({ ko: "실제 출발 (ATD)", en: "ATD (Actual)" })}</div>
+              <div className="text-muted-foreground mt-1">{t({ ko: "실제 도착 (ATA)", en: "ATA (Actual)" })}</div>
+              <div className={cn("font-semibold", schedule.atd ? "text-foreground" : "text-muted-foreground/50")}>
+                {formatLocalTime(schedule.atd) ?? "—"}
+              </div>
+              <div className={cn("font-semibold", schedule.ata ? "text-foreground" : "text-muted-foreground/50")}>
+                {formatLocalTime(schedule.ata) ?? "—"}
               </div>
             </div>
           </div>
+
+          <Separator />
+
+          {/* ── 승무원 목록 ── */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5" />
+              {t({ ko: "승무원", en: "Crew" })}
+            </span>
+            {orderedCrew.length === 0 ? (
+              <p className="text-xs text-muted-foreground/60">
+                {t({ ko: "배정 없음", en: "Not assigned" })}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {orderedCrew.map((c, idx) => {
+                  const role = (c.role ?? "").toUpperCase();
+                  const name = c.crewId
+                    ? crewNameById?.get(c.crewId)
+                    : undefined;
+                  return (
+                    <div key={c.crewId ?? idx} className="flex items-center gap-1">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "px-1.5 py-0 h-4 text-xs font-semibold uppercase tracking-wide border",
+                          CREW_ROLE_COLOR[role] ??
+                            "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30"
+                        )}
+                      >
+                        {role || "—"}
+                      </Badge>
+                      <span className="text-xs text-foreground font-mono">
+                        {c.crewId ?? "—"}
+                      </span>
+                      {name && (
+                        <span className="text-xs text-muted-foreground truncate">
+                          {name}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          {/* ── 운항 문서 + 승객 수 ── */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {docs.map((d) => (
+                <Badge
+                  key={d.label}
+                  variant="outline"
+                  className={cn(
+                    "text-xs h-5",
+                    d.done
+                      ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+                      : "bg-muted text-muted-foreground border-border"
+                  )}
+                  title={
+                    d.done
+                      ? t({ ko: `${d.label} 준비 완료`, en: `${d.label} ready` })
+                      : t({ ko: `${d.label} 미준비`, en: `${d.label} not ready` })
+                  }
+                >
+                  {d.label}
+                </Badge>
+              ))}
+            </div>
+            {schedule.passengerCount != null && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <User className="h-3.5 w-3.5 shrink-0" />
+                <span className="font-semibold text-foreground tabular-nums">
+                  {schedule.passengerCount}
+                </span>
+                <span>{t({ ko: "승객", en: "PAX" })}</span>
+              </div>
+            )}
+          </div>
+
+          {/* ── 취소 사유 (CANCELED 일 때만) ── */}
+          {status === "CANCELED" && schedule.cancelReason && (
+            <>
+              <Separator />
+              <div className="space-y-0.5">
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  {t({ ko: "취소 사유", en: "Cancel Reason" })}
+                </span>
+                <p className="text-xs text-foreground leading-relaxed">
+                  {schedule.cancelReason}
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* ── 계약 링크 ── */}
+          {schedule.reservationContractId && (
+            <>
+              <Separator />
+              <Link
+                href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                title={t({ ko: "계약 상세로 이동", en: "Open contract details" })}
+              >
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+                <span className="font-mono">{schedule.reservationContractId}</span>
+              </Link>
+            </>
+          )}
         </div>
       </PopoverContent>
     </Popover>
@@ -404,6 +526,15 @@ export function CrewScheduleTimelineView({
   // null/undefined 안전 처리 — useMemo 로 참조 안정화하여 useEffect dependency 경고 방지
   const safeCrew = React.useMemo(() => crew || [], [crew]);
   const safeSchedules = React.useMemo(() => schedules || [], [schedules]);
+
+  // employeeNo → crewName 매핑 (FlightPopover crew 라벨에서 사용)
+  const crewNameById = React.useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of safeCrew) {
+      if (c.employeeNo && c.crewName) m.set(c.employeeNo, c.crewName);
+    }
+    return m;
+  }, [safeCrew]);
 
   // 현재 시각 — 1분마다 갱신해 오늘 셀의 현재 시각 가이드 라인·헤더 배지를 자동 이동
   const [now, setNow] = React.useState<Date>(() => new Date());
@@ -1236,6 +1367,7 @@ export function CrewScheduleTimelineView({
                             <FlightPopover
                               key={schedule.id ?? Math.random()}
                               schedule={schedule}
+                              crewNameById={crewNameById}
                             >
                               <div
                                 style={style}

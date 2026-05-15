@@ -582,6 +582,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservation-contracts/{contractId}/status/executing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 예약 상태 → EXECUTING(진행중) 전환 */
+        post: operations["toExecuting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservation-contracts/{contractId}/status/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 예약 상태 → DRAFT(작성중) 전환 */
+        post: operations["toDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservation-contracts/{contractId}/status/confirmed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 예약 상태 → CONFIRMED(확정) 전환 */
+        post: operations["toConfirmed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservation-contracts/{contractId}/status/completed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 예약 상태 → COMPLETED(완료) 전환 */
+        post: operations["toCompleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservation-contracts/{contractId}/status/canceled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 예약 상태 → CANCELED(취소) 전환 — ?reason 옵션 (memo 누적) */
+        post: operations["toCanceled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reservation-contracts/{contractId}/confirm": {
         parameters: {
             query?: never;
@@ -591,7 +676,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 예약 확정 — contract 상태만 EXECUTING 으로 전환 (contractId 기반) */
+        /**
+         * 예약 확정 — EXECUTING 으로 전환 (deprecated — 상태별 전용 endpoint `/status/*` 사용 권장)
+         * @deprecated
+         */
         post: operations["confirm"];
         delete?: never;
         options?: never;
@@ -608,7 +696,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 예약 완료 — COMPLETED 전이 (EXECUTING 에서만, contractId 기반) */
+        /**
+         * 예약 완료 — COMPLETED 로 전환 (deprecated — 상태별 전용 endpoint `/status/*` 사용 권장)
+         * @deprecated
+         */
         post: operations["complete"];
         delete?: never;
         options?: never;
@@ -625,7 +716,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 예약 취소 — CANCELED 전이 (contractId 기반) */
+        /**
+         * 예약 취소 — CANCELED 로 전환 (deprecated — 상태별 전용 endpoint `/status/*` 사용 권장)
+         * @deprecated
+         */
         post: operations["cancel"];
         delete?: never;
         options?: never;
@@ -2096,13 +2190,13 @@ export interface components {
         /** @description 탑승객 zone 1건 */
         PaxZone: {
             /**
-             * @description zone 코드: fwd / mid / aft
+             * @description 좌석 zone — fwd / mid / aft (PaxZoneType enum). 응답은 항상 3 zone 고정 노출.
              * @example fwd
              */
             zone?: string;
             /**
              * Format: int32
-             * @description 해당 zone 인원수
+             * @description 해당 zone 인원수 — 0 = 미지정과 동일
              * @example 1
              */
             count?: number;
@@ -2307,10 +2401,10 @@ export interface components {
             roles?: string[];
             /** Format: int64 */
             createdTimestamp?: number;
-            /** @description 스펙 alias — userId 와 동일 값 */
-            readonly username?: string;
             /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
             readonly keycloakId?: string;
+            /** @description 스펙 alias — userId 와 동일 값 */
+            readonly username?: string;
         };
         /** @description 관리자 비밀번호 재설정 요청 — POST /users/{id}/password/reset (password + temporary 플래그) */
         PasswordResetRequest: {
@@ -2438,6 +2532,11 @@ export interface components {
              * @example 야간 운항 가능
              */
             memo?: string;
+            /**
+             * @description 예약 상태 (Update 시 임의 지정 가능 — 전이 제약 없음)
+             * @example CONFIRMED
+             */
+            status?: string;
         };
         ReservationResponse: {
             /**
@@ -4177,10 +4276,10 @@ export interface components {
         PageableObject: {
             /** Format: int32 */
             pageNumber?: number;
+            unpaged?: boolean;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
-            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -6464,6 +6563,138 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    toExecuting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
+                 * @example C-202604-0001
+                 */
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    toDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
+                 * @example C-202604-0001
+                 */
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    toConfirmed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
+                 * @example C-202604-0001
+                 */
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    toCompleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
+                 * @example C-202604-0001
+                 */
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    toCanceled: {
+        parameters: {
+            query?: {
+                reason?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 계약번호
+                 * @example C-202604-0001
+                 */
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

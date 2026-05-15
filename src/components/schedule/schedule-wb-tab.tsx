@@ -469,7 +469,6 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
           </div>
         ) : (
           <WbManifestCalculator
-            key={selectedWb?.id ?? `new-${scheduleId}`}
             initialScheduleId={scheduleId}
             selectedWb={selectedWb}
             onActionsChange={readOnly ? undefined : setWbActions}

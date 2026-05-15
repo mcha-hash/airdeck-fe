@@ -20,6 +20,7 @@
 | 1.2.0 | 2026-04-27 | junghoon | §7 에 툴팁(Tooltip) 표준 패턴 추가 (헤더 도구 모음 일관화) |
 | 1.3.0 | 2026-05-11 | junghoon | §7 "날짜/시간/Enum 입력 규칙" → "구조화 입력 컴포넌트 규칙" 으로 확장: 마스터 PK 참조(`SearchableCombobox`) / Duration 카테고리 추가, BE swagger string 타입에 속지 말고 *의미* 로 매핑하는 사전 체크리스트 명시 |
 | 1.4.0 | 2026-05-12 | junghoon | 최소 폰트 크기 정책 12px 명시. text-xxxs(8px)·text-xxs(10px) 행 제거 및 코드 베이스 일괄 치환과 동기화 |
+| 1.5.0 | 2026-05-15 | junghoon | §7 도메인 콤보박스 래퍼 5종(`CompanyCombobox`/`HeliportCombobox`/`AircraftCombobox`/`CrewCombobox`/`PassengerCombobox`) 등록 + 마스터 PK 참조에 shadcn `Select` 사용 시 hydration sync 안티패턴 명시 |
 
 ---
 
@@ -506,7 +507,26 @@ shadcn/ui `Badge`의 `outline` 변형에 색상 클래스를 조합하는 패턴
 - 상태(`status`), 분류(`category`), 유형(`type`, `role`) 등 **고정된 후보 집합**이 있는 필드는 Select. 자유 텍스트 Input + `placeholder="ACTIVE / PENDING ..."` 같은 임시 방편은 금지.
 - 후보 목록은 파일 상단에 `const X_OPTIONS = ["..."] as const;` 상수로 선언. 여러 곳에서 쓰이면 `src/lib/status.ts` 또는 도메인 상수 모듈(`src/lib/flightplan-options.ts` 등)로 분리.
 - 마스터 PK 참조 필드(공항 ICAO 코드, 등록기호, 직원번호, 이메일 등) 는 자유 텍스트 입력 금지. 항상 `SearchableCombobox` 로 검색·선택. 마스터에 없는 값을 받아야 하는 케이스가 발생하면 별도 협의 (스타일 가이드 갱신 안건).
+- **마스터 PK 참조에 shadcn `Select` 절대 금지** — controlled `value` 가 `SelectItem` mount 보다 먼저 set 되는 경로(외부 진입 `?id=...`, version 전환, 다중 query 병렬 fetch 등)에서 trigger 표시가 sync 실패하는 known issue 가 반복 발생함. `SearchableCombobox` 또는 아래 도메인 래퍼 5종으로만 구현.
 - 폼 높이 표준: 필터 `h-8`, 일반 폼 `h-9`. DatePickerHybrid/TimePickerHybrid 는 기본 `h-10` 이므로 필요 시 `className="h-9"` 로 override.
+
+**도메인 콤보박스 래퍼 (우선 사용)**
+
+마스터 PK 참조는 다음 5종 래퍼 한 줄로 구현. 내부에서 `useXxxList` + `SearchableCombobox` 를 캡슐화해 hydration sync 이슈 원천 차단 + 일관된 표시 포맷·검색·placeholder 제공.
+
+| 래퍼 | PK 필드 | 표시 | 비고 |
+| --- | --- | --- | --- |
+| `CompanyCombobox` | `businessNo` | `companyName (businessNo)` | — |
+| `HeliportCombobox` | `heliportCode` | `code · heliportName` | ICAO/IATA/내부 코드 |
+| `AircraftCombobox` | `registrationNo` | `regNo · type · model` | — |
+| `CrewCombobox` | `employeeNo` | `name (empNo) · role` | `roleFilter`·`excludeEmployeeNos` 옵션 |
+| `PassengerCombobox` | `id` (=email) | `name (email)` | `excludeKeys` 옵션 |
+
+import 경로: `@/components/common/domain-comboboxes`. 공통 props: `value` / `onChange(key)` / `error?` / `className?` / `disabled?` / `placeholder?` / `data-testid?`.
+
+사용 예: `<CompanyCombobox value={form.companyId} onChange={(k) => update({ companyId: k })} error={!!errors.companyId} />`
+
+복잡한 커스터마이즈(여러 필드 합쳐 검색, 특수 필터)가 필요하면 `SearchableCombobox` 직접 사용. shadcn `Select` 회귀 금지.
 
 **폼 작업 사전 체크리스트 (매번 확인)**
 1. ☐ 필드의 swagger 정의(`@description`/`@example`) 를 읽어 *의미* 식별 — 단순 `string?` 이라는 타입만 보고 결정 금지.
@@ -599,6 +619,17 @@ const heliports = (heliportsQuery.data ?? []).filter(
 
 // ❌ swagger 가 string 이라고 의미 무시하고 모든 필드를 Input 으로
 //    → 위 6개 카테고리 매핑 후 의무 컴포넌트 적용
+
+// ❌ 마스터 PK 참조에 shadcn Select 사용 — hydration sync 실패 known issue
+//    외부 진입(?id=...) 직후 trigger 가 빈 상태로 남는 디버깅 반복 사례.
+<Select value={form.companyId} ...>
+  <SelectTrigger><SelectValue placeholder="회사 선택" /></SelectTrigger>
+  <SelectContent>
+    {companies.map((c) => <SelectItem value={c.businessNo}>{c.companyName}</SelectItem>)}
+  </SelectContent>
+</Select>
+// ✅ 도메인 래퍼 한 줄
+<CompanyCombobox value={form.companyId} onChange={(k) => update({ companyId: k })} />
 ```
 
 ### 테이블

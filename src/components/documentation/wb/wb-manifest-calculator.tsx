@@ -136,49 +136,42 @@ export function WbManifestCalculator({
   const [baggageKg, setBaggageKg] = React.useState(0);
   const [fuelKg, setFuelKg] = React.useState(0);
 
+
   // ─── 인쇄 portal 상태 ─────────────────────────────────────────────────────
   const [isPrinting, setIsPrinting] = React.useState(false);
   const pdfInputRef = React.useRef<HTMLInputElement>(null);
 
-  // variant 변경 시 PAX count 초기화 (새 variant 한계 초과 방지)
+  // variant 변경 시 PAX count 초기화 (새 variant 한계 초과 방지).
+  // prev ref 가드로 *실제로 variantId 가 바뀐 경우에만* reset — Strict Mode dual-run 호환.
+  const prevVariantIdRef = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
+    if (prevVariantIdRef.current === undefined) {
+      prevVariantIdRef.current = variantId;
+      return;
+    }
+    if (prevVariantIdRef.current === variantId) return;
+    prevVariantIdRef.current = variantId;
     setPaxFwd(0);
     setPaxMid(0);
     setPaxAft(0);
   }, [variantId]);
 
   // 선택된 W&B 버전 hydrate — load.fuelKg / load.baggageKg + paxZones 적용.
-  // BE Load.paxZones = [{zone:"fwd",count:N},{zone:"mid",count:N},{zone:"aft",count:N}].
-  // ScheduleWbTab 이 selectedWb.id 변경 시 key prop 으로 이 컴포넌트를 force remount 하므로
-  // Radix Select mount race 가 발생하지 않는다. 그러나 initialScheduleId 경로(standalone 사용)
-  // 를 위해 dedup ref 방어는 유지한다.
-  const lastHydratedWbIdRef = React.useRef<string | undefined>(undefined);
+  // BE 응답: load.paxZones: [{zone:"fwd",count:N}, ...] (PaxZone[]).
+  // OpenAPI generator 가 LoadBlock.paxZones 를 generic Record 로 떨어뜨려 cast 필요.
+  //
+  // dep 을 [selectedWb?.id] 로 둔다 — selectedWb reference 가 매 render 새 객체로 emit 되어도
+  // id 가 동일하면 effect 미실행 → 사용자 입력 자동 보존. id 가 변경(undefined→A 또는 A→B)될 때만
+  // 한 번 hydrate. 이전 dedup ref 패턴은 Strict Mode dual mount + selectedWb reference instability
+  // 와 결합해 race 가 발생했으므로 dep 자체로 dedup 책임을 옮긴다.
   React.useEffect(() => {
     if (!selectedWb) return;
-    // [BE echo 검증용 디버그 trace] — BE 가 paxZones 를 정상 echo 하는지 확인.
-    // 사용자가 dev console 에서 "[WB hydrate]" 로 검색하면 응답 확인 가능.
-    // paxZones 가 비어있으면 시나리오 B(BE 미 echo) 이므로 BE 수정 필요.
-    // 확인 완료 후 이 console.info 블록 제거 권장.
-    console.info("[WB hydrate]", {
-      wbId: selectedWb.id,
-      version: selectedWb.version,
-      load: selectedWb.load,
-      paxZones: selectedWb.load?.paxZones,
-    });
-    const wbId = selectedWb.id;
-    if (wbId === lastHydratedWbIdRef.current) return;
-    lastHydratedWbIdRef.current = wbId;
     setFuelKg(selectedWb.load?.fuelKg ?? 0);
     setBaggageKg(selectedWb.load?.baggageKg ?? 0);
-    // paxZones: response 측 swagger 타입이 generic Record 로 떨어져 cast 가 필요.
-    // runtime 키는 Create/Update 시 보낸 { zone, count } 와 동일.
     const rawZones = (selectedWb.load?.paxZones ?? []) as Array<{
       zone?: string;
       count?: number;
     }>;
-    // ⚠️ BE 가 paxZones 를 echo 하지 않으면 빈 배열로 옴 (BE 버그).
-    // 빈 배열로 PAX state 를 덮어쓰면 사용자 입력이 0 으로 사라짐.
-    // BE 가 정상 echo 시작하면 이 가드는 무해 (rawZones.length > 0).
     if (rawZones.length > 0) {
       const zoneCount = (z: string) =>
         rawZones.find((r) => r.zone === z)?.count ?? 0;
@@ -186,7 +179,8 @@ export function WbManifestCalculator({
       setPaxMid(zoneCount("mid"));
       setPaxAft(zoneCount("aft"));
     }
-  }, [selectedWb]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWb?.id]);
 
   // ─── 계산 — React Compiler 자동 메모이제이션 (useMemo 금지) ─────────────────
   const result: WbResult | null = (() => {
@@ -215,12 +209,6 @@ export function WbManifestCalculator({
     if (!scheduleId || !result || !variant) return;
     try {
       const loadBody = { paxZones: buildPaxZones(), fuelKg, baggageKg };
-      // [BE 송신 검증 trace] — Network 탭과 함께 BE 팀에 paxZones 미수신 issue 증거로 제출.
-      // 사용자 확인 완료 후 제거 권장.
-      console.info("[WB save request]", {
-        endpoint: existingWb ? "PUT /weight-balances" : "POST /weight-balances",
-        load: loadBody,
-      });
       if (existingWb) {
         // UpdateRequest: load 그룹만 갱신
         await updateWb.mutateAsync({ load: loadBody });
@@ -485,27 +473,36 @@ export function WbManifestCalculator({
           )}
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {/* PAX FWD — 좌석이 있을 때만 표시 (HL9487 / HL9698 등 6석 변형은 FWD 없음) */}
+          {/* PAX FWD — 좌석이 있을 때만 표시 (HL9487 / HL9698 등 6석 변형은 FWD 없음).
+              Radix Select 는 controlled value 와 SelectItem mount race 로 onValueChange("")
+              자동 호출 → state 0 으로 reset 되는 known issue 가 있어 Input 으로 통일. */}
           {variant.seats.fwd > 0 && (
             <div className="space-y-0.5">
               <Label className="text-xs text-muted-foreground">
                 PAX FWD (0~{variant.seats.fwd})
               </Label>
-              <Select
-                value={String(paxFwd)}
-                onValueChange={(v) => setPaxFwd(Number(v))}
-              >
-                <SelectTrigger className="h-8">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Array.from({ length: variant.seats.fwd + 1 }, (_, i) => (
-                    <SelectItem key={i} value={String(i)}>
-                      {String(i)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={variant.seats.fwd}
+                step={1}
+                value={paxFwd}
+                onChange={(e) => {
+                  const v = Math.max(
+                    0,
+                    Math.min(variant.seats.fwd, Number(e.target.value)),
+                  );
+                  setPaxFwd(v);
+                }}
+                onKeyDown={(e) => {
+                  if (["e", "+", "-", "."].includes(e.key)) e.preventDefault();
+                }}
+                className={cn(
+                  "h-8",
+                  paxFwd > variant.seats.fwd && "border-destructive",
+                )}
+              />
             </div>
           )}
 
@@ -514,21 +511,28 @@ export function WbManifestCalculator({
             <Label className="text-xs text-muted-foreground">
               PAX MID (0~{variant.seats.mid})
             </Label>
-            <Select
-              value={String(paxMid)}
-              onValueChange={(v) => setPaxMid(Number(v))}
-            >
-              <SelectTrigger className="h-8">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: variant.seats.mid + 1 }, (_, i) => (
-                  <SelectItem key={i} value={String(i)}>
-                    {String(i)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={variant.seats.mid}
+              step={1}
+              value={paxMid}
+              onChange={(e) => {
+                const v = Math.max(
+                  0,
+                  Math.min(variant.seats.mid, Number(e.target.value)),
+                );
+                setPaxMid(v);
+              }}
+              onKeyDown={(e) => {
+                if (["e", "+", "-", "."].includes(e.key)) e.preventDefault();
+              }}
+              className={cn(
+                "h-8",
+                paxMid > variant.seats.mid && "border-destructive",
+              )}
+            />
           </div>
 
           {/* PAX AFT */}
@@ -536,21 +540,28 @@ export function WbManifestCalculator({
             <Label className="text-xs text-muted-foreground">
               PAX AFT (0~{variant.seats.aft})
             </Label>
-            <Select
-              value={String(paxAft)}
-              onValueChange={(v) => setPaxAft(Number(v))}
-            >
-              <SelectTrigger className="h-8">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: variant.seats.aft + 1 }, (_, i) => (
-                  <SelectItem key={i} value={String(i)}>
-                    {String(i)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={variant.seats.aft}
+              step={1}
+              value={paxAft}
+              onChange={(e) => {
+                const v = Math.max(
+                  0,
+                  Math.min(variant.seats.aft, Number(e.target.value)),
+                );
+                setPaxAft(v);
+              }}
+              onKeyDown={(e) => {
+                if (["e", "+", "-", "."].includes(e.key)) e.preventDefault();
+              }}
+              className={cn(
+                "h-8",
+                paxAft > variant.seats.aft && "border-destructive",
+              )}
+            />
           </div>
 
           {/* 수하물 */}
@@ -798,8 +809,8 @@ export function WbManifestCalculator({
               display: none !important;
             }
 
-            /* portal div — 화면에선 off-screen 인라인 스타일이 잡혀있는데
-               인쇄 시에는 좌표를 reset 해서 페이지 영역 안에 그려지도록 한다. */
+            /* portal div — 화면에선 visibility:hidden 으로 숨겨져 있는데
+               인쇄 시에는 좌표·visibility 를 reset 해서 페이지 영역 안에 정상 표시. */
             #wb-manifest-print-portal {
               display: block !important;
               position: static !important;
@@ -810,6 +821,7 @@ export function WbManifestCalculator({
               padding: 0 !important;
               background: white !important;
               pointer-events: auto !important;
+              visibility: visible !important;
             }
 
             * {
@@ -827,11 +839,16 @@ export function WbManifestCalculator({
             <div
               id="wb-manifest-print-portal"
               style={{
+                // 화면 안에 layout 시켜야 ResponsiveContainer 가 부모 width 를 정상 측정.
+                // off-screen(left: -10000px) 이면 width=-1 측정되어 차트가 그려지지 않음.
+                // visibility:hidden 으로 시각만 차단 — getBoundingClientRect 는 정상 동작.
                 position: "fixed",
-                left: "-10000px",
+                left: 0,
                 top: 0,
                 width: "210mm",
+                visibility: "hidden",
                 pointerEvents: "none",
+                zIndex: -1,
               }}
             >
               <WbManifestPrintView

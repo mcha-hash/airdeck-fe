@@ -9,7 +9,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
 import { Clock, Plane, ArrowRight } from "lucide-react";
@@ -36,6 +35,10 @@ interface ScheduleOpsTabProps {
   savedAtd: string;
   /** BE 에 저장된 원본 ATA (dirty 추적용) */
   savedAta: string;
+  /** BE 에 저장된 ETD (ATD 입력 시 참조용, read-only) */
+  scheduledEtd: string;
+  /** BE 에 저장된 ETA (ATA 입력 시 참조용, read-only) */
+  scheduledEta: string;
   onRecordTimes: () => void;
   onChangeStatus: () => void;
   isStatusPending: boolean;
@@ -58,6 +61,8 @@ export function ScheduleOpsTab({
   currentNormalizedStatus,
   savedAtd,
   savedAta,
+  scheduledEtd,
+  scheduledEta,
   onRecordTimes,
   onChangeStatus,
   isStatusPending,
@@ -108,6 +113,36 @@ export function ScheduleOpsTab({
               <Clock className="h-4 w-4 text-primary" />
               {t({ ko: "실제 운항 시간 (ATD/ATA)", en: "Actual Times (ATD/ATA)" })}
             </h3>
+            <div className="grid gap-3 grid-cols-2">
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  ETD
+                  <span className="ml-0.5 rounded-sm bg-muted px-1 py-0 text-xs text-muted-foreground leading-4">
+                    {t({ ko: "계획", en: "Planned" })}
+                  </span>
+                </span>
+                <div className="flex h-9 items-center rounded-md border border-border bg-muted/50 px-3">
+                  <span className="font-mono text-sm text-muted-foreground">
+                    {scheduledEtd || "—"}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  ETA
+                  <span className="ml-0.5 rounded-sm bg-muted px-1 py-0 text-xs text-muted-foreground leading-4">
+                    {t({ ko: "계획", en: "Planned" })}
+                  </span>
+                </span>
+                <div className="flex h-9 items-center rounded-md border border-border bg-muted/50 px-3">
+                  <span className="font-mono text-sm text-muted-foreground">
+                    {scheduledEta || "—"}
+                  </span>
+                </div>
+              </div>
+            </div>
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-sm">ATD</Label>
@@ -173,12 +208,15 @@ export function ScheduleOpsTab({
                     onValueChange={onNextStatusChange}
                   >
                     <SelectTrigger className="h-9 text-sm flex-1 min-w-0">
-                      <SelectValue />
+                      <StatusBadge
+                        config={SCHEDULE_STATUS}
+                        value={displayedSelectValue}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {allowedNextStatuses.map((s) => (
                         <SelectItem key={s} value={s}>
-                          {s}
+                          <StatusBadge config={SCHEDULE_STATUS} value={s} />
                         </SelectItem>
                       ))}
                     </SelectContent>

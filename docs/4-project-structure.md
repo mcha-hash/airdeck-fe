@@ -27,6 +27,7 @@
 | 1.4.0 | 2026-04-21 | junghoon | 13.2 status 상수 키 전부 UPPERCASE 로 통일, `getStatusConfig` 내부 `.toUpperCase()` 정규화    |
 | 1.5.0 | 2026-04-21 | junghoon | §5.4 스토어 패턴 및 §7.2 타입 배치 예시를 FE TS 도메인 네이밍(OperationSchedule/ReservationContract/AircraftInfo)으로 정렬, §13.2 상태값 상수 예시 UPPERCASE 통일 |
 | 1.6.0 | 2026-04-27 | junghoon | §10 파일 네이밍에 E2E (`.spec.ts`, `e2e/<카테고리>/`) 추가, §2.2 에 e2e/ 루트 디렉토리 메모 추가, §14 테스트 절 신설 (Jest 단위 + Playwright E2E 통합) |
+| 1.7.0 | 2026-05-15 | junghoon | §4.4 에 `SearchableCombobox` + 도메인 콤보박스 래퍼 5종(`common/domain-comboboxes.tsx`) 등록. 마스터 PK 참조 필드의 shadcn `Select` hydration sync 회귀 방지 목적 |
 | 1.7.0 | 2026-04-28 | junghoon | §15 i18n 한영 변환 컨벤션 추가 |
 | 1.8.0 | 2026-05-13 | junghoon | §16 데이터 hydration·표시 검증 컨벤션 추가 (spread overlay 분기 매핑, 필드-레벨 전수 검증) |
 | 1.9.0 | 2026-05-13 | junghoon | §16.5 readOnly prop 패턴 가이드 추가 (schedule 탭 재사용 시 편집 전용 누수 점검: hook enabled, 폼 컨트롤 disabled, 자동 보정 로직 분기) |
@@ -208,13 +209,15 @@ components/<feature>/
 
 ### 4.4 공통 컴포넌트 목록
 
-| 컴포넌트       | 파일                         | 용도                                                                                       |
-| -------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| DynamicFilters | `common/dynamic-filters.tsx` | 필터 UI 통합 컴포넌트 (text, select, date-range)                                           |
-| PageHeader     | `common/page-header.tsx`     | 페이지 상단 헤더 (제목 + 액션 버튼)                                                        |
-| StatusBadge    | `common/status-badge.tsx`    | 도메인 상태 배지 — `config` prop 으로 `@/lib/status` 상수 주입. 자세한 내용은 섹션 13 참조 |
-| ConfirmDialog  | `common/confirm-dialog.tsx`  | 확인/취소 다이얼로그                                                                       |
-| DataTable      | `common/data-table.tsx`      | 데이터 테이블 (Grid 뷰)                                                                    |
+| 컴포넌트       | 파일                                | 용도                                                                                       |
+| -------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| DynamicFilters | `common/dynamic-filters.tsx`        | 필터 UI 통합 컴포넌트 (text, select, date-range)                                           |
+| PageHeader     | `common/page-header.tsx`            | 페이지 상단 헤더 (제목 + 액션 버튼)                                                        |
+| StatusBadge    | `common/status-badge.tsx`           | 도메인 상태 배지 — `config` prop 으로 `@/lib/status` 상수 주입. 자세한 내용은 섹션 13 참조 |
+| ConfirmDialog  | `common/confirm-dialog.tsx`         | 확인/취소 다이얼로그                                                                       |
+| DataTable      | `common/data-table.tsx`             | 데이터 테이블 (Grid 뷰)                                                                    |
+| SearchableCombobox | `common/searchable-combobox.tsx` | 범용 검색 가능 콤보박스 — 마스터 PK 참조의 기반. 일반 마스터는 아래 도메인 래퍼 우선 사용  |
+| 도메인 콤보박스 5종 | `common/domain-comboboxes.tsx`  | `CompanyCombobox`/`HeliportCombobox`/`AircraftCombobox`/`CrewCombobox`/`PassengerCombobox` — 마스터 PK 참조 필드 한 줄 구현. 내부에 `useXxxList` + `SearchableCombobox` 캡슐화. shadcn `Select` 의 hydration sync 이슈 회피 목적. 상세 §9-style-guide §7 참조 |
 
 ### 4.5 확장 UI 컴포넌트 (`ui/custom/`)
 

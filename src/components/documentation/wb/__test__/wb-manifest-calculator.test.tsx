@@ -67,16 +67,15 @@ function setupDefaultMocks() {
 // ─── 헬퍼 ─────────────────────────────────────────────────────────────────
 
 /**
- * Inputs 카드 안의 특정 PAX Select 를 찾아 값을 선택한다.
+ * Inputs 카드 안의 특정 PAX number input 을 찾아 값을 입력한다.
  * Label 텍스트는 "PAX FWD (0~4)" 형태이므로 정규식으로 매칭.
- * Radix Select 는 Portal 을 사용하므로 options 는 document.body 에서 탐색.
+ * Radix Select 의 controlled-value race issue 회피를 위해 number Input 으로 통일.
  */
 async function selectPaxValue(
   user: ReturnType<typeof userEvent.setup>,
   paxLabelPrefix: "PAX FWD" | "PAX MID" | "PAX AFT",
   value: string
 ) {
-  // label 요소에서 직접 탐색
   let targetLabel: HTMLElement | null = null;
   for (const el of Array.from(document.querySelectorAll("label"))) {
     if (el.textContent?.includes(paxLabelPrefix)) {
@@ -89,15 +88,24 @@ async function selectPaxValue(
     throw new Error(`Label with text "${paxLabelPrefix}" not found`);
   }
 
-  // label 의 부모 div.space-y-0.5 → 안의 combobox
   const container = targetLabel.closest("div") ?? targetLabel.parentElement!;
-  const trigger = within(container as HTMLElement).getByRole("combobox");
+  const input = within(container as HTMLElement).getByRole("spinbutton");
 
-  await user.click(trigger);
+  await user.clear(input);
+  await user.type(input, value);
+}
 
-  // Portal 로 document.body 에 append 된 listbox 에서 option 탐색
-  const option = await screen.findByRole("option", { name: value });
-  await user.click(option);
+/** PAX 입력 input 의 현재 값을 읽는다. */
+function getPaxInputValue(
+  paxLabelPrefix: "PAX FWD" | "PAX MID" | "PAX AFT",
+): string {
+  const label = Array.from(document.querySelectorAll("label")).find((el) =>
+    el.textContent?.includes(paxLabelPrefix),
+  );
+  if (!label) throw new Error(`Label "${paxLabelPrefix}" not found`);
+  const container = label.closest("div") ?? label.parentElement!;
+  const input = within(container as HTMLElement).getByRole("spinbutton");
+  return (input as HTMLInputElement).value;
 }
 
 /**
@@ -148,10 +156,10 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
 
     const container =
       paxFwdLabel!.closest("div") ?? paxFwdLabel!.parentElement!;
-    const trigger = within(container as HTMLElement).getByRole("combobox");
+    const trigger = within(container as HTMLElement).getByRole("spinbutton");
 
     // 초기값 "0" 표시 확인
-    expect(trigger).toHaveTextContent("0");
+    expect(trigger).toHaveValue(0);
   });
 
   // ── 케이스 2: PAX FWD 에서 "3" 선택 → trigger "3", Results Count=3, Weight=225.0 ──
@@ -175,9 +183,9 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
     )!;
     const container =
       paxFwdLabel.closest("div") ?? paxFwdLabel.parentElement!;
-    const trigger = within(container as HTMLElement).getByRole("combobox");
+    const trigger = within(container as HTMLElement).getByRole("spinbutton");
 
-    await waitFor(() => expect(trigger).toHaveTextContent("3"));
+    await waitFor(() => expect(trigger).toHaveValue(3));
 
     // W&B Results 테이블 PAX FWD 행 — Count=3, Weight=225.0 (하계 75 kg/인)
     // 테이블이 렌더되면 모든 행이 포함됨
@@ -210,9 +218,9 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
     )!;
     const container =
       paxMidLabel.closest("div") ?? paxMidLabel.parentElement!;
-    const trigger = within(container as HTMLElement).getByRole("combobox");
+    const trigger = within(container as HTMLElement).getByRole("spinbutton");
 
-    await waitFor(() => expect(trigger).toHaveTextContent("1"));
+    await waitFor(() => expect(trigger).toHaveValue(1));
 
     await waitFor(() => {
       const paxMidRow = getResultRow("PAX MID");
@@ -242,9 +250,9 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
     )!;
     const container =
       paxAftLabel.closest("div") ?? paxAftLabel.parentElement!;
-    const trigger = within(container as HTMLElement).getByRole("combobox");
+    const trigger = within(container as HTMLElement).getByRole("spinbutton");
 
-    await waitFor(() => expect(trigger).toHaveTextContent("2"));
+    await waitFor(() => expect(trigger).toHaveValue(2));
 
     await waitFor(() => {
       const paxAftRow = getResultRow("PAX AFT");
@@ -319,13 +327,13 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
         (el) => el.textContent?.includes(labelText)
       )!;
       const container = label.closest("div") ?? label.parentElement!;
-      return within(container as HTMLElement).getByRole("combobox");
+      return within(container as HTMLElement).getByRole("spinbutton");
     };
 
     // mount 직후 trigger 가 hydrate 된 값을 표시해야 한다
-    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveTextContent("2"));
-    await waitFor(() => expect(findTrigger("PAX MID")).toHaveTextContent("1"));
-    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveTextContent("3"));
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(1));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(3));
 
     // Fuel input 도 500 으로 hydrate 되었는지 확인
     await waitFor(() => {
@@ -375,12 +383,12 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
         (el) => el.textContent?.includes(labelText)
       )!;
       const container = label.closest("div") ?? label.parentElement!;
-      return within(container as HTMLElement).getByRole("combobox");
+      return within(container as HTMLElement).getByRole("spinbutton");
     };
 
-    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveTextContent("2"));
-    await waitFor(() => expect(findTrigger("PAX MID")).toHaveTextContent("1"));
-    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveTextContent("3"));
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(1));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(3));
 
     // Fuel input 이 800 으로 hydrate 되었는지 확인
     await waitFor(() => {

@@ -60,8 +60,36 @@ export async function deleteReservation(id: string): Promise<void> {
   await apiClient.delete<void>(`${BASE}/${id}`);
 }
 
-export async function confirmReservation(id: string): Promise<void> {
-  await apiClient.post<void>(`${BASE}/${id}/confirm`);
+// BE sync 2026-05-15 (2차): 상태별 전용 endpoint 5종 신설.
+// 기존 /confirm·/complete·/cancel 은 deprecated (BE swagger 명시).
+// `/status/confirmed` 가 진짜 CONFIRMED 로 전환 (이전 /confirm 의 EXECUTING 혼동 해결).
+// CANCELED 만 ?reason 쿼리 파라미터로 사유 전달 가능 (BE 가 memo 누적).
+export type ReservationStatus =
+  | "DRAFT"
+  | "CONFIRMED"
+  | "EXECUTING"
+  | "COMPLETED"
+  | "CANCELED";
+
+const RESERVATION_STATUS_PATH: Record<ReservationStatus, string> = {
+  DRAFT: "draft",
+  CONFIRMED: "confirmed",
+  EXECUTING: "executing",
+  COMPLETED: "completed",
+  CANCELED: "canceled",
+};
+
+export async function setReservationStatus(
+  id: string,
+  target: ReservationStatus,
+  reason?: string,
+): Promise<Reservation> {
+  const path = RESERVATION_STATUS_PATH[target];
+  return apiClient.post<Reservation>(
+    `${BASE}/${id}/status/${path}`,
+    undefined,
+    target === "CANCELED" && reason ? { query: { reason } } : undefined,
+  );
 }
 
 export function useReservationList(params: ReservationListParams) {
@@ -117,13 +145,21 @@ export function useDeleteReservation() {
   });
 }
 
-export function useConfirmReservation() {
+export function useSetReservationStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => confirmReservation(id),
-    onSuccess: (_data, id) => {
+    mutationFn: ({
+      id,
+      target,
+      reason,
+    }: {
+      id: string;
+      target: ReservationStatus;
+      reason?: string;
+    }) => setReservationStatus(id, target, reason),
+    onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: reservationKeys.lists() });
-      qc.invalidateQueries({ queryKey: reservationKeys.detail(id) });
+      qc.invalidateQueries({ queryKey: reservationKeys.detail(v.id) });
     },
   });
 }
