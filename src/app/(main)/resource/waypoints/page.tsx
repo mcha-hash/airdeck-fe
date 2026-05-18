@@ -25,7 +25,7 @@ function WaypointsPageInner() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Waypoint | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
-  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [keyword, setKeyword] = React.useState<string>("");
 
   // BE swagger 가 keyword 파라미터를 받지 않음 (`query?: never`) — 전체 목록을 받아

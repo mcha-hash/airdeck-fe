@@ -27,7 +27,7 @@ function OpsClearancesPageInner() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<OpsClearance | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
-  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [keyword, setKeyword] = React.useState<string>("");
 
   const listQuery = useOpsClearanceList({

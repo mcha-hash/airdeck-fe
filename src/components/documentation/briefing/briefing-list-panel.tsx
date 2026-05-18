@@ -71,7 +71,7 @@ const isDateRangeObj = (v: unknown): v is { from?: Date; to?: Date } =>
 export function BriefingListPanel() {
   const { t } = useLanguage();
   const { selectedDoc, setSelectedDoc } = useBriefingStore();
-  const [viewMode, setViewMode] = useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
 
   const { data: docs = [], isLoading } = useDocumentGlobalList("briefing-sheet");

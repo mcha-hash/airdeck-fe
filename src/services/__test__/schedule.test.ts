@@ -277,7 +277,7 @@ describe("briefing-sheets services (Phase C-2)", () => {
 
   test("upsertBriefing: POST 신규 생성 (briefingId 없음) — scheduleId 쿼리 파라미터", async () => {
     postMock.mockResolvedValue({ id: "b1" });
-    const body = { briefingType: "PRE_FLIGHT", riskLevel: "LOW" };
+    const body = { riskLevel: "LOW" };
     await upsertBriefing("s1", body);
     expect(postMock).toHaveBeenCalledWith(
       "/api/v1/briefing-sheets",
@@ -288,7 +288,7 @@ describe("briefing-sheets services (Phase C-2)", () => {
 
   test("upsertBriefing: PUT 수정 (briefingId 있음)", async () => {
     putMock.mockResolvedValue({ id: "b1" });
-    const body = { briefingType: "PRE_FLIGHT", riskLevel: "MEDIUM" };
+    const body = { riskLevel: "MEDIUM" };
     await upsertBriefing("s1", body, "b1");
     expect(putMock).toHaveBeenCalledWith("/api/v1/briefing-sheets/b1", body);
   });

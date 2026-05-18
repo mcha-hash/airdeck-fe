@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,9 @@ import {
   Briefcase,
   Armchair,
   Scale,
+  Mail,
+  Printer,
+  X,
 } from "lucide-react";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -22,8 +26,28 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { PASSENGER_BOARDING_STATUS } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
-import type { SchedulePassengerEntry, PassengerAddRequest } from "@/services/schedule";
+import type {
+  SchedulePassengerEntry,
+  PassengerAddRequest,
+  ScheduleCrew,
+} from "@/services/schedule";
 import type { Passenger } from "@/services/passenger";
+import type { Crew } from "@/services/crew";
+import { useCompanyList } from "@/services/company";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  SchedulePaxPrintView,
+  mapPaxPrintRows,
+} from "./schedule-pax-print-view";
 
 interface SchedulePaxTabProps {
   isCreating: boolean;
@@ -34,6 +58,20 @@ interface SchedulePaxTabProps {
   onAdd: (body: PassengerAddRequest) => Promise<void>;
   onRemove: (passengerId: string) => void;
   isAddPending: boolean;
+  /** 메일 발송 수신자 후보 — 스케줄에 배정된 승무원 (PIC/SIC/...) */
+  crews?: ScheduleCrew[];
+  /** 승무원 master — crew.crewId(=employeeNo) 로 email lookup */
+  crewList?: (Crew & { employeeNo: string })[];
+  /** 메일 본문 헤더 라인용 운항 요약 — scheduleNo / aircraft / date / route */
+  flightSummary?: {
+    scheduleNo?: string;
+    aircraftId?: string;
+    flightDate?: string;
+    departureHeliportId?: string;
+    arrivalHeliportId?: string;
+    etd?: string;
+    eta?: string;
+  };
 }
 
 export function SchedulePaxTab({
@@ -45,6 +83,9 @@ export function SchedulePaxTab({
   onAdd,
   onRemove,
   isAddPending,
+  crews = [],
+  crewList = [],
+  flightSummary,
 }: SchedulePaxTabProps) {
   const { t } = useLanguage();
 
@@ -55,6 +96,19 @@ export function SchedulePaxTab({
     Partial<PassengerAddRequest>
   >({ passengerName: "" });
   const [removeTarget, setRemoveTarget] = React.useState<string | null>(null);
+
+  // 메일 발송 다이얼로그 state
+  const [mailDialogOpen, setMailDialogOpen] = React.useState(false);
+  // 선택된 수신자 email Set — 다이얼로그 오픈 시 crew email 있는 사람 전원 기본 체크
+  const [selectedEmails, setSelectedEmails] = React.useState<Set<string>>(
+    new Set(),
+  );
+  // 승무원 외 직접 기입한 추가 수신자 목록 — 칩 형태로 누적
+  const [extraEmails, setExtraEmails] = React.useState<string[]>([]);
+  const [extraEmailInput, setExtraEmailInput] = React.useState("");
+
+  // PDF 인쇄 portal 상태 — wb-manifest 패턴 동일
+  const [isPrinting, setIsPrinting] = React.useState(false);
 
   // Passenger master lookup (id/email 키 양쪽 등록)
   const passengerByKey = new Map<string, (typeof passengerList)[number]>();
@@ -70,23 +124,48 @@ export function SchedulePaxTab({
       assignedPassengerKeys.add(p.passengerId);
   }
 
+  // ─── 디버그 로깅 — BE passenger entry 응답 구조 확인 ────────────────────
+  // BE 의 SchedulePassengerEntry 응답에 어떤 키가 들어오는지 콘솔에서 확인.
+  // swagger 의 id 필드 정책(자연키 vs UUID)이 실제 응답과 다른 경우 식별용.
+  // BE 가 mock 단계라 자주 바뀌므로 진단 후 제거 예정.
+  React.useEffect(() => {
+    if (passengers.length > 0) {
+      console.info("[schedule-pax-tab] BE passenger entries", {
+        count: passengers.length,
+        first: passengers[0],
+        keys: Object.keys(passengers[0]),
+        idValues: passengers.map((p) => ({
+          id: p.id,
+          passengerId: p.passengerId,
+          name: p.passengerName,
+        })),
+      });
+    }
+  }, [passengers]);
+
   const handleAdd = async () => {
     if (!passengerForm.passengerName) {
       toast.error(
-        t({ ko: "Passenger Name 은 필수입니다.", en: "Passenger Name is required." })
+        t({
+          ko: "Passenger Name 은 필수입니다.",
+          en: "Passenger Name is required.",
+        }),
       );
       return;
     }
     if (!passengerForm.passengerId) {
       toast.error(
-        t({ ko: "Passenger 를 선택하세요.", en: "Please select a passenger." })
+        t({ ko: "Passenger 를 선택하세요.", en: "Please select a passenger." }),
       );
       return;
     }
     // 중복 추가 방어
     if (assignedPassengerKeys.has(passengerForm.passengerId)) {
       toast.error(
-        t({ ko: "이미 배정된 탑승객입니다.", en: "Passenger is already assigned." })
+        t({
+          ko: "이미 배정된 탑승객입니다.",
+          en: "Passenger is already assigned.",
+        }),
       );
       return;
     }
@@ -98,8 +177,305 @@ export function SchedulePaxTab({
       seatNo: passengerForm.seatNo,
     });
     setPassengerForm({ passengerName: "" });
-    toast.success(t({ ko: "탑승객이 추가되었습니다.", en: "Passenger added." }));
+    toast.success(
+      t({ ko: "탑승객이 추가되었습니다.", en: "Passenger added." }),
+    );
   };
+
+  // ─── 메일 발송 — 수신자 후보 + 본문 빌더 + 핸들러 ─────────────────────────
+  // crew master employeeNo lookup — email/이름 enrich 에 사용
+  const crewByEmpNo = new Map<string, (typeof crewList)[number]>();
+  for (const c of crewList) {
+    if (c.employeeNo) crewByEmpNo.set(c.employeeNo, c);
+  }
+
+  // schedule.crew[] → 수신자 후보 ({ empNo, name, role, email })
+  // email 없는 crew 도 표시(체크 disabled) 해서 누가 누락됐는지 알 수 있게 함.
+  const recipientCandidates = crews
+    .map((c) => {
+      const empNo = c.crewId ?? "";
+      const master = empNo ? crewByEmpNo.get(empNo) : undefined;
+      return {
+        empNo,
+        role: (c.role ?? "").toUpperCase(),
+        name: master?.crewName ?? c.crewName ?? empNo,
+        email: master?.email ?? "",
+      };
+    })
+    .filter((r) => r.empNo);
+
+  // 다이얼로그 오픈 시 — email 있는 recipients 전원 초기 체크.
+  // ref 가드로 dialog 가 열릴 때 한 번만 초기화 (사용자 토글 보존).
+  const prevDialogOpenRef = React.useRef(false);
+  React.useEffect(() => {
+    if (mailDialogOpen && !prevDialogOpenRef.current) {
+      const initial = new Set<string>();
+      for (const r of recipientCandidates) {
+        if (r.email) initial.add(r.email);
+      }
+      setSelectedEmails(initial);
+      setExtraEmails([]);
+      setExtraEmailInput("");
+    }
+    prevDialogOpenRef.current = mailDialogOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mailDialogOpen]);
+
+  const toggleRecipient = (email: string) => {
+    setSelectedEmails((prev) => {
+      const next = new Set(prev);
+      if (next.has(email)) next.delete(email);
+      else next.add(email);
+      return next;
+    });
+  };
+
+  const addExtraEmail = () => {
+    const v = extraEmailInput.trim();
+    if (!v) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+      toast.error(
+        t({
+          ko: "올바른 이메일 형식이 아닙니다.",
+          en: "Invalid email format.",
+        }),
+      );
+      return;
+    }
+    if (selectedEmails.has(v) || extraEmails.includes(v)) {
+      toast.error(
+        t({ ko: "이미 추가된 이메일입니다.", en: "Email already added." }),
+      );
+      return;
+    }
+    setExtraEmails((prev) => [...prev, v]);
+    setExtraEmailInput("");
+  };
+
+  const removeExtraEmail = (email: string) => {
+    setExtraEmails((prev) => prev.filter((e) => e !== email));
+  };
+
+  // 메일 본문 (plain text) — 양식 PDF 와 동일한 컬럼 (구분 | 성명 | 생년월일 | 소속 | 비고).
+  // 첨부는 Gmail compose URL 이 자동화를 지원하지 않으므로, 사용자가 별도로 다운로드한
+  // PDF 양식을 Gmail 작성창에 드래그&드롭으로 첨부.
+  const buildMailBody = (): string => {
+    const SEP = "─".repeat(40);
+    const lines: string[] = [];
+    lines.push(t({ ko: "안녕하세요,", en: "Hello," }));
+    lines.push("");
+
+    // 운항 요약
+    if (flightSummary) {
+      const parts: string[] = [];
+      if (flightSummary.scheduleNo) parts.push(flightSummary.scheduleNo);
+      if (flightSummary.flightDate) parts.push(flightSummary.flightDate);
+      if (flightSummary.aircraftId) parts.push(flightSummary.aircraftId);
+      if (
+        flightSummary.departureHeliportId ||
+        flightSummary.arrivalHeliportId
+      ) {
+        parts.push(
+          `${flightSummary.departureHeliportId ?? "?"} → ${flightSummary.arrivalHeliportId ?? "?"}`,
+        );
+      }
+      if (flightSummary.etd && flightSummary.eta) {
+        parts.push(`${flightSummary.etd}-${flightSummary.eta}`);
+      }
+      lines.push(
+        t({
+          ko: `${parts.join(" · ")} 운항 탑승객 명단입니다.`,
+          en: `Passenger manifest — ${parts.join(" · ")}.`,
+        }),
+      );
+    } else {
+      lines.push(
+        t({
+          ko: "탑승객 명단입니다.",
+          en: "Passenger manifest.",
+        }),
+      );
+    }
+    lines.push("");
+
+    // 컬럼 헤더 — 양식 PDF 와 동일
+    lines.push(SEP);
+    lines.push(
+      t({
+        ko: "구분 | 성명 | 생년월일 | 소속 | 비고",
+        en: "Type | Name | Birth | Affiliation | Note",
+      }),
+    );
+    lines.push(SEP);
+
+    // 승무원 행 — PIC 우선 정렬 (양식 PDF 와 동일 순서)
+    let rowNo = 0;
+    for (const c of printCrewRows) {
+      rowNo += 1;
+      lines.push(
+        `${rowNo}. ${t({ ko: "승무원", en: "Crew" })} | ${c.name} | ${c.birthDate ?? "-"} | ${c.affiliation ?? "-"} | ${c.role}`,
+      );
+    }
+    // 승객 행
+    for (const p of printPassengerRows) {
+      rowNo += 1;
+      lines.push(
+        `${rowNo}. ${t({ ko: "승객", en: "Pax" })} | ${p.name || "-"} | ${p.birthDate ?? "-"} | ${p.affiliation || "-"} | ${p.note || "-"}`,
+      );
+    }
+    lines.push(SEP);
+
+    lines.push("");
+    lines.push(
+      t({
+        ko: `총 ${rowNo}명 (승무원 ${printCrewRows.length}, 승객 ${printPassengerRows.length})`,
+        en: `Total ${rowNo} (crew ${printCrewRows.length}, pax ${printPassengerRows.length})`,
+      }),
+    );
+    lines.push("");
+    lines.push(
+      t({
+        ko: "※ 첨부: 양식 PDF (경항공기 탑승객 명단) — 별도 다운로드 후 본 메일에 첨부 부탁드립니다.",
+        en: "※ Attachment: Passenger Manifest PDF — please attach the downloaded PDF to this email.",
+      }),
+    );
+    lines.push("");
+    lines.push(t({ ko: "감사합니다.", en: "Thank you." }));
+    return lines.join("\n");
+  };
+
+  const handleOpenMail = () => {
+    if (passengers.length === 0) {
+      toast.error(
+        t({
+          ko: "탑승객이 배정되어 있지 않습니다.",
+          en: "No passengers assigned.",
+        }),
+      );
+      return;
+    }
+    setMailDialogOpen(true);
+  };
+
+  const handleSendMail = () => {
+    const allRecipients = [...Array.from(selectedEmails), ...extraEmails];
+    if (allRecipients.length === 0) {
+      toast.error(
+        t({
+          ko: "수신자를 1명 이상 선택하세요.",
+          en: "Select at least one recipient.",
+        }),
+      );
+      return;
+    }
+    const to = allRecipients.join(",");
+    const subject = t({
+      ko: `[탑승객 명단] ${flightSummary?.scheduleNo ?? ""} ${flightSummary?.flightDate ?? ""}`.trim(),
+      en: `[Passenger Manifest] ${flightSummary?.scheduleNo ?? ""} ${flightSummary?.flightDate ?? ""}`.trim(),
+    });
+    const body = buildMailBody();
+
+    // Gmail 웹 compose URL — mailto: 는 Chrome 의 프로토콜 핸들러 등록이 필요해
+    // 미설정 환경에서 조용히 무시됨. https deeplink 는 핸들러 무관, 100% 동작.
+    const gmailUrl =
+      `https://mail.google.com/mail/?view=cm&fs=1` +
+      `&to=${encodeURIComponent(to)}` +
+      `&su=${encodeURIComponent(subject)}` +
+      `&body=${encodeURIComponent(body)}`;
+
+    // 별도 팝업 창 — 새 탭 전환 부담 없이 같은 화면 위에 작은 윈도우로 띄움.
+    // features 에 width/height 지정 시 브라우저가 탭이 아닌 popup window 로 처리.
+    const popupFeatures = [
+      "popup=yes",
+      "width=900",
+      "height=720",
+      "scrollbars=yes",
+      "resizable=yes",
+      "noopener",
+      "noreferrer",
+    ].join(",");
+    const opened = window.open(gmailUrl, "_blank", popupFeatures);
+    if (!opened) {
+      toast.error(
+        t({
+          ko: "팝업이 차단되었습니다. 브라우저 팝업 허용 후 다시 시도해주세요.",
+          en: "Popup blocked. Allow popups for this site and try again.",
+        }),
+      );
+      return;
+    }
+    setMailDialogOpen(false);
+    toast.success(
+      t({
+        ko: "Gmail 작성창을 팝업으로 열었습니다. 발송 전 내용을 확인해주세요.",
+        en: "Gmail compose opened in a popup window. Review before sending.",
+      }),
+    );
+  };
+
+  // ─── PDF 인쇄 — 양식 "경항공기 탑승객 명단" ─────────────────────────────
+  // wb-manifest-calculator.handlePrint 와 동일 구조: document.title 로 파일명 설정,
+  // 두 번의 rAF 로 portal mount 보장 후 window.print() 호출. afterprint 에서 cleanup.
+  const handlePrintPdf = () => {
+    if (passengers.length === 0) {
+      toast.error(
+        t({
+          ko: "탑승객이 배정되어 있지 않습니다.",
+          en: "No passengers assigned.",
+        }),
+      );
+      return;
+    }
+    setIsPrinting(true);
+
+    const originalTitle = document.title;
+    const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "-");
+    const sno = flightSummary?.scheduleNo ?? "";
+    const fd = flightSummary?.flightDate ?? "";
+    const base = sno
+      ? `PAX_${safe(sno)}_${safe(fd)}`
+      : `PAX_${safe(fd || "manifest")}`;
+    document.title = base;
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const cleanup = () => {
+          setIsPrinting(false);
+          document.title = originalTitle;
+          window.removeEventListener("afterprint", cleanup);
+        };
+        window.addEventListener("afterprint", cleanup);
+        window.print();
+      });
+    });
+  };
+
+  // 회사명 lookup — businessNo → companyName. react-query 캐시가 다른 페이지의 동일 호출과 공유되어 추가 fetch 없음.
+  const companyQuery = useCompanyList({});
+  const companyMap: Record<string, string> = {};
+  for (const c of companyQuery.data ?? []) {
+    if (c.businessNo && c.companyName) companyMap[c.businessNo] = c.companyName;
+  }
+
+  // print view 에 넘길 데이터 — crew/passenger master Map 빌드
+  const crewMasterMap = new Map<string, (typeof crewList)[number]>();
+  for (const c of crewList)
+    if (c.employeeNo) crewMasterMap.set(c.employeeNo, c);
+  const passengerMasterMap = new Map<string, (typeof passengerList)[number]>();
+  for (const p of passengerList) if (p.id) passengerMasterMap.set(p.id, p);
+  const { crewRows: printCrewRows, passengerRows: printPassengerRows } =
+    mapPaxPrintRows({
+      crews,
+      crewMaster: crewMasterMap,
+      passengers,
+      passengerMaster: passengerMasterMap,
+      companyMap,
+    });
+  // 비행계획의 "조종사" 열 — PIC 우선, 없으면 SIC
+  const pilotName =
+    printCrewRows.find((c) => c.role === "PIC")?.name ??
+    printCrewRows.find((c) => c.role === "SIC")?.name ??
+    "";
 
   return (
     <TabsContent value="pax" className="space-y-3 mt-0">
@@ -126,7 +502,10 @@ export function SchedulePaxTab({
           className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
           data-testid="schedule-pax-pending-create"
         >
-          {t({ ko: "스케줄을 먼저 저장해 주세요.", en: "Please save the schedule first." })}
+          {t({
+            ko: "스케줄을 먼저 저장해 주세요.",
+            en: "Please save the schedule first.",
+          })}
         </div>
       ) : (
         <>
@@ -202,6 +581,56 @@ export function SchedulePaxTab({
             </Button>
           </div>
 
+          {/* 명단 상단 액션 행 — PDF 인쇄 + 메일 발송 */}
+          {passengers.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                {t({
+                  ko: `탑승객 ${passengers.length}명`,
+                  en: `${passengers.length} passengers`,
+                })}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePrintPdf}
+                  data-testid="pax-print-pdf-button"
+                  title={t({
+                    ko: "양식 PDF 인쇄 (경항공기 탑승객 명단)",
+                    en: "Print PDF (Passenger Manifest form)",
+                  })}
+                >
+                  <Printer className="mr-1.5 h-3.5 w-3.5" />
+                  {t({ ko: "인쇄 / PDF", en: "Print / PDF" })}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenMail}
+                  disabled={recipientCandidates.length === 0}
+                  data-testid="pax-send-mail-button"
+                  title={
+                    recipientCandidates.length === 0
+                      ? t({
+                          ko: "배정된 승무원이 없습니다",
+                          en: "No crew assigned",
+                        })
+                      : t({
+                          ko: "승무원에게 명단 메일 발송",
+                          en: "Email manifest to crew",
+                        })
+                  }
+                >
+                  <Mail className="mr-1.5 h-3.5 w-3.5" />
+                  {t({ ko: "승무원에게 메일", en: "Email Crew" })}
+                </Button>
+              </div>
+            </div>
+          )}
+
           {passengers.length === 0 ? (
             <div
               className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
@@ -210,7 +639,7 @@ export function SchedulePaxTab({
               {t({ ko: "배정된 탑승객 없음", en: "No passengers" })}
             </div>
           ) : (
-            passengers.map((p) => {
+            passengers.map((p, idx) => {
               // BE schedule-passenger manifest 응답은 phone/nationality/
               // position/nameEn/weightKg/internalExternal 등 customer
               // registry 필드를 enrichment 해주지 않으므로 master 만 사용.
@@ -218,6 +647,15 @@ export function SchedulePaxTab({
               const master = masterKey
                 ? passengerByKey.get(masterKey)
                 : undefined;
+              // BE swagger 상 customer_passenger 의 PK 는 email = passengerId 자연키.
+              // DELETE /passengers/{passengerId} 도 email 받음. (entry UUID p.id 가 응답에 빠지는 케이스 있어 자연키 사용이 안정적)
+              const rowKey = p.passengerId
+                ? `pax-${p.passengerId}`
+                : `pax-idx-${idx}`;
+              const rowTestId = p.passengerId ?? `idx-${idx}`;
+              // 이름 우선순위: master 이름 → SchedulePassengerEntry.passengerName → "-"
+              const displayName =
+                master?.passengerName ?? p.passengerName ?? "-";
               const phone = master?.phone;
               const nationality = master?.nationality;
               const position = master?.position;
@@ -242,15 +680,15 @@ export function SchedulePaxTab({
 
               return (
                 <div
-                  key={p.id}
+                  key={rowKey}
                   className="rounded-lg border p-3 flex items-start justify-between bg-card"
-                  data-testid={`passenger-row-${p.id}`}
+                  data-testid={`passenger-row-${rowTestId}`}
                 >
                   <div className="flex-1 min-w-0 space-y-1">
                     {/* 헤더 라인 */}
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-sm text-foreground">
-                        {p.passengerName ?? "-"}
+                        {displayName}
                       </span>
                       {nameEn && (
                         <span className="text-xs text-muted-foreground">
@@ -260,10 +698,7 @@ export function SchedulePaxTab({
                       {intExtBadge && (
                         <Badge
                           variant="outline"
-                          className={cn(
-                            "text-xs h-5 px-1.5",
-                            intExtBadge.cls
-                          )}
+                          className={cn("text-xs h-5 px-1.5", intExtBadge.cls)}
                         >
                           {intExtBadge.label}
                         </Badge>
@@ -338,7 +773,10 @@ export function SchedulePaxTab({
                     variant="ghost"
                     size="icon"
                     className="shrink-0 ml-2"
-                    onClick={() => p.id && setRemoveTarget(p.id)}
+                    onClick={() =>
+                      p.passengerId && setRemoveTarget(p.passengerId)
+                    }
+                    disabled={!p.passengerId}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -348,6 +786,277 @@ export function SchedulePaxTab({
           )}
         </>
       )}
+
+      {/* 메일 발송 다이얼로그 — 수신자 multi-select + 본문 미리보기 + mailto 호출 */}
+      <Dialog open={mailDialogOpen} onOpenChange={setMailDialogOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-4 w-4 text-primary" />
+              {t({
+                ko: "승무원에게 탑승객 명단 메일 발송",
+                en: "Email Passenger Manifest to Crew",
+              })}
+            </DialogTitle>
+            <DialogDescription className="space-y-1">
+              <span className="block">
+                {t({
+                  ko: "Gmail 의 첨부 자동화는 보안상 불가능합니다. 다음 순서로 진행하세요:",
+                  en: "Gmail does not support attachment auto-fill. Follow these steps:",
+                })}
+              </span>
+              <span className="block pl-2 text-xs">
+                {t({
+                  ko: "① 'PDF 다운로드' 클릭 → 양식 PDF 저장",
+                  en: "① Click 'Download PDF' → save the manifest PDF",
+                })}
+              </span>
+              <span className="block pl-2 text-xs">
+                {t({
+                  ko: "② 'Gmail 열기' 클릭 → 본문 prefill 된 작성창 팝업",
+                  en: "② Click 'Open in Gmail' → compose popup with prefilled body",
+                })}
+              </span>
+              <span className="block pl-2 text-xs">
+                {t({
+                  ko: "③ 다운로드한 PDF 를 Gmail 작성창에 드래그하여 첨부",
+                  en: "③ Drag the downloaded PDF into the Gmail compose window",
+                })}
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex-1 min-h-0 space-y-4 overflow-auto px-2">
+            {/* 수신자 섹션 */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                {t({ ko: "수신자", en: "Recipients" })}
+              </Label>
+              {recipientCandidates.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-2">
+                  {t({
+                    ko: "배정된 승무원이 없습니다.",
+                    en: "No crew assigned.",
+                  })}
+                </p>
+              ) : (
+                <div className="space-y-1.5 rounded-md border border-border p-2">
+                  {recipientCandidates.map((r) => {
+                    const checked = r.email
+                      ? selectedEmails.has(r.email)
+                      : false;
+                    const noEmail = !r.email;
+                    return (
+                      <label
+                        key={`${r.empNo}-${r.role}`}
+                        className={cn(
+                          "flex items-center gap-2 px-2 py-1.5 rounded text-sm cursor-pointer hover:bg-accent/40 transition-colors",
+                          noEmail && "opacity-50 cursor-not-allowed",
+                        )}
+                      >
+                        <Checkbox
+                          checked={checked}
+                          disabled={noEmail}
+                          onCheckedChange={() => {
+                            if (r.email) toggleRecipient(r.email);
+                          }}
+                        />
+                        <Badge
+                          variant="outline"
+                          className="text-xs h-5 px-1.5 font-semibold uppercase shrink-0"
+                        >
+                          {r.role || "-"}
+                        </Badge>
+                        <span className="text-sm font-medium truncate">
+                          {r.name}
+                        </span>
+                        <span className="text-xs font-mono text-muted-foreground truncate ml-auto">
+                          {r.email || t({ ko: "이메일 없음", en: "no email" })}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 추가 수신자 — 승무원 외 임의 이메일 기입 */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                {t({
+                  ko: "추가 수신자",
+                  en: "Additional Recipients",
+                })}
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="email"
+                  value={extraEmailInput}
+                  onChange={(e) => setExtraEmailInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addExtraEmail();
+                    }
+                  }}
+                  placeholder={t({
+                    ko: "이메일 입력 후 Enter 또는 추가",
+                    en: "Enter email and press Enter or Add",
+                  })}
+                  className="h-8 text-sm flex-1"
+                  data-testid="pax-mail-extra-email-input"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addExtraEmail}
+                  disabled={!extraEmailInput.trim()}
+                  data-testid="pax-mail-extra-email-add"
+                >
+                  {t({ ko: "추가", en: "Add" })}
+                </Button>
+              </div>
+              {extraEmails.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {extraEmails.map((email) => (
+                    <Badge
+                      key={email}
+                      variant="outline"
+                      className="text-xs h-6 pl-2 pr-1 flex items-center gap-1 bg-accent/40"
+                    >
+                      <span className="font-mono">{email}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeExtraEmail(email)}
+                        aria-label={t({ ko: "제거", en: "Remove" })}
+                        className="rounded-sm hover:bg-accent p-0.5"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 본문 미리보기 — 사용자가 메일 클라이언트에서 추가 편집 가능하므로 readonly */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                {t({ ko: "본문 미리보기", en: "Body Preview" })}
+              </Label>
+              <Textarea
+                readOnly
+                value={buildMailBody()}
+                rows={12}
+                className="font-mono text-xs resize-none"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t({
+                  ko: "본문은 Gmail 작성창에서 발송 전 자유롭게 수정할 수 있습니다.",
+                  en: "You can edit the body freely in the Gmail compose window before sending.",
+                })}
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="flex-none flex-col sm:flex-row gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handlePrintPdf}
+              data-testid="pax-mail-download-pdf"
+              className="sm:mr-auto"
+              title={t({
+                ko: "양식 PDF 다운로드 (① 단계)",
+                en: "Download manifest PDF (step ①)",
+              })}
+            >
+              <Printer className="mr-1.5 h-4 w-4" />
+              {t({ ko: "① PDF 다운로드", en: "① Download PDF" })}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMailDialogOpen(false)}
+            >
+              {t({ ko: "취소", en: "Cancel" })}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSendMail}
+              disabled={selectedEmails.size + extraEmails.length === 0}
+              data-testid="pax-send-mail-confirm"
+            >
+              <Mail className="mr-1.5 h-4 w-4" />
+              {t({
+                ko: `② Gmail 열기 (${selectedEmails.size + extraEmails.length})`,
+                en: `② Open in Gmail (${selectedEmails.size + extraEmails.length})`,
+              })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* PDF 인쇄 전용 global CSS + portal — wb-manifest 패턴 동일 */}
+      <>
+        <style jsx global>{`
+          @media print {
+            @page {
+              size: A4 portrait;
+              margin: 0;
+            }
+            body > *:not(#pax-manifest-print-portal) {
+              display: none !important;
+            }
+            #pax-manifest-print-portal {
+              display: block !important;
+              position: static !important;
+              left: auto !important;
+              top: auto !important;
+              width: 210mm !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: white !important;
+              pointer-events: auto !important;
+              visibility: visible !important;
+            }
+            * {
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              box-sizing: border-box !important;
+            }
+          }
+        `}</style>
+
+        {isPrinting &&
+          typeof window !== "undefined" &&
+          createPortal(
+            <div
+              id="pax-manifest-print-portal"
+              style={{
+                position: "fixed",
+                left: 0,
+                top: 0,
+                width: "210mm",
+                visibility: "hidden",
+                pointerEvents: "none",
+                zIndex: -1,
+              }}
+            >
+              <SchedulePaxPrintView
+                flightDate={flightSummary?.flightDate ?? ""}
+                aircraftId={flightSummary?.aircraftId ?? ""}
+                departure={flightSummary?.departureHeliportId ?? ""}
+                arrival={flightSummary?.arrivalHeliportId ?? ""}
+                pilotName={pilotName}
+                crewRows={printCrewRows}
+                passengerRows={printPassengerRows}
+              />
+            </div>,
+            document.body,
+          )}
+      </>
     </TabsContent>
   );
 }

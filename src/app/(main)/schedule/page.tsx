@@ -38,7 +38,7 @@ function SchedulePageInner() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">(
-    "card",
+    "grid",
   );
   // 디폴트 dateRange: 오늘 ~ +6일 (next7). ScheduleFilters 의 defaultValue 와 일치해야
   // mount 직후 UI 표시와 실제 fetch params 가 동기화됨.

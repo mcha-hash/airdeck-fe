@@ -43,12 +43,6 @@ type LangMap = { ko: string; en: string };
 
 // BE enum 미확정 — sync 시점 추정값. BE 확정 후 src/lib/status.ts 로 이전 권장.
 const RISK_LEVEL_OPTIONS = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
-const BRIEFING_TYPE_OPTIONS = [
-  "PRE_FLIGHT",
-  "ROUTE",
-  "WEATHER",
-  "POST_FLIGHT",
-] as const;
 // aircraftStatus enum — BriefingSheetRequest 미포함(Response 전용). UI 표시 전용.
 const AIRCRAFT_STATUS_OPTIONS = ["AVAILABLE", "MAINTENANCE", "GROUNDED"] as const;
 
@@ -99,7 +93,6 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     if (briefingQuery.data && !hydrated) {
       const b = briefingQuery.data;
       setForm({
-        briefingType: b.briefingType,
         riskAssessment: b.riskAssessment,
         crewBriefing: b.crewBriefing,
         passengerBriefing: b.passengerBriefing,
@@ -222,23 +215,14 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
         </div>
       )}
 
-      {/* 폼 */}
-      <div className="grid grid-cols-2 gap-4">
-        <BriefingField
-          label={{ ko: "브리핑 유형", en: "Briefing Type" }}
-          options={BRIEFING_TYPE_OPTIONS}
-          value={form.briefingType ?? ""}
-          onChange={(v) => update("briefingType", v || undefined)}
-          disabled={isApproved}
-        />
-        <BriefingField
-          label={{ ko: "위험 등급", en: "Risk Level" }}
-          options={RISK_LEVEL_OPTIONS}
-          value={form.riskLevel ?? ""}
-          onChange={(v) => update("riskLevel", v || undefined)}
-          disabled={isApproved}
-        />
-      </div>
+      {/* 폼 — briefingType 필드는 BE 스키마에서 제거됨(2026-05-18 sync). RiskLevel 만 잔존. */}
+      <BriefingField
+        label={{ ko: "위험 등급", en: "Risk Level" }}
+        options={RISK_LEVEL_OPTIONS}
+        value={form.riskLevel ?? ""}
+        onChange={(v) => update("riskLevel", v || undefined)}
+        disabled={isApproved}
+      />
 
       <BriefingTextarea
         label={{ ko: "위험 평가", en: "Risk Assessment" }}

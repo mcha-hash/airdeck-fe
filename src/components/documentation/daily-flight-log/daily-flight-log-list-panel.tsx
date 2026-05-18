@@ -75,7 +75,7 @@ export function DailyFlightLogListPanel() {
         log.updatedAt ? new Date(log.updatedAt).toLocaleDateString() : "-",
     },
   ];
-  const [viewMode, setViewMode] = useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
 
   // BE query params — 날짜 범위 필터는 클라이언트 사이드 처리 (dateRange 객체)

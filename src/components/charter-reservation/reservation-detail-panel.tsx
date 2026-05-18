@@ -33,6 +33,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
+import { ComboboxHybrid } from "../ui/custom/combobox-hybrid";
 import {
   useReservationDetail,
   useCreateReservation,
@@ -89,7 +90,7 @@ const regions = [
   "Offshore",
   "Other",
 ];
-const internalExternalOptions = ["internal", "external"];
+const internalExternalOptions = ["INTERNAL", "EXTERNAL"];
 
 type FormState = {
   companyId: string;
@@ -114,7 +115,7 @@ const emptyForm: FormState = {
   contactCategory: "",
   purpose: "",
   region: "",
-  internalExternal: "external",
+  internalExternal: "EXTERNAL",
   passengerCount: 0,
   memo: "",
 };
@@ -293,7 +294,7 @@ export function ReservationDetailPanel({
         contactCategory: detail.contactCategory ?? "",
         purpose: detail.purpose ?? "",
         region: detail.region ?? "",
-        internalExternal: detail.internalExternal ?? "external",
+        internalExternal: detail.internalExternal ?? "EXTERNAL",
         passengerCount: detail.passengerCount ?? 0,
         memo: detail.memo ?? "",
       });
@@ -997,21 +998,17 @@ export function ReservationDetailPanel({
                         <Label htmlFor="purpose" className="text-sm">
                           {t({ ko: "목적", en: "Purpose" })}
                         </Label>
-                        <Select
+                        <ComboboxHybrid
+                          id="purpose"
                           value={form.purpose}
-                          onValueChange={(v) => update({ purpose: v })}
-                        >
-                          <SelectTrigger className="h-9 text-sm">
-                            <SelectValue placeholder="Select purpose" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {purposes.map((p) => (
-                              <SelectItem key={p} value={p}>
-                                {p}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          onChange={(v) => update({ purpose: v })}
+                          options={purposes}
+                          placeholder={t({
+                            ko: "선택 또는 입력",
+                            en: "Select or enter",
+                          })}
+                          className="h-9"
+                        />
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="internalExternal" className="text-sm">
@@ -1037,21 +1034,17 @@ export function ReservationDetailPanel({
                         <Label htmlFor="region" className="text-sm">
                           {t({ ko: "지역", en: "Region" })}
                         </Label>
-                        <Select
+                        <ComboboxHybrid
+                          id="region"
                           value={form.region}
-                          onValueChange={(v) => update({ region: v })}
-                        >
-                          <SelectTrigger className="h-9 text-sm">
-                            <SelectValue placeholder="Select region" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {regions.map((r) => (
-                              <SelectItem key={r} value={r}>
-                                {r}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          onChange={(v) => update({ region: v })}
+                          options={regions}
+                          placeholder={t({
+                            ko: "선택 또는 입력",
+                            en: "Select or enter",
+                          })}
+                          className="h-9"
+                        />
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="passengerCount" className="text-sm">

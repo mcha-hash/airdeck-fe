@@ -769,6 +769,17 @@ export function ScheduleDetailPanel({
                   onAdd={handleAddPassenger}
                   onRemove={handleRemovePassenger}
                   isAddPending={addPassengerMutation.isPending}
+                  crews={crews}
+                  crewList={crewList}
+                  flightSummary={{
+                    scheduleNo: schedule?.scheduleNo,
+                    aircraftId: schedule?.aircraftId,
+                    flightDate: schedule?.flightDate,
+                    departureHeliportId: schedule?.departureHeliportId,
+                    arrivalHeliportId: schedule?.arrivalHeliportId,
+                    etd: formatLocalTime(schedule?.etd),
+                    eta: formatLocalTime(schedule?.eta),
+                  }}
                 />
 
                 <TabsContent value="fpl" className="mt-0">

@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/types";
 import type { components } from "@/types/api";
 import { scheduleKeys } from "./schedule";
 
@@ -46,12 +47,17 @@ export async function fetchFlightplan(
 
 /**
  * FPL 생성 — POST /api/v1/flightplans?scheduleId=...
+ * upsertFlightplan 의 409 fallback 경로에선 skipErrorToast 로 첫 시도 토스트 억제.
  */
 async function createFlightplan(
   scheduleId: string,
-  body: FlightplanRequest
+  body: FlightplanRequest,
+  init?: { skipErrorToast?: boolean }
 ): Promise<Flightplan> {
-  return apiClient.post<Flightplan>(BASE, body, { query: { scheduleId } });
+  return apiClient.post<Flightplan>(BASE, body, {
+    query: { scheduleId },
+    ...init,
+  });
 }
 
 /**
@@ -66,6 +72,12 @@ async function updateFlightplan(
 
 /**
  * id 없으면 POST(생성), 있으면 PUT(수정).
+ *
+ * POST 시 409 (BE 엔 이미 FPL 존재) 가 발생하는 회귀가 있음 —
+ * GET /flightplans/{scheduleId}/versions 가 빈 배열 반환하지만 실제 DB 엔 row 있는
+ * BE 응답 불일치 또는 invalidate refetch 캐시 race window 가 원인.
+ * FPL 의 PK 가 scheduleId 라는 BE 정책 가정 하에 (line 817 schedule-fpl-tab 코멘트)
+ * 409 시 PUT /flightplans/{scheduleId} 로 자동 fallback — 사용자 입장에선 한 번에 저장 성공.
  */
 export async function upsertFlightplan(
   scheduleId: string,
@@ -75,7 +87,16 @@ export async function upsertFlightplan(
   if (existingId) {
     return updateFlightplan(existingId, body);
   }
-  return createFlightplan(scheduleId, body);
+  try {
+    // 첫 POST 는 toast 억제 — 409 fallback 경로에서 빨간 토스트 깜박임 방지.
+    return await createFlightplan(scheduleId, body, { skipErrorToast: true });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      // BE 엔 이미 있음 → PUT 으로 재시도. PK=scheduleId 가정.
+      return updateFlightplan(scheduleId, body);
+    }
+    throw err;
+  }
 }
 
 /**

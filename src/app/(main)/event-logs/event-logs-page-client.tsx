@@ -14,7 +14,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 export default function EventLogsPageClient() {
   const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(55);
-  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [selectedLog, setSelectedLog] = React.useState<SystemEventLog | null>(
     null
   );
