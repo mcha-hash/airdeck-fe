@@ -11,7 +11,6 @@
 
 - [도메인 정의서](./1-domain-definition.md)
 - [PRD](./2-prd.md)
-- [사용자 시나리오](./3-user-scenario.md)
 - [프로젝트 구조](./4-project-structure.md)
 
 ### 변경 이력
@@ -20,7 +19,7 @@
 | ----- | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 1.1.0 | 2026-04-17 | junghoon | 검토 기반 수정: 카디널리티, SystemSettings, ete 타입, 관계 누락, FK 정책 수정                                                                                                                                                                                                                                                                                                                                                                              |
-| 2.0.0 | 2026-04-20 | junghoon | snake_case 전면 개편, 20개 테이블 구조로 재설계 (USER/ROLE/PERMISSION 제거, briefing_packet/weight_balance 등 신규 테이블 추가)                                                                                                                                                                                                                                                                                                                            |
+| 2.0.0 | 2026-04-20 | junghoon | snake_case 전면 개편, 20개 테이블 구조로 재설계 (USER/ROLE/PERMISSION 제거, briefing_sheet/weight_balance 등 신규 테이블 추가)                                                                                                                                                                                                                                                                                                                            |
 | 2.0.1 | 2026-04-21 | junghoon | status/enum 값 대/소문자 정렬 (lowercase → UPPERCASE + underscore), BE 반환값 합의 반영                                                                                                                                                                                                                                                                                                                                                                    |
 | 2.0.2 | 2026-04-24 | junghoon | (예정) 7개 테이블 PK 비즈니스 키 전환 반영 — `aircraft_info.registration_no`, `crew_member.employee_no`, `customer_company.business_no`, `customer_passenger.email`, `heliport_info.heliport_code`, `reservation_contract.contract_no`, `frontend_setting.setting_key`. ERD 본문 필드 테이블/mermaid 의 `uuid id PK` 표기 일괄 교체는 다음 개정에서 진행.                                                                                                  |
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 3종 엔티티 제거 — reservation_contract 가 operation_schedule 에 1:N 직결, 탑승객 명단과 승무원 배정은 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존).                                                                                                                                      |
@@ -42,9 +41,9 @@ erDiagram
     %% 운항 도메인
     operation_schedule ||--|| operation_flightplan : "has"
     operation_schedule ||--o{ weight_balance : "documents"
-    operation_schedule ||--|| briefing_packet : "has"
+    operation_schedule ||--|| briefing_sheet : "has"
     operation_schedule }o--|| daily_operation_log : "belongs_to"
-    weather_cache ||--o{ briefing_packet : "references"
+    weather_cache ||--o{ briefing_sheet : "references"
 
     %% 자원 도메인
     aircraft_info ||--o{ operation_schedule : "operates"
@@ -55,12 +54,12 @@ erDiagram
     heliport_info ||--o{ operation_schedule : "destination"
 
     %% 파일 메타데이터
-    file_metadata ||--|| briefing_packet : "documents"
+    file_metadata ||--|| briefing_sheet : "documents"
     file_metadata ||--|| operation_flightplan : "documents"
     file_metadata ||--|| weight_balance : "documents"
     file_metadata ||--|| daily_operation_log : "documents"
 
-    %% 독립 엔티티 (관계 없음): app_setting, system_event_log
+    %% 독립 엔티티 (관계 없음): app_setting, system_event_log, transaction_log
     %% v2.2.0: reservation_schedule, flight_passenger_manifest, operation_crew 제거
     %% → 탑승객/승무원은 operation_schedule 의 임베디드 리스트(passengers[]/crew_assignments[]) 로 통합
 ```
@@ -127,12 +126,12 @@ erDiagram
 erDiagram
     operation_schedule ||--|| operation_flightplan : "has"
     operation_schedule ||--o{ weight_balance : "documents"
-    operation_schedule ||--|| briefing_packet : "has"
+    operation_schedule ||--|| briefing_sheet : "has"
     operation_schedule }o--|| daily_operation_log : "belongs_to"
     aircraft_info ||--o{ operation_schedule : "operates"
     heliport_info ||--o{ operation_schedule : "origin"
     heliport_info ||--o{ operation_schedule : "destination"
-    weather_cache ||--o{ briefing_packet : "references"
+    weather_cache ||--o{ briefing_sheet : "references"
     reservation_contract ||--o{ operation_schedule : "produces"
 
     operation_schedule {
@@ -178,7 +177,7 @@ erDiagram
         datetime updated_at
     }
 
-    briefing_packet {
+    briefing_sheet {
         uuid id PK
         uuid operation_schedule_id FK
         uuid weather_cache_id FK
@@ -319,7 +318,7 @@ erDiagram
 
 ```mermaid
 erDiagram
-    file_metadata ||--|| briefing_packet : "documents"
+    file_metadata ||--|| briefing_sheet : "documents"
     file_metadata ||--|| operation_flightplan : "documents"
     file_metadata ||--|| weight_balance : "documents"
     file_metadata ||--|| daily_operation_log : "documents"
@@ -370,6 +369,16 @@ erDiagram
         datetime event_time
         datetime created_at
     }
+
+    transaction_log {
+        uuid id PK
+        string endpoint
+        string target_id
+        string action
+        string user_id
+        datetime time
+        json context
+    }
 ```
 
 ---
@@ -414,7 +423,7 @@ erDiagram
 
 ### 3.3 reservation_schedule (예약 스케줄) — ⚠️ **DEPRECATED (2026-04-23)**
 
-> **이 테이블은 제거되었습니다.** `operation_schedule`(§3.11)로 병합 — `04-backend-todo.md` 완료 #4 참조.
+> **이 테이블은 제거되었습니다.** `operation_schedule`(§3.11)로 병합.
 > 엔드포인트 `/api/v1/reservation-schedules/*` 및 `/api/v1/reservation-contracts/{id}/schedules/*` 폐기, `ScheduleCreateFlatRequest`·`ScheduleFullResponse` 스키마 제거.
 > reservation↔operation_schedule 연결 FK는 후속 작업 #5에서 추가 예정.
 
@@ -623,7 +632,7 @@ erDiagram
 | created_at              | DateTime     | NOT NULL                          | 생성 일시                                     |
 | updated_at              | DateTime     | NOT NULL                          | 수정 일시                                     |
 
-### 3.14 briefing_packet (운항 브리핑 자료)
+### 3.14 briefing_sheet (운항 브리핑 자료)
 
 운항 브리핑 자료 (기상/NOTAM/지도 요약).
 
@@ -742,6 +751,27 @@ erDiagram
 | event_time  | DateTime     | NOT NULL | 이벤트 발생 시각                               |
 | created_at  | DateTime     | NOT NULL | 레코드 생성 일시                               |
 
+### 3.21 transaction_log (트랜잭션 로그)
+
+HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 없음). system_event_log 가 비즈니스 이벤트(create/update/delete/login)를 의미 단위로 영속하는 반면, transaction_log 는 변경 endpoint 호출 자체를 raw 하게 적재하여 row 단위 변경 이력(history) 조회와 endpoint/action distinct 메타 조회를 지원한다.
+
+| 필드명    | 타입         | 제약조건 | 설명                                          |
+| --------- | ------------ | -------- | --------------------------------------------- |
+| id        | UUID         | PK       | 로그 고유 ID                                  |
+| endpoint  | String       | NOT NULL | 호출된 API endpoint (prefix 검색 대상)        |
+| target_id | String       | -        | 대상 row 식별자 (UUID 또는 자연키 — string 단일화) |
+| action    | String(Enum) | NOT NULL | HTTP method (POST, PUT, PATCH, DELETE)        |
+| user_id   | String       | -        | 호출 사용자 ID                                |
+| time      | DateTime     | NOT NULL | 호출 시각                                     |
+| context   | JSON         | -        | 추가 컨텍스트 (자유 key/value)                |
+
+**제공 endpoint**:
+
+- `GET /api/v1/system/transaction-logs` — userId / endpoint prefix / action / time range 필터 검색
+- `GET /api/v1/system/transaction-logs/history` — endpoint + targetId 기반 row 변경 이력 (action/userId 선택)
+- `GET /api/v1/system/transaction-logs/endpoints` — 누적된 endpoint distinct 목록
+- `GET /api/v1/system/transaction-logs/actions` — 사용 가능한 action enum 목록
+
 ---
 
 ## 4. 관계 명세
@@ -759,15 +789,15 @@ erDiagram
 | ~~crew_member → operation_crew~~                     | ~~1 : \*~~   | ⚠️ **제거됨 (v2.2.0)** — 임베디드 통합                                                                                        |
 | operation_schedule → operation_flightplan            | 1 : 1        | 운항은 정확히 1개의 비행계획서 보유                                                                                           |
 | operation_schedule → weight_balance                  | 1 : \*       | 운항은 여러 W&B 이력을 가질 수 있음                                                                                           |
-| operation_schedule → briefing_packet                 | 1 : 1        | 운항은 정확히 1개의 브리핑 자료 보유                                                                                          |
+| operation_schedule → briefing_sheet                 | 1 : 1        | 운항은 정확히 1개의 브리핑 자료 보유                                                                                          |
 | operation_schedule → daily_operation_log             | \* : 1       | 여러 운항이 1일 로그에 속함                                                                                                   |
 | aircraft_info → operation_schedule                   | 1 : \*       | 기체는 여러 운항에 배정                                                                                                       |
 | crew_member → crew_experience                        | 1 : \*       | 승무원은 여러 기종별 경력 보유                                                                                                |
 | heliport_info → heliport_clearance                   | 1 : \*       | 헬리포트는 여러 인가 이력 보유                                                                                                |
 | heliport_info → operation_schedule (origin)          | 1 : \*       | 헬리포트는 여러 운항의 출발지                                                                                                 |
 | heliport_info → operation_schedule (destination)     | 1 : \*       | 헬리포트는 여러 운항의 목적지                                                                                                 |
-| weather_cache → briefing_packet                      | \* : 0..1    | 기상 캐시는 브리핑에 참조될 수 있음                                                                                           |
-| file_metadata ↔ 문서 엔티티                          | 1 : 1        | 각 문서(briefing_packet, operation_flightplan, weight_balance, daily_operation_log)는 파일 메타데이터 1개 소유                |
+| weather_cache → briefing_sheet                      | \* : 0..1    | 기상 캐시는 브리핑에 참조될 수 있음                                                                                           |
+| file_metadata ↔ 문서 엔티티                          | 1 : 1        | 각 문서(briefing_sheet, operation_flightplan, weight_balance, daily_operation_log)는 파일 메타데이터 1개 소유                |
 
 ---
 
@@ -1022,7 +1052,7 @@ reservation_contract (예약 계약, status: CONFIRMED)
             ├─ crew_assignments[] (임베디드: PIC 필수, SIC/Crew 선택)
             ├─ passengers[] (임베디드 스냅샷: name_snapshot/contact_snapshot 복사)
             ├─ operation_flightplan (비행계획서)
-            ├─ briefing_packet (브리핑 자료)
+            ├─ briefing_sheet (브리핑 자료)
             ├─ weight_balance (W&B 계산)
             │
             └─ → (실제 운항)
@@ -1118,7 +1148,7 @@ operation_schedule.passengers[] (운항 탑승객 명단, 임베디드 리스트
 | reservation_contract → customer_company   | RESTRICT  | 고객사 삭제 시 계약 삭제 불가                                       |
 | operation_schedule → reservation_contract | SET NULL  | **v2.2.0**: 계약 삭제 시 운항의 계약 참조만 제거 (운항 자체는 보존) |
 | operation_flightplan → operation_schedule | CASCADE   | 운항 삭제 시 비행계획서 자동 삭제                                   |
-| briefing_packet → operation_schedule      | CASCADE   | 운항 삭제 시 브리핑 자동 삭제                                       |
+| briefing_sheet → operation_schedule      | CASCADE   | 운항 삭제 시 브리핑 자동 삭제                                       |
 | weight_balance → operation_schedule       | CASCADE   | 운항 삭제 시 W&B 자동 삭제                                          |
 | daily_operation_log → operation_date      | -         | 날짜는 유니크하며 단일 레코드                                       |
 | crew_experience → crew_member             | CASCADE   | 승무원 삭제 시 기종별 경력 자동 삭제                                |
@@ -1199,7 +1229,7 @@ flight_cost {
 1. **스키마 생성**: 모든 테이블 및 인덱스 생성 (롤백 계획 수립)
 2. **마스터 데이터**: aircraft_info, heliport_info, crew_member, customer_company 로드
 3. **운영 데이터**: reservation_contract, operation_schedule (crew_assignments[]/passengers[] 임베디드 포함) 이행
-4. **문서 데이터**: operation_flightplan, briefing_packet, weight_balance, daily_operation_log 이행
+4. **문서 데이터**: operation_flightplan, briefing_sheet, weight_balance, daily_operation_log 이행
 5. **검증 및 테스트**: FK, UNIQUE 제약 검증 및 비즈니스 규칙 테스트, 임베디드 스냅샷 무결성 검증
 
 ### 10.3 검증 체크리스트
@@ -1222,9 +1252,8 @@ flight_cost {
 
 - [도메인 정의서](./1-domain-definition.md) — 엔티티 상세 정의 및 비즈니스 규칙
 - [PRD](./2-prd.md) — 제품 요구사항 및 기술 스택
-- [사용자 시나리오](./3-user-scenario.md) — 사용자 관점의 기능 요구사항
 - [프로젝트 구조](./4-project-structure.md) — 코드 구조 및 구현 원칙
-- [실행계획](./02-execution-plan.md) — Phase 별 백엔드 API 연동 체크리스트 및 진행 상황 (구 `100-backend-sync.md` 통합)
+- [실행계획](./7-execution-plan.md) — Phase 별 백엔드 API 연동 체크리스트 및 진행 상황 (구 `100-backend-sync.md` 통합)
 - [도메인 관계 가이드 (FE 상세 폼 참조)](./10-domain-relations.md) — 본 ERD를 바탕으로 예약/운항/자원 관계·상태 전환·UX 체크포인트를 추린 FE 개발 참조 요약본
 
 ---

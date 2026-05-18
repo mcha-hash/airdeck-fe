@@ -9,6 +9,7 @@ interface Props {
   date: string | null | undefined; // "YYYY-MM-DD"
   warnDays?: number; // 기본 30
   className?: string;
+  variant?: "badge" | "parens"; // 기본 "badge" (기존 동작)
 }
 
 // 만료일 표시 규칙:
@@ -16,7 +17,7 @@ interface Props {
 // - 임박(0 < D ≤ warnDays): text-warning + "Dn" badge
 // - 유효(D > warnDays): text-muted-foreground
 // - null/undefined: "-" muted
-export function ExpiryCell({ date, warnDays = 30, className }: Props) {
+export function ExpiryCell({ date, warnDays = 30, className, variant = "badge" }: Props) {
   const { t } = useLanguage();
   if (!date) {
     return <span className={cn("text-muted-foreground text-xs", className)}>-</span>;
@@ -27,6 +28,33 @@ export function ExpiryCell({ date, warnDays = 30, className }: Props) {
   } catch {
     return <span className={cn("text-muted-foreground text-xs font-mono", className)}>{date}</span>;
   }
+
+  if (variant === "parens") {
+    if (daysLeft <= 0) {
+      return (
+        <span className={cn("inline-flex items-center gap-1.5", className)}>
+          <span className="font-mono text-xs text-destructive">{date}</span>
+          <span className="text-xs text-destructive font-medium">({t({ ko: "만료", en: "EXPIRED" })})</span>
+        </span>
+      );
+    }
+    if (daysLeft <= warnDays) {
+      return (
+        <span className={cn("inline-flex items-center gap-1.5", className)}>
+          <span className="font-mono text-xs text-warning">{date}</span>
+          <span className="font-mono text-xs text-warning">(D-{daysLeft})</span>
+        </span>
+      );
+    }
+    return (
+      <span className={cn("inline-flex items-center gap-1.5", className)}>
+        <span className="font-mono text-xs text-muted-foreground">{date}</span>
+        <span className="font-mono text-xs text-muted-foreground">(D-{daysLeft})</span>
+      </span>
+    );
+  }
+
+  // variant === "badge" (기본)
   if (daysLeft <= 0) {
     return (
       <span className={cn("inline-flex items-center gap-1.5", className)}>

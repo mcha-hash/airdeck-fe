@@ -25,8 +25,7 @@ import { useWaypointList } from "@/services/waypoint";
 import { useLanguage } from "@/components/layout/language-provider";
 import { militaryPermitSchema, flattenIssues } from "@/lib/form-validation";
 import type { MilitaryPermit, MilitaryPermitRequest } from "@/services/military-permit";
-
-const STATUS_OPTIONS = ["ACTIVE", "EXPIRED", "REVOKED"] as const;
+import { MILITARY_PERMIT_STATUS, statusLabel } from "@/lib/status";
 
 interface MilitaryPermitsDetailPanelProps {
   permit: MilitaryPermit | null;
@@ -308,9 +307,9 @@ export function MilitaryPermitsDetailPanel({
                             {t({ ko: "— 없음 —", en: "— None —" })}
                           </span>
                         </SelectItem>
-                        {STATUS_OPTIONS.map((s) => (
-                          <SelectItem key={s} value={s}>
-                            {s}
+                        {Object.keys(MILITARY_PERMIT_STATUS).map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {statusLabel(t, MILITARY_PERMIT_STATUS[k].label)}
                           </SelectItem>
                         ))}
                       </SelectContent>

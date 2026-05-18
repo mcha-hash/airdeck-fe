@@ -31,7 +31,6 @@ UI 관련 작업(기능 추가·버그 수정·리팩토링·리뷰)을 적절�
 
 - **`@docs/9-style-guide.md`** (필수) — 색상(OKLCH)·타이포·간격·§7 컴포넌트 패턴·§9 상호작용
 - **`@docs/4-project-structure.md`** §4.4 공통 컴포넌트(PageHeader·StatusBadge·ConfirmDialog·DataTable), §4.5 확장 UI(`ui/custom/`)
-- **`@docs/8-wireframe.md`** — 해당 도메인 와이어프레임 (적용 가능 시)
 
 ### 3. 반례 (스타일 가이드 위반 금지) — 에이전트 프롬프트에 명시 전달
 

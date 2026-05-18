@@ -1,6 +1,5 @@
 # services/ 디렉터리 규칙
 
-> 참조: [docs/100-backend-sync.md](../../docs/100-backend-sync.md) 0.8 항목
 > 참조: [docs/4-project-structure.md](../../docs/4-project-structure.md) 6장
 
 ## 파일 구성

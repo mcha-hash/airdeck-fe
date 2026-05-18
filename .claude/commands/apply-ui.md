@@ -45,7 +45,6 @@
 
    - **🚨 스타일 가이드 필수 준수 — 구현 시작 전 반드시 읽어야 할 문서:**
      - **@docs/9-style-guide.md** — 색상(OKLCH)·타이포그래피·간격·컴포넌트 패턴·카드 스타일·상호작용 패턴 전 범위. **특히 §7(컴포넌트 스타일 패턴), §8(레이아웃 패턴)을 먼저 숙지할 것.**
-     - **@docs/8-wireframe.md** — §1 전체 레이아웃, §2 공통 패턴(List-Detail, Card 뷰, DetailPanel 폼 구조), 해당 도메인 페이지별 와이어프레임.
      - **@docs/4-project-structure.md** §4.4 공통 컴포넌트(PageHeader·StatusBadge·ConfirmDialog·DataTable), §4.5 확장 UI(`ui/custom/`의 DatePickerHybrid·TimePickerHybrid), §13 Status 배지 규칙.
 
    - **구현 전 체크리스트 (매번 확인)**:
@@ -72,7 +71,7 @@
    - 기존 테스트 스위트(33개) 보존 + 신규 컴포넌트에 테스트 추가 (커버리지 80% 기준, Jest + RTL).
 
 6. **문서 후속**
-   - 신규 페이지 추가 시 `@docs/02-execution-plan.md` 변경 이력에 버전 bump 및 Phase 체크박스 반영.
+   - 신규 페이지 추가 시 `@docs/7-execution-plan.md` 변경 이력에 버전 bump 및 Phase 체크박스 반영.
 
 7. **보고**
    - 반영 항목 목록, 신규 파일, 추가된 테스트 수, lint/test 결과.

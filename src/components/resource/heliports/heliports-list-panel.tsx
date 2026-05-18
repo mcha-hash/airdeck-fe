@@ -24,6 +24,7 @@ import { HeliportCard } from "./heliport-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HELIPORT_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { Badge } from "@/components/ui/badge";
 
 interface HeliportsListPanelProps {
   heliports: Heliport[];
@@ -62,6 +63,20 @@ export function HeliportsListPanel({
       { header: t({ ko: "이름", en: "Name" }), cell: (h) => h.heliportName ?? "-" },
       { header: t({ ko: "지역", en: "Region" }), cell: (h) => h.region ?? "-" },
       {
+        header: t({ ko: "유형", en: "Type" }),
+        cell: (h) =>
+          h.heliportType ? (
+            <Badge
+              variant="outline"
+              className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20"
+            >
+              {h.heliportType}
+            </Badge>
+          ) : (
+            "-"
+          ),
+      },
+      {
         header: t({ ko: "상태", en: "Status" }),
         cell: (h) => (
           <StatusBadge
@@ -69,6 +84,57 @@ export function HeliportsListPanel({
             value={(h.status ?? "").toUpperCase()}
           />
         ),
+      },
+      {
+        header: t({ ko: "연락처", en: "Contact Phone" }),
+        cell: (h) => h.contactPhone ?? "-",
+        cellClassName: "font-mono text-xs whitespace-nowrap",
+      },
+      {
+        header: t({ ko: "운영시간", en: "Operating Hours" }),
+        cell: (h) => h.operatingHours ?? "-",
+        cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+      },
+      {
+        header: t({ ko: "시설", en: "Facilities" }),
+        cell: (h) => {
+          const chips: React.ReactNode[] = [];
+          if (h.fuelAvailable)
+            chips.push(
+              <Badge
+                key="fuel"
+                variant="outline"
+                className="text-xs h-5 px-1.5 bg-amber-500/10 text-amber-600 border-amber-500/20"
+              >
+                {t({ ko: "급유", en: "Fuel" })}
+              </Badge>
+            );
+          if (h.nightOps)
+            chips.push(
+              <Badge
+                key="night"
+                variant="outline"
+                className="text-xs h-5 px-1.5 bg-indigo-500/10 text-indigo-600 border-indigo-500/20"
+              >
+                {t({ ko: "야간", en: "Night" })}
+              </Badge>
+            );
+          if (h.obstacleFree)
+            chips.push(
+              <Badge
+                key="clear"
+                variant="outline"
+                className="text-xs h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20"
+              >
+                {t({ ko: "장애물無", en: "Clear" })}
+              </Badge>
+            );
+          return chips.length > 0 ? (
+            <div className="flex flex-wrap gap-1">{chips}</div>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          );
+        },
       },
     ],
     [t]

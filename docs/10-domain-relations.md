@@ -12,14 +12,13 @@
 
 - [도메인 정의서](./1-domain-definition.md)
 - [PRD](./2-prd.md)
-- [ERD](./01-erd.md) — 엔티티/필드/제약 상세 (본 문서는 여기서 파생)
-- [실행계획](./02-execution-plan.md)
+- [ERD](./6-erd.md) — 엔티티/필드/제약 상세 (본 문서는 여기서 파생)
+- [실행계획](./7-execution-plan.md)
 - [스타일 가이드](./9-style-guide.md)
-- [백엔드 도메인 핸드오프](./03-backend-domain-handoff.md) — BE 공유용 재구성 (상태 전환 트리거·자원 배정·app_setting 분할)
 
 ## 목적
 
-프런트엔드에서 **예약(reservation) / 운항(operation) / 자원(resource) / 문서(document)** 관련 상세 폼을 작성할 때, 엔티티 관계와 상태 전환 규칙을 한눈에 확인할 수 있도록 정리한 **개발 참조 가이드**. ERD(`01-erd.md`)는 DB 스키마 기준의 전체 명세이고, 본 문서는 그중 FE 구현에 직접 영향을 주는 관계·상태·UX 주의점을 추려낸 **실무 요약본**이다.
+프런트엔드에서 **예약(reservation) / 운항(operation) / 자원(resource) / 문서(document)** 관련 상세 폼을 작성할 때, 엔티티 관계와 상태 전환 규칙을 한눈에 확인할 수 있도록 정리한 **개발 참조 가이드**. ERD(`6-erd.md`)는 DB 스키마 기준의 전체 명세이고, 본 문서는 그중 FE 구현에 직접 영향을 주는 관계·상태·UX 주의점을 추려낸 **실무 요약본**이다.
 
 > **사용 방법**: 새 상세 폼·상태 전환·관계 처리 기능을 구현하기 전에 본 문서에서 해당 엔티티 섹션과 **§8 PM 관점 체크포인트**를 먼저 확인할 것.
 
@@ -115,11 +114,11 @@ customer_passenger  ↘  operation_schedule.passengers[].customer_passenger_id (
 | 문서                   | operation_schedule 관계   | 비고                                                 |
 | ---------------------- | ------------------------- | ---------------------------------------------------- |
 | `operation_flightplan` | 1:1                       | FPL. DRAFT→FILED→APPROVED→ACTIVE→CLOSED              |
-| `briefing_packet`      | 1:1                       | 기상/NOTAM 요약. `weather_cache` 참조(N:0..1)        |
+| `briefing_sheet`      | 1:1                       | 기상/NOTAM 요약. `weather_cache` 참조(N:0..1)        |
 | `weight_balance`       | **1:N**                   | 재계산 이력 누적. DRAFT→CALCULATED→APPROVED→EXECUTED |
 | `daily_operation_log`  | N:1                       | 날짜당 1건(`operation_date` UNIQUE, **B-021**)       |
 | `file_metadata`        | 각 문서와 1:1             | 실파일 메타, `document_type` enum 구분               |
-| `weather_cache`        | briefing_packet 경유 참조 | 외부 기상 API 캐시, `valid_until`로 유효성 제어      |
+| `weather_cache`        | briefing_sheet 경유 참조 | 외부 기상 API 캐시, `valid_until`로 유효성 제어      |
 
 `weight_balance`만 1:N인 이유: 탑승객 변경·연료 재확인 등으로 W&B를 재계산할 때 **이력을 보존**해야 하기 때문.
 
@@ -148,7 +147,7 @@ operation_schedule  [PENDING]
     ├─ passengers[] 에 탑승객 스냅샷 임베디드 (name/contact 복사)
     ├─ 헬리포트 인가 검증 (B-019)
     ├─ FPL 승인              → [CONFIRMED] (B-011)
-    ├─ briefing_packet / weight_balance / operation_flightplan 작성
+    ├─ briefing_sheet / weight_balance / operation_flightplan 작성
     │
     │ ATD 기록               → [IN_FLIGHT] (B-012)
     │ ATA 기록               → [FINISHED]  (B-013)

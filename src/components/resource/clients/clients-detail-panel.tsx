@@ -15,21 +15,13 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { ComboboxHybrid } from "@/components/ui/custom/combobox-hybrid";
 import { Loader2, X, Trash2, Save, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Company, CompanyRequest } from "@/services/company";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
-
-// BE enum 확정 전 기본값
-const COMPANY_CATEGORY_OPTIONS = [
-  "CHARTER",
-  "MAINTENANCE",
-  "FUEL",
-  "GOVERNMENT",
-  "MEDICAL",
-  "OTHER",
-] as const;
+import { COMPANY_CATEGORY, COMPANY_STATUS, statusLabel } from "@/lib/status";
 
 interface ClientsDetailPanelProps {
   client: Company | null;
@@ -220,20 +212,14 @@ export function ClientsDetailPanel({
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">{t({ ko: "업종", en: "Category" })}</Label>
-                      {/* BE enum 확정 전 기본값 */}
-                      <Select
+                      {/* BE enum 확정 전 기본값 — ComboboxHybrid 로 enum 선택 + 자유 입력 허용 */}
+                      <ComboboxHybrid
+                        id="category"
                         value={formData.category ?? ""}
-                        onValueChange={(v) => update("category", v || undefined)}
-                      >
-                        <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {COMPANY_CATEGORY_OPTIONS.map((c) => (
-                            <SelectItem key={c} value={c}>{c}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        onChange={(v) => update("category", v || undefined)}
+                        options={Object.keys(COMPANY_CATEGORY)}
+                        placeholder={t({ ko: "선택", en: "Select" })}
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t({ ko: "상태", en: "Status" })}</Label>
@@ -245,8 +231,11 @@ export function ClientsDetailPanel({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+                          {Object.keys(COMPANY_STATUS).map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {statusLabel(t, COMPANY_STATUS[k].label)}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>

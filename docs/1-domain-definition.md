@@ -11,9 +11,8 @@
 ### 참조 문서
 
 - [PRD](./2-prd.md)
-- [사용자 시나리오](./3-user-scenario.md)
 - [프로젝트 구조](./4-project-structure.md)
-- [ERD](./01-erd.md)
+- [ERD](./6-erd.md)
 - [도메인 관계 가이드](./10-domain-relations.md)
 
 ### 변경 이력
@@ -24,7 +23,7 @@
 | 1.0.0 | 2026-04-16 | junghoon | 최초 작성                                                                                                                                                        |
 | 1.1.0 | 2026-04-16 | junghoon | PermitStatus 흐름 정비, PassengerInfo/Passenger 역할 구분, 권한 모델 보강(P007, Sales Rep), 비즈니스 규칙 섹션 신설, CrewScheduleEntry¹ 엔티티 추가, FlightSegment↔FlightSchedule 참조 관계 명시 |
 | 1.2.0 | 2026-04-16 | junghoon | 문서 교차 검토 반영 — Heliport status 필드 추가, P003 설명 보완, Executed 자동 전환 조건 명시, 스케줄 수동 생성 명확화, CrewScheduleEntry 취소 시 삭제 규칙, planned→confirmed 전환 조건에 허가 추가 |
-| 2.0.0 | 2026-04-20 | junghoon | snake_case 20개 테이블 스키마로 전면 개편: 도메인 재분류 (Sales/Operation/Resource/System), Keycloak 인증 이관, 신규 엔티티 추가 (crew_experience, briefing_packet, weight_balance, operation_flightplan, weather_cache, file_metadata, heliport_clearance, system_event_log) |
+| 2.0.0 | 2026-04-20 | junghoon | snake_case 20개 테이블 스키마로 전면 개편: 도메인 재분류 (Sales/Operation/Resource/System), Keycloak 인증 이관, 신규 엔티티 추가 (crew_experience, briefing_sheet, weight_balance, operation_flightplan, weather_cache, file_metadata, heliport_clearance, system_event_log) |
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 도메인 엔티티/필드 네이밍 정렬 (TitleCase/camelCase), 예약 상태 5단계로 통일, USER/ROLE/PERMISSION 레이어 제거 반영, 엔티티명 FE TS 기준 통합 (ReservationContract, OperationSchedule, AircraftInfo, CustomerCompany, CustomerPassenger 등) |
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 엔티티 제거 — reservation_contract → operation_schedule 직결 (1:N), 탑승객·승무원 리스트를 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존) |
 | 2.3.0 | 2026-05-12 | junghoon | §2.5 Documentation 보강 — 4종 출력 문서(FPL · W&B · Briefing Sheet · Daily Flight Log) 의 PK 전략(scheduleID+version 3종, operation_date 1종)·PDF 컨트롤러 분리·단일 file_metadata 통합 보관 명시. Management 페이지의 후속 admin 기능 TODO 연결 |
@@ -132,9 +131,9 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 - operation_schedule: 개별 운항편 (출발지, 목적지, 시간, 항공기) — 승무원 배정(`crew_assignments[]`) 과 탑승객 명단(`passengers[]`) 을 임베디드 리스트로 보유
 - operation_flightplan: 비행계획서 (ICAO FPL 양식 기반)
-- briefing_packet: 운항 브리핑 자료 (기상, NOTAM, 지도)
+- briefing_sheet: 운항 브리핑 자료 (기상, NOTAM, 지도)
 - weight_balance: 중량 및 평형 계산 문서
-- weather_cache: 외부 기상 API 캐시 (briefing_packet에 참조)
+- weather_cache: 외부 기상 API 캐시 (briefing_sheet에 참조)
 
 **주요 기능**:
 
@@ -183,9 +182,9 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 | 출력 문서 | PK | 개정 처리 | Data 엔티티 |
 |---|---|---|---|
-| FPL (Flight Plan) | `scheduleId` (UUID, operation_schedule FK) | `version` 필드 +1 | `operation_flightplan` ※ BE 데이터 저장은 폐기, PDF 첨부 only (04-backend-todo #17) |
+| FPL (Flight Plan) | `scheduleId` (UUID, operation_schedule FK) | `version` 필드 +1 | `operation_flightplan` ※ BE 데이터 저장은 폐기, PDF 첨부 only |
 | Weight & Balance | `scheduleId` (UUID) | `version` 필드 +1 (1:N 이력 보존) | `weight_balance` |
-| Briefing Sheet | `scheduleId` (UUID) | `version` 필드 +1 | `briefing_packet` ※ Data 모델 관계 확정 필요 (04-backend-todo #18) |
+| Briefing Sheet | `scheduleId` (UUID) | `version` 필드 +1 | `briefing_sheet` ※ Data 모델 관계 확정 필요 |
 | Daily Flight Log | `operation_date` (DATE) | 날짜당 1건(B-021 UNIQUE) — 수정만 가능 | `daily_operation_log` |
 
 #### Endpoint 분리 원칙
@@ -194,8 +193,6 @@ CANCELED (취소) ← 어느 단계에서든 가능
 - **Document Data CRUD**: `/api/v1/operational-schedules/{id}/wb`·`/briefing`·`/flightplan` (Briefing Sheet 의 Data 모델은 미확정).
 - **단일 File DB**: 4종 PDF 파일은 모두 `file_metadata` 1개 스키마에 통합 보관. `DocumentResponse.type` enum (`FPL | WB | BRIEFING_SHEET | DAILY_FLIGHT_LOG`).
 
-> 상세 endpoint 매트릭스는 [백엔드 도메인 핸드오프 §6](./03-backend-domain-handoff.md#6-운항-문서-관계), 미해결 BE 요청은 [백엔드 수정 요청 #18 / #19](./04-backend-todo.md) 참조.
-
 **서브 페이지**:
 
 #### 2.5.1 Briefing (브리핑)
@@ -203,7 +200,7 @@ CANCELED (취소) ← 어느 단계에서든 가능
 **경로**: `/documentation/briefing`
 
 - 운항별 브리핑 자료 생성 (기상, NOTAM, 경로 요약)
-- briefing_packet 엔티티로 중앙화 관리
+- briefing_sheet 엔티티로 중앙화 관리
 - weather_cache 참조로 기상 정보 통합
 - file_metadata 연동으로 파일 저장 관리
 
@@ -215,7 +212,7 @@ CANCELED (취소) ← 어느 단계에서든 가능
 - 문서 타입별 분류 (FPL, WB, BRIEFING_SHEET, DAILY_FLIGHT_LOG)
 - 업로드 상태 추적 (`PENDING` / `COMPLETED` / `FAILED`)
 - **현재**: Trash / Archive 라이프사이클 통합 관리 (ADMINISTRATOR 전용)
-- **예정**: BE Swagger 의 file_metadata 관리 endpoint 확정 후, 전수 조회·중복 탐지·메타 강제 수정·CSV export 등 본격 admin 기능 추가 (04-backend-todo #19)
+- **예정**: BE Swagger 의 file_metadata 관리 endpoint 확정 후, 전수 조회·중복 탐지·메타 강제 수정·CSV export 등 본격 admin 기능 추가
 
 #### 2.5.3 Operational FPL (운항 비행계획서)
 
@@ -348,7 +345,7 @@ CANCELED (취소) ← 어느 단계에서든 가능
 - 사용자 인증 및 세션 관리는 백엔드 경유 JWT 토큰으로 처리
 - 기본 역할: Administrator, Dispatcher, Pilot, Sales Rep, Viewer
 - 권한 설정은 BE 관리 (상세는 `src/types/api.ts` 의 `RoleResponse`/`UserInfoResponse` 참조)
-- FE는 JWT 토큰 검증으로 접근 제어 수행, 인증 흐름은 `docs/02-execution-plan.md` §Phase 0.4~0.6 참조
+- FE는 JWT 토큰 검증으로 접근 제어 수행, 인증 흐름은 `docs/7-execution-plan.md` §Phase 0.4~0.6 참조
 
 ---
 
@@ -411,8 +408,8 @@ operation_schedule → operation_flightplan (1:1)
     ├─ status (DRAFT→FILED→APPROVED→ACTIVE→CLOSED)
     └─ file_metadata_id (파일 링크)
 
-operation_schedule → briefing_packet (1:1)
-    briefing_packet (운항 브리핑 자료)
+operation_schedule → briefing_sheet (1:1)
+    briefing_sheet (운항 브리핑 자료)
     ├─ weather_cache_id (기상 데이터 참조)
     ├─ weather_summary, notam_summary, route_summary
     ├─ hazards_and_notes
@@ -515,7 +512,7 @@ file_metadata (파일 메타데이터, 중앙화)
 └─ created_at, updated_at
 
 file_metadata ← operation_flightplan (1:1)
-file_metadata ← briefing_packet (1:1)
+file_metadata ← briefing_sheet (1:1)
 file_metadata ← weight_balance (1:1)
 file_metadata ← daily_operation_log (1:1)
 
@@ -777,8 +774,8 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 | 실제 도착    | ATA (Actual Time of Arrival)      | 실제 착륙 시각 | operation_schedule.actual_arrival |
 | 비행계획서    | Operational FPL                   | ICAO 양식 기반 비행계획서 | operation_flightplan |
 | 중량 및 균형  | Weight & Balance (W&B)            | 항공기 탑재 중량과 무게중심 관리 | weight_balance |
-| 브리핑      | Briefing Packet                   | 운항 전 승무원을 대상으로 한 정보 제공 | briefing_packet |
-| NOTAM    | Notice to Airmen                  | 항공 관련 공지사항 (활주로 폐쇄, 공역 제한 등) | briefing_packet.notam_summary |
+| 브리핑      | Briefing Sheet                    | 운항 전 승무원을 대상으로 한 정보 제공 | briefing_sheet |
+| NOTAM    | Notice to Airmen                  | 항공 관련 공지사항 (활주로 폐쇄, 공역 제한 등) | briefing_sheet.notam_summary |
 | 헬기장      | Heliport                          | 헬리콥터 이착륙 시설 | heliport_info |
 | 등록부호     | Registration Mark                 | 항공기 식별 부호 (HL로 시작하는 한국 등록 항공기) | aircraft_info.registration_mark |
 | 인가       | Clearance                         | 헬기장 이·착륙 허가 | heliport_clearance |
@@ -888,7 +885,7 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
    - operation_schedule.status: `CONFIRMED`
 
 5. 브리핑 및 문서 준비
-   - briefing_packet 생성 (weather_cache, NOTAM 참조)
+   - briefing_sheet 생성 (weather_cache, NOTAM 참조)
    - weight_balance 계산
    - file_metadata로 모든 문서 등록
 
@@ -923,7 +920,7 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 5. 기상 및 허가 확인
    - weather_cache 조회 (location_code = origin, destination)
    - heliport_clearance 검증 (valid_from ≤ now ≤ valid_until)
-   - briefing_packet에 weather_summary, notam_summary 기록
+   - briefing_sheet에 weather_summary, notam_summary 기록
    
 6. 운항 실행
    - 각 operation_schedule ATD/ATA 모니터링

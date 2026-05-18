@@ -74,12 +74,33 @@ export function FleetListPanel({
         ),
       },
       {
+        header: t({ ko: "제조일", en: "Manufacture Date" }),
+        cell: (a) =>
+          a.manufactureDate ? (
+            <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+              {a.manufactureDate}
+            </span>
+          ) : (
+            <span className="text-muted-foreground text-xs">-</span>
+          ),
+      },
+      {
         header: t({ ko: "등록 만료", en: "Reg. Expiry" }),
-        cell: (a) => <ExpiryCell date={a.registrationExpiry} />,
+        cell: (a) => <ExpiryCell date={a.registrationExpiry} variant="parens" />,
       },
       {
         header: t({ ko: "보험 만료", en: "Insurance Expiry" }),
-        cell: (a) => <ExpiryCell date={a.insuranceExpiry} />,
+        cell: (a) => <ExpiryCell date={a.insuranceExpiry} variant="parens" />,
+      },
+      {
+        header: t({ ko: "메모", en: "Memo" }),
+        cellClassName: "max-w-[200px] truncate text-xs text-muted-foreground",
+        cell: (a) =>
+          a.memo ? (
+            <span title={a.memo}>{a.memo}</span>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          ),
       },
     ],
     [t]

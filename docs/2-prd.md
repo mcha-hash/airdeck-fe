@@ -10,9 +10,8 @@
 ### 참조 문서
 
 - [도메인 정의서](./1-domain-definition.md)
-- [사용자 시나리오](./3-user-scenario.md)
 - [프로젝트 구조](./4-project-structure.md)
-- [ERD](./01-erd.md)
+- [ERD](./6-erd.md)
 
 ### 변경 이력
 

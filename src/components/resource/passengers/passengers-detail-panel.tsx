@@ -32,10 +32,12 @@ import { passengerSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { useLanguage } from "@/components/layout/language-provider";
-
-const GENDER_OPTIONS = ["MALE", "FEMALE", "OTHER"] as const;
-const INTERNAL_EXTERNAL_OPTIONS = ["INTERNAL", "EXTERNAL"] as const;
-const ID_TYPE_OPTIONS = ["RRN", "PASSPORT", "DRIVER_LICENSE", "OTHER"] as const;
+import {
+  PASSENGER_GENDER,
+  PASSENGER_INTERNAL_EXTERNAL,
+  PASSENGER_ID_TYPE,
+  statusLabel,
+} from "@/lib/status";
 
 interface PassengersDetailPanelProps {
   passenger: Passenger | null;
@@ -340,8 +342,10 @@ export function PassengersDetailPanel({
                           <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
-                          {GENDER_OPTIONS.map((o) => (
-                            <SelectItem key={o} value={o}>{o}</SelectItem>
+                          {Object.keys(PASSENGER_GENDER).map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {statusLabel(t, PASSENGER_GENDER[k].label)}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -404,8 +408,10 @@ export function PassengersDetailPanel({
                           <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
-                          {INTERNAL_EXTERNAL_OPTIONS.map((o) => (
-                            <SelectItem key={o} value={o}>{o}</SelectItem>
+                          {Object.keys(PASSENGER_INTERNAL_EXTERNAL).map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {statusLabel(t, PASSENGER_INTERNAL_EXTERNAL[k].label)}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -578,8 +584,10 @@ export function PassengersDetailPanel({
                           <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
-                          {ID_TYPE_OPTIONS.map((o) => (
-                            <SelectItem key={o} value={o}>{o}</SelectItem>
+                          {Object.keys(PASSENGER_ID_TYPE).map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {statusLabel(t, PASSENGER_ID_TYPE[k].label)}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>

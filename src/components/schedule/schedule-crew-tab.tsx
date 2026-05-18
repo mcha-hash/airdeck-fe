@@ -28,10 +28,8 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { ScheduleCrew, CrewAssignRequest } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
+import { CREW_ROLE, statusLabel } from "@/lib/status";
 
-// BE swagger CrewAssignRequest.role 허용 값: PIC / SIC / MECHANIC (UPPERCASE only).
-// Loadmaster·소문자 변형은 BE 가 400 으로 reject.
-const CREW_ROLE_OPTIONS = ["PIC", "SIC", "MECHANIC"] as const;
 // PIC/SIC 는 한 스케줄당 최대 1명만 배정. MECHANIC 은 다수 허용.
 const SINGLETON_CREW_ROLES = new Set<string>(["PIC", "SIC"]);
 
@@ -177,11 +175,11 @@ export function ScheduleCrewTab({
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {CREW_ROLE_OPTIONS.map((r) => {
+                    {Object.keys(CREW_ROLE).map((r) => {
                       const taken = isRoleTaken(r);
                       return (
                         <SelectItem key={r} value={r} disabled={taken}>
-                          {r}
+                          {statusLabel(t, CREW_ROLE[r].label)}
                           {taken ? (
                             <span className="text-muted-foreground ml-2 text-xs">
                               {t({ ko: "(배정됨)", en: "(assigned)" })}

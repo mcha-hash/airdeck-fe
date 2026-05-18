@@ -6,11 +6,11 @@
 | 작성일 | 2026-05-12 |
 | 작성자 | junghoon |
 | 대상 독자 | 백엔드 개발자 |
-| 관련 자료 | [JSON Schema](./fpl-icao-doc4444.schema.json), [백엔드 도메인 핸드오프 §6](./03-backend-domain-handoff.md#6-운항-문서-관계), [백엔드 수정 요청 #17 / #18](./04-backend-todo.md) |
+| 관련 자료 | [JSON Schema](./fpl-icao-doc4444.schema.json) |
 
 ## 1. 목적
 
-지금까지 FPL(Flight Plan) 은 BE 가 데이터 저장을 폐기하고 FE 가 zustand draft + PDF 첨부 only 흐름으로 운영해 왔다 (`04-backend-todo.md #17` 보류). **2026-05-12 정책 전환**: FPL 의 ICAO Doc 4444 양식 항목들을 BE 에 영속화하기로 결정. 본 문서는 그 데이터 스키마를 JSON 형식으로 정의해 BE 에 전달한다.
+지금까지 FPL(Flight Plan) 은 BE 가 데이터 저장을 폐기하고 FE 가 zustand draft + PDF 첨부 only 흐름으로 운영해 왔다. **2026-05-12 정책 전환**: FPL 의 ICAO Doc 4444 양식 항목들을 BE 에 영속화하기로 결정. 본 문서는 그 데이터 스키마를 JSON 형식으로 정의해 BE 에 전달한다.
 
 스키마 본체는 `docs/fpl-icao-doc4444.schema.json` (JSON Schema draft-07). 본 마크다운은 ICAO 매핑·검증 규칙·자동 채우기 derive 로직·샘플 페이로드를 사람이 읽기 좋게 정리한 보조 문서.
 
@@ -21,12 +21,10 @@
 | PK | `scheduleId` (UUID, operation_schedule FK) |
 | 개정 | `version` 필드 +1 (1:N 이력 — 이전 revision 보존) |
 | 라이프사이클 | DRAFT → FILED → APPROVED → ACTIVE → CLOSED ※ FPL 자체 status enum 은 본 데이터 모델 외 (BE 가 별도 컬럼/state machine 으로 관리해도 됨) |
-| 단건 조회 | `GET /api/v1/operational-schedules/{scheduleId}/flightplan` (default: 최신 revision) |
-| 이력 조회 | `GET /api/v1/documents/fpl/{scheduleId}/list` (모든 revision DESC) — `04-backend-todo #18` 의 통합 PDF endpoint 패턴과 정렬 |
-| 생성/개정 | `POST /api/v1/operational-schedules/{scheduleId}/flightplan` body 동봉 시 upsert |
-| 수정 | `PUT` 또는 `PATCH` 정책은 BE 결정 (현재 FE 는 POST upsert 가정) |
-
-> 03-backend-domain-handoff §6.1 의 "FPL · W&B · Briefing Sheet 는 scheduleID + version PK" 정책과 일치.
+| 단건 조회 | `GET /api/v1/flightplans/{scheduleId}` (default: 최신 revision, `?version=N` 으로 특정 버전 조회) |
+| 이력 조회 | `GET /api/v1/flightplans/{scheduleId}/versions` (모든 revision DESC) |
+| 생성 | `POST /api/v1/flightplans?scheduleId=...` (body 동봉) |
+| 수정 | `PUT /api/v1/flightplans/{id}` |
 
 ## 3. ICAO Doc 4444 Appendix 2 매핑
 
@@ -190,7 +188,7 @@ FE 의 "자동 채우기(Auto-fill)" 버튼은 다음 소스에서 빈 필드만
 
 ## 7. PDF 생성 / 보관 (별도 endpoint)
 
-본 데이터 모델은 FPL **데이터** 만 다룬다. PDF 출력·보관은 `04-backend-todo #18` 의 통합 패턴 (`GET /api/v1/documents/fpl/{scheduleId}/file`) 으로 분리.
+본 데이터 모델은 FPL **데이터** 만 다룬다. PDF 출력·보관은 통합 패턴 (`GET /api/v1/documents/fpl/{scheduleId}/file`) 으로 분리.
 
 - FE 가 데이터 영속화 + PDF 첨부 별도 워크플로우 (현재 FPL 파일 첨부는 `file_metadata.entityType="FPL"` 로 운영 중)
 - BE 가 데이터 기반 PDF 자동 생성도 가능 — Doc 4444 양식 그대로 인쇄용 템플릿 채우기

@@ -24,8 +24,7 @@ import { type Schedule, formatScheduleLabel } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
 import { opsClearanceSchema, flattenIssues } from "@/lib/form-validation";
 import type { OpsClearance, OpsClearanceRequest } from "@/services/ops-clearance";
-
-const STATUS_OPTIONS = ["DRAFT", "APPROVED", "EXPIRED"] as const;
+import { OPS_CLEARANCE_STATUS, statusLabel } from "@/lib/status";
 
 interface OpsClearancesDetailPanelProps {
   clearance: OpsClearance | null;
@@ -270,9 +269,9 @@ export function OpsClearancesDetailPanel({
                             {t({ ko: "— 없음 —", en: "— None —" })}
                           </span>
                         </SelectItem>
-                        {STATUS_OPTIONS.map((s) => (
-                          <SelectItem key={s} value={s}>
-                            {s}
+                        {Object.keys(OPS_CLEARANCE_STATUS).map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {statusLabel(t, OPS_CLEARANCE_STATUS[k].label)}
                           </SelectItem>
                         ))}
                       </SelectContent>

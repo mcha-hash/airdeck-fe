@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Check, Loader2, ScrollText } from "lucide-react";
 import { useMarkEventLogRead, type SystemEventLog } from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
-import { EVENT_SEVERITY } from "@/lib/status";
+import { EVENT_SEVERITY, EVENT_TYPE } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 
@@ -78,9 +78,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
                   />
                 )}
                 {log.eventType && (
-                  <Badge variant="secondary" className="text-xs h-5">
-                    {log.eventType}
-                  </Badge>
+                  <StatusBadge config={EVENT_TYPE} value={log.eventType} />
                 )}
                 {log.sourceTable && (
                   <Badge

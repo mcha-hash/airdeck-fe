@@ -242,3 +242,226 @@ export const EVENT_SEVERITY: Record<string, StatusConfig> = {
     color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
   },
 };
+
+// SystemEventLog.eventType — BE 가 schedule status 변경, 비행시간 누적/감산, 만료/지연 경고 시 audit.
+// swagger 명세: SCHEDULE_STATUS_CHANGE / FLIGHT_HOURS_ACCRUED / FLIGHT_HOURS_REVERSED /
+// CREW_LICENSE_EXPIRED_WARN / CREW_MEDICAL_EXPIRED_WARN / SCHEDULE_OVERDUE_WARN
+export const EVENT_TYPE: Record<string, StatusConfig> = {
+  SCHEDULE_STATUS_CHANGE: {
+    label: { ko: "스케줄 상태 변경", en: "Schedule Status" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  FLIGHT_HOURS_ACCRUED: {
+    label: { ko: "비행시간 누적", en: "Flight Hours +" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  FLIGHT_HOURS_REVERSED: {
+    label: { ko: "비행시간 감산", en: "Flight Hours -" },
+    color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  },
+  CREW_LICENSE_EXPIRED_WARN: {
+    label: { ko: "면허 만료 경고", en: "License Expired" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+  },
+  CREW_MEDICAL_EXPIRED_WARN: {
+    label: { ko: "신체검사 만료 경고", en: "Medical Expired" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+  },
+  SCHEDULE_OVERDUE_WARN: {
+    label: { ko: "스케줄 지연 경고", en: "Schedule Overdue" },
+    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
+  },
+};
+
+// === 도메인 옵션 통합 (B부류) — 이전엔 각 컴포넌트 내부 const 로 분산되어 있던 것을 한곳에 모음. ===
+// 색상: 분류성 항목(category/type/gender 등)은 neutral 또는 약한 톤, 상태성 항목(status/risk)은 의미 색.
+
+// Company.category — BE enum 미확정 (자유 string). ComboboxHybrid 에서 자유 입력도 허용.
+export const COMPANY_CATEGORY: Record<string, StatusConfig> = {
+  CHARTER: {
+    label: { ko: "전세", en: "Charter" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  MAINTENANCE: {
+    label: { ko: "정비", en: "Maintenance" },
+    color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  },
+  FUEL: {
+    label: { ko: "연료", en: "Fuel" },
+    color: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30",
+  },
+  GOVERNMENT: {
+    label: { ko: "정부", en: "Government" },
+    color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
+  },
+  MEDICAL: {
+    label: { ko: "의료", en: "Medical" },
+    color: "bg-pink-500/10 text-pink-600 border-pink-500/20 dark:bg-pink-500/20 dark:text-pink-400 dark:border-pink-500/30",
+  },
+  OTHER: {
+    label: { ko: "기타", en: "Other" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+};
+
+// Aircraft.aircraftType — BE enum 미확정
+export const AIRCRAFT_TYPE: Record<string, StatusConfig> = {
+  HELICOPTER: {
+    label: { ko: "헬리콥터", en: "Helicopter" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  FIXED_WING: {
+    label: { ko: "고정익", en: "Fixed Wing" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  UAV: {
+    label: { ko: "무인기", en: "UAV" },
+    color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
+  },
+};
+
+// Passenger.gender
+export const PASSENGER_GENDER: Record<string, StatusConfig> = {
+  MALE: {
+    label: { ko: "남성", en: "Male" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  FEMALE: {
+    label: { ko: "여성", en: "Female" },
+    color: "bg-pink-500/10 text-pink-600 border-pink-500/20 dark:bg-pink-500/20 dark:text-pink-400 dark:border-pink-500/30",
+  },
+  OTHER: {
+    label: { ko: "기타", en: "Other" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+};
+
+// Passenger.internalExternal
+export const PASSENGER_INTERNAL_EXTERNAL: Record<string, StatusConfig> = {
+  INTERNAL: {
+    label: { ko: "내부", en: "Internal" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  EXTERNAL: {
+    label: { ko: "외부", en: "External" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+};
+
+// Passenger.idType
+export const PASSENGER_ID_TYPE: Record<string, StatusConfig> = {
+  RRN: {
+    label: { ko: "주민등록번호", en: "RRN" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+  PASSPORT: {
+    label: { ko: "여권", en: "Passport" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+  DRIVER_LICENSE: {
+    label: { ko: "운전면허", en: "Driver License" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+  OTHER: {
+    label: { ko: "기타", en: "Other" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+};
+
+// CrewAssignRequest.role — BE 허용: PIC / SIC / MECHANIC (UPPERCASE only).
+export const CREW_ROLE: Record<string, StatusConfig> = {
+  PIC: {
+    label: { ko: "기장", en: "PIC" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  SIC: {
+    label: { ko: "부기장", en: "SIC" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  MECHANIC: {
+    label: { ko: "정비사", en: "Mechanic" },
+    color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  },
+};
+
+// BriefingSheet.riskLevel — BE enum 미확정 (sync 시점 추정값).
+export const RISK_LEVEL: Record<string, StatusConfig> = {
+  LOW: {
+    label: { ko: "낮음", en: "Low" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  MEDIUM: {
+    label: { ko: "보통", en: "Medium" },
+    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
+  },
+  HIGH: {
+    label: { ko: "높음", en: "High" },
+    color: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30",
+  },
+  CRITICAL: {
+    label: { ko: "심각", en: "Critical" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+  },
+};
+
+// MilitaryPermit.status
+export const MILITARY_PERMIT_STATUS: Record<string, StatusConfig> = {
+  ACTIVE: {
+    label: { ko: "유효", en: "Active" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  EXPIRED: {
+    label: { ko: "만료", en: "Expired" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+  REVOKED: {
+    label: { ko: "취소", en: "Revoked" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+  },
+};
+
+// OpsClearance.status
+export const OPS_CLEARANCE_STATUS: Record<string, StatusConfig> = {
+  DRAFT: {
+    label: { ko: "작성 중", en: "Draft" },
+    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  },
+  APPROVED: {
+    label: { ko: "승인", en: "Approved" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  EXPIRED: {
+    label: { ko: "만료", en: "Expired" },
+    color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  },
+};
+
+// LangMap | string 라벨을 현재 언어 텍스트로 풀어주는 헬퍼. SelectItem 등 raw 텍스트 필요 시 사용.
+// (t 는 useLanguage().t — 컴포넌트에서 직접 전달)
+type LangMap_ = { ko: string; en: string };
+export function statusLabel(
+  t: (m: LangMap_) => string,
+  label: string | LangMap_,
+): string {
+  return typeof label === "string" ? label : t(label);
+}
+
+// TransactionLog.action — HTTP method 기반 (POST/PUT/PATCH/DELETE)
+export const TRANSACTION_ACTION: Record<string, StatusConfig> = {
+  POST: {
+    label: { ko: "생성", en: "POST" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  PUT: {
+    label: { ko: "전체수정", en: "PUT" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  PATCH: {
+    label: { ko: "부분수정", en: "PATCH" },
+    color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  },
+  DELETE: {
+    label: { ko: "삭제", en: "DELETE" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+  },
+};

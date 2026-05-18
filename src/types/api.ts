@@ -1175,7 +1175,7 @@ export interface paths {
         head?: never;
         /**
          * 운항스케줄 상태 변경 — scheduleId 기반
-         * @description 운항스케줄 6 status 상태 머신 (PENDING → PLANNED → CONFIRMED → IN_FLIGHT → FINISHED, 어디서든 CANCELED). <br/><b>전이 매트릭스</b>: 정방향만 허용 + CANCELED 만 진정 terminal (어디로도 차단). FINISHED 는 약 terminal — PENDING/PLANNED/CONFIRMED/IN_FLIGHT/CANCELED 어디든 revert 가능 (reverse 자동 감산).<br/><b>Precondition 가드</b>: <br/>· CONFIRMED 진입: aircraft + 출발/도착 heliport + etd + eta 모두 필수 (SCH_029)<br/>· IN_FLIGHT 진입: aircraft.status == AVAILABLE (SCH_025) + crew_list 의 PIC role 1+ (SCH_030)<br/>· FINISHED 진입: flight_time_minutes > 0 또는 atd+ata 모두 필수 (SCH_031)<br/>· CANCELED 진입: cancelReason 필수 (SCH_009)<br/><b>자동 누적/감산</b>: FINISHED 진입 시 aircraft.totalFlightHours / crew.totalFlightHours / passenger.accumulatedFlightHours += flight_time_minutes/60. flight_hours_accumulated flag 로 1회성 보장, accumulated_flight_minutes 로 freeze. FINISHED 이탈 시 정확히 동일 hours 감산 + flag 리셋 (재진입 시 재누적 가능).<br/><b>WARN 정책 (block 안 함)</b>: IN_FLIGHT 진입 시 PIC license_expiry/medical_expiry 만료 — log.warn + audit (dispatch 책임). <br/><b>time-based alert</b>: etd 가 현재 시각 - 1h 이전인데 PENDING/PLANNED/CONFIRMED 유지 시 30분 주기 WARN (운항통제 결정 필요).<br/><b>audit</b>: 모든 status 변경 + 누적/감산 시 SystemEventLog 영속 (SCHEDULE_STATUS_CHANGE / FLIGHT_HOURS_ACCRUED / FLIGHT_HOURS_REVERSED / CREW_LICENSE_EXPIRED_WARN / CREW_MEDICAL_EXPIRED_WARN / SCHEDULE_OVERDUE_WARN).<br/><b>장표</b>: /api/v1/system/docs/schedule-status-robust
+         * @description 운항스케줄 6 status 상태 머신 (PENDING → PLANNED → CONFIRMED → IN_FLIGHT → FINISHED, 어디서든 CANCELED). <br/><b>전이 매트릭스</b>: 정방향만 허용 + CANCELED 만 진정 terminal (어디로도 차단). FINISHED 는 약 terminal — PENDING/PLANNED/CONFIRMED/IN_FLIGHT/CANCELED 어디든 revert 가능 (reverse 자동 감산).<br/><b>Precondition 가드</b>: <br/>· CONFIRMED 진입: aircraft + 출발/도착 heliport + etd + eta 모두 필수 (SCH_029)<br/>· IN_FLIGHT 진입: aircraft.status == AVAILABLE (SCH_025) + crew_list 의 PIC role 1+ (SCH_030)<br/>· FINISHED 진입: flight_time_minutes > 0 또는 atd+ata 모두 필수 (SCH_031)<br/>· CANCELED 진입: cancelReason 필수 (SCH_009)<br/><b>자동 누적/감산</b>: FINISHED 진입 시 aircraft.totalFlightHours / crew.totalFlightHours / passenger.accumulatedFlightHours += flight_time_minutes/60. flight_hours_accumulated flag 로 1회성 보장, accumulated_flight_minutes 로 freeze. FINISHED 이탈 시 정확히 동일 hours 감산 + flag 리셋 (재진입 시 재누적 가능).<br/><b>WARN 정책 (block 안 함)</b>: IN_FLIGHT 진입 시 PIC license_expiry/medical_expiry 만료 — log.warn + audit (dispatch 책임). <br/><b>time-based alert</b>: etd 가 현재 시각 - 1h 이전인데 PENDING/PLANNED/CONFIRMED 유지 시 30분 주기 WARN (운항통제 결정 필요).<br/><b>장표</b>: /api/v1/system/docs/schedule-status-robust
          */
         patch: operations["changeStatus"];
         trace?: never;
@@ -1274,6 +1274,74 @@ export interface paths {
         };
         /** 단건 */
         get: operations["get_7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/transaction-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transaction Log 조회 (filter: userId / endpoint prefix / action / time range) */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/transaction-logs/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 특정 row 의 변경 이력 조회 (endpoint + targetId 필수, action/userId 선택) */
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/transaction-logs/endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transaction Log 에 누적된 endpoint distinct 목록 */
+        get: operations["getEndpoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/transaction-logs/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 사용 가능한 action enum 목록 */
+        get: operations["getActions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1630,7 +1698,7 @@ export interface paths {
             cookie?: never;
         };
         /** Search — 날짜 범위 / 단일 날짜 (모든 PK 통합) */
-        get: operations["search"];
+        get: operations["search_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1705,7 +1773,7 @@ export interface paths {
          * Search — 날짜 범위 / 단일 날짜 (모든 PK 통합)
          * @description ?from=YYYY-MM-DD&to=YYYY-MM-DD 또는 ?date=YYYY-MM-DD. 둘 다 미명시 = 오늘.
          */
-        get: operations["search_1"];
+        get: operations["search_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1780,7 +1848,7 @@ export interface paths {
          * Search — 날짜 범위 / 단일 날짜 (모든 PK 통합)
          * @description ?from=YYYY-MM-DD&to=YYYY-MM-DD 또는 ?date=YYYY-MM-DD. 둘 다 미명시 = 오늘.
          */
-        get: operations["search_2"];
+        get: operations["search_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1852,7 +1920,7 @@ export interface paths {
          * Search — 날짜 범위 / 단일 날짜
          * @description ?from=YYYY-MM-DD&to=YYYY-MM-DD 또는 ?date=YYYY-MM-DD. 미명시 시 최신 docDate.
          */
-        get: operations["search_3"];
+        get: operations["search_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1921,7 +1989,7 @@ export interface paths {
             cookie?: never;
         };
         /** Search — 날짜 범위 / 단일 날짜 (모든 PK 통합) */
-        get: operations["search_4"];
+        get: operations["search_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2096,7 +2164,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** 탑승객 제거 — scheduleId 기반 */
+        /** 탑승객 제거 — scheduleId 기반. passengerId 는 entry.id(UUID) 또는 entry.passengerId(email) 둘 다 허용 */
         delete: operations["removePassenger"];
         options?: never;
         head?: never;
@@ -4450,6 +4518,20 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
+        TransactionLog: {
+            /** Format: uuid */
+            id?: string;
+            endpoint?: string;
+            targetId?: string;
+            /** @enum {string} */
+            action?: "POST" | "PUT" | "PATCH" | "DELETE";
+            userId?: string;
+            /** Format: date-time */
+            time?: string;
+            context?: {
+                [key: string]: Record<string, never>;
+            };
+        };
         Pageable: {
             /** Format: int32 */
             page?: number;
@@ -4476,12 +4558,12 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
-            /** Format: int32 */
-            pageNumber?: number;
             unpaged?: boolean;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -8208,6 +8290,97 @@ export interface operations {
             };
         };
     };
+    search: {
+        parameters: {
+            query?: {
+                userId?: string;
+                endpoint?: string;
+                action?: "POST" | "PUT" | "PATCH" | "DELETE";
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransactionLog"][];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query: {
+                endpoint: string;
+                targetId: string;
+                action?: "POST" | "PUT" | "PATCH" | "DELETE";
+                userId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransactionLog"][];
+                };
+            };
+        };
+    };
+    getEndpoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string[];
+                };
+            };
+        };
+    };
+    getActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": ("POST" | "PUT" | "PATCH" | "DELETE")[];
+                };
+            };
+        };
+    };
     list_13: {
         parameters: {
             query: {
@@ -8672,7 +8845,7 @@ export interface operations {
             };
         };
     };
-    search: {
+    search_1: {
         parameters: {
             query?: {
                 from?: string;
@@ -8789,7 +8962,7 @@ export interface operations {
             };
         };
     };
-    search_1: {
+    search_2: {
         parameters: {
             query?: {
                 from?: string;
@@ -8906,7 +9079,7 @@ export interface operations {
             };
         };
     };
-    search_2: {
+    search_3: {
         parameters: {
             query?: {
                 from?: string;
@@ -9023,7 +9196,7 @@ export interface operations {
             };
         };
     };
-    search_3: {
+    search_4: {
         parameters: {
             query?: {
                 from?: string;
@@ -9140,7 +9313,7 @@ export interface operations {
             };
         };
     };
-    search_4: {
+    search_5: {
         parameters: {
             query?: {
                 from?: string;
@@ -9384,6 +9557,10 @@ export interface operations {
                  * @example 01010101-0000-4000-a000-000000000001
                  */
                 scheduleId: string;
+                /**
+                 * @description 탑승객 식별자 — entry.id (UUID) 또는 passengerId (email)
+                 * @example pax002@kaviation.co.kr
+                 */
                 passengerId: string;
             };
             cookie?: never;

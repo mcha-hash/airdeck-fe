@@ -11,7 +11,6 @@
 
 - [도메인 정의서](./1-domain-definition.md)
 - [PRD](./2-prd.md)
-- [사용자 시나리오](./3-user-scenario.md)
 - [스타일 가이드](./9-style-guide.md)
 - [도메인 관계 가이드](./10-domain-relations.md) — 상세 폼 구현 시 엔티티 관계·상태 전환·UX 체크포인트 참조
 
@@ -31,6 +30,7 @@
 | 1.7.0 | 2026-04-28 | junghoon | §15 i18n 한영 변환 컨벤션 추가 |
 | 1.8.0 | 2026-05-13 | junghoon | §16 데이터 hydration·표시 검증 컨벤션 추가 (spread overlay 분기 매핑, 필드-레벨 전수 검증) |
 | 1.9.0 | 2026-05-13 | junghoon | §16.5 readOnly prop 패턴 가이드 추가 (schedule 탭 재사용 시 편집 전용 누수 점검: hook enabled, 폼 컨트롤 disabled, 자동 보정 로직 분기) |
+| 1.10.0 | 2026-05-18 | junghoon | §13.2 도메인 옵션(B부류) 통합 — 컴포넌트 내부에 분산되어 있던 9종(`COMPANY_CATEGORY` / `AIRCRAFT_TYPE` / `PASSENGER_GENDER` / `PASSENGER_INTERNAL_EXTERNAL` / `PASSENGER_ID_TYPE` / `CREW_ROLE` / `RISK_LEVEL` / `MILITARY_PERMIT_STATUS` / `OPS_CLEARANCE_STATUS`)을 `src/lib/status.ts` 로 일원화 + `statusLabel(t, label)` 헬퍼 신설. `StatusConfig.label` 타입을 `string | LangMap` 으로 정정 (다국어 대응) |
 
 ---
 
@@ -84,7 +84,7 @@ src/
 | `types/`      | 공유 TypeScript 타입            | 여러 모듈에서 공유하는 타입만 배치         |
 | `assets/`     | 폰트, 이미지 등 정적 자산       | `fonts/`, `images/` 하위 폴더로 분류       |
 
-> 별도 루트 디렉토리: `e2e/` — Playwright E2E 테스트 (카테고리별 폴더 + gitignored 산출물). 실행/리포트 규칙은 `CLAUDE.md` 참조.
+> 별도 루트 디렉토리: `e2e/` — Playwright E2E 테스트 (카테고리별 폴더 + gitignored 산출물). 실행/리포트 규칙은 §14 참조.
 
 ---
 
@@ -206,6 +206,11 @@ components/<feature>/
 | resource/passengers | O    | O          | O            | O       | -        |
 | setting/users       | O    | O          | O            | O       | -        |
 | setting/roles       | O    | O          | O            | -       | -        |
+| resource/military-permits | O | O        | O            | O       | -        |
+| resource/ops-clearances   | O | O        | O            | O       | -        |
+| resource/waypoints  | O    | O          | O            | O       | -        |
+| event-logs          | O    | O          | O            | O       | -        |
+| transaction-logs    | O    | O          | O            | O       | -        |
 
 ### 4.4 공통 컴포넌트 목록
 
@@ -254,10 +259,15 @@ components/<feature>/
 
 ### 5.2 현재 스토어
 
-| 스토어                 | 파일                                  | 역할                         |
-| ---------------------- | ------------------------------------- | ---------------------------- |
-| useDailyFlightLogStore | `store/use-daily-flight-log-store.ts` | 일일 운항 일지 CRUD 상태     |
-| useDocumentationStore  | `store/use-documentation-store.ts`    | Documentation 우측 패널 상태 |
+| 스토어                  | 파일                                  | 역할                                                                       |
+| ----------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
+| useBriefingStore        | `store/use-briefing-store.ts`         | 브리핑 시트 작성·편집 draft                                                |
+| useDailyFlightLogStore  | `store/use-daily-flight-log-store.ts` | 일일 운항 일지 CRUD 상태                                                   |
+| useDocumentationStore   | `store/use-documentation-store.ts`    | Documentation 우측 패널 상태                                               |
+| useFlightplanDraftStore | `store/use-flightplan-draft-store.ts` | FPL form 화면단 draft (scheduleId 별 격리, persist 미사용 — 세션 내 휘발) |
+| useFplStore             | `store/use-fpl-store.ts`              | FPL 양식 상태                                                              |
+| usePersistentToastStore | `store/use-persistent-toast-store.ts` | 영구 토스트 알림 상태                                                      |
+| useWbStore              | `store/use-wb-store.ts`               | Weight & Balance 양식 상태                                                 |
 
 ### 5.3 스토어 네이밍 규칙
 
@@ -539,21 +549,23 @@ persistentToast.warning("세션이 곧 만료됩니다");
 
 ## 13. 상태 배지 (Status Badge)
 
-도메인별 상태 값의 색상·아이콘·라벨 매핑은 모두 `src/lib/status.ts` 한 파일에 집중 관리한다. 개별 컴포넌트에서 로컬 `statusColors`/`statusInfo`/`statusBadge` 객체를 **중복 정의 금지**.
+도메인별 상태·옵션(분류/유형/역할/등급) 값의 색상·아이콘·라벨 매핑은 모두 `src/lib/status.ts` 한 파일에 집중 관리한다. 개별 컴포넌트에서 로컬 `statusColors`/`statusInfo`/`statusBadge`/`*_OPTIONS` 객체를 **중복 정의 금지**.
+
+> 적용 범위 (v1.10.0): 단순 enum 키 후보 배열(예: 옛 `COMPANY_CATEGORY_OPTIONS`, `AIRCRAFT_TYPE_OPTIONS`, `GENDER_OPTIONS`, `CREW_ROLE_OPTIONS`, `RISK_LEVEL_OPTIONS`) 도 모두 status.ts 의 `Record<string, StatusConfig>` 형태로 흡수. SelectItem 등 raw 텍스트 컨텍스트에서는 `statusLabel(t, config[k].label)` 헬퍼를 사용하여 현재 언어 라벨로 풀어쓴다.
 
 ### 13.1 구성
 
-| 항목          | 위치                                                                                      | 비고                                                                             |
-| ------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 상수·유틸     | `src/lib/status.ts`                                                                       | 도메인별 `*_STATUS` / `*_PURPOSE` 상수, `getStatusConfig`, `getTimelineBarClass` |
-| 렌더 컴포넌트 | `src/components/common/status-badge.tsx`                                                  | `{ config, value, className? }` prop API                                         |
-| 단위 테스트   | `src/lib/__test__/status.test.ts`, `src/components/common/__test__/status-badge.test.tsx` |                                                                                  |
+| 항목          | 위치                                                                                      | 비고                                                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 상수·유틸     | `src/lib/status.ts`                                                                       | 도메인별 `*_STATUS` / `*_PURPOSE` / `*_TYPE` / `*_CATEGORY` / `*_ROLE` / `RISK_LEVEL` 등, `getStatusConfig`, `getTimelineBarClass`, `statusLabel` |
+| 렌더 컴포넌트 | `src/components/common/status-badge.tsx`                                                  | `{ config, value, className? }` prop API                                                                                      |
+| 단위 테스트   | `src/lib/__test__/status.test.ts`, `src/components/common/__test__/status-badge.test.tsx` |                                                                                                                               |
 
 `StatusConfig` 타입:
 
 ```typescript
 export interface StatusConfig {
-  label: string; // 영문 원문 (i18n 도입은 후속)
+  label: string | LangMap; // LangMap = { ko: string; en: string } — 다국어 라벨 (i18n 적용 완료, v1.10.0)
   color: string; // "bg-X/10 text-Y border-Z/20" 순서 유지
   icon?: ElementType; // lucide-react 아이콘 (선택)
 }
@@ -563,18 +575,38 @@ export interface StatusConfig {
 
 **키 표기 규칙**: 모든 상수의 키는 **UPPERCASE 로 통일**한다. `getStatusConfig` / `getTimelineBarClass` 가 내부에서 `value.toUpperCase()` 로 자동 정규화하므로, 사용처는 BE 가 내려주는 원문(`confirmed`, `Confirmed`, `CONFIRMED` 등 어느 케이스든) 그대로 전달해도 매치된다.
 
-| 상수                  | 값 집합                                                                       | 아이콘 |
-| --------------------- | ----------------------------------------------------------------------------- | ------ |
-| `SCHEDULE_STATUS`     | `PENDING` / `PLANNED` / `CONFIRMED` / `IN-FLIGHT` / `FINISHED` / `CANCELED`   | -      |
-| `FLEET_STATUS`        | `AVAILABLE` / `IN_FLIGHT` / `MAINTENANCE` / `GROUNDED`                        | O      |
-| `RESERVATION_STATUS`  | `CONFIRMED` / `REQUESTED` / `QUOTING` / `QUOTED` / `HOLDING` / `CANCELED`     | -      |
-| `RESERVATION_PURPOSE` | `VIP` / `MEDICAL` / `CARGO` / `SURVEY` / `TRAINING` / `CHARTER` / `EMERGENCY` | -      |
-| `PASSENGER_STATUS`    | `ACTIVE` / `INACTIVE`                                                         | O      |
-| `HELIPORT_STATUS`     | `ACTIVE` / `INACTIVE`                                                         | -      |
-| `CREW_STATUS`         | `ACTIVE` / `INACTIVE`                                                         | O      |
-| `COMPANY_STATUS`      | `ACTIVE` / `INACTIVE`                                                         | -      |
+**상태성 (`*_STATUS` / `*_SEVERITY`)** — 의미 색 부여:
 
-> 주의: `SCHEDULE_STATUS.IN-FLIGHT` 는 하이픈이 포함된 키이므로 `SCHEDULE_STATUS["IN-FLIGHT"]` 로만 접근 가능. `FLEET_STATUS.IN_FLIGHT` 는 별개 도메인 상수이며 언더스코어를 사용한다.
+| 상수                        | 값 집합                                                                                                                | 아이콘 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
+| `SCHEDULE_STATUS`           | `PENDING` / `PLANNED` / `CONFIRMED` / `IN_FLIGHT` / `FINISHED` / `CANCELED`                                            | -      |
+| `FLEET_STATUS`              | `AVAILABLE` / `IN_FLIGHT` / `MAINTENANCE` / `GROUNDED`                                                                 | O      |
+| `RESERVATION_STATUS`        | `DRAFT` / `CONFIRMED` / `EXECUTING` / `COMPLETED` / `CANCELED`                                                         | -      |
+| `PASSENGER_STATUS`          | `ACTIVE` / `INACTIVE`                                                                                                  | O      |
+| `PASSENGER_BOARDING_STATUS` | `BOOKED` / `CHECKED_IN` / `BOARDED` / `NO_SHOW` / `CANCELED`                                                           | -      |
+| `HELIPORT_STATUS`           | `ACTIVE` / `INACTIVE`                                                                                                  | -      |
+| `CREW_STATUS`               | `ACTIVE` / `INACTIVE`                                                                                                  | O      |
+| `COMPANY_STATUS`            | `ACTIVE` / `INACTIVE`                                                                                                  | -      |
+| `MILITARY_PERMIT_STATUS`    | `ACTIVE` / `EXPIRED` / `REVOKED`                                                                                       | -      |
+| `OPS_CLEARANCE_STATUS`      | `DRAFT` / `APPROVED` / `EXPIRED`                                                                                       | -      |
+| `RISK_LEVEL`                | `LOW` / `MEDIUM` / `HIGH` / `CRITICAL`                                                                                 | -      |
+| `EVENT_SEVERITY`            | `INFO` / `WARNING` / `ERROR` / `CRITICAL` / `DEBUG`                                                                    | -      |
+
+**분류성 (`*_CATEGORY` / `*_TYPE` / `*_PURPOSE` / `*_ROLE` / `*_GENDER` / `*_ACTION`)** — 의미 색 또는 분류 톤:
+
+| 상수                            | 값 집합                                                                                                                | 비고                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `RESERVATION_PURPOSE`           | `VIP` / `MEDICAL` / `CARGO` / `SURVEY` / `TRAINING` / `CHARTER` / `EMERGENCY`                                          | 5/30 톤 (반투명)                           |
+| `COMPANY_CATEGORY`              | `CHARTER` / `MAINTENANCE` / `FUEL` / `GOVERNMENT` / `MEDICAL` / `OTHER`                                                | BE enum 미확정 — ComboboxHybrid 자유 입력  |
+| `AIRCRAFT_TYPE`                 | `HELICOPTER` / `FIXED_WING` / `UAV`                                                                                    | BE enum 미확정                             |
+| `PASSENGER_GENDER`              | `MALE` / `FEMALE` / `OTHER`                                                                                            | -                                          |
+| `PASSENGER_INTERNAL_EXTERNAL`   | `INTERNAL` / `EXTERNAL`                                                                                                | -                                          |
+| `PASSENGER_ID_TYPE`             | `RRN` / `PASSPORT` / `DRIVER_LICENSE` / `OTHER`                                                                        | -                                          |
+| `CREW_ROLE`                     | `PIC` / `SIC` / `MECHANIC`                                                                                             | BE 허용: UPPERCASE only. `CABIN` 사용 금지 |
+| `EVENT_TYPE`                    | `SCHEDULE_STATUS_CHANGE` / `FLIGHT_HOURS_ACCRUED` / `FLIGHT_HOURS_REVERSED` / `CREW_LICENSE_EXPIRED_WARN` / `CREW_MEDICAL_EXPIRED_WARN` / `SCHEDULE_OVERDUE_WARN` | SystemEventLog audit |
+| `TRANSACTION_ACTION`            | `POST` / `PUT` / `PATCH` / `DELETE`                                                                                    | TransactionLog raw HTTP                    |
+
+> 주의: `FLEET_STATUS.IN_FLIGHT` 와 `SCHEDULE_STATUS.IN_FLIGHT` 는 키 표기가 동일하지만 별개 도메인 상수. 색상·라벨이 도메인 컨텍스트에 따라 다르므로 의도한 const 를 명시적으로 import.
 
 ### 13.3 사용 예시
 
@@ -599,6 +631,35 @@ const { bg, border } = getTimelineBarClass(SCHEDULE_STATUS, schedule.status);
 // <div className={cn("h-2 border", bg, border)} />
 ```
 
+**SelectItem 동적 렌더 (다국어 라벨 적용):**
+
+```tsx
+import { CREW_ROLE, statusLabel } from "@/lib/status";
+import { useLanguage } from "@/components/layout/language-provider";
+
+const { t } = useLanguage();
+
+<SelectContent>
+  {Object.keys(CREW_ROLE).map((k) => (
+    <SelectItem key={k} value={k}>
+      {statusLabel(t, CREW_ROLE[k].label)}
+    </SelectItem>
+  ))}
+</SelectContent>;
+```
+
+**ComboboxHybrid (BE enum 미확정 + 자유 입력 허용):**
+
+```tsx
+import { COMPANY_CATEGORY } from "@/lib/status";
+
+<ComboboxHybrid
+  value={formData.category ?? ""}
+  onChange={(v) => update("category", v || undefined)}
+  options={Object.keys(COMPANY_CATEGORY)}
+/>;
+```
+
 ### 13.4 신규 도메인 상태 추가 절차
 
 ```
@@ -611,11 +672,12 @@ const { bg, border } = getTimelineBarClass(SCHEDULE_STATUS, schedule.status);
 
 ### 13.5 주의 사항
 
-- **라벨은 영문 원문 유지**. 한국어 라벨·다국어는 i18n 도입 후 일괄 전환.
+- **라벨은 `LangMap` (`{ ko, en }`) 사용**. raw 텍스트가 필요한 곳(SelectItem 등)에서는 `statusLabel(t, config[k].label)` 헬퍼로 풀어쓴다. `StatusBadge` 는 내부에서 자동 처리.
 - **색상 팔레트는 raw Tailwind 반투명** (`bg-green-500/10` 등) 로 통일. 시맨틱 토큰(`bg-success`/`bg-destructive` solid)은 금지 — 타 도메인과 시각 불일치 발생.
 - `color` 문자열 순서(`bg-` → `text-` → `border-`, 공백 분리)는 `getTimelineBarClass` 가 의존하므로 **반드시 유지**.
 - 같은 값을 의미적으로 공유하더라도(예: `ACTIVE`/`INACTIVE` 가 Heliport/Passenger 공통) **도메인별 상수로 분리**. 향후 도메인별 색상·아이콘 분기가 쉬움.
-- 구형 `statusColors`/`statusInfo` 로컬 매핑 패턴은 전 도메인에서 제거됨. 신규 도입 금지.
+- 구형 `statusColors`/`statusInfo` 로컬 매핑 패턴 및 컴포넌트 내부 `*_OPTIONS as const` 배열은 전 도메인에서 제거됨. 신규 도입 금지 — status.ts 의 `Record<string, StatusConfig>` 로만 추가한다.
+- **`CREW_ROLE` 의 `CABIN` 값은 금지** — BE 는 `MECHANIC` 만 수용. v1.10.0 통합 시 옛 하드코딩 (`<SelectItem value="CABIN">`) 일괄 제거.
 
 ---
 

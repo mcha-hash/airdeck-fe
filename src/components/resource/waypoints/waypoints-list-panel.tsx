@@ -21,6 +21,7 @@ import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { WaypointCard } from "./waypoint-card";
+import { WaypointAddressCell } from "./waypoint-address-cell";
 import { useLanguage } from "@/components/layout/language-provider";
 
 interface WaypointsListPanelProps {
@@ -69,6 +70,16 @@ export function WaypointsListPanel({
         cell: (w) =>
           typeof w.longitude === "number" ? w.longitude.toFixed(4) : "-",
         cellClassName: "font-mono",
+      },
+      {
+        header: t({ ko: "주소", en: "Address" }),
+        cell: (w) => (
+          <WaypointAddressCell
+            latitude={w.latitude}
+            longitude={w.longitude}
+          />
+        ),
+        cellClassName: "max-w-[280px] truncate text-xs text-muted-foreground",
       },
     ],
     [t]

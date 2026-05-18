@@ -38,20 +38,17 @@ import {
   type BriefingCreateRequest,
 } from "@/services/schedule";
 import { useDocumentList, getDocumentFileUrl } from "@/services/documents";
+import {
+  RISK_LEVEL,
+  FLEET_STATUS,
+  getStatusConfig,
+  statusLabel,
+} from "@/lib/status";
 
 type LangMap = { ko: string; en: string };
 
-// BE enum 미확정 — sync 시점 추정값. BE 확정 후 src/lib/status.ts 로 이전 권장.
-const RISK_LEVEL_OPTIONS = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
-// aircraftStatus enum — BriefingSheetRequest 미포함(Response 전용). UI 표시 전용.
-const AIRCRAFT_STATUS_OPTIONS = ["AVAILABLE", "MAINTENANCE", "GROUNDED"] as const;
-
-const RISK_TONE: Record<string, string> = {
-  LOW: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-  MEDIUM: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
-  HIGH: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30",
-  CRITICAL: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
-};
+// aircraftStatus 는 FLEET_STATUS 재사용. IN_FLIGHT 포함 4개 옵션 — 브리핑 시점에는 운항 중 케이스도 노출.
+const AIRCRAFT_STATUS_KEYS = Object.keys(FLEET_STATUS);
 
 interface Props {
   scheduleId: string;
@@ -193,8 +190,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 variant="outline"
                 className={cn(
                   "font-mono",
-                  RISK_TONE[existing.riskLevel] ??
-                    "bg-muted text-muted-foreground"
+                  getStatusConfig(RISK_LEVEL, existing.riskLevel).color,
                 )}
               >
                 {existing.riskLevel}
@@ -218,7 +214,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
       {/* 폼 — briefingType 필드는 BE 스키마에서 제거됨(2026-05-18 sync). RiskLevel 만 잔존. */}
       <BriefingField
         label={{ ko: "위험 등급", en: "Risk Level" }}
-        options={RISK_LEVEL_OPTIONS}
+        options={Object.keys(RISK_LEVEL)}
         value={form.riskLevel ?? ""}
         onChange={(v) => update("riskLevel", v || undefined)}
         disabled={isApproved}
@@ -303,9 +299,9 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
               </SelectTrigger>
               <SelectContent>
-                {AIRCRAFT_STATUS_OPTIONS.map((o) => (
-                  <SelectItem key={o} value={o}>
-                    {o}
+                {AIRCRAFT_STATUS_KEYS.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {statusLabel(t, FLEET_STATUS[k].label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -511,7 +507,10 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 {b.riskLevel && (
                   <Badge
                     variant="outline"
-                    className={`font-mono text-xs flex-none ${RISK_TONE[b.riskLevel] ?? "bg-muted text-muted-foreground"}`}
+                    className={cn(
+                      "font-mono text-xs flex-none",
+                      getStatusConfig(RISK_LEVEL, b.riskLevel).color,
+                    )}
                   >
                     {b.riskLevel}
                   </Badge>

@@ -43,6 +43,7 @@ import { PromptDialog } from "@/components/common/prompt-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { CrewExperienceSection } from "@/components/resource/crew/crew-experience-section";
 import { useLanguage } from "@/components/layout/language-provider";
+import { CREW_ROLE, statusLabel } from "@/lib/status";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -558,9 +559,11 @@ export function CrewDetailPanel({
                           <SelectValue placeholder="Select role" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="PIC">PIC</SelectItem>
-                          <SelectItem value="SIC">SIC</SelectItem>
-                          <SelectItem value="CABIN">CABIN</SelectItem>
+                          {Object.keys(CREW_ROLE).map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {statusLabel(t, CREW_ROLE[k].label)}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>

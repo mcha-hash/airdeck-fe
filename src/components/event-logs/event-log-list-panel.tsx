@@ -27,7 +27,7 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { EVENT_SEVERITY } from "@/lib/status";
+import { EVENT_SEVERITY, EVENT_TYPE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 
 interface EventLogListPanelProps {
@@ -85,8 +85,12 @@ const columns: ColumnDef<SystemEventLog & { id: string }>[] = [
   },
   {
     header: "Type",
-    cell: (log) => log.eventType ?? "-",
-    cellClassName: "text-xs",
+    cell: (log) =>
+      log.eventType ? (
+        <StatusBadge config={EVENT_TYPE} value={log.eventType} />
+      ) : (
+        "-"
+      ),
   },
   {
     header: "Title",

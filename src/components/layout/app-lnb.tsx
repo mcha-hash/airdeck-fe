@@ -28,6 +28,7 @@ import {
   ScrollText,
   Navigation,
   Stamp,
+  Activity,
 } from "lucide-react";
 import {
   Sidebar,
@@ -157,6 +158,11 @@ const navItems: NavItem[] = [
     title: { ko: "이벤트 로그", en: "Event Logs" },
     href: "/event-logs",
     icon: <ScrollText className="w-5 h-5" />,
+  },
+  {
+    title: { ko: "트랜잭션 로그", en: "Transaction Logs" },
+    href: "/transaction-logs",
+    icon: <Activity className="w-5 h-5" />,
   },
   {
     title: { ko: "설정", en: "Settings" },

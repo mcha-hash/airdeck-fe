@@ -25,14 +25,11 @@ import {
   type Aircraft,
   type AircraftRequest,
 } from "@/services/aircraft";
-import { FLEET_STATUS, getStatusConfig } from "@/lib/status";
+import { AIRCRAFT_TYPE, FLEET_STATUS, getStatusConfig, statusLabel } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { useLanguage } from "@/components/layout/language-provider";
-
-// BE enum 확정 전 기본값
-const AIRCRAFT_TYPE_OPTIONS = ["HELICOPTER", "FIXED_WING", "UAV"] as const;
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
@@ -315,8 +312,10 @@ export function FleetDetailPanel({
                           <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
-                          {AIRCRAFT_TYPE_OPTIONS.map((t) => (
-                            <SelectItem key={t} value={t}>{t}</SelectItem>
+                          {Object.keys(AIRCRAFT_TYPE).map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {statusLabel(t, AIRCRAFT_TYPE[k].label)}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>

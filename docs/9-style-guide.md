@@ -10,7 +10,6 @@
 ### 참조 문서
 - [PRD](./2-prd.md)
 - [프로젝트 구조](./4-project-structure.md)
-- [와이어프레임](./8-wireframe.md)
 
 ### 변경 이력
 | 버전  | 날짜       | 작성자   | 변경 내용 |
@@ -21,6 +20,7 @@
 | 1.3.0 | 2026-05-11 | junghoon | §7 "날짜/시간/Enum 입력 규칙" → "구조화 입력 컴포넌트 규칙" 으로 확장: 마스터 PK 참조(`SearchableCombobox`) / Duration 카테고리 추가, BE swagger string 타입에 속지 말고 *의미* 로 매핑하는 사전 체크리스트 명시 |
 | 1.4.0 | 2026-05-12 | junghoon | 최소 폰트 크기 정책 12px 명시. text-xxxs(8px)·text-xxs(10px) 행 제거 및 코드 베이스 일괄 치환과 동기화 |
 | 1.5.0 | 2026-05-15 | junghoon | §7 도메인 콤보박스 래퍼 5종(`CompanyCombobox`/`HeliportCombobox`/`AircraftCombobox`/`CrewCombobox`/`PassengerCombobox`) 등록 + 마스터 PK 참조에 shadcn `Select` 사용 시 hydration sync 안티패턴 명시 |
+| 1.6.0 | 2026-05-18 | junghoon | §7 enum/카테고리 후보 목록 일괄 관리 명문화 — 컴포넌트 내부 `*_OPTIONS as const` 금지, 모두 `src/lib/status.ts` 의 `Record<string, StatusConfig>` 로 정의. 다국어 라벨은 `statusLabel(t, ...)` 헬퍼 |
 
 ---
 
@@ -505,7 +505,7 @@ shadcn/ui `Badge`의 `outline` 변형에 색상 클래스를 조합하는 패턴
 - 날짜/시간 값은 항상 **문자열**(`"YYYY-MM-DD"` / `"HH:mm"`)로 state 관리. `Date` 객체를 form state 에 두지 말 것.
 - BE 가 시각을 `HH:mm:ss` (LocalTime) 로 직렬화하는 케이스(`ScheduleResponse.etd`, `FlightplanRequest.departureTime` 등) → `formatLocalTime`/`parseLocalTime` 으로 picker 와 BE 사이 변환 필수.
 - 상태(`status`), 분류(`category`), 유형(`type`, `role`) 등 **고정된 후보 집합**이 있는 필드는 Select. 자유 텍스트 Input + `placeholder="ACTIVE / PENDING ..."` 같은 임시 방편은 금지.
-- 후보 목록은 파일 상단에 `const X_OPTIONS = ["..."] as const;` 상수로 선언. 여러 곳에서 쓰이면 `src/lib/status.ts` 또는 도메인 상수 모듈(`src/lib/flightplan-options.ts` 등)로 분리.
+- **후보 목록은 항상 `src/lib/status.ts` 에 `Record<string, StatusConfig>` 로 정의** (v1.10.0~). 컴포넌트 내부 `const X_OPTIONS = ["..."] as const` 패턴은 신규 금지 — 기존도 통합됨. ICAO/FPL 등 도메인 특수 옵션(`src/lib/flightplan-options.ts`)은 예외. SelectItem 동적 렌더 + 다국어 라벨은 `Object.keys(CONFIG).map((k) => <SelectItem key={k}>{statusLabel(t, CONFIG[k].label)}</SelectItem>)` 패턴.
 - 마스터 PK 참조 필드(공항 ICAO 코드, 등록기호, 직원번호, 이메일 등) 는 자유 텍스트 입력 금지. 항상 `SearchableCombobox` 로 검색·선택. 마스터에 없는 값을 받아야 하는 케이스가 발생하면 별도 협의 (스타일 가이드 갱신 안건).
 - **마스터 PK 참조에 shadcn `Select` 절대 금지** — controlled `value` 가 `SelectItem` mount 보다 먼저 set 되는 경로(외부 진입 `?id=...`, version 전환, 다중 query 병렬 fetch 등)에서 trigger 표시가 sync 실패하는 known issue 가 반복 발생함. `SearchableCombobox` 또는 아래 도메인 래퍼 5종으로만 구현.
 - 폼 높이 표준: 필터 `h-8`, 일반 폼 `h-9`. DatePickerHybrid/TimePickerHybrid 는 기본 `h-10` 이므로 필요 시 `className="h-9"` 로 override.
