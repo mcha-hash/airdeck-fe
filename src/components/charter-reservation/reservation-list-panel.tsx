@@ -4,7 +4,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { TableOfContents, LayoutList, Plus, Calendar } from "lucide-react";
+import { TableOfContents, LayoutList, Plus, Calendar, GanttChartSquare } from "lucide-react";
 
 import { ReservationFilters } from "@/components/charter-reservation/reservation-filters";
 import { ReservationStatusCards } from "@/components/charter-reservation/reservation-status-cards";
@@ -15,6 +15,7 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { SkeletonCard } from "@/components/common/skeleton-card";
 import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ReservationCard } from "./reservation-card";
+import { ReservationTimelineView } from "./reservation-timeline-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -23,8 +24,8 @@ import type { FilterRecord } from "@/components/common/dynamic-filters";
 interface ReservationListPanelProps {
   reservations: Reservation[];
   selectedId: string | null;
-  viewMode: "card" | "grid";
-  onViewModeChange: (mode: "card" | "grid") => void;
+  viewMode: "card" | "grid" | "timeline";
+  onViewModeChange: (mode: "card" | "grid" | "timeline") => void;
   onFilter: (filters: FilterRecord) => void;
   onSelect: (reservation: Reservation) => void;
   onCreate: () => void;
@@ -141,6 +142,14 @@ export function ReservationListPanel({
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
+            <Button
+              variant={viewMode === "timeline" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("timeline")}
+            >
+              <GanttChartSquare className="h-3.5 w-3.5" />
+            </Button>
           </div>
 
           <Button size="sm" onClick={onCreate}>
@@ -150,15 +159,11 @@ export function ReservationListPanel({
         </div>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0 pr-4">
-        <div className="space-y-2 pb-0">
+      {viewMode === "timeline" ? (
+        <div className="flex-1 min-h-0 overflow-auto pr-4">
           {isLoading ? (
             <div data-testid="reservation-list-loading">
-              {viewMode === "grid" ? (
-                <SkeletonTable columns={columns.length} />
-              ) : (
-                <SkeletonCard count={4} />
-              )}
+              <SkeletonCard count={4} />
             </div>
           ) : isError ? (
             <Card className="p-8" data-testid="reservation-list-error">
@@ -166,54 +171,83 @@ export function ReservationListPanel({
                 <p className="text-sm">{t({ ko: "예약 목록을 불러오지 못했습니다", en: "Failed to load reservations" })}</p>
               </div>
             </Card>
-          ) : reservations.length === 0 ? (
-            <Card className="p-8" data-testid="reservation-list-empty">
-              <div className="text-center text-muted-foreground">
-                <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t({ ko: "예약이 없습니다", en: "No reservations found" })}</p>
-              </div>
-            </Card>
-          ) : viewMode === "card" ? (
-            <PaginatedList
-              items={reservations}
-              pageSize={20}
-              renderItem={(reservation) => (
-                <ReservationCard
-                  key={reservation.id}
-                  reservation={reservation}
-                  isSelected={selectedId === reservation.id}
-                  onSelect={onSelect}
-                  companyName={
-                    (reservation.companyId &&
-                      companyMap[reservation.companyId]) ||
-                    undefined
-                  }
-                  scheduleCount={
-                    (reservation.id && scheduleCountMap[reservation.id]) || 0
-                  }
-                  nextFlightDate={
-                    (reservation.id && nextFlightDateMap[reservation.id]) ||
-                    undefined
-                  }
-                  aircrafts={
-                    (reservation.id && aircraftsMap[reservation.id]) || []
-                  }
-                />
-              )}
-            />
           ) : (
-            <PaginatedDataTable
-              data={reservations.filter(
-                (r): r is Reservation & { id: string } => Boolean(r.id)
-              )}
-              columns={columns}
+            <ReservationTimelineView
+              reservations={reservations}
               selectedId={selectedId}
-              onRowClick={onSelect}
-              pageSize={20}
+              onSelect={onSelect}
+              companyMap={companyMap}
+              scheduleCountMap={scheduleCountMap}
+              nextFlightDateMap={nextFlightDateMap}
             />
           )}
         </div>
-      </ScrollArea>
+      ) : (
+        <ScrollArea className="flex-1 min-h-0 pr-4">
+          <div className="space-y-2 pb-0">
+            {isLoading ? (
+              <div data-testid="reservation-list-loading">
+                {viewMode === "grid" ? (
+                  <SkeletonTable columns={columns.length} />
+                ) : (
+                  <SkeletonCard count={4} />
+                )}
+              </div>
+            ) : isError ? (
+              <Card className="p-8" data-testid="reservation-list-error">
+                <div className="text-center text-destructive">
+                  <p className="text-sm">{t({ ko: "예약 목록을 불러오지 못했습니다", en: "Failed to load reservations" })}</p>
+                </div>
+              </Card>
+            ) : reservations.length === 0 ? (
+              <Card className="p-8" data-testid="reservation-list-empty">
+                <div className="text-center text-muted-foreground">
+                  <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                  <p className="text-sm">{t({ ko: "예약이 없습니다", en: "No reservations found" })}</p>
+                </div>
+              </Card>
+            ) : viewMode === "card" ? (
+              <PaginatedList
+                items={reservations}
+                pageSize={20}
+                renderItem={(reservation) => (
+                  <ReservationCard
+                    key={reservation.id}
+                    reservation={reservation}
+                    isSelected={selectedId === reservation.id}
+                    onSelect={onSelect}
+                    companyName={
+                      (reservation.companyId &&
+                        companyMap[reservation.companyId]) ||
+                      undefined
+                    }
+                    scheduleCount={
+                      (reservation.id && scheduleCountMap[reservation.id]) || 0
+                    }
+                    nextFlightDate={
+                      (reservation.id && nextFlightDateMap[reservation.id]) ||
+                      undefined
+                    }
+                    aircrafts={
+                      (reservation.id && aircraftsMap[reservation.id]) || []
+                    }
+                  />
+                )}
+              />
+            ) : (
+              <PaginatedDataTable
+                data={reservations.filter(
+                  (r): r is Reservation & { id: string } => Boolean(r.id)
+                )}
+                columns={columns}
+                selectedId={selectedId}
+                onRowClick={onSelect}
+                pageSize={20}
+              />
+            )}
+          </div>
+        </ScrollArea>
+      )}
     </div>
   );
 }

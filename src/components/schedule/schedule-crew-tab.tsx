@@ -260,8 +260,13 @@ export function ScheduleCrewTab({
               {t({ ko: "배정된 승무원 없음", en: "No crew assigned" })}
             </div>
           ) : (
-            crews.map((c) => {
+            crews.map((c, idx) => {
+              // BE swagger: CrewResponse.id 는 "JSONB embed 전환 후 항상 null" shim 필드.
+              // crewId(+role) 가 진짜 식별자 — 이걸로 key 안정화 (둘 다 비면 idx fallback).
               const empNo = c.crewId ?? c.employeeNo ?? "";
+              const rowKey = empNo
+                ? `${empNo}-${c.role ?? ""}`
+                : `crew-idx-${idx}`;
               const master = crewByEmployeeNo.get(empNo);
               const displayName =
                 master?.crewName ??
@@ -289,9 +294,9 @@ export function ScheduleCrewTab({
 
               return (
                 <div
-                  key={c.id}
+                  key={rowKey}
                   className="rounded-lg border p-3 flex items-start justify-between bg-card"
-                  data-testid={`crew-row-${c.id}`}
+                  data-testid={`crew-row-${empNo || idx}`}
                 >
                   <div className="flex-1 min-w-0 space-y-1">
                     {/* 헤더 라인 */}

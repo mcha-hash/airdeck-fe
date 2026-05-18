@@ -9,7 +9,10 @@ import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
 import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
-import type { FilterRecord } from "@/components/common/dynamic-filters";
+import {
+  type FilterRecord,
+  getPresetRange,
+} from "@/components/common/dynamic-filters";
 
 interface ScheduleFilters {
   contractId?: string;
@@ -37,7 +40,11 @@ function SchedulePageInner() {
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">(
     "card",
   );
-  const [filters, setFilters] = React.useState<ScheduleFilters>({});
+  // 디폴트 dateRange: 오늘 ~ +6일 (next7). ScheduleFilters 의 defaultValue 와 일치해야
+  // mount 직후 UI 표시와 실제 fetch params 가 동기화됨.
+  const [filters, setFilters] = React.useState<ScheduleFilters>(() => ({
+    dateRange: getPresetRange("next7"),
+  }));
 
   // 외부 진입 (?id=...&date=YYYY-MM-DD) 변경 시 선택 + 날짜 필터 동기화.
   // - dashboard timeline → /schedule?id=...&date=... 로 들어올 때 그 날짜의

@@ -32,7 +32,7 @@ function ReservationPageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
-  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">("card");
   const [filters, setFilters] = React.useState<ReservationFilters>({});
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);

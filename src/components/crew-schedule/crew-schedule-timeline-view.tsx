@@ -14,7 +14,16 @@ import {
 } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
 import { Badge } from "@/components/ui/badge";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, FileText, User, Users } from "lucide-react";
+import {
+  ArrowUpDown,
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  FileText,
+  User,
+  Users,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Popover,
@@ -31,12 +40,28 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CalendarWithSelects } from "@/components/ui/custom/calendar-with-selects";
-import { format, addDays, eachDayOfInterval, startOfWeek, startOfMonth, endOfMonth, addMonths } from "date-fns";
+import {
+  format,
+  addDays,
+  eachDayOfInterval,
+  startOfWeek,
+  startOfMonth,
+  endOfMonth,
+  addMonths,
+} from "date-fns";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/lib/api/types";
+
+// 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
+const CREW_ROLE_PRIORITY: Record<string, number> = {
+  PIC: 0,
+  SIC: 1,
+  MECHANIC: 2,
+};
 
 // 드래그 스냅 단위 (분) — 헬기 ops 실무 15분 슬롯 기준
 const SNAP_MIN = 15;
@@ -134,7 +159,7 @@ function EllipsisIfTruncated({
         ref={containerRef}
         className={cn(
           "relative w-full max-w-full overflow-hidden whitespace-nowrap pointer-events-none",
-          className
+          className,
         )}
         style={{ height: 0, margin: 0 }}
         aria-hidden
@@ -147,7 +172,7 @@ function EllipsisIfTruncated({
       ref={containerRef}
       className={cn(
         "relative w-full max-w-full overflow-hidden whitespace-nowrap text-center",
-        className
+        className,
       )}
     >
       {truncated ? "..." : text}
@@ -186,9 +211,12 @@ function fdpBarColor(pct: number): string {
 const CREW_ROLE_COLOR: Record<string, string> = {
   PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   SIC: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-  LOADMASTER: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-  MAINTENANCE: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
-  MECHANIC: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  LOADMASTER:
+    "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  MAINTENANCE:
+    "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  MECHANIC:
+    "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
 };
 
 interface CrewScheduleTimelineViewProps {
@@ -242,32 +270,53 @@ function getBarStyles(schedule: Schedule) {
 // 드래그 진행 상태 — 마우스 다운 시작 시점의 좌표·분 단위 원본을 함께 보관해 mousemove 시 시프트량을 계산
 interface DragState {
   scheduleId: string;
-  dayDateStr: string;       // 드래그 시작한 셀의 yyyy-MM-dd
-  origCrewEmpNo: string;    // 드래그 시작한 크루 행의 employeeNo
-  origRole: string;         // 이 스케줄에서 origCrewEmpNo 가 맡은 role (PIC/SIC/…)
-  startX: number;           // mousedown 시 clientX
-  cellWidthPx: number;      // 1일 셀(1fr)의 실제 픽셀 폭
-  origStartMin: number;     // 원본 etd (분)
-  duration: number;         // etd~eta 길이 (분, 고정)
-  deltaMin: number;         // 15분 스냅된 시프트량
-  moved: boolean;           // 임계값 초과해 실제 드래그로 인식되었는지
-  minStart: number;         // 새 etd 하한 (오늘 셀이면 현재 시각 이후)
-  maxStart: number;         // 새 etd 상한 (1440 - duration, 자정 넘김 방지)
-  hoverEmpNo: string;       // 현재 마우스가 위치한 크루 행 (행 이동 미발생 시 origCrewEmpNo)
-  hoverInvalid: boolean;    // 잘못된 드롭 (다른 일자 셀, 이미 배정된 크루, 잠금 등)
-  hoverReason: string;      // hoverInvalid 사유 텍스트 (UI 표시용)
+  dayDateStr: string; // 드래그 시작한 셀의 yyyy-MM-dd
+  origCrewEmpNo: string; // 드래그 시작한 크루 행의 employeeNo
+  origRole: string; // 이 스케줄에서 origCrewEmpNo 가 맡은 role (PIC/SIC/…)
+  startX: number; // mousedown 시 clientX
+  cellWidthPx: number; // 1일 셀(1fr)의 실제 픽셀 폭
+  origStartMin: number; // 원본 etd (분)
+  duration: number; // etd~eta 길이 (분, 고정)
+  deltaMin: number; // 15분 스냅된 시프트량
+  moved: boolean; // 임계값 초과해 실제 드래그로 인식되었는지
+  minStart: number; // 새 etd 하한 (오늘 셀이면 현재 시각 이후)
+  maxStart: number; // 새 etd 상한 (1440 - duration, 자정 넘김 방지)
+  hoverEmpNo: string; // 현재 마우스가 위치한 크루 행 (행 이동 미발생 시 origCrewEmpNo)
+  hoverInvalid: boolean; // 잘못된 드롭 (다른 일자 셀, 이미 배정된 크루, 잠금 등)
+  hoverReason: string; // hoverInvalid 사유 텍스트 (UI 표시용)
 }
 
 // 타임라인 바 전용 진한 톤 — 작은 셀에서도 색 식별이 쉽도록 bg /30, border /70 적용
 const TIMELINE_BAR_COLORS: Record<string, { bg: string; border: string }> = {
-  PENDING:   { bg: "bg-yellow-500/30 dark:bg-yellow-400/30", border: "border-yellow-600/70 dark:border-yellow-400/70" },
-  PLANNED:   { bg: "bg-gray-400/40 dark:bg-gray-400/30",     border: "border-gray-500/70 dark:border-gray-400/70" },
-  CONFIRMED: { bg: "bg-blue-500/30 dark:bg-blue-400/30",     border: "border-blue-600/70 dark:border-blue-400/70" },
-  IN_FLIGHT: { bg: "bg-green-500/35 dark:bg-green-400/30",   border: "border-green-600/80 dark:border-green-400/70" },
-  FINISHED:  { bg: "bg-purple-500/30 dark:bg-purple-400/30", border: "border-purple-600/70 dark:border-purple-400/70" },
-  CANCELED:  { bg: "bg-red-500/30 dark:bg-red-400/30",       border: "border-red-600/70 dark:border-red-400/70" },
+  PENDING: {
+    bg: "bg-yellow-500/30 dark:bg-yellow-400/30",
+    border: "border-yellow-600/70 dark:border-yellow-400/70",
+  },
+  PLANNED: {
+    bg: "bg-gray-400/40 dark:bg-gray-400/30",
+    border: "border-gray-500/70 dark:border-gray-400/70",
+  },
+  CONFIRMED: {
+    bg: "bg-blue-500/30 dark:bg-blue-400/30",
+    border: "border-blue-600/70 dark:border-blue-400/70",
+  },
+  IN_FLIGHT: {
+    bg: "bg-green-500/35 dark:bg-green-400/30",
+    border: "border-green-600/80 dark:border-green-400/70",
+  },
+  FINISHED: {
+    bg: "bg-purple-500/30 dark:bg-purple-400/30",
+    border: "border-purple-600/70 dark:border-purple-400/70",
+  },
+  CANCELED: {
+    bg: "bg-red-500/30 dark:bg-red-400/30",
+    border: "border-red-600/70 dark:border-red-400/70",
+  },
 };
-const DEFAULT_BAR_COLOR = { bg: "bg-gray-400/40 dark:bg-gray-400/30", border: "border-gray-500/70 dark:border-gray-400/70" };
+const DEFAULT_BAR_COLOR = {
+  bg: "bg-gray-400/40 dark:bg-gray-400/30",
+  border: "border-gray-500/70 dark:border-gray-400/70",
+};
 const getBarColor = (status: string | undefined) =>
   TIMELINE_BAR_COLORS[(status ?? "").toUpperCase()] ?? DEFAULT_BAR_COLOR;
 
@@ -286,15 +335,20 @@ function FlightPopover({
 
   // 승무원 목록 — role 우선순위: PIC > SIC > 나머지
   const crewList = schedule.crew ?? [];
-  const picCrew = crewList.filter((c) => (c.role ?? "").toUpperCase() === "PIC");
-  const sicCrew = crewList.filter((c) => (c.role ?? "").toUpperCase() === "SIC");
+  const picCrew = crewList.filter(
+    (c) => (c.role ?? "").toUpperCase() === "PIC",
+  );
+  const sicCrew = crewList.filter(
+    (c) => (c.role ?? "").toUpperCase() === "SIC",
+  );
   const otherCrew = crewList.filter(
-    (c) => !["PIC", "SIC"].includes((c.role ?? "").toUpperCase())
+    (c) => !["PIC", "SIC"].includes((c.role ?? "").toUpperCase()),
   );
   const orderedCrew = [...picCrew, ...sicCrew, ...otherCrew];
 
   // 지연 여부
-  const isDelayed = schedule.delayYn === true && (schedule.delayMinutes ?? 0) > 0;
+  const isDelayed =
+    schedule.delayYn === true && (schedule.delayMinutes ?? 0) > 0;
 
   // 운항 문서 준비 상태
   const docs = [
@@ -318,7 +372,10 @@ function FlightPopover({
                 <Link
                   href={`/schedule?id=${encodeURIComponent(schedule.id)}`}
                   className="font-semibold text-base leading-none tracking-tight text-foreground truncate hover:text-primary hover:underline underline-offset-2 transition-colors"
-                  title={t({ ko: "스케줄 상세로 이동", en: "Open schedule detail" })}
+                  title={t({
+                    ko: "스케줄 상세로 이동",
+                    en: "Open schedule detail",
+                  })}
                 >
                   {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
                 </Link>
@@ -364,20 +421,38 @@ function FlightPopover({
               {t({ ko: "시간", en: "Time" })}
             </span>
             <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs tabular-nums">
-              <div className="text-muted-foreground">{t({ ko: "계획 출발 (ETD)", en: "ETD (Planned)" })}</div>
-              <div className="text-muted-foreground">{t({ ko: "계획 도착 (ETA)", en: "ETA (Planned)" })}</div>
+              <div className="text-muted-foreground">
+                {t({ ko: "계획 출발 (ETD)", en: "ETD (Planned)" })}
+              </div>
+              <div className="text-muted-foreground">
+                {t({ ko: "계획 도착 (ETA)", en: "ETA (Planned)" })}
+              </div>
               <div className="font-semibold text-foreground">
                 {formatLocalTime(schedule.etd) ?? "—"}
               </div>
               <div className="font-semibold text-foreground">
                 {formatLocalTime(schedule.eta) ?? "—"}
               </div>
-              <div className="text-muted-foreground mt-1">{t({ ko: "실제 출발 (ATD)", en: "ATD (Actual)" })}</div>
-              <div className="text-muted-foreground mt-1">{t({ ko: "실제 도착 (ATA)", en: "ATA (Actual)" })}</div>
-              <div className={cn("font-semibold", schedule.atd ? "text-foreground" : "text-muted-foreground/50")}>
+              <div className="text-muted-foreground mt-1">
+                {t({ ko: "실제 출발 (ATD)", en: "ATD (Actual)" })}
+              </div>
+              <div className="text-muted-foreground mt-1">
+                {t({ ko: "실제 도착 (ATA)", en: "ATA (Actual)" })}
+              </div>
+              <div
+                className={cn(
+                  "font-semibold",
+                  schedule.atd ? "text-foreground" : "text-muted-foreground/50",
+                )}
+              >
                 {formatLocalTime(schedule.atd) ?? "—"}
               </div>
-              <div className={cn("font-semibold", schedule.ata ? "text-foreground" : "text-muted-foreground/50")}>
+              <div
+                className={cn(
+                  "font-semibold",
+                  schedule.ata ? "text-foreground" : "text-muted-foreground/50",
+                )}
+              >
                 {formatLocalTime(schedule.ata) ?? "—"}
               </div>
             </div>
@@ -403,13 +478,16 @@ function FlightPopover({
                     ? crewNameById?.get(c.crewId)
                     : undefined;
                   return (
-                    <div key={c.crewId ?? idx} className="flex items-center gap-1">
+                    <div
+                      key={c.crewId ?? idx}
+                      className="flex items-center gap-1"
+                    >
                       <Badge
                         variant="outline"
                         className={cn(
                           "px-1.5 py-0 h-4 text-xs font-semibold uppercase tracking-wide border",
                           CREW_ROLE_COLOR[role] ??
-                            "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30"
+                            "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
                         )}
                       >
                         {role || "—"}
@@ -442,12 +520,18 @@ function FlightPopover({
                     "text-xs h-5",
                     d.done
                       ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
-                      : "bg-muted text-muted-foreground border-border"
+                      : "bg-muted text-muted-foreground border-border",
                   )}
                   title={
                     d.done
-                      ? t({ ko: `${d.label} 준비 완료`, en: `${d.label} ready` })
-                      : t({ ko: `${d.label} 미준비`, en: `${d.label} not ready` })
+                      ? t({
+                          ko: `${d.label} 준비 완료`,
+                          en: `${d.label} ready`,
+                        })
+                      : t({
+                          ko: `${d.label} 미준비`,
+                          en: `${d.label} not ready`,
+                        })
                   }
                 >
                   {d.label}
@@ -487,10 +571,15 @@ function FlightPopover({
               <Link
                 href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
                 className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                title={t({ ko: "계약 상세로 이동", en: "Open contract details" })}
+                title={t({
+                  ko: "계약 상세로 이동",
+                  en: "Open contract details",
+                })}
               >
                 <FileText className="h-3.5 w-3.5 shrink-0" />
-                <span className="font-mono">{schedule.reservationContractId}</span>
+                <span className="font-mono">
+                  {schedule.reservationContractId}
+                </span>
               </Link>
             </>
           )}
@@ -510,9 +599,12 @@ export function CrewScheduleTimelineView({
 }: CrewScheduleTimelineViewProps) {
   const { t } = useLanguage();
   const [startDate, setStartDate] = React.useState<Date | undefined>(
-    new Date()
+    new Date(),
   );
   const [durationDays, setDurationDays] = React.useState<number>(7);
+  const [sortBy, setSortBy] = React.useState<"employeeNo" | "name" | "group">(
+    "employeeNo",
+  );
 
   // 드래그-수정 인프라
   const updateMutation = useUpdateSchedule();
@@ -564,7 +656,7 @@ export function CrewScheduleTimelineView({
       }
       return false;
     },
-    [readOnly, todayStr]
+    [readOnly, todayStr],
   );
 
   // 드래그 시작 — 잠금 통과한 바에만 등록
@@ -574,7 +666,7 @@ export function CrewScheduleTimelineView({
     dayDateStr: string,
     crewEmpNo: string,
     durationMinutes: number,
-    startMinutes: number
+    startMinutes: number,
   ) => {
     if (e.button !== 0) return; // 좌클릭만
     if (isScheduleLocked(schedule, dayDateStr)) return;
@@ -582,7 +674,7 @@ export function CrewScheduleTimelineView({
 
     // 이 행의 크루가 스케줄 안에서 맡은 role — 행 간 이동 시 동일 role 로 재배정
     const origAssignment = (schedule.crew ?? []).find(
-      (c) => c.crewId === crewEmpNo
+      (c) => c.crewId === crewEmpNo,
     );
     const origRole = (origAssignment?.role ?? "").toUpperCase();
     if (!origRole) return; // role 알 수 없으면 swap 불가 — 드래그 차단
@@ -642,10 +734,13 @@ export function CrewScheduleTimelineView({
       hoverEmpNo: string,
       hoverDateStr: string,
       newStartMin: number,
-      newEndMin: number
+      newEndMin: number,
     ): { invalid: boolean; reason: string } => {
       if (!hoverEmpNo || !hoverDateStr) {
-        return { invalid: true, reason: t({ ko: "타임라인 바깥", en: "Outside timeline" }) };
+        return {
+          invalid: true,
+          reason: t({ ko: "타임라인 바깥", en: "Outside timeline" }),
+        };
       }
       if (hoverDateStr !== drag.dayDateStr) {
         return {
@@ -660,7 +755,7 @@ export function CrewScheduleTimelineView({
       if (hoverEmpNo !== drag.origCrewEmpNo) {
         const schedule = safeSchedules.find((s) => s.id === drag.scheduleId);
         const alreadyAssigned = (schedule?.crew ?? []).some(
-          (c) => c.crewId === hoverEmpNo
+          (c) => c.crewId === hoverEmpNo,
         );
         if (alreadyAssigned) {
           return {
@@ -675,11 +770,13 @@ export function CrewScheduleTimelineView({
       // 시간 충돌 검사 — 드래그된 스케줄에 배정된 *모든* 크루 행을 순회.
       // 같은 운항을 PIC+SIC 가 공유하면 한 크루의 행만 보고는 다른 크루 행의 충돌을 놓치므로
       // post-swap 크루 구성(원본 크루 제거 + hover 크루 추가) 의 각 행을 검사한다.
-      const draggedSchedule = safeSchedules.find((s) => s.id === drag.scheduleId);
+      const draggedSchedule = safeSchedules.find(
+        (s) => s.id === drag.scheduleId,
+      );
       const newCrewIds = new Set<string>(
         (draggedSchedule?.crew ?? [])
           .map((c) => c.crewId)
-          .filter((id): id is string => !!id)
+          .filter((id): id is string => !!id),
       );
       if (hoverEmpNo && hoverEmpNo !== drag.origCrewEmpNo) {
         newCrewIds.delete(drag.origCrewEmpNo);
@@ -750,7 +847,7 @@ export function CrewScheduleTimelineView({
       const candidateStart = drag.origStartMin + snapped;
       const clampedStart = Math.max(
         drag.minStart,
-        Math.min(drag.maxStart, candidateStart)
+        Math.min(drag.maxStart, candidateStart),
       );
       const deltaMin = clampedStart - drag.origStartMin;
       const moved = drag.moved || Math.abs(dx) > DRAG_THRESHOLD_PX;
@@ -758,7 +855,7 @@ export function CrewScheduleTimelineView({
       // hover 중인 데이터 셀 탐지 — 각 셀에 data-crew-empno / data-day-date 부착되어 있음
       const el = document.elementFromPoint(e.clientX, e.clientY);
       const cell = el?.closest(
-        "[data-crew-empno][data-day-date]"
+        "[data-crew-empno][data-day-date]",
       ) as HTMLElement | null;
       const hoverEmpNo = cell?.getAttribute("data-crew-empno") ?? "";
       const hoverDateStr = cell?.getAttribute("data-day-date") ?? "";
@@ -768,7 +865,7 @@ export function CrewScheduleTimelineView({
         hoverEmpNo,
         hoverDateStr,
         newStartMin,
-        newEndMin
+        newEndMin,
       );
       const nextHoverEmpNo = hoverEmpNo || drag.origCrewEmpNo;
 
@@ -791,7 +888,7 @@ export function CrewScheduleTimelineView({
               hoverInvalid: invalid,
               hoverReason: reason,
             }
-          : prev
+          : prev,
       );
     };
 
@@ -842,35 +939,100 @@ export function CrewScheduleTimelineView({
             await removeCrew(sid, drag.origCrewEmpNo);
           }
           if (timeChanged) {
-            await updateMutation.mutateAsync({
-              id: sid,
-              body: { etd: parseLocalTime(newEtdStr), eta: parseLocalTime(newEtaStr) } as ScheduleRequest,
+            // BE 가 PUT 을 전체 교체로 처리하므로 기존 필드를 모두 보존해야 함.
+            // 누락 시 FK unlink (reservationContractId 등) / 필수 필드 null 로 500 응답.
+            // schedule-detail-panel.tsx 의 동일 패턴 (line 265~280) 참고.
+            const targetSchedule = safeSchedules.find((s) => s.id === sid);
+            if (!targetSchedule) {
+              throw new Error(`target schedule not found: ${sid}`);
+            }
+            const body = {
+              aircraftId: targetSchedule.aircraftId ?? "",
+              departureHeliportId: targetSchedule.departureHeliportId ?? "",
+              arrivalHeliportId: targetSchedule.arrivalHeliportId ?? "",
+              flightDate: targetSchedule.flightDate ?? "",
+              callsign: targetSchedule.callsign || undefined,
+              routeDescription: targetSchedule.routeDescription || undefined,
+              memo: targetSchedule.memo || undefined,
+              reservationContractId:
+                targetSchedule.reservationContractId ?? undefined,
+              // 새 값으로 override
+              etd: parseLocalTime(newEtdStr),
+              eta: parseLocalTime(newEtaStr),
+            };
+            console.info("[crew-timeline updateSchedule] body", {
+              scheduleId: sid,
+              currentStatus: targetSchedule.status,
+              currentEtd: targetSchedule.etd,
+              currentEta: targetSchedule.eta,
+              body,
             });
+            // 콘솔 collapse 회피 — BE 팀에 그대로 전달 가능한 JSON 형태로 한 번 더 찍음.
+            try {
+              console.info(
+                "[crew-timeline updateSchedule] body (JSON)",
+                JSON.stringify(body, null, 2),
+              );
+            } catch {
+              // 직렬화 불가 시 무시
+            }
+            await updateMutation.mutateAsync({ id: sid, body });
           }
           if (crewChanged && timeChanged) {
             toast.success(
               t({
                 ko: `스케줄을 다른 크루로 이동하고 시각을 ${newEtdStr}–${newEtaStr} 로 수정했습니다.`,
                 en: `Schedule reassigned and flight time updated to ${newEtdStr}–${newEtaStr}.`,
-              })
+              }),
             );
           } else if (crewChanged) {
-            toast.success(t({ ko: "스케줄을 다른 크루에게 재배정했습니다.", en: "Schedule reassigned to another crew member." }));
+            toast.success(
+              t({
+                ko: "스케줄을 다른 크루에게 재배정했습니다.",
+                en: "Schedule reassigned to another crew member.",
+              }),
+            );
           } else {
             toast.success(
               t({
                 ko: `스케줄 시각이 ${newEtdStr}–${newEtaStr} 로 수정되었습니다.`,
                 en: `Flight time updated to ${newEtdStr}–${newEtaStr}.`,
-              })
+              }),
             );
           }
-        } catch {
-          toast.error(t({ ko: "스케줄 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.", en: "Failed to update schedule. Please try again." }));
+        } catch (err) {
+          console.error("[crew-timeline drag mutation] failed", err);
+          if (err instanceof ApiError) {
+            console.error("[crew-timeline drag mutation] BE response", {
+              status: err.status,
+              message: err.message,
+              body: err.body,
+            });
+            // body 가 콘솔에서 collapse 되는 경우 — JSON 으로 펼쳐서 한 번 더 찍음
+            try {
+              console.error(
+                "[crew-timeline drag mutation] BE response.body (JSON)",
+                JSON.stringify(err.body, null, 2),
+              );
+            } catch {
+              // body 가 직렬화 불가하면 무시
+            }
+          }
+          toast.error(
+            t({
+              ko: "스케줄 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+              en: "Failed to update schedule. Please try again.",
+            }),
+          );
         } finally {
           // assign/remove 는 직접 호출이라 invalidate 가 자동으로 걸리지 않음 — 수동 무효화
           qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
-          qc.invalidateQueries({ queryKey: scheduleKeys.detail(drag.scheduleId) });
-          qc.invalidateQueries({ queryKey: scheduleKeys.crews(drag.scheduleId) });
+          qc.invalidateQueries({
+            queryKey: scheduleKeys.detail(drag.scheduleId),
+          });
+          qc.invalidateQueries({
+            queryKey: scheduleKeys.crews(drag.scheduleId),
+          });
         }
       })();
       setDrag(null);
@@ -913,6 +1075,32 @@ export function CrewScheduleTimelineView({
             ? endOfMonth(effectiveStart)
             : addDays(effectiveStart, durationDays - 1),
       });
+
+  // 정렬된 크루 배열 — React Compiler 자동 메모이제이션 (useMemo 금지)
+  const sortedCrew = (() => {
+    const arr = [...safeCrew];
+    if (sortBy === "employeeNo") {
+      arr.sort((a, b) =>
+        (a.employeeNo ?? "").localeCompare(b.employeeNo ?? ""),
+      );
+    } else if (sortBy === "name") {
+      arr.sort((a, b) =>
+        (a.crewName ?? a.employeeNo ?? "").localeCompare(
+          b.crewName ?? b.employeeNo ?? "",
+          "ko",
+        ),
+      );
+    } else {
+      // group: role 우선순위 → 같은 그룹 내 employeeNo 오름차순
+      arr.sort((a, b) => {
+        const pa = CREW_ROLE_PRIORITY[(a.crewRole ?? "").toUpperCase()] ?? 3;
+        const pb = CREW_ROLE_PRIORITY[(b.crewRole ?? "").toUpperCase()] ?? 3;
+        if (pa !== pb) return pa - pb;
+        return (a.employeeNo ?? "").localeCompare(b.employeeNo ?? "");
+      });
+    }
+    return arr;
+  })();
 
   // BE 가 ScheduleResponse.crew[] 에 배정 정보를 내려주므로, crewId(=employeeNo PK) 기준으로 매칭한다.
   const schedulesByCrew: Record<string, Record<string, Schedule[]>> = {};
@@ -985,7 +1173,9 @@ export function CrewScheduleTimelineView({
       data-testid="crew-schedule-timeline"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 flex-none">
-        <h3 className="text-sm font-semibold">{t({ ko: "타임라인 범위", en: "Timeline Range" })}</h3>
+        <h3 className="text-sm font-semibold">
+          {t({ ko: "타임라인 범위", en: "Timeline Range" })}
+        </h3>
         <Select
           value={String(durationDays)}
           onValueChange={(value) => {
@@ -1005,7 +1195,9 @@ export function CrewScheduleTimelineView({
             <SelectItem value="1">{t({ ko: "1일", en: "1 Day" })}</SelectItem>
             <SelectItem value="3">{t({ ko: "3일", en: "3 Days" })}</SelectItem>
             <SelectItem value="7">{t({ ko: "7일", en: "7 Days" })}</SelectItem>
-            <SelectItem value="30">{t({ ko: "한 달", en: "1 Month" })}</SelectItem>
+            <SelectItem value="30">
+              {t({ ko: "한 달", en: "1 Month" })}
+            </SelectItem>
           </SelectContent>
         </Select>
         <div className="flex items-center gap-1">
@@ -1021,8 +1213,8 @@ export function CrewScheduleTimelineView({
                 durationDays === 7
                   ? startOfWeek(today, { weekStartsOn: 1 })
                   : durationDays === 30
-                  ? startOfMonth(today)
-                  : today
+                    ? startOfMonth(today)
+                    : today,
               );
             }}
           >
@@ -1037,9 +1229,11 @@ export function CrewScheduleTimelineView({
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
-                if (durationDays === 30) return startOfMonth(addMonths(prev, -1));
+                if (durationDays === 30)
+                  return startOfMonth(addMonths(prev, -1));
                 const shifted = addDays(prev, -durationDays);
-                if (durationDays === 7) return startOfWeek(shifted, { weekStartsOn: 1 });
+                if (durationDays === 7)
+                  return startOfWeek(shifted, { weekStartsOn: 1 });
                 return shifted;
               });
             }}
@@ -1054,7 +1248,9 @@ export function CrewScheduleTimelineView({
                 className="h-8 text-xs font-medium"
               >
                 <CalendarIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
-                {startDate ? format(startDate, "yyyy.MM.dd") : t({ ko: "날짜 선택", en: "Pick date" })}
+                {startDate
+                  ? format(startDate, "yyyy.MM.dd")
+                  : t({ ko: "날짜 선택", en: "Pick date" })}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -1088,15 +1284,43 @@ export function CrewScheduleTimelineView({
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
-                if (durationDays === 30) return startOfMonth(addMonths(prev, 1));
+                if (durationDays === 30)
+                  return startOfMonth(addMonths(prev, 1));
                 const shifted = addDays(prev, durationDays);
-                if (durationDays === 7) return startOfWeek(shifted, { weekStartsOn: 1 });
+                if (durationDays === 7)
+                  return startOfWeek(shifted, { weekStartsOn: 1 });
                 return shifted;
               });
             }}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
+          <Select
+            value={sortBy}
+            onValueChange={(v) =>
+              setSortBy(v as "employeeNo" | "name" | "group")
+            }
+            aria-label={t({ ko: "크루 정렬 기준", en: "Sort crew by" })}
+          >
+            <SelectTrigger
+              className="h-8 text-xs font-medium w-[150px]"
+              title={t({ ko: "크루 정렬 기준", en: "Sort crew by" })}
+            >
+              <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="employeeNo">
+                {t({ ko: "사번순", en: "Employee No" })}
+              </SelectItem>
+              <SelectItem value="name">
+                {t({ ko: "이름순", en: "Name" })}
+              </SelectItem>
+              <SelectItem value="group">
+                {t({ ko: "그룹별", en: "By Role" })}
+              </SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {/* 범례 — 우측 상단 (좁은 화면에선 다음 줄로 wrap) */}
@@ -1112,7 +1336,7 @@ export function CrewScheduleTimelineView({
                   className={cn(
                     "inline-block h-3 w-4 rounded border shrink-0",
                     bg,
-                    border
+                    border,
                   )}
                 />
                 <span>
@@ -1171,7 +1395,7 @@ export function CrewScheduleTimelineView({
                     "text-center font-bold text-xs border-r border-b last:border-r-0 uppercase tracking-tight",
                     isToday
                       ? "bg-primary/5 text-foreground"
-                      : "bg-muted/50 text-muted-foreground"
+                      : "bg-muted/50 text-muted-foreground",
                   )}
                 >
                   <div className="py-2">
@@ -1192,18 +1416,56 @@ export function CrewScheduleTimelineView({
               {t({ ko: "비행시간", en: "Duty Hours" })}
             </div>
 
-            {crew.map((member) => {
+            {/* 드래그 중인 schedule 의 동승 crew 맵 — key=empNo, value=role(uppercase)
+                drag.moved === true 일 때만 계산. null 이면 빈 Map. */}
+            {(() => {
+              const relatedCrewMap: Map<string, string> = (() => {
+                if (!drag || !drag.moved) return new Map();
+                const dragSchedule = safeSchedules.find(
+                  (s) => s.id === drag.scheduleId,
+                );
+                if (!dragSchedule) return new Map();
+                const m = new Map<string, string>();
+                for (const c of dragSchedule.crew ?? []) {
+                  if (c.crewId) m.set(c.crewId, (c.role ?? "").toUpperCase());
+                }
+                return m;
+              })();
+
+              return sortedCrew.map((member) => {
               const name = member.crewName ?? "";
               const empNo = member.employeeNo ?? "";
+              const relatedRole = relatedCrewMap.get(empNo) ?? null;
               return (
                 <React.Fragment key={member.id ?? member.employeeNo}>
                   <div
                     className={cn(
-                      "sticky left-0 z-10 bg-background border-r border-b px-3 py-2 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-accent/50 transition-colors",
-                      selectedId === member.id && "bg-accent/80"
+                      "relative sticky left-0 z-10 bg-background border-r border-b px-3 py-2 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-accent/50 transition-colors",
+                      selectedId === member.id && "bg-accent/80",
+                      relatedRole && "bg-primary/5",
                     )}
                     onClick={() => onSelect(member)}
                   >
+                    {relatedRole && (
+                      <span
+                        className={cn(
+                          "absolute top-1 left-1 h-2 w-2 rounded-full ring-2 ring-background",
+                          relatedRole === "PIC" &&
+                            "bg-blue-500 dark:bg-blue-400",
+                          relatedRole === "SIC" &&
+                            "bg-green-500 dark:bg-green-400",
+                          relatedRole === "MECHANIC" &&
+                            "bg-amber-500 dark:bg-amber-400",
+                          !["PIC", "SIC", "MECHANIC"].includes(relatedRole) &&
+                            "bg-gray-500 dark:bg-gray-400",
+                        )}
+                        aria-hidden
+                        title={t({
+                          ko: `동승 ${relatedRole}`,
+                          en: `Same flight ${relatedRole}`,
+                        })}
+                      />
+                    )}
                     {/* 이름 */}
                     <div className="truncate leading-tight w-full">
                       <span className="font-semibold text-sm">
@@ -1226,7 +1488,7 @@ export function CrewScheduleTimelineView({
                         className={cn(
                           "px-1.5 py-0 h-4 text-xs font-semibold uppercase tracking-wide border",
                           CREW_ROLE_COLOR[member.crewRole ?? ""] ??
-                            "bg-gray-500/10 text-gray-600 border-gray-500/20"
+                            "bg-gray-500/10 text-gray-600 border-gray-500/20",
                         )}
                       >
                         {member.crewRole ?? "-"}
@@ -1235,7 +1497,8 @@ export function CrewScheduleTimelineView({
                   </div>
                   {days.map((day) => {
                     const dateStr = format(day, "yyyy-MM-dd");
-                    const daySchedules = schedulesByCrew[empNo]?.[dateStr] ?? [];
+                    const daySchedules =
+                      schedulesByCrew[empNo]?.[dateStr] ?? [];
                     const hourMarkers = getHourMarkers(durationDays);
                     // 드래그 중 hover 상태에 따라 드롭 셀 강조
                     const isDropTarget =
@@ -1257,10 +1520,14 @@ export function CrewScheduleTimelineView({
                               ? "bg-primary/10 ring-2 ring-primary ring-inset"
                               : "bg-muted/10"
                             : drag?.hoverInvalid &&
-                              drag.hoverEmpNo === empNo &&
-                              drag.dayDateStr === dateStr
-                            ? "bg-red-500/10 ring-2 ring-red-500/40 ring-inset"
-                            : "bg-muted/5 hover:bg-muted/10"
+                                drag.hoverEmpNo === empNo &&
+                                drag.dayDateStr === dateStr
+                              ? "bg-red-500/10 ring-2 ring-red-500/40 ring-inset"
+                              : "bg-muted/5 hover:bg-muted/10",
+                          relatedRole &&
+                            !isDropTarget &&
+                            !drag?.hoverInvalid &&
+                            "bg-primary/5",
                         )}
                       >
                         <HourGridLines markers={hourMarkers} />
@@ -1274,7 +1541,10 @@ export function CrewScheduleTimelineView({
 
                         {/* Rest block — 이 셀의 운항 ETA 부터 12h 휴식 영역 (자정 넘으면 다음 셀에서 이어 그림) */}
                         {daySchedules
-                          .filter((s) => (s.status ?? "").toUpperCase() !== "CANCELED")
+                          .filter(
+                            (s) =>
+                              (s.status ?? "").toUpperCase() !== "CANCELED",
+                          )
                           .map((s) => {
                             const etaHhmm = formatLocalTime(s.eta);
                             if (!etaHhmm) return null;
@@ -1292,17 +1562,26 @@ export function CrewScheduleTimelineView({
                                   backgroundImage:
                                     "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                 }}
-                                title={t({ ko: "12시간 휴식 (이동 불가)", en: "12h rest (locked)" })}
+                                title={t({
+                                  ko: "12시간 휴식 (이동 불가)",
+                                  en: "12h rest (locked)",
+                                })}
                               />
                             );
                           })}
 
                         {/* 이전 날 운항의 rest overflow — 이 셀 0:00 부터 (ETA+720-1440) 까지 */}
                         {(() => {
-                          const prevDay = format(addDays(day, -1), "yyyy-MM-dd");
+                          const prevDay = format(
+                            addDays(day, -1),
+                            "yyyy-MM-dd",
+                          );
                           const prev = schedulesByCrew[empNo]?.[prevDay] ?? [];
                           return prev
-                            .filter((s) => (s.status ?? "").toUpperCase() !== "CANCELED")
+                            .filter(
+                              (s) =>
+                                (s.status ?? "").toUpperCase() !== "CANCELED",
+                            )
                             .map((s) => {
                               const etaHhmm = formatLocalTime(s.eta);
                               if (!etaHhmm) return null;
@@ -1319,7 +1598,10 @@ export function CrewScheduleTimelineView({
                                     backgroundImage:
                                       "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                   }}
-                                  title={t({ ko: "이전 운항의 12시간 휴식 (이동 불가)", en: "12h rest (locked)" })}
+                                  title={t({
+                                    ko: "이전 운항의 12시간 휴식 (이동 불가)",
+                                    en: "12h rest (locked)",
+                                  })}
                                 />
                               );
                             });
@@ -1335,10 +1617,10 @@ export function CrewScheduleTimelineView({
                             durationDays === 1
                               ? 45
                               : durationDays === 3
-                              ? 90
-                              : durationDays === 7
-                              ? 150
-                              : 1441; // 30일 모드: 사실상 텍스트 표시 안 함
+                                ? 90
+                                : durationDays === 7
+                                  ? 150
+                                  : 1441; // 30일 모드: 사실상 텍스트 표시 안 함
                           const showText = durationMinutes >= threshold;
                           const status = schedule.status ?? "planned";
                           const locked = isScheduleLocked(schedule, dateStr);
@@ -1378,7 +1660,7 @@ export function CrewScheduleTimelineView({
                                     dateStr,
                                     empNo,
                                     durationMinutes,
-                                    startMinutes
+                                    startMinutes,
                                   )
                                 }
                                 onClickCapture={(e) => {
@@ -1403,8 +1685,8 @@ export function CrewScheduleTimelineView({
                                   locked
                                     ? "cursor-not-allowed opacity-70"
                                     : isDragging
-                                    ? "cursor-grabbing ring-2 ring-primary z-20 shadow-lg"
-                                    : "cursor-grab"
+                                      ? "cursor-grabbing ring-2 ring-primary z-20 shadow-lg"
+                                      : "cursor-grab",
                                 )}
                               >
                                 {showText && (
@@ -1420,13 +1702,14 @@ export function CrewScheduleTimelineView({
                                     hideWhenTruncated
                                   />
                                 )}
-                                {showText && durationMinutes >= threshold + 60 && (
-                                  <EllipsisIfTruncated
-                                    text={`${formatLocalTime(schedule.etd)}-${formatLocalTime(schedule.eta)}`}
-                                    className="text-xs text-muted-foreground leading-none mt-0.5 tabular-nums"
-                                    hideWhenTruncated
-                                  />
-                                )}
+                                {showText &&
+                                  durationMinutes >= threshold + 60 && (
+                                    <EllipsisIfTruncated
+                                      text={`${formatLocalTime(schedule.etd)}-${formatLocalTime(schedule.eta)}`}
+                                      className="text-xs text-muted-foreground leading-none mt-0.5 tabular-nums"
+                                      hideWhenTruncated
+                                    />
+                                  )}
                                 {/* 드래그 중 실시간 시각·이동 대상 툴팁 */}
                                 {isDragging && drag?.moved && (
                                   <div
@@ -1434,15 +1717,18 @@ export function CrewScheduleTimelineView({
                                       "absolute -top-7 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded text-xs font-mono whitespace-nowrap shadow-lg pointer-events-none tabular-nums",
                                       drag.hoverInvalid
                                         ? "bg-red-600 text-white"
-                                        : "bg-foreground text-background"
+                                        : "bg-foreground text-background",
                                     )}
                                   >
                                     {drag.hoverInvalid
                                       ? drag.hoverReason ||
-                                        t({ ko: "이동 불가", en: "Cannot move" })
+                                        t({
+                                          ko: "이동 불가",
+                                          en: "Cannot move",
+                                        })
                                       : drag.hoverEmpNo !== drag.origCrewEmpNo
-                                      ? `→ ${drag.hoverEmpNo} · ${minutesToTimeStr(previewStart)}–${minutesToTimeStr(previewEnd)}`
-                                      : `${minutesToTimeStr(previewStart)}–${minutesToTimeStr(previewEnd)}`}
+                                        ? `→ ${drag.hoverEmpNo} · ${minutesToTimeStr(previewStart)}–${minutesToTimeStr(previewEnd)}`
+                                        : `${minutesToTimeStr(previewStart)}–${minutesToTimeStr(previewEnd)}`}
                                   </div>
                                 )}
                               </div>
@@ -1454,28 +1740,47 @@ export function CrewScheduleTimelineView({
                   })}
                   {/* 비행시간 패널 — sticky right */}
                   {(() => {
-                    const hours = crewFlightHours[empNo] ?? { monthly: 0, yearly: 0 };
-                    const monthlyPct = Math.min(Math.round((hours.monthly / FDP_LIMITS.monthly) * 100), 100);
-                    const yearlyPct = Math.min(Math.round((hours.yearly / FDP_LIMITS.yearly) * 100), 100);
+                    const hours = crewFlightHours[empNo] ?? {
+                      monthly: 0,
+                      yearly: 0,
+                    };
+                    const monthlyPct = Math.min(
+                      Math.round((hours.monthly / FDP_LIMITS.monthly) * 100),
+                      100,
+                    );
+                    const yearlyPct = Math.min(
+                      Math.round((hours.yearly / FDP_LIMITS.yearly) * 100),
+                      100,
+                    );
                     return (
                       <div className="sticky right-0 z-10 bg-background border-l border-b px-3 py-2 flex items-center">
                         <div className="space-y-1.5 w-full">
                           {/* 월간 */}
                           <div className="space-y-0.5">
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs text-muted-foreground">{t({ ko: "월", en: "Month" })}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {t({ ko: "월", en: "Month" })}
+                              </span>
                               <div className="flex items-center gap-1">
                                 {monthlyPct >= 90 && (
-                                  <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none">
+                                  <Badge
+                                    variant="outline"
+                                    className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none"
+                                  >
                                     !
                                   </Badge>
                                 )}
-                                <span className="font-mono text-xs text-foreground">{hours.monthly}/{FDP_LIMITS.monthly}h</span>
+                                <span className="font-mono text-xs text-foreground">
+                                  {hours.monthly}/{FDP_LIMITS.monthly}h
+                                </span>
                               </div>
                             </div>
                             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                               <div
-                                className={cn("h-full rounded-full", fdpBarColor(monthlyPct))}
+                                className={cn(
+                                  "h-full rounded-full",
+                                  fdpBarColor(monthlyPct),
+                                )}
                                 style={{ width: `${monthlyPct}%` }}
                               />
                             </div>
@@ -1483,19 +1788,29 @@ export function CrewScheduleTimelineView({
                           {/* 연간 */}
                           <div className="space-y-0.5">
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs text-muted-foreground">{t({ ko: "연", en: "Year" })}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {t({ ko: "연", en: "Year" })}
+                              </span>
                               <div className="flex items-center gap-1">
                                 {yearlyPct >= 90 && (
-                                  <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none">
+                                  <Badge
+                                    variant="outline"
+                                    className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none"
+                                  >
                                     !
                                   </Badge>
                                 )}
-                                <span className="font-mono text-xs text-foreground">{hours.yearly}/{FDP_LIMITS.yearly}h</span>
+                                <span className="font-mono text-xs text-foreground">
+                                  {hours.yearly}/{FDP_LIMITS.yearly}h
+                                </span>
                               </div>
                             </div>
                             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                               <div
-                                className={cn("h-full rounded-full", fdpBarColor(yearlyPct))}
+                                className={cn(
+                                  "h-full rounded-full",
+                                  fdpBarColor(yearlyPct),
+                                )}
                                 style={{ width: `${yearlyPct}%` }}
                               />
                             </div>
@@ -1506,7 +1821,8 @@ export function CrewScheduleTimelineView({
                   })()}
                 </React.Fragment>
               );
-            })}
+            });
+            })()}
           </div>
         </div>
       )}

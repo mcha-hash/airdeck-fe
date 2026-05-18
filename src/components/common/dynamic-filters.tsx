@@ -66,7 +66,7 @@ const PRESET_SHORT: Record<DateRangePresetKey, string> = {
   thisMonth: "1M",
 };
 
-function getPresetRange(key: DateRangePresetKey): { from: Date; to: Date } {
+export function getPresetRange(key: DateRangePresetKey): { from: Date; to: Date } {
   const now = new Date();
   switch (key) {
     case "today":

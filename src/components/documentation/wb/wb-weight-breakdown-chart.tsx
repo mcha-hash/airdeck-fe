@@ -1,12 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
+import { Cell, Pie, PieChart } from "recharts";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { WbResult } from "@/lib/wb-calculator";
 
 interface Props {
   result: WbResult;
+  /** 인쇄/PDF 컨텍스트에서 사용 — ResponsiveContainer 대신 PieChart 에 고정 px 를 전달.
+   *  ResponsiveContainer 는 ResizeObserver 비동기 측정에 의존하기 때문에 window.print()
+   *  타이밍과 race 가 발생, width(-1) 로 렌더되어 도넛이 누락됨. */
+  fixedSize?: { width: number; height: number };
 }
 
 interface Segment {
@@ -17,9 +21,31 @@ interface Segment {
   pct: number;
 }
 
-export function WbWeightBreakdownChart({ result }: Props) {
+export function WbWeightBreakdownChart({ result, fixedSize }: Props) {
   const { t } = useLanguage();
   const [activeIndex, setActiveIndex] = React.useState<number | undefined>(undefined);
+
+  // 화면 모드 — 컨테이너 폭을 직접 측정해서 PieChart 에 명시 px 를 전달.
+  // Recharts ResponsiveContainer 는 ResizeObserver 첫 콜백 전에 width=-1 로 PieChart 를
+  // 한 번 렌더하면서 콘솔 경고를 남긴다. 폭이 잡힌 뒤에만 차트를 mount 해서 경고 자체를 차단.
+  const chartContainerRef = React.useRef<HTMLDivElement>(null);
+  const [measuredWidth, setMeasuredWidth] = React.useState(0);
+  React.useLayoutEffect(() => {
+    if (fixedSize) return; // 인쇄 모드는 측정 불필요
+    const el = chartContainerRef.current;
+    if (!el) return;
+    const apply = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0 && Math.abs(w - measuredWidth) > 0.5) setMeasuredWidth(w);
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fixedSize, measuredWidth]);
+
+  const renderWidth = fixedSize?.width ?? measuredWidth;
+  const renderHeight = fixedSize?.height ?? 240;
 
   const rows = result.rows;
   const basicKg = rows.find((r) => r.key === "basic")?.weightKg ?? 0;
@@ -79,45 +105,56 @@ export function WbWeightBreakdownChart({ result }: Props) {
       ? segments.reduce((a, b) => (a.value > b.value ? a : b))
       : null;
 
+  // Pie 본체 — ResponsiveContainer 모드와 고정 PieChart 모드에서 공유.
+  // isAnimationActive 는 인쇄 모드에선 끄기 — 첫 프레임에 완성된 SVG 가 필요함.
+  const pieElement = (
+    <Pie
+      data={segments}
+      dataKey="value"
+      nameKey="name"
+      cx="50%"
+      cy="50%"
+      innerRadius="56%"
+      outerRadius="88%"
+      paddingAngle={2}
+      startAngle={90}
+      endAngle={-270}
+      stroke="var(--background)"
+      strokeWidth={2}
+      isAnimationActive={!fixedSize}
+      animationDuration={400}
+    >
+      {segments.map((seg, index) => (
+        <Cell
+          key={seg.key}
+          fill={seg.color}
+          opacity={
+            activeIndex === undefined || activeIndex === index ? 1 : 0.45
+          }
+          style={{ transition: "opacity 150ms ease", cursor: "pointer" }}
+          onMouseEnter={() => setActiveIndex(index)}
+          onMouseLeave={() => setActiveIndex(undefined)}
+        />
+      ))}
+    </Pie>
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      {/* 도넛 — ResponsiveContainer 로 카드 폭에 적응, 최소 240px 확보 */}
-      <div className="relative w-full" style={{ height: 240 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={segments}
-              dataKey="value"
-              nameKey="name"
-              cx="50%"
-              cy="50%"
-              innerRadius="56%"
-              outerRadius="88%"
-              paddingAngle={2}
-              startAngle={90}
-              endAngle={-270}
-              stroke="var(--background)"
-              strokeWidth={2}
-              isAnimationActive
-              animationDuration={400}
-            >
-              {segments.map((seg, index) => (
-                <Cell
-                  key={seg.key}
-                  fill={seg.color}
-                  opacity={
-                    activeIndex === undefined || activeIndex === index
-                      ? 1
-                      : 0.45
-                  }
-                  style={{ transition: "opacity 150ms ease", cursor: "pointer" }}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onMouseLeave={() => setActiveIndex(undefined)}
-                />
-              ))}
-            </Pie>
+      {/* 도넛 — 화면: 자가 측정 후 PieChart 명시 px / 인쇄: fixedSize */}
+      <div
+        ref={chartContainerRef}
+        className="relative w-full mx-auto"
+        style={{
+          height: renderHeight,
+          ...(fixedSize ? { width: fixedSize.width } : {}),
+        }}
+      >
+        {renderWidth > 0 && (
+          <PieChart width={renderWidth} height={renderHeight}>
+            {pieElement}
           </PieChart>
-        </ResponsiveContainer>
+        )}
 
         {/* 중앙 TOW 라벨 */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

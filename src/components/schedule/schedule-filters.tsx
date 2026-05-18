@@ -4,6 +4,7 @@ import {
   DynamicFilters,
   FilterFieldConfig,
   FilterRecord,
+  getPresetRange,
 } from "@/components/common/dynamic-filters";
 import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
@@ -87,7 +88,8 @@ export function ScheduleFilters({ onFilter }: ScheduleFiltersProps) {
       label: { ko: "운항 기간", en: "Scheduled Period" },
       placeholder: { ko: "기간 선택", en: "Select period" },
       minWidth: "260px",
-      defaultValue: { from: undefined, to: undefined },
+      // 디폴트: 오늘 ~ +6일 (next7 preset 과 동일). 운항 list 진입 시 1주일치만 보여줌.
+      defaultValue: getPresetRange("next7"),
       presets: ["today", "next7", "next30", "thisMonth"],
     },
   ];

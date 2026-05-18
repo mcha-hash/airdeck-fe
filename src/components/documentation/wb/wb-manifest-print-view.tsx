@@ -235,12 +235,16 @@ export function WbManifestPrintView({
           {t({ ko: "시각화", en: "Visualization" })}
         </h2>
         <div className="grid grid-cols-2 gap-4">
-          {/* 중량 분포 도넛 */}
+          {/* 중량 분포 도넛 — 인쇄에선 fixedSize 사용 (ResponsiveContainer 의 ResizeObserver
+              비동기 측정이 window.print() 타이밍과 race 가 나서 width=-1 로 빈 차트가 렌더됨) */}
           <div className="border border-gray-300 p-2">
             <p className="text-xs font-semibold mb-2 text-center">
               {t({ ko: "중량 분포", en: "Weight Breakdown" })}
             </p>
-            <WbWeightBreakdownChart result={result} />
+            <WbWeightBreakdownChart
+              result={result}
+              fixedSize={{ width: 280, height: 220 }}
+            />
           </div>
           {/* CG 엔벨로프 */}
           <div className="border border-gray-300 p-2">
