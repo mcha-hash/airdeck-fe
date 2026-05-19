@@ -22,6 +22,8 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { OpsClearanceCard } from "./ops-clearance-card";
 import { useLanguage } from "@/components/layout/language-provider";
+import { StatusBadge } from "@/components/common/status-badge";
+import { OPS_CLEARANCE_STATUS } from "@/lib/status";
 
 interface OpsClearancesListPanelProps {
   clearances: OpsClearance[];
@@ -77,7 +79,12 @@ export function OpsClearancesListPanel({
       },
       {
         header: t({ ko: "상태", en: "Status" }),
-        cell: (p) => p.status ?? "-",
+        cell: (p) => (
+          <StatusBadge
+            config={OPS_CLEARANCE_STATUS}
+            value={(p.status ?? "").toUpperCase()}
+          />
+        ),
       },
       {
         header: t({ ko: "승인자", en: "Approver" }),

@@ -73,7 +73,14 @@ export function DatePickerHybrid({
   }, [value]);
 
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
+  // 과거 100년 + 미래 50년 — 만료일/면허 갱신 등 미래 시점이 필요한 필드 지원.
+  // 내림차순 (미래 → 과거) 으로 정렬해 최신 연도가 위에 위치.
+  const PAST_YEARS = 100;
+  const FUTURE_YEARS = 50;
+  const years = Array.from(
+    { length: PAST_YEARS + FUTURE_YEARS + 1 },
+    (_, i) => currentYear + FUTURE_YEARS - i,
+  );
   const months = [
     "January",
     "February",

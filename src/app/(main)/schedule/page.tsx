@@ -128,7 +128,19 @@ function SchedulePageInner() {
     });
 
   const handleFilter = (next: FilterRecord) => {
-    setFilters(next as ScheduleFilters);
+    // status bar 가 status 를 단일 컨트롤하므로 filter UI 가 status 를 갱신하지 않도록 보존.
+    setFilters((prev) => ({
+      ...(next as ScheduleFilters),
+      status: prev.status,
+    }));
+  };
+
+  // status bar 클릭 → filters.status 갱신 (null = All 해제).
+  const handleStatusClick = (status: string | null) => {
+    setFilters((prev) => ({
+      ...prev,
+      status: status ?? "All",
+    }));
   };
 
   const handleSelect = (schedule: Schedule) => {
@@ -187,6 +199,8 @@ function SchedulePageInner() {
               onFilter={handleFilter}
               onSelect={handleSelect}
               onCreate={handleCreate}
+              activeStatus={filters.status}
+              onStatusClick={handleStatusClick}
               isLoading={listQuery.isLoading}
               isError={listQuery.isError}
             />

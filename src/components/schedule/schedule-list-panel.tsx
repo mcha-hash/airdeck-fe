@@ -12,6 +12,7 @@ import {
   TableOfContents,
   GanttChartSquare,
   FileText,
+  ChevronRight,
 } from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
@@ -83,6 +84,10 @@ interface ScheduleListPanelProps {
   onCreate: () => void;
   isLoading?: boolean;
   isError?: boolean;
+  /** status bar 활성 status. ScheduleStatusCards 로 그대로 전달. */
+  activeStatus?: string;
+  /** status bar 클릭 콜백. null = All 로 해제. */
+  onStatusClick?: (status: string | null) => void;
 }
 
 export function ScheduleListPanel({
@@ -95,8 +100,26 @@ export function ScheduleListPanel({
   onCreate,
   isLoading = false,
   isError = false,
+  activeStatus,
+  onStatusClick,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
+
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
+    new Set()
+  );
+
+  function toggleGroup(contractId: string) {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(contractId)) {
+        next.delete(contractId);
+      } else {
+        next.add(contractId);
+      }
+      return next;
+    });
+  }
 
   // PIC 이름 lookup 용 crew master. react-query 캐시가 schedule-detail-panel 의
   // 동일 호출과 공유되어 추가 fetch 없음.
@@ -161,16 +184,17 @@ export function ScheduleListPanel({
     {
       header: t({ ko: "일정", en: "Schedule" }),
       cell: (schedule) => (
-        <div>
-          {schedule.flightDate ?? "-"}
-          <br />
-          <span className="text-xs">
+        <div className="leading-tight">
+          <div className="font-mono text-sm font-medium text-foreground">
+            {schedule.flightDate ?? "-"}
+          </div>
+          <div className="font-mono text-xs text-muted-foreground">
             {formatLocalTime(schedule.etd) || "-"} ~{" "}
             {formatLocalTime(schedule.eta) || "-"}
-          </span>
+          </div>
         </div>
       ),
-      cellClassName: "text-muted-foreground whitespace-nowrap",
+      cellClassName: "whitespace-nowrap",
     },
     {
       header: t({ ko: "실제 시각", en: "ATD/ATA" }),
@@ -334,64 +358,86 @@ export function ScheduleListPanel({
                 </tr>
               </thead>
               <tbody>
-                {groups.map((group) => (
-                  <React.Fragment key={group.contractId}>
-                    {/* 섹션 헤더 row */}
-                    <tr className="bg-muted/40 border-t-2 border-primary/30">
-                      <td colSpan={columns.length} className="px-3 py-2">
-                        <div className="flex items-center gap-2 text-sm">
-                          <FileText className="h-3.5 w-3.5 text-primary" />
-                          <span
-                            className={
-                              group.contractId === "__orphan__"
-                                ? "font-semibold"
-                                : "font-mono font-semibold"
-                            }
-                          >
-                            {group.contractLabel}
-                          </span>
-                          <span className="text-muted-foreground">·</span>
-                          <Badge variant="outline" className="font-mono text-xs">
-                            {group.schedules.length}{" "}
-                            {t({ ko: "운항", en: "flights" })}
-                          </Badge>
-                        </div>
-                      </td>
-                    </tr>
-                    {/* schedule rows */}
-                    {group.schedules.map((schedule) => {
-                      const isSelected = selectedId === schedule.id;
-                      return (
-                        <tr
-                          key={schedule.id}
-                          className={cn(
-                            "border-b cursor-pointer transition-colors",
-                            isSelected
-                              ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
-                              : "border-border hover:bg-muted/50 dark:hover:bg-muted/70"
-                          )}
-                          onClick={() => onSelect(schedule)}
-                        >
-                          {columns.map((col, idx) => (
-                            <td
-                              key={idx}
-                              className={cn("px-3 py-2", col.cellClassName)}
+                {groups.map((group) => {
+                  const isExpanded = !collapsedGroups.has(group.contractId);
+                  return (
+                    <React.Fragment key={group.contractId}>
+                      {/* 섹션 헤더 row */}
+                      <tr
+                        className="bg-muted/40 border-t-2 border-primary/30 hover:bg-muted/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleGroup(group.contractId)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleGroup(group.contractId);
+                          }
+                        }}
+                      >
+                        <td colSpan={columns.length} className="px-3 py-2">
+                          <div className="flex items-center gap-2 text-sm">
+                            <ChevronRight
+                              className={cn(
+                                "h-4 w-4 transition-transform shrink-0 text-muted-foreground",
+                                isExpanded ? "rotate-90" : "rotate-0"
+                              )}
+                            />
+                            <FileText className="h-3.5 w-3.5 text-primary" />
+                            <span
+                              className={
+                                group.contractId === "__orphan__"
+                                  ? "font-semibold"
+                                  : "font-mono font-semibold"
+                              }
                             >
-                              {col.cell
-                                ? col.cell(schedule)
-                                : col.accessorKey != null
-                                  ? (() => {
-                                      const v = schedule[col.accessorKey!];
-                                      return v != null ? String(v) : "-";
-                                    })()
-                                  : "-"}
-                            </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
+                              {group.contractLabel}
+                            </span>
+                            <span className="text-muted-foreground">·</span>
+                            <Badge variant="outline" className="font-mono text-xs">
+                              {group.schedules.length}{" "}
+                              {t({ ko: "운항", en: "flights" })}
+                            </Badge>
+                          </div>
+                        </td>
+                      </tr>
+                      {/* schedule rows */}
+                      {isExpanded &&
+                        group.schedules.map((schedule) => {
+                          const isSelected = selectedId === schedule.id;
+                          return (
+                            <tr
+                              key={schedule.id}
+                              className={cn(
+                                "border-b cursor-pointer transition-colors",
+                                isSelected
+                                  ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
+                                  : "border-border hover:bg-muted/50 dark:hover:bg-muted/70"
+                              )}
+                              onClick={() => onSelect(schedule)}
+                            >
+                              {columns.map((col, idx) => (
+                                <td
+                                  key={idx}
+                                  className={cn("px-3 py-2", col.cellClassName)}
+                                >
+                                  {col.cell
+                                    ? col.cell(schedule)
+                                    : col.accessorKey != null
+                                      ? (() => {
+                                          const v = schedule[col.accessorKey!];
+                                          return v != null ? String(v) : "-";
+                                        })()
+                                      : "-"}
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -416,7 +462,11 @@ export function ScheduleListPanel({
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <ScheduleFilters onFilter={onFilter} />
-        <ScheduleStatusCards schedules={schedules} />
+        <ScheduleStatusCards
+          schedules={schedules}
+          activeStatus={activeStatus}
+          onStatusClick={onStatusClick}
+        />
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
             <Button

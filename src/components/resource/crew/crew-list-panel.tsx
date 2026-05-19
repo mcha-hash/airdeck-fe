@@ -72,11 +72,11 @@ export function CrewListPanel({
       },
       {
         header: t({ ko: "자격 만료", en: "License Expiry" }),
-        cell: (c) => <ExpiryCell date={c.licenseExpiry} />,
+        cell: (c) => <ExpiryCell date={c.licenseExpiry} variant="parens" />,
       },
       {
         header: t({ ko: "신체 만료", en: "Medical Expiry" }),
-        cell: (c) => <ExpiryCell date={c.medicalExpiry} />,
+        cell: (c) => <ExpiryCell date={c.medicalExpiry} variant="parens" />,
       },
     ],
     [t]

@@ -60,7 +60,12 @@ import {
 } from "@/services/file-metadata";
 import { useFlightplanDraftStore } from "@/store/use-flightplan-draft-store";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   Popover,
   PopoverContent,
@@ -910,6 +915,16 @@ export function ScheduleFplTab({
           showCloseButton={false}
           data-testid="fpl-print-dialog"
         >
+          {/* Radix Dialog a11y — 시각 헤더는 print view 내부에 있어 sr-only 로만. */}
+          <DialogTitle className="sr-only">
+            {t({ ko: "FPL 인쇄 미리보기", en: "FPL Print Preview" })}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {t({
+              ko: "비행계획서 인쇄 미리보기 및 PDF 저장",
+              en: "Flight plan print preview and PDF export",
+            })}
+          </DialogDescription>
           <FlightplanPrintView
             scheduleId={scheduleId}
             onClose={() => setPrintOpen(false)}

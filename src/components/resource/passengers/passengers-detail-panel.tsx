@@ -48,6 +48,16 @@ interface PassengersDetailPanelProps {
   isDeleting?: boolean;
 }
 
+// BE 가 enum 필드(gender/internalExternal/idType/privacyConsent)를 swagger 에 enum
+// 으로 못박지 않고 string 으로 두어 케이스가 일정하지 않을 수 있다. 화면 enum key
+// (PASSENGER_GENDER 등)는 모두 대문자 컨벤션이라, 받은 값을 대문자로 정규화해
+// Select 매칭이 안 되어 placeholder 만 보이는 케이스를 방지한다.
+function normalizeEnum(v: string | null | undefined): string | undefined {
+  if (!v) return undefined;
+  const trimmed = v.trim();
+  return trimmed.length > 0 ? trimmed.toUpperCase() : undefined;
+}
+
 function toRequest(p: Passenger | null): PassengerRequest {
   if (!p) {
     return { passengerName: "", email: "" };
@@ -56,10 +66,11 @@ function toRequest(p: Passenger | null): PassengerRequest {
     passengerName: p.passengerName ?? "",
     nameEn: p.nameEn ?? undefined,
     birthDate: p.birthDate ?? undefined,
-    gender: p.gender ?? undefined,
+    gender: normalizeEnum(p.gender),
     nationality: p.nationality ?? undefined,
-    companyId: undefined,
-    internalExternal: p.internalExternal ?? undefined,
+    // 이전엔 undefined 로 하드코딩되어 회사 선택이 매번 비워졌음 — p.companyId 사용.
+    companyId: p.companyId ?? undefined,
+    internalExternal: normalizeEnum(p.internalExternal),
     position: p.position ?? undefined,
     weightKg: p.weightKg ?? undefined,
     phone: p.phone ?? undefined,
@@ -67,9 +78,9 @@ function toRequest(p: Passenger | null): PassengerRequest {
     address: p.address ?? undefined,
     emergencyContact: p.emergencyContact ?? undefined,
     emergencyPhone: p.emergencyPhone ?? undefined,
-    idType: p.idType ?? undefined,
+    idType: normalizeEnum(p.idType),
     idNumber: p.idNumber ?? undefined,
-    privacyConsent: p.privacyConsent ?? undefined,
+    privacyConsent: normalizeEnum(p.privacyConsent),
     privacyExpiryDate: p.privacyExpiryDate ?? undefined,
     memo: p.memo ?? undefined,
   };

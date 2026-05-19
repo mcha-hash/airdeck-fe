@@ -75,13 +75,7 @@ export function ScheduleFilters({ onFilter }: ScheduleFiltersProps) {
       placeholder: { ko: "도착지 선택", en: "Select destination" },
       options: heliportOptions,
     },
-    {
-      type: "select",
-      name: "status",
-      label: { ko: "상태", en: "Status" },
-      options: scheduleStatuses,
-      minWidth: "120px",
-    },
+    // status 필터는 status bar (ScheduleStatusCards) 가 단일 컨트롤로 흡수.
     {
       type: "date-range",
       name: "dateRange",

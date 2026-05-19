@@ -1,75 +1,138 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useLanguage } from "@/components/layout/language-provider";
 import type { Schedule } from "@/services/schedule";
 import { scheduleStatuses } from "./schedule-filters";
 
 interface ScheduleStatusCardsProps {
   schedules: Schedule[];
+  /** 활성 status 코드. "All" 또는 undefined 면 미선택. */
+  activeStatus?: string;
+  /** segment 클릭 콜백. null = 해제(All), 그 외 = 해당 status 선택. */
+  onStatusClick?: (status: string | null) => void;
 }
 
-// style-guide §3 OperationSchedule.status 의 text-X-600 키와 톤 매칭한 dot 색.
-const STATUS_DOT_COLOR: Record<string, string> = {
-  PENDING:   "bg-yellow-600",
-  PLANNED:   "bg-gray-600",
-  CONFIRMED: "bg-blue-600",
-  IN_FLIGHT: "bg-green-600",
-  FINISHED:  "bg-purple-600",
-  CANCELED:  "bg-red-600",
+// style-guide §3 OperationSchedule.status 톤다운 패턴. border-r 로 segment 시각 분리.
+const STATUS_BAR_COLOR: Record<string, string> = {
+  PENDING:   "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-r border-yellow-500/20",
+  PLANNED:   "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-r border-gray-500/20",
+  CONFIRMED: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-r border-blue-500/20",
+  IN_FLIGHT: "bg-green-500/10 text-green-600 dark:text-green-400 border-r border-green-500/20",
+  FINISHED:  "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-r border-purple-500/20",
+  CANCELED:  "bg-red-500/10 text-red-600 dark:text-red-400 border-r border-red-500/20",
 };
 
-export function ScheduleStatusCards({ schedules }: ScheduleStatusCardsProps) {
-  const statusCounts: Record<string, number> = { All: schedules.length };
+export function ScheduleStatusCards({
+  schedules,
+  activeStatus,
+  onStatusClick,
+}: ScheduleStatusCardsProps) {
+  const { t } = useLanguage();
+  const total = schedules.length;
+  const counts: Record<string, number> = {};
   for (const status of scheduleStatuses) {
     if (status === "All") continue;
-    statusCounts[status] = schedules.filter(
-      (schedule) => schedule.status === status
-    ).length;
+    counts[status] = schedules.filter((s) => s.status === status).length;
   }
+
+  const interactive = !!onStatusClick;
+  const hasActive = !!activeStatus && activeStatus !== "All";
+
+  const handleSegmentClick = (status: string) => {
+    if (!onStatusClick) return;
+    onStatusClick(activeStatus === status ? null : status);
+  };
 
   return (
     <div
-      className="w-full rounded-lg border border-border bg-card overflow-hidden flex"
+      className="w-full flex items-stretch gap-2 h-9"
       data-testid="schedule-status-cards"
     >
-      {scheduleStatuses.map((status, idx) => {
-        const isAll = status === "All";
-        const isLast = idx === scheduleStatuses.length - 1;
-        return (
-          <div
-            key={`status-card-${status}-${idx}`}
-            className={cn(
-              "flex-1 min-w-0 grid grid-cols-[7fr_3fr] items-center px-3 py-2 cursor-default select-none",
-              !isLast && "border-r border-border",
-              isAll ? "bg-muted/50" : "bg-transparent"
-            )}
-          >
-            <span
-              className={cn(
-                "text-sm font-medium flex items-center gap-2 pr-2 min-w-0",
-                isAll ? "text-muted-foreground" : "text-foreground"
-              )}
-            >
-              {!isAll && (
-                <span
-                  className={cn(
-                    "h-2 w-2 rounded-full shrink-0",
-                    STATUS_DOT_COLOR[status]
-                  )}
-                  aria-hidden
-                />
-              )}
-              <span className="truncate">{status}</span>
-            </span>
-            <span
-              className="text-base font-bold text-foreground text-right pl-2 border-l border-border/40 tabular-nums"
-              data-testid={`status-count-${status}`}
-            >
-              {statusCounts[status] ?? 0}
-            </span>
+      <div className="flex-1 min-w-0 rounded-lg border border-border bg-card overflow-hidden flex">
+        {total === 0 ? (
+          <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
+            {t({ ko: "스케줄 없음", en: "No schedules" })}
           </div>
-        );
-      })}
+        ) : (
+          scheduleStatuses
+            .filter((s) => s !== "All")
+            .map((status) => {
+              const count = counts[status] ?? 0;
+              if (count === 0) return null;
+              const pct = Math.round((count / total) * 100);
+              const isActive = activeStatus === status;
+              return (
+                <Tooltip key={status}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => handleSegmentClick(status)}
+                      disabled={!interactive}
+                      style={{ flexGrow: count, flexShrink: 1, flexBasis: 0 }}
+                      aria-pressed={isActive}
+                      className={cn(
+                        "flex items-center justify-center gap-1.5 px-2 text-xs font-medium min-w-0 transition-all outline-none",
+                        STATUS_BAR_COLOR[status],
+                        // 양 끝 segment 는 컨테이너 round 와 맞춰 round. 마지막 segment 우측 border 제거.
+                        "first:rounded-l-lg last:rounded-r-lg last:border-r-0",
+                        interactive
+                          ? "cursor-pointer hover:brightness-95 dark:hover:brightness-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+                          : "cursor-default",
+                        // 호버 옅은 ring — 활성과 시각적 위계 분리(활성 100% vs 호버 30%).
+                        interactive && !isActive && "hover:ring-2 hover:ring-primary/30 hover:ring-inset",
+                        isActive && "ring-2 ring-primary ring-inset",
+                        hasActive && !isActive && "opacity-40",
+                      )}
+                      data-testid={`status-count-${status}`}
+                    >
+                      <span className="truncate">{status}</span>
+                      <span className="tabular-nums shrink-0">{count}</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    hideArrow
+                    className="bg-popover text-popover-foreground border border-border shadow-md"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="font-semibold">{status}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {count} · {pct}%
+                      </p>
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })
+        )}
+      </div>
+      {total > 0 && (
+        <button
+          type="button"
+          onClick={() => onStatusClick?.(null)}
+          disabled={!interactive}
+          aria-pressed={interactive && !hasActive}
+          className={cn(
+            "rounded-lg border border-border bg-muted/50 px-3 flex items-center text-xs font-semibold shrink-0 transition-all outline-none",
+            interactive
+              ? "cursor-pointer hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+              : "cursor-default",
+            interactive && hasActive && "hover:ring-2 hover:ring-primary/30 hover:ring-inset",
+            !hasActive && interactive && "ring-2 ring-primary ring-inset",
+          )}
+          data-testid="status-count-all"
+        >
+          <span className="text-muted-foreground mr-1.5">
+            {t({ ko: "전체", en: "Total" })}
+          </span>
+          <span className="tabular-nums">{total}</span>
+        </button>
+      )}
     </div>
   );
 }

@@ -3,10 +3,11 @@
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Building2, UserCircle, Phone, Mail, Globe } from "lucide-react";
+import { Building2, UserCircle, Phone, Mail } from "lucide-react";
 import { usePassengerPhoto, type Passenger } from "@/services/passenger";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
+import { NationalityFlag } from "@/components/common/nationality-flag";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
 
@@ -106,10 +107,7 @@ export function PassengerCard({
                   </span>
                 ) : null}
                 {passenger.nationality ? (
-                  <span className="flex items-center gap-1">
-                    <Globe className="h-3 w-3 shrink-0" />
-                    {passenger.nationality}
-                  </span>
+                  <NationalityFlag nationality={passenger.nationality} />
                 ) : null}
                 {(companyName || passenger.companyId) ? (
                   <span className="flex items-center gap-1 min-w-0">

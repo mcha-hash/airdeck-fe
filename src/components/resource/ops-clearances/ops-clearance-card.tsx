@@ -1,9 +1,10 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Stamp, Plane, Calendar, UserCheck } from "lucide-react";
 import type { OpsClearance } from "@/services/ops-clearance";
+import { StatusBadge } from "@/components/common/status-badge";
+import { OPS_CLEARANCE_STATUS } from "@/lib/status";
 
 interface OpsClearanceCardProps {
   clearance: OpsClearance;
@@ -36,12 +37,10 @@ export function OpsClearanceCard({
             {clearance.clearanceNo ?? "-"}
           </span>
           {clearance.status ? (
-            <Badge
-              variant="outline"
-              className="h-5 text-xs px-1.5 font-normal shrink-0 bg-muted/50 text-foreground border-border"
-            >
-              {clearance.status}
-            </Badge>
+            <StatusBadge
+              config={OPS_CLEARANCE_STATUS}
+              value={clearance.status.toUpperCase()}
+            />
           ) : null}
         </div>
 

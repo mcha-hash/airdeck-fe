@@ -37,6 +37,10 @@ interface ReservationListPanelProps {
   aircraftsMap?: Record<string, string[]>;
   companyOptions?: readonly string[];
   contractNoOptions?: readonly string[];
+  /** status bar 활성 status. ReservationStatusCards 로 그대로 전달. */
+  activeStatus?: string;
+  /** status bar 클릭 콜백. null = All 로 해제. */
+  onStatusClick?: (status: string | null) => void;
 }
 
 export function ReservationListPanel({
@@ -55,6 +59,8 @@ export function ReservationListPanel({
   aircraftsMap = {},
   companyOptions = [],
   contractNoOptions = [],
+  activeStatus,
+  onStatusClick,
 }: ReservationListPanelProps) {
   const { t } = useLanguage();
 
@@ -122,7 +128,11 @@ export function ReservationListPanel({
           companyOptions={companyOptions}
           contractNoOptions={contractNoOptions}
         />
-        <ReservationStatusCards reservations={reservations} />
+        <ReservationStatusCards
+          reservations={reservations}
+          activeStatus={activeStatus}
+          onStatusClick={onStatusClick}
+        />
 
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">

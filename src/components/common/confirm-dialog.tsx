@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useLanguage } from "@/components/layout/language-provider";
 
 type ConfirmationType = "info" | "warning" | "danger" | "success";
 
@@ -60,13 +61,19 @@ export function ConfirmationModal({
   title,
   description,
   type = "info",
-  confirmText = "확인",
-  cancelText = "취소",
+  confirmText,
+  cancelText,
   onConfirm,
   onCancel,
 }: ConfirmationModalProps) {
+  const { t } = useLanguage();
   const config = typeConfig[type];
   const Icon = config.icon;
+
+  // 호출처가 prop 을 안 넘긴 경우 i18n 기본값. 한글 리터럴 default 시 영문 모드
+  // 에서도 "취소"/"확인" 이 노출되던 혼재 버그 방지.
+  const resolvedConfirmText = confirmText ?? t({ ko: "확인", en: "Confirm" });
+  const resolvedCancelText = cancelText ?? t({ ko: "취소", en: "Cancel" });
 
   const handleConfirm = () => {
     onConfirm();
@@ -98,13 +105,13 @@ export function ConfirmationModal({
         </AlertDialogHeader>
         <AlertDialogFooter className="mt-2">
           <AlertDialogCancel onClick={handleCancel}>
-            {cancelText}
+            {resolvedCancelText}
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={handleConfirm}
             className={config.confirmClass}
           >
-            {confirmText}
+            {resolvedConfirmText}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

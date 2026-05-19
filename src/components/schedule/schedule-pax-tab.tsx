@@ -20,7 +20,7 @@ import {
   Printer,
   X,
 } from "lucide-react";
-import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { ComboboxHybrid } from "@/components/ui/custom/combobox-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PASSENGER_BOARDING_STATUS } from "@/lib/status";
@@ -31,7 +31,7 @@ import type {
   PassengerAddRequest,
   ScheduleCrew,
 } from "@/services/schedule";
-import type { Passenger } from "@/services/passenger";
+import { useCreatePassenger, type Passenger } from "@/services/passenger";
 import type { Crew } from "@/services/crew";
 import { useCompanyList } from "@/services/company";
 import {
@@ -97,6 +97,14 @@ export function SchedulePaxTab({
   >({ passengerName: "" });
   const [removeTarget, setRemoveTarget] = React.useState<string | null>(null);
 
+  // 신규 탑승객 — 마스터 등록용 인라인 입력
+  // 마스터에 없는 이름을 콤보박스에 자유 입력하면 노출. 이메일은 PK(자연키)라 필수,
+  // 핸드폰/직책은 마스터 enrich 용 optional (PassengerRequest 스키마 일치).
+  const [newPassengerEmail, setNewPassengerEmail] = React.useState("");
+  const [newPassengerPhone, setNewPassengerPhone] = React.useState("");
+  const [newPassengerPosition, setNewPassengerPosition] = React.useState("");
+  const createPassengerMutation = useCreatePassenger();
+
   // 메일 발송 다이얼로그 state
   const [mailDialogOpen, setMailDialogOpen] = React.useState(false);
   // 선택된 수신자 email Set — 다이얼로그 오픈 시 crew email 있는 사람 전원 기본 체크
@@ -124,6 +132,20 @@ export function SchedulePaxTab({
       assignedPassengerKeys.add(p.passengerId);
   }
 
+  // ComboboxHybrid 옵션 — availablePassengers 이름 unique. 동명이인은 한 번만 노출.
+  const passengerNameOptions = Array.from(
+    new Set(
+      availablePassengers
+        .map((p) => (p.passengerName ?? "").trim())
+        .filter((n) => n.length > 0),
+    ),
+  );
+
+  // 신규 모드 판별 — 이름이 있는데 master 매칭(passengerId) 안 됨.
+  const isNewPassenger =
+    (passengerForm.passengerName ?? "").trim().length > 0 &&
+    !passengerForm.passengerId;
+
   // ─── 디버그 로깅 — BE passenger entry 응답 구조 확인 ────────────────────
   // BE 의 SchedulePassengerEntry 응답에 어떤 키가 들어오는지 콘솔에서 확인.
   // swagger 의 id 필드 정책(자연키 vs UUID)이 실제 응답과 다른 경우 식별용.
@@ -144,7 +166,8 @@ export function SchedulePaxTab({
   }, [passengers]);
 
   const handleAdd = async () => {
-    if (!passengerForm.passengerName) {
+    const name = (passengerForm.passengerName ?? "").trim();
+    if (!name) {
       toast.error(
         t({
           ko: "Passenger Name 은 필수입니다.",
@@ -153,14 +176,47 @@ export function SchedulePaxTab({
       );
       return;
     }
-    if (!passengerForm.passengerId) {
-      toast.error(
-        t({ ko: "Passenger 를 선택하세요.", en: "Please select a passenger." }),
-      );
-      return;
+
+    // passengerId 가 비어있으면 신규 탑승객 — 마스터에 자동 등록 후 schedule 배정.
+    // BE PassengerAddRequest.passengerId 는 customer_passenger.email FK 라 마스터 선등록 필수.
+    let passengerId = passengerForm.passengerId;
+    if (!passengerId) {
+      const email = newPassengerEmail.trim();
+      if (!email) {
+        toast.error(
+          t({
+            ko: "신규 탑승객은 이메일이 필수입니다.",
+            en: "Email is required for a new passenger.",
+          }),
+        );
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        toast.error(
+          t({
+            ko: "올바른 이메일 형식이 아닙니다.",
+            en: "Invalid email format.",
+          }),
+        );
+        return;
+      }
+      try {
+        const created = await createPassengerMutation.mutateAsync({
+          passengerName: name,
+          email,
+          phone: newPassengerPhone.trim() || undefined,
+          position: newPassengerPosition.trim() || undefined,
+        });
+        // PassengerResponse.id 는 PK(email) 와 동일한 shim
+        passengerId = created.id;
+      } catch {
+        // mutation 의 error toast 가 처리 — 폼 유지
+        return;
+      }
     }
-    // 중복 추가 방어
-    if (assignedPassengerKeys.has(passengerForm.passengerId)) {
+
+    // 중복 추가 방어 (마스터에 있던 이름을 입력했지만 picker 가 못 잡은 경우 등)
+    if (assignedPassengerKeys.has(passengerId)) {
       toast.error(
         t({
           ko: "이미 배정된 탑승객입니다.",
@@ -170,13 +226,16 @@ export function SchedulePaxTab({
       return;
     }
     await onAdd({
-      passengerId: passengerForm.passengerId,
-      passengerName: passengerForm.passengerName,
+      passengerId,
+      passengerName: name,
       passengerWeight: passengerForm.passengerWeight,
       baggageWeight: passengerForm.baggageWeight,
       seatNo: passengerForm.seatNo,
     });
     setPassengerForm({ passengerName: "" });
+    setNewPassengerEmail("");
+    setNewPassengerPhone("");
+    setNewPassengerPosition("");
     toast.success(
       t({ ko: "탑승객이 추가되었습니다.", en: "Passenger added." }),
     );
@@ -519,38 +578,36 @@ export function SchedulePaxTab({
                 <Label className="text-sm">
                   {t({ ko: "탑승객 *", en: "Passenger *" })}
                 </Label>
-                <SearchableCombobox
-                  items={availablePassengers}
-                  value={passengerForm.passengerId ?? ""}
-                  onChange={(_id, p) =>
+                <ComboboxHybrid
+                  value={passengerForm.passengerName ?? ""}
+                  onChange={(v) => {
+                    // 입력값이 마스터 이름과 정확히 일치하면 기존 passenger 선택 (id/weight 자동 enrich),
+                    // 일치하지 않으면 신규 모드 — passengerId 를 비워두고 이메일 row 노출.
+                    const trimmed = v.trim();
+                    const matched = trimmed
+                      ? passengerList.find(
+                          (p) => (p.passengerName ?? "").trim() === trimmed,
+                        )
+                      : undefined;
                     setPassengerForm({
                       ...passengerForm,
-                      passengerId: p?.id,
-                      passengerName: p?.passengerName ?? "",
-                      passengerWeight: p?.weightKg,
-                    })
-                  }
-                  getKey={(p) => p.id}
-                  getSearchText={(p) =>
-                    `${p.passengerName ?? ""} ${p.nameEn ?? ""} ${p.phone ?? ""}`
-                  }
-                  renderItem={(p) => (
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="truncate font-medium">
-                        {p.passengerName ?? "-"}
-                      </span>
-                      {p.nameEn ? (
-                        <span className="text-xs text-muted-foreground truncate">
-                          ({p.nameEn})
-                        </span>
-                      ) : null}
-                    </span>
-                  )}
+                      passengerName: v,
+                      passengerId: matched?.id,
+                      passengerWeight: matched?.weightKg,
+                    });
+                    if (matched) {
+                      setNewPassengerEmail("");
+                      setNewPassengerPhone("");
+                      setNewPassengerPosition("");
+                    }
+                  }}
+                  options={passengerNameOptions}
                   placeholder={
-                    isPassengerListPending ? "Loading..." : "탑승객 선택"
+                    isPassengerListPending
+                      ? "Loading..."
+                      : "이름 입력 또는 선택"
                   }
                   disabled={isPassengerListPending}
-                  searchPlaceholder="이름·전화번호 검색"
                   data-testid="passenger-picker"
                 />
               </div>
@@ -570,14 +627,74 @@ export function SchedulePaxTab({
                 />
               </div>
             </div>
+
+            {/* 신규 탑승객 — 마스터에 자동 등록할 필드.
+                이메일은 PK(자연키)라 필수, 핸드폰/직책은 enrich 용 optional. */}
+            {isNewPassenger && (
+              <div className="space-y-2.5 rounded-md border border-dashed border-primary/40 bg-primary/5 p-2.5">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-medium">
+                    {t({ ko: "신규 탑승객 정보", en: "New Passenger Info" })}
+                  </Label>
+                  <span className="text-xs text-muted-foreground">
+                    {t({
+                      ko: "마스터에 자동 등록됩니다",
+                      en: "Will be auto-registered",
+                    })}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">
+                    {t({ ko: "이메일 *", en: "Email *" })}
+                  </Label>
+                  <Input
+                    type="email"
+                    value={newPassengerEmail}
+                    onChange={(e) => setNewPassengerEmail(e.target.value)}
+                    placeholder="passenger@example.com"
+                    className="h-9 text-sm"
+                    data-testid="new-passenger-email-input"
+                  />
+                </div>
+                <div className="grid gap-3 grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">
+                      {t({ ko: "핸드폰 번호", en: "Phone" })}
+                    </Label>
+                    <Input
+                      type="tel"
+                      value={newPassengerPhone}
+                      onChange={(e) => setNewPassengerPhone(e.target.value)}
+                      placeholder="010-0000-0000"
+                      className="h-9 text-sm"
+                      data-testid="new-passenger-phone-input"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">
+                      {t({ ko: "직책", en: "Position" })}
+                    </Label>
+                    <Input
+                      value={newPassengerPosition}
+                      onChange={(e) => setNewPassengerPosition(e.target.value)}
+                      className="h-9 text-sm"
+                      data-testid="new-passenger-position-input"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
             <Button
               type="button"
               size="sm"
               onClick={handleAdd}
-              disabled={isAddPending}
+              disabled={isAddPending || createPassengerMutation.isPending}
               data-testid="add-passenger-button"
             >
-              {t({ ko: "탑승객 추가", en: "Add Passenger" })}
+              {createPassengerMutation.isPending
+                ? t({ ko: "등록 중...", en: "Creating..." })
+                : t({ ko: "탑승객 추가", en: "Add Passenger" })}
             </Button>
           </div>
 

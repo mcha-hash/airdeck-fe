@@ -321,18 +321,15 @@ export const AIRCRAFT_TYPE: Record<string, StatusConfig> = {
 };
 
 // Passenger.gender
+// BE customer_passenger.gender 는 단일 문자 코드 "M" / "F" 자연키.
 export const PASSENGER_GENDER: Record<string, StatusConfig> = {
-  MALE: {
+  M: {
     label: { ko: "남성", en: "Male" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
-  FEMALE: {
+  F: {
     label: { ko: "여성", en: "Female" },
     color: "bg-pink-500/10 text-pink-600 border-pink-500/20 dark:bg-pink-500/20 dark:text-pink-400 dark:border-pink-500/30",
-  },
-  OTHER: {
-    label: { ko: "기타", en: "Other" },
-    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
   },
 };
 
@@ -420,19 +417,20 @@ export const MILITARY_PERMIT_STATUS: Record<string, StatusConfig> = {
   },
 };
 
-// OpsClearance.status
+// OpsClearance.status — BE swagger OpsClearanceRequest.status enum: ACTIVE | EXPIRED | SUSPENDED
+// OpsClearanceResponse.status 는 string 자유형식 (example: APPROVED). fallback 은 getStatusConfig 가 처리.
 export const OPS_CLEARANCE_STATUS: Record<string, StatusConfig> = {
-  DRAFT: {
-    label: { ko: "작성 중", en: "Draft" },
-    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-  },
-  APPROVED: {
-    label: { ko: "승인", en: "Approved" },
+  ACTIVE: {
+    label: { ko: "유효", en: "Active" },
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
   },
   EXPIRED: {
     label: { ko: "만료", en: "Expired" },
     color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  },
+  SUSPENDED: {
+    label: { ko: "정지", en: "Suspended" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
   },
 };
 

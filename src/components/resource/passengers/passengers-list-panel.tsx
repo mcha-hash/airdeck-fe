@@ -23,6 +23,7 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { PassengerCard } from "./passenger-card";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
+import { NationalityFlag } from "@/components/common/nationality-flag";
 
 interface PassengersListPanelProps {
   passengers: Passenger[];
@@ -66,10 +67,13 @@ export function PassengersListPanel({
         header: t({ ko: "소속", en: "Company" }),
         cell: (p) => (p.companyId ? companyMap[p.companyId] ?? p.companyId : "-"),
       },
-      { header: t({ ko: "국적", en: "Nationality" }), cell: (p) => p.nationality ?? "-" },
+      {
+        header: t({ ko: "국적", en: "Nationality" }),
+        cell: (p) => <NationalityFlag nationality={p.nationality} />,
+      },
       {
         header: t({ ko: "개인정보 만료", en: "Privacy Expiry" }),
-        cell: (p) => <ExpiryCell date={p.privacyExpiryDate} />,
+        cell: (p) => <ExpiryCell date={p.privacyExpiryDate} variant="parens" />,
       },
     ],
     [t, companyMap]

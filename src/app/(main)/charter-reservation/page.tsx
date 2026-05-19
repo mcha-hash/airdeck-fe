@@ -11,7 +11,10 @@ import { useReservationList, type Reservation } from "@/services/reservation";
 import { useCompanyList } from "@/services/company";
 import { useScheduleList } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
-import type { FilterRecord } from "@/components/common/dynamic-filters";
+import {
+  getPresetRange,
+  type FilterRecord,
+} from "@/components/common/dynamic-filters";
 
 interface ReservationFilters {
   contractNo?: string;
@@ -33,7 +36,12 @@ function ReservationPageInner() {
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">("timeline");
-  const [filters, setFilters] = React.useState<ReservationFilters>({});
+  // 디폴트 dateRange: 이번 달 (thisMonth). ReservationFilters 의 defaultValue 와 일치시켜
+  // 페이지 진입 시 BE 쿼리에도 startDate/endDate 가 즉시 적용되도록 한다.
+  // (DynamicFilters 는 사용자가 Search 누르기 전엔 onFilter 호출 안 함.)
+  const [filters, setFilters] = React.useState<ReservationFilters>(() => ({
+    dateRange: getPresetRange("thisMonth"),
+  }));
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
 
@@ -159,7 +167,19 @@ function ReservationPageInner() {
     });
 
   const handleFilter = (next: FilterRecord) => {
-    setFilters(next as ReservationFilters);
+    // status bar 가 status 를 단일 컨트롤하므로 filter UI 가 status 를 갱신하지 않도록 보존.
+    setFilters((prev) => ({
+      ...(next as ReservationFilters),
+      status: prev.status,
+    }));
+  };
+
+  // status bar 클릭 → filters.status 갱신 (null = All 해제).
+  const handleStatusClick = (status: string | null) => {
+    setFilters((prev) => ({
+      ...prev,
+      status: status ?? "All",
+    }));
   };
 
   const handleSelect = (reservation: Reservation) => {
@@ -223,6 +243,8 @@ function ReservationPageInner() {
               aircraftsMap={aircraftsMap}
               companyOptions={companyOptions}
               contractNoOptions={contractNoOptions}
+              activeStatus={filters.status}
+              onStatusClick={handleStatusClick}
             />
           }
           rightPanel={

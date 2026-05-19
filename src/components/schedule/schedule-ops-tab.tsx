@@ -70,25 +70,27 @@ export function ScheduleOpsTab({
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
 
-  // 작업 1: 상태 기반 ATD/ATA 활성화 가드
-  // - ATD: CONFIRMED 상태이거나 이미 값이 기록된 경우(수정 허용) 활성
-  // - ATA: IN_FLIGHT 상태이거나 이미 값이 기록된 경우(수정 허용) 활성
-  // - FINISHED: 둘 다 이미 값이 있으므로 수정 가능
+  // 상태 기반 ATD/ATA 활성화 가드 — 사후 보정 흐름까지 포괄.
+  // - ATD: CONFIRMED/IN_FLIGHT/FINISHED 상태에서 입력 가능. 그 외에도 이미 값이 있으면 수정 허용.
+  // - ATA: IN_FLIGHT/FINISHED 상태에서 입력 가능. 그 외에도 이미 값이 있으면 수정 허용.
+  // - PENDING/PLANNED/CANCELED 에서는 신규 입력 차단 (운항 의미 없음).
+  const ATD_ALLOWED_STATES = ["CONFIRMED", "IN_FLIGHT", "FINISHED"];
+  const ATA_ALLOWED_STATES = ["IN_FLIGHT", "FINISHED"];
   const isAtdDisabled =
-    currentNormalizedStatus !== "CONFIRMED" && !savedAtd;
+    !ATD_ALLOWED_STATES.includes(currentNormalizedStatus) && !savedAtd;
   const isAtaDisabled =
-    currentNormalizedStatus !== "IN_FLIGHT" && !savedAta;
+    !ATA_ALLOWED_STATES.includes(currentNormalizedStatus) && !savedAta;
 
   const atdDisabledTitle = isAtdDisabled
     ? t({
-        ko: "ATD는 확정(CONFIRMED) 상태일 때만 기록할 수 있습니다.",
-        en: "ATD can only be recorded when the schedule is CONFIRMED.",
+        ko: "ATD는 확정·운항 중·완료 상태에서만 기록할 수 있습니다.",
+        en: "ATD can be recorded only in CONFIRMED, IN_FLIGHT, or FINISHED status.",
       })
     : undefined;
   const ataDisabledTitle = isAtaDisabled
     ? t({
-        ko: "ATA는 운항 중(IN_FLIGHT) 상태일 때만 기록할 수 있습니다.",
-        en: "ATA can only be recorded when the schedule is IN_FLIGHT.",
+        ko: "ATA는 운항 중·완료 상태에서만 기록할 수 있습니다.",
+        en: "ATA can be recorded only in IN_FLIGHT or FINISHED status.",
       })
     : undefined;
 
