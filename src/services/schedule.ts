@@ -38,6 +38,9 @@ export type ActualTimesRequest = Omit<
   components["schemas"]["ActualTimesRequest"],
   "atd" | "ata"
 > & { atd?: LocalTime; ata?: LocalTime };
+// PATCH /operational-schedules/{id}/delayreason — 전용 endpoint (PUT 의 partial update 분기에서 제외됨).
+// body 두 필드 모두 nullable, null 미변경.
+export type DelayReasonRequest = components["schemas"]["DelayReasonRequest"];
 export type TimelineResponse = Omit<
   components["schemas"]["TimelineResponse"],
   "etd" | "eta" | "atd" | "ata"
@@ -189,6 +192,13 @@ export async function recordActualTimes(
   return apiClient.patch<Schedule>(`${BASE}/${id}/times`, body);
 }
 
+export async function updateDelayReason(
+  id: string,
+  body: DelayReasonRequest
+): Promise<Schedule> {
+  return apiClient.patch<Schedule>(`${BASE}/${id}/delayreason`, body);
+}
+
 export async function fetchTimeline(
   params: TimelineParams
 ): Promise<TimelineResponse[]> {
@@ -319,6 +329,18 @@ export function useRecordActualTimes() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: ActualTimesRequest }) =>
       recordActualTimes(id, body),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+    },
+  });
+}
+
+export function useUpdateDelayReason() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: DelayReasonRequest }) =>
+      updateDelayReason(id, body),
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });

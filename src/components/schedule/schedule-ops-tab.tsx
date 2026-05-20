@@ -43,6 +43,15 @@ interface ScheduleOpsTabProps {
   onChangeStatus: () => void;
   isStatusPending: boolean;
   isTimesPending: boolean;
+  /** 지연 사유 — BE 가 delayYn=true 로 판정한 운항에만 노출. 인라인 "사유 저장" 버튼으로 즉시 PUT (다른 dirty 필드는 미커밋). */
+  delayReason: string;
+  onDelayReasonChange: (v: string) => void;
+  /** 노출 여부 — schedule.delayYn === true 또는 기존 delayReason 값 존재 시 true */
+  showDelayReason: boolean;
+  /** 입력값이 BE 저장값과 다른가 — 저장 버튼 dirty 가드 */
+  delayReasonChanged: boolean;
+  onSaveDelayReason: () => Promise<void>;
+  isDelayReasonSaving: boolean;
 }
 
 export function ScheduleOpsTab({
@@ -67,6 +76,12 @@ export function ScheduleOpsTab({
   onChangeStatus,
   isStatusPending,
   isTimesPending,
+  delayReason,
+  onDelayReasonChange,
+  showDelayReason,
+  delayReasonChanged,
+  onSaveDelayReason,
+  isDelayReasonSaving,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
 
@@ -186,6 +201,42 @@ export function ScheduleOpsTab({
             >
               {t({ ko: "시간 기록", en: "Record Times" })}
             </Button>
+            {/* 지연 사유 — BE 가 delayYn=true 로 판정한 운항에만 노출. 인라인 저장 버튼으로 즉시 PUT. */}
+            {showDelayReason && (
+              <div className="space-y-1.5" data-testid="delay-reason-field">
+                <Label className="text-sm">
+                  {t({ ko: "지연 사유", en: "Delay Reason" })}
+                </Label>
+                <div className="flex items-end gap-2">
+                  <Input
+                    value={delayReason}
+                    onChange={(e) => onDelayReasonChange(e.target.value)}
+                    className="h-9 text-sm flex-1"
+                    placeholder={t({
+                      ko: "예: 풍속 초과, 기체 점검 지연",
+                      en: "e.g., Wind exceeded, aircraft inspection delay",
+                    })}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onSaveDelayReason}
+                    disabled={isDelayReasonSaving || !delayReasonChanged}
+                    data-testid="save-delay-reason-button"
+                    title={
+                      !delayReasonChanged
+                        ? t({
+                            ko: "변경된 사유가 없습니다.",
+                            en: "No reason changes to save.",
+                          })
+                        : undefined
+                    }
+                  >
+                    {t({ ko: "사유 저장", en: "Save Reason" })}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
           <div className="rounded-lg border p-3 space-y-3 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">

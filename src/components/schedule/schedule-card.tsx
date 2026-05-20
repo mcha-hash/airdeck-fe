@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
-import { computeDelay } from "@/lib/schedule-delay";
+import { computeDelay, ON_TIME_THRESHOLD_MIN } from "@/lib/schedule-delay";
 
 // 두 "HH:mm" 문자열 사이의 경과 시간을 "(hh:mm)" 으로 반환. 익일 처리 포함.
 function computeDurationHHMM(startStr: string, endStr: string): string {
@@ -69,7 +69,10 @@ export function ScheduleCard({
   // 출발/도착 지연 — BE delayMinutes 자정 wrap 버그 우회 위해 FE 직접 계산
   const depDelay = computeDelay(schedule.etd, schedule.atd);
   const arrDelay = computeDelay(schedule.eta, schedule.ata);
-  const hasAnyDelay = (depDelay !== null && depDelay > 0) || (arrDelay !== null && arrDelay > 0);
+  // 정시 허용 범위(±ON_TIME_THRESHOLD_MIN) 초과한 지연만 Delayed 배지로 표시.
+  const hasAnyDelay =
+    (depDelay !== null && depDelay > ON_TIME_THRESHOLD_MIN) ||
+    (arrDelay !== null && arrDelay > ON_TIME_THRESHOLD_MIN);
 
   const depId = schedule.departureHeliportId ?? "-";
   const arrId = schedule.arrivalHeliportId ?? "-";

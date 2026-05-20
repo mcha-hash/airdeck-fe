@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Check, Loader2, ScrollText } from "lucide-react";
 import { useMarkEventLogRead, type SystemEventLog } from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
-import { EVENT_SEVERITY, EVENT_TYPE } from "@/lib/status";
+import { EVENT_SEVERITY } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 
@@ -61,7 +61,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h3 className="text-sm font-semibold truncate">
-                  {log.title ?? log.eventType ?? "(no title)"}
+                  {log.title ?? "(no title)"}
                 </h3>
                 {isUnread && (
                   <span
@@ -76,9 +76,6 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
                     config={EVENT_SEVERITY}
                     value={(log.severity ?? "").toUpperCase()}
                   />
-                )}
-                {log.eventType && (
-                  <StatusBadge config={EVENT_TYPE} value={log.eventType} />
                 )}
                 {log.sourceTable && (
                   <Badge

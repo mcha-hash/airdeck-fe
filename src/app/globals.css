@@ -329,3 +329,36 @@ stone*/
     animation: none;
   }
 }
+
+/* Radix ScrollArea Viewport 가 내부에 display:table wrapper 를 자동 생성해서 sticky 자식이 작동 안 함. block 으로 override → sticky thead 호환. min-width: max-content 로 자식의 너비 확장(가로 스크롤) 동작은 보존. */
+[data-slot="scroll-area-viewport"] > div {
+  display: block !important;
+  min-width: max-content;
+}
+
+/* ScrollArea 와 시각적으로 일치하는 커스텀 스크롤바 — webkit + firefox 양쪽 지원 */
+@utility scrollbar-thin-themed {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 9999px;
+    /* ScrollArea 의 p-px + 얇은 thumb 효과 재현: 투명 border + content-box clip */
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}

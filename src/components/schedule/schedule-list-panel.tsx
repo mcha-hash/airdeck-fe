@@ -13,6 +13,7 @@ import {
   GanttChartSquare,
   FileText,
   ChevronRight,
+  AlertTriangle,
 } from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
@@ -28,7 +29,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useCrewList } from "@/services/crew";
-import { computeDelay } from "@/lib/schedule-delay";
+import { computeDelay, isOnTime } from "@/lib/schedule-delay";
 import { cn } from "@/lib/utils";
 
 type ScheduleGroup = {
@@ -106,7 +107,7 @@ export function ScheduleListPanel({
   const { t } = useLanguage();
 
   const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
-    new Set()
+    new Set(),
   );
 
   function toggleGroup(contractId: string) {
@@ -139,16 +140,21 @@ export function ScheduleListPanel({
     return `${m}m`;
   };
 
-  // delay 분을 시각 단서로 표시: 양수=warning, 음수=success(조기), 0=success(정시), null=muted
+  // delay 분을 시각 단서로 표시: |diff| ≤ ON_TIME_THRESHOLD_MIN(10m) = success(정시),
+  // 양수 초과 = warning pill(지연, 아이콘 강조), 음수 초과 = success(조기), null = muted.
   const renderDelay = (mins: number | null) => {
     if (mins === null) {
       return <span className="text-muted-foreground">-</span>;
     }
-    if (mins === 0) {
+    if (isOnTime(mins)) {
       return <span className="text-success">on time</span>;
     }
     if (mins > 0) {
-      return <span className="text-warning">+{mins}m</span>;
+      return (
+        <span className="inline-flex items-center gap-0.5 rounded-md bg-warning/15 border border-warning/30 text-warning px-1.5 py-0.5 font-semibold">
+          <AlertTriangle className="h-3 w-3" />+{mins}m
+        </span>
+      );
     }
     return <span className="text-success">{mins}m</span>;
   };
@@ -182,32 +188,54 @@ export function ScheduleListPanel({
       cellClassName: "font-medium",
     },
     {
-      header: t({ ko: "일정", en: "Schedule" }),
+      header: t({ ko: "일자", en: "Date" }),
       cell: (schedule) => (
-        <div className="leading-tight">
-          <div className="font-mono text-sm font-medium text-foreground">
-            {schedule.flightDate ?? "-"}
-          </div>
-          <div className="font-mono text-xs text-muted-foreground">
-            {formatLocalTime(schedule.etd) || "-"} ~{" "}
-            {formatLocalTime(schedule.eta) || "-"}
-          </div>
-        </div>
+        <span className="font-mono text-sm font-medium text-foreground">
+          {schedule.flightDate ?? "-"}
+        </span>
       ),
       cellClassName: "whitespace-nowrap",
     },
     {
-      header: t({ ko: "실제 시각", en: "ATD/ATA" }),
+      header: t({
+        ko: "운항 시각 (계획 → 실제)",
+        en: "Times (Planned → Actual)",
+      }),
       cell: (schedule) => {
+        const etd = formatLocalTime(schedule.etd);
+        const eta = formatLocalTime(schedule.eta);
         const atd = formatLocalTime(schedule.atd);
         const ata = formatLocalTime(schedule.ata);
-        if (!atd && !ata) {
-          return <span className="text-muted-foreground text-xs">-</span>;
-        }
+        const depDelay = computeDelay(schedule.etd, schedule.atd);
+        const arrDelay = computeDelay(schedule.eta, schedule.ata);
+        const row = (
+          label: string,
+          planned: string,
+          actual: string,
+          delay: number | null,
+        ) => (
+          <div className="flex items-center gap-1 font-mono text-xs">
+            <span className="text-[10px] font-semibold text-muted-foreground w-6">
+              {label}
+            </span>
+            <span className="text-muted-foreground">{planned || "-"}</span>
+            <span className="text-muted-foreground">→</span>
+            <span
+              className={cn(
+                actual
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground",
+              )}
+            >
+              {actual || "-"}
+            </span>
+            <span className="pl-1.5">{renderDelay(delay)}</span>
+          </div>
+        );
         return (
-          <div className="text-xs font-mono leading-tight">
-            <div>{atd || "-"}</div>
-            <div>{ata || "-"}</div>
+          <div className="leading-tight space-y-0.5">
+            {row(t({ ko: "출발", en: "DEP" }), etd, atd, depDelay)}
+            {row(t({ ko: "도착", en: "ARR" }), eta, ata, arrDelay)}
           </div>
         );
       },
@@ -253,27 +281,9 @@ export function ScheduleListPanel({
         ) : null,
     },
     {
-      header: t({ ko: "지연", en: "Delay" }),
-      cell: (schedule) => {
-        // 출발 지연: ATD vs ETD, 도착 지연: ATA vs ETA — ATD/ATA 컬럼과 같은 행 순서 유지
-        const depDelay = computeDelay(schedule.etd, schedule.atd);
-        const arrDelay = computeDelay(schedule.eta, schedule.ata);
-        if (depDelay === null && arrDelay === null) {
-          return <span className="text-muted-foreground text-xs">-</span>;
-        }
-        return (
-          <div className="text-xs font-mono leading-tight space-y-0.5">
-            <div>{renderDelay(depDelay)}</div>
-            <div>{renderDelay(arrDelay)}</div>
-          </div>
-        );
-      },
-      cellClassName: "whitespace-nowrap",
-    },
-    {
       header: t({ ko: "승객", en: "Pax" }),
       cell: (schedule) => schedule.passengerCount ?? 0,
-      cellClassName: "text-center",
+      cellClassName: "text-center pr-3",
     },
   ];
 
@@ -293,7 +303,12 @@ export function ScheduleListPanel({
       return (
         <Card className="p-8" data-testid="schedule-list-error">
           <div className="text-center text-destructive">
-            <p className="text-sm">{t({ ko: "스케줄을 불러오지 못했습니다", en: "Failed to load schedules" })}</p>
+            <p className="text-sm">
+              {t({
+                ko: "스케줄을 불러오지 못했습니다",
+                en: "Failed to load schedules",
+              })}
+            </p>
           </div>
         </Card>
       );
@@ -303,7 +318,9 @@ export function ScheduleListPanel({
         <Card className="p-8" data-testid="schedule-list-empty">
           <div className="text-center text-muted-foreground">
             <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p className="text-sm">{t({ ko: "스케줄이 없습니다", en: "No schedules found" })}</p>
+            <p className="text-sm">
+              {t({ ko: "스케줄이 없습니다", en: "No schedules found" })}
+            </p>
           </div>
         </Card>
       );
@@ -329,7 +346,7 @@ export function ScheduleListPanel({
         );
       case "grid": {
         const validSchedules = schedules.filter(
-          (s): s is Schedule & { id: string } => Boolean(s.id)
+          (s): s is Schedule & { id: string } => Boolean(s.id),
         );
         const groups = groupByContract(validSchedules, t);
         if (groups.length === 0) {
@@ -337,20 +354,28 @@ export function ScheduleListPanel({
             <Card className="p-8 bg-background/50">
               <div className="text-center text-muted-foreground">
                 <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t({ ko: "스케줄이 없습니다", en: "No schedules found" })}</p>
+                <p className="text-sm">
+                  {t({ ko: "스케줄이 없습니다", en: "No schedules found" })}
+                </p>
               </div>
             </Card>
           );
         }
         return (
-          <div className="bg-background rounded-lg overflow-hidden border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 border-b border-border">
+          // border/rounded chrome 만 담당. 스크롤은 외부 ScrollArea 가 처리 (thumb 이 grid 바깥에 위치).
+          // overflow-clip: 모서리에서 자르되 새 scroll container 를 만들지 않음 → sticky thead 는
+          // 외부 ScrollArea Viewport 에 정상 정착 (overflow-hidden 은 sticky containing block 을 새로 만들어 깨짐).
+          <div className="rounded-lg border border-border bg-background overflow-clip">
+            <table className="w-full text-sm border-collapse">
+              <thead className="sticky top-0 z-20 bg-muted">
                 <tr>
-                  {columns.map((col) => (
+                  {columns.map((col, idx) => (
                     <th
                       key={col.header}
-                      className="px-3 py-2 text-left font-semibold text-muted-foreground text-xs"
+                      className={cn(
+                        "bg-muted px-3 py-2 text-left font-semibold text-muted-foreground text-xs border-b border-border",
+                        idx === columns.length - 1 && "pr-3",
+                      )}
                     >
                       {col.header}
                     </th>
@@ -381,7 +406,7 @@ export function ScheduleListPanel({
                             <ChevronRight
                               className={cn(
                                 "h-4 w-4 transition-transform shrink-0 text-muted-foreground",
-                                isExpanded ? "rotate-90" : "rotate-0"
+                                isExpanded ? "rotate-90" : "rotate-0",
                               )}
                             />
                             <FileText className="h-3.5 w-3.5 text-primary" />
@@ -395,7 +420,10 @@ export function ScheduleListPanel({
                               {group.contractLabel}
                             </span>
                             <span className="text-muted-foreground">·</span>
-                            <Badge variant="outline" className="font-mono text-xs">
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-xs"
+                            >
                               {group.schedules.length}{" "}
                               {t({ ko: "운항", en: "flights" })}
                             </Badge>
@@ -413,7 +441,7 @@ export function ScheduleListPanel({
                                 "border-b cursor-pointer transition-colors",
                                 isSelected
                                   ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
-                                  : "border-border hover:bg-muted/50 dark:hover:bg-muted/70"
+                                  : "border-border hover:bg-muted/50 dark:hover:bg-muted/70",
                               )}
                               onClick={() => onSelect(schedule)}
                             >
@@ -500,13 +528,15 @@ export function ScheduleListPanel({
           </Button>
         </div>
       </div>
-      {viewMode === "timeline" ? (
-        <div className="flex-1 min-h-0 overflow-auto pr-4">
-          {renderContent()}
-        </div>
+      {/* grid 모드: ScrollArea 는 카드/타임라인과 동일 패턴(pr-3, border 없음 → thumb 은 grid 바깥).
+          Radix Viewport 내부 wrapper div(display:table) 가 sticky 를 깨므로 인라인 셀렉터로 block 강제. */}
+      {viewMode === "grid" ? (
+        <ScrollArea className="flex-1 min-h-0 pr-3 [&>[data-slot=scroll-area-viewport]>div]:!block">
+          <div className="pb-4">{renderContent()}</div>
+        </ScrollArea>
       ) : (
-        <ScrollArea className="flex-1 min-h-0 pr-4">
-          {renderContent()}
+        <ScrollArea className="flex-1 min-h-0 pr-3">
+          <div className="space-y-3 pb-4">{renderContent()}</div>
         </ScrollArea>
       )}
     </div>

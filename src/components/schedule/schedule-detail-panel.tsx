@@ -27,6 +27,7 @@ import {
   useDeleteSchedule,
   useChangeScheduleStatus,
   useRecordActualTimes,
+  useUpdateDelayReason,
   useAssignCrew,
   useRemoveCrew,
   useAddSchedulePassenger,
@@ -60,6 +61,11 @@ import { useFlightplanVersions } from "@/services/flightplan";
 import { useWeightBalanceVersions } from "@/services/weight-balance";
 import { useFileMetadataByEntity } from "@/services/file-metadata";
 import { useLanguage } from "@/components/layout/language-provider";
+import {
+  computeDelay,
+  isOnTime,
+  ON_TIME_THRESHOLD_MIN,
+} from "@/lib/schedule-delay";
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -85,6 +91,7 @@ type FormState = {
   routeDescription: string;
   memo: string;
   passengerCount: number;
+  delayReason: string;
 };
 
 const emptyForm: FormState = {
@@ -98,6 +105,7 @@ const emptyForm: FormState = {
   routeDescription: "",
   memo: "",
   passengerCount: 0,
+  delayReason: "",
 };
 
 export function ScheduleDetailPanel({
@@ -131,6 +139,7 @@ export function ScheduleDetailPanel({
   const deleteMutation = useDeleteSchedule();
   const statusMutation = useChangeScheduleStatus();
   const timesMutation = useRecordActualTimes();
+  const delayReasonMutation = useUpdateDelayReason();
   const assignCrewMutation = useAssignCrew(scheduleId ?? "");
   const removeCrewMutation = useRemoveCrew(scheduleId ?? "");
   const addPassengerMutation = useAddSchedulePassenger(scheduleId ?? "");
@@ -184,6 +193,7 @@ export function ScheduleDetailPanel({
           schedule?.routeDescription ?? fb?.routeDescription ?? "",
         memo: schedule?.memo ?? fb?.memo ?? "",
         passengerCount: schedule?.passengerCount ?? fb?.passengerCount ?? 0,
+        delayReason: schedule?.delayReason ?? fb?.delayReason ?? "",
       });
       setAtd(formatLocalTime(schedule?.atd ?? fb?.atd));
       setAta(formatLocalTime(schedule?.ata ?? fb?.ata));
@@ -203,7 +213,7 @@ export function ScheduleDetailPanel({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // FINISHED / CANCELED 상태는 BE 가 PUT 을 거부함.
+    // IN_FLIGHT / FINISHED / CANCELED 상태는 BE 가 PUT 을 거부함.
     // Save 버튼 클릭이 아닌 Enter 키 등 우발적 form submit 시 명확한 안내 제공.
     if (!isCreating) {
       const blockedStatuses = ["FINISHED", "CANCELED", "IN_FLIGHT"];
@@ -363,7 +373,17 @@ export function ScheduleDetailPanel({
   const handleChangeStatus = async () => {
     if (!scheduleId) return;
     const target = displayedSelectValue;
-    // FE early return 없음 — BE 가 룰 강제. BE 거부 시 apiClient 가 toast.error 자동 표시.
+    // CANCELED 선택 시 사유 필수 — BE 한국어 단일 메시지 대신 i18n 토스트로 사전 차단.
+    if (target === "CANCELED" && !cancelReason.trim()) {
+      toast.error(
+        t({
+          ko: "취소 사유를 입력해 주세요.",
+          en: "Please enter a cancel reason.",
+        })
+      );
+      return;
+    }
+    // 그 외 상태 전이 룰은 BE 가 강제. BE 거부 시 apiClient 가 toast.error 자동 표시.
     try {
       await statusMutation.mutateAsync({
         id: scheduleId,
@@ -475,6 +495,20 @@ export function ScheduleDetailPanel({
         trigger,
       });
     }
+  };
+
+  // 지연 사유 즉시 저장 — 전용 endpoint PATCH /schedules/{id}/delayreason 사용.
+  // IN_FLIGHT/FINISHED/CANCELED 에서도 동작 (일반 PUT 차단 우회). body 의 null 은 미변경 의미라
+  // delayReason 값이 비어있을 때는 빈 문자열을 전송해 명시적으로 비우는 의미로 사용.
+  const handleSaveDelayReason = async () => {
+    if (!scheduleId) return;
+    await delayReasonMutation.mutateAsync({
+      id: scheduleId,
+      body: { delayReason: form.delayReason },
+    });
+    toast.success(
+      t({ ko: "지연 사유가 저장되었습니다.", en: "Delay reason saved." })
+    );
   };
 
   // 자동 status 전이 컨펌 — 사용자 OK 시 statusMutation 호출. BE 룰 위반 시 BE 토스트.
@@ -748,6 +782,18 @@ export function ScheduleDetailPanel({
                   onChangeStatus={handleChangeStatus}
                   isStatusPending={statusMutation.isPending}
                   isTimesPending={timesMutation.isPending}
+                  delayReason={form.delayReason}
+                  onDelayReasonChange={(v) => update({ delayReason: v })}
+                  showDelayReason={
+                    schedule?.delayYn === true ||
+                    Boolean(schedule?.delayReason) ||
+                    Boolean(form.delayReason)
+                  }
+                  delayReasonChanged={
+                    form.delayReason !== (schedule?.delayReason ?? "")
+                  }
+                  onSaveDelayReason={handleSaveDelayReason}
+                  isDelayReasonSaving={delayReasonMutation.isPending}
                 />
 
                 <ScheduleCrewTab
@@ -831,11 +877,38 @@ export function ScheduleDetailPanel({
             {schedule?.status && (
               <Badge variant="outline">{schedule.status}</Badge>
             )}
-            {schedule?.delayYn && (
-              <span className="text-yellow-600 dark:text-yellow-400">
-                Delayed {schedule.delayMinutes ?? 0}m
-              </span>
-            )}
+            {(() => {
+              // BE `delayMinutes` 는 자정 wrap 시 modulo 1440 버그가 있어 FE 직접 계산.
+              // 출발·도착 지연 중 절대값이 큰 쪽을 대표값으로 표시.
+              const depDelay = computeDelay(schedule?.etd, schedule?.atd);
+              const arrDelay = computeDelay(schedule?.eta, schedule?.ata);
+              const candidates = [depDelay, arrDelay].filter(
+                (d): d is number => d !== null
+              );
+              if (candidates.length === 0) return null;
+              const worst = candidates.reduce((m, d) =>
+                Math.abs(d) > Math.abs(m) ? d : m
+              );
+              if (isOnTime(worst)) {
+                return (
+                  <span className="text-success">
+                    {t({ ko: "정시", en: "On time" })}
+                  </span>
+                );
+              }
+              if (worst > ON_TIME_THRESHOLD_MIN) {
+                return (
+                  <span className="text-yellow-600 dark:text-yellow-400">
+                    {t({ ko: "지연", en: "Delayed" })} +{worst}m
+                  </span>
+                );
+              }
+              return (
+                <span className="text-success">
+                  {t({ ko: "조기", en: "Early" })} {worst}m
+                </span>
+              );
+            })()}
           </div>
           <div className="flex items-center gap-2">
             <Separator orientation="vertical" className="h-6" />

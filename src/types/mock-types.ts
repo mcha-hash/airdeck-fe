@@ -27,8 +27,6 @@ export interface FlightSchedule {
   departureFuel?: number;
   arrivalFuel?: number;
   fuelConsumed?: number;
-  isDelayed?: boolean;
-  delayMinutes?: number;
   delayReason?: string;
   flightRemarks?: string;
   passengers?: PassengerInfo[];

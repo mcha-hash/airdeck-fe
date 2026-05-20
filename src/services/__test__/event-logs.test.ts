@@ -42,7 +42,7 @@ describe("system-event-logs service functions", () => {
     getMock.mockResolvedValue([
       {
         id: "l1",
-        eventType: "update",
+        eventCategory: "update",
         severity: "INFO",
         sourceTable: "crew_member",
         title: "Crew updated",
@@ -53,7 +53,7 @@ describe("system-event-logs service functions", () => {
 
     expect(getMock).toHaveBeenCalledWith("/api/v1/system-event-logs");
     expect(result).toHaveLength(1);
-    expect(result[0].eventType).toBe("update");
+    expect(result[0].eventCategory).toBe("update");
   });
 
   test("fetchEventLogDetail: GET /api/v1/system-event-logs/{id}", async () => {

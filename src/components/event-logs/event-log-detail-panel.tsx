@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import type { SystemEventLog } from "@/services/event-logs";
 import { useEventLogDetail, useMarkEventLogRead } from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
-import { EVENT_SEVERITY, EVENT_TYPE } from "@/lib/status";
+import { EVENT_SEVERITY } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 
 interface EventLogDetailPanelProps {
@@ -133,9 +133,6 @@ export function EventLogDetailPanel({
                       config={EVENT_SEVERITY}
                       value={(log.severity ?? "").toUpperCase()}
                     />
-                  )}
-                  {log.eventType && (
-                    <StatusBadge config={EVENT_TYPE} value={log.eventType} />
                   )}
                   {log.eventCategory && (
                     <Badge variant="outline" className="text-xs h-5">

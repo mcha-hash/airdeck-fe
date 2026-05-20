@@ -31,6 +31,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
   Select,
@@ -55,6 +56,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
+import { computeDelay } from "@/lib/schedule-delay";
 
 // 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
 const CREW_ROLE_PRIORITY: Record<string, number> = {
@@ -346,9 +348,13 @@ function FlightPopover({
   );
   const orderedCrew = [...picCrew, ...sicCrew, ...otherCrew];
 
-  // 지연 여부
+  // 지연 분 — BE 의 delayMinutes 가 빠져 FE 에서 etd vs atd 로 직접 계산 (computeDelay 자정 wrap 보정 포함)
+  const delayMin = computeDelay(
+    formatLocalTime(schedule.etd),
+    formatLocalTime(schedule.atd),
+  );
   const isDelayed =
-    schedule.delayYn === true && (schedule.delayMinutes ?? 0) > 0;
+    schedule.delayYn === true && delayMin !== null && delayMin > 0;
 
   // 운항 문서 준비 상태
   const docs = [
@@ -406,7 +412,7 @@ function FlightPopover({
               <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
               {isDelayed && (
                 <span className="text-xs font-semibold tabular-nums text-yellow-600 dark:text-yellow-400">
-                  +{schedule.delayMinutes}m
+                  +{delayMin}m
                 </span>
               )}
             </div>
@@ -1372,7 +1378,13 @@ export function CrewScheduleTimelineView({
           {t({ ko: "등록된 승무원이 없습니다.", en: "No crew members found" })}
         </div>
       ) : (
-        <div className="flex-1 overflow-x-auto border rounded-xl bg-card shadow-sm custom-scrollbar relative">
+        // ScrollArea 가 바깥 — thumb 이 styled wrapper 바깥 gutter(pr-3/pb-3)에 위치 (schedule grid 컨벤션과 일치).
+        // wrapper 는 overflow-clip 으로 rounded 모서리에서 클립만 하고 새 scroll container 를 만들지 않아 내부 sticky left/right 가 외부 ScrollArea Viewport 에 정상 정착.
+        <ScrollArea
+          type="always"
+          className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
+        >
+          <div className="border rounded-xl bg-card shadow-sm overflow-clip">
           <div
             className="grid transition-all duration-200"
             style={{
@@ -1381,7 +1393,8 @@ export function CrewScheduleTimelineView({
               minWidth: durationDays === 30 ? "2000px" : "1200px",
             }}
           >
-            <div className="sticky left-0 z-20 bg-muted/90 backdrop-blur-sm font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground rounded-tl-xl">
+            {/* sticky top-0: 세로 스크롤 시 헤더 고정. left-0 + top-0 양방향 sticky → z-40 최상위 */}
+            <div className="sticky left-0 top-0 z-40 bg-muted font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
               {t({ ko: "승무원", en: "Crew" })}
             </div>
             {days.map((day) => {
@@ -1392,10 +1405,11 @@ export function CrewScheduleTimelineView({
                 <div
                   key={day.toString()}
                   className={cn(
-                    "text-center font-bold text-xs border-r border-b last:border-r-0 uppercase tracking-tight",
+                    // sticky top-0: 세로 스크롤 시 날짜 헤더 고정. 좌우 sticky 없으므로 z-30
+                    "sticky top-0 z-30 text-center font-bold text-xs border-r border-b last:border-r-0 uppercase tracking-tight",
                     isToday
                       ? "bg-primary/5 text-foreground"
-                      : "bg-muted/50 text-muted-foreground",
+                      : "bg-muted text-muted-foreground",
                   )}
                 >
                   <div className="py-2">
@@ -1411,8 +1425,8 @@ export function CrewScheduleTimelineView({
               );
             })}
 
-            {/* 비행시간 헤더 — sticky right */}
-            <div className="sticky right-0 z-30 bg-muted/90 backdrop-blur-sm font-bold text-center border-l border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground rounded-tr-xl">
+            {/* 비행시간 헤더 — sticky right + top. right-0 + top-0 양방향 sticky → z-40 최상위 */}
+            <div className="sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
               {t({ ko: "비행시간", en: "Duty Hours" })}
             </div>
 
@@ -1440,7 +1454,7 @@ export function CrewScheduleTimelineView({
                 <React.Fragment key={member.id ?? member.employeeNo}>
                   <div
                     className={cn(
-                      "relative sticky left-0 z-10 bg-background border-r border-b px-3 py-2 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-accent/50 transition-colors",
+                      "relative sticky left-0 z-20 bg-background border-r border-b px-3 py-2 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-accent/50 transition-colors",
                       selectedId === member.id && "bg-accent/80",
                       relatedRole && "bg-primary/5",
                     )}
@@ -1753,7 +1767,7 @@ export function CrewScheduleTimelineView({
                       100,
                     );
                     return (
-                      <div className="sticky right-0 z-10 bg-background border-l border-b px-3 py-2 flex items-center">
+                      <div className="sticky right-0 z-20 bg-background border-l border-b px-3 py-2 flex items-center">
                         <div className="space-y-1.5 w-full">
                           {/* 월간 */}
                           <div className="space-y-0.5">
@@ -1824,7 +1838,8 @@ export function CrewScheduleTimelineView({
             });
             })()}
           </div>
-        </div>
+          </div>
+        </ScrollArea>
       )}
     </div>
   );

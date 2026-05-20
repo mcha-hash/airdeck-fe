@@ -10,6 +10,14 @@
 // - null: 비교 불가 (둘 중 하나 없음 또는 파싱 실패)
 //
 // 자정 wrap 보정: 12시간 이상 차이가 나면 반대 방향으로 24시간 보정.
+
+// 정시(on-time) 허용 범위 (분). |diff| ≤ 이 값이면 정시 처리.
+// 추후 user-settings(BE) 에 `onTimeThresholdMin` 필드 추가되면 이 상수를 대체.
+export const ON_TIME_THRESHOLD_MIN = 10;
+
+export function isOnTime(mins: number | null): boolean {
+  return mins !== null && Math.abs(mins) <= ON_TIME_THRESHOLD_MIN;
+}
 export function computeDelay(
   planned: string | undefined | null,
   actual: string | undefined | null

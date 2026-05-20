@@ -16,7 +16,8 @@
       "Bash(npx playwright *)",
       "Bash(ssh *)",
       "Bash(grep -E '^\\(test-results|playwright-report|blob-report|playwright|coverage\\)$')",
-      "PowerShell(npm run *)"
+      "PowerShell(npm run *)",
+      "Bash(cross-env NODE_TLS_REJECT_UNAUTHORIZED=0 *)"
     ]
   }
 }

@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.4.0      |
+| 버전        | 1.8.1      |
 | 작성일      | 2026-04-17 |
-| 최종 수정일 | 2026-05-12 |
+| 최종 수정일 | 2026-05-20 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -21,6 +21,12 @@
 | 1.4.0 | 2026-05-12 | junghoon | 최소 폰트 크기 정책 12px 명시. text-xxxs(8px)·text-xxs(10px) 행 제거 및 코드 베이스 일괄 치환과 동기화 |
 | 1.5.0 | 2026-05-15 | junghoon | §7 도메인 콤보박스 래퍼 5종(`CompanyCombobox`/`HeliportCombobox`/`AircraftCombobox`/`CrewCombobox`/`PassengerCombobox`) 등록 + 마스터 PK 참조에 shadcn `Select` 사용 시 hydration sync 안티패턴 명시 |
 | 1.6.0 | 2026-05-18 | junghoon | §7 enum/카테고리 후보 목록 일괄 관리 명문화 — 컴포넌트 내부 `*_OPTIONS as const` 금지, 모두 `src/lib/status.ts` 의 `Record<string, StatusConfig>` 로 정의. 다국어 라벨은 `statusLabel(t, ...)` 헬퍼 |
+| 1.7.0 | 2026-05-20 | junghoon | §7 "스크롤 영역 (ScrollArea)" 신설 — 외부 wrapper + `h-full w-full` 패턴, `type="always"` 권장, sticky/ScrollBar `z-index` 규칙, `globals.css` viewport override 명문화. crew-schedule-timeline-view 디버깅 사례 반영 |
+| 1.7.1 | 2026-05-20 | junghoon | §7 ScrollArea — sticky z-index 규칙을 방향별 분기(가로 sticky `z-40` 이하 / 세로 sticky thead `z-[60]` 이상), thumb 색 `bg-muted-foreground/30` 전역 강화 (shadcn 기본 `bg-border`가 카드 위에서 안 보이는 문제). schedule-list-panel 디버깅 사례 반영 |
+| 1.7.2 | 2026-05-20 | junghoon | §7 ScrollArea — 세로 sticky thead 권장 패턴을 `z-[60]` 우회에서 **`stickyHeaderHeight` prop** 으로 정정 (z-index 만 올리면 thumb 가 thead 영역에서 잘려 헤더가 떠 있는 어색함 발생). `<ScrollArea>` 컴포넌트에 `stickyHeaderHeight?: number` prop 추가, vertical ScrollBar 의 `top` + `height` 를 thead 높이만큼 offset |
+| 1.7.3 | 2026-05-20 | junghoon | §7 ScrollArea — "유일한 표준" 정책 폐기, **분기 기준 명문화**: vertical-only 단순 리스트 (sticky thead 포함) = native `overflow-y-auto + pr-*` / 가로 스크롤·복잡 sticky 자식 = ScrollArea. `stickyHeaderHeight` prop 제거 (사용처 없음, 세로 sticky thead 는 native 로 대체). schedule-list-panel grid viewMode 도 native 통일 |
+| 1.8.0 | 2026-05-20 | junghoon | §7 ScrollArea — **`daily-flight-log-list-panel` 패턴을 기준 표준으로 확정**: viewMode 분기 없이 **단일 `<ScrollArea className="flex-1 min-h-0 pr-1">` + 내부 `<div className="space-y-3 pb-4">`**. 1.7.3 의 native overflow 권장 폐기 (페이지 간 시각 불일치 발생). schedule-list-panel 도 동일 패턴으로 재통일. 가로 스크롤 + 가로 sticky 좌/우 컬럼이 있는 예외 케이스만 외부 wrapper + `h-full w-full` (crew-schedule-timeline) |
+| 1.8.1 | 2026-05-20 | junghoon | §7 공통 규칙 — sticky thead + border wrapper 조합 패턴 명문화: table wrapper div 에 `isolate` 필수. tbody DOM 순서 문제로 z-index 단독으로는 불충분하며 격리된 stacking context 로 해결. schedule-list-panel grid viewMode 적용 사례 반영 |
 
 ---
 
@@ -757,6 +763,87 @@ const toneClass = {
 // ❌ TooltipProvider 중복 래핑 — Tooltip 컴포넌트가 이미 Provider 내장
 <TooltipProvider><Tooltip>…</Tooltip></TooltipProvider>
 ```
+
+### 스크롤 영역 (ScrollArea)
+
+shadcn `<ScrollArea>` (Radix Primitive 기반, `@/components/ui/scroll-area`) 가 **모든 스크롤 컨테이너의 표준**. native `overflow-x-auto` / `overflow-y-auto` 는 신규 코드에서 지양 (기존 코드는 ScrollArea 로 마이그레이션 권장). 임의 webkit scrollbar 클래스(`custom-scrollbar`, `scrollbar-thin` 등 — `globals.css` 에 정의되지 않은 no-op) 사용 금지.
+
+**기준 패턴 (vertical-only 리스트 — `daily-flight-log-list-panel.tsx` L120/L152 표준)**
+
+페이지 메인 리스트는 **viewMode 분기 없이 단일 `<ScrollArea>` 로 통일**한다.
+
+```tsx
+<div className="h-full min-h-0 flex flex-col p-4 gap-4 overflow-hidden @container bg-card/30">
+  {/* 헤더·필터·툴바 */}
+  <div className="flex-none space-y-4">...</div>
+
+  <ScrollArea className="flex-1 min-h-0 pr-1">
+    <div className="space-y-3 pb-4">
+      {/* card grid / table / timeline 등 viewMode 별 렌더만 분기 */}
+    </div>
+  </ScrollArea>
+</div>
+```
+
+- `<ScrollArea>` 자체에 `flex-1 min-h-0 pr-1` (외부 wrapper 불필요, 단순 케이스)
+- 내부 `<div className="space-y-3 pb-4">` 가 콘텐츠 padding 처리
+- viewMode 전환 시 ScrollArea 는 그대로 — 동일한 thumb 시각
+
+**예외 패턴 (가로 스크롤 + 가로 sticky 좌/우 컬럼)**
+
+`crew-schedule-timeline-view` 처럼 가로 스크롤 + 가로 sticky 자식이 있는 복잡 케이스만 외부 wrapper + `h-full w-full` 패턴 필요.
+
+```tsx
+<div className="flex-1 min-h-0 overflow-hidden border rounded-xl bg-card shadow-sm">
+  <ScrollArea type="always" className="h-full w-full">
+    <div className="grid" style={{ minWidth: "2000px", gridTemplateColumns: "..." }}>
+      <div className="sticky left-0 z-40">좌 고정 컬럼</div>
+      <div className="sticky right-0 z-40">우 고정 컬럼</div>
+    </div>
+  </ScrollArea>
+</div>
+```
+
+- 외부 wrapper 가 `flex-1 min-h-0 overflow-hidden` — ScrollArea 자체에 flex-1 만 주면 viewport height 0 으로 계산되는 케이스가 있음 (가로 스크롤 + 큰 minWidth)
+- ScrollBar `z-50` 보다 sticky 자식 z-index 가 낮아야 (≤ `z-40`) scrollbar 가 가려지지 않음
+- 가로 스크롤이 주 용도면 `type="always"` — `"hover"` default 는 horizontal scrollbar 발견성 낮음
+
+**공통 규칙**
+
+- horizontal + vertical ScrollBar 모두 컴포넌트에 내장됨 (shadcn 기본은 vertical only). ScrollBar `z-50` 으로 sticky 자식 위로 떠 가시성 확보.
+- thumb 색 `bg-muted-foreground/30 hover:/50` 전역 적용됨. shadcn 기본 `bg-border` 는 라이트모드 카드 위에서 안 보이므로 강화. **임의 색 override 금지**.
+- `globals.css` 의 `[data-slot="scroll-area-viewport"] > div { display: block !important; min-width: max-content; }` override 는 가로 스크롤 + sticky 자식 양립을 위해 필요 — **임의 제거 금지**.
+- **sticky thead + border wrapper 조합**: `<table>` 을 감싸는 wrapper div 에 반드시 `isolate` (`isolation: isolate`) 를 추가한다. tbody `<tr>` 은 DOM 순서상 `<thead>` 보다 뒤에 오므로 격리된 stacking context 없이는 static tbody 가 sticky thead 위에 paint 됨. `isolate` 로 stacking context 를 명시하면 thead `z-10` 만으로 tbody static tr 을 완전히 덮을 수 있다 (`z-30`/`z-[60]` 등 과도한 z 값 불필요). 참고: `schedule-list-panel.tsx` grid viewMode 적용 사례.
+
+**안티패턴 (금지)**
+
+```tsx
+// ❌ viewMode 별로 스크롤 컨테이너 분기 — 시각 일관성 깨짐
+{viewMode === "card" ? <div className="overflow-y-auto">...</div>
+  : viewMode === "grid" ? <ScrollArea>...</ScrollArea>
+  : <div>...</div>}
+// → 단일 ScrollArea 안에서 renderContent 만 분기
+
+// ❌ 외부 wrapper 없이 ScrollArea 에 flex-1 + 큰 minWidth 자식
+<ScrollArea className="flex-1 ...">
+  <div style={{ minWidth: "2000px" }}>...</div>  {/* viewport height 0 으로 스크롤 안 됨 */}
+</ScrollArea>
+// → 가로 스크롤이 큰 케이스는 외부 wrapper + h-full w-full
+
+// ❌ native overflow + 임의 webkit scrollbar 클래스
+<div className="overflow-x-auto custom-scrollbar">
+
+// ❌ 가로 sticky 자식에 z-50 이상 — ScrollBar 를 덮어 가림
+<div className="sticky right-0 z-50">
+
+// ❌ globals.css 의 viewport override 제거 — sticky + 가로 스크롤 양립 깨짐
+```
+
+**참고: 적용 사례**
+
+- 기준 패턴 (vertical-only, 단일 ScrollArea): `src/components/documentation/daily-flight-log/daily-flight-log-list-panel.tsx`, `src/components/schedule/schedule-list-panel.tsx`
+- 외부 wrapper + ScrollArea (탭 내 vertical): `src/components/charter-reservation/reservation-detail-panel.tsx`
+- 예외 패턴 (가로 스크롤 + 가로 sticky 좌/우): `src/components/crew-schedule/crew-schedule-timeline-view.tsx`
 
 ---
 

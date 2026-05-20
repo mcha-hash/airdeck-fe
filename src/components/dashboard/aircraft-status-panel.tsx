@@ -17,7 +17,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useAircraftList, type Aircraft } from "@/services/aircraft";
-import { useScheduleList, type Schedule } from "@/services/schedule";
+import {
+  useScheduleList,
+  type Schedule,
+  formatLocalTime,
+} from "@/services/schedule";
+import { computeDelay } from "@/lib/schedule-delay";
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
 
 type LangMap = { ko: string; en: string };
@@ -195,8 +200,13 @@ export function AircraftStatusPanel() {
       const arr = sch.arrivalHeliportId ?? "?";
       const eta = (sch.eta ?? "").slice(0, 5);
       let text = `${dep}→${arr}${eta ? ` · ${t(ETA_PREFIX)} ${eta}` : ""}`;
-      if (sch.delayYn && typeof sch.delayMinutes === "number" && sch.delayMinutes > 0) {
-        text += ` · ⚠ +${sch.delayMinutes}m`;
+      // BE 의 delayMinutes 가 빠져 FE 에서 etd vs atd 로 직접 계산
+      const delayMin = computeDelay(
+        formatLocalTime(sch.etd),
+        formatLocalTime(sch.atd),
+      );
+      if (sch.delayYn && delayMin !== null && delayMin > 0) {
+        text += ` · ⚠ +${delayMin}m`;
       }
       return text;
     }

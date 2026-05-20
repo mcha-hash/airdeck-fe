@@ -207,7 +207,7 @@ export function EventLogsPopover() {
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <p className="text-xs font-medium truncate min-w-0">
-                            {log.title ?? log.eventType ?? "(no title)"}
+                            {log.title ?? "(no title)"}
                           </p>
                           {isUnread && (
                             <span
