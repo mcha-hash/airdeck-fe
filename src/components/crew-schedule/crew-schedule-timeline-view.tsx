@@ -1364,7 +1364,14 @@ export function CrewScheduleTimelineView({
                                       <p className="font-semibold">
                                         ATD {atdStr}
                                       </p>
-                                      <p className="text-xs opacity-80 tabular-nums">
+                                      <p
+                                        className={cn(
+                                          "text-xs tabular-nums font-medium",
+                                          atdDiff > 0
+                                            ? "text-yellow-600 dark:text-yellow-400"
+                                            : "text-blue-600 dark:text-blue-400",
+                                        )}
+                                      >
                                         {atdDiff > 0
                                           ? t({
                                               ko: `+${atdDiff}분 지연`,
@@ -1421,7 +1428,14 @@ export function CrewScheduleTimelineView({
                                       <p className="font-semibold">
                                         ATA {ataStr}
                                       </p>
-                                      <p className="text-xs opacity-80 tabular-nums">
+                                      <p
+                                        className={cn(
+                                          "text-xs tabular-nums font-medium",
+                                          ataDiff > 0
+                                            ? "text-yellow-600 dark:text-yellow-400"
+                                            : "text-blue-600 dark:text-blue-400",
+                                        )}
+                                      >
                                         {ataDiff > 0
                                           ? t({
                                               ko: `+${ataDiff}분 지연`,
@@ -1476,7 +1490,7 @@ export function CrewScheduleTimelineView({
                                       : undefined
                                   }
                                   className={cn(
-                                    "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
+                                    "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
                                     showText && "p-1 pb-2",
                                     getBarColor(status).bg,
                                     getBarColor(status).border,
@@ -1553,33 +1567,46 @@ export function CrewScheduleTimelineView({
                                     />
                                   </div>
                                   )}
-                                  {/* 드래그 중 실시간 시각·이동 대상 툴팁 */}
-                                  {isDragging && drag?.moved && (
-                                    <div
-                                      className={cn(
-                                        "absolute -top-7 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded text-xs font-mono whitespace-nowrap shadow-lg pointer-events-none tabular-nums",
-                                        drag.hoverInvalid
-                                          ? "bg-red-600 text-white"
-                                          : "bg-foreground text-background",
-                                      )}
-                                    >
-                                      {drag.hoverInvalid
-                                        ? drag.hoverReason ||
-                                          t({
-                                            ko: "이동 불가",
-                                            en: "Cannot move",
-                                          })
-                                        : drag.hoverEmpNo !==
-                                            drag.origCrewEmpNo
-                                          ? `→ ${drag.hoverEmpNo} · ${minutesToTimeStr(previewStart)}–${minutesToTimeStr(previewEnd)}`
-                                          : `${minutesToTimeStr(previewStart)}–${minutesToTimeStr(previewEnd)}`}
-                                    </div>
-                                  )}
+                                  {/* 드래그 시각 툴팁은 셀 직속(외부)에서 통합 렌더링 — bar overflow-hidden 회피 */}
                                 </div>
                               </FlightPopover>
                             </React.Fragment>
                           );
                         })}
+                        {/* 드래그 시각/이동 대상 툴팁 — bar 의 overflow-hidden 및 stacking context 회피 위해 셀 직속에 배치.
+                            crew 는 in-place shift + row swap 이라 origin 셀에서만 렌더. */}
+                        {drag &&
+                          drag.moved &&
+                          drag.dayDateStr === dateStr &&
+                          drag.origCrewEmpNo === empNo &&
+                          (() => {
+                            const start = drag.origStartMin + drag.deltaMin;
+                            const end = start + drag.duration;
+                            const isSwap =
+                              drag.hoverEmpNo !== drag.origCrewEmpNo &&
+                              drag.hoverEmpNo !== "";
+                            return (
+                              <div
+                                className={cn(
+                                  "absolute -translate-x-1/2 -translate-y-full z-50 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none",
+                                  drag.hoverInvalid
+                                    ? "bg-red-600 text-white"
+                                    : "bg-foreground text-background font-mono tabular-nums",
+                                )}
+                                style={{
+                                  left: `${((start + drag.duration / 2) / 1440) * 100}%`,
+                                  top: "8px",
+                                }}
+                              >
+                                {drag.hoverInvalid
+                                  ? drag.hoverReason ||
+                                    t({ ko: "이동 불가", en: "Cannot move" })
+                                  : isSwap
+                                    ? `→ ${drag.hoverEmpNo} · ${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`
+                                    : `${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`}
+                              </div>
+                            );
+                          })()}
                       </div>
                     );
                   })}

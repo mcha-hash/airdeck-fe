@@ -948,11 +948,11 @@ export function FleetScheduleTimelineView({
                             />
                           )}
 
-                          {/* 다른 셀로 드래그 중일 때 hover 셀에 ghost preview 바 + 사유 툴팁 */}
+                          {/* 다른 셀로 드래그 중일 때 hover 셀에 ghost preview 바 (시각/사유 툴팁은 셀 직속에서 통합 렌더링) */}
                           {isDropTarget && drag && (
                             <div
                               className={cn(
-                                "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg border-2 border-dashed pointer-events-none z-10",
+                                "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm border-2 border-dashed pointer-events-none z-10",
                                 drag.hoverInvalid
                                   ? "bg-destructive/15 border-destructive/60"
                                   : "bg-primary/15 border-primary/60",
@@ -961,14 +961,32 @@ export function FleetScheduleTimelineView({
                                 left: `${(drag.previewStartMin / 1440) * 100}%`,
                                 width: `${(drag.duration / 1440) * 100}%`,
                               }}
-                            >
-                              {drag.hoverInvalid && drag.hoverReason && (
-                                <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none bg-destructive text-destructive-foreground">
-                                  {drag.hoverReason}
-                                </div>
-                              )}
-                            </div>
+                            />
                           )}
+
+                          {/* 드래그 시각/사유 툴팁 — bar 의 overflow-hidden 및 stacking context 회피 위해 셀 직속에 배치.
+                              hover 가 이 셀이면 origin(same-cell drag) 이든 target(cross-cell ghost) 이든 항상 여기서 표시. */}
+                          {drag &&
+                            drag.moved &&
+                            drag.hoverRegNo === regNo &&
+                            drag.hoverDateStr === dateStr && (
+                              <div
+                                className={cn(
+                                  "absolute -translate-x-1/2 -translate-y-full z-50 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none",
+                                  drag.hoverInvalid && drag.hoverReason
+                                    ? "bg-destructive text-destructive-foreground"
+                                    : "bg-foreground text-background font-mono tabular-nums",
+                                )}
+                                style={{
+                                  left: `${((drag.previewStartMin + drag.duration / 2) / 1440) * 100}%`,
+                                  top: "8px",
+                                }}
+                              >
+                                {drag.hoverInvalid && drag.hoverReason
+                                  ? drag.hoverReason
+                                  : `${minutesToTimeStr(drag.previewStartMin)}–${minutesToTimeStr(drag.previewStartMin + drag.duration)}`}
+                              </div>
+                            )}
 
                           {daySchedules.map((schedule) => {
                             const {
@@ -1162,7 +1180,14 @@ export function FleetScheduleTimelineView({
                                         <p className="font-semibold">
                                           ATD {atdStr}
                                         </p>
-                                        <p className="text-xs opacity-80 tabular-nums">
+                                        <p
+                                          className={cn(
+                                            "text-xs tabular-nums font-medium",
+                                            atdDiff > 0
+                                              ? "text-yellow-600 dark:text-yellow-400"
+                                              : "text-blue-600 dark:text-blue-400",
+                                          )}
+                                        >
                                           {atdDiff > 0
                                             ? t({
                                                 ko: `+${atdDiff}분 지연`,
@@ -1222,7 +1247,14 @@ export function FleetScheduleTimelineView({
                                         <p className="font-semibold">
                                           ATA {ataStr}
                                         </p>
-                                        <p className="text-xs opacity-80 tabular-nums">
+                                        <p
+                                          className={cn(
+                                            "text-xs tabular-nums font-medium",
+                                            ataDiff > 0
+                                              ? "text-yellow-600 dark:text-yellow-400"
+                                              : "text-blue-600 dark:text-blue-400",
+                                          )}
+                                        >
                                           {ataDiff > 0
                                             ? t({
                                                 ko: `+${ataDiff}분 지연`,
@@ -1284,7 +1316,7 @@ export function FleetScheduleTimelineView({
                                         : undefined
                                     }
                                     className={cn(
-                                      "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
+                                      "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
                                       showText && "p-1 pb-2",
                                       getBarColor(status).bg,
                                       getBarColor(status).border,
@@ -1359,13 +1391,7 @@ export function FleetScheduleTimelineView({
                                       />
                                     </div>
                                     )}
-                                    {/* 드래그 중 실시간 시각 툴팁 */}
-                                    {isDragging && drag?.moved && (
-                                      <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded text-xs font-mono whitespace-nowrap shadow-lg pointer-events-none tabular-nums bg-foreground text-background">
-                                        {minutesToTimeStr(previewStart)}–
-                                        {minutesToTimeStr(previewEnd)}
-                                      </div>
-                                    )}
+                                    {/* 드래그 시각 툴팁은 셀 직속(외부)에서 통합 렌더링 — bar overflow-hidden 회피 */}
                                   </div>
                                 </FlightPopover>
                               </React.Fragment>
