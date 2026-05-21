@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.8.1      |
+| 버전        | 1.9.0      |
 | 작성일      | 2026-04-17 |
-| 최종 수정일 | 2026-05-20 |
+| 최종 수정일 | 2026-05-21 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -27,6 +27,8 @@
 | 1.7.3 | 2026-05-20 | junghoon | §7 ScrollArea — "유일한 표준" 정책 폐기, **분기 기준 명문화**: vertical-only 단순 리스트 (sticky thead 포함) = native `overflow-y-auto + pr-*` / 가로 스크롤·복잡 sticky 자식 = ScrollArea. `stickyHeaderHeight` prop 제거 (사용처 없음, 세로 sticky thead 는 native 로 대체). schedule-list-panel grid viewMode 도 native 통일 |
 | 1.8.0 | 2026-05-20 | junghoon | §7 ScrollArea — **`daily-flight-log-list-panel` 패턴을 기준 표준으로 확정**: viewMode 분기 없이 **단일 `<ScrollArea className="flex-1 min-h-0 pr-1">` + 내부 `<div className="space-y-3 pb-4">`**. 1.7.3 의 native overflow 권장 폐기 (페이지 간 시각 불일치 발생). schedule-list-panel 도 동일 패턴으로 재통일. 가로 스크롤 + 가로 sticky 좌/우 컬럼이 있는 예외 케이스만 외부 wrapper + `h-full w-full` (crew-schedule-timeline) |
 | 1.8.1 | 2026-05-20 | junghoon | §7 공통 규칙 — sticky thead + border wrapper 조합 패턴 명문화: table wrapper div 에 `isolate` 필수. tbody DOM 순서 문제로 z-index 단독으로는 불충분하며 격리된 stacking context 로 해결. schedule-list-panel grid viewMode 적용 사례 반영 |
+| 1.8.2 | 2026-05-21 | junghoon | §7 Tooltip — **TooltipContent 톤을 라이트 카드 톤으로 표준화**. shadcn 기본 `bg-foreground text-background` 는 라이트 모드에서도 어두운 콘트라스트가 강해 카드/패널 위에서 시각 부조화. 모든 TooltipContent 에 `bg-popover text-popover-foreground border border-border shadow-md` + `hideArrow` 적용. Arrow 가 컴포넌트 내부에서 `fill-foreground` 하드코딩이라 background override 와 색 불일치 → hideArrow 필수. 에러 보조 텍스트 색도 라이트 카드 톤 가정으로 `text-red-700 dark:text-red-300` 으로 변경. fleet-schedule-timeline ATD/ATA 마커, session-countdown, backend-status 적용 사례 반영 |
+| 1.9.0 | 2026-05-21 | junghoon | §7 "다이얼로그 (Dialog)" 신설 — shadcn 기본 `bg-background border shadow-lg` + `bg-black/50` overlay 는 다크모드에서 다이얼로그가 페이지 main(`bg-muted/40` 합성색) 보다 어두워 "구멍" 처럼 묻히고 검정 overlay 가 다크 네이비 다이얼로그와 색상 분리 안 되는 문제. **Content** 는 `bg-popover text-popover-foreground border dark:border-white/15 shadow-lg dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)]`, **Overlay** 는 `bg-black/5 backdrop-blur-xs dark:bg-primary/5` 표준화. 검정 강한 dim 대신 frosted glass + 브랜드 보라 미세 틴트로 chromatic 분리. Tooltip §7 정책과 톤 계열 통일. dialog/alert-dialog 프리미티브 반영, Sheet 는 별도 정책 (사이드 드로어 특성) |
 
 ---
 
@@ -697,11 +699,14 @@ shadcn/ui `Tooltip` (`@/components/ui/tooltip`) 을 기본으로 사용한다. �
 
 - `Tooltip` 컴포넌트 자체에 `TooltipProvider` 가 내장되어 있으므로 별도 Provider 래핑 불필요.
 - 트리거가 인터랙티브 요소(`button` 등)인 경우 `<TooltipTrigger asChild>` 로 감싼다.
+- **TooltipContent 톤 (필수)**: shadcn 기본 `bg-foreground text-background` 는 라이트 모드에서도 어두운 콘트라스트가 강해 카드/패널 위에서 시각 부조화를 일으킨다. 모든 TooltipContent 에 다음을 적용해 라이트 카드 톤으로 통일한다.
+  - `className="bg-popover text-popover-foreground border border-border shadow-md ..."`
+  - `hideArrow` prop — 컴포넌트 내부 Arrow 가 `fill-foreground` 로 하드코딩되어 background override 와 색 불일치를 일으킨다. 라이트 톤 사용 시 Arrow 는 반드시 숨김.
 - `TooltipContent` 의 위치는 헤더 도구 모음의 경우 `side="bottom"` 으로 통일.
 - 너비 제한이 필요할 때만 `max-w-xs` 를 부여 (한 줄 짧은 안내는 무지정).
-- 본문은 `space-y-1` 컨테이너 안에서 1) 제목 (`font-semibold`), 2) 핵심 값 (`text-xs opacity-80`), 3) 부가 정보 (`text-xs opacity-70`) 순으로 구성.
+- 본문은 `space-y-1` 컨테이너 안에서 1) 제목 (`font-semibold`), 2) 핵심 값 (`text-xs opacity-80`), 3) 부가 정보 (`text-xs opacity-70`) 순으로 구성. opacity 톤은 라이트 카드 위에서도 충분히 식별됨.
 - 식별자/원격 URL/시각 등 모노스페이스가 필요한 값은 `font-mono text-xs opacity-80`.
-- 에러 보조 텍스트는 `text-xs text-red-300` (다크 배경 위).
+- 에러 보조 텍스트는 `text-xs text-red-700 dark:text-red-300` (라이트 카드 톤 가정).
 - 트리거 버튼은 §3 시맨틱 색상에 맞춰 `online → green-600`, `warning → yellow-600`, `offline/expired → red-600`, `info/in-progress → primary` 토널 클래스를 적용한다.
 - 트리거 너비를 조절할 때 라벨은 `<span className="hidden sm:inline">` 로 감싸 모바일에서는 아이콘만 노출.
 
@@ -723,7 +728,11 @@ shadcn/ui `Tooltip` (`@/components/ui/tooltip`) 을 기본으로 사용한다. �
       <span className="hidden sm:inline">LABEL</span>
     </button>
   </TooltipTrigger>
-  <TooltipContent side="bottom" className="max-w-xs">
+  <TooltipContent
+    side="bottom"
+    hideArrow
+    className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+  >
     <div className="space-y-1">
       <p className="font-semibold">상태 요약</p>
       <p className="font-mono text-xs opacity-80">https://api.example.com</p>
@@ -762,7 +771,76 @@ const toneClass = {
 
 // ❌ TooltipProvider 중복 래핑 — Tooltip 컴포넌트가 이미 Provider 내장
 <TooltipProvider><Tooltip>…</Tooltip></TooltipProvider>
+
+// ❌ shadcn 기본 톤 (bg-foreground text-background) 그대로 사용
+//    라이트 모드에서도 어두운 콘트라스트로 카드/패널 위에서 부조화. 카드 톤 override 필수
+<TooltipContent side="bottom">…</TooltipContent>
+
+// ❌ 카드 톤 override 했는데 hideArrow 미적용 → Arrow 만 fill-foreground 어둠색 잔존
+<TooltipContent className="bg-popover ...">…</TooltipContent>
 ```
+
+### 다이얼로그 (Dialog)
+
+shadcn/ui `Dialog` / `AlertDialog` 프리미티브 (`@/components/ui/dialog`, `@/components/ui/alert-dialog`) 가 모든 모달 UI 의 표준. native HTML `<dialog>` 또는 자체 portal 구현 금지.
+
+**문제 인식**
+
+shadcn 기본 톤 (`DialogContent` = `bg-background border shadow-lg`, `DialogOverlay` = `bg-black/50`) 은 다크모드에서 두 가지 문제:
+1. `--background` (다크: `oklch(0.1 ...)`) 가 페이지 main 영역의 `bg-muted/40` 합성색(`~oklch(0.15)`) 보다 **오히려 더 어두워** 다이얼로그가 "구멍" 처럼 묻힘.
+2. 검정 overlay 는 다크 네이비 다이얼로그(`oklch(0.16, h=240)`) 와 chromatic 차이가 0 이라 명도만으로 elevation 분리가 부족.
+
+**표준 클래스**
+
+| 슬롯 | className |
+| --- | --- |
+| `DialogContent` / `AlertDialogContent` | `bg-popover text-popover-foreground border dark:border-white/15 shadow-lg dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)]` |
+| `DialogOverlay` / `AlertDialogOverlay` | `bg-black/5 backdrop-blur-xs dark:bg-primary/5` |
+
+**Content 규칙**
+
+- 배경: `bg-popover` (다크 `oklch(0.16 ...)`) — `--background` 보다 한 단계 밝아 페이지 위에서 부상. Tooltip(§7) 의 동일 정책과 통일.
+- 텍스트: `text-popover-foreground` 명시 — 부모 컨텍스트와 무관하게 내부 텍스트 톤 보장.
+- 보더: `border` (light) + `dark:border-white/15` edge highlight. 다크모드에서 카드 톤(`oklch(0.16 ...)`)·`--border`(`oklch(0.25 ...)`) 차이가 좁아 흰색 alpha 로 외곽선 살짝 보강.
+- 그림자: `shadow-lg` + `dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)]`. 다크모드에서 일반 shadow 는 어두운 배경에 묻히므로 임의값 deep shadow 추가.
+
+**Overlay 규칙**
+
+- 검정 강한 dim (`bg-black/50` 이상) **금지** — 다크모드에서 다이얼로그와 색 분리 안 됨, 라이트모드는 시각 피로 + 페이지 컨텍스트 단절.
+- 표준: **`bg-black/5 backdrop-blur-xs dark:bg-primary/5`**
+  - 라이트: 검정 5% 만으로 거의 어둡게 하지 않고 frosted glass 효과로 레이어 분리.
+  - 다크: 검정 대신 **브랜드 primary 5% 알파** — 차가운 네이비 다이얼로그와 chromatic 대비 + 브랜드 결 유지.
+- blur 크기: **`backdrop-blur-xs` (2px) 표준**. `sm` 이상은 페이지 텍스트가 과하게 흐려져 어색, modal performance 영향도 커짐.
+
+**안티패턴 (금지)**
+
+```tsx
+// ❌ shadcn 기본 톤 그대로 사용 — 다크모드 묻힘 + overlay 색 분리 안 됨
+<DialogContent className="bg-background ...">
+<DialogOverlay className="bg-black/50" />
+
+// ❌ 다크모드 보더 highlight 누락 — 외곽선 약해 elevation 부족
+<DialogContent className="bg-popover border shadow-lg ...">  // dark:border-white/15 누락
+
+// ❌ Overlay 를 강한 dim 으로 가려 페이지 컨텍스트 단절
+<DialogOverlay className="bg-black/80 dark:bg-black/90" />
+
+// ❌ Overlay 보라 틴트 alpha 과대 — 너무 밝아져 페이지가 오히려 부각됨
+<DialogOverlay className="dark:bg-primary/30" />
+
+// ❌ Overlay blur 과대 — 페이지 텍스트 식별 곤란 + 성능 부담
+<DialogOverlay className="backdrop-blur-md" />
+
+// ❌ 본문에 또 bg-background 자식 카드 — popover 톤 위에 page bg 재차 깔려 부조화
+<DialogContent>
+  <div className="bg-background p-4">...</div>
+</DialogContent>
+```
+
+**참고**
+
+- 프리미티브 적용 위치: `src/components/ui/dialog.tsx`, `src/components/ui/alert-dialog.tsx`
+- Sheet (`src/components/ui/sheet.tsx`) 는 사이드 드로어로 풀 사이드 패널 특성상 별도 정책. 동일 패턴 무조건 적용 금지 — 필요 시 별도 검토 후 갱신.
 
 ### 스크롤 영역 (ScrollArea)
 

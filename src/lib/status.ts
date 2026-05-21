@@ -243,36 +243,6 @@ export const EVENT_SEVERITY: Record<string, StatusConfig> = {
   },
 };
 
-// SystemEventLog.eventType — BE 가 schedule status 변경, 비행시간 누적/감산, 만료/지연 경고 시 audit.
-// swagger 명세: SCHEDULE_STATUS_CHANGE / FLIGHT_HOURS_ACCRUED / FLIGHT_HOURS_REVERSED /
-// CREW_LICENSE_EXPIRED_WARN / CREW_MEDICAL_EXPIRED_WARN / SCHEDULE_OVERDUE_WARN
-export const EVENT_TYPE: Record<string, StatusConfig> = {
-  SCHEDULE_STATUS_CHANGE: {
-    label: { ko: "스케줄 상태 변경", en: "Schedule Status" },
-    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
-  },
-  FLIGHT_HOURS_ACCRUED: {
-    label: { ko: "비행시간 누적", en: "Flight Hours +" },
-    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-  },
-  FLIGHT_HOURS_REVERSED: {
-    label: { ko: "비행시간 감산", en: "Flight Hours -" },
-    color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
-  },
-  CREW_LICENSE_EXPIRED_WARN: {
-    label: { ko: "면허 만료 경고", en: "License Expired" },
-    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
-  },
-  CREW_MEDICAL_EXPIRED_WARN: {
-    label: { ko: "신체검사 만료 경고", en: "Medical Expired" },
-    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
-  },
-  SCHEDULE_OVERDUE_WARN: {
-    label: { ko: "스케줄 지연 경고", en: "Schedule Overdue" },
-    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
-  },
-};
-
 // === 도메인 옵션 통합 (B부류) — 이전엔 각 컴포넌트 내부 const 로 분산되어 있던 것을 한곳에 모음. ===
 // 색상: 분류성 항목(category/type/gender 등)은 neutral 또는 약한 톤, 상태성 항목(status/risk)은 의미 색.
 

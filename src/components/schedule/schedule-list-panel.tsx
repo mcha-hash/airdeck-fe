@@ -10,7 +10,6 @@ import {
   Calendar,
   LayoutList,
   TableOfContents,
-  GanttChartSquare,
   FileText,
   ChevronRight,
   AlertTriangle,
@@ -24,7 +23,6 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { SkeletonCard } from "@/components/common/skeleton-card";
 import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ScheduleCard } from "./schedule-card";
-import { ScheduleTimelineView } from "./schedule-timeline-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -78,8 +76,8 @@ function groupByContract(
 interface ScheduleListPanelProps {
   schedules: Schedule[];
   selectedId: string | null;
-  viewMode: "card" | "grid" | "timeline";
-  onViewModeChange: (mode: "card" | "grid" | "timeline") => void;
+  viewMode: "card" | "grid";
+  onViewModeChange: (mode: "card" | "grid") => void;
   onFilter: (filters: FilterRecord) => void;
   onSelect: (schedule: Schedule) => void;
   onCreate: () => void;
@@ -269,6 +267,40 @@ export function ScheduleListPanel({
               </span>
             )}
           </span>
+        );
+      },
+      cellClassName: "whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "문서", en: "Docs" }),
+      cell: (schedule) => {
+        const docs = [
+          { label: "FPL", done: !!schedule.fplId },
+          { label: "W&B", done: !!schedule.wbId },
+          { label: "BRIEF", done: !!schedule.briefingSheetId },
+        ] as const;
+        return (
+          <div className="flex items-center gap-1">
+            {docs.map((d) => (
+              <Badge
+                key={d.label}
+                variant="outline"
+                className={cn(
+                  "text-[10px] h-5 px-1.5 font-mono",
+                  d.done
+                    ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+                    : "bg-muted text-muted-foreground/60 border-border",
+                )}
+                title={
+                  d.done
+                    ? t({ ko: `${d.label} 준비됨`, en: `${d.label} ready` })
+                    : t({ ko: `${d.label} 미준비`, en: `${d.label} missing` })
+                }
+              >
+                {d.label}
+              </Badge>
+            ))}
+          </div>
         );
       },
       cellClassName: "whitespace-nowrap",
@@ -471,16 +503,6 @@ export function ScheduleListPanel({
           </div>
         );
       }
-      case "timeline":
-        return (
-          <div className="w-full min-w-0 overflow-visible">
-            <ScheduleTimelineView
-              schedules={schedules}
-              selectedId={selectedId}
-              onSelect={onSelect}
-            />
-          </div>
-        );
       default:
         return null;
     }
@@ -512,14 +534,6 @@ export function ScheduleListPanel({
               onClick={() => onViewModeChange("grid")}
             >
               <TableOfContents className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant={viewMode === "timeline" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => onViewModeChange("timeline")}
-            >
-              <GanttChartSquare className="h-3.5 w-3.5" />
             </Button>
           </div>
           <Button size="sm" onClick={onCreate}>

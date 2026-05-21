@@ -5,8 +5,38 @@ import type { components } from "@/types/api";
 export type Document = components["schemas"]["DocumentResponse"];
 
 // 운항 문서 타입 — `/api/v1/documents/{type}/...` path 의 type 부분.
-// daily-flight-log 는 date key, 나머지는 scheduleId key.
-export type DocumentType = "fpl" | "wb" | "briefing-sheet" | "daily-flight-log";
+// PK 별 분류:
+//   - date key:        daily-flight-log
+//   - employeeNo key:  flight-experience-retention
+//   - scheduleId key:  나머지 전부
+export type DocumentType =
+  | "fpl"
+  | "wb"
+  | "briefing-sheet"
+  | "daily-flight-log"
+  | "logbook"
+  | "passenger-manifest"
+  | "takeoff-landing-permit"
+  | "flight-experience-certificate"
+  | "flight-career-certificate"
+  | "flight-experience-retention";
+
+// upload form key 결정 — date / employeeNo / scheduleId 분기
+const EMPLOYEE_NO_TYPES: ReadonlySet<DocumentType> = new Set([
+  "flight-experience-retention",
+]);
+
+export function getDocumentKeyField(
+  type: DocumentType
+): "date" | "employeeNo" | "scheduleId" {
+  if (type === "daily-flight-log") return "date";
+  if (EMPLOYEE_NO_TYPES.has(type)) return "employeeNo";
+  return "scheduleId";
+}
+
+export function isEmployeeNoDocument(type: DocumentType): boolean {
+  return EMPLOYEE_NO_TYPES.has(type);
+}
 
 const BASE = "/api/v1/documents";
 
@@ -109,19 +139,20 @@ export function useDocumentGlobalList(type: DocumentType) {
 
 /**
  * 문서 파일 업로드 (multipart/form-data).
- * - fpl / wb / briefing-sheet: form key = "scheduleId"
  * - daily-flight-log: form key = "date"
+ * - flight-experience-retention: form key = "employeeNo"
+ * - 나머지: form key = "scheduleId"
  * apiClient.post 가 FormData 를 그대로 전달하면 Content-Type 헤더를 자동 제외하여
  * 브라우저가 boundary 를 자동 생성하도록 위임한다 (client.ts L127 FormData 분기 참고).
  */
 export async function uploadDocument(
   type: DocumentType,
-  scheduleIdOrDate: string,
+  key: string,
   file: File
 ): Promise<Document> {
   const form = new FormData();
-  const keyName = type === "daily-flight-log" ? "date" : "scheduleId";
-  form.append(keyName, scheduleIdOrDate);
+  const keyName = getDocumentKeyField(type);
+  form.append(keyName, key);
   form.append("file", file);
   // apiClient.post 는 FormData 를 그대로 fetch body 로 전달 (client.ts L127)
   return request<Document>(`${BASE}/${type}`, {

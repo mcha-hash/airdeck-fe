@@ -128,7 +128,11 @@ export function SessionCountdown() {
           </span>
         </button>
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-xs">
+      <TooltipContent
+        side="bottom"
+        hideArrow
+        className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+      >
         <div className="space-y-1">
           <p className="font-semibold">
             {isExpired

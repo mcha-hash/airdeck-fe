@@ -100,7 +100,10 @@ export function SearchableCombobox<T>({
             autoFocus
           />
         </div>
-        <div className="max-h-60 overflow-y-auto p-1">
+        <div
+          className="max-h-60 overflow-y-auto p-1"
+          onWheel={(e) => e.stopPropagation()}
+        >
           {filtered.length === 0 ? (
             <div className="text-xs text-muted-foreground text-center py-4">
               {emptyMessage}

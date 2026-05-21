@@ -1,25 +1,51 @@
 "use client";
 
-import { Languages } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "./language-provider";
 
 export function LanguageToggle() {
-  const { lang, toggleLang, t } = useLanguage();
+  const { lang, toggleLang } = useLanguage();
+  const isKo = lang === "ko";
 
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={toggleLang}
-      aria-label={t({ ko: "언어 전환", en: "Toggle language" })}
-      className="relative"
-    >
-      <Languages className="w-5 h-5" />
-      {/* 현재 언어를 아이콘 우측 하단에 소형 라벨로 표시 */}
-      <span className="absolute bottom-0.5 right-0.5 text-xs font-bold leading-none">
-        {lang === "ko" ? "KO" : "EN"}
-      </span>
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={toggleLang}
+          aria-label={isKo ? "언어 전환" : "Toggle language"}
+          className={cn(
+            "inline-flex items-center justify-center h-9 px-2.5 rounded-md",
+            "text-xs font-semibold font-mono tracking-wide transition-colors",
+            "text-muted-foreground hover:text-foreground hover:bg-accent",
+          )}
+        >
+          {isKo ? "KO" : "EN"}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        hideArrow
+        className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+      >
+        <div className="space-y-1">
+          <p className="font-semibold">
+            {isKo
+              ? "표시 언어: 한국어 (Korean)"
+              : "Display: English (영어)"}
+          </p>
+          <p className="text-xs opacity-70">
+            {isKo
+              ? "클릭하면 English 로 전환됩니다"
+              : "Click to switch to 한국어"}
+          </p>
+        </div>
+      </TooltipContent>
+    </Tooltip>
   );
 }

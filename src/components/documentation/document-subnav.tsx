@@ -8,6 +8,12 @@ import {
   Diameter,
   FileText,
   ClipboardList,
+  Notebook,
+  UsersRound,
+  Stamp,
+  Award,
+  ScrollText,
+  Briefcase,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -27,6 +33,36 @@ const tabs = [
   },
   { name: { ko: "중량/평형", en: "W&B" }, href: "/documentation/wb", icon: Diameter },
   { name: { ko: "브리핑 시트", en: "Briefing Sheet" }, href: "/documentation/briefing", icon: FileText },
+  {
+    name: { ko: "로그북", en: "Logbook" },
+    href: "/documentation/logbook",
+    icon: Notebook,
+  },
+  {
+    name: { ko: "탑승객 명단", en: "Passenger Manifest" },
+    href: "/documentation/passenger-manifest",
+    icon: UsersRound,
+  },
+  {
+    name: { ko: "이착륙 허가", en: "Takeoff/Landing Permit" },
+    href: "/documentation/takeoff-landing-permit",
+    icon: Stamp,
+  },
+  {
+    name: { ko: "비행 경험 증명", en: "Flight Experience Cert." },
+    href: "/documentation/flight-experience-certificate",
+    icon: Award,
+  },
+  {
+    name: { ko: "비행 경력 증명", en: "Flight Career Cert." },
+    href: "/documentation/flight-career-certificate",
+    icon: ScrollText,
+  },
+  {
+    name: { ko: "비행 경험 보유", en: "Flight Experience Retention" },
+    href: "/documentation/flight-experience-retention",
+    icon: Briefcase,
+  },
   {
     name: { ko: "문서 관리", en: "Documents Management" },
     href: "/documentation/management",

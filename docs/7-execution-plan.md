@@ -639,7 +639,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [x] Keycloak realm/client/url 실제 값 수령 및 `.env` 적용 (2026-04-21 완료)
 - [ ] Dashboard SSE 인증 방식 (`Authorization` 헤더 불가 → 쿼리 토큰 / fetch-stream 중 택일) — BE 협의
 - [ ] 신규 엔티티(briefing_packet, operation_flightplan, weight_balance 등) API 경로 최종 확정 (제안: REST 리소스명 snake_case, 예: `/api/v1/briefing-packets`)
-- [ ] `system_event_log` 감사 로그 API 노출 정책 (필수 vs 선택)
+- [x] `system_event_log` 감사 로그 API 노출 정책 — BE 가 wide schema(audit + notification 통합) 로 결정, FE `event-logs` 페이지에서 조회 + 읽음 처리 배선 완료. ERD/도메인 정의 정합 갱신 완료 (2026-05-21)
 - [x] `settings-controller` 백엔드 구현 완료 — `app-setting-controller` 5 EP (CRUD) 배포, FE 연동 완료 (2026-04-22)
 - [x] `src/lib/status.ts` 를 docs 확정 포맷과 동기화 — `SCHEDULE_STATUS.IN-FLIGHT` → `IN_FLIGHT` (하이픈→언더스코어), `RESERVATION_STATUS` 7단계(`REQUESTED/QUOTING/QUOTED/HOLDING` 등) → 5단계(`DRAFT/CONFIRMED/EXECUTING/COMPLETED/CANCELED`) 재정렬 **(2026-04-21 완료)**
 

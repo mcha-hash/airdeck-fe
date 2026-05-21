@@ -1,0 +1,1434 @@
+"use client";
+
+import * as React from "react";
+import {
+  type Schedule,
+  type ScheduleRequest,
+  formatLocalTime,
+  parseLocalTime,
+  useUpdateSchedule,
+  scheduleKeys,
+} from "@/services/schedule";
+import type { Aircraft } from "@/services/aircraft";
+import {
+  AlertTriangle,
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { CalendarWithSelects } from "@/components/ui/custom/calendar-with-selects";
+import {
+  format,
+  addDays,
+  eachDayOfInterval,
+  startOfWeek,
+  startOfMonth,
+  endOfMonth,
+  addMonths,
+} from "date-fns";
+import { SCHEDULE_STATUS, FLEET_STATUS } from "@/lib/status";
+import { StatusBadge } from "@/components/common/status-badge";
+import { CrewAssignMiniDialog } from "./crew-assign-mini-dialog";
+import { FlightPopover } from "./flight-popover";
+import { useLanguage } from "@/components/layout/language-provider";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/lib/api/types";
+import {
+  EllipsisIfTruncated,
+  HourGridLines,
+  HourLabelsBand,
+  LOCKED_STATUSES,
+  RouteCodesFit,
+  SNAP_MIN,
+  DRAG_THRESHOLD_PX,
+  TEXT_THRESHOLD_BY_DURATION,
+  computeBarPosition,
+  currentMinutesOfDay,
+  getBarColor,
+  getHourMarkers,
+  minutesToTimeStr,
+  normalizeWrappedDiff,
+  timeToMinutes,
+} from "@/components/common/timeline-primitives";
+
+// 드래그 진행 상태 — 시각 조정 + 다른 기체 행으로 재배정 (aircraftId 변경)
+interface DragState {
+  scheduleId: string;
+  dayDateStr: string;
+  origRegNo: string; // 드래그 시작한 기체 행의 registrationNo
+  startX: number;
+  cellWidthPx: number;
+  origStartMin: number;
+  duration: number;
+  deltaMin: number;
+  moved: boolean;
+  minStart: number;
+  maxStart: number;
+  hoverRegNo: string; // 현재 마우스가 위치한 기체 행 (행 이동 미발생 시 origRegNo)
+  hoverDateStr: string; // 현재 마우스가 위치한 날짜 셀 (이동 미발생 시 dayDateStr)
+  hoverInvalid: boolean; // 잘못된 드롭 (다른 일자 / 시간 충돌)
+  hoverReason: string; // hoverInvalid 사유 텍스트
+  previewStartMin: number; // ghost 표시용 시작 분 — 원본 셀이면 origStart+delta, 다른 셀이면 마우스 위치 기반
+}
+
+
+interface FleetScheduleTimelineViewProps {
+  aircrafts: Aircraft[];
+  schedules: Schedule[];
+  selectedId: string | null;
+  onSelect: (aircraft: Aircraft) => void;
+  readOnly?: boolean;
+  /** 타임라인이 보고 있는 시작일이 바뀔 때 호출 */
+  onStartDateChange?: (date: Date | undefined) => void;
+}
+
+// Schedule 도메인 wrapper — formatLocalTime 적용 후 timeline-primitives 의 computeBarPosition 위임
+function getBarStyles(schedule: Schedule) {
+  return computeBarPosition(
+    formatLocalTime(schedule.etd),
+    formatLocalTime(schedule.eta),
+  );
+}
+
+export function FleetScheduleTimelineView({
+  aircrafts,
+  schedules,
+  selectedId,
+  onSelect,
+  readOnly = false,
+  onStartDateChange,
+}: FleetScheduleTimelineViewProps) {
+  const { t } = useLanguage();
+  const [startDate, setStartDate] = React.useState<Date | undefined>(
+    new Date(),
+  );
+  const [durationDays, setDurationDays] = React.useState<number>(7);
+  // 운항 보유 기체만 필터 — 현재 보고 있는 기간 안에 1건이라도 스케줄이 있는 기체로 한정
+  const [showOnlyWithSchedules, setShowOnlyWithSchedules] =
+    React.useState<boolean>(false);
+  // 기종 그룹 collapse 상태 — aircraftType 키. Set 에 있으면 해당 그룹의 기체 행을 숨김
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
+    () => new Set(),
+  );
+
+  // 드래그-수정 인프라
+  const updateMutation = useUpdateSchedule();
+  const qc = useQueryClient();
+  const [drag, setDrag] = React.useState<DragState | null>(null);
+  const suppressClickRef = React.useRef(false);
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+
+  // PIC 결손 배지 / popover 버튼 클릭 시 승무원 배정 Dialog 대상.
+  // id 만 저장하고 매 render 마다 safeSchedules 에서 찾아 Dialog 로 전달 —
+  // invalidate 후 새 fetch 데이터가 부모로부터 내려오면 schedule 객체 자동 갱신 → crew 목록 즉시 반영.
+  const [assignTargetId, setAssignTargetId] = React.useState<string | null>(
+    null,
+  );
+
+  const safeAircrafts = React.useMemo(() => aircrafts || [], [aircrafts]);
+  const safeSchedules = React.useMemo(() => schedules || [], [schedules]);
+
+  // 현재 시각 — 1분마다 갱신
+  const [now, setNow] = React.useState<Date>(() => new Date());
+  React.useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const nowDateStr = format(now, "yyyy-MM-dd");
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  // 스케줄 드래그 잠금 판정
+  const isScheduleLocked = React.useCallback(
+    (s: Schedule, dayDateStr: string): boolean => {
+      if (readOnly) return true;
+      if (!s.id) return true;
+      const status = (s.status ?? "").toUpperCase();
+      if (LOCKED_STATUSES.has(status)) return true;
+      if (dayDateStr < todayStr) return true;
+      if (dayDateStr === todayStr) {
+        const startMin = timeToMinutes(formatLocalTime(s.etd));
+        if (startMin <= currentMinutesOfDay()) return true;
+      }
+      return false;
+    },
+    [readOnly, todayStr],
+  );
+
+  // 드래그 시작 — fleet 은 시각 조정만 (행 이동 없음, aircraftId 는 고정)
+  const handleBarMouseDown = (
+    e: React.MouseEvent<HTMLDivElement>,
+    schedule: Schedule,
+    dayDateStr: string,
+    regNo: string,
+    durationMinutes: number,
+    startMinutes: number,
+  ) => {
+    if (e.button !== 0) return;
+    if (isScheduleLocked(schedule, dayDateStr)) return;
+    if (!schedule.id) return;
+
+    const cell = (e.currentTarget as HTMLElement).parentElement;
+    if (!cell) return;
+    const cellWidthPx = cell.getBoundingClientRect().width;
+    if (cellWidthPx <= 0) return;
+
+    const isToday = dayDateStr === todayStr;
+    const minStart = isToday
+      ? Math.ceil(currentMinutesOfDay() / SNAP_MIN) * SNAP_MIN
+      : 0;
+    const maxStart = 1440 - durationMinutes;
+    if (maxStart < minStart) return;
+
+    e.preventDefault();
+    setDrag({
+      scheduleId: schedule.id,
+      dayDateStr,
+      origRegNo: regNo,
+      startX: e.clientX,
+      cellWidthPx,
+      origStartMin: startMinutes,
+      duration: durationMinutes,
+      deltaMin: 0,
+      moved: false,
+      minStart,
+      maxStart,
+      hoverRegNo: regNo,
+      hoverDateStr: dayDateStr,
+      hoverInvalid: false,
+      hoverReason: "",
+      previewStartMin: startMinutes,
+    });
+  };
+
+  // 드래그 mousemove/mouseup
+  React.useEffect(() => {
+    if (!drag) return;
+
+    // 두 구간 [s1,e1) [s2,e2) 가 겹치는지
+    const overlaps = (s1: number, e1: number, s2: number, e2: number) =>
+      !(e1 <= s2 || s1 >= e2);
+
+    // hover 셀이 드롭 가능한지 검사 — 같은 일자 + 잠금 통과 + 대상 기체의 다른 운항과 시간 겹침 없음
+    const evaluateHover = (
+      hoverRegNo: string,
+      hoverDateStr: string,
+      newStartMin: number,
+      newEndMin: number,
+    ): { invalid: boolean; reason: string } => {
+      if (!hoverRegNo || !hoverDateStr) {
+        return {
+          invalid: true,
+          reason: t({ ko: "타임라인 바깥", en: "Outside timeline" }),
+        };
+      }
+      if (hoverDateStr !== drag.dayDateStr) {
+        return {
+          invalid: true,
+          reason: t({
+            ko: "다른 날짜로는 이동할 수 없습니다.",
+            en: "Cannot move to a different date.",
+          }),
+        };
+      }
+      // 시간 충돌 검사 — 대상 기체의 같은 날짜 다른 스케줄과 겹침
+      for (const s of safeSchedules) {
+        if (s.id === drag.scheduleId) continue;
+        if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+        if (s.aircraftId !== hoverRegNo) continue;
+        if (s.flightDate !== hoverDateStr) continue;
+        const etd = timeToMinutes(formatLocalTime(s.etd));
+        const eta = timeToMinutes(formatLocalTime(s.eta));
+        if (overlaps(newStartMin, newEndMin, etd, eta)) {
+          return {
+            invalid: true,
+            reason: t({
+              ko: `${hoverRegNo} 의 다른 운항 시간과 겹칩니다.`,
+              en: `Overlaps another flight on ${hoverRegNo}.`,
+            }),
+          };
+        }
+      }
+      return { invalid: false, reason: "" };
+    };
+
+    const onMove = (e: MouseEvent) => {
+      const dx = e.clientX - drag.startX;
+      const rawMin = (dx / drag.cellWidthPx) * 1440;
+      const snapped = Math.round(rawMin / SNAP_MIN) * SNAP_MIN;
+      const candidateStart = drag.origStartMin + snapped;
+      const clampedStart = Math.max(
+        drag.minStart,
+        Math.min(drag.maxStart, candidateStart),
+      );
+      const deltaMin = clampedStart - drag.origStartMin;
+      const moved = drag.moved || Math.abs(dx) > DRAG_THRESHOLD_PX;
+
+      // hover 중인 데이터 셀 탐지 — 각 셀에 data-aircraft-regno / data-day-date 부착
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const cell = el?.closest(
+        "[data-aircraft-regno][data-day-date]",
+      ) as HTMLElement | null;
+      const hoverRegNo = cell?.getAttribute("data-aircraft-regno") ?? "";
+      const hoverDateStr = cell?.getAttribute("data-day-date") ?? "";
+      const nextHoverRegNo = hoverRegNo || drag.origRegNo;
+      const nextHoverDateStr = hoverDateStr || drag.dayDateStr;
+
+      // ghost 위치 — 같은 셀이면 origStart+delta, 다른 셀이면 마우스 X 기반으로 hover 셀 내 % 환산
+      let previewStartMin = drag.origStartMin + deltaMin;
+      if (
+        cell &&
+        (nextHoverRegNo !== drag.origRegNo ||
+          nextHoverDateStr !== drag.dayDateStr)
+      ) {
+        const rect = cell.getBoundingClientRect();
+        if (rect.width > 0) {
+          const ratio = (e.clientX - rect.left) / rect.width;
+          const rawStart = ratio * 1440 - drag.duration / 2;
+          const snappedStart = Math.round(rawStart / SNAP_MIN) * SNAP_MIN;
+          previewStartMin = Math.max(
+            0,
+            Math.min(1440 - drag.duration, snappedStart),
+          );
+        }
+      }
+      const newEndMin = previewStartMin + drag.duration;
+      const { invalid, reason } = evaluateHover(
+        hoverRegNo,
+        hoverDateStr,
+        previewStartMin,
+        newEndMin,
+      );
+
+      if (
+        deltaMin === drag.deltaMin &&
+        moved === drag.moved &&
+        nextHoverRegNo === drag.hoverRegNo &&
+        nextHoverDateStr === drag.hoverDateStr &&
+        invalid === drag.hoverInvalid &&
+        reason === drag.hoverReason &&
+        previewStartMin === drag.previewStartMin
+      ) {
+        return;
+      }
+      setDrag((prev) =>
+        prev
+          ? {
+              ...prev,
+              deltaMin,
+              moved,
+              hoverRegNo: nextHoverRegNo,
+              hoverDateStr: nextHoverDateStr,
+              hoverInvalid: invalid,
+              hoverReason: reason,
+              previewStartMin,
+            }
+          : prev,
+      );
+    };
+
+    const onUp = () => {
+      if (!drag.moved) {
+        setDrag(null);
+        return;
+      }
+      // 시각·기체 모두 변경 없음 → 무시
+      const changedAircraft =
+        drag.hoverRegNo !== drag.origRegNo && drag.hoverRegNo !== "";
+      const timeChanged = drag.previewStartMin !== drag.origStartMin;
+      if (!changedAircraft && !timeChanged) {
+        setDrag(null);
+        return;
+      }
+      // 잘못된 드롭 → 무시 (사유는 drag 중 ghost 위 툴팁으로 이미 표시됨, 중복 toast 제거)
+      if (drag.hoverInvalid) {
+        setDrag(null);
+        return;
+      }
+
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+
+      const newStartMin = drag.previewStartMin;
+      const newEndMin = newStartMin + drag.duration;
+      const newEtdStr = minutesToTimeStr(newStartMin);
+      const newEtaStr = minutesToTimeStr(newEndMin);
+      const newAircraftId = changedAircraft ? drag.hoverRegNo : undefined;
+
+      (async () => {
+        const sid = drag.scheduleId;
+        try {
+          const targetSchedule = safeSchedules.find((s) => s.id === sid);
+          if (!targetSchedule) {
+            throw new Error(`target schedule not found: ${sid}`);
+          }
+          const body: ScheduleRequest = {
+            aircraftId: newAircraftId ?? targetSchedule.aircraftId ?? "",
+            departureHeliportId: targetSchedule.departureHeliportId ?? "",
+            arrivalHeliportId: targetSchedule.arrivalHeliportId ?? "",
+            flightDate: targetSchedule.flightDate ?? "",
+            callsign: targetSchedule.callsign || undefined,
+            routeDescription: targetSchedule.routeDescription || undefined,
+            memo: targetSchedule.memo || undefined,
+            reservationContractId:
+              targetSchedule.reservationContractId ?? undefined,
+            etd: parseLocalTime(newEtdStr),
+            eta: parseLocalTime(newEtaStr),
+          };
+          console.info("[fleet-timeline updateSchedule] body", {
+            scheduleId: sid,
+            currentStatus: targetSchedule.status,
+            aircraftChanged: changedAircraft,
+            body,
+          });
+          await updateMutation.mutateAsync({ id: sid, body });
+          toast.success(
+            changedAircraft
+              ? t({
+                  ko: `${drag.origRegNo} → ${drag.hoverRegNo} 으로 재배정되었습니다. (${newEtdStr}–${newEtaStr})`,
+                  en: `Reassigned ${drag.origRegNo} → ${drag.hoverRegNo} (${newEtdStr}–${newEtaStr}).`,
+                })
+              : t({
+                  ko: `스케줄 시각이 ${newEtdStr}–${newEtaStr} 로 수정되었습니다.`,
+                  en: `Flight time updated to ${newEtdStr}–${newEtaStr}.`,
+                }),
+          );
+        } catch (err) {
+          console.error("[fleet-timeline drag mutation] failed", err);
+          if (err instanceof ApiError) {
+            console.error("[fleet-timeline drag mutation] BE response", {
+              status: err.status,
+              message: err.message,
+              body: err.body,
+            });
+          }
+          toast.error(
+            t({
+              ko: "스케줄 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+              en: "Failed to update schedule. Please try again.",
+            }),
+          );
+        } finally {
+          qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+          qc.invalidateQueries({
+            queryKey: scheduleKeys.detail(drag.scheduleId),
+          });
+        }
+      })();
+      setDrag(null);
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [drag, updateMutation, qc, safeSchedules, t]);
+
+  // 7일 모드는 월요일, 30일 모드는 1일을 기준으로
+  const effectiveStart = React.useMemo(() => {
+    if (!startDate) return undefined;
+    if (durationDays === 7) return startOfWeek(startDate, { weekStartsOn: 1 });
+    if (durationDays === 30) return startOfMonth(startDate);
+    return startDate;
+  }, [startDate, durationDays]);
+
+  const effectiveStartTime = effectiveStart?.getTime();
+  React.useEffect(() => {
+    if (effectiveStartTime != null) {
+      onStartDateChange?.(new Date(effectiveStartTime));
+    } else {
+      onStartDateChange?.(undefined);
+    }
+  }, [effectiveStartTime, onStartDateChange]);
+
+  const days = !effectiveStart
+    ? []
+    : eachDayOfInterval({
+        start: effectiveStart,
+        end:
+          durationDays === 30
+            ? endOfMonth(effectiveStart)
+            : addDays(effectiveStart, durationDays - 1),
+      });
+
+  // 기체 정렬 — aircraftType → registrationNo 알파벳
+  const sortedAircrafts = (() => {
+    const arr = [...safeAircrafts];
+    arr.sort((a, b) => {
+      const typeA = a.aircraftType ?? "";
+      const typeB = b.aircraftType ?? "";
+      if (typeA !== typeB) return typeA.localeCompare(typeB);
+      return a.registrationNo.localeCompare(b.registrationNo);
+    });
+    return arr;
+  })();
+
+  // aircraft:schedule = 1:1 매핑 — schedule.aircraftId 로 직접 join
+  // 한 스케줄의 bar 는 정확히 1개 row 에만 그림
+  const schedulesByAircraft: Record<string, Record<string, Schedule[]>> = {};
+
+  safeAircrafts.forEach((aircraft) => {
+    const key = aircraft.registrationNo;
+    schedulesByAircraft[key] = {};
+    days.forEach((day) => {
+      schedulesByAircraft[key][format(day, "yyyy-MM-dd")] = [];
+    });
+  });
+
+  safeSchedules.forEach((s) => {
+    const date = s.flightDate ?? "";
+    if (!date) return;
+    const regNo = s.aircraftId;
+    if (
+      regNo &&
+      schedulesByAircraft[regNo] &&
+      schedulesByAircraft[regNo][date]
+    ) {
+      schedulesByAircraft[regNo][date].push(s);
+    }
+  });
+
+  // 토글 ON 이면 visible date range 안에 1건이라도 스케줄이 있는 기체만 노출
+  const visibleAircrafts = showOnlyWithSchedules
+    ? sortedAircrafts.filter((a) =>
+        Object.values(schedulesByAircraft[a.registrationNo] ?? {}).some(
+          (arr) => arr.length > 0,
+        ),
+      )
+    : sortedAircrafts;
+
+  // 기종별 기체 수 — 그룹 헤더에 (n) 표시
+  const groupCounts: Record<string, number> = {};
+  for (const a of visibleAircrafts) {
+    const key = a.aircraftType ?? "";
+    groupCounts[key] = (groupCounts[key] ?? 0) + 1;
+  }
+
+  // 모든 기체의 월간·연간 비행시간 계산
+  const aircraftFlightHours = React.useMemo(() => {
+    const ref = effectiveStart ? new Date(effectiveStart) : new Date();
+    ref.setHours(0, 0, 0, 0);
+    const year = ref.getFullYear();
+    const month = ref.getMonth();
+    const monthStart = new Date(year, month, 1);
+    const monthEnd = new Date(year, month + 1, 0);
+    const yearStart = new Date(year, 0, 1);
+    const yearEnd = new Date(year, 11, 31);
+
+    const result: Record<string, { monthly: number; yearly: number }> = {};
+    for (const aircraft of safeAircrafts) {
+      const regNo = aircraft.registrationNo;
+      let monthly = 0;
+      let yearly = 0;
+      for (const s of safeSchedules) {
+        if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+        if (!s.flightDate) continue;
+        if (s.aircraftId !== regNo) continue;
+        const d = new Date(s.flightDate);
+        d.setHours(0, 0, 0, 0);
+        const etd = formatLocalTime(s.etd);
+        const eta = formatLocalTime(s.eta);
+        if (!etd || !eta) continue;
+        const [eh, em] = etd.split(":").map(Number);
+        const [ah, am] = eta.split(":").map(Number);
+        if ([eh, em, ah, am].some(Number.isNaN)) continue;
+        let mins = ah * 60 + am - (eh * 60 + em);
+        if (mins < 0) mins += 24 * 60;
+        const hours = mins / 60;
+        if (d >= monthStart && d <= monthEnd) monthly += hours;
+        if (d >= yearStart && d <= yearEnd) yearly += hours;
+      }
+      const r1 = (n: number) => Math.round(n * 10) / 10;
+      result[regNo] = { monthly: r1(monthly), yearly: r1(yearly) };
+    }
+    return result;
+  }, [safeAircrafts, safeSchedules, effectiveStart]);
+
+  return (
+    <div
+      className="w-full h-full flex flex-col space-y-4"
+      data-testid="fleet-schedule-timeline"
+    >
+      {/* PIC 결손 배지 클릭 시 표시되는 승무원 배정 Mini Dialog.
+          assignTargetId 가 가리키는 schedule 을 safeSchedules 에서 매 render 찾음 → 최신 crew 반영. */}
+      <CrewAssignMiniDialog
+        schedule={
+          assignTargetId
+            ? (safeSchedules.find((s) => s.id === assignTargetId) ?? null)
+            : null
+        }
+        onOpenChange={(open) => {
+          if (!open) setAssignTargetId(null);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 flex-none">
+        <h3 className="text-sm font-semibold">
+          {t({ ko: "타임라인 범위", en: "Timeline Range" })}
+        </h3>
+        <Select
+          value={String(durationDays)}
+          onValueChange={(value) => {
+            const next = Number(value);
+            setDurationDays(next);
+            if (next === 7 && startDate) {
+              setStartDate(startOfWeek(startDate, { weekStartsOn: 1 }));
+            } else if (next === 30 && startDate) {
+              setStartDate(startOfMonth(startDate));
+            }
+          }}
+        >
+          <SelectTrigger className="w-[110px] h-8 text-xs font-medium">
+            <SelectValue placeholder={t({ ko: "일수", en: "Days" })} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="1">{t({ ko: "1일", en: "1 Day" })}</SelectItem>
+            <SelectItem value="3">{t({ ko: "3일", en: "3 Days" })}</SelectItem>
+            <SelectItem value="7">{t({ ko: "7일", en: "7 Days" })}</SelectItem>
+            <SelectItem value="30">
+              {t({ ko: "한 달", en: "1 Month" })}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs font-medium"
+            aria-label={t({ ko: "오늘로 이동", en: "Go to today" })}
+            title={t({ ko: "오늘로 이동", en: "Go to today" })}
+            onClick={() => {
+              const today = new Date();
+              setStartDate(
+                durationDays === 7
+                  ? startOfWeek(today, { weekStartsOn: 1 })
+                  : durationDays === 30
+                    ? startOfMonth(today)
+                    : today,
+              );
+            }}
+          >
+            {t({ ko: "오늘", en: "Today" })}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 w-8 p-0"
+            aria-label={t({ ko: "이전 기간", en: "Previous range" })}
+            title={t({ ko: "이전 기간", en: "Previous range" })}
+            onClick={() => {
+              setStartDate((prev) => {
+                if (!prev) return prev;
+                if (durationDays === 30)
+                  return startOfMonth(addMonths(prev, -1));
+                const shifted = addDays(prev, -durationDays);
+                if (durationDays === 7)
+                  return startOfWeek(shifted, { weekStartsOn: 1 });
+                return shifted;
+              });
+            }}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs font-medium"
+              >
+                <CalendarIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+                {startDate
+                  ? format(startDate, "yyyy.MM.dd")
+                  : t({ ko: "날짜 선택", en: "Pick date" })}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <CalendarWithSelects
+                mode="single"
+                selected={startDate}
+                onSelect={(date) => {
+                  let resolved: Date | undefined;
+                  if (date instanceof Date) resolved = date;
+                  else if (Array.isArray(date)) resolved = date[0];
+                  else resolved = undefined;
+                  if (resolved && durationDays === 7) {
+                    resolved = startOfWeek(resolved, { weekStartsOn: 1 });
+                  } else if (resolved && durationDays === 30) {
+                    resolved = startOfMonth(resolved);
+                  }
+                  setStartDate(resolved);
+                }}
+                month={startDate}
+                onMonthChange={setStartDate}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 w-8 p-0"
+            aria-label={t({ ko: "다음 기간", en: "Next range" })}
+            title={t({ ko: "다음 기간", en: "Next range" })}
+            onClick={() => {
+              setStartDate((prev) => {
+                if (!prev) return prev;
+                if (durationDays === 30)
+                  return startOfMonth(addMonths(prev, 1));
+                const shifted = addDays(prev, durationDays);
+                if (durationDays === 7)
+                  return startOfWeek(shifted, { weekStartsOn: 1 });
+                return shifted;
+              });
+            }}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          <label
+            htmlFor="fleet-filter-with-flights"
+            className="flex items-center gap-2 h-8 px-2.5 ml-2 rounded-md border border-input bg-background hover:bg-accent transition-colors text-xs font-medium cursor-pointer select-none"
+            title={t({
+              ko: "운항 있는 기체만 표시",
+              en: "Show only aircraft with flights",
+            })}
+          >
+            <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="whitespace-nowrap">
+              {t({ ko: "운항 있는 기체", en: "With flights" })}
+            </span>
+            <Switch
+              id="fleet-filter-with-flights"
+              checked={showOnlyWithSchedules}
+              onCheckedChange={setShowOnlyWithSchedules}
+              aria-label={t({
+                ko: "운항 있는 기체만 표시",
+                en: "Show only aircraft with flights",
+              })}
+            />
+          </label>
+        </div>
+
+        {/* 범례 */}
+        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {t({ ko: "범례", en: "Legend" })}
+          </span>
+          {Object.entries(SCHEDULE_STATUS).map(([key, config]) => {
+            const { bg, border } = getBarColor(key);
+            return (
+              <span key={key} className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-block h-3 w-4 rounded border shrink-0",
+                    bg,
+                    border,
+                  )}
+                />
+                <span>
+                  {typeof config.label === "string"
+                    ? config.label
+                    : t(config.label)}
+                </span>
+              </span>
+            );
+          })}
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 w-0.5 bg-red-500/70 shrink-0" />
+            <span>{t({ ko: "현재 시각", en: "Now" })}</span>
+          </span>
+        </div>
+      </div>
+
+      {safeAircrafts.length === 0 ? (
+        <div
+          className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
+          data-testid="fleet-timeline-empty"
+        >
+          {t({ ko: "등록된 기체가 없습니다.", en: "No aircraft found" })}
+        </div>
+      ) : visibleAircrafts.length === 0 ? (
+        <div
+          className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
+          data-testid="fleet-timeline-empty-filtered"
+        >
+          {t({
+            ko: "현재 기간에 운항이 있는 기체가 없습니다.",
+            en: "No aircraft with flights in current range.",
+          })}
+        </div>
+      ) : (
+        <ScrollArea
+          type="always"
+          className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
+        >
+          <div className="border rounded-xl bg-card shadow-sm overflow-clip">
+            <div
+              className="grid transition-all duration-200"
+              style={{
+                gridTemplateColumns: `140px repeat(${days.length}, 1fr) 200px`,
+                minWidth: durationDays === 30 ? "2000px" : "1200px",
+              }}
+            >
+              {/* sticky left+top: 기체 라벨 헤더 */}
+              <div className="sticky left-0 top-0 z-40 bg-muted font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
+                {t({ ko: "기체", en: "Aircraft" })}
+              </div>
+              {days.map((day) => {
+                const hourMarkers = getHourMarkers(durationDays);
+                const dayStr = format(day, "yyyy-MM-dd");
+                const isToday = dayStr === nowDateStr;
+                return (
+                  <div
+                    key={day.toString()}
+                    className={cn(
+                      "sticky top-0 z-30 text-center font-bold text-xs border-r last:border-r-0 uppercase tracking-tight",
+                      isToday
+                        ? "bg-muted text-primary border-b-2 border-b-primary"
+                        : "bg-muted text-muted-foreground border-b",
+                    )}
+                  >
+                    <div className="py-2">
+                      {durationDays === 30
+                        ? format(day, "d")
+                        : format(day, "MM/dd (eee)")}
+                    </div>
+                    <HourLabelsBand
+                      markers={hourMarkers}
+                      nowMinutes={isToday ? nowMinutes : undefined}
+                    />
+                  </div>
+                );
+              })}
+
+              {/* 비행시간 헤더 — sticky right+top */}
+              <div className="sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
+                {t({ ko: "비행시간", en: "Flight Hours" })}
+              </div>
+
+              {visibleAircrafts.map((aircraft, idx) => {
+                const regNo = aircraft.registrationNo;
+                const displayName = regNo;
+                // 기종별 그룹 헤더 — sortedAircrafts 가 이미 aircraftType 으로 정렬되므로
+                // 직전 항목과 type 이 달라지는 경계마다 한 번씩 헤더 row 를 끼워 넣는다.
+                const groupKey = aircraft.aircraftType ?? "";
+                const prevType =
+                  idx > 0 ? visibleAircrafts[idx - 1].aircraftType : undefined;
+                const showGroupHeader =
+                  idx === 0 || groupKey !== (prevType ?? "");
+                const isCollapsed = collapsedGroups.has(groupKey);
+
+                return (
+                  <React.Fragment key={regNo}>
+                    {showGroupHeader && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedGroups((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(groupKey)) next.delete(groupKey);
+                            else next.add(groupKey);
+                            return next;
+                          })
+                        }
+                        aria-expanded={!isCollapsed}
+                        className="col-span-full bg-muted/60 border-y border-border hover:bg-muted/80 transition-colors text-left cursor-pointer"
+                      >
+                        <span className="sticky left-0 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
+                          <ChevronRight
+                            className={cn(
+                              "h-3.5 w-3.5 transition-transform",
+                              !isCollapsed && "rotate-90",
+                            )}
+                          />
+                          {aircraft.aircraftType ||
+                            t({ ko: "미분류", en: "Unclassified" })}
+                          <span className="ml-1 normal-case font-medium text-muted-foreground/60">
+                            ({groupCounts[groupKey] ?? 0})
+                          </span>
+                        </span>
+                      </button>
+                    )}
+                    {!isCollapsed && (
+                      <>
+                    {/* 기체 라벨 셀 — sticky left */}
+                    <div
+                      className={cn(
+                        "relative sticky left-0 z-20 bg-background border-r border-b px-3 py-2 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-accent/50 transition-colors",
+                        selectedId === regNo && "bg-accent/80",
+                      )}
+                      onClick={() => onSelect(aircraft)}
+                    >
+                      <div className="truncate leading-tight w-full">
+                        <span className="font-semibold text-sm">
+                          {displayName}
+                        </span>
+                      </div>
+                      {/* ⑤ 기체 가용 상태 배지 — AVAILABLE / IN_FLIGHT / MAINTENANCE / GROUNDED */}
+                      {aircraft.status && (
+                        <div className="mt-0.5">
+                          <StatusBadge
+                            config={FLEET_STATUS}
+                            value={aircraft.status}
+                            className="text-xs h-4 px-1"
+                          />
+                        </div>
+                      )}
+                      {aircraft.aircraftModel && (
+                        <div
+                          className="truncate text-xs text-muted-foreground leading-tight w-full"
+                          title={aircraft.aircraftModel}
+                        >
+                          {aircraft.aircraftModel}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 날짜별 데이터 셀 */}
+                    {days.map((day) => {
+                      const dateStr = format(day, "yyyy-MM-dd");
+                      const daySchedules =
+                        schedulesByAircraft[regNo]?.[dateStr] ?? [];
+                      const hourMarkers = getHourMarkers(durationDays);
+
+                      // 드롭 타깃 시각 단서 — hover 셀이 이 셀이면서 원본 셀과 다른 경우
+                      // (같은 행 다른 날짜 / 다른 행 같은 날짜 / 다른 행 다른 날짜 모두 포함)
+                      const isDropTarget =
+                        !!drag &&
+                        drag.hoverRegNo === regNo &&
+                        drag.hoverDateStr === dateStr &&
+                        (drag.origRegNo !== regNo ||
+                          drag.dayDateStr !== dateStr);
+
+                      return (
+                        <div
+                          key={dateStr}
+                          data-aircraft-regno={regNo}
+                          data-day-date={dateStr}
+                          className={cn(
+                            "relative border-r last:border-r-0 border-b h-20 transition-colors",
+                            isDropTarget && !drag?.hoverInvalid
+                              ? "bg-primary/10 ring-1 ring-primary/40 ring-inset"
+                              : isDropTarget && drag?.hoverInvalid
+                                ? "bg-destructive/10 ring-1 ring-destructive/40 ring-inset"
+                                : "bg-muted/5 hover:bg-muted/10",
+                          )}
+                        >
+                          <HourGridLines markers={hourMarkers} />
+                          {/* 현재 시각 vertical line */}
+                          {dateStr === nowDateStr && (
+                            <div
+                              className="absolute top-0 bottom-0 w-0.5 bg-red-500/70 pointer-events-none z-[5]"
+                              style={{ left: `${(nowMinutes / 1440) * 100}%` }}
+                            />
+                          )}
+
+                          {/* 다른 셀로 드래그 중일 때 hover 셀에 ghost preview 바 + 사유 툴팁 */}
+                          {isDropTarget && drag && (
+                            <div
+                              className={cn(
+                                "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg border-2 border-dashed pointer-events-none z-10",
+                                drag.hoverInvalid
+                                  ? "bg-destructive/15 border-destructive/60"
+                                  : "bg-primary/15 border-primary/60",
+                              )}
+                              style={{
+                                left: `${(drag.previewStartMin / 1440) * 100}%`,
+                                width: `${(drag.duration / 1440) * 100}%`,
+                              }}
+                            >
+                              {drag.hoverInvalid && drag.hoverReason && (
+                                <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none bg-destructive text-destructive-foreground">
+                                  {drag.hoverReason}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {daySchedules.map((schedule) => {
+                            const {
+                              style: baseStyle,
+                              durationMinutes,
+                              startMinutes,
+                            } = getBarStyles(schedule);
+                            const threshold =
+                              TEXT_THRESHOLD_BY_DURATION[durationDays] ?? 90;
+                            const showText = durationMinutes >= threshold;
+                            const status = (
+                              schedule.status ?? "PLANNED"
+                            ).toUpperCase();
+                            const locked = isScheduleLocked(schedule, dateStr);
+                            // 본체 바: origRegNo + origDateStr 셀에 그려진 것.
+                            // 본체는 항상 원래 자리 유지 — hover 이동 시 ghost 가 별도로 미리보기 표시.
+                            // 같은 셀 내부 시각 조정 (deltaMin 변경) 일 때만 본체가 따라 시프트.
+                            const isOrigBar =
+                              drag?.scheduleId === schedule.id &&
+                              drag?.dayDateStr === dateStr &&
+                              drag?.origRegNo === regNo;
+                            const sameCell =
+                              isOrigBar &&
+                              drag.hoverRegNo === drag.origRegNo &&
+                              drag.hoverDateStr === drag.dayDateStr;
+                            const isDragging = sameCell;
+
+                            // ③ PIC/SIC 결손 배지 — 단계화: PIC 결손=빨강(위급) / PIC 있고 SIC 결손=주황(경고)
+                            const crewList = schedule.crew ?? [];
+                            const hasPic = crewList.some(
+                              (c) => (c.role ?? "").toUpperCase() === "PIC",
+                            );
+                            const hasSic = crewList.some(
+                              (c) => (c.role ?? "").toUpperCase() === "SIC",
+                            );
+                            const missingPic = !hasPic && status !== "CANCELED";
+                            const missingSic =
+                              hasPic && !hasSic && status !== "CANCELED";
+                            const showCrewBadge = missingPic || missingSic;
+
+                            // ① ATD/ATA 마커 — 계획(ETD/ETA) 대비 실제(ATD/ATA) 가 다르면 위치에 ▼ 표시
+                            // 늦음=빨강, 빠름=파랑. 드래그 중에는 시각 위치가 변하므로 숨김
+                            const etdStr = formatLocalTime(schedule.etd);
+                            const etaStr = formatLocalTime(schedule.eta);
+                            const atdStr = formatLocalTime(schedule.atd);
+                            const ataStr = formatLocalTime(schedule.ata);
+                            const etdMin = etdStr
+                              ? timeToMinutes(etdStr)
+                              : null;
+                            const etaMin = etaStr
+                              ? timeToMinutes(etaStr)
+                              : null;
+                            const atdMin = atdStr
+                              ? timeToMinutes(atdStr)
+                              : null;
+                            const ataMin = ataStr
+                              ? timeToMinutes(ataStr)
+                              : null;
+                            const showAtdMarker =
+                              !isDragging &&
+                              atdMin !== null &&
+                              etdMin !== null &&
+                              atdMin !== etdMin;
+                            const showAtaMarker =
+                              !isDragging &&
+                              ataMin !== null &&
+                              etaMin !== null &&
+                              ataMin !== etaMin;
+                            // wrap 정규화된 분 차이 — 양수=지연(red), 음수=조기(blue)
+                            const atdDiff = showAtdMarker
+                              ? normalizeWrappedDiff(
+                                  (atdMin as number) - (etdMin as number),
+                                )
+                              : 0;
+                            const ataDiff = showAtaMarker
+                              ? normalizeWrappedDiff(
+                                  (ataMin as number) - (etaMin as number),
+                                )
+                              : 0;
+                            const atdIsLate = showAtdMarker && atdDiff > 0;
+                            const ataIsLate = showAtaMarker && ataDiff > 0;
+
+                            let style = baseStyle;
+                            let previewStart = startMinutes;
+                            let previewEnd = startMinutes + durationMinutes;
+                            if (isDragging && drag) {
+                              previewStart = drag.previewStartMin;
+                              previewEnd = drag.previewStartMin + drag.duration;
+                              style = {
+                                ...baseStyle,
+                                left: `${(drag.previewStartMin / 1440) * 100}%`,
+                                width: `${(drag.duration / 1440) * 100}%`,
+                              };
+                            }
+
+                            return (
+                              <React.Fragment
+                                key={
+                                  schedule.id ??
+                                  `${regNo}-${dateStr}-${startMinutes}`
+                                }
+                              >
+                                {/* ③ PIC/SIC 결손 배지 — 본체 바 좌측 외부. PIC 결손=빨강 / SIC 결손=주황. 클릭 시 승무원 배정 Dialog */}
+                                {showCrewBadge && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <button
+                                        type="button"
+                                        className={cn(
+                                          "absolute h-6 w-6 rounded-l-lg border shadow-sm flex items-center justify-center z-[8] cursor-pointer transition-colors",
+                                          missingPic
+                                            ? "bg-red-400/85 dark:bg-red-500/80 hover:bg-red-500/90 dark:hover:bg-red-500 border-red-600/40"
+                                            : "bg-orange-400/85 dark:bg-orange-500/80 hover:bg-orange-500/90 dark:hover:bg-orange-500 border-orange-600/40",
+                                        )}
+                                        style={{
+                                          left: `${(startMinutes / 1440) * 100}%`,
+                                          top: "50%",
+                                          transform: "translate(-100%, -50%)",
+                                        }}
+                                        aria-label={
+                                          missingPic
+                                            ? "PIC 미배정"
+                                            : "SIC 미배정"
+                                        }
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setAssignTargetId(
+                                            schedule.id ?? null,
+                                          );
+                                        }}
+                                      >
+                                        <AlertTriangle className="h-3 w-3 text-white" />
+                                      </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                      side="top"
+                                      hideArrow
+                                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                                    >
+                                      <div className="space-y-1">
+                                        <p className="font-semibold">
+                                          {missingPic
+                                            ? t({
+                                                ko: "PIC(기장) 미배정",
+                                                en: "PIC unassigned",
+                                              })
+                                            : t({
+                                                ko: "SIC(부기장) 미배정",
+                                                en: "SIC unassigned",
+                                              })}
+                                        </p>
+                                        <p className="text-xs opacity-70">
+                                          {t({
+                                            ko: "클릭하여 배정",
+                                            en: "Click to assign",
+                                          })}
+                                        </p>
+                                      </div>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                                {/* ① ATD 마커 — 블럭 위 ▼. 늦음=red, 빠름=blue. 호버 시 시간 차이 툴팁 */}
+                                {showAtdMarker && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div
+                                        className="absolute z-[7] cursor-help"
+                                        style={{
+                                          top: "6px",
+                                          left: `${((atdMin as number) / 1440) * 100}%`,
+                                          transform: "translateX(-50%)",
+                                        }}
+                                      >
+                                        <div
+                                          className={cn(
+                                            "w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px]",
+                                            atdIsLate
+                                              ? "border-t-red-500 dark:border-t-red-400"
+                                              : "border-t-blue-500 dark:border-t-blue-400",
+                                          )}
+                                        />
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                      side="top"
+                                      hideArrow
+                                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                                    >
+                                      <div className="space-y-1">
+                                        <p className="font-semibold">
+                                          ATD {atdStr}
+                                        </p>
+                                        <p className="text-xs opacity-80 tabular-nums">
+                                          {atdDiff > 0
+                                            ? t({
+                                                ko: `+${atdDiff}분 지연`,
+                                                en: `+${atdDiff}m delayed`,
+                                              })
+                                            : t({
+                                                ko: `${Math.abs(atdDiff)}분 조기`,
+                                                en: `${Math.abs(atdDiff)}m early`,
+                                              })}
+                                        </p>
+                                        <p className="text-xs opacity-70">
+                                          {t({ ko: "계획", en: "Planned" })}{" "}
+                                          {etdStr}
+                                        </p>
+                                        {schedule.delayYn === true &&
+                                          schedule.delayReason && (
+                                            <p className="text-xs opacity-70 max-w-[240px] whitespace-normal">
+                                              {t({
+                                                ko: "사유",
+                                                en: "Reason",
+                                              })}
+                                              : {schedule.delayReason}
+                                            </p>
+                                          )}
+                                      </div>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                                {/* ① ATA 마커 — 블럭 위 ▼. 늦음=red, 빠름=blue. 호버 시 시간 차이 툴팁 */}
+                                {showAtaMarker && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div
+                                        className="absolute z-[7] cursor-help"
+                                        style={{
+                                          top: "6px",
+                                          left: `${((ataMin as number) / 1440) * 100}%`,
+                                          transform: "translateX(-50%)",
+                                        }}
+                                      >
+                                        <div
+                                          className={cn(
+                                            "w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px]",
+                                            ataIsLate
+                                              ? "border-t-red-500 dark:border-t-red-400"
+                                              : "border-t-blue-500 dark:border-t-blue-400",
+                                          )}
+                                        />
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                      side="top"
+                                      hideArrow
+                                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                                    >
+                                      <div className="space-y-1">
+                                        <p className="font-semibold">
+                                          ATA {ataStr}
+                                        </p>
+                                        <p className="text-xs opacity-80 tabular-nums">
+                                          {ataDiff > 0
+                                            ? t({
+                                                ko: `+${ataDiff}분 지연`,
+                                                en: `+${ataDiff}m delayed`,
+                                              })
+                                            : t({
+                                                ko: `${Math.abs(ataDiff)}분 조기`,
+                                                en: `${Math.abs(ataDiff)}m early`,
+                                              })}
+                                        </p>
+                                        <p className="text-xs opacity-70">
+                                          {t({ ko: "계획", en: "Planned" })}{" "}
+                                          {etaStr}
+                                        </p>
+                                        {schedule.delayYn === true &&
+                                          schedule.delayReason && (
+                                            <p className="text-xs opacity-70 max-w-[240px] whitespace-normal">
+                                              {t({
+                                                ko: "사유",
+                                                en: "Reason",
+                                              })}
+                                              : {schedule.delayReason}
+                                            </p>
+                                          )}
+                                      </div>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                                <FlightPopover
+                                  schedule={schedule}
+                                  onAssignCrew={() =>
+                                    setAssignTargetId(schedule.id ?? null)
+                                  }
+                                >
+                                  <div
+                                    style={style}
+                                    onMouseDown={(e) =>
+                                      handleBarMouseDown(
+                                        e,
+                                        schedule,
+                                        dateStr,
+                                        regNo,
+                                        durationMinutes,
+                                        startMinutes,
+                                      )
+                                    }
+                                    onClickCapture={(e) => {
+                                      if (suppressClickRef.current) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                      }
+                                    }}
+                                    title={
+                                      locked
+                                        ? t({
+                                            ko: "지난 일정 또는 운항 중·완료된 스케줄은 드래그로 수정할 수 없습니다.",
+                                            en: "Cannot drag past or in-flight/finished/canceled schedules.",
+                                          })
+                                        : undefined
+                                    }
+                                    className={cn(
+                                      "absolute top-1/2 -translate-y-1/2 h-14 rounded-lg flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
+                                      showText && "p-1 pb-2",
+                                      getBarColor(status).bg,
+                                      getBarColor(status).border,
+                                      locked
+                                        ? "cursor-not-allowed opacity-70"
+                                        : isDragging
+                                          ? "cursor-grabbing ring-2 ring-primary z-20 shadow-lg"
+                                          : "cursor-grab",
+                                    )}
+                                  >
+                                    {showText && (
+                                      <EllipsisIfTruncated
+                                        text={
+                                          schedule.callsign ??
+                                          schedule.scheduleNo ??
+                                          schedule.aircraftId ??
+                                          "-"
+                                        }
+                                        className="text-xs font-bold leading-none"
+                                        hideWhenTruncated
+                                      />
+                                    )}
+                                    {showText && (
+                                      <RouteCodesFit
+                                        dep={
+                                          schedule.departureHeliportId ?? "-"
+                                        }
+                                        arr={schedule.arrivalHeliportId ?? "-"}
+                                      />
+                                    )}
+                                    {/* ② 운항 문서 준비 인디케이터 — bar 하단 segmented strip (F/W/B 좌→우). 30일 뷰는 셀이 너무 좁아 의미 없으므로 숨김 */}
+                                    {durationDays !== 30 && (
+                                    <div className="absolute bottom-0 left-0 right-0 h-[5px] flex pointer-events-none z-[2]">
+                                      <div
+                                        className={cn(
+                                          "flex-1",
+                                          schedule.fplId
+                                            ? "bg-success/80"
+                                            : "bg-foreground/15",
+                                        )}
+                                        title={
+                                          schedule.fplId
+                                            ? "FPL 준비됨"
+                                            : "FPL 미준비"
+                                        }
+                                      />
+                                      <div
+                                        className={cn(
+                                          "flex-1 mx-px",
+                                          schedule.wbId
+                                            ? "bg-success/80"
+                                            : "bg-foreground/15",
+                                        )}
+                                        title={
+                                          schedule.wbId
+                                            ? "W&B 준비됨"
+                                            : "W&B 미준비"
+                                        }
+                                      />
+                                      <div
+                                        className={cn(
+                                          "flex-1",
+                                          schedule.briefingSheetId
+                                            ? "bg-success/80"
+                                            : "bg-foreground/15",
+                                        )}
+                                        title={
+                                          schedule.briefingSheetId
+                                            ? "Briefing 준비됨"
+                                            : "Briefing 미준비"
+                                        }
+                                      />
+                                    </div>
+                                    )}
+                                    {/* 드래그 중 실시간 시각 툴팁 */}
+                                    {isDragging && drag?.moved && (
+                                      <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded text-xs font-mono whitespace-nowrap shadow-lg pointer-events-none tabular-nums bg-foreground text-background">
+                                        {minutesToTimeStr(previewStart)}–
+                                        {minutesToTimeStr(previewEnd)}
+                                      </div>
+                                    )}
+                                  </div>
+                                </FlightPopover>
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+
+                    {/* 비행시간 패널 — sticky right */}
+                    {(() => {
+                      const hours = aircraftFlightHours[regNo] ?? {
+                        monthly: 0,
+                        yearly: 0,
+                      };
+                      return (
+                        <div className="sticky right-0 z-20 bg-background border-l border-b px-3 py-2 flex items-center">
+                          <div className="space-y-1.5 w-full">
+                            <div className="space-y-0.5">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs text-muted-foreground">
+                                  {t({ ko: "월", en: "Month" })}
+                                </span>
+                                <span className="font-mono text-xs text-foreground">
+                                  {hours.monthly}h
+                                </span>
+                              </div>
+                            </div>
+                            <div className="space-y-0.5">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs text-muted-foreground">
+                                  {t({ ko: "연", en: "Year" })}
+                                </span>
+                                <span className="font-mono text-xs text-foreground">
+                                  {hours.yearly}h
+                                </span>
+                              </div>
+                            </div>
+                            {aircraft.totalFlightHours != null && (
+                              <div className="space-y-0.5">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-xs text-muted-foreground">
+                                    {t({ ko: "누적", en: "Total" })}
+                                  </span>
+                                  <span className="font-mono text-xs text-muted-foreground">
+                                    {aircraft.totalFlightHours}h
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                      </>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>
+        </ScrollArea>
+      )}
+    </div>
+  );
+}

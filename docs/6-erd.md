@@ -24,6 +24,7 @@
 | 2.0.2 | 2026-04-24 | junghoon | (예정) 7개 테이블 PK 비즈니스 키 전환 반영 — `aircraft_info.registration_no`, `crew_member.employee_no`, `customer_company.business_no`, `customer_passenger.email`, `heliport_info.heliport_code`, `reservation_contract.contract_no`, `frontend_setting.setting_key`. ERD 본문 필드 테이블/mermaid 의 `uuid id PK` 표기 일괄 교체는 다음 개정에서 진행.                                                                                                  |
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 3종 엔티티 제거 — reservation_contract 가 operation_schedule 에 1:N 직결, 탑승객 명단과 승무원 배정은 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존).                                                                                                                                      |
 | 2.3.0 | 2026-05-13 | junghoon | customer_passenger / aircraft_info / crew_member 3종 엔티티에 프로필 사진 컬럼 3개씩 추가 — `profile_photo` (bytea, binary), `profile_photo_content_type` (image/jpeg\|png\|webp), `profile_photo_updated_at` (timestamp). BE 가 `/api/v1/{resource}/{id}/photo` GET/PUT/DELETE endpoint 9종 신설(2026-05-13 sync-api 감지) + FE apply-ui 로 detail-panel·list-card 통합 완료. file_metadata 별도 테이블 신설 없이 각 리소스 테이블에 컬럼 추가 방식 채택. |
+| 2.4.0 | 2026-05-21 | junghoon | `system_event_log` 정의를 BE swagger `SystemEventLog` (2026-04-23 wide schema 확장본) 기준으로 정합 갱신 — audit-only 9필드(event_type/entity_type/entity_id/action/changes/user_id/user_ip/event_time/created_at) → audit+notification 통합 17필드(event_category/severity/source_table/source_id/title/description/old_value/new_value/ip_address/user_agent/action_by/action_at/is_read/read_at/target_users/is_deleted). §3.20 표·메인 mermaid 블록·§6 enum 정의 동시 갱신. 알림(notification) 기능 통합 결정으로 severity/is_read/read_at/target_users 신규 — `event_category` enum 안정화·`target_users` 직렬화 형식 등 4항목은 BE 협의 미확정으로 todo.md 에 이관. |
 
 ---
 
@@ -359,15 +360,22 @@ erDiagram
 
     system_event_log {
         uuid id PK
-        string event_type
-        string entity_type
-        uuid entity_id FK
-        string action
-        string changes
-        uuid user_id FK
-        string user_ip
-        datetime event_time
-        datetime created_at
+        string event_category
+        string severity
+        string source_table
+        uuid source_id
+        string title
+        string description
+        text old_value
+        text new_value
+        string ip_address
+        string user_agent
+        string action_by
+        datetime action_at
+        boolean is_read
+        datetime read_at
+        string target_users
+        boolean is_deleted
     }
 
     transaction_log {
@@ -734,26 +742,41 @@ erDiagram
 | description   | String   | -                | 설명                                   |
 | updated_at    | DateTime | NOT NULL         | 수정 일시                              |
 
-### 3.20 system_event_log (감사 로그)
+### 3.20 system_event_log (감사 로그 + 알림 통합)
 
-감사 로그 (시스템 이벤트 기록, 관계 없음).
+감사 로그(audit) + 알림(notification) 통합 wide schema (관계 없음).
 
-| 필드명      | 타입         | 제약조건 | 설명                                           |
-| ----------- | ------------ | -------- | ---------------------------------------------- |
-| id          | UUID         | PK       | 로그 고유 ID                                   |
-| event_type  | String(Enum) | NOT NULL | 이벤트 유형 (create, update, delete, login 등) |
-| entity_type | String       | NOT NULL | 엔티티 타입 (operation_schedule 등)            |
-| entity_id   | UUID         | FK       | 엔티티 ID                                      |
-| action      | String       | NOT NULL | 액션 설명                                      |
-| changes     | Text         | -        | 변경사항 (JSON 형식)                           |
-| user_id     | UUID         | FK       | 사용자 ID (인증 시스템 외부)                   |
-| user_ip     | String       | -        | 사용자 IP                                      |
-| event_time  | DateTime     | NOT NULL | 이벤트 발생 시각                               |
-| created_at  | DateTime     | NOT NULL | 레코드 생성 일시                               |
+> BE swagger `SystemEventLog` (`src/types/api.ts:5074`) 기준. 2026-04-23 BE 가 audit-only 에서 알림 기능(`severity`, `is_read`, `read_at`, `target_users`)을 통합한 wide schema 로 확장. 본 표는 2026-05-21 BE 정합 갱신본.
+
+| 필드명         | 타입     | 제약조건 | 설명                                                                                             |
+| -------------- | -------- | -------- | ------------------------------------------------------------------------------------------------ |
+| id             | UUID     | PK       | 로그 고유 ID                                                                                     |
+| event_category | String   | -        | 이벤트 분류 (BE free-string. 예: SCHEDULE_STATUS_CHANGE / FLIGHT_HOURS_ACCRUED 등 — 미확정 enum) |
+| severity       | String   | -        | 심각도 (INFO / WARN / ERROR / CRITICAL / DEBUG — `lib/status.ts:EVENT_SEVERITY` 매핑)            |
+| source_table   | String   | -        | 변경된 entity 의 테이블명 (예: `operation_schedule`)                                             |
+| source_id      | UUID     | -        | 변경된 entity 의 ID (FK 제약 없음 — soft 참조)                                                   |
+| title          | String   | -        | 이벤트 요약 제목                                                                                 |
+| description    | String   | -        | 이벤트 상세 설명                                                                                 |
+| old_value      | Text     | -        | 변경 전 값 (JSON 또는 직렬화 문자열)                                                             |
+| new_value      | Text     | -        | 변경 후 값 (JSON 또는 직렬화 문자열)                                                             |
+| ip_address     | String   | -        | 클라이언트 IP                                                                                    |
+| user_agent     | String   | -        | 클라이언트 User-Agent                                                                            |
+| action_by      | String   | -        | 동작 수행 사용자 (JWT subject — Keycloak user id)                                                |
+| action_at      | DateTime | -        | 이벤트 발생 시각                                                                                 |
+| is_read        | Boolean  | -        | 읽음 여부 (알림 기능 — BE 측 사용자 범위는 협의 미확정)                                          |
+| read_at        | DateTime | -        | 읽음 처리 시각                                                                                   |
+| target_users   | String   | -        | 알림 대상 사용자 (직렬화 형식 미확정 — CSV / JSON / 단일 id 가능)                                |
+| is_deleted     | Boolean  | -        | soft delete 플래그                                                                               |
+
+**미확정 (BE 협의 대기)**:
+- `event_category` enum 안정화 여부 (FE 의 `lib/status.ts` 는 free-string 으로 처리 중)
+- `severity` 도메인 (현재 FE 는 INFO/WARN/ERROR/CRITICAL/DEBUG 가정)
+- `is_read` / `read_at` 의 사용자 단위 (글로벌 vs 사용자별)
+- `target_users` 직렬화 형식
 
 ### 3.21 transaction_log (트랜잭션 로그)
 
-HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 없음). system_event_log 가 비즈니스 이벤트(create/update/delete/login)를 의미 단위로 영속하는 반면, transaction_log 는 변경 endpoint 호출 자체를 raw 하게 적재하여 row 단위 변경 이력(history) 조회와 endpoint/action distinct 메타 조회를 지원한다.
+HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 없음). system_event_log 가 의미 단위의 비즈니스 이벤트(event_category — 스케줄 상태 변경·비행시간 누적/감산·만료 경고 등) + 사용자 알림(severity/is_read/target_users) 까지 통합한 wide schema 인 반면, transaction_log 는 변경 endpoint 호출 자체를 raw 하게 적재하여 row 단위 변경 이력(history) 조회와 endpoint/action distinct 메타 조회를 지원한다.
 
 | 필드명    | 타입         | 제약조건 | 설명                                          |
 | --------- | ------------ | -------- | --------------------------------------------- |
@@ -1021,19 +1044,28 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 
 **document_type** (file_metadata.document_type)
 
-- briefing: 운항 브리핑 자료
-- fpl: 비행 계획서
-- wb: 중량 및 평형
-- log: 일일 운항 로그
+FE 사용 기준 10종. PK 분류:
 
-**event_type** (system_event_log.event_type)
+- _scheduleId 키_: `FPL` / `WB` / `BRIEFING_SHEET` / `LOGBOOK` / `PASSENGER_MANIFEST` / `TAKEOFF_LANDING_PERMIT` / `FLIGHT_CAREER_CERTIFICATE` / `FLIGHT_EXPERIENCE_CERTIFICATE`
+- _date 키_: `DAILY_FLIGHT_LOG`
+- _employeeNo 키_: `FLIGHT_EXPERIENCE_RETENTION`
 
-- create: 생성
-- update: 수정
-- delete: 삭제
-- login: 로그인
-- export: 내보내기
-- approve: 승인
+> BE swagger enum 에 `CREW_INFO` 잔존 (endpoint path 는 이미 제거됨). FE 는 사용 안 함. BE 정리 시점에 enum 도 함께 제거 예정.
+
+**event_category** (system_event_log.event_category)
+
+BE free-string. FE 는 `lib/status.ts` 에서 받은 문자열을 그대로 표시. 관측된 값(미확정 enum):
+
+- SCHEDULE_STATUS_CHANGE: 스케줄 상태 변경
+- FLIGHT_HOURS_ACCRUED: 비행시간 누적
+- FLIGHT_HOURS_REVERSED: 비행시간 감산
+- CREW_LICENSE_EXPIRED_WARN: 면허 만료 경고
+- CREW_MEDICAL_EXPIRED_WARN: 신체검사 만료 경고
+- SCHEDULE_OVERDUE_WARN: 스케줄 지연 경고
+
+**severity** (system_event_log.severity)
+
+- INFO / WARN / ERROR / CRITICAL / DEBUG (FE `EVENT_SEVERITY` 매핑 — BE 도메인 확정 대기)
 
 ---
 

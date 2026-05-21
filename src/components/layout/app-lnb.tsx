@@ -24,11 +24,14 @@ import {
   Helicopter,
   Diameter,
   ClipboardList,
+  Notebook,
+  UsersRound,
   UserCog,
   ScrollText,
   Navigation,
   Stamp,
   Activity,
+  Award,
 } from "lucide-react";
 import {
   Sidebar,
@@ -69,6 +72,11 @@ const navItems: NavItem[] = [
     title: { ko: "운항 스케줄", en: "Operational Schedule" },
     href: "/schedule",
     icon: <Clock className="w-5 h-5" />,
+  },
+  {
+    title: { ko: "기단 스케줄", en: "Fleet Schedule" },
+    href: "/fleet-schedule",
+    icon: <Helicopter className="w-5 h-5" />,
   },
   {
     title: { ko: "승무원 스케줄", en: "Crew Schedule" },
@@ -146,6 +154,36 @@ const navItems: NavItem[] = [
         title: { ko: "브리핑 시트", en: "Briefing Sheet" },
         href: "/documentation/briefing",
         icon: <FileText className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "로그북", en: "Logbook" },
+        href: "/documentation/logbook",
+        icon: <Notebook className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "탑승객 명단", en: "Passenger Manifest" },
+        href: "/documentation/passenger-manifest",
+        icon: <UsersRound className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "이착륙 허가", en: "Takeoff/Landing Permit" },
+        href: "/documentation/takeoff-landing-permit",
+        icon: <Stamp className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "비행 경험 증명", en: "Flight Experience Cert." },
+        href: "/documentation/flight-experience-certificate",
+        icon: <Award className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "비행 경력 증명", en: "Flight Career Cert." },
+        href: "/documentation/flight-career-certificate",
+        icon: <ScrollText className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "비행 경험 보유", en: "Flight Experience Retention" },
+        href: "/documentation/flight-experience-retention",
+        icon: <Briefcase className="h-4 w-4" />,
       },
       {
         title: { ko: "관리", en: "Management" },
@@ -270,7 +308,7 @@ export function AppLNB() {
                   <div
                     className={cn(
                       "ml-11 flex flex-col gap-1 overflow-hidden  border-l border-border/60 pl-4 transition-all",
-                      isExpanded ? "max-h-96 py-2" : "max-h-0 py-0",
+                      isExpanded ? "max-h-[640px] py-2" : "max-h-0 py-0",
                     )}
                   >
                     {children.map((child) => {

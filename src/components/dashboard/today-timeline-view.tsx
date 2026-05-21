@@ -4,11 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
-import {
-  SCHEDULE_STATUS,
-  FLEET_STATUS,
-  getTimelineBarClass,
-} from "@/lib/status";
+import { FLEET_STATUS } from "@/lib/status";
+import { getBarColor } from "@/components/common/timeline-primitives";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatLocalTime, type Schedule } from "@/services/schedule";
 import type { Aircraft } from "@/services/aircraft";
@@ -342,7 +339,7 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
 
 function FlightBarView({ bar }: { bar: FlightBar }) {
   const { schedule, leftPct, widthPct, clippedLeft, clippedRight } = bar;
-  const { bg, border } = getTimelineBarClass(SCHEDULE_STATUS, schedule.status);
+  const { bg, border } = getBarColor(schedule.status);
 
   const tooltipParts = [
     schedule.callsign ?? schedule.scheduleNo ?? "",
@@ -367,7 +364,7 @@ function FlightBarView({ bar }: { bar: FlightBar }) {
       href={href}
       aria-label={tooltipParts.join(" · ")}
       className={cn(
-        "absolute top-1 bottom-1 flex items-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xs font-medium transition-colors hover:brightness-95",
+        "absolute top-1 bottom-1 flex items-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xs font-medium transition-all hover:shadow-md",
         bg,
         border,
         clippedLeft && "rounded-l-none",

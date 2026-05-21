@@ -354,7 +354,7 @@ export function ReservationTimelineView({
                       <button
                         type="button"
                         className={cn(
-                          "absolute top-1/2 -translate-y-1/2 h-7 rounded-md border cursor-pointer text-xs px-2 truncate",
+                          "absolute top-1/2 -translate-y-1/2 h-7 rounded-md border cursor-pointer text-xs px-1 truncate",
                           "font-medium",
                           "hover:ring-2 hover:ring-primary/40 hover:z-10 transition-shadow",
                           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
@@ -369,7 +369,22 @@ export function ReservationTimelineView({
                         onClick={() => onSelect(r)}
                         aria-label={r.contractNo ?? t({ ko: "예약", en: "Reservation" })}
                       >
-                        {barDays > 14 ? r.contractNo : ""}
+                        {barDays > 14 ? (
+                          <span className="inline-flex items-center gap-1">
+                            <span className="truncate">{r.contractNo}</span>
+                            {typeof scheduleCount === "number" && (
+                              <span className="opacity-80 tabular-nums shrink-0">
+                                ({scheduleCount})
+                              </span>
+                            )}
+                          </span>
+                        ) : barDays > 6 && typeof scheduleCount === "number" ? (
+                          <span className="opacity-80 tabular-nums">
+                            ({scheduleCount})
+                          </span>
+                        ) : (
+                          ""
+                        )}
                       </button>
                     </TooltipTrigger>
                     <TooltipContent

@@ -19,6 +19,12 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   useScheduleDetail,
   useScheduleCrews,
   useSchedulePassengers,
@@ -319,6 +325,7 @@ export function ScheduleDetailPanel({
   };
 
   const [isExporting, setIsExporting] = React.useState(false);
+  const [jsonOpen, setJsonOpen] = React.useState(false);
   const handleExport = async () => {
     if (!scheduleId) return;
     try {
@@ -559,6 +566,41 @@ export function ScheduleDetailPanel({
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
+      {/* 개발자용 JSON viewer — scheduleNo 클릭 시 schedule 객체 raw JSON 표시 */}
+      <Dialog open={jsonOpen} onOpenChange={setJsonOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between gap-2 pr-6">
+              <span className="font-mono text-sm">
+                {schedule?.scheduleNo ?? scheduleId ?? "-"}
+                <span className="ml-2 text-xs text-muted-foreground font-normal">
+                  (Schedule JSON)
+                </span>
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (!schedule) return;
+                  navigator.clipboard.writeText(
+                    JSON.stringify(schedule, null, 2)
+                  );
+                  toast.success(t({ ko: "복사됨", en: "Copied" }));
+                }}
+              >
+                {t({ ko: "복사", en: "Copy" })}
+              </Button>
+            </DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="h-[60vh] w-full rounded-md border bg-muted/30">
+            <pre className="p-3 text-xs font-mono whitespace-pre-wrap break-all">
+              {schedule ? JSON.stringify(schedule, null, 2) : "-"}
+            </pre>
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
@@ -630,9 +672,20 @@ export function ScheduleDetailPanel({
               : t({ ko: "스케줄 수정", en: "Edit Schedule" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating
-              ? "Create a new flight schedule"
-              : schedule?.scheduleNo ?? "-"}
+            {isCreating ? (
+              "Create a new flight schedule"
+            ) : schedule ? (
+              <button
+                type="button"
+                onClick={() => setJsonOpen(true)}
+                className="font-mono hover:text-foreground hover:underline underline-offset-2 transition-colors cursor-pointer"
+                title={t({ ko: "JSON 보기 (개발자용)", en: "View JSON (dev)" })}
+              >
+                {schedule.scheduleNo ?? "-"}
+              </button>
+            ) : (
+              "-"
+            )}
           </p>
           {!isCreating && detailQuery.data ? (
             <div

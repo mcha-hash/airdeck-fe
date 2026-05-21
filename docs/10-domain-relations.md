@@ -127,7 +127,7 @@ customer_passenger  ↘  operation_schedule.passengers[].customer_passenger_id (
 ## 6. 시스템/독립 엔티티
 
 - `app_setting`: 키-값 전역 설정. 관계 없음.
-- `system_event_log`: 전 도메인 이벤트 감사 로그. `entity_type + entity_id`로 any 테이블을 soft 참조(FK 제약 없음).
+- `system_event_log`: 전 도메인 이벤트 감사 로그 + 사용자 알림(notification) 통합 wide schema. `source_table + source_id` 로 any 테이블을 soft 참조(FK 제약 없음). `severity / is_read / read_at / target_users` 로 알림 기능까지 함께 제공 — 상세는 `docs/6-erd.md §3.20` 참조.
 
 ---
 

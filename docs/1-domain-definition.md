@@ -27,6 +27,7 @@
 | 2.1.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 도메인 엔티티/필드 네이밍 정렬 (TitleCase/camelCase), 예약 상태 5단계로 통일, USER/ROLE/PERMISSION 레이어 제거 반영, 엔티티명 FE TS 기준 통합 (ReservationContract, OperationSchedule, AircraftInfo, CustomerCompany, CustomerPassenger 등) |
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 엔티티 제거 — reservation_contract → operation_schedule 직결 (1:N), 탑승객·승무원 리스트를 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존) |
 | 2.3.0 | 2026-05-12 | junghoon | §2.5 Documentation 보강 — 4종 출력 문서(FPL · W&B · Briefing Sheet · Daily Flight Log) 의 PK 전략(scheduleID+version 3종, operation_date 1종)·PDF 컨트롤러 분리·단일 file_metadata 통합 보관 명시. Management 페이지의 후속 admin 기능 TODO 연결 |
+| 2.4.0 | 2026-05-21 | junghoon | `system_event_log` 정의를 BE swagger `SystemEventLog` (2026-04-23 wide schema 확장본) 기준으로 정합 갱신 — audit-only(event_type/entity_type/entity_id/action/changes/user_id/user_ip/event_time/created_at 9필드) → audit+notification 통합 17필드 (event_category/severity/source_table/source_id/title/description/old_value/new_value/ip_address/user_agent/action_by/action_at/is_read/read_at/target_users/is_deleted). §2.7.2 감사 로그 화면 설명·§3.4 표 동시 갱신 |
 
 
 ---
@@ -332,9 +333,10 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 **경로**: `/setting/audit`
 
-- 시스템 전체 이벤트 기록 추적 (create, update, delete, login 등)
-- 엔티티별 변경 이력 (`SystemEventLog`)
-- 사용자 IP, 타임스탐프, 변경사항 JSON 기록
+- 비즈니스 이벤트 분류별 기록 (event_category — SCHEDULE_STATUS_CHANGE / FLIGHT_HOURS_ACCRUED / CREW_LICENSE_EXPIRED_WARN 등)
+- 엔티티별 변경 이력 (`SystemEventLog` — `source_table + source_id` soft 참조)
+- 사용자 IP / User-Agent / action_at 타임스탬프 / old_value · new_value 직렬화 기록
+- 사용자 알림(notification) 통합: `severity / is_read / read_at / target_users`
 
 **핵심 엔티티**: `SystemEventLog` (DB: `system_event_log`)
 
@@ -523,17 +525,26 @@ app_setting (시스템 설정, 독립)
 ├─ description
 └─ updated_at
 
-system_event_log (감시/감독 로그, 독립)
-├─ event_type (create/update/delete/login/export/approve)
-├─ entity_type (operation_schedule 등)
-├─ entity_id (FK, nullable)
-├─ action (액션 설명)
-├─ changes (JSON 형식 변경사항)
-├─ user_id (인증 시스템 외부)
-├─ user_ip
-├─ event_time
-└─ created_at
+system_event_log (감사 로그 + 알림 통합, 독립)
+├─ event_category (이벤트 분류, BE free-string — SCHEDULE_STATUS_CHANGE / FLIGHT_HOURS_ACCRUED / CREW_LICENSE_EXPIRED_WARN 등)
+├─ severity (INFO/WARN/ERROR/CRITICAL/DEBUG)
+├─ source_table (변경된 entity 의 테이블명, 예: operation_schedule)
+├─ source_id (변경된 entity 의 ID — soft 참조, FK 제약 없음)
+├─ title (이벤트 요약 제목)
+├─ description (이벤트 상세 설명)
+├─ old_value (변경 전 값, 직렬화 문자열)
+├─ new_value (변경 후 값, 직렬화 문자열)
+├─ ip_address (클라이언트 IP)
+├─ user_agent (클라이언트 User-Agent)
+├─ action_by (동작 수행 사용자 — JWT subject)
+├─ action_at (이벤트 발생 시각)
+├─ is_read (알림 읽음 여부)
+├─ read_at (읽음 처리 시각)
+├─ target_users (알림 대상 — 직렬화 형식 BE 협의 미확정)
+└─ is_deleted (soft delete 플래그)
 ```
+
+> 2026-04-23 BE 가 audit-only 에서 알림(notification) 기능을 통합한 wide schema 로 확장. 본 정의는 2026-05-21 BE swagger (`src/types/api.ts:5074`) 정합 갱신본.
 
 ---
 

@@ -1,34 +1,14 @@
-# Todo (2026-05-21 이어서)
+# Todo
 
-## /apply-ui — 신규 5종 문서 endpoint UI 연동
+(현재 대기 작업 없음 — 2026-05-21 `/sync-api` + `/apply-ui` 로 passenger-manifest 신규 UI 연동 + crew-info 완전 제거 완료)
 
-`/sync-api` 2회 이후 BE 가 추가한 5개 문서 type. 기존 documentation 4종(`fpl`, `wb`, `briefing-sheet`, `daily-flight-log`) 패턴 답습.
+## 사람 판단 보류 항목
 
-| 문서 type | PK 기반 | 비고 |
-|---|---|---|
-| `external-crew-info` | employeeNo | 외부 크루 정보 |
-| `flight-experience-retention` | employeeNo | 비행 경험 보유 |
-| `flight-career-certificate` | scheduleId | 비행 경력 증명 |
-| `flight-experience-certificate` | scheduleId | 비행 경험 증명 |
-| `takeoff-landing-permit` | scheduleId | 이착륙 허가 |
-
-각 type 은 5 endpoint 풀세트 (`/list`, `/{pk}`, `/{pk}/list`, `/{pk}/file`, base path).
-
-### 작업 단위 (각 type 동일 패턴 반복)
-
-1. `services/documents.ts` — `DocumentType` 유니온에 5종 추가
-2. `src/components/documentation/{type}/` — list-panel / detail-panel / card / filters (briefing 패턴 참고)
-3. `src/app/(main)/documentation/{type}/page.tsx` — 라우트
-4. 사이드바 (`src/components/layout/`) — 메뉴 추가
-5. i18n — 한/영 라벨
-
-### 진입 전 점검
-
-- `docs/9-style-guide.md` §7, §8 다시 확인
-- `docs/4-project-structure.md` §4.4 / §4.5 공통 컴포넌트 재사용 우선
-- `BriefingListPanel` (`/sync-api` 답변 시 본 그 파일) 을 가장 가까운 reference 로 답습
-
-### 사람 판단 보류 항목
-
-- `EVENT_TYPE` 상수 (`lib/status.ts:249`) 의 repurpose 여부 — BE eventCategory 와의 의미 매핑이 명확해질 때까지 보류
-- `docs/6-erd.md` 의 `system_event_log` 섹션 divergence — BE 와 일괄 재작성 협의 필요
+- employeeNo 기반 1종 (`flight-experience-retention`) 의 BE `DocumentResponse` 응답에서 employeeNo 가 어느 필드(현재 추정: `scheduleId` string PK 재활용)로 내려오는지 — BE 응답 실사 후 필요 시 별도 필드 매핑으로 분기
+- BE swagger `DocumentResponse.type` enum 에 `CREW_INFO` 잔존 (endpoint path 는 이미 제거됨) — BE 정리 시점에 enum 도 함께 제거 예정. FE 는 신경 안 씀
+- `project-issues` 신규 도메인 — BE 만 도입 (CRUD + status + toggle). FE 반영 안 함 (2026-05-21 결정)
+- `system_event_log` 의 BE 협의 미확정 4항목:
+  - `event_category` enum 안정화 여부 (FE 현재 free-string)
+  - `severity` 도메인 (FE 현재 INFO/WARN/ERROR/CRITICAL/DEBUG 가정)
+  - `is_read` / `read_at` 의 사용자 단위 (글로벌 vs 사용자별)
+  - `target_users` 직렬화 형식 (CSV / JSON / 단일 id)
