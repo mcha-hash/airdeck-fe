@@ -235,12 +235,37 @@ export function ScheduleDetailPanel({
     if (!isCreating) {
       const blockedStatuses = ["FINISHED", "CANCELED", "IN_FLIGHT"];
       if (blockedStatuses.includes(currentNormalizedStatus)) {
-        toast.warning(
-          t({
-            ko: `${currentNormalizedStatus} 상태에서는 기본 정보를 수정할 수 없습니다. 상태 변경이 필요하면 운항 탭을 이용하세요.`,
-            en: `Cannot edit basic info in ${currentNormalizedStatus} status. Use the Ops tab to change status.`,
-          })
-        );
+        // fuel 만 변경됐는지 감지 — 사용자 의도(사후 fuel 기록)에 맞춰 별도 안내.
+        // fuel 전용 PATCH endpoint 가 BE 에 추가될 때까지 임시 메시지. (docs/todo.md 참조)
+        const fuelOnlyChanged =
+          (form.departureFuel !== (schedule?.departureFuel ?? 0) ||
+            form.arrivalFuel !== (schedule?.arrivalFuel ?? 0) ||
+            form.fuelConsumed !== (schedule?.fuelConsumed ?? 0)) &&
+          form.aircraftId === (schedule?.aircraftId ?? "") &&
+          form.departureHeliportId === (schedule?.departureHeliportId ?? "") &&
+          form.arrivalHeliportId === (schedule?.arrivalHeliportId ?? "") &&
+          form.flightDate === (schedule?.flightDate ?? "") &&
+          form.etd === formatLocalTime(schedule?.etd) &&
+          form.eta === formatLocalTime(schedule?.eta) &&
+          form.callsign === (schedule?.callsign ?? "") &&
+          form.routeDescription === (schedule?.routeDescription ?? "") &&
+          form.memo === (schedule?.memo ?? "");
+
+        if (fuelOnlyChanged) {
+          toast.warning(
+            t({
+              ko: `${currentNormalizedStatus} 상태의 연료 사후 기록은 BE 전용 endpoint 추가 후 지원됩니다. (docs/todo.md)`,
+              en: `Post-flight fuel update in ${currentNormalizedStatus} state requires a dedicated BE endpoint (pending — see docs/todo.md).`,
+            }),
+          );
+        } else {
+          toast.warning(
+            t({
+              ko: `${currentNormalizedStatus} 상태에서는 기본 정보를 수정할 수 없습니다. 상태 변경이 필요하면 운항 탭을 이용하세요.`,
+              en: `Cannot edit basic info in ${currentNormalizedStatus} status. Use the Ops tab to change status.`,
+            }),
+          );
+        }
         return;
       }
     }
@@ -884,6 +909,7 @@ export function ScheduleDetailPanel({
 
                 <SchedulePaxTab
                   isCreating={isCreating}
+                  scheduleId={scheduleId}
                   passengers={passengers}
                   availablePassengers={availablePassengers}
                   passengerList={passengerList}

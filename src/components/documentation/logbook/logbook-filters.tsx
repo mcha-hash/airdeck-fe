@@ -10,33 +10,27 @@ interface LogbookFiltersProps {
   onFilter: (filters: FilterRecord) => void;
 }
 
+// logbook 은 crew(pilot) 단위 — schedule 필터 대신 crew(사번/이름) 검색.
 const logbookFilterConfig: FilterFieldConfig[] = [
   {
     type: "date-range",
     name: "dateRange",
-    label: { ko: "날짜 기간", en: "Date Period" },
+    label: { ko: "등록 기간", en: "Created Period" },
     placeholder: { ko: "날짜 선택", en: "Select date" },
     minWidth: "220px",
   },
   {
     type: "text",
-    name: "scheduleNo",
-    label: { ko: "스케줄 번호", en: "Schedule No" },
-    placeholder: "SCH-2026-...",
-    minWidth: "160px",
-  },
-  {
-    type: "text",
-    name: "aerodrome",
-    label: { ko: "비행장", en: "Aerodrome" },
-    placeholder: "RKSS / RKPC...",
-    minWidth: "160px",
+    name: "crew",
+    label: { ko: "사번 / 성명", en: "Emp No / Name" },
+    placeholder: "EMP-...",
+    minWidth: "180px",
   },
   {
     type: "text",
     name: "filename",
     label: { ko: "파일명", en: "Filename" },
-    placeholder: "logbook-...",
+    placeholder: "LOGBOOK-...",
     minWidth: "160px",
   },
 ];

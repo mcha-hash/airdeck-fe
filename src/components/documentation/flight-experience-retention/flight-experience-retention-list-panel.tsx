@@ -25,13 +25,13 @@ const buildColumns = (
 ): ColumnDef<DocWithId>[] => [
   {
     header: t({ ko: "사번", en: "Employee No" }),
-    cell: (doc) => doc.scheduleId ?? "-",
+    cell: (doc) => doc.employeeNo ?? "-",
     cellClassName: "font-mono text-xs",
   },
   {
     header: t({ ko: "크루 이름", en: "Crew Name" }),
     cell: (doc) => {
-      const c = doc.scheduleId ? crewByEmployeeNo.get(doc.scheduleId) : undefined;
+      const c = doc.employeeNo ? crewByEmployeeNo.get(doc.employeeNo) : undefined;
       return c?.crewName ?? "-";
     },
     cellClassName: "font-medium text-xs",
@@ -39,7 +39,7 @@ const buildColumns = (
   {
     header: t({ ko: "직책", en: "Role" }),
     cell: (doc) => {
-      const c = doc.scheduleId ? crewByEmployeeNo.get(doc.scheduleId) : undefined;
+      const c = doc.employeeNo ? crewByEmployeeNo.get(doc.employeeNo) : undefined;
       return c?.crewRole ?? "-";
     },
     cellClassName: "text-xs",
@@ -76,7 +76,7 @@ export function FlightExperienceRetentionListPanel() {
   const columns = buildColumns(crewByEmployeeNo, t);
 
   const filteredDocs = docs.filter((doc) => {
-    const employeeNo = doc.scheduleId ?? "";
+    const employeeNo = doc.employeeNo ?? "";
     const crew = employeeNo ? crewByEmployeeNo.get(employeeNo) : undefined;
 
     if (isDateRangeObj(filters.dateRange)) {
@@ -112,12 +112,12 @@ export function FlightExperienceRetentionListPanel() {
   });
 
   const selectedKey = selectedDoc
-    ? `${selectedDoc.scheduleId ?? selectedDoc.id ?? ""}-${selectedDoc.version ?? 0}`
+    ? `${selectedDoc.employeeNo ?? selectedDoc.id ?? ""}-${selectedDoc.version ?? 0}`
     : null;
 
   const docsWithId: DocWithId[] = filteredDocs.map((d) => ({
     ...d,
-    id: d.scheduleId ?? d.id ?? "",
+    id: d.employeeNo ?? d.id ?? "",
   }));
 
   return (
@@ -176,9 +176,9 @@ export function FlightExperienceRetentionListPanel() {
           ) : viewMode === "card" ? (
             <div className="grid grid-cols-1 @[500px]:grid-cols-2 @[900px]:grid-cols-3 gap-4">
               {filteredDocs.map((doc) => {
-                const key = `${doc.scheduleId ?? doc.id ?? ""}-${doc.version ?? 0}`;
-                const crew = doc.scheduleId
-                  ? crewByEmployeeNo.get(doc.scheduleId)
+                const key = `${doc.employeeNo ?? doc.id ?? ""}-${doc.version ?? 0}`;
+                const crew = doc.employeeNo
+                  ? crewByEmployeeNo.get(doc.employeeNo)
                   : undefined;
                 return (
                   <FlightExperienceRetentionCard
@@ -197,11 +197,11 @@ export function FlightExperienceRetentionListPanel() {
                 data={docsWithId}
                 columns={columns}
                 selectedId={
-                  selectedDoc?.scheduleId ?? selectedDoc?.id ?? null
+                  selectedDoc?.employeeNo ?? selectedDoc?.id ?? null
                 }
                 onRowClick={(row) => {
                   const doc = filteredDocs.find(
-                    (d) => (d.scheduleId ?? d.id ?? "") === row.id
+                    (d) => (d.employeeNo ?? d.id ?? "") === row.id
                   );
                   if (doc) setSelectedDoc(doc);
                 }}

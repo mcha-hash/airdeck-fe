@@ -19,6 +19,11 @@ import {
   Mail,
   Printer,
   X,
+  Upload,
+  FileText,
+  ChevronDown,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { ComboboxHybrid } from "@/components/ui/custom/combobox-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -34,6 +39,16 @@ import type {
 import { useCreatePassenger, type Passenger } from "@/services/passenger";
 import type { Crew } from "@/services/crew";
 import { useCompanyList } from "@/services/company";
+import {
+  useDocumentList,
+  useUploadDocument,
+  getDocumentFileUrl,
+} from "@/services/documents";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -51,6 +66,9 @@ import {
 
 interface SchedulePaxTabProps {
   isCreating: boolean;
+  /** 업로드 PDF 대상 scheduleId — documentation/passenger-manifest 페이지가 보는 동일 도큐먼트.
+      isCreating 또는 미확정 시 업로드 비활성. */
+  scheduleId?: string | null;
   passengers: SchedulePassengerEntry[];
   availablePassengers: (Passenger & { id: string })[];
   passengerList: (Passenger & { id: string })[];
@@ -76,6 +94,7 @@ interface SchedulePaxTabProps {
 
 export function SchedulePaxTab({
   isCreating,
+  scheduleId,
   passengers,
   availablePassengers,
   passengerList,
@@ -509,6 +528,44 @@ export function SchedulePaxTab({
     });
   };
 
+  // ─── Passenger Manifest PDF 업로드 + 첨부 목록 ──────────────────────────
+  // DocumentType="passenger-manifest" (scheduleId PK) — documentation/passenger-manifest 페이지와 동일 소스.
+  const PAX_DOC_TYPE = "passenger-manifest" as const;
+  const paxFileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const paxFilesQuery = useDocumentList(
+    PAX_DOC_TYPE,
+    scheduleId ? scheduleId : null,
+  );
+  const paxUploadMutation = useUploadDocument(PAX_DOC_TYPE);
+  const paxFiles = paxFilesQuery.data ?? [];
+
+  const handlePaxFilePick = () => paxFileInputRef.current?.click();
+  const handlePaxFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!scheduleId) {
+      toast.error(
+        t({
+          ko: "스케줄을 먼저 저장해 주세요.",
+          en: "Please save the schedule first.",
+        }),
+      );
+      return;
+    }
+    try {
+      await paxUploadMutation.mutateAsync({ key: scheduleId, file });
+      toast.success(
+        t({ ko: `${file.name} 업로드 완료`, en: `Uploaded ${file.name}` }),
+      );
+    } catch (err) {
+      toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
+      console.error(err);
+    }
+  };
+
   // 회사명 lookup — businessNo → companyName. react-query 캐시가 다른 페이지의 동일 호출과 공유되어 추가 fetch 없음.
   const companyQuery = useCompanyList({});
   const companyMap: Record<string, string> = {};
@@ -722,6 +779,117 @@ export function SchedulePaxTab({
                   <Printer className="mr-1.5 h-3.5 w-3.5" />
                   {t({ ko: "인쇄 / PDF", en: "Print / PDF" })}
                 </Button>
+
+                {/* 첨부 PDF 목록 popover */}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      disabled={
+                        !scheduleId ||
+                        (paxFiles.length === 0 && !paxFilesQuery.isPending)
+                      }
+                      data-testid="pax-pdf-popover-trigger"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span>
+                        {paxFilesQuery.isPending
+                          ? t({
+                              ko: "PDF 불러오는 중...",
+                              en: "Loading PDFs...",
+                            })
+                          : `PDF (${paxFiles.length})`}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    className="w-80 p-2 space-y-1"
+                    align="end"
+                    data-testid="pax-pdf-popover-content"
+                  >
+                    {paxFilesQuery.isPending ? (
+                      <p className="text-xs text-muted-foreground px-2 py-1">
+                        {t({ ko: "불러오는 중...", en: "Loading..." })}
+                      </p>
+                    ) : paxFiles.length === 0 ? (
+                      <p className="text-xs text-muted-foreground px-2 py-1">
+                        {t({
+                          ko: "첨부된 PDF가 없습니다.",
+                          en: "No attached PDFs.",
+                        })}
+                      </p>
+                    ) : (
+                      paxFiles.map((f) => (
+                        <div
+                          key={`${f.id ?? f.originalFilename}-${f.version ?? 0}`}
+                          className="flex items-center justify-between gap-2 text-xs bg-muted/40 rounded border border-border/60 p-2"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">
+                              {f.originalFilename ?? "-"}
+                            </p>
+                            <p className="text-muted-foreground font-mono text-xs">
+                              v{f.version ?? "-"}
+                              {f.createdAt ? ` · ${f.createdAt}` : ""}
+                            </p>
+                          </div>
+                          {scheduleId && (
+                            <a
+                              href={getDocumentFileUrl(
+                                PAX_DOC_TYPE,
+                                scheduleId,
+                                f.version,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
+                              title={t({ ko: "다운로드", en: "Download" })}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </PopoverContent>
+                </Popover>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePaxFilePick}
+                  disabled={!scheduleId || paxUploadMutation.isPending}
+                  data-testid="pax-upload-pdf-button"
+                  title={
+                    !scheduleId
+                      ? t({
+                          ko: "스케줄 저장 후 업로드 가능",
+                          en: "Save schedule before uploading",
+                        })
+                      : t({ ko: "PDF 업로드", en: "Upload PDF" })
+                  }
+                >
+                  {paxUploadMutation.isPending ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {t({ ko: "PDF 업로드", en: "Upload PDF" })}
+                </Button>
+                <input
+                  ref={paxFileInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handlePaxFileChange}
+                  className="hidden"
+                  data-testid="pax-upload-pdf-input"
+                />
+
                 <Button
                   type="button"
                   variant="outline"

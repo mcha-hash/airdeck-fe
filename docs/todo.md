@@ -1,6 +1,12 @@
 # Todo
 
-(현재 대기 작업 없음 — 2026-05-21 `/sync-api` + `/apply-ui` 로 passenger-manifest 신규 UI 연동 + crew-info 완전 제거 완료)
+## BE 작업 대기
+
+- `PATCH /api/v1/operational-schedules/{id}/fuel` 전용 endpoint 추가 요청 (2026-05-26).
+  - 사유: FINISHED/IN_FLIGHT/CANCELED 상태에서 BE 가 일반 PUT 을 거부 → 운항 종료 후 실제 fuel 소비량을 사후 기록할 수 없음. 운영 워크플로우상 ATD/ATA 기록 후 fuel 만 별도 갱신이 빈번.
+  - 패턴: 기존 `PATCH /operational-schedules/{id}/delayreason` 동선과 동일 (어느 상태에서도 동작).
+  - body: `{ departureFuel?: number, arrivalFuel?: number, fuelConsumed?: number }` (null = 미변경, 0 허용).
+  - FE 작업: BE 머지 후 `services/schedule.ts` 에 `updateFuel` mutation 추가 + `ScheduleOpsTab` 의 fuel 입력 옆에 "지연 사유" 와 같은 즉시 저장 버튼 추가. delayreason 패턴 답습.
 
 ## 사람 판단 보류 항목
 

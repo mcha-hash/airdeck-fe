@@ -1,72 +1,144 @@
 import {
   settingsKeys,
-  fetchSettingsList,
-  fetchSettingDetail,
+  fetchSettings,
   updateSetting,
+  resetSingleSetting,
+  resetAllSettings,
+  exportSettings,
+  importSettings,
+  fetchRestartPending,
 } from "@/services/settings";
 
 const getMock = jest.fn();
 const putMock = jest.fn();
+const postMock = jest.fn();
 
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
-    post: jest.fn(),
+    post: (...args: unknown[]) => postMock(...args),
     put: (...args: unknown[]) => putMock(...args),
     delete: jest.fn(),
   },
 }));
 
 describe("settingsKeys (key factory)", () => {
-  test("계층 구조가 일관된다", () => {
-    expect(settingsKeys.all).toEqual(["frontend-setting"]);
-    expect(settingsKeys.lists()).toEqual(["frontend-setting", "list"]);
-    expect(settingsKeys.list()).toEqual(["frontend-setting", "list"]);
-    expect(settingsKeys.details()).toEqual(["frontend-setting", "detail"]);
-    expect(settingsKeys.detail("site.title")).toEqual([
-      "frontend-setting",
-      "detail",
-      "site.title",
+  test("scope 별 계층 키", () => {
+    expect(settingsKeys.all).toEqual(["settings"]);
+    expect(settingsKeys.scope("SERVER")).toEqual(["settings", "SERVER"]);
+    expect(settingsKeys.list("SERVER")).toEqual(["settings", "SERVER", "list"]);
+    expect(settingsKeys.list("FRONT")).toEqual(["settings", "FRONT", "list"]);
+    expect(settingsKeys.grouped("SERVER")).toEqual([
+      "settings",
+      "SERVER",
+      "grouped",
+    ]);
+    expect(settingsKeys.restart("FRONT")).toEqual([
+      "settings",
+      "FRONT",
+      "restart-pending",
     ]);
   });
 });
 
-describe("settings service functions", () => {
+describe("settings service functions — SERVER scope", () => {
   beforeEach(() => {
     getMock.mockReset();
     putMock.mockReset();
+    postMock.mockReset();
   });
 
-  test("fetchSettingsList: GET /api/v1/frontend-settings, 배열 반환", async () => {
+  test("fetchSettings: GET /api/v1/server-settings", async () => {
     getMock.mockResolvedValue([
-      { settingKey: "site.title", settingValue: "AirDeck", category: "General" },
+      { settingKey: "auth.timeout", settingValue: "30", category: "AUTH" },
     ]);
 
-    const result = await fetchSettingsList();
+    const result = await fetchSettings("SERVER");
+
+    expect(getMock).toHaveBeenCalledWith("/api/v1/server-settings");
+    expect(result[0].settingKey).toBe("auth.timeout");
+  });
+
+  test("updateSetting: PUT /api/v1/server-settings/{key}", async () => {
+    const body = { settingValue: "60" };
+    putMock.mockResolvedValue({ settingKey: "auth.timeout", settingValue: "60" });
+
+    const result = await updateSetting("SERVER", "auth.timeout", body);
+
+    expect(putMock).toHaveBeenCalledWith(
+      "/api/v1/server-settings/auth.timeout",
+      body,
+    );
+    expect(result.settingValue).toBe("60");
+  });
+
+  test("resetSingleSetting: POST /api/v1/server-settings/{key}/reset", async () => {
+    postMock.mockResolvedValue({ settingKey: "auth.timeout", settingValue: "30" });
+
+    await resetSingleSetting("SERVER", "auth.timeout");
+
+    expect(postMock).toHaveBeenCalledWith(
+      "/api/v1/server-settings/auth.timeout/reset",
+      undefined,
+    );
+  });
+
+  test("resetAllSettings: POST /api/v1/server-settings/reset", async () => {
+    postMock.mockResolvedValue(undefined);
+
+    await resetAllSettings("SERVER");
+
+    expect(postMock).toHaveBeenCalledWith(
+      "/api/v1/server-settings/reset",
+      undefined,
+    );
+  });
+
+  test("exportSettings: GET /api/v1/server-settings/export", async () => {
+    getMock.mockResolvedValue({ "auth.timeout": "30" });
+
+    const result = await exportSettings("SERVER");
+
+    expect(getMock).toHaveBeenCalledWith("/api/v1/server-settings/export");
+    expect(result["auth.timeout"]).toBe("30");
+  });
+
+  test("importSettings: POST /api/v1/server-settings/import", async () => {
+    const body = { "auth.timeout": "60" };
+    postMock.mockResolvedValue(undefined);
+
+    await importSettings("SERVER", body);
+
+    expect(postMock).toHaveBeenCalledWith(
+      "/api/v1/server-settings/import",
+      body,
+    );
+  });
+
+  test("fetchRestartPending: GET /api/v1/server-settings/restart-pending", async () => {
+    getMock.mockResolvedValue(true);
+
+    const result = await fetchRestartPending("SERVER");
+
+    expect(getMock).toHaveBeenCalledWith(
+      "/api/v1/server-settings/restart-pending",
+    );
+    expect(result).toBe(true);
+  });
+});
+
+describe("settings service functions — FRONT scope", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    putMock.mockReset();
+    postMock.mockReset();
+  });
+
+  test("FRONT scope 는 frontend-settings 로 라우팅", async () => {
+    getMock.mockResolvedValue([]);
+
+    await fetchSettings("FRONT");
 
     expect(getMock).toHaveBeenCalledWith("/api/v1/frontend-settings");
-    expect(result[0].settingKey).toBe("site.title");
-  });
-
-  test("fetchSettingDetail: GET /api/v1/frontend-settings/{key}", async () => {
-    getMock.mockResolvedValue({
-      settingKey: "site.title",
-      settingValue: "AirDeck",
-    });
-
-    const result = await fetchSettingDetail("site.title");
-
-    expect(getMock).toHaveBeenCalledWith("/api/v1/frontend-settings/site.title");
-    expect(result.settingKey).toBe("site.title");
-  });
-
-  test("updateSetting: PUT /api/v1/frontend-settings/{key}, body 전달", async () => {
-    const body = { settingKey: "site.title", settingValue: "NewTitle" };
-    putMock.mockResolvedValue({ settingKey: "site.title", settingValue: "NewTitle" });
-
-    const result = await updateSetting("site.title", body);
-
-    expect(putMock).toHaveBeenCalledWith("/api/v1/frontend-settings/site.title", body);
-    expect(result.settingValue).toBe("NewTitle");
   });
 });

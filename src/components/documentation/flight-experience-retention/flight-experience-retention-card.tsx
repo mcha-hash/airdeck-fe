@@ -21,8 +21,8 @@ export function FlightExperienceRetentionCard({
   onClick,
 }: FlightExperienceRetentionCardProps) {
   const { t } = useLanguage();
-  // BE 가 scheduleId 필드를 employeeNo string PK 로 재활용
-  const employeeNo = doc.scheduleId ?? "";
+  // 2026-05-26 sync-api: BE 가 DocumentResponse 에 employeeNo 정식 필드 추가.
+  const employeeNo = doc.employeeNo ?? "";
   const downloadUrl =
     employeeNo &&
     getDocumentFileUrl("flight-experience-retention", employeeNo, doc.version);

@@ -61,6 +61,32 @@ export interface paths {
         patch: operations["update_3"];
         trace?: never;
     };
+    "/api/v1/server-settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 단일 설정 조회
+         * @description 권한: ADMIN/OPERATOR. 민감 키 의 settingValue 는 자동 마스킹.
+         */
+        get: operations["getSingleSetting"];
+        /** 단일 설정 수정 (partial — PATCH 권장, PUT 호환 유지) */
+        put: operations["updateSingleSetting"];
+        post?: never;
+        /**
+         * 설정 단건 삭제 (soft)
+         * @description 권한: ADMIN. is_deleted=true 로 비활성. seed default 가 있는 키는 reset 으로 복원 가능
+         */
+        delete: operations["deleteSetting"];
+        options?: never;
+        head?: never;
+        /** 단일 설정 수정 (partial — PATCH 권장, PUT 호환 유지) */
+        patch: operations["updateSingleSetting_1"];
+        trace?: never;
+    };
     "/api/v1/frontend-settings/{key}": {
         parameters: {
             query?: never;
@@ -68,17 +94,23 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** FrontendSetting 단건 조회 (key) */
-        get: operations["getByKey"];
-        /** FrontendSetting 수정 (key 기준, partial update — PATCH 권장, PUT 호환 유지) — 없으면 404 */
-        put: operations["updateByKey"];
+        /**
+         * 단일 설정 조회
+         * @description 권한: ADMIN/OPERATOR. 민감 키 의 settingValue 는 자동 마스킹.
+         */
+        get: operations["getSingleSetting_1"];
+        /** 단일 설정 수정 (partial — PATCH 권장, PUT 호환 유지) */
+        put: operations["updateSingleSetting_2"];
         post?: never;
-        /** FrontendSetting 삭제 (key 기준) */
-        delete: operations["deleteByKey"];
+        /**
+         * 설정 단건 삭제 (soft)
+         * @description 권한: ADMIN. is_deleted=true 로 비활성. seed default 가 있는 키는 reset 으로 복원 가능
+         */
+        delete: operations["deleteSetting_1"];
         options?: never;
         head?: never;
-        /** FrontendSetting 수정 (key 기준, partial update — PATCH 권장, PUT 호환 유지) — 없으면 404 */
-        patch: operations["updateByKey_1"];
+        /** 단일 설정 수정 (partial — PATCH 권장, PUT 호환 유지) */
+        patch: operations["updateSingleSetting_3"];
         trace?: never;
     };
     "/api/v1/daily-flight-logs/{id}": {
@@ -322,6 +354,56 @@ export interface paths {
         post?: never;
         /** 착륙장 인가 삭제 */
         delete: operations["deleteClearance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frontend-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 설정 목록 조회
+         * @description 권한: ADMIN/OPERATOR. 민감 키 (auth_/db_/api_key 류) 의 settingValue 는 SettingsService.withMaskedValue 가 자동 마스킹.
+         */
+        get: operations["getSettings"];
+        /** 설정 일괄 수정 */
+        put: operations["updateSettings"];
+        /**
+         * 신규 설정 등록
+         * @description 권한: ADMIN. type 합법값 (STRING/INTEGER/BOOLEAN/DATE) 검증 + 중복 키 CONFLICT
+         */
+        post: operations["createSetting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 설정 목록 조회
+         * @description 권한: ADMIN/OPERATOR. 민감 키 (auth_/db_/api_key 류) 의 settingValue 는 SettingsService.withMaskedValue 가 자동 마스킹.
+         */
+        get: operations["getSettings_1"];
+        /** 설정 일괄 수정 */
+        put: operations["updateSettings_1"];
+        /**
+         * 신규 설정 등록
+         * @description 권한: ADMIN. type 합법값 (STRING/INTEGER/BOOLEAN/DATE) 검증 + 중복 키 CONFLICT
+         */
+        post: operations["createSetting_1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -854,18 +936,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/frontend-settings": {
+    "/api/v1/frontend-settings/{key}/reset": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** FrontendSetting 목록 — 카테고리·정렬 순 */
-        get: operations["list_9"];
+        get?: never;
         put?: never;
-        /** FrontendSetting 생성 */
-        post: operations["create_9"];
+        /** 단일 설정 기본값 원복 */
+        post: operations["resetSingleSetting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-settings/{key}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 단일 설정 기본값 원복 */
+        post: operations["resetSingleSetting_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-settings/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 설정 초기화 */
+        post: operations["resetSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frontend-settings/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 설정 초기화 */
+        post: operations["resetSettings_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-settings/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 설정 가져오기 */
+        post: operations["importSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frontend-settings/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 설정 가져오기 */
+        post: operations["importSettings_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -880,10 +1046,10 @@ export interface paths {
             cookie?: never;
         };
         /** FPL 목록 조회 (전체) */
-        get: operations["list_10"];
+        get: operations["list_9"];
         put?: never;
         /** FPL 생성 — scheduleId 쿼리 파라미터 */
-        post: operations["create_10"];
+        post: operations["create_9"];
         delete?: never;
         options?: never;
         head?: never;
@@ -970,7 +1136,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload — multipart body (scheduleId + file). version 자동 */
+        /** Upload — multipart body (employeeNo + file). version 자동 */
         post: operations["upload_3"];
         delete?: never;
         options?: never;
@@ -1021,7 +1187,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload — multipart body (scheduleId + file). version 자동 */
+        /** Upload — multipart body (employeeNo + file). version 자동 */
         post: operations["upload_6"];
         delete?: never;
         options?: never;
@@ -1038,7 +1204,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload — multipart body (scheduleId + file). version 자동 */
+        /** Upload — multipart body (employeeNo + file). version 자동 */
         post: operations["upload_7"];
         delete?: never;
         options?: never;
@@ -1088,10 +1254,10 @@ export interface paths {
             cookie?: never;
         };
         /** Daily Flight Log 목록 (옵션 필터: from/to 또는 scheduleId) */
-        get: operations["list_11"];
+        get: operations["list_10"];
         put?: never;
         /** Daily Flight Log 생성 */
-        post: operations["create_11"];
+        post: operations["create_10"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1163,7 +1329,7 @@ export interface paths {
         get: operations["listByCrew"];
         put?: never;
         /** 승무원 경력 추가 */
-        post: operations["create_12"];
+        post: operations["create_11"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1178,10 +1344,10 @@ export interface paths {
             cookie?: never;
         };
         /** Briefing Sheet 목록 조회 (전체) */
-        get: operations["list_12"];
+        get: operations["list_11"];
         put?: never;
         /** Briefing Sheet 생성 — scheduleId 쿼리 파라미터 */
-        post: operations["create_13"];
+        post: operations["create_12"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1442,7 +1608,7 @@ export interface paths {
             cookie?: never;
         };
         /** 기상 캐시 전체 */
-        get: operations["list_13"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1560,7 +1726,7 @@ export interface paths {
          *     - `GET /api/v1/system-event-logs?page=0&size=200` → 최근 200건
          *     - `GET /api/v1/system-event-logs?page=2&size=100&sort=actionAt,ASC` → 오래된 순 100건씩 3번째 페이지
          */
-        get: operations["list_14"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1730,7 +1896,7 @@ export interface paths {
             cookie?: never;
         };
         /** 인가 이력 전체 */
-        get: operations["list_15"];
+        get: operations["list_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1748,6 +1914,114 @@ export interface paths {
         };
         /** 단건 */
         get: operations["get_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frontend-settings/restart-pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 재시작 대기 상태 확인 */
+        get: operations["isRestartPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-settings/restart-pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 재시작 대기 상태 확인 */
+        get: operations["isRestartPending_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-settings/grouped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 설정 그룹별 조회 (scope filter 지원, v0.59.x)
+         * @description ?scope=SERVER 또는 ?scope=FRONT 명시 시 해당 scope 만 반환. 미명시 = 전체.
+         */
+        get: operations["getGroupedSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frontend-settings/grouped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 설정 그룹별 조회 (scope filter 지원, v0.59.x)
+         * @description ?scope=SERVER 또는 ?scope=FRONT 명시 시 해당 scope 만 반환. 미명시 = 전체.
+         */
+        get: operations["getGroupedSettings_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 설정 내보내기 */
+        get: operations["exportSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frontend-settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 설정 내보내기 */
+        get: operations["exportSettings_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1850,7 +2124,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_16"];
+        get: operations["list_15"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1919,7 +2193,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_17"];
+        get: operations["list_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1994,7 +2268,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_18"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2037,7 +2311,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/logbook/{scheduleId}": {
+    "/api/v1/documents/logbook/{employeeNo}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2055,15 +2329,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/logbook/{scheduleId}/list": {
+    "/api/v1/documents/logbook/{employeeNo}/list": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_19"];
+        /** ReadList — employeeNo 의 모든 version (version DESC) */
+        get: operations["list_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2072,7 +2346,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/logbook/{scheduleId}/file": {
+    "/api/v1/documents/logbook/{employeeNo}/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -2138,7 +2412,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_20"];
+        get: operations["list_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2213,7 +2487,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — employeeNo 의 모든 version (version DESC) */
-        get: operations["list_21"];
+        get: operations["list_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2262,7 +2536,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/flight-experience-certificate/{scheduleId}": {
+    "/api/v1/documents/flight-experience-certificate/{employeeNo}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2280,15 +2554,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/flight-experience-certificate/{scheduleId}/list": {
+    "/api/v1/documents/flight-experience-certificate/{employeeNo}/list": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_22"];
+        /** ReadList — employeeNo 의 모든 version (version DESC) */
+        get: operations["list_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2297,7 +2571,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/flight-experience-certificate/{scheduleId}/file": {
+    "/api/v1/documents/flight-experience-certificate/{employeeNo}/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -2334,7 +2608,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/flight-career-certificate/{scheduleId}": {
+    "/api/v1/documents/flight-career-certificate/{employeeNo}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2352,15 +2626,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/flight-career-certificate/{scheduleId}/list": {
+    "/api/v1/documents/flight-career-certificate/{employeeNo}/list": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_23"];
+        /** ReadList — employeeNo 의 모든 version (version DESC) */
+        get: operations["list_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2369,7 +2643,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/flight-career-certificate/{scheduleId}/file": {
+    "/api/v1/documents/flight-career-certificate/{employeeNo}/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -2432,7 +2706,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — date 의 모든 version (version DESC) */
-        get: operations["list_24"];
+        get: operations["list_23"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2504,7 +2778,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_25"];
+        get: operations["list_24"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2558,7 +2832,7 @@ export interface paths {
          * 아카이브 목록 (type 필터 옵션)
          * @description archived_at IS NOT NULL 인 row. ICAO Annex 13 사고조사 대비 영구보존.
          */
-        get: operations["list_26"];
+        get: operations["list_25"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2822,28 +3096,29 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @description Frontend 앱 레벨 설정 요청 — settingKey/value/type/category/label/description (평문 저장) */
-        FrontendSettingRequest: {
-            settingKey: string;
+        /** @description 서버 설정 단건 업데이트 요청 — PATCH /server-settings/{key} body. settingValue 만 포함 */
+        SettingsSingleUpdateRequest: {
             settingValue?: string;
-            settingType?: string;
-            category?: string;
-            label?: string;
-            description?: string;
-            /** Format: int32 */
-            sortOrder?: number;
         };
-        /** @description Frontend 앱 레벨 설정 응답 — 평문 저장 (ServerSetting 과 분리). settingKey/value/category/label/description */
-        FrontendSettingResponse: {
+        /** @description 서버 설정 응답 — settingKey/value/category/encrypted/RESTART_REQUIRED 플래그 + audit */
+        ServerSettingResponse: {
+            /** Format: uuid */
             id?: string;
             settingKey?: string;
             settingValue?: string;
             settingType?: string;
+            /**
+             * @description 설정 분류 (SERVER/FRONT). category 기반 자동 매핑
+             * @example SERVER
+             */
+            scope?: string;
             category?: string;
-            label?: string;
             description?: string;
             /** Format: int32 */
             sortOrder?: number;
+            updatedBy?: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
         /** @description Daily Flight Log 생성/수정 요청 — OCC 1일 운영 요약 */
         DailyFlightLogRequest: {
@@ -4344,6 +4619,14 @@ export interface components {
              */
             aircraftType?: string;
         };
+        /** @description 서버 설정 일괄 업데이트 요청 — settings[] (settingKey + settingValue) 배열로 다건 수정 */
+        ServerSettingUpdateRequest: {
+            settings: components["schemas"]["SettingItem"][];
+        };
+        SettingItem: {
+            settingKey: string;
+            settingValue?: string;
+        };
         /** @description 비행계획서(FPL) 요청 DTO — ICAO Doc 4444 spec 30 필드 (Create/Update 공용, 모두 optional) */
         FlightplanRequest: {
             /**
@@ -4556,7 +4839,7 @@ export interface components {
              * @example FPL
              * @enum {string}
              */
-            type?: "DAILY_FLIGHT_LOG" | "FPL" | "WB" | "BRIEFING_SHEET" | "LOGBOOK" | "TAKEOFF_LANDING_PERMIT" | "FLIGHT_CAREER_CERTIFICATE" | "FLIGHT_EXPERIENCE_CERTIFICATE" | "FLIGHT_EXPERIENCE_RETENTION" | "CREW_INFO" | "PASSENGER_MANIFEST";
+            type?: "DAILY_FLIGHT_LOG" | "FPL" | "WB" | "BRIEFING_SHEET" | "LOGBOOK" | "TAKEOFF_LANDING_PERMIT" | "FLIGHT_CAREER_CERTIFICATE" | "FLIGHT_EXPERIENCE_CERTIFICATE" | "FLIGHT_EXPERIENCE_RETENTION" | "PASSENGER_MANIFEST";
             /**
              * @description type 한글 라벨 (DocumentType.label())
              * @example Flight Plan
@@ -4588,6 +4871,7 @@ export interface components {
              * @description [FK operational_schedule.id] — FPL/WB/BRIEFING_SHEET 의 자연 PK 구성 요소. DAILY_FLIGHT_LOG 는 null
              */
             scheduleId?: string;
+            employeeNo?: string;
             /**
              * Format: int32
              * @description PDF 누적 version (entity version 과 별개 트랙 — 같은 schedule 의 FPL entity v=3 ↔ document v=15 다른 의미)
@@ -5072,6 +5356,10 @@ export interface components {
             registrationExpiry?: string;
             /** Format: date */
             insuranceExpiry?: string;
+            /** Format: date */
+            airworthinessExpiry?: string;
+            /** Format: date */
+            inspectionExpiry?: string;
             aocNo?: string;
             status?: string;
             totalFlightHours?: number;
@@ -5142,6 +5430,50 @@ export interface components {
              * @example PIC
              */
             role: string;
+        };
+        /** @description 서버 설정 카테고리 초기화 요청 — POST /server-settings/reset (category 지정 + confirmReset=true 필수) */
+        SettingsResetRequest: {
+            category?: string;
+            confirmReset?: boolean;
+        };
+        /** @description 신규 server-setting 등록 요청 */
+        SettingsCreateRequest: {
+            /**
+             * @description 설정 키 (unique)
+             * @example max_login_attempts
+             */
+            settingKey: string;
+            /**
+             * @description 설정 값 (평문 입력, service 가 자동 암호화 저장)
+             * @example 5
+             */
+            settingValue?: string;
+            /**
+             * @description type (STRING/INTEGER/BOOLEAN/DATE)
+             * @example INTEGER
+             */
+            settingType: string;
+            /**
+             * @description 카테고리 (예: AUTH/DATABASE/SYSTEM/FLIGHT/...)
+             * @example AUTH
+             */
+            category?: string;
+            /**
+             * @description 설정 분류 (SERVER/FRONT). null 시 service 가 category 로 자동 결정
+             * @example SERVER
+             */
+            scope?: string;
+            /**
+             * @description 설정 설명
+             * @example 최대 로그인 시도 횟수
+             */
+            description?: string;
+            /**
+             * Format: int32
+             * @description 정렬 순서
+             * @example 200
+             */
+            sortOrder?: number;
         };
         /** @description FPL 제출 요청 — POST /external/fpl/submit. 운항스케줄 ID 기반 외부 FPL 시스템 송신 */
         FplSubmitRequest: {
@@ -5281,10 +5613,10 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
+            last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
-            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SystemEventLog"][];
@@ -5296,17 +5628,17 @@ export interface components {
         PageableObject: {
             /** Format: int32 */
             pageNumber?: number;
+            unpaged?: boolean;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
-            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
         };
         SortObject: {
-            sorted?: boolean;
             unsorted?: boolean;
+            sorted?: boolean;
             empty?: boolean;
         };
         /** @description 운항 스케줄 목록 조회 요청 — GET /operational-schedules?startDate=...&status=... 필터 + page/size */
@@ -5439,6 +5771,24 @@ export interface components {
             passengerWeight?: number;
             seatNo?: string;
             boardingStatus?: string;
+        };
+        SettingEntry: {
+            key?: string;
+            value?: string;
+            type?: string;
+            scope?: string;
+            description?: string;
+            encrypted?: boolean;
+            restartRequired?: boolean;
+            /** Format: int32 */
+            sortOrder?: number;
+            inputType?: string;
+            inputOptions?: string[];
+        };
+        /** @description 서버 설정 카테고리별 그룹 응답 — category + entries[] (DATABASE/AUTH/SSE 등) */
+        SettingsGroupResponse: {
+            category?: string;
+            entries?: components["schemas"]["SettingEntry"][];
         };
         /** @description 기상 응답 — KMA METAR/TAF 캐시. icaoCode + dataType + rawText + 만료 시각 */
         WeatherResponse: {
@@ -5792,7 +6142,7 @@ export interface operations {
             };
         };
     };
-    getByKey: {
+    getSingleSetting: {
         parameters: {
             query?: never;
             header?: never;
@@ -5809,12 +6159,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["FrontendSettingResponse"];
+                    "*/*": components["schemas"]["ServerSettingResponse"];
                 };
             };
         };
     };
-    updateByKey: {
+    updateSingleSetting: {
         parameters: {
             query?: never;
             header?: never;
@@ -5825,7 +6175,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FrontendSettingRequest"];
+                "application/json": components["schemas"]["SettingsSingleUpdateRequest"];
             };
         };
         responses: {
@@ -5835,12 +6185,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["FrontendSettingResponse"];
+                    "*/*": components["schemas"]["ServerSettingResponse"];
                 };
             };
         };
     };
-    deleteByKey: {
+    deleteSetting: {
         parameters: {
             query?: never;
             header?: never;
@@ -5860,7 +6210,7 @@ export interface operations {
             };
         };
     };
-    updateByKey_1: {
+    updateSingleSetting_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -5871,7 +6221,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FrontendSettingRequest"];
+                "application/json": components["schemas"]["SettingsSingleUpdateRequest"];
             };
         };
         responses: {
@@ -5881,7 +6231,101 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["FrontendSettingResponse"];
+                    "*/*": components["schemas"]["ServerSettingResponse"];
+                };
+            };
+        };
+    };
+    getSingleSetting_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"];
+                };
+            };
+        };
+    };
+    updateSingleSetting_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsSingleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"];
+                };
+            };
+        };
+    };
+    deleteSetting_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateSingleSetting_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsSingleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"];
                 };
             };
         };
@@ -6857,6 +7301,146 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getSettings: {
+        parameters: {
+            query?: {
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
+                };
+            };
+        };
+    };
+    updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerSettingUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
+                };
+            };
+        };
+    };
+    createSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"];
+                };
+            };
+        };
+    };
+    getSettings_1: {
+        parameters: {
+            query?: {
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
+                };
+            };
+        };
+    };
+    updateSettings_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerSettingUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
+                };
+            };
+        };
+    };
+    createSetting_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"];
+                };
             };
         };
     };
@@ -8403,11 +8987,13 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    resetSingleSetting: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                key: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -8418,12 +9004,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["FrontendSettingResponse"][];
+                    "*/*": components["schemas"]["ServerSettingResponse"];
                 };
             };
         };
     };
-    create_9: {
+    resetSingleSetting_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"];
+                };
+            };
+        };
+    };
+    resetSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -8432,22 +9040,98 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FrontendSettingRequest"];
+                "application/json": components["schemas"]["SettingsResetRequest"];
             };
         };
         responses: {
-            /** @description Created */
-            201: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["FrontendSettingResponse"];
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
                 };
             };
         };
     };
-    list_10: {
+    resetSettings_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsResetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
+                };
+            };
+        };
+    };
+    importSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
+                };
+            };
+        };
+    };
+    importSettings_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ServerSettingResponse"][];
+                };
+            };
+        };
+    };
+    list_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -8467,7 +9151,7 @@ export interface operations {
             };
         };
     };
-    create_10: {
+    create_9: {
         parameters: {
             query: {
                 /** @description 운항 스케줄 ID (operational_schedule.id) */
@@ -8614,8 +9298,8 @@ export interface operations {
     upload_3: {
         parameters: {
             query: {
-                /** @description Operational Schedule UUID (PK) */
-                scheduleId: string;
+                /** @description crew_member.employee_no (자연키) (PK) */
+                employeeNo: string;
             };
             header?: never;
             path?: never;
@@ -8704,8 +9388,8 @@ export interface operations {
     upload_6: {
         parameters: {
             query: {
-                /** @description Operational Schedule UUID (PK) */
-                scheduleId: string;
+                /** @description crew_member.employee_no (자연키) (PK) */
+                employeeNo: string;
             };
             header?: never;
             path?: never;
@@ -8734,8 +9418,8 @@ export interface operations {
     upload_7: {
         parameters: {
             query: {
-                /** @description Operational Schedule UUID (PK) */
-                scheduleId: string;
+                /** @description crew_member.employee_no (자연키) (PK) */
+                employeeNo: string;
             };
             header?: never;
             path?: never;
@@ -8820,7 +9504,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_10: {
         parameters: {
             query?: {
                 /** @description 시작일 (yyyy-MM-dd) */
@@ -8847,7 +9531,7 @@ export interface operations {
             };
         };
     };
-    create_11: {
+    create_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -9034,7 +9718,7 @@ export interface operations {
             };
         };
     };
-    create_12: {
+    create_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -9060,7 +9744,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -9080,7 +9764,7 @@ export interface operations {
             };
         };
     };
-    create_13: {
+    create_12: {
         parameters: {
             query: {
                 /** @description 운항 스케줄 ID (operational_schedule.id) */
@@ -9515,7 +10199,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -9648,7 +10332,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_13: {
         parameters: {
             query: {
                 pageable: components["schemas"]["Pageable"];
@@ -9881,7 +10565,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -9923,6 +10607,134 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ClearanceResponse"];
+                };
+            };
+        };
+    };
+    isRestartPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
+                };
+            };
+        };
+    };
+    isRestartPending_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": boolean;
+                };
+            };
+        };
+    };
+    getGroupedSettings: {
+        parameters: {
+            query?: {
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingsGroupResponse"][];
+                };
+            };
+        };
+    };
+    getGroupedSettings_1: {
+        parameters: {
+            query?: {
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SettingsGroupResponse"][];
+                };
+            };
+        };
+    };
+    exportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    exportSettings_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
                 };
             };
         };
@@ -10066,7 +10878,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -10183,7 +10995,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    list_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -10299,7 +11111,7 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -10377,7 +11189,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10401,7 +11213,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10416,12 +11228,12 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_18: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10445,7 +11257,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10533,7 +11345,7 @@ export interface operations {
             };
         };
     };
-    list_20: {
+    list_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -10650,7 +11462,7 @@ export interface operations {
             };
         };
     };
-    list_21: {
+    list_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -10728,7 +11540,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10752,7 +11564,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10767,12 +11579,12 @@ export interface operations {
             };
         };
     };
-    list_22: {
+    list_21: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10796,7 +11608,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10845,7 +11657,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10869,7 +11681,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10884,12 +11696,12 @@ export interface operations {
             };
         };
     };
-    list_23: {
+    list_22: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -10913,7 +11725,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                scheduleId: string;
+                employeeNo: string;
             };
             cookie?: never;
         };
@@ -11001,7 +11813,7 @@ export interface operations {
             };
         };
     };
-    list_24: {
+    list_23: {
         parameters: {
             query?: never;
             header?: never;
@@ -11118,7 +11930,7 @@ export interface operations {
             };
         };
     };
-    list_25: {
+    list_24: {
         parameters: {
             query?: never;
             header?: never;
@@ -11188,11 +12000,11 @@ export interface operations {
             };
         };
     };
-    list_26: {
+    list_25: {
         parameters: {
             query?: {
                 /** @description Document 타입 (FPL/WB/BRIEFING_SHEET/DAILY_FLIGHT_LOG) */
-                type?: "DAILY_FLIGHT_LOG" | "FPL" | "WB" | "BRIEFING_SHEET" | "LOGBOOK" | "TAKEOFF_LANDING_PERMIT" | "FLIGHT_CAREER_CERTIFICATE" | "FLIGHT_EXPERIENCE_CERTIFICATE" | "FLIGHT_EXPERIENCE_RETENTION" | "CREW_INFO" | "PASSENGER_MANIFEST";
+                type?: "DAILY_FLIGHT_LOG" | "FPL" | "WB" | "BRIEFING_SHEET" | "LOGBOOK" | "TAKEOFF_LANDING_PERMIT" | "FLIGHT_CAREER_CERTIFICATE" | "FLIGHT_EXPERIENCE_CERTIFICATE" | "FLIGHT_EXPERIENCE_RETENTION" | "PASSENGER_MANIFEST";
             };
             header?: never;
             path?: never;

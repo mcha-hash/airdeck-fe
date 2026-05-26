@@ -10,27 +10,21 @@ interface FlightCareerCertificateFiltersProps {
   onFilter: (filters: FilterRecord) => void;
 }
 
+// 2026-05-26 BE PK 가 employeeNo 로 바뀐 후 crew 단위 grouping — schedule 필터 제거, crew 검색.
 const filterConfig: FilterFieldConfig[] = [
   {
     type: "date-range",
     name: "dateRange",
-    label: { ko: "날짜 기간", en: "Date Period" },
+    label: { ko: "등록 기간", en: "Created Period" },
     placeholder: { ko: "날짜 선택", en: "Select date" },
     minWidth: "220px",
   },
   {
     type: "text",
-    name: "scheduleNo",
-    label: { ko: "스케줄 번호", en: "Schedule No" },
-    placeholder: "SCH-2026-...",
-    minWidth: "160px",
-  },
-  {
-    type: "text",
-    name: "aerodrome",
-    label: { ko: "비행장", en: "Aerodrome" },
-    placeholder: "RKSS / RKPC...",
-    minWidth: "160px",
+    name: "crew",
+    label: { ko: "사번 / 성명", en: "Emp No / Name" },
+    placeholder: "EMP-...",
+    minWidth: "180px",
   },
   {
     type: "text",
@@ -41,6 +35,8 @@ const filterConfig: FilterFieldConfig[] = [
   },
 ];
 
-export function FlightCareerCertificateFilters({ onFilter }: FlightCareerCertificateFiltersProps) {
+export function FlightCareerCertificateFilters({
+  onFilter,
+}: FlightCareerCertificateFiltersProps) {
   return <DynamicFilters filterConfig={filterConfig} onFilter={onFilter} />;
 }

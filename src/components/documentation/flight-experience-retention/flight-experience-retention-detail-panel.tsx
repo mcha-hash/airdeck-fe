@@ -16,7 +16,7 @@ export function FlightExperienceRetentionDetailPanel() {
   const { selectedDoc } = useFlightExperienceRetentionStore();
   const { data: crews = [] } = useCrewList({});
 
-  const employeeNo = selectedDoc?.scheduleId ?? "";
+  const employeeNo = selectedDoc?.employeeNo ?? "";
   const crew = employeeNo
     ? crews.find((c) => c.employeeNo === employeeNo)
     : undefined;

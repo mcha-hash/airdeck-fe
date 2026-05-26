@@ -10,20 +10,55 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Loader2, User, Phone, Mail, Shield, Calendar, Clock, Plane, AlertTriangle, TrendingUp } from "lucide-react";
+import {
+  Loader2,
+  User,
+  Phone,
+  Mail,
+  Shield,
+  Calendar,
+  Clock,
+  Plane,
+  AlertTriangle,
+  TrendingUp,
+  Printer,
+  Upload,
+  FileText,
+  ChevronDown,
+  Download,
+} from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Crew } from "@/services/crew";
 import { useCrewDetail, useCrewPhoto } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
 import { useAircraftList } from "@/services/aircraft";
+import {
+  useDocumentList,
+  useUploadDocument,
+  getDocumentFileUrl,
+} from "@/services/documents";
 import { fdpSegments } from "@/lib/fdp-progress";
 import { CREW_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { components } from "@/types/api";
 import { useLanguage } from "@/components/layout/language-provider";
+import { CrewLogbookPrintView } from "@/components/crew-schedule/crew-logbook-print-view";
 
 type CrewExperience = components["schemas"]["CrewExperienceResponse"];
 
@@ -302,6 +337,129 @@ export function CrewScheduleDetailPanel({
   const monthlySubLabel = `${flightHours.year}.${String(flightHours.month + 1).padStart(2, "0")}`;
   const yearlySubLabel = `${flightHours.year}`;
 
+  // ─── Logbook PDF 액션 (Make / Upload / 첨부 목록) ─────────────────────────
+  // PK: employeeNo. DocumentType="logbook" — documentation/logbook 페이지와 동일 데이터 소스.
+  // documents.ts EMPLOYEE_NO_TYPES 에 포함되어 upload query key="employeeNo" 로 전송됨.
+  const LOGBOOK_DOC_TYPE = "logbook" as const;
+  const [logbookPrintOpen, setLogbookPrintOpen] = React.useState(false);
+  const logbookFileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const logbookFilesQuery = useDocumentList(
+    LOGBOOK_DOC_TYPE,
+    empNo ? empNo : null,
+  );
+  const logbookUploadMutation = useUploadDocument(LOGBOOK_DOC_TYPE);
+  const logbookFiles = logbookFilesQuery.data ?? [];
+
+  // 동일 employeeNo 의 첨부 파일 중 trailing _N 패턴을 스캔해 max+1 → 새 PDF 파일명 suffix.
+  // React Compiler 자동 메모이제이션에 위임 (useMemo 금지 — CLAUDE.md 지침).
+  const nextLogbookPdfIndex = (() => {
+    const indices = logbookFiles
+      .map((f) => {
+        const m = (f.originalFilename ?? "").match(/_(\d+)(?:\.pdf)?$/i);
+        return m ? Number(m[1]) : 0;
+      })
+      .filter((n) => n > 0);
+    return indices.length > 0 ? Math.max(...indices) + 1 : 1;
+  })();
+
+  const handleLogbookMakePdf = () => {
+    if (logbookRows.length === 0) {
+      toast.warning(
+        t({
+          ko: "완료된 운항이 없어 로그북을 생성할 수 없습니다.",
+          en: "No completed flights to generate a logbook.",
+        }),
+      );
+      return;
+    }
+    setLogbookPrintOpen(true);
+  };
+
+  const handleLogbookFilePick = () => logbookFileInputRef.current?.click();
+
+  const handleLogbookFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!empNo) {
+      toast.error(
+        t({ ko: "사번이 없어 업로드할 수 없습니다.", en: "Missing employee no." }),
+      );
+      return;
+    }
+    try {
+      await logbookUploadMutation.mutateAsync({ key: empNo, file });
+      toast.success(
+        t({
+          ko: `${file.name} 업로드 완료`,
+          en: `Uploaded ${file.name}`,
+        }),
+      );
+    } catch (err) {
+      toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
+      console.error(err);
+    }
+  };
+
+  // ─── 인증서 PDF 액션 (Documents 탭) ────────────────────────────────────────
+  // PK: employeeNo. 2종 통합 — 종류 select 로 toggle. BE 데이터 엔티티 없음 → 업로드/다운로드만.
+  type CertKind = "career" | "experience";
+  const [certKind, setCertKind] = React.useState<CertKind>("career");
+  const careerFilesQuery = useDocumentList(
+    "flight-career-certificate",
+    empNo ? empNo : null,
+  );
+  const experienceFilesQuery = useDocumentList(
+    "flight-experience-certificate",
+    empNo ? empNo : null,
+  );
+  const careerUploadMutation = useUploadDocument(
+    "flight-career-certificate",
+  );
+  const experienceUploadMutation = useUploadDocument(
+    "flight-experience-certificate",
+  );
+  const certFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const currentCertQuery =
+    certKind === "career" ? careerFilesQuery : experienceFilesQuery;
+  const currentCertUpload =
+    certKind === "career" ? careerUploadMutation : experienceUploadMutation;
+  const currentCertDocType =
+    certKind === "career"
+      ? "flight-career-certificate"
+      : "flight-experience-certificate";
+  const currentCertFiles = currentCertQuery.data ?? [];
+
+  const handleCertFilePick = () => certFileInputRef.current?.click();
+  const handleCertFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!empNo) {
+      toast.error(
+        t({
+          ko: "사번이 없어 업로드할 수 없습니다.",
+          en: "Missing employee no.",
+        }),
+      );
+      return;
+    }
+    try {
+      await currentCertUpload.mutateAsync({ key: empNo, file });
+      toast.success(
+        t({ ko: `${file.name} 업로드 완료`, en: `Uploaded ${file.name}` }),
+      );
+    } catch (err) {
+      toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
+      console.error(err);
+    }
+  };
+
   // 스케줄 통계
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -467,7 +625,7 @@ export function CrewScheduleDetailPanel({
       {/* 탭 */}
       <Tabs defaultValue="profile" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
             <TabsTrigger value="license">{t({ ko: "면허·신검", en: "License & Medical" })}</TabsTrigger>
             <TabsTrigger value="schedules">
@@ -483,6 +641,17 @@ export function CrewScheduleDetailPanel({
               {logbookRows.length > 0 && (
                 <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
                   {logbookRows.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="documents">
+              {t({ ko: "문서", en: "Documents" })}
+              {(careerFilesQuery.data?.length ?? 0) +
+                (experienceFilesQuery.data?.length ?? 0) >
+                0 && (
+                <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
+                  {(careerFilesQuery.data?.length ?? 0) +
+                    (experienceFilesQuery.data?.length ?? 0)}
                 </Badge>
               )}
             </TabsTrigger>
@@ -1195,7 +1364,139 @@ export function CrewScheduleDetailPanel({
           {/* Tab: Logbook — schedules prop 에서 FINISHED 운항만 derive. 표준 파일럿 logbook 컬럼 양식 유지.
               MULTI/SINGLE-ENGINE → TOTAL TIME 단일 컬럼으로 통합. BE 미지원 컬럼(LANDINGS/VIA/INSTRUCTOR/XC/NIGHT
               /INSTRUMENT/APPROACHES/HOLDS) 은 양식 보존 위해 헤더는 두고 셀은 em-dash 표시. */}
-          <TabsContent value="logbook" className="p-4 mt-0">
+          <TabsContent value="logbook" className="p-4 mt-0 space-y-3">
+            {/* PDF 인쇄 미리보기 Dialog */}
+            <Dialog open={logbookPrintOpen} onOpenChange={setLogbookPrintOpen}>
+              <DialogContent
+                className="sm:max-w-[95vw] w-[95vw] h-[90vh] p-0 overflow-hidden flex flex-col gap-0"
+                showCloseButton={false}
+              >
+                <DialogTitle className="sr-only">
+                  {t({ ko: "로그북 인쇄 미리보기", en: "Logbook Print Preview" })}
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  {t({
+                    ko: "로그북 인쇄 미리보기 및 PDF 저장",
+                    en: "Logbook print preview and PDF export",
+                  })}
+                </DialogDescription>
+                <CrewLogbookPrintView
+                  employeeNo={empNo}
+                  crewName={data.crewName ?? undefined}
+                  nameEn={data.nameEn ?? undefined}
+                  licenseNo={data.licenseNo ?? undefined}
+                  rows={logbookRows}
+                  onClose={() => setLogbookPrintOpen(false)}
+                  nextPdfIndex={nextLogbookPdfIndex}
+                />
+              </DialogContent>
+            </Dialog>
+
+            {/* 액션 바 — 첨부 popover / Make PDF / Upload PDF */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-sm gap-1.5"
+                    disabled={
+                      logbookFiles.length === 0 && !logbookFilesQuery.isPending
+                    }
+                  >
+                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>
+                      {logbookFilesQuery.isPending
+                        ? t({ ko: "PDF 불러오는 중...", en: "Loading PDFs..." })
+                        : `PDF (${logbookFiles.length})`}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-2 space-y-1" align="start">
+                  {logbookFilesQuery.isPending ? (
+                    <p className="text-xs text-muted-foreground px-2 py-1">
+                      {t({ ko: "불러오는 중...", en: "Loading..." })}
+                    </p>
+                  ) : logbookFiles.length === 0 ? (
+                    <p className="text-xs text-muted-foreground px-2 py-1">
+                      {t({
+                        ko: "첨부된 PDF가 없습니다.",
+                        en: "No attached PDFs.",
+                      })}
+                    </p>
+                  ) : (
+                    logbookFiles.map((f) => (
+                      <div
+                        key={`${f.id ?? f.originalFilename}-${f.version ?? 0}`}
+                        className="flex items-center justify-between gap-2 text-xs bg-muted/40 rounded border border-border/60 p-2"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">
+                            {f.originalFilename ?? "-"}
+                          </p>
+                          <p className="text-muted-foreground font-mono text-xs">
+                            v{f.version ?? "-"}
+                            {f.createdAt ? ` · ${f.createdAt}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 flex-none">
+                          <a
+                            href={getDocumentFileUrl(
+                              LOGBOOK_DOC_TYPE,
+                              empNo,
+                              f.version,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground"
+                            title={t({ ko: "다운로드", en: "Download" })}
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </PopoverContent>
+              </Popover>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleLogbookMakePdf}
+                  disabled={logbookRows.length === 0}
+                >
+                  <Printer className="mr-1 h-4 w-4" />
+                  {t({ ko: "PDF 생성", en: "Make PDF" })}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleLogbookFilePick}
+                  disabled={logbookUploadMutation.isPending || !empNo}
+                >
+                  {logbookUploadMutation.isPending ? (
+                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="mr-1 h-4 w-4" />
+                  )}
+                  {t({ ko: "PDF 업로드", en: "Upload PDF" })}
+                </Button>
+                <input
+                  ref={logbookFileInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handleLogbookFileChange}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            {/* 표 영역 */}
             {logbookRows.length === 0 ? (
               <EmptyState
                 message={t({
@@ -1385,6 +1686,130 @@ export function CrewScheduleDetailPanel({
                     </tbody>
                   </table>
                 </ScrollArea>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Tab: Documents — 인증서 2종 (career / experience certificate) PDF 업로드 통합.
+              BE 데이터 엔티티 없음 → 외부에서 만든 PDF 업로드만 가능 (Make PDF 없음). */}
+          <TabsContent value="documents" className="p-4 mt-0 space-y-3">
+            {/* 종류 select + 액션 바 */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "문서 종류", en: "Document Type" })}
+                </span>
+                <div className="flex items-center gap-1 border border-border rounded-lg p-0.5 bg-background">
+                  <Button
+                    variant={certKind === "career" ? "secondary" : "ghost"}
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setCertKind("career")}
+                  >
+                    {t({ ko: "경력 증명", en: "Career Cert" })}
+                    {(careerFilesQuery.data?.length ?? 0) > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="ml-1.5 h-4 px-1 text-xs font-mono"
+                      >
+                        {careerFilesQuery.data?.length}
+                      </Badge>
+                    )}
+                  </Button>
+                  <Button
+                    variant={
+                      certKind === "experience" ? "secondary" : "ghost"
+                    }
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setCertKind("experience")}
+                  >
+                    {t({ ko: "경력 증명서", en: "Experience Cert" })}
+                    {(experienceFilesQuery.data?.length ?? 0) > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="ml-1.5 h-4 px-1 text-xs font-mono"
+                      >
+                        {experienceFilesQuery.data?.length}
+                      </Badge>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleCertFilePick}
+                  disabled={currentCertUpload.isPending || !empNo}
+                >
+                  {currentCertUpload.isPending ? (
+                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="mr-1 h-4 w-4" />
+                  )}
+                  {t({ ko: "PDF 업로드", en: "Upload PDF" })}
+                </Button>
+                <input
+                  ref={certFileInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handleCertFileChange}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            {/* 종류별 첨부 PDF 리스트 */}
+            {currentCertQuery.isPending ? (
+              <div className="rounded-lg border border-dashed p-8 text-center">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mx-auto mb-2" />
+                <p className="text-xs text-muted-foreground">
+                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                </p>
+              </div>
+            ) : currentCertFiles.length === 0 ? (
+              <EmptyState
+                message={t({
+                  ko: "첨부된 PDF가 없습니다.",
+                  en: "No attached PDFs.",
+                })}
+              />
+            ) : (
+              <div className="space-y-2">
+                {currentCertFiles.map((f) => (
+                  <div
+                    key={`${f.id ?? f.originalFilename}-${f.version ?? 0}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border bg-card p-3"
+                  >
+                    <div className="flex-1 min-w-0 space-y-0.5">
+                      <p className="text-sm font-medium truncate text-foreground">
+                        {f.originalFilename ?? "-"}
+                      </p>
+                      <p className="text-xs text-muted-foreground font-mono">
+                        v{f.version ?? "-"}
+                        {f.createdAt ? ` · ${f.createdAt}` : ""}
+                      </p>
+                    </div>
+                    {empNo && (
+                      <Button variant="outline" size="sm" asChild>
+                        <a
+                          href={getDocumentFileUrl(
+                            currentCertDocType,
+                            empNo,
+                            f.version,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Download className="mr-1 h-3.5 w-3.5" />
+                          {t({ ko: "다운로드", en: "Download" })}
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </TabsContent>
