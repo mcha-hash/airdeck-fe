@@ -11,11 +11,12 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Plane, ArrowRight } from "lucide-react";
+import { Clock, Plane, ArrowRight, Fuel } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { cn } from "@/lib/utils";
 
 interface ScheduleOpsTabProps {
   isCreating: boolean;
@@ -52,6 +53,13 @@ interface ScheduleOpsTabProps {
   delayReasonChanged: boolean;
   onSaveDelayReason: () => Promise<void>;
   isDelayReasonSaving: boolean;
+  /** 연료 (kg) — BE: departureFuel / arrivalFuel / fuelConsumed. departureFuel 은 W&B 계산기에 default 로 전파. */
+  departureFuel: number;
+  arrivalFuel: number;
+  fuelConsumed: number;
+  onDepartureFuelChange: (v: number) => void;
+  onArrivalFuelChange: (v: number) => void;
+  onFuelConsumedChange: (v: number) => void;
 }
 
 export function ScheduleOpsTab({
@@ -82,8 +90,22 @@ export function ScheduleOpsTab({
   delayReasonChanged,
   onSaveDelayReason,
   isDelayReasonSaving,
+  departureFuel,
+  arrivalFuel,
+  fuelConsumed,
+  onDepartureFuelChange,
+  onArrivalFuelChange,
+  onFuelConsumedChange,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
+
+  // fuelConsumed 자동 계산 힌트 — departure - arrival. 사용자가 명시적으로 다른 값 입력 시 hint 와 차이 표시.
+  const fuelConsumedAuto =
+    departureFuel > 0 && arrivalFuel >= 0
+      ? Math.max(0, departureFuel - arrivalFuel)
+      : null;
+  const fuelMismatch =
+    fuelConsumedAuto !== null && fuelConsumed > 0 && fuelConsumed !== fuelConsumedAuto;
 
   // 상태 기반 ATD/ATA 활성화 가드 — 사후 보정 흐름까지 포괄.
   // - ATD: CONFIRMED/IN_FLIGHT/FINISHED 상태에서 입력 가능. 그 외에도 이미 값이 있으면 수정 허용.
@@ -236,6 +258,97 @@ export function ScheduleOpsTab({
                   </Button>
                 </div>
               </div>
+            )}
+          </div>
+          {/* 연료량 — W&B 계산기의 fuel weight default 로 departureFuel 이 전파됨 (selectedWb 미존재 시) */}
+          <div
+            className="rounded-lg border p-3 space-y-3 bg-card"
+            data-testid="schedule-fuel-section"
+          >
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Fuel className="h-4 w-4 text-primary" />
+              {t({ ko: "연료량 (kg)", en: "Fuel (kg)" })}
+            </h3>
+            <div className="grid gap-3 grid-cols-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm" htmlFor="schedule-departure-fuel">
+                  {t({ ko: "출발 연료", en: "Departure" })}
+                </Label>
+                <Input
+                  id="schedule-departure-fuel"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min={0}
+                  value={departureFuel || ""}
+                  onChange={(e) =>
+                    onDepartureFuelChange(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  placeholder="850"
+                  className="h-9 text-sm font-mono"
+                  data-testid="schedule-departure-fuel-input"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm" htmlFor="schedule-arrival-fuel">
+                  {t({ ko: "도착 연료", en: "Arrival" })}
+                </Label>
+                <Input
+                  id="schedule-arrival-fuel"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min={0}
+                  value={arrivalFuel || ""}
+                  onChange={(e) =>
+                    onArrivalFuelChange(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  placeholder="300"
+                  className="h-9 text-sm font-mono"
+                  data-testid="schedule-arrival-fuel-input"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm" htmlFor="schedule-fuel-consumed">
+                  {t({ ko: "소비 연료", en: "Consumed" })}
+                </Label>
+                <Input
+                  id="schedule-fuel-consumed"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min={0}
+                  value={fuelConsumed || ""}
+                  onChange={(e) =>
+                    onFuelConsumedChange(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  placeholder={
+                    fuelConsumedAuto !== null ? String(fuelConsumedAuto) : "550"
+                  }
+                  className="h-9 text-sm font-mono"
+                  data-testid="schedule-fuel-consumed-input"
+                />
+              </div>
+            </div>
+            {fuelConsumedAuto !== null && (
+              <p
+                className={cn(
+                  "text-xs",
+                  fuelMismatch
+                    ? "text-yellow-600 dark:text-yellow-400"
+                    : "text-muted-foreground",
+                )}
+              >
+                {fuelMismatch
+                  ? t({
+                      ko: `자동 계산: 출발 - 도착 = ${fuelConsumedAuto}kg (현재 입력과 다름)`,
+                      en: `Auto: dep - arr = ${fuelConsumedAuto}kg (differs from input)`,
+                    })
+                  : t({
+                      ko: `자동 계산: 출발 - 도착 = ${fuelConsumedAuto}kg`,
+                      en: `Auto: dep - arr = ${fuelConsumedAuto}kg`,
+                    })}
+              </p>
             )}
           </div>
           <div className="rounded-lg border p-3 space-y-3 bg-card">

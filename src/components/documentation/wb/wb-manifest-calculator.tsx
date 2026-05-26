@@ -59,7 +59,7 @@ import {
   useFileMetadataByEntity,
   useUploadFileMetadata,
 } from "@/services/file-metadata";
-import { useScheduleList } from "@/services/schedule";
+import { useScheduleList, useSchedulePassengers } from "@/services/schedule";
 
 import { WbWeightBreakdownChart } from "./wb-weight-breakdown-chart";
 import { WbCgEnvelopeChart } from "./wb-cg-envelope-chart";
@@ -120,6 +120,9 @@ export function WbManifestCalculator({
 
   // BE W&B 데이터 (scheduleId 있을 때만)
   const { data: existingWb } = useWeightBalance(scheduleId || null);
+  // PAX 데이터 — schedule-detail-panel 의 SchedulePaxTab 과 cache 공유 (queryKey 동일).
+  // W&B 신규 작성 시 fwd → mid → aft 순으로 zone capacity 만큼 자동 분배 + baggage 합산.
+  const passengersQuery = useSchedulePassengers(scheduleId || null);
   const createWb = useCreateWeightBalance(scheduleId);
   const updateWb = useUpdateWeightBalance(scheduleId);
   // FPL 과 동일 hook — 업로드 성공 시 fileMetadataKeys.byEntity 를 invalidate 해서
@@ -181,6 +184,67 @@ export function WbManifestCalculator({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedWb?.id]);
+
+  // ScheduleResponse.departureFuel default hydrate — selectedWb 가 없을 때 (= 새 W&B 작성 모드)
+  // ops 탭에서 입력한 출발 연료를 fuelKg default 로 자동 적용. selectedWb 가 있으면 그쪽 hydrate 가 우선.
+  // hydratedFuelForScheduleRef 로 schedule 당 1회만 실행 — 사용자가 calculator 안에서 fuel 직접 수정한 값을
+  // ops 탭 갱신마다 덮어쓰지 않음. departureFuel = 0 일 때는 hydrate 안 하고 ref 도 미갱신 → 나중에 ops 에서
+  // 양수로 저장하면 그 시점에 1회 hydrate.
+  const hydratedFuelForScheduleRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    hydratedFuelForScheduleRef.current = null;
+  }, [scheduleId]);
+  React.useEffect(() => {
+    if (selectedWb) return;
+    const key = scheduleId || "";
+    if (hydratedFuelForScheduleRef.current === key) return;
+    const f = selectedSchedule?.departureFuel;
+    if (typeof f === "number" && f > 0) {
+      setFuelKg(f);
+      hydratedFuelForScheduleRef.current = key;
+    }
+  }, [scheduleId, selectedWb?.id, selectedSchedule?.departureFuel, selectedWb]);
+
+  // SchedulePassengerEntry[] → fwd/mid/aft zone 자동 분배 + baggage 합산.
+  // - selectedWb 가 있으면 그쪽 paxZones 가 우선 (저장된 manifest 보존).
+  // - boardingStatus NO_SHOW / CANCELED 제외한 유효 탑승객만 카운트.
+  // - fwd → mid → aft 순으로 variant.seats capacity 만큼 채워나감 (초과분은 무시 — 사용자가 수동 조정).
+  // - baggageWeight 합 > 0 일 때만 baggageKg 갱신 (사용자 수동 입력 보존).
+  // hydratedPaxForScheduleRef 로 schedule 당 1회 — variant 자동 reset effect 와 충돌 없이 한 번만 적용.
+  const hydratedPaxForScheduleRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    hydratedPaxForScheduleRef.current = null;
+  }, [scheduleId]);
+  React.useEffect(() => {
+    if (selectedWb) return;
+    if (!variant) return;
+    const key = scheduleId || "";
+    if (hydratedPaxForScheduleRef.current === key) return;
+    const pax = passengersQuery.data ?? [];
+    const activePax = pax.filter(
+      (p) =>
+        p.boardingStatus !== "NO_SHOW" && p.boardingStatus !== "CANCELED",
+    );
+    if (activePax.length === 0) return;
+
+    let remaining = activePax.length;
+    const fwd = Math.min(remaining, variant.seats.fwd);
+    remaining -= fwd;
+    const mid = Math.min(remaining, variant.seats.mid);
+    remaining -= mid;
+    const aft = Math.min(remaining, variant.seats.aft);
+    setPaxFwd(fwd);
+    setPaxMid(mid);
+    setPaxAft(aft);
+
+    const totalBaggage = activePax.reduce(
+      (sum, p) => sum + (p.baggageWeight ?? 0),
+      0,
+    );
+    if (totalBaggage > 0) setBaggageKg(totalBaggage);
+
+    hydratedPaxForScheduleRef.current = key;
+  }, [scheduleId, selectedWb?.id, passengersQuery.data, variant?.id, selectedWb, variant]);
 
   // ─── 계산 — React Compiler 자동 메모이제이션 (useMemo 금지) ─────────────────
   const result: WbResult | null = (() => {

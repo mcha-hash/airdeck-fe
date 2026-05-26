@@ -43,6 +43,20 @@ export const TEXT_THRESHOLD_BY_DURATION: Record<number, number> = {
   30: 180,
 };
 
+/**
+ * 세로 텍스트(writing-mode: vertical-rl)를 표시할 최소 운항시간(분).
+ * BarCallsignLabel 내부에서 실제 픽셀 너비로 가로/세로를 판단하므로,
+ * 이 값은 "너무 좁아서 세로 한 글자도 안 들어가는" 절대 최소치로만 사용.
+ * - 1·3·7일 뷰: 대략 5px 이상(세로 텍스트 1글자)에 해당하는 분 단위 기준
+ * - 30일 뷰: 적용 안 함
+ */
+export const VERTICAL_TEXT_THRESHOLD_BY_DURATION: Record<number, number> = {
+  1: 15,
+  3: 30,
+  7: 60,
+  30: Infinity,
+};
+
 // ─── 분/시각 변환 헬퍼 ───────────────────────────────────────────────────────
 
 /** "HH:mm" → 분 단위 */
@@ -159,6 +173,9 @@ export function HourLabelsBand({
  * 바 내부 텍스트 — 실제 픽셀 폭 측정해 잘릴 경우 텍스트 대신 "..." 만 표기.
  * (truncate 의 "R..." 같은 단일 문자 + ellipsis 패턴 방지)
  * hideWhenTruncated: 폭 부족 시 "..." 도 생략하고 빈 칸으로 (여러 행 중 한 행만 "..." 표기시 사용)
+ *
+ * @deprecated 운항 bar callsign 표시에는 BarCallsignLabel 을 단독으로 사용하세요.
+ * 이 컴포넌트는 bar 외부 일반 텍스트 truncation 용으로만 사용.
  */
 export function EllipsisIfTruncated({
   text,
@@ -238,50 +255,145 @@ export function HourGridLines({ markers }: { markers: readonly number[] }) {
 }
 
 /**
- * 노선 (출발 ↔ 도착) 양극 정렬 — 컨테이너에 자연 width 가 들어가지 않으면 전체 숨김.
- * "..." 표기 없이 깔끔하게: 들어가면 둘 다 보이고, 한 글자라도 잘리면 둘 다 숨김.
+ * 노선 (출발 ↔ 도착) 양극 정렬 — bar 의 좌·우 끝 14px 폭에 별도 영역으로 배치.
+ * - dep (좌): writing-mode vertical-rl → 위에서 아래로 흐름 (출발)
+ * - arr (우): writing-mode sideways-lr → 아래에서 위로 흐름 (도착)
+ *
+ * bar 박스는 좌우 padding 0 (callsign 자체가 mx-3.5 로 안쪽 제한). 따라서 inset-0 = bar 의 좌우 끝에 붙음.
+ * 사이드 영역은 약한 배경 + 안쪽 구분선으로 callsign 영역과 시각 구분.
  */
 export function RouteCodesFit({ dep, arr }: { dep: string; arr: string }) {
+  // bottom-[5px] — bar 하단 F/W/B 문서 strip(h-[5px]) 영역 침범 금지
+  return (
+    <div className="absolute inset-0 pointer-events-none" aria-hidden>
+      {/* dep 영역 — 좌측 */}
+      <div className="absolute top-0 bottom-[5px] left-0 w-[14px] flex items-center justify-center bg-foreground/5 border-r border-border/40 rounded-l-sm">
+        <span
+          className="text-[10px] font-mono leading-none whitespace-nowrap text-foreground/80"
+          style={{ writingMode: "vertical-rl" }}
+        >
+          {dep}
+        </span>
+      </div>
+      {/* arr 영역 — 우측 */}
+      <div className="absolute top-0 bottom-[5px] right-0 w-[14px] flex items-center justify-center bg-foreground/5 border-l border-border/40 rounded-r-sm">
+        <span
+          className="text-[10px] font-mono leading-none whitespace-nowrap text-foreground/80"
+          style={{ writingMode: "sideways-lr" }}
+        >
+          {arr}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ─── 바 callsign 라벨 (가로/세로 자동 전환) ─────────────────────────────────
+
+/**
+ * 운항 블록(bar) 안에 callsign 을 표시하는 컴포넌트.
+ * 실제 픽셀 너비를 ResizeObserver 로 측정해 가로/세로/숨김을 단일 로직으로 결정한다.
+ *
+ * RouteCodesFit(양 끝 14px 사이드 영역) 유무를 `hasSidePanels` 로 전달하면
+ * 컴포넌트 내부에서 inset-x-[14px] 을 자동 적용해 정확한 중앙 정렬을 보장.
+ *
+ * 가로/세로/숨김 결정 기준:
+ *   - 가로 fit (텍스트 자연 폭 ≤ 컨테이너 폭) → 가로
+ *   - 가로 fit 불가 + 컨테이너 폭 ≥ MIN_VERTICAL_PX → 세로
+ *   - 너무 좁음 → 숨김
+ *   - durationDays === 30 → 항상 숨김
+ *
+ * - pointer-events-none 으로 FlightPopover hover 를 차단하지 않음
+ */
+const MIN_VERTICAL_PX = 8; // 세로 텍스트 최소 너비(px)
+
+export function BarCallsignLabel({
+  text,
+  durationDays,
+  hasSidePanels = false,
+}: {
+  text: string;
+  durationDays: number;
+  /**
+   * true: RouteCodesFit(양 끝 14px) 과 함께 사용 중.
+   * callsign 영역을 inset-x-[14px] 로 제한해 정확한 가운데 정렬 보장.
+   */
+  hasSidePanels?: boolean;
+}) {
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const [fits, setFits] = React.useState(true);
+  // "horizontal" | "vertical" | "hidden"
+  const [mode, setMode] = React.useState<"horizontal" | "vertical" | "hidden">(
+    "hidden",
+  );
 
   React.useLayoutEffect(() => {
+    // 30일 뷰는 무조건 숨김
+    if (durationDays === 30) {
+      setMode("hidden");
+      return;
+    }
+
     const el = containerRef.current;
     if (!el) return;
+
     const measure = () => {
+      const containerW = el.clientWidth;
+
+      if (containerW <= 0) {
+        setMode("hidden");
+        return;
+      }
+
+      // 텍스트 자연 폭 측정 — 10px font 기준으로 일관되게 측정
       const probe = document.createElement("span");
-      probe.style.position = "absolute";
-      probe.style.visibility = "hidden";
-      probe.style.whiteSpace = "nowrap";
-      probe.style.left = "0";
-      probe.style.top = "0";
-      // gap-1(4px) + 양 끝 코드. justify-between 효과상 자연 폭은 dep+arr+gap.
-      probe.className = "text-xs font-mono leading-none";
-      probe.textContent = `${dep}  ${arr}`;
+      probe.style.cssText =
+        "position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0;font-size:10px;font-weight:700;line-height:1;";
+      probe.textContent = text || "";
       el.appendChild(probe);
-      setFits(probe.scrollWidth <= el.clientWidth);
+      const textW = probe.scrollWidth;
       el.removeChild(probe);
+
+      if (textW <= containerW) {
+        setMode("horizontal");
+      } else if (containerW >= MIN_VERTICAL_PX) {
+        setMode("vertical");
+      } else {
+        setMode("hidden");
+      }
     };
+
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [dep, arr]);
+  }, [text, durationDays]);
 
+  // 컨테이너는 항상 렌더 — ResizeObserver 타깃이 필요.
+  // hasSidePanels=true: RouteCodesFit 의 양 끝 14px 사이드 영역과 함께 쓸 때 — 가운데 영역만 측정·표시.
+  // bottom-[5px] — bar 하단 F/W/B 문서 strip(h-[5px]) 영역 침범 금지
   return (
     <div
       ref={containerRef}
       className={cn(
-        "relative w-full overflow-hidden whitespace-nowrap mt-0.5",
-        !fits && "h-0 mt-0",
+        "absolute top-0 bottom-[5px] flex items-center justify-center pointer-events-none overflow-hidden",
+        hasSidePanels ? "inset-x-[14px]" : "inset-x-0",
       )}
-      aria-hidden={!fits}
+      aria-hidden
     >
-      {fits && (
-        <div className="flex items-center justify-between gap-1 text-xs font-mono leading-none">
-          <span>{dep}</span>
-          <span>{arr}</span>
-        </div>
+      {mode === "horizontal" && (
+        <span className="text-[10px] font-bold leading-none text-foreground whitespace-nowrap">
+          {text}
+        </span>
+      )}
+      {mode === "vertical" && (
+        <span
+          className="text-[10px] font-bold leading-none text-foreground whitespace-nowrap"
+          // sideways-lr: 글자가 반시계 90° 회전 → 아래에서 위로 읽힘
+          style={{ writingMode: "sideways-lr" }}
+        >
+          {/* 세로 모드는 bar 높이(56px) 안에 7글자가 한계 — 초과분은 뒤에서 잘라 hide */}
+          {(text ?? "").slice(0, 7)}
+        </span>
       )}
     </div>
   );

@@ -52,7 +52,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
 import {
-  EllipsisIfTruncated,
+  BarCallsignLabel,
   HourGridLines,
   HourLabelsBand,
   LOCKED_STATUSES,
@@ -74,6 +74,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { FlightPopover } from "@/components/fleet-schedule/flight-popover";
+import { fdpSegments } from "@/lib/fdp-progress";
 
 // 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
 const CREW_ROLE_PRIORITY: Record<string, number> = {
@@ -84,13 +85,6 @@ const CREW_ROLE_PRIORITY: Record<string, number> = {
 
 // FDP 비행시간 한도 (ICAO / EASA 참조)
 const FDP_LIMITS = { monthly: 100, yearly: 1000 } as const;
-
-// FDP 진척바 색상 — 70% 미만 success, 70~89 warning, 90 이상 destructive
-function fdpBarColor(pct: number): string {
-  if (pct >= 90) return "bg-destructive";
-  if (pct >= 70) return "bg-warning";
-  return "bg-success";
-}
 
 // 크루 역할별 배지 색상 매핑 (crew-schedule-detail-panel.tsx 와 동일 기준)
 const CREW_ROLE_COLOR: Record<string, string> = {
@@ -123,6 +117,8 @@ function getBarStyles(schedule: Schedule) {
 }
 
 // 드래그 진행 상태 — 마우스 다운 시작 시점의 좌표·분 단위 원본을 함께 보관해 mousemove 시 시프트량을 계산
+// fleet-schedule-timeline-view 와 동일 패턴 — 본체 바는 same-cell hover 시에만 in-place shift,
+// cross-row hover 시 본체는 정지하고 hover 셀에 별도 ghost preview 를 그린다.
 interface DragState {
   scheduleId: string;
   dayDateStr: string; // 드래그 시작한 셀의 yyyy-MM-dd
@@ -137,8 +133,10 @@ interface DragState {
   minStart: number; // 새 etd 하한 (오늘 셀이면 현재 시각 이후)
   maxStart: number; // 새 etd 상한 (1440 - duration, 자정 넘김 방지)
   hoverEmpNo: string; // 현재 마우스가 위치한 크루 행 (행 이동 미발생 시 origCrewEmpNo)
+  hoverDateStr: string; // 현재 마우스가 위치한 날짜 셀 (이동 미발생 시 dayDateStr)
   hoverInvalid: boolean; // 잘못된 드롭 (다른 일자 셀, 이미 배정된 크루, 잠금 등)
   hoverReason: string; // hoverInvalid 사유 텍스트 (UI 표시용)
+  previewStartMin: number; // ghost / 본체 미리보기 시작 분 (origStart + deltaMin)
 }
 
 export function CrewScheduleTimelineView({
@@ -258,8 +256,10 @@ export function CrewScheduleTimelineView({
       minStart,
       maxStart,
       hoverEmpNo: crewEmpNo,
+      hoverDateStr: dayDateStr,
       hoverInvalid: false,
       hoverReason: "",
+      previewStartMin: startMinutes,
     });
   };
 
@@ -409,22 +409,44 @@ export function CrewScheduleTimelineView({
       ) as HTMLElement | null;
       const hoverEmpNo = cell?.getAttribute("data-crew-empno") ?? "";
       const hoverDateStr = cell?.getAttribute("data-day-date") ?? "";
-      const newStartMin = drag.origStartMin + deltaMin;
-      const newEndMin = newStartMin + drag.duration;
+      const nextHoverEmpNo = hoverEmpNo || drag.origCrewEmpNo;
+      const nextHoverDateStr = hoverDateStr || drag.dayDateStr;
+
+      // ghost 위치 — 같은 셀이면 origStart+delta, 다른 셀(cross-row 또는 cross-date) 이면
+      // 마우스 X 기반으로 hover 셀 내 % 환산 → 끝점으로 튀지 않고 마우스 따라가도록 (fleet 동일 패턴)
+      let previewStartMin = drag.origStartMin + deltaMin;
+      if (
+        cell &&
+        (nextHoverEmpNo !== drag.origCrewEmpNo ||
+          nextHoverDateStr !== drag.dayDateStr)
+      ) {
+        const rect = cell.getBoundingClientRect();
+        if (rect.width > 0) {
+          const ratio = (e.clientX - rect.left) / rect.width;
+          const rawStart = ratio * 1440 - drag.duration / 2;
+          const snappedStart = Math.round(rawStart / SNAP_MIN) * SNAP_MIN;
+          previewStartMin = Math.max(
+            0,
+            Math.min(1440 - drag.duration, snappedStart),
+          );
+        }
+      }
+      const newEndMin = previewStartMin + drag.duration;
       const { invalid, reason } = evaluateHover(
         hoverEmpNo,
         hoverDateStr,
-        newStartMin,
+        previewStartMin,
         newEndMin,
       );
-      const nextHoverEmpNo = hoverEmpNo || drag.origCrewEmpNo;
 
       if (
         deltaMin === drag.deltaMin &&
         moved === drag.moved &&
         nextHoverEmpNo === drag.hoverEmpNo &&
+        nextHoverDateStr === drag.hoverDateStr &&
         invalid === drag.hoverInvalid &&
-        reason === drag.hoverReason
+        reason === drag.hoverReason &&
+        previewStartMin === drag.previewStartMin
       ) {
         return;
       }
@@ -435,8 +457,10 @@ export function CrewScheduleTimelineView({
               deltaMin,
               moved,
               hoverEmpNo: nextHoverEmpNo,
+              hoverDateStr: nextHoverDateStr,
               hoverInvalid: invalid,
               hoverReason: reason,
+              previewStartMin,
             }
           : prev,
       );
@@ -448,18 +472,18 @@ export function CrewScheduleTimelineView({
         setDrag(null);
         return;
       }
-      // 잘못된 hover (다른 일자, 중복 배정) — 변경 없이 취소
-      if (drag.hoverInvalid) {
-        if (drag.hoverReason) toast.error(drag.hoverReason);
-        setDrag(null);
-        return;
-      }
 
       const crewChanged =
         drag.hoverEmpNo !== drag.origCrewEmpNo && drag.hoverEmpNo !== "";
-      const timeChanged = drag.deltaMin !== 0;
+      const timeChanged = drag.previewStartMin !== drag.origStartMin;
 
       if (!crewChanged && !timeChanged) {
+        setDrag(null);
+        return;
+      }
+      // 잘못된 hover (다른 일자, 중복 배정) — 변경 없이 취소
+      // (사유는 드래그 중 셀 위 툴팁으로 이미 표시됨, 중복 toast 제거)
+      if (drag.hoverInvalid) {
         setDrag(null);
         return;
       }
@@ -470,7 +494,7 @@ export function CrewScheduleTimelineView({
         suppressClickRef.current = false;
       }, 0);
 
-      const newStartMin = drag.origStartMin + drag.deltaMin;
+      const newStartMin = drag.previewStartMin;
       const newEndMin = newStartMin + drag.duration;
       const newEtdStr = minutesToTimeStr(newStartMin);
       const newEtaStr = minutesToTimeStr(newEndMin);
@@ -691,7 +715,9 @@ export function CrewScheduleTimelineView({
     groupCounts[key] = (groupCounts[key] ?? 0) + 1;
   }
 
-  // 모든 크루의 주간·월간·연간 비행시간 — effectiveStart 를 referenceDate 로 사용
+  // 모든 크루의 월간·연간 비행시간 — completed (FINISHED) 와 planned (그 외 ex. CANCELED) 분리.
+  // FDP 진척바는 두 값을 각각 녹색·주황 segment 로 표시 (fdp-progress.ts 의 fdpSegments).
+  // effectiveStart 를 referenceDate 로 사용.
   const crewFlightHours = React.useMemo(() => {
     const ref = effectiveStart ? new Date(effectiveStart) : new Date();
     ref.setHours(0, 0, 0, 0);
@@ -702,14 +728,25 @@ export function CrewScheduleTimelineView({
     const yearStart = new Date(year, 0, 1);
     const yearEnd = new Date(year, 11, 31);
 
-    const result: Record<string, { monthly: number; yearly: number }> = {};
+    const result: Record<
+      string,
+      {
+        monthlyCompleted: number;
+        monthlyPlanned: number;
+        yearlyCompleted: number;
+        yearlyPlanned: number;
+      }
+    > = {};
     for (const member of safeCrew) {
       const empNo = member.employeeNo ?? "";
       if (!empNo) continue;
-      let monthly = 0;
-      let yearly = 0;
+      let monthlyCompleted = 0;
+      let monthlyPlanned = 0;
+      let yearlyCompleted = 0;
+      let yearlyPlanned = 0;
       for (const s of safeSchedules) {
-        if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+        const status = (s.status ?? "").toUpperCase();
+        if (status === "CANCELED") continue;
         if (!s.flightDate) continue;
         const isAssigned = (s.crew ?? []).some((c) => c.crewId === empNo);
         if (!isAssigned) continue;
@@ -724,11 +761,23 @@ export function CrewScheduleTimelineView({
         let mins = ah * 60 + am - (eh * 60 + em);
         if (mins < 0) mins += 24 * 60;
         const hours = mins / 60;
-        if (d >= monthStart && d <= monthEnd) monthly += hours;
-        if (d >= yearStart && d <= yearEnd) yearly += hours;
+        const isCompleted = status === "FINISHED";
+        if (d >= monthStart && d <= monthEnd) {
+          if (isCompleted) monthlyCompleted += hours;
+          else monthlyPlanned += hours;
+        }
+        if (d >= yearStart && d <= yearEnd) {
+          if (isCompleted) yearlyCompleted += hours;
+          else yearlyPlanned += hours;
+        }
       }
       const r1 = (n: number) => Math.round(n * 10) / 10;
-      result[empNo] = { monthly: r1(monthly), yearly: r1(yearly) };
+      result[empNo] = {
+        monthlyCompleted: r1(monthlyCompleted),
+        monthlyPlanned: r1(monthlyPlanned),
+        yearlyCompleted: r1(yearlyCompleted),
+        yearlyPlanned: r1(yearlyPlanned),
+      };
     }
     return result;
   }, [safeCrew, safeSchedules, effectiveStart]);
@@ -998,10 +1047,11 @@ export function CrewScheduleTimelineView({
                   key={day.toString()}
                   className={cn(
                     // sticky top-0: 세로 스크롤 시 날짜 헤더 고정. 좌우 sticky 없으므로 z-30
-                    "sticky top-0 z-30 text-center font-bold text-xs border-r border-b last:border-r-0 uppercase tracking-tight",
+                    // today 스타일 — fleet-schedule-timeline-view 와 통일 (bg-muted + primary 강조 border)
+                    "sticky top-0 z-30 text-center font-bold text-xs border-r last:border-r-0 uppercase tracking-tight",
                     isToday
-                      ? "bg-primary/5 text-foreground"
-                      : "bg-muted text-muted-foreground",
+                      ? "bg-muted text-primary border-b-2 border-b-primary"
+                      : "bg-muted text-muted-foreground border-b",
                   )}
                 >
                   <div className="py-2">
@@ -1147,14 +1197,14 @@ export function CrewScheduleTimelineView({
                     const daySchedules =
                       schedulesByCrew[empNo]?.[dateStr] ?? [];
                     const hourMarkers = getHourMarkers(durationDays);
-                    // 드래그 중 hover 상태에 따라 드롭 셀 강조
+                    // 드롭 타깃 시각 단서 — hover 셀이 이 셀이면서 원본 셀과 다른 경우
+                    // (다른 row 같은 날짜 / 같은 row 다른 날짜 모두 포함)
                     const isDropTarget =
-                      drag !== null &&
-                      drag.moved &&
+                      !!drag &&
                       drag.hoverEmpNo === empNo &&
-                      drag.dayDateStr === dateStr;
-                    const dropIsCrewSwap =
-                      isDropTarget && drag.origCrewEmpNo !== empNo;
+                      drag.hoverDateStr === dateStr &&
+                      (drag.origCrewEmpNo !== empNo ||
+                        drag.dayDateStr !== dateStr);
                     return (
                       <div
                         key={dateStr}
@@ -1163,17 +1213,12 @@ export function CrewScheduleTimelineView({
                         className={cn(
                           "relative border-r last:border-r-0 border-b h-20 transition-colors",
                           isDropTarget && !drag?.hoverInvalid
-                            ? dropIsCrewSwap
-                              ? "bg-primary/10 ring-2 ring-primary ring-inset"
-                              : "bg-muted/10"
-                            : drag?.hoverInvalid &&
-                                drag.hoverEmpNo === empNo &&
-                                drag.dayDateStr === dateStr
-                              ? "bg-red-500/10 ring-2 ring-red-500/40 ring-inset"
+                            ? "bg-primary/10 ring-1 ring-primary/40 ring-inset"
+                            : isDropTarget && drag?.hoverInvalid
+                              ? "bg-destructive/10 ring-1 ring-destructive/40 ring-inset"
                               : "bg-muted/5 hover:bg-muted/10",
                           relatedRole &&
                             !isDropTarget &&
-                            !drag?.hoverInvalid &&
                             "bg-primary/5",
                         )}
                       >
@@ -1254,6 +1299,63 @@ export function CrewScheduleTimelineView({
                             });
                         })()}
 
+                        {/* 다른 셀로 드래그 중일 때 hover 셀에 ghost preview 바
+                            — fleet 타임라인과 동일 시각화 (점선 dashed border).
+                            시각/사유 툴팁은 셀 직속에서 통합 렌더링 (bar overflow-hidden 회피) */}
+                        {isDropTarget && drag && (
+                          <div
+                            className={cn(
+                              "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm border-2 border-dashed pointer-events-none z-10",
+                              drag.hoverInvalid
+                                ? "bg-destructive/15 border-destructive/60"
+                                : "bg-primary/15 border-primary/60",
+                            )}
+                            style={{
+                              left: `${(drag.previewStartMin / 1440) * 100}%`,
+                              width: `${(drag.duration / 1440) * 100}%`,
+                            }}
+                          />
+                        )}
+
+                        {/* 드래그 시각/사유 툴팁 — bar 의 overflow-hidden 및 stacking context 회피 위해
+                            셀 직속에 배치. hover 가 이 셀이면 origin(same-cell) 이든 target(cross-row) 이든
+                            항상 여기서 표시. crew 의 경우 cross-row swap 시 → 대상 크루명을 함께 표기. */}
+                        {drag &&
+                          drag.moved &&
+                          drag.hoverEmpNo === empNo &&
+                          drag.hoverDateStr === dateStr &&
+                          (() => {
+                            const start = drag.previewStartMin;
+                            const end = start + drag.duration;
+                            const isSwap =
+                              drag.hoverEmpNo !== drag.origCrewEmpNo &&
+                              drag.hoverEmpNo !== "";
+                            const swapName =
+                              safeCrew.find(
+                                (c) => c.employeeNo === drag.hoverEmpNo,
+                              )?.crewName ?? drag.hoverEmpNo;
+                            return (
+                              <div
+                                className={cn(
+                                  "absolute -translate-x-1/2 -translate-y-full z-50 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none",
+                                  drag.hoverInvalid && drag.hoverReason
+                                    ? "bg-destructive text-destructive-foreground"
+                                    : "bg-foreground text-background font-mono tabular-nums",
+                                )}
+                                style={{
+                                  left: `${((start + drag.duration / 2) / 1440) * 100}%`,
+                                  top: "8px",
+                                }}
+                              >
+                                {drag.hoverInvalid && drag.hoverReason
+                                  ? drag.hoverReason
+                                  : isSwap
+                                    ? `→ ${swapName} · ${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`
+                                    : `${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`}
+                              </div>
+                            );
+                          })()}
+
                         {daySchedules.map((schedule) => {
                           const {
                             style: baseStyle,
@@ -1265,23 +1367,31 @@ export function CrewScheduleTimelineView({
                           const showText = durationMinutes >= threshold;
                           const status = schedule.status ?? "planned";
                           const locked = isScheduleLocked(schedule, dateStr);
-                          // 드래그 중인 바는 origCrewEmpNo 행에 그려진 바가 본체 — 같은 행에서만 미리보기 시프트
-                          const isDragging =
+                          // 본체 바: origCrewEmpNo + origDateStr 셀에 그려진 것.
+                          // 동승 바: 같은 schedule 의 다른 crew row (PIC↔SIC 등 함께 배정된 크루) — 시각 조정 시 함께 시프트.
+                          // 본체/동승 모두 같은 셀(=시각 조정) 시에만 따라 시프트. cross-row hover 시엔 본체·동승 모두 정지하고 hover 셀의 ghost 만 표시.
+                          const isOrigBar =
                             drag?.scheduleId === schedule.id &&
                             drag?.dayDateStr === dateStr &&
                             drag?.origCrewEmpNo === empNo;
+                          const isLinkedBar =
+                            !!drag &&
+                            drag.scheduleId === schedule.id &&
+                            drag.dayDateStr === dateStr &&
+                            drag.origCrewEmpNo !== empNo;
+                          const sameCell =
+                            (isOrigBar || isLinkedBar) &&
+                            drag != null &&
+                            drag.hoverEmpNo === drag.origCrewEmpNo &&
+                            drag.hoverDateStr === drag.dayDateStr;
+                          const isDragging = sameCell;
 
-                          // 드래그 중인 바: deltaMin 만큼 시프트된 좌표로 미리보기
+                          // 드래그 중인 바: previewStartMin 좌표로 미리보기 (same-cell 일 때만, 본체+동승 동일 시프트)
                           let style = baseStyle;
-                          let previewStart = startMinutes;
-                          let previewEnd = startMinutes + durationMinutes;
                           if (isDragging && drag) {
-                            const newStart = drag.origStartMin + drag.deltaMin;
-                            previewStart = newStart;
-                            previewEnd = newStart + drag.duration;
                             style = {
                               ...baseStyle,
-                              left: `${(newStart / 1440) * 100}%`,
+                              left: `${(drag.previewStartMin / 1440) * 100}%`,
                               width: `${(drag.duration / 1440) * 100}%`,
                             };
                           }
@@ -1491,38 +1601,51 @@ export function CrewScheduleTimelineView({
                                   }
                                   className={cn(
                                     "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
-                                    showText && "p-1 pb-2",
+                                    // 좌우 padding 0 — BarCallsignLabel 이 hasSidePanels=true 일 때 inset-x-[14px] 로 사이드 영역 회피.
+                                    showText && "py-1 pb-2",
                                     getBarColor(status).bg,
                                     getBarColor(status).border,
                                     locked
                                       ? "cursor-not-allowed opacity-70"
-                                      : isDragging
+                                      : isDragging && isOrigBar
                                         ? "cursor-grabbing ring-2 ring-primary z-20 shadow-lg"
-                                        : "cursor-grab",
+                                        : isDragging && isLinkedBar
+                                          ? "cursor-grab ring-1 ring-primary/50 z-20"
+                                          : "cursor-grab",
                                   )}
                                 >
-                                  {showText && (
-                                    <EllipsisIfTruncated
-                                      text={
-                                        schedule.callsign ??
-                                        schedule.scheduleNo ??
-                                        schedule.aircraftId ??
-                                        "-"
-                                      }
-                                      className="text-xs font-bold leading-none"
-                                      hideWhenTruncated
-                                    />
-                                  )}
-                                  {showText && (
-                                    <RouteCodesFit
-                                      dep={
-                                        schedule.departureHeliportId ?? "-"
-                                      }
-                                      arr={
-                                        schedule.arrivalHeliportId ?? "-"
-                                      }
-                                    />
-                                  )}
+                                  {/* callsign 라벨 — BarCallsignLabel 단독으로 가로/세로/숨김 자동 결정.
+                                      hasSidePanels=true 일 때 RouteCodesFit 사이드 영역(14px) 회피.
+                                      30일 뷰는 셀이 너무 좁아 사이드 영역 의미 없으므로 표시 안 함. */}
+                                  {(() => {
+                                    const hasSidePanels =
+                                      showText && durationDays !== 30;
+                                    return (
+                                      <>
+                                        <BarCallsignLabel
+                                          text={
+                                            schedule.callsign ||
+                                            schedule.scheduleNo ||
+                                            schedule.aircraftId ||
+                                            ""
+                                          }
+                                          durationDays={durationDays}
+                                          hasSidePanels={hasSidePanels}
+                                        />
+                                        {hasSidePanels && (
+                                          <RouteCodesFit
+                                            dep={
+                                              schedule.departureHeliportId ??
+                                              "-"
+                                            }
+                                            arr={
+                                              schedule.arrivalHeliportId ?? "-"
+                                            }
+                                          />
+                                        )}
+                                      </>
+                                    );
+                                  })()}
                                   {/* ② 운항 문서 준비 인디케이터 — bar 하단 segmented strip (F/W/B 좌→우). 30일 뷰는 셀이 너무 좁아 의미 없으므로 숨김 */}
                                   {durationDays !== 30 && (
                                   <div className="absolute bottom-0 left-0 right-0 h-[5px] flex pointer-events-none z-[2]">
@@ -1573,119 +1696,121 @@ export function CrewScheduleTimelineView({
                             </React.Fragment>
                           );
                         })}
-                        {/* 드래그 시각/이동 대상 툴팁 — bar 의 overflow-hidden 및 stacking context 회피 위해 셀 직속에 배치.
-                            crew 는 in-place shift + row swap 이라 origin 셀에서만 렌더. */}
-                        {drag &&
-                          drag.moved &&
-                          drag.dayDateStr === dateStr &&
-                          drag.origCrewEmpNo === empNo &&
-                          (() => {
-                            const start = drag.origStartMin + drag.deltaMin;
-                            const end = start + drag.duration;
-                            const isSwap =
-                              drag.hoverEmpNo !== drag.origCrewEmpNo &&
-                              drag.hoverEmpNo !== "";
-                            return (
-                              <div
-                                className={cn(
-                                  "absolute -translate-x-1/2 -translate-y-full z-50 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none",
-                                  drag.hoverInvalid
-                                    ? "bg-red-600 text-white"
-                                    : "bg-foreground text-background font-mono tabular-nums",
-                                )}
-                                style={{
-                                  left: `${((start + drag.duration / 2) / 1440) * 100}%`,
-                                  top: "8px",
-                                }}
-                              >
-                                {drag.hoverInvalid
-                                  ? drag.hoverReason ||
-                                    t({ ko: "이동 불가", en: "Cannot move" })
-                                  : isSwap
-                                    ? `→ ${drag.hoverEmpNo} · ${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`
-                                    : `${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`}
-                              </div>
-                            );
-                          })()}
                       </div>
                     );
                   })}
-                  {/* 비행시간 패널 — sticky right */}
+                  {/* 비행시간 패널 — sticky right.
+                      녹색 segment = completed (FINISHED 운항, 로그북 기준).
+                      주황 segment = planned (FINISHED·CANCELED 제외 운항). 합이 한도 초과 시 destructive overflow. */}
                   {(() => {
                     const hours = crewFlightHours[empNo] ?? {
-                      monthly: 0,
-                      yearly: 0,
+                      monthlyCompleted: 0,
+                      monthlyPlanned: 0,
+                      yearlyCompleted: 0,
+                      yearlyPlanned: 0,
                     };
-                    const monthlyPct = Math.min(
-                      Math.round((hours.monthly / FDP_LIMITS.monthly) * 100),
-                      100,
+                    const monthlyTotal =
+                      hours.monthlyCompleted + hours.monthlyPlanned;
+                    const yearlyTotal =
+                      hours.yearlyCompleted + hours.yearlyPlanned;
+                    const monthlySegs = fdpSegments(
+                      hours.monthlyCompleted,
+                      hours.monthlyPlanned,
+                      FDP_LIMITS.monthly,
                     );
-                    const yearlyPct = Math.min(
-                      Math.round((hours.yearly / FDP_LIMITS.yearly) * 100),
-                      100,
+                    const yearlySegs = fdpSegments(
+                      hours.yearlyCompleted,
+                      hours.yearlyPlanned,
+                      FDP_LIMITS.yearly,
                     );
                     return (
                       <div className="sticky right-0 z-20 bg-background border-l border-b px-3 py-2 flex items-center">
                         <div className="space-y-1.5 w-full">
-                          {/* 월간 */}
+                          {/* 월간 — 진척바 hover 시 completed/planned 상세값 툴팁 */}
                           <div className="space-y-0.5">
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-xs text-muted-foreground">
                                 {t({ ko: "월", en: "Month" })}
                               </span>
-                              <div className="flex items-center gap-1">
-                                {monthlyPct >= 90 && (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none"
-                                  >
-                                    !
-                                  </Badge>
-                                )}
-                                <span className="font-mono text-xs text-foreground">
-                                  {hours.monthly}/{FDP_LIMITS.monthly}h
-                                </span>
-                              </div>
+                              <span className="font-mono text-xs text-foreground tabular-nums">
+                                {Math.round(monthlyTotal * 10) / 10}/
+                                {FDP_LIMITS.monthly}h
+                              </span>
                             </div>
-                            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                              <div
-                                className={cn(
-                                  "h-full rounded-full",
-                                  fdpBarColor(monthlyPct),
-                                )}
-                                style={{ width: `${monthlyPct}%` }}
-                              />
-                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="flex h-1.5 rounded-full bg-muted overflow-hidden cursor-help">
+                                  {monthlySegs.map((s) => (
+                                    <div
+                                      key={s.key}
+                                      className={s.color}
+                                      style={{ width: `${s.width}%` }}
+                                    />
+                                  ))}
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                hideArrow
+                                className="bg-popover text-popover-foreground border border-border shadow-md"
+                              >
+                                <div className="space-y-0.5 text-xs tabular-nums">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="inline-block h-2 w-2 rounded-full bg-success" />
+                                    {t({ ko: "실제", en: "Actual" })}{" "}
+                                    <span className="font-medium">{hours.monthlyCompleted}h</span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="inline-block h-2 w-2 rounded-full bg-warning" />
+                                    {t({ ko: "예상", en: "Expected" })}{" "}
+                                    <span className="font-medium">{hours.monthlyPlanned}h</span>
+                                  </div>
+                                </div>
+                              </TooltipContent>
+                            </Tooltip>
                           </div>
-                          {/* 연간 */}
+                          {/* 연간 — 진척바 hover 시 completed/planned 상세값 툴팁 */}
                           <div className="space-y-0.5">
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-xs text-muted-foreground">
                                 {t({ ko: "연", en: "Year" })}
                               </span>
-                              <div className="flex items-center gap-1">
-                                {yearlyPct >= 90 && (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-xs bg-red-500/10 text-red-600 border-red-500/20 h-4 px-1 leading-none"
-                                  >
-                                    !
-                                  </Badge>
-                                )}
-                                <span className="font-mono text-xs text-foreground">
-                                  {hours.yearly}/{FDP_LIMITS.yearly}h
-                                </span>
-                              </div>
+                              <span className="font-mono text-xs text-foreground tabular-nums">
+                                {Math.round(yearlyTotal * 10) / 10}/
+                                {FDP_LIMITS.yearly}h
+                              </span>
                             </div>
-                            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                              <div
-                                className={cn(
-                                  "h-full rounded-full",
-                                  fdpBarColor(yearlyPct),
-                                )}
-                                style={{ width: `${yearlyPct}%` }}
-                              />
-                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="flex h-1.5 rounded-full bg-muted overflow-hidden cursor-help">
+                                  {yearlySegs.map((s) => (
+                                    <div
+                                      key={s.key}
+                                      className={s.color}
+                                      style={{ width: `${s.width}%` }}
+                                    />
+                                  ))}
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent
+                                side="top"
+                                hideArrow
+                                className="bg-popover text-popover-foreground border border-border shadow-md"
+                              >
+                                <div className="space-y-0.5 text-xs tabular-nums">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="inline-block h-2 w-2 rounded-full bg-success" />
+                                    {t({ ko: "실제", en: "Actual" })}{" "}
+                                    <span className="font-medium">{hours.yearlyCompleted}h</span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="inline-block h-2 w-2 rounded-full bg-warning" />
+                                    {t({ ko: "예상", en: "Expected" })}{" "}
+                                    <span className="font-medium">{hours.yearlyPlanned}h</span>
+                                  </div>
+                                </div>
+                              </TooltipContent>
+                            </Tooltip>
                           </div>
                         </div>
                       </div>

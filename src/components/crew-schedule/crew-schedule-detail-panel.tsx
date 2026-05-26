@@ -5,12 +5,19 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Loader2, User, Phone, Mail, Shield, Calendar, Clock, Plane, AlertTriangle, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Crew } from "@/services/crew";
 import { useCrewDetail, useCrewPhoto } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
+import { useAircraftList } from "@/services/aircraft";
+import { fdpSegments } from "@/lib/fdp-progress";
 import { CREW_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
@@ -168,9 +175,56 @@ export function CrewScheduleDetailPanel({
     ? schedules.filter((s) => (s.crew ?? []).some((c) => c.crewId === empNo))
     : [];
 
+  // Logbook 컬럼 TYPE 매핑용 — registrationNo → aircraftType.
+  // schedule-detail-panel 의 useAircraftList({}) 와 cache 공유 (queryKey 동일) → 추가 fetch 없음.
+  // React Compiler 자동 메모이제이션에 위임 (useMemo 금지 — CLAUDE.md 지침).
+  const aircraftsQuery = useAircraftList({});
+  const aircraftTypeByReg = (() => {
+    const m = new Map<string, string>();
+    for (const a of aircraftsQuery.data ?? []) {
+      if (a.registrationNo && a.aircraftType) {
+        m.set(a.registrationNo, a.aircraftType);
+      }
+    }
+    return m;
+  })();
+
+  // FINISHED 운항만 logbook row 로 변환 — 최신순. PAX/landings/night 등 BE 미지원 컬럼은 표시 단계에서 빈 셀.
+  // 시간 계산은 위 flightHours 의 (etd→eta 분 wrap) 패턴을 inline 으로 재사용.
+  const logbookRows = (() => {
+    const rows = assignedSchedules
+      .filter((s) => (s.status ?? "").toUpperCase() === "FINISHED")
+      .filter((s) => s.flightDate && s.etd && s.eta)
+      .map((s) => {
+        const etd = formatLocalTime(s.etd);
+        const eta = formatLocalTime(s.eta);
+        const [eh, em] = etd.split(":").map(Number);
+        const [ah, am] = eta.split(":").map(Number);
+        let mins = ah * 60 + am - (eh * 60 + em);
+        if (mins < 0) mins += 24 * 60;
+        const hours = Math.round(mins / 6) / 10; // 0.1h 단위
+        const myEntry = (s.crew ?? []).find((c) => c.crewId === empNo);
+        const myRole = (myEntry?.role ?? "").toUpperCase();
+        return {
+          id: s.id ?? s.scheduleNo ?? `${s.flightDate}-${etd}`,
+          date: s.flightDate ?? "",
+          type: aircraftTypeByReg.get(s.aircraftId ?? "") ?? "",
+          totalTime: hours,
+          registration: s.aircraftId ?? "",
+          from: s.departureHeliportId ?? "",
+          to: s.arrivalHeliportId ?? "",
+          pic: myRole === "PIC" ? hours : null,
+          sic: myRole === "SIC" ? hours : null,
+          remarks: s.memo ?? s.callsign ?? "",
+        };
+      });
+    rows.sort((a, b) => b.date.localeCompare(a.date));
+    return rows;
+  })();
+
   // referenceDate(타임라인 보기 시점) 기준 windowed 비행시간 클라이언트 계산.
   // BE 의 /flight-hours 가 항상 "현재 시점" 기준이라 타임라인 이동 시 동기화되지 않는 문제를 해소.
-  // CANCELED 제외, 모든 배정 운항(예정·진행·완료)의 ETD~ETA 합산.
+  // CANCELED 제외. FINISHED 와 그 외(planned) 로 분리 — FDP 진척바 stacked segment 용.
   const flightHours = React.useMemo(() => {
     const ref = referenceDate ? new Date(referenceDate) : new Date();
     ref.setHours(0, 0, 0, 0);
@@ -188,11 +242,15 @@ export function CrewScheduleDetailPanel({
     const yearStart = new Date(year, 0, 1);
     const yearEnd = new Date(year, 11, 31);
 
-    let weekly = 0;
-    let monthly = 0;
-    let yearly = 0;
+    let weeklyCompleted = 0,
+      weeklyPlanned = 0,
+      monthlyCompleted = 0,
+      monthlyPlanned = 0,
+      yearlyCompleted = 0,
+      yearlyPlanned = 0;
     for (const s of assignedSchedules) {
-      if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+      const status = (s.status ?? "").toUpperCase();
+      if (status === "CANCELED") continue;
       if (!s.flightDate) continue;
       const d = new Date(s.flightDate);
       d.setHours(0, 0, 0, 0);
@@ -205,15 +263,32 @@ export function CrewScheduleDetailPanel({
       let mins = ah * 60 + am - (eh * 60 + em);
       if (mins < 0) mins += 24 * 60;
       const hours = mins / 60;
-      if (d >= weekStart && d <= weekEnd) weekly += hours;
-      if (d >= monthStart && d <= monthEnd) monthly += hours;
-      if (d >= yearStart && d <= yearEnd) yearly += hours;
+      const isCompleted = status === "FINISHED";
+      if (d >= weekStart && d <= weekEnd) {
+        if (isCompleted) weeklyCompleted += hours;
+        else weeklyPlanned += hours;
+      }
+      if (d >= monthStart && d <= monthEnd) {
+        if (isCompleted) monthlyCompleted += hours;
+        else monthlyPlanned += hours;
+      }
+      if (d >= yearStart && d <= yearEnd) {
+        if (isCompleted) yearlyCompleted += hours;
+        else yearlyPlanned += hours;
+      }
     }
     const r1 = (n: number) => Math.round(n * 10) / 10;
     return {
-      weeklyHours: r1(weekly),
-      monthlyHours: r1(monthly),
-      totalHours: r1(yearly),
+      weeklyCompleted: r1(weeklyCompleted),
+      weeklyPlanned: r1(weeklyPlanned),
+      monthlyCompleted: r1(monthlyCompleted),
+      monthlyPlanned: r1(monthlyPlanned),
+      yearlyCompleted: r1(yearlyCompleted),
+      yearlyPlanned: r1(yearlyPlanned),
+      // 합계 (KPI 헤더용)
+      weeklyHours: r1(weeklyCompleted + weeklyPlanned),
+      monthlyHours: r1(monthlyCompleted + monthlyPlanned),
+      totalHours: r1(yearlyCompleted + yearlyPlanned),
       weekStart,
       weekEnd,
       year,
@@ -392,7 +467,7 @@ export function CrewScheduleDetailPanel({
       {/* 탭 */}
       <Tabs defaultValue="profile" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
             <TabsTrigger value="license">{t({ ko: "면허·신검", en: "License & Medical" })}</TabsTrigger>
             <TabsTrigger value="schedules">
@@ -403,6 +478,14 @@ export function CrewScheduleDetailPanel({
                 </Badge>
               )}
             </TabsTrigger>
+            <TabsTrigger value="logbook">
+              {t({ ko: "로그북", en: "Logbook" })}
+              {logbookRows.length > 0 && (
+                <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
+                  {logbookRows.length}
+                </Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
           </TabsList>
         </div>
@@ -410,19 +493,25 @@ export function CrewScheduleDetailPanel({
         <ScrollArea className="flex-1 min-h-0">
           {/* Tab: Profile */}
           <TabsContent value="profile" className="p-4 space-y-3 mt-0">
-            {/* FDP 진척바 + Next Available */}
+            {/* FDP 진척바 + Next Available — 진척바는 completed(녹색) + planned(주황) stacked segment.
+                기존 임계치 70/90% 단일 색상은 폐기 (한도 시각 단서는 segment 비율로 일관). */}
             {(() => {
-              const monthly = flightHours?.monthlyHours ?? 0;
-              const total = flightHours?.totalHours ?? 0;
-
-              const monthlyPct = Math.min(Math.round((monthly / FDP_LIMITS.monthly) * 100), 100);
-              const totalPct = Math.min(Math.round((total / FDP_LIMITS.yearly) * 100), 100);
-
-              function fdpBarColor(pct: number): string {
-                if (pct >= 90) return "bg-destructive";
-                if (pct >= 70) return "bg-warning";
-                return "bg-success";
-              }
+              const monthlyCompleted = flightHours?.monthlyCompleted ?? 0;
+              const monthlyPlanned = flightHours?.monthlyPlanned ?? 0;
+              const yearlyCompleted = flightHours?.yearlyCompleted ?? 0;
+              const yearlyPlanned = flightHours?.yearlyPlanned ?? 0;
+              const monthly = monthlyCompleted + monthlyPlanned;
+              const total = yearlyCompleted + yearlyPlanned;
+              const monthlySegs = fdpSegments(
+                monthlyCompleted,
+                monthlyPlanned,
+                FDP_LIMITS.monthly,
+              );
+              const yearlySegs = fdpSegments(
+                yearlyCompleted,
+                yearlyPlanned,
+                FDP_LIMITS.yearly,
+              );
 
               // Next Available 계산 — CANCELED 제외, 배정 스케줄 중 flightDate+eta 가 가장 큰(최신) 운항.
               // BE LocalTime 은 "HH:mm:ss" 가 올 수 있어 formatLocalTime 으로 "HH:mm" 정규화 필수
@@ -494,32 +583,45 @@ export function CrewScheduleDetailPanel({
                           <span className="ml-1 font-mono text-muted-foreground/70">({monthlySubLabel})</span>
                         </span>
                         <div className="flex items-center gap-2">
-                          {monthlyPct >= 90 && (
-                            <Badge
-                              variant="outline"
-                              className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-                            >
-                              {t({ ko: "한계 임박", en: "Near Limit" })}
-                            </Badge>
-                          )}
                           <span className="font-mono text-sm text-foreground">
-                            {flightHours?.monthlyHours != null
-                              ? `${monthly}h / ${FDP_LIMITS.monthly}h`
-                              : `-`}
+                            {Math.round(monthly * 10) / 10}h / {FDP_LIMITS.monthly}h
                           </span>
-                          {flightHours?.monthlyHours != null && (
-                            <span className="text-xs text-muted-foreground">
-                              ({t({ ko: "잔여", en: "rem." })} {Math.max(FDP_LIMITS.monthly - monthly, 0)}h)
-                            </span>
-                          )}
+                          <span className="text-xs text-muted-foreground">
+                            ({t({ ko: "잔여", en: "rem." })} {Math.max(FDP_LIMITS.monthly - monthly, 0).toFixed(1)}h)
+                          </span>
                         </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className={cn("h-full rounded-full transition-all", fdpBarColor(monthlyPct))}
-                          style={{ width: `${monthlyPct}%` }}
-                        />
-                      </div>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex h-2 rounded-full bg-muted overflow-hidden cursor-help">
+                            {monthlySegs.map((s) => (
+                              <div
+                                key={s.key}
+                                className={s.color}
+                                style={{ width: `${s.width}%` }}
+                              />
+                            ))}
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="top"
+                          hideArrow
+                          className="bg-popover text-popover-foreground border border-border shadow-md"
+                        >
+                          <div className="space-y-0.5 text-xs tabular-nums">
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-block h-2 w-2 rounded-full bg-success" />
+                              {t({ ko: "실제", en: "Actual" })}{" "}
+                              <span className="font-medium">{monthlyCompleted}h</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-block h-2 w-2 rounded-full bg-warning" />
+                              {t({ ko: "예상", en: "Expected" })}{" "}
+                              <span className="font-medium">{monthlyPlanned}h</span>
+                            </div>
+                          </div>
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
 
                     {/* 누적(연) */}
@@ -530,32 +632,45 @@ export function CrewScheduleDetailPanel({
                           <span className="ml-1 font-mono text-muted-foreground/70">({yearlySubLabel})</span>
                         </span>
                         <div className="flex items-center gap-2">
-                          {totalPct >= 90 && (
-                            <Badge
-                              variant="outline"
-                              className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-                            >
-                              {t({ ko: "한계 임박", en: "Near Limit" })}
-                            </Badge>
-                          )}
                           <span className="font-mono text-sm text-foreground">
-                            {flightHours?.totalHours != null
-                              ? `${total}h / ${FDP_LIMITS.yearly}h`
-                              : `-`}
+                            {Math.round(total * 10) / 10}h / {FDP_LIMITS.yearly}h
                           </span>
-                          {flightHours?.totalHours != null && (
-                            <span className="text-xs text-muted-foreground">
-                              ({t({ ko: "잔여", en: "rem." })} {Math.max(FDP_LIMITS.yearly - total, 0)}h)
-                            </span>
-                          )}
+                          <span className="text-xs text-muted-foreground">
+                            ({t({ ko: "잔여", en: "rem." })} {Math.max(FDP_LIMITS.yearly - total, 0).toFixed(1)}h)
+                          </span>
                         </div>
                       </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className={cn("h-full rounded-full transition-all", fdpBarColor(totalPct))}
-                          style={{ width: `${totalPct}%` }}
-                        />
-                      </div>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex h-2 rounded-full bg-muted overflow-hidden cursor-help">
+                            {yearlySegs.map((s) => (
+                              <div
+                                key={s.key}
+                                className={s.color}
+                                style={{ width: `${s.width}%` }}
+                              />
+                            ))}
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="top"
+                          hideArrow
+                          className="bg-popover text-popover-foreground border border-border shadow-md"
+                        >
+                          <div className="space-y-0.5 text-xs tabular-nums">
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-block h-2 w-2 rounded-full bg-success" />
+                              {t({ ko: "실제", en: "Actual" })}{" "}
+                              <span className="font-medium">{yearlyCompleted}h</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-block h-2 w-2 rounded-full bg-warning" />
+                              {t({ ko: "예상", en: "Expected" })}{" "}
+                              <span className="font-medium">{yearlyPlanned}h</span>
+                            </div>
+                          </div>
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
 
                     {/* Next Available 구분선 */}
@@ -1073,6 +1188,203 @@ export function CrewScheduleDetailPanel({
                     </div>
                   </>
                 )}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Tab: Logbook — schedules prop 에서 FINISHED 운항만 derive. 표준 파일럿 logbook 컬럼 양식 유지.
+              MULTI/SINGLE-ENGINE → TOTAL TIME 단일 컬럼으로 통합. BE 미지원 컬럼(LANDINGS/VIA/INSTRUCTOR/XC/NIGHT
+              /INSTRUMENT/APPROACHES/HOLDS) 은 양식 보존 위해 헤더는 두고 셀은 em-dash 표시. */}
+          <TabsContent value="logbook" className="p-4 mt-0">
+            {logbookRows.length === 0 ? (
+              <EmptyState
+                message={t({
+                  ko: "완료된 운항이 없습니다.",
+                  en: "No completed flights.",
+                })}
+              />
+            ) : (
+              <div className="rounded-lg border bg-card overflow-clip">
+                <ScrollArea
+                  type="always"
+                  className="w-full [&>[data-slot=scroll-area-viewport]>div]:!block"
+                >
+                  <table className="w-full text-xs font-mono tabular-nums border-collapse">
+                    <thead>
+                      <tr className="bg-muted text-muted-foreground border-b">
+                        <th className="sticky left-0 z-10 bg-muted px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "날짜", en: "Date" })}
+                        </th>
+                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "기종", en: "Type" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "총 시간", en: "Total Time" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "착륙", en: "Landings" })}
+                        </th>
+                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "등록기호", en: "Registration" })}
+                        </th>
+                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "출발", en: "From" })}
+                        </th>
+                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "경유", en: "Via" })}
+                        </th>
+                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "도착", en: "To" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          PIC
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "교관", en: "Instructor" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          SIC
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          XC
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "교육 수강", en: "Instruction Received" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "야간", en: "Night" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "계기 모의", en: "Instrument Simulated" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "계기 실제", en: "Instrument Actual" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "접근", en: "Approaches" })}
+                        </th>
+                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
+                          {t({ ko: "체공", en: "Holds" })}
+                        </th>
+                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider whitespace-nowrap">
+                          {t({ ko: "비고", en: "Remarks" })}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {logbookRows.map((r) => (
+                        <tr
+                          key={r.id}
+                          className="border-b last:border-b-0 hover:bg-muted/40 transition-colors"
+                        >
+                          <td className="sticky left-0 z-[5] bg-card px-2 py-1.5 border-r whitespace-nowrap text-foreground">
+                            {r.date || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
+                            {r.type || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-foreground">
+                            {r.totalTime > 0 ? r.totalTime.toFixed(1) : "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
+                            {r.registration || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
+                            {r.from || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
+                            {r.to || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-foreground">
+                            {r.pic !== null ? r.pic.toFixed(1) : "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-foreground">
+                            {r.sic !== null ? r.sic.toFixed(1) : "—"}
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
+                            —
+                          </td>
+                          <td className="px-2 py-1.5 whitespace-nowrap text-foreground max-w-[200px] truncate" title={r.remarks || undefined}>
+                            {r.remarks || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                      {/* 합계 행 — TOTAL/PIC/SIC 컬럼만 합산. 빈 컬럼은 — 유지. */}
+                      {(() => {
+                        const sumTotal = logbookRows.reduce(
+                          (a, r) => a + r.totalTime,
+                          0,
+                        );
+                        const sumPic = logbookRows.reduce(
+                          (a, r) => a + (r.pic ?? 0),
+                          0,
+                        );
+                        const sumSic = logbookRows.reduce(
+                          (a, r) => a + (r.sic ?? 0),
+                          0,
+                        );
+                        return (
+                          <tr className="bg-muted/60 font-semibold border-t-2 border-border">
+                            <td className="sticky left-0 z-[5] bg-muted/60 px-2 py-2 border-r whitespace-nowrap uppercase tracking-wider text-xs text-muted-foreground">
+                              {t({ ko: "합계", en: "Total" })}
+                            </td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-right text-foreground">
+                              {sumTotal.toFixed(1)}
+                            </td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-right text-foreground">
+                              {sumPic > 0 ? sumPic.toFixed(1) : "—"}
+                            </td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-right text-foreground">
+                              {sumSic > 0 ? sumSic.toFixed(1) : "—"}
+                            </td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
+                            <td className="px-2 py-2 text-muted-foreground">—</td>
+                          </tr>
+                        );
+                      })()}
+                    </tbody>
+                  </table>
+                </ScrollArea>
               </div>
             )}
           </TabsContent>

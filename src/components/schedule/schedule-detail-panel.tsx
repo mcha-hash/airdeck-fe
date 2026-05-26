@@ -98,6 +98,11 @@ type FormState = {
   memo: string;
   passengerCount: number;
   delayReason: string;
+  // 연료 (kg, 소수 2자리). BE 스펙: example 출발 850 / 도착 300 / 소비 550.
+  // 0 = 미입력 의미 — PUT body 에서 falsy 시 undefined 로 변환해 부분 갱신 보장.
+  departureFuel: number;
+  arrivalFuel: number;
+  fuelConsumed: number;
 };
 
 const emptyForm: FormState = {
@@ -112,6 +117,9 @@ const emptyForm: FormState = {
   memo: "",
   passengerCount: 0,
   delayReason: "",
+  departureFuel: 0,
+  arrivalFuel: 0,
+  fuelConsumed: 0,
 };
 
 export function ScheduleDetailPanel({
@@ -200,6 +208,9 @@ export function ScheduleDetailPanel({
         memo: schedule?.memo ?? fb?.memo ?? "",
         passengerCount: schedule?.passengerCount ?? fb?.passengerCount ?? 0,
         delayReason: schedule?.delayReason ?? fb?.delayReason ?? "",
+        departureFuel: schedule?.departureFuel ?? fb?.departureFuel ?? 0,
+        arrivalFuel: schedule?.arrivalFuel ?? fb?.arrivalFuel ?? 0,
+        fuelConsumed: schedule?.fuelConsumed ?? fb?.fuelConsumed ?? 0,
       });
       setAtd(formatLocalTime(schedule?.atd ?? fb?.atd));
       setAta(formatLocalTime(schedule?.ata ?? fb?.ata));
@@ -268,6 +279,9 @@ export function ScheduleDetailPanel({
           callsign: form.callsign || undefined,
           routeDescription: form.routeDescription || undefined,
           memo: form.memo || undefined,
+          departureFuel: form.departureFuel || undefined,
+          arrivalFuel: form.arrivalFuel || undefined,
+          fuelConsumed: form.fuelConsumed || undefined,
         };
         console.info("[createSchedule] body", body);
         const created = await createMutation.mutateAsync(body);
@@ -293,6 +307,9 @@ export function ScheduleDetailPanel({
             schedule?.reservationContractId ??
             fallbackSchedule?.reservationContractId ??
             undefined,
+          departureFuel: form.departureFuel || undefined,
+          arrivalFuel: form.arrivalFuel || undefined,
+          fuelConsumed: form.fuelConsumed || undefined,
         };
         console.info("[updateSchedule] body", {
           scheduleId,
@@ -847,6 +864,12 @@ export function ScheduleDetailPanel({
                   }
                   onSaveDelayReason={handleSaveDelayReason}
                   isDelayReasonSaving={delayReasonMutation.isPending}
+                  departureFuel={form.departureFuel}
+                  arrivalFuel={form.arrivalFuel}
+                  fuelConsumed={form.fuelConsumed}
+                  onDepartureFuelChange={(v) => update({ departureFuel: v })}
+                  onArrivalFuelChange={(v) => update({ arrivalFuel: v })}
+                  onFuelConsumedChange={(v) => update({ fuelConsumed: v })}
                 />
 
                 <ScheduleCrewTab

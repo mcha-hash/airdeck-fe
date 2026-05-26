@@ -57,7 +57,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
 import {
-  EllipsisIfTruncated,
+  BarCallsignLabel,
   HourGridLines,
   HourLabelsBand,
   LOCKED_STATUSES,
@@ -1317,7 +1317,8 @@ export function FleetScheduleTimelineView({
                                     }
                                     className={cn(
                                       "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
-                                      showText && "p-1 pb-2",
+                                      // 좌우 padding 0 — BarCallsignLabel 이 hasSidePanels=true 일 때 inset-x-[14px] 로 사이드 영역 회피.
+                                      showText && "py-1 pb-2",
                                       getBarColor(status).bg,
                                       getBarColor(status).border,
                                       locked
@@ -1327,26 +1328,39 @@ export function FleetScheduleTimelineView({
                                           : "cursor-grab",
                                     )}
                                   >
-                                    {showText && (
-                                      <EllipsisIfTruncated
-                                        text={
-                                          schedule.callsign ??
-                                          schedule.scheduleNo ??
-                                          schedule.aircraftId ??
-                                          "-"
-                                        }
-                                        className="text-xs font-bold leading-none"
-                                        hideWhenTruncated
-                                      />
-                                    )}
-                                    {showText && (
-                                      <RouteCodesFit
-                                        dep={
-                                          schedule.departureHeliportId ?? "-"
-                                        }
-                                        arr={schedule.arrivalHeliportId ?? "-"}
-                                      />
-                                    )}
+                                    {/* callsign 라벨 — BarCallsignLabel 단독으로 가로/세로/숨김 자동 결정.
+                                        hasSidePanels=true 일 때 RouteCodesFit 사이드 영역(14px) 회피.
+                                        30일 뷰는 셀이 너무 좁아 사이드 영역 의미 없으므로 표시 안 함. */}
+                                    {(() => {
+                                      const hasSidePanels =
+                                        showText && durationDays !== 30;
+                                      return (
+                                        <>
+                                          <BarCallsignLabel
+                                            text={
+                                              schedule.callsign ||
+                                              schedule.scheduleNo ||
+                                              schedule.aircraftId ||
+                                              ""
+                                            }
+                                            durationDays={durationDays}
+                                            hasSidePanels={hasSidePanels}
+                                          />
+                                          {hasSidePanels && (
+                                            <RouteCodesFit
+                                              dep={
+                                                schedule.departureHeliportId ??
+                                                "-"
+                                              }
+                                              arr={
+                                                schedule.arrivalHeliportId ??
+                                                "-"
+                                              }
+                                            />
+                                          )}
+                                        </>
+                                      );
+                                    })()}
                                     {/* ② 운항 문서 준비 인디케이터 — bar 하단 segmented strip (F/W/B 좌→우). 30일 뷰는 셀이 너무 좁아 의미 없으므로 숨김 */}
                                     {durationDays !== 30 && (
                                     <div className="absolute bottom-0 left-0 right-0 h-[5px] flex pointer-events-none z-[2]">
