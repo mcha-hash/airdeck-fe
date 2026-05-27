@@ -23,6 +23,7 @@ import {
   TrendingUp,
   Upload,
   Download,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -40,9 +41,27 @@ import { CREW_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
+import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { components } from "@/types/api";
 import { useLanguage } from "@/components/layout/language-provider";
+import { safePdfFilename } from "@/lib/pdf-utils";
+import {
+  buildExperienceRows,
+  generateFlightExperienceCertificatePdfBlob,
+  EXPERIENCE_PERIOD_OPTIONS,
+} from "@/lib/flight-experience-certificate-pdf";
+import {
+  buildCareerRows,
+  generateFlightCareerCertificatePdfBlob,
+} from "@/lib/flight-career-certificate-pdf";
 
 type CrewExperience = components["schemas"]["CrewExperienceResponse"];
 
@@ -58,21 +77,27 @@ interface CrewScheduleDetailPanelProps {
 // 주 단위 한도는 규정상 명시 없음 → 진척바 미표시 (이번 주 비행시간은 헤더 KPI 에서 정보 표시).
 // 사내 운항규정(OM)에 별도 한도가 있을 경우 그 값으로 교체할 것.
 const FDP_LIMITS = {
-  monthly: 100,  // 시행규칙 — 28일 100시간
-  yearly: 1000,  // 시행규칙 — 365일 1000시간
+  monthly: 100, // 시행규칙 — 28일 100시간
+  yearly: 1000, // 시행규칙 — 365일 1000시간
 } as const;
 
 // CrewRole 색상 (style-guide §3)
 const CREW_ROLE_COLOR: Record<string, string> = {
   PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   SIC: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-  LOADMASTER: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-  MAINTENANCE: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  LOADMASTER:
+    "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+  MAINTENANCE:
+    "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
 };
 
 function crewRoleColor(role: string | undefined): string {
-  if (!role) return "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
-  return CREW_ROLE_COLOR[role.toUpperCase()] ?? "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
+  if (!role)
+    return "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
+  return (
+    CREW_ROLE_COLOR[role.toUpperCase()] ??
+    "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30"
+  );
 }
 
 function formatDate(val: string | undefined): string {
@@ -80,7 +105,11 @@ function formatDate(val: string | undefined): string {
   try {
     const d = new Date(val);
     if (Number.isNaN(d.getTime())) return val;
-    return d.toLocaleDateString("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit" });
+    return d.toLocaleDateString("ko-KR", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
   } catch {
     return val;
   }
@@ -112,14 +141,20 @@ function ExpiryWarning({
 
   if (isExpired) {
     return (
-      <Badge variant="outline" className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30 ml-1">
+      <Badge
+        variant="outline"
+        className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30 ml-1"
+      >
         {t({ ko: "만료됨", en: "Expired" })}
       </Badge>
     );
   }
   if (isSoon) {
     return (
-      <Badge variant="outline" className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 ml-1">
+      <Badge
+        variant="outline"
+        className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 ml-1"
+      >
         D-{days}
       </Badge>
     );
@@ -127,18 +162,41 @@ function ExpiryWarning({
   return null;
 }
 
-function InfoRow({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
+function InfoRow({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+}) {
   return (
     <div className="flex items-start gap-2">
-      <dt className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5">{label}</dt>
-      <dd className={cn("text-sm text-foreground flex-1", mono && "font-mono text-xs text-muted-foreground")}>
+      <dt className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5">
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          "text-sm text-foreground flex-1",
+          mono && "font-mono text-xs text-muted-foreground",
+        )}
+      >
         {value ?? "-"}
       </dd>
     </div>
   );
 }
 
-function SectionCard({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
+function SectionCard({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="rounded-lg border p-3 space-y-3 bg-card">
       <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -159,7 +217,10 @@ function EmptyState({ message }: { message: string }) {
 }
 
 /** 스케줄 날짜 기준 "오늘/내일/D-N" 라벨 */
-function flightDateLabel(dateStr: string | undefined, t: (m: { ko: string; en: string }) => string): string | null {
+function flightDateLabel(
+  dateStr: string | undefined,
+  t: (m: { ko: string; en: string }) => string,
+): string | null {
   if (!dateStr) return null;
   const days = daysUntil(dateStr);
   if (days === null || days < 0) return null;
@@ -181,7 +242,8 @@ export function CrewScheduleDetailPanel({
 
   // crewMember(list 캐시) + detail(상세 캐시) 병합 — detail 오면 덮어쓰기
   const data = detailQuery.data ?? crewMember;
-  const experiences: CrewExperience[] = (detailQuery.data as { experiences?: CrewExperience[] })?.experiences ?? [];
+  const experiences: CrewExperience[] =
+    (detailQuery.data as { experiences?: CrewExperience[] })?.experiences ?? [];
 
   // BE flag — CrewMemberResponse 에 직접 존재
   const licenseExpiringSoon = data.licenseExpiringSoon;
@@ -289,9 +351,7 @@ export function CrewScheduleDetailPanel({
     "flight-experience-certificate",
     empNo ? empNo : null,
   );
-  const careerUploadMutation = useUploadDocument(
-    "flight-career-certificate",
-  );
+  const careerUploadMutation = useUploadDocument("flight-career-certificate");
   const experienceUploadMutation = useUploadDocument(
     "flight-experience-certificate",
   );
@@ -306,6 +366,61 @@ export function CrewScheduleDetailPanel({
       ? "flight-career-certificate"
       : "flight-experience-certificate";
   const currentCertFiles = currentCertQuery.data ?? [];
+
+  // ─── Make PDF (비행 경험/경력 증명서) ───────────────────────────────────────
+  // FPL/PAX/W&B/Aircraft Logbook 과 동일 컨벤션: 양식을 클라이언트에서 PDF 생성 → 자동 업로드.
+  // 두 종 모두 지원. trailing _N suffix 는 종류별 currentCertFiles 기반으로 분리 계산.
+  const [experienceDialogOpen, setExperienceDialogOpen] = React.useState(false);
+  const [experiencePeriodDays, setExperiencePeriodDays] = React.useState(90);
+  const [careerDialogOpen, setCareerDialogOpen] = React.useState(false);
+
+  const experienceRows = empNo
+    ? buildExperienceRows(assignedSchedules, {
+        employeeNo: empNo,
+        rangeDays: experiencePeriodDays,
+        fallbackRole: data.crewRole ?? undefined,
+      })
+    : [];
+
+  const careerRows = buildCareerRows(experiences);
+
+  const experienceFiles = experienceFilesQuery.data ?? [];
+  const careerFiles = careerFilesQuery.data ?? [];
+
+  // FPL/W&B/Logbook 과 동일 패턴 — trailing _N max+1.
+  function nextPdfIndex(files: { originalFilename?: string }[]): number {
+    const indices = files
+      .map((f) => {
+        const m = (f.originalFilename ?? "").match(/_(\d+)(?:\.pdf)?$/i);
+        return m ? Number(m[1]) : 0;
+      })
+      .filter((n) => n > 0);
+    return indices.length > 0 ? Math.max(...indices) + 1 : 1;
+  }
+  const nextExperienceCertIndex = nextPdfIndex(experienceFiles);
+  const nextCareerCertIndex = nextPdfIndex(careerFiles);
+
+  const buildExperiencePdfProps = () => {
+    const today = new Date();
+    const from = new Date(today);
+    from.setDate(today.getDate() - experiencePeriodDays);
+    const ymd = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return {
+      employeeNo: empNo,
+      crewName: data.crewName ?? "",
+      rows: experienceRows,
+      periodLabel: `${ymd(from)} ~ ${ymd(today)}`,
+    };
+  };
+
+  const buildCareerPdfProps = () => ({
+    employeeNo: empNo,
+    crewName: data.crewName ?? "",
+    birthDate: data.birthDate ?? undefined,
+    serialNo: nextCareerCertIndex,
+    rows: careerRows,
+  });
 
   const handleCertFilePick = () => certFileInputRef.current?.click();
   const handleCertFileChange = async (
@@ -367,10 +482,20 @@ export function CrewScheduleDetailPanel({
 
   // 스케줄 상태 카운트
   const statusCount = {
-    upcoming: assignedSchedules.filter((s) => ["PENDING", "PLANNED", "CONFIRMED"].includes((s.status ?? "").toUpperCase())).length,
-    inFlight: assignedSchedules.filter((s) => (s.status ?? "").toUpperCase() === "IN_FLIGHT").length,
-    finished: assignedSchedules.filter((s) => (s.status ?? "").toUpperCase() === "FINISHED").length,
-    canceled: assignedSchedules.filter((s) => (s.status ?? "").toUpperCase() === "CANCELED").length,
+    upcoming: assignedSchedules.filter((s) =>
+      ["PENDING", "PLANNED", "CONFIRMED"].includes(
+        (s.status ?? "").toUpperCase(),
+      ),
+    ).length,
+    inFlight: assignedSchedules.filter(
+      (s) => (s.status ?? "").toUpperCase() === "IN_FLIGHT",
+    ).length,
+    finished: assignedSchedules.filter(
+      (s) => (s.status ?? "").toUpperCase() === "FINISHED",
+    ).length,
+    canceled: assignedSchedules.filter(
+      (s) => (s.status ?? "").toUpperCase() === "CANCELED",
+    ).length,
   };
 
   return (
@@ -409,7 +534,9 @@ export function CrewScheduleDetailPanel({
                 {data.crewName ?? "-"}
               </h2>
               {data.nameEn && (
-                <span className="text-sm text-muted-foreground">{data.nameEn}</span>
+                <span className="text-sm text-muted-foreground">
+                  {data.nameEn}
+                </span>
               )}
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -428,7 +555,10 @@ export function CrewScheduleDetailPanel({
                   className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 flex items-center gap-1"
                 >
                   <AlertTriangle className="h-3 w-3" />
-                  {t({ ko: "면허/신검 만료 임박", en: "License/Medical Expiring" })}
+                  {t({
+                    ko: "면허/신검 만료 임박",
+                    en: "License/Medical Expiring",
+                  })}
                 </Badge>
               )}
             </div>
@@ -445,43 +575,66 @@ export function CrewScheduleDetailPanel({
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
               {t({ ko: "이번 주", en: "This Week" })}
-              <span className="ml-1 font-mono text-muted-foreground/70">({weeklySubLabel})</span>
+              <span className="ml-1 font-mono text-muted-foreground/70">
+                ({weeklySubLabel})
+              </span>
             </span>
-            <span className="text-sm font-semibold text-foreground">{flightHours.weeklyHours}h</span>
+            <span className="text-sm font-semibold text-foreground">
+              {flightHours.weeklyHours}h
+            </span>
           </div>
           {/* 이번 달 */}
           <div className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
               {t({ ko: "이번 달", en: "This Month" })}
-              <span className="ml-1 font-mono text-muted-foreground/70">({monthlySubLabel})</span>
+              <span className="ml-1 font-mono text-muted-foreground/70">
+                ({monthlySubLabel})
+              </span>
             </span>
-            <span className="text-sm font-semibold text-foreground">{flightHours.monthlyHours}h</span>
+            <span className="text-sm font-semibold text-foreground">
+              {flightHours.monthlyHours}h
+            </span>
           </div>
           {/* 누적(연) */}
           <div className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
               {t({ ko: "누적(연)", en: "YTD" })}
-              <span className="ml-1 font-mono text-muted-foreground/70">({yearlySubLabel})</span>
+              <span className="ml-1 font-mono text-muted-foreground/70">
+                ({yearlySubLabel})
+              </span>
             </span>
-            <span className="text-sm font-semibold text-foreground">{flightHours.totalHours}h</span>
+            <span className="text-sm font-semibold text-foreground">
+              {flightHours.totalHours}h
+            </span>
           </div>
           {/* 배정 스케줄 + 상태별 인라인 카운터 */}
           <div className="flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground">{t({ ko: "스케줄", en: "Schedules" })}</span>
-            <span className="text-sm font-semibold text-foreground">{assignedSchedules.length}</span>
+            <span className="text-xs text-muted-foreground">
+              {t({ ko: "스케줄", en: "Schedules" })}
+            </span>
+            <span className="text-sm font-semibold text-foreground">
+              {assignedSchedules.length}
+            </span>
             {assignedSchedules.length > 0 && (
               <span className="text-xs text-muted-foreground">
                 ({t({ ko: "예정", en: "Upcoming" })}{" "}
-                <span className="font-semibold text-foreground">{statusCount.upcoming}</span>
+                <span className="font-semibold text-foreground">
+                  {statusCount.upcoming}
+                </span>
                 <span className="mx-1">·</span>
                 {t({ ko: "운항중", en: "Active" })}{" "}
-                <span className="font-semibold text-foreground">{statusCount.inFlight}</span>
+                <span className="font-semibold text-foreground">
+                  {statusCount.inFlight}
+                </span>
                 <span className="mx-1">·</span>
                 {t({ ko: "완료", en: "Done" })}{" "}
-                <span className="font-semibold text-foreground">{statusCount.finished}</span>)
+                <span className="font-semibold text-foreground">
+                  {statusCount.finished}
+                </span>
+                )
               </span>
             )}
           </div>
@@ -492,16 +645,25 @@ export function CrewScheduleDetailPanel({
       {detailQuery.isFetching && (
         <div className="flex-none flex items-center gap-1.5 px-4 py-1 bg-muted/30">
           <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-          <span className="text-xs text-muted-foreground">{t({ ko: "불러오는 중…", en: "Loading…" })}</span>
+          <span className="text-xs text-muted-foreground">
+            {t({ ko: "불러오는 중…", en: "Loading…" })}
+          </span>
         </div>
       )}
 
       {/* 탭 */}
-      <Tabs defaultValue="profile" className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <Tabs
+        defaultValue="profile"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
         <div className="px-4 mt-4 mb-4 flex-none">
           <TabsList className="grid w-full grid-cols-5">
-            <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
-            <TabsTrigger value="license">{t({ ko: "면허·신검", en: "License & Medical" })}</TabsTrigger>
+            <TabsTrigger value="profile">
+              {t({ ko: "프로필", en: "Profile" })}
+            </TabsTrigger>
+            <TabsTrigger value="license">
+              {t({ ko: "면허·신검", en: "License & Medical" })}
+            </TabsTrigger>
             <TabsTrigger value="schedules">
               {t({ ko: "스케줄", en: "Schedules" })}
               {assignedSchedules.length > 0 && (
@@ -521,7 +683,9 @@ export function CrewScheduleDetailPanel({
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+            <TabsTrigger value="system">
+              {t({ ko: "시스템", en: "System" })}
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -553,33 +717,37 @@ export function CrewScheduleDetailPanel({
               // (그대로 두면 ":00" 추가 시 ISO datetime 파싱 실패 → null → "즉시 가용" 오표시).
               let nextAvailableDate: Date | null = null;
               const candidates = assignedSchedules.filter(
-                (s) => (s.status ?? "").toUpperCase() !== "CANCELED"
+                (s) => (s.status ?? "").toUpperCase() !== "CANCELED",
               );
               if (candidates.length > 0) {
-                const latestEta = candidates.reduce<{ date: string; etaHhmm: string } | null>(
-                  (best, s) => {
-                    if (!s.flightDate) return best;
-                    const etaHhmm = formatLocalTime(s.eta); // 항상 "HH:mm" 또는 ""
-                    if (!best) return { date: s.flightDate, etaHhmm };
-                    if (s.flightDate > best.date) return { date: s.flightDate, etaHhmm };
-                    if (s.flightDate === best.date && etaHhmm > best.etaHhmm)
-                      return { date: s.flightDate, etaHhmm };
-                    return best;
-                  },
-                  null
-                );
+                const latestEta = candidates.reduce<{
+                  date: string;
+                  etaHhmm: string;
+                } | null>((best, s) => {
+                  if (!s.flightDate) return best;
+                  const etaHhmm = formatLocalTime(s.eta); // 항상 "HH:mm" 또는 ""
+                  if (!best) return { date: s.flightDate, etaHhmm };
+                  if (s.flightDate > best.date)
+                    return { date: s.flightDate, etaHhmm };
+                  if (s.flightDate === best.date && etaHhmm > best.etaHhmm)
+                    return { date: s.flightDate, etaHhmm };
+                  return best;
+                }, null);
                 if (latestEta) {
                   const base = new Date(
-                    `${latestEta.date}T${latestEta.etaHhmm || "00:00"}:00`
+                    `${latestEta.date}T${latestEta.etaHhmm || "00:00"}:00`,
                   );
                   if (!Number.isNaN(base.getTime())) {
-                    nextAvailableDate = new Date(base.getTime() + 12 * 60 * 60 * 1000);
+                    nextAvailableDate = new Date(
+                      base.getTime() + 12 * 60 * 60 * 1000,
+                    );
                   }
                 }
               }
 
               const now = new Date();
-              const isAvailableNow = nextAvailableDate === null || nextAvailableDate <= now;
+              const isAvailableNow =
+                nextAvailableDate === null || nextAvailableDate <= now;
 
               function formatNextAvailable(d: Date): string {
                 const yyyy = d.getFullYear();
@@ -594,13 +762,17 @@ export function CrewScheduleDetailPanel({
                 const diffMs = d.getTime() - now.getTime();
                 const diffH = Math.ceil(diffMs / (1000 * 60 * 60));
                 const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-                if (diffDays > 0) return `D-${diffDays} · ${t({ ko: "잔여", en: "rem." })} ${diffH}h`;
+                if (diffDays > 0)
+                  return `D-${diffDays} · ${t({ ko: "잔여", en: "rem." })} ${diffH}h`;
                 return `${t({ ko: "잔여", en: "rem." })} ${diffH}h`;
               }
 
               return (
                 <SectionCard
-                  title={t({ ko: "비행 근무 시간 (FDP)", en: "Flight Duty Period (FDP)" })}
+                  title={t({
+                    ko: "비행 근무 시간 (FDP)",
+                    en: "Flight Duty Period (FDP)",
+                  })}
                   icon={<TrendingUp className="h-4 w-4 text-primary" />}
                 >
                   <p className="text-xs text-muted-foreground italic -mt-1">
@@ -615,14 +787,21 @@ export function CrewScheduleDetailPanel({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-muted-foreground">
                           {t({ ko: "이번 달", en: "This Month" })}
-                          <span className="ml-1 font-mono text-muted-foreground/70">({monthlySubLabel})</span>
+                          <span className="ml-1 font-mono text-muted-foreground/70">
+                            ({monthlySubLabel})
+                          </span>
                         </span>
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-sm text-foreground">
-                            {Math.round(monthly * 10) / 10}h / {FDP_LIMITS.monthly}h
+                            {Math.round(monthly * 10) / 10}h /{" "}
+                            {FDP_LIMITS.monthly}h
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            ({t({ ko: "잔여", en: "rem." })} {Math.max(FDP_LIMITS.monthly - monthly, 0).toFixed(1)}h)
+                            ({t({ ko: "잔여", en: "rem." })}{" "}
+                            {Math.max(FDP_LIMITS.monthly - monthly, 0).toFixed(
+                              1,
+                            )}
+                            h)
                           </span>
                         </div>
                       </div>
@@ -647,12 +826,16 @@ export function CrewScheduleDetailPanel({
                             <div className="flex items-center gap-1.5">
                               <span className="inline-block h-2 w-2 rounded-full bg-success" />
                               {t({ ko: "실제", en: "Actual" })}{" "}
-                              <span className="font-medium">{monthlyCompleted}h</span>
+                              <span className="font-medium">
+                                {monthlyCompleted}h
+                              </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="inline-block h-2 w-2 rounded-full bg-warning" />
                               {t({ ko: "예상", en: "Expected" })}{" "}
-                              <span className="font-medium">{monthlyPlanned}h</span>
+                              <span className="font-medium">
+                                {monthlyPlanned}h
+                              </span>
                             </div>
                           </div>
                         </TooltipContent>
@@ -664,14 +847,19 @@ export function CrewScheduleDetailPanel({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-muted-foreground">
                           {t({ ko: "누적(연)", en: "YTD" })}
-                          <span className="ml-1 font-mono text-muted-foreground/70">({yearlySubLabel})</span>
+                          <span className="ml-1 font-mono text-muted-foreground/70">
+                            ({yearlySubLabel})
+                          </span>
                         </span>
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-sm text-foreground">
-                            {Math.round(total * 10) / 10}h / {FDP_LIMITS.yearly}h
+                            {Math.round(total * 10) / 10}h / {FDP_LIMITS.yearly}
+                            h
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            ({t({ ko: "잔여", en: "rem." })} {Math.max(FDP_LIMITS.yearly - total, 0).toFixed(1)}h)
+                            ({t({ ko: "잔여", en: "rem." })}{" "}
+                            {Math.max(FDP_LIMITS.yearly - total, 0).toFixed(1)}
+                            h)
                           </span>
                         </div>
                       </div>
@@ -696,12 +884,16 @@ export function CrewScheduleDetailPanel({
                             <div className="flex items-center gap-1.5">
                               <span className="inline-block h-2 w-2 rounded-full bg-success" />
                               {t({ ko: "실제", en: "Actual" })}{" "}
-                              <span className="font-medium">{yearlyCompleted}h</span>
+                              <span className="font-medium">
+                                {yearlyCompleted}h
+                              </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="inline-block h-2 w-2 rounded-full bg-warning" />
                               {t({ ko: "예상", en: "Expected" })}{" "}
-                              <span className="font-medium">{yearlyPlanned}h</span>
+                              <span className="font-medium">
+                                {yearlyPlanned}h
+                              </span>
                             </div>
                           </div>
                         </TooltipContent>
@@ -749,16 +941,35 @@ export function CrewScheduleDetailPanel({
               icon={<User className="h-4 w-4 text-primary" />}
             >
               <dl className="space-y-2">
-                <InfoRow label={t({ ko: "성명 (한글)", en: "Name (KR)" })} value={data.crewName ?? "-"} />
-                <InfoRow label={t({ ko: "성명 (영문)", en: "Name (EN)" })} value={data.nameEn ?? "-"} />
-                <InfoRow label={t({ ko: "사번", en: "Emp No" })} value={data.employeeNo} mono />
-                <InfoRow label={t({ ko: "직위/역할", en: "Role" })} value={data.crewRole ?? "-"} />
-                <InfoRow label={t({ ko: "생년월일", en: "Birth Date" })} value={formatDate(data.birthDate)} />
+                <InfoRow
+                  label={t({ ko: "성명 (한글)", en: "Name (KR)" })}
+                  value={data.crewName ?? "-"}
+                />
+                <InfoRow
+                  label={t({ ko: "성명 (영문)", en: "Name (EN)" })}
+                  value={data.nameEn ?? "-"}
+                />
+                <InfoRow
+                  label={t({ ko: "사번", en: "Emp No" })}
+                  value={data.employeeNo}
+                  mono
+                />
+                <InfoRow
+                  label={t({ ko: "직위/역할", en: "Role" })}
+                  value={data.crewRole ?? "-"}
+                />
+                <InfoRow
+                  label={t({ ko: "생년월일", en: "Birth Date" })}
+                  value={formatDate(data.birthDate)}
+                />
                 <InfoRow
                   label={t({ ko: "체중 (kg)", en: "Weight" })}
                   value={data.weightKg != null ? `${data.weightKg} kg` : "-"}
                 />
-                <InfoRow label={t({ ko: "입사일", en: "Hire Date" })} value={formatDate(data.hireDate)} />
+                <InfoRow
+                  label={t({ ko: "입사일", en: "Hire Date" })}
+                  value={formatDate(data.hireDate)}
+                />
               </dl>
             </SectionCard>
 
@@ -771,7 +982,10 @@ export function CrewScheduleDetailPanel({
                   label={t({ ko: "전화번호", en: "Phone" })}
                   value={
                     data.phone ? (
-                      <a href={`tel:${data.phone}`} className="underline-offset-2 hover:underline">
+                      <a
+                        href={`tel:${data.phone}`}
+                        className="underline-offset-2 hover:underline"
+                      >
                         {data.phone}
                       </a>
                     ) : (
@@ -806,16 +1020,24 @@ export function CrewScheduleDetailPanel({
               icon={<Shield className="h-4 w-4 text-primary" />}
             >
               <dl className="space-y-2">
-                <InfoRow label={t({ ko: "면허 종류", en: "Type" })} value={data.licenseType ?? "-"} />
-                <InfoRow label={t({ ko: "면허 번호", en: "No" })} value={data.licenseNo ?? "-"} mono />
+                <InfoRow
+                  label={t({ ko: "면허 종류", en: "Type" })}
+                  value={data.licenseType ?? "-"}
+                />
+                <InfoRow
+                  label={t({ ko: "면허 번호", en: "No" })}
+                  value={data.licenseNo ?? "-"}
+                  mono
+                />
                 <div
                   className={cn(
                     "flex items-start gap-2 rounded-md px-2 py-1 -mx-2",
-                    daysUntil(data.licenseExpiry) !== null && daysUntil(data.licenseExpiry)! < 0
+                    daysUntil(data.licenseExpiry) !== null &&
+                      daysUntil(data.licenseExpiry)! < 0
                       ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
                       : licenseExpiringSoon
-                      ? "bg-yellow-500/5 dark:bg-yellow-500/15"
-                      : ""
+                        ? "bg-yellow-500/5 dark:bg-yellow-500/15"
+                        : "",
                   )}
                 >
                   <dt className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5">
@@ -823,7 +1045,10 @@ export function CrewScheduleDetailPanel({
                   </dt>
                   <dd className="text-sm text-foreground flex-1 flex items-center gap-1">
                     {formatDate(data.licenseExpiry)}
-                    <ExpiryWarning dateStr={data.licenseExpiry} beFlag={licenseExpiringSoon} />
+                    <ExpiryWarning
+                      dateStr={data.licenseExpiry}
+                      beFlag={licenseExpiringSoon}
+                    />
                   </dd>
                 </div>
               </dl>
@@ -837,11 +1062,12 @@ export function CrewScheduleDetailPanel({
                 <div
                   className={cn(
                     "flex items-start gap-2 rounded-md px-2 py-1 -mx-2",
-                    daysUntil(data.medicalExpiry) !== null && daysUntil(data.medicalExpiry)! < 0
+                    daysUntil(data.medicalExpiry) !== null &&
+                      daysUntil(data.medicalExpiry)! < 0
                       ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
                       : medicalExpiringSoon
-                      ? "bg-yellow-500/5 dark:bg-yellow-500/15"
-                      : ""
+                        ? "bg-yellow-500/5 dark:bg-yellow-500/15"
+                        : "",
                   )}
                 >
                   <dt className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5">
@@ -849,7 +1075,10 @@ export function CrewScheduleDetailPanel({
                   </dt>
                   <dd className="text-sm text-foreground flex-1 flex items-center gap-1">
                     {formatDate(data.medicalExpiry)}
-                    <ExpiryWarning dateStr={data.medicalExpiry} beFlag={medicalExpiringSoon} />
+                    <ExpiryWarning
+                      dateStr={data.medicalExpiry}
+                      beFlag={medicalExpiringSoon}
+                    />
                   </dd>
                 </div>
               </dl>
@@ -857,7 +1086,10 @@ export function CrewScheduleDetailPanel({
 
             {/* Type Rating / 보유 기종 경력 */}
             <SectionCard
-              title={t({ ko: "Type Rating / 보유 기종", en: "Type Rating / Qualified Types" })}
+              title={t({
+                ko: "Type Rating / 보유 기종",
+                en: "Type Rating / Qualified Types",
+              })}
               icon={<Plane className="h-4 w-4 text-primary" />}
             >
               {detailQuery.isLoading ? (
@@ -876,12 +1108,15 @@ export function CrewScheduleDetailPanel({
                 <div className="flex flex-wrap gap-2">
                   {(() => {
                     // aircraftType distinct + 누적시간 합산
-                    const typeMap = experiences.reduce<Record<string, number>>((acc, exp) => {
-                      const type = exp.aircraftType ?? "";
-                      if (!type) return acc;
-                      acc[type] = (acc[type] ?? 0) + (exp.flightHours ?? 0);
-                      return acc;
-                    }, {});
+                    const typeMap = experiences.reduce<Record<string, number>>(
+                      (acc, exp) => {
+                        const type = exp.aircraftType ?? "";
+                        if (!type) return acc;
+                        acc[type] = (acc[type] ?? 0) + (exp.flightHours ?? 0);
+                        return acc;
+                      },
+                      {},
+                    );
                     return Object.entries(typeMap).map(([type, hours]) => (
                       <Badge
                         key={type}
@@ -910,12 +1145,20 @@ export function CrewScheduleDetailPanel({
                   {t({ ko: "불러오는 중…", en: "Loading…" })}
                 </div>
               ) : experiences.length === 0 ? (
-                <EmptyState message={t({ ko: "등록된 비행 경력이 없습니다.", en: "No flight experience records." })} />
+                <EmptyState
+                  message={t({
+                    ko: "등록된 비행 경력이 없습니다.",
+                    en: "No flight experience records.",
+                  })}
+                />
               ) : (
                 <div className="space-y-3">
                   {/* 기종별 비행시간 가로 막대 차트 (최대 5개) */}
                   {(() => {
-                    const maxHours = Math.max(...experiences.map((e) => e.flightHours ?? 0), 1);
+                    const maxHours = Math.max(
+                      ...experiences.map((e) => e.flightHours ?? 0),
+                      1,
+                    );
                     const chartItems = experiences.slice(0, 5);
                     const remaining = experiences.length - 5;
                     return (
@@ -924,7 +1167,10 @@ export function CrewScheduleDetailPanel({
                           const hours = exp.flightHours ?? 0;
                           const pct = Math.round((hours / maxHours) * 100);
                           return (
-                            <div key={exp.id ?? idx} className="flex items-center gap-2">
+                            <div
+                              key={exp.id ?? idx}
+                              className="flex items-center gap-2"
+                            >
                               <span className="text-xs font-medium text-foreground w-20 shrink-0 truncate">
                                 {exp.aircraftType ?? "-"}
                               </span>
@@ -950,10 +1196,18 @@ export function CrewScheduleDetailPanel({
                   })()}
                   {/* 상세 테이블 */}
                   <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1">
-                    <span className="text-xs font-medium text-muted-foreground">{t({ ko: "기종", en: "Aircraft Type" })}</span>
-                    <span className="text-xs font-medium text-muted-foreground text-right">{t({ ko: "경력 유형", en: "Exp. Type" })}</span>
-                    <span className="text-xs font-medium text-muted-foreground text-right">{t({ ko: "비행시간", en: "Hours" })}</span>
-                    <span className="text-xs font-medium text-muted-foreground text-right">{t({ ko: "착륙 횟수", en: "Landings" })}</span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t({ ko: "기종", en: "Aircraft Type" })}
+                    </span>
+                    <span className="text-xs font-medium text-muted-foreground text-right">
+                      {t({ ko: "경력 유형", en: "Exp. Type" })}
+                    </span>
+                    <span className="text-xs font-medium text-muted-foreground text-right">
+                      {t({ ko: "비행시간", en: "Hours" })}
+                    </span>
+                    <span className="text-xs font-medium text-muted-foreground text-right">
+                      {t({ ko: "착륙 횟수", en: "Landings" })}
+                    </span>
 
                     {experiences.map((exp, idx) => (
                       <React.Fragment key={exp.id ?? idx}>
@@ -969,7 +1223,9 @@ export function CrewScheduleDetailPanel({
                           {exp.experienceType ?? "-"}
                         </div>
                         <div className="text-sm font-mono text-foreground text-right py-1 border-t border-border/40">
-                          {exp.flightHours != null ? `${exp.flightHours}h` : "-"}
+                          {exp.flightHours != null
+                            ? `${exp.flightHours}h`
+                            : "-"}
                         </div>
                         <div className="text-sm font-mono text-foreground text-right py-1 border-t border-border/40">
                           {exp.landingCount != null ? exp.landingCount : "-"}
@@ -982,10 +1238,17 @@ export function CrewScheduleDetailPanel({
                     </div>
                     <div className="pt-2 border-t border-border" />
                     <div className="text-sm font-semibold font-mono text-foreground text-right pt-2 border-t border-border">
-                      {experiences.reduce((sum, e) => sum + (e.flightHours ?? 0), 0)}h
+                      {experiences.reduce(
+                        (sum, e) => sum + (e.flightHours ?? 0),
+                        0,
+                      )}
+                      h
                     </div>
                     <div className="text-sm font-semibold font-mono text-foreground text-right pt-2 border-t border-border">
-                      {experiences.reduce((sum, e) => sum + (e.landingCount ?? 0), 0)}
+                      {experiences.reduce(
+                        (sum, e) => sum + (e.landingCount ?? 0),
+                        0,
+                      )}
                     </div>
                   </div>
                 </div>
@@ -993,18 +1256,36 @@ export function CrewScheduleDetailPanel({
             </SectionCard>
             {/* Endorsement / Recurrency placeholder */}
             <SectionCard
-              title={t({ ko: "특수 자격 / Currency", en: "Endorsements / Currency" })}
+              title={t({
+                ko: "특수 자격 / Currency",
+                en: "Endorsements / Currency",
+              })}
               icon={<Shield className="h-4 w-4 text-primary" />}
             >
               <div className="rounded-md border border-dashed bg-muted/30 p-4 space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "BE 연동 예정 항목", en: "Pending backend integration" })}
+                  {t({
+                    ko: "BE 연동 예정 항목",
+                    en: "Pending backend integration",
+                  })}
                 </p>
                 <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
-                  <li>NVG / IFR / External Load / Mountain / Offshore {t({ ko: "자격", en: "qualifications" })}</li>
-                  <li>90{t({ ko: "일 이착륙 currency (Day/Night/IFR)", en: "-day landing currency (Day/Night/IFR)" })}</li>
+                  <li>
+                    NVG / IFR / External Load / Mountain / Offshore{" "}
+                    {t({ ko: "자격", en: "qualifications" })}
+                  </li>
+                  <li>
+                    90
+                    {t({
+                      ko: "일 이착륙 currency (Day/Night/IFR)",
+                      en: "-day landing currency (Day/Night/IFR)",
+                    })}
+                  </li>
                   <li>ICAO English Level (4/5/6)</li>
-                  <li>CRM · Sim check · Line check {t({ ko: "만료일", en: "expiry dates" })}</li>
+                  <li>
+                    CRM · Sim check · Line check{" "}
+                    {t({ ko: "만료일", en: "expiry dates" })}
+                  </li>
                 </ul>
               </div>
             </SectionCard>
@@ -1013,7 +1294,12 @@ export function CrewScheduleDetailPanel({
           {/* Tab: Schedules */}
           <TabsContent value="schedules" className="p-4 mt-0">
             {assignedSchedules.length === 0 ? (
-              <EmptyState message={t({ ko: "배정된 운항 스케줄이 없습니다.", en: "No assigned flight schedules." })} />
+              <EmptyState
+                message={t({
+                  ko: "배정된 운항 스케줄이 없습니다.",
+                  en: "No assigned flight schedules.",
+                })}
+              />
             ) : (
               <div className="space-y-3">
                 {/* 예정 운항 시점 분포 — 오늘 / 이번 주 / 다음 주 / 이후 (Mon-start week) */}
@@ -1021,8 +1307,8 @@ export function CrewScheduleDetailPanel({
                   const upcomingByDate = assignedSchedules.filter(
                     (s) =>
                       ["PENDING", "PLANNED", "CONFIRMED"].includes(
-                        (s.status ?? "").toUpperCase()
-                      ) && s.flightDate
+                        (s.status ?? "").toUpperCase(),
+                      ) && s.flightDate,
                   );
                   if (upcomingByDate.length === 0) return null;
 
@@ -1107,7 +1393,7 @@ export function CrewScheduleDetailPanel({
                             <span
                               className={cn(
                                 "inline-block h-2 w-2 rounded-full shrink-0",
-                                seg.color
+                                seg.color,
                               )}
                             />
                             {seg.label}
@@ -1137,11 +1423,17 @@ export function CrewScheduleDetailPanel({
                             </span>
                             <div className="flex items-center gap-1.5">
                               {dayLabel && (
-                                <Badge variant="outline" className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/20">
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/20"
+                                >
                                   {dayLabel}
                                 </Badge>
                               )}
-                              <StatusBadge config={SCHEDULE_STATUS} value={s.status} />
+                              <StatusBadge
+                                config={SCHEDULE_STATUS}
+                                value={s.status}
+                              />
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 text-sm text-foreground">
@@ -1157,7 +1449,8 @@ export function CrewScheduleDetailPanel({
                             {(s.etd || s.eta) && (
                               <span className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
-                                {formatLocalTime(s.etd)} – {formatLocalTime(s.eta)}
+                                {formatLocalTime(s.etd)} –{" "}
+                                {formatLocalTime(s.eta)}
                               </span>
                             )}
                             {s.aircraftId && (
@@ -1193,7 +1486,10 @@ export function CrewScheduleDetailPanel({
                             <span className="text-sm font-semibold text-foreground">
                               {s.scheduleNo ?? s.id ?? "-"}
                             </span>
-                            <StatusBadge config={SCHEDULE_STATUS} value={s.status} />
+                            <StatusBadge
+                              config={SCHEDULE_STATUS}
+                              value={s.status}
+                            />
                           </div>
                           <div className="flex items-center gap-1.5 text-sm text-foreground">
                             <span>{s.departureHeliportId ?? "-"}</span>
@@ -1208,7 +1504,8 @@ export function CrewScheduleDetailPanel({
                             {(s.etd || s.eta) && (
                               <span className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
-                                {formatLocalTime(s.etd)} – {formatLocalTime(s.eta)}
+                                {formatLocalTime(s.etd)} –{" "}
+                                {formatLocalTime(s.eta)}
                               </span>
                             )}
                             {s.aircraftId && (
@@ -1254,9 +1551,7 @@ export function CrewScheduleDetailPanel({
                     )}
                   </Button>
                   <Button
-                    variant={
-                      certKind === "experience" ? "secondary" : "ghost"
-                    }
+                    variant={certKind === "experience" ? "secondary" : "ghost"}
                     size="sm"
                     className="h-7 px-2 text-xs"
                     onClick={() => setCertKind("experience")}
@@ -1275,6 +1570,26 @@ export function CrewScheduleDetailPanel({
               </div>
 
               <div className="flex items-center gap-2">
+                {/* Make PDF — career/experience 양쪽 모두 지원. 종류별 다이얼로그로 분기. */}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    certKind === "experience"
+                      ? setExperienceDialogOpen(true)
+                      : setCareerDialogOpen(true)
+                  }
+                  disabled={!empNo}
+                  title={
+                    !empNo
+                      ? t({ ko: "사번 없음", en: "No employee no." })
+                      : undefined
+                  }
+                >
+                  <FileText className="mr-1 h-4 w-4" />
+                  {t({ ko: "PDF 생성", en: "Make PDF" })}
+                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -1355,22 +1670,287 @@ export function CrewScheduleDetailPanel({
           <TabsContent value="system" className="p-4 mt-0">
             <SectionCard title={t({ ko: "시스템 정보", en: "System Info" })}>
               <dl className="space-y-2">
-                <InfoRow label={t({ ko: "ID (shim)", en: "ID (shim)" })} value={data.id ?? data.employeeNo} mono />
-                <InfoRow label={t({ ko: "사번 (PK)", en: "Emp No (PK)" })} value={data.employeeNo} mono />
-                <InfoRow label={t({ ko: "연결 계정", en: "User ID" })} value={data.userId ?? "-"} mono />
-                <InfoRow label={t({ ko: "생성일시", en: "Created" })} value={data.createdAt ? new Date(data.createdAt).toLocaleString("ko-KR") : "-"} />
-                <InfoRow label={t({ ko: "수정일시", en: "Updated" })} value={data.updatedAt ? new Date(data.updatedAt).toLocaleString("ko-KR") : "-"} />
+                <InfoRow
+                  label={t({ ko: "ID (shim)", en: "ID (shim)" })}
+                  value={data.id ?? data.employeeNo}
+                  mono
+                />
+                <InfoRow
+                  label={t({ ko: "사번 (PK)", en: "Emp No (PK)" })}
+                  value={data.employeeNo}
+                  mono
+                />
+                <InfoRow
+                  label={t({ ko: "연결 계정", en: "User ID" })}
+                  value={data.userId ?? "-"}
+                  mono
+                />
+                <InfoRow
+                  label={t({ ko: "생성일시", en: "Created" })}
+                  value={
+                    data.createdAt
+                      ? new Date(data.createdAt).toLocaleString("ko-KR")
+                      : "-"
+                  }
+                />
+                <InfoRow
+                  label={t({ ko: "수정일시", en: "Updated" })}
+                  value={
+                    data.updatedAt
+                      ? new Date(data.updatedAt).toLocaleString("ko-KR")
+                      : "-"
+                  }
+                />
                 {data.deactivateReason && (
-                  <InfoRow label={t({ ko: "비활성 사유", en: "Deactivate Reason" })} value={data.deactivateReason} />
+                  <InfoRow
+                    label={t({ ko: "비활성 사유", en: "Deactivate Reason" })}
+                    value={data.deactivateReason}
+                  />
                 )}
                 {data.activateReason && (
-                  <InfoRow label={t({ ko: "활성화 사유", en: "Activate Reason" })} value={data.activateReason} />
+                  <InfoRow
+                    label={t({ ko: "활성화 사유", en: "Activate Reason" })}
+                    value={data.activateReason}
+                  />
                 )}
               </dl>
             </SectionCard>
           </TabsContent>
         </ScrollArea>
       </Tabs>
+
+      {/* 비행 경험 증명서 PDF 생성·자동 업로드 다이얼로그 — documents 탭 [Make PDF] 트리거. */}
+      <PdfPreviewDialog
+        open={experienceDialogOpen}
+        onOpenChange={setExperienceDialogOpen}
+        title={t({
+          ko: "비행 경험 증명서",
+          en: "Flight Experience Certificate",
+        })}
+        description={t({
+          ko: "현재 승무원의 완료된 운항 기록으로 자동 생성된 PDF 입니다. 기간을 바꾸면 다이얼로그를 다시 열어 재생성하세요.",
+          en: "Auto-generated PDF from this crew's completed flights. Change period and reopen the dialog to regenerate.",
+        })}
+        generateBlob={() =>
+          generateFlightExperienceCertificatePdfBlob(buildExperiencePdfProps())
+        }
+        filename={safePdfFilename({
+          prefix: "FLT_EXP_CERT",
+          scheduleNo: empNo,
+          flightDate: new Date().toISOString().slice(0, 10),
+          suffix: nextExperienceCertIndex,
+        })}
+        onUpload={async (file) => {
+          if (!empNo) return;
+          try {
+            await experienceUploadMutation.mutateAsync({ key: empNo, file });
+            toast.success(
+              t({
+                ko: `${file.name} 업로드 완료`,
+                en: `Uploaded ${file.name}`,
+              }),
+            );
+            setExperienceDialogOpen(false);
+          } catch (err) {
+            toast.error(
+              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+            );
+            console.error(err);
+          }
+        }}
+        uploadPending={experienceUploadMutation.isPending}
+        canUpload={Boolean(empNo) && experienceRows.length > 0}
+        uploadDisabledTitle={
+          !empNo
+            ? t({ ko: "사번 없음", en: "No employee no." })
+            : experienceRows.length === 0
+              ? t({ ko: "완료된 운항이 없습니다", en: "No completed flights" })
+              : undefined
+        }
+        testIdPrefix="flight-experience-certificate"
+        rightPanel={
+          <>
+            <div className="space-y-2 mx-1">
+              <label className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "기간", en: "Period" })}
+              </label>
+              <Select
+                value={String(experiencePeriodDays)}
+                onValueChange={(v) => setExperiencePeriodDays(Number(v))}
+              >
+                <SelectTrigger className="h-9 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EXPERIENCE_PERIOD_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.days} value={String(opt.days)}>
+                      {t(opt.label)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground italic">
+                {t({
+                  ko: "변경 후 [닫기] → 다시 [PDF 생성] 으로 재생성",
+                  en: "Close and reopen to regenerate after changing",
+                })}
+              </p>
+            </div>
+
+            <div className="rounded-lg border bg-card p-3 space-y-1.5 mx-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "포함된 기록", en: "Included records" })}
+              </p>
+              <p className="text-2xl font-semibold tabular-nums">
+                {experienceRows.length}
+                <span className="text-sm font-normal text-muted-foreground ml-1">
+                  {t({ ko: "건", en: "rows" })}
+                </span>
+              </p>
+              {experienceRows.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t({
+                    ko: "기간 내 완료된 운항이 없습니다.",
+                    en: "No completed flights in this period.",
+                  })}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-lg border bg-card p-3 space-y-1 mx-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "메타", en: "Meta" })}
+              </p>
+              <div className="text-xs space-y-0.5">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {t({ ko: "사번", en: "Emp No" })}
+                  </span>
+                  <span className="font-mono">{empNo || "-"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {t({ ko: "성명", en: "Name" })}
+                  </span>
+                  <span>{data.crewName ?? "-"}</span>
+                </div>
+              </div>
+            </div>
+          </>
+        }
+      />
+
+      {/* 비행 경력 증명서 PDF 생성·자동 업로드 다이얼로그 — documents 탭 [Make PDF] (career) 트리거. */}
+      <PdfPreviewDialog
+        open={careerDialogOpen}
+        onOpenChange={setCareerDialogOpen}
+        title={t({ ko: "비행 경력 증명서", en: "Flight Career Certificate" })}
+        description={t({
+          ko: "현재 승무원의 인적·자격·기종별 비행 경력으로 자동 생성된 PDF 입니다.",
+          en: "Auto-generated PDF from this crew's personal/license/aircraft-type career records.",
+        })}
+        generateBlob={() =>
+          generateFlightCareerCertificatePdfBlob(buildCareerPdfProps())
+        }
+        filename={safePdfFilename({
+          prefix: "FLT_CAR_CERT",
+          scheduleNo: empNo,
+          flightDate: new Date().toISOString().slice(0, 10),
+          suffix: nextCareerCertIndex,
+        })}
+        onUpload={async (file) => {
+          if (!empNo) return;
+          try {
+            await careerUploadMutation.mutateAsync({ key: empNo, file });
+            toast.success(
+              t({ ko: `${file.name} 업로드 완료`, en: `Uploaded ${file.name}` }),
+            );
+            setCareerDialogOpen(false);
+          } catch (err) {
+            toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
+            console.error(err);
+          }
+        }}
+        uploadPending={careerUploadMutation.isPending}
+        canUpload={Boolean(empNo)}
+        uploadDisabledTitle={
+          !empNo ? t({ ko: "사번 없음", en: "No employee no." }) : undefined
+        }
+        testIdPrefix="flight-career-certificate"
+        rightPanel={
+          <>
+            <div className="rounded-lg border bg-card p-3 space-y-1.5 mx-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "기종 경력", en: "Aircraft types" })}
+              </p>
+              <p className="text-2xl font-semibold tabular-nums">
+                {careerRows.length}
+                <span className="text-sm font-normal text-muted-foreground ml-1">
+                  {t({ ko: "건", en: "rows" })}
+                </span>
+              </p>
+              {careerRows.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t({
+                    ko: "등록된 기종 경력이 없습니다.",
+                    en: "No aircraft type records.",
+                  })}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-lg border bg-card p-3 space-y-1 mx-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "총 비행시간", en: "Total flight hours" })}
+              </p>
+              <p className="text-2xl font-semibold tabular-nums">
+                {(
+                  careerRows.reduce(
+                    (a, r) =>
+                      a +
+                      r.pic +
+                      r.picSupervised +
+                      r.sicNonPic +
+                      r.instructor +
+                      r.student +
+                      r.fe,
+                    0,
+                  ) / 60
+                ).toFixed(1)}
+                <span className="text-sm font-normal text-muted-foreground ml-1">
+                  h
+                </span>
+              </p>
+            </div>
+
+            <div className="rounded-lg border bg-card p-3 space-y-1 mx-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "메타", en: "Meta" })}
+              </p>
+              <div className="text-xs space-y-0.5">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {t({ ko: "사번", en: "Emp No" })}
+                  </span>
+                  <span className="font-mono">{empNo || "-"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {t({ ko: "성명", en: "Name" })}
+                  </span>
+                  <span>{data.crewName ?? "-"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    {t({ ko: "면허", en: "License" })}
+                  </span>
+                  <span>{data.licenseType ?? "-"}</span>
+                </div>
+              </div>
+            </div>
+          </>
+        }
+      />
     </div>
   );
 }

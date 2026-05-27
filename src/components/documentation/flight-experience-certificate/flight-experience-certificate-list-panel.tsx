@@ -2,19 +2,25 @@
 
 import * as React from "react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useFlightExperienceCertificateStore } from "@/store/use-flight-experience-certificate-store";
-import { useDocumentGlobalList, type Document } from "@/services/documents";
+import {
+  useDocumentGlobalList,
+  useDeleteDocument,
+  type Document,
+} from "@/services/documents";
 import { useCrewList, type Crew } from "@/services/crew";
 import { FlightExperienceCertificateCard } from "./flight-experience-certificate-card";
 import { FlightExperienceCertificateFilters } from "./flight-experience-certificate-filters";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LayoutList, TableOfContents, Award } from "lucide-react";
+import { LayoutList, TableOfContents, Award, Trash2 } from "lucide-react";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { type ColumnDef } from "@/components/common/data-table";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
@@ -105,11 +111,39 @@ export function FlightExperienceCertificateListPanel() {
   const { selectedDoc, setSelectedDoc } = useFlightExperienceCertificateStore();
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
+  const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
 
   const { data: docs = [], isLoading } = useDocumentGlobalList(
     "flight-experience-certificate",
   );
   const { data: crews = [] } = useCrewList({});
+  const deleteMutation = useDeleteDocument("flight-experience-certificate");
+
+  const requestDelete = (doc: Document) => setDeleteTarget(doc);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    if (!target?.employeeNo) {
+      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      return;
+    }
+    try {
+      await deleteMutation.mutateAsync({
+        key: target.employeeNo,
+        version: target.version ?? undefined,
+      });
+      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      const selectedMatch =
+        selectedDoc &&
+        selectedDoc.employeeNo === target.employeeNo &&
+        (selectedDoc.version ?? 0) === (target.version ?? 0);
+      if (selectedMatch) setSelectedDoc(null);
+    } catch (err) {
+      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      console.error(err);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
 
   const crewByEmpNo = new Map<string, Crew>();
   for (const c of crews) {
@@ -244,6 +278,7 @@ export function FlightExperienceCertificateListPanel() {
                     crew={crew}
                     isSelected={selectedKey === key}
                     onClick={() => setSelectedDoc(doc)}
+                    onDelete={() => requestDelete(doc)}
                   />
                 );
               })}
@@ -279,6 +314,10 @@ export function FlightExperienceCertificateListPanel() {
                             {col.header}
                           </th>
                         ))}
+                        <th
+                          className="px-3 py-2 text-right font-semibold text-muted-foreground text-xs w-12"
+                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                        />
                       </tr>
                     </thead>
                     <tbody>
@@ -288,7 +327,7 @@ export function FlightExperienceCertificateListPanel() {
                           <React.Fragment key={group.employeeNo}>
                             <tr className="bg-muted/40 border-t-2 border-primary/30">
                               <td
-                                colSpan={columns.length}
+                                colSpan={columns.length + 1}
                                 className="px-3 py-2"
                               >
                                 <div className="flex items-center gap-2 text-sm font-semibold">
@@ -342,6 +381,20 @@ export function FlightExperienceCertificateListPanel() {
                                       {col.cell ? col.cell(doc as DocRow) : "-"}
                                     </td>
                                   ))}
+                                  <td className="px-3 py-2 text-right">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        requestDelete(doc);
+                                      }}
+                                      title={t({ ko: "삭제", en: "Delete" })}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </td>
                                 </tr>
                               );
                             })}
@@ -356,6 +409,45 @@ export function FlightExperienceCertificateListPanel() {
           )}
         </div>
       </ScrollArea>
+
+      <ConfirmationModal
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        type="danger"
+        title={t({
+          ko: "비행 경험 증명서 삭제",
+          en: "Delete Flight Experience Certificate",
+        })}
+        description={
+          deleteTarget ? (
+            <>
+              {t({
+                ko: "다음 문서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+                en: "Delete the following document? This action cannot be undone.",
+              })}
+              <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
+                <div className="font-mono font-semibold">
+                  {deleteTarget.employeeNo ?? "-"}{" "}
+                  <span className="text-muted-foreground font-normal">
+                    v{deleteTarget.version ?? "-"}
+                  </span>
+                </div>
+                {deleteTarget.originalFilename && (
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {deleteTarget.originalFilename}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

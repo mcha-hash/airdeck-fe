@@ -1,15 +1,19 @@
-import { Notebook, Plane, Calendar } from "lucide-react";
+import { Notebook, Plane, Calendar, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
 import type { Aircraft } from "@/services/aircraft";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface LogbookCardProps {
   doc: Document;
   aircraft: Aircraft | undefined;
   isSelected: boolean;
   onClick: () => void;
+  /** 삭제 버튼 — 우상단 휴지통. 호출부가 ConfirmDialog 띄우는 방식. */
+  onDelete?: () => void;
 }
 
 // logbook 의 PK 는 registrationNo (기단). BE v0.61.2 부터 pilot 단위 → aircraft 단위 전환.
@@ -18,7 +22,9 @@ export function LogbookCard({
   aircraft,
   isSelected,
   onClick,
+  onDelete,
 }: LogbookCardProps) {
+  const { t } = useLanguage();
   return (
     <Card
       onClick={onClick}
@@ -37,9 +43,25 @@ export function LogbookCard({
               "-"}
           </span>
         </h3>
-        <Badge variant="outline" className="font-mono text-xs flex-none">
-          v{doc.version ?? "-"}
-        </Badge>
+        <div className="flex items-center gap-1 flex-none">
+          <Badge variant="outline" className="font-mono text-xs">
+            v{doc.version ?? "-"}
+          </Badge>
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title={t({ ko: "삭제", en: "Delete" })}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
       <div className="space-y-1 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">

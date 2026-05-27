@@ -1,6 +1,7 @@
-import { BookOpen, Calendar, Download } from "lucide-react";
+import { BookOpen, Calendar, Download, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
 import type { Schedule } from "@/services/schedule";
@@ -12,6 +13,7 @@ interface BriefingCardProps {
   schedule: Schedule | undefined;
   isSelected: boolean;
   onClick: () => void;
+  onDelete?: () => void;
 }
 
 export function BriefingCard({
@@ -19,6 +21,7 @@ export function BriefingCard({
   schedule,
   isSelected,
   onClick,
+  onDelete,
 }: BriefingCardProps) {
   const { t } = useLanguage();
   const downloadUrl =
@@ -58,6 +61,20 @@ export function BriefingCard({
             >
               <Download className="h-3.5 w-3.5" />
             </a>
+          )}
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title={t({ ko: "삭제", en: "Delete" })}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
           )}
         </div>
       </div>

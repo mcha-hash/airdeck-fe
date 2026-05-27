@@ -2,19 +2,30 @@
 
 import * as React from "react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useLogbookStore } from "@/store/use-logbook-store";
-import { useDocumentGlobalList, type Document } from "@/services/documents";
+import {
+  useDocumentGlobalList,
+  useDeleteDocument,
+  type Document,
+} from "@/services/documents";
 import { useAircraftList, type Aircraft } from "@/services/aircraft";
 import { LogbookCard } from "./logbook-card";
 import { LogbookFilters } from "./logbook-filters";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LayoutList, TableOfContents, Notebook } from "lucide-react";
+import {
+  LayoutList,
+  TableOfContents,
+  Notebook,
+  Trash2,
+} from "lucide-react";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { type ColumnDef } from "@/components/common/data-table";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
@@ -116,9 +127,38 @@ export function LogbookListPanel() {
   // 기본 grid 뷰 — aircraft 단위 grouping 에서 컬럼 표가 더 효율적 (WB 컨벤션 동일)
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
+  const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
 
   const { data: docs = [], isLoading } = useDocumentGlobalList("logbook");
   const { data: aircrafts = [] } = useAircraftList({});
+  const deleteMutation = useDeleteDocument("logbook");
+
+  const requestDelete = (doc: Document) => setDeleteTarget(doc);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    if (!target?.registrationNo) {
+      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      return;
+    }
+    try {
+      await deleteMutation.mutateAsync({
+        key: target.registrationNo,
+        version: target.version ?? undefined,
+      });
+      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      // 삭제한 항목이 현재 선택 중이면 선택 해제
+      const selectedKeyMatch =
+        selectedDoc &&
+        selectedDoc.registrationNo === target.registrationNo &&
+        (selectedDoc.version ?? 0) === (target.version ?? 0);
+      if (selectedKeyMatch) setSelectedDoc(null);
+    } catch (err) {
+      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      console.error(err);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
 
   // registrationNo → Aircraft 빠른 조회 맵 — React Compiler 자동 메모이제이션 (useMemo 금지)
   const aircraftByRegNo = new Map<string, Aircraft>();
@@ -254,6 +294,7 @@ export function LogbookListPanel() {
                     aircraft={aircraft}
                     isSelected={selectedKey === key}
                     onClick={() => setSelectedDoc(doc)}
+                    onDelete={() => requestDelete(doc)}
                   />
                 );
               })}
@@ -287,6 +328,10 @@ export function LogbookListPanel() {
                             {col.header}
                           </th>
                         ))}
+                        <th
+                          className="px-3 py-2 text-right font-semibold text-muted-foreground text-xs w-12"
+                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                        />
                       </tr>
                     </thead>
                     <tbody>
@@ -299,7 +344,7 @@ export function LogbookListPanel() {
                             {/* 섹션 헤더 row */}
                             <tr className="bg-muted/40 border-t-2 border-primary/30">
                               <td
-                                colSpan={columns.length}
+                                colSpan={columns.length + 1}
                                 className="px-3 py-2"
                               >
                                 <div className="flex items-center gap-2 text-sm font-semibold">
@@ -356,6 +401,20 @@ export function LogbookListPanel() {
                                       {col.cell ? col.cell(doc as DocRow) : "-"}
                                     </td>
                                   ))}
+                                  <td className="px-3 py-2 text-right">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        requestDelete(doc);
+                                      }}
+                                      title={t({ ko: "삭제", en: "Delete" })}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </td>
                                 </tr>
                               );
                             })}
@@ -370,6 +429,42 @@ export function LogbookListPanel() {
           )}
         </div>
       </ScrollArea>
+
+      <ConfirmationModal
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        type="danger"
+        title={t({ ko: "로그북 삭제", en: "Delete Logbook" })}
+        description={
+          deleteTarget ? (
+            <>
+              {t({
+                ko: "다음 로그북을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+                en: "Delete the following logbook? This action cannot be undone.",
+              })}
+              <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
+                <div className="font-mono font-semibold">
+                  {deleteTarget.registrationNo ?? "-"}{" "}
+                  <span className="text-muted-foreground font-normal">
+                    v{deleteTarget.version ?? "-"}
+                  </span>
+                </div>
+                {deleteTarget.originalFilename && (
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {deleteTarget.originalFilename}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

@@ -1,10 +1,10 @@
-import { Briefcase, Calendar, Download } from "lucide-react";
+import { Briefcase, User, Calendar, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
 import type { Crew } from "@/services/crew";
-import { getDocumentFileUrl } from "@/services/documents";
 import { useLanguage } from "@/components/layout/language-provider";
 
 interface FlightExperienceRetentionCardProps {
@@ -12,6 +12,7 @@ interface FlightExperienceRetentionCardProps {
   crew: Crew | undefined;
   isSelected: boolean;
   onClick: () => void;
+  onDelete?: () => void;
 }
 
 export function FlightExperienceRetentionCard({
@@ -19,50 +20,51 @@ export function FlightExperienceRetentionCard({
   crew,
   isSelected,
   onClick,
+  onDelete,
 }: FlightExperienceRetentionCardProps) {
   const { t } = useLanguage();
-  // 2026-05-26 sync-api: BE 가 DocumentResponse 에 employeeNo 정식 필드 추가.
-  const employeeNo = doc.employeeNo ?? "";
-  const downloadUrl =
-    employeeNo &&
-    getDocumentFileUrl("flight-experience-retention", employeeNo, doc.version);
-
   return (
     <Card
       onClick={onClick}
       className={cn(
         "p-4 cursor-pointer transition-colors hover:bg-accent/50",
-        isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border"
+        isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border",
       )}
     >
       <div className="flex justify-between items-start mb-2 gap-2">
         <h3 className="font-semibold text-sm flex items-center gap-2 min-w-0">
           <Briefcase className="h-3.5 w-3.5 text-primary flex-none" />
           <span className="truncate">
-            {crew?.crewName ?? employeeNo ?? doc.originalFilename ?? "-"}
+            {crew?.crewName ??
+              doc.employeeNo ??
+              doc.originalFilename ??
+              "-"}
           </span>
         </h3>
         <div className="flex items-center gap-1 flex-none">
           <Badge variant="outline" className="font-mono text-xs">
             v{doc.version ?? "-"}
           </Badge>
-          {downloadUrl && (
-            <a
-              href={downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center justify-center h-6 w-6 rounded hover:bg-accent text-muted-foreground"
-              title={t({ ko: "다운로드", en: "Download" })}
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title={t({ ko: "삭제", en: "Delete" })}
             >
-              <Download className="h-3.5 w-3.5" />
-            </a>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
           )}
         </div>
       </div>
       <div className="space-y-1 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">
-          <span className="font-mono">{employeeNo || "-"}</span>
+          <User className="h-3 w-3" />
+          <span className="font-mono">{doc.employeeNo ?? "-"}</span>
           {crew?.crewRole && (
             <>
               <span>·</span>
@@ -70,10 +72,12 @@ export function FlightExperienceRetentionCard({
             </>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <Calendar className="h-3 w-3" />
-          <span>{doc.docDate ?? doc.createdAt?.slice(0, 10) ?? "-"}</span>
-        </div>
+        {doc.createdAt && (
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-3 w-3" />
+            <span>{doc.createdAt.slice(0, 10)}</span>
+          </div>
+        )}
         {doc.originalFilename && (
           <div className="text-xs font-mono text-muted-foreground/70 truncate">
             {doc.originalFilename}

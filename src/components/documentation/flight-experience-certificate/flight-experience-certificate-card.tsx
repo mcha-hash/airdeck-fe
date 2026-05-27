@@ -1,15 +1,18 @@
-import { Award, User, Calendar } from "lucide-react";
+import { Award, User, Calendar, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
 import type { Crew } from "@/services/crew";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface FlightExperienceCertificateCardProps {
   doc: Document;
   crew: Crew | undefined;
   isSelected: boolean;
   onClick: () => void;
+  onDelete?: () => void;
 }
 
 export function FlightExperienceCertificateCard({
@@ -17,7 +20,9 @@ export function FlightExperienceCertificateCard({
   crew,
   isSelected,
   onClick,
+  onDelete,
 }: FlightExperienceCertificateCardProps) {
+  const { t } = useLanguage();
   return (
     <Card
       onClick={onClick}
@@ -36,9 +41,25 @@ export function FlightExperienceCertificateCard({
               "-"}
           </span>
         </h3>
-        <Badge variant="outline" className="font-mono text-xs flex-none">
-          v{doc.version ?? "-"}
-        </Badge>
+        <div className="flex items-center gap-1 flex-none">
+          <Badge variant="outline" className="font-mono text-xs">
+            v{doc.version ?? "-"}
+          </Badge>
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title={t({ ko: "삭제", en: "Delete" })}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
       <div className="space-y-1 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">

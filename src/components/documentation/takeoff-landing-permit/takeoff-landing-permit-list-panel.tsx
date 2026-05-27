@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { useTakeoffLandingPermitStore } from "@/store/use-takeoff-landing-permit-store";
-import { useDocumentGlobalList } from "@/services/documents";
+import {
+  useDocumentGlobalList,
+  useDeleteDocument,
+} from "@/services/documents";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { TakeoffLandingPermitCard } from "./takeoff-landing-permit-card";
 import { TakeoffLandingPermitFilters } from "./takeoff-landing-permit-filters";
@@ -10,8 +14,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Stamp, LayoutList, TableOfContents } from "lucide-react";
+import { Stamp, LayoutList, TableOfContents, Trash2 } from "lucide-react";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Document } from "@/services/documents";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
@@ -71,16 +76,67 @@ export function TakeoffLandingPermitListPanel() {
   const { selectedDoc, setSelectedDoc } = useTakeoffLandingPermitStore();
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
+  const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
 
   const { data: docs = [], isLoading } = useDocumentGlobalList("takeoff-landing-permit");
   const { data: schedules = [] } = useScheduleList({});
+  const deleteMutation = useDeleteDocument("takeoff-landing-permit");
+
+  const requestDelete = (doc: Document) => setDeleteTarget(doc);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    if (!target?.scheduleId) {
+      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      return;
+    }
+    try {
+      await deleteMutation.mutateAsync({
+        key: target.scheduleId,
+        version: target.version ?? undefined,
+      });
+      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      const selectedMatch =
+        selectedDoc &&
+        selectedDoc.scheduleId === target.scheduleId &&
+        (selectedDoc.version ?? 0) === (target.version ?? 0);
+      if (selectedMatch) setSelectedDoc(null);
+    } catch (err) {
+      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      console.error(err);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
 
   const scheduleById = new Map<string, Schedule>();
   for (const s of schedules) {
     if (s.id) scheduleById.set(s.id, s);
   }
 
-  const columns = buildColumns(scheduleById, t);
+  // 기본 컬럼 + 액션(삭제) 컬럼.
+  const columns: ColumnDef<DocWithId>[] = [
+    ...buildColumns(scheduleById, t),
+    {
+      header: "",
+      cell: (doc) => (
+        <div className="text-right">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            onClick={(e) => {
+              e.stopPropagation();
+              requestDelete(doc);
+            }}
+            title={t({ ko: "삭제", en: "Delete" })}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      ),
+      headerClassName: "w-12",
+    },
+  ];
 
   const filteredDocs = docs.filter((doc) => {
     const schedule = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
@@ -193,6 +249,7 @@ export function TakeoffLandingPermitListPanel() {
                     schedule={schedule}
                     isSelected={selectedKey === key}
                     onClick={() => setSelectedDoc(doc)}
+                    onDelete={() => requestDelete(doc)}
                   />
                 );
               })}
@@ -216,6 +273,42 @@ export function TakeoffLandingPermitListPanel() {
           )}
         </div>
       </ScrollArea>
+
+      <ConfirmationModal
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        type="danger"
+        title={t({ ko: "이착륙 허가 삭제", en: "Delete Takeoff/Landing Permit" })}
+        description={
+          deleteTarget ? (
+            <>
+              {t({
+                ko: "다음 문서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+                en: "Delete the following document? This action cannot be undone.",
+              })}
+              <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
+                <div className="font-mono font-semibold">
+                  {deleteTarget.scheduleId ?? "-"}{" "}
+                  <span className="text-muted-foreground font-normal">
+                    v{deleteTarget.version ?? "-"}
+                  </span>
+                </div>
+                {deleteTarget.originalFilename && (
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {deleteTarget.originalFilename}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

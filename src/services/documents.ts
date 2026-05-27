@@ -188,6 +188,43 @@ export function useUploadDocument(type: DocumentType) {
   });
 }
 
+// ─── 삭제 ────────────────────────────────────────────────────────────────────
+
+/**
+ * 문서 삭제.
+ * - version 미지정 → 해당 PK 의 모든 version soft delete (BE 가 trash 행으로 이동)
+ * - version 지정   → 그 version 만 단건 삭제
+ *
+ * passenger-manifest 도 같은 path 형태 (`/{scheduleId}`) 라 동작은 하지만,
+ * passenger-manifest 는 (scheduleId + passengerId) 복합 PK 라 단건 delete 가 의미 없음 →
+ * 호출부에서 type 분기 필요. 일반 6종 (logbook/fpl/wb/briefing-sheet/daily-flight-log/
+ * takeoff-landing-permit/career/experience/retention) 은 이 함수로 충분.
+ */
+export async function deleteDocument(
+  type: DocumentType,
+  key: string,
+  version?: number,
+): Promise<void> {
+  await apiClient.delete<void>(`${BASE}/${type}/${key}`, {
+    query: version !== undefined ? { version } : undefined,
+  });
+}
+
+export function useDeleteDocument(type: DocumentType) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, version }: { key: string; version?: number }) =>
+      deleteDocument(type, key, version),
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: documentsKeys.list(type, vars.key) });
+      qc.invalidateQueries({ queryKey: documentsKeys.globalList(type) });
+      qc.invalidateQueries({
+        queryKey: documentsKeys.single(type, vars.key, vars.version),
+      });
+    },
+  });
+}
+
 // ─── passenger-manifest 전용 ────────────────────────────────────────────────
 // BE 시그니처 특수: scheduleId + passengerId + manifestType 3개 query 필수.
 // 일반 uploadDocument 헬퍼가 단일 PK 만 지원하므로 별도 함수 + hook 제공.

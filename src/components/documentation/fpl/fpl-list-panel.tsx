@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 import {
   SquareChartGantt,
   LayoutList,
   TableOfContents,
   Download,
+  Trash2,
 } from "lucide-react";
 import { isWithinInterval, parseISO } from "date-fns";
 
@@ -20,6 +22,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import {
   useDocumentGlobalList,
+  useDeleteDocument,
   getDocumentFileUrl,
   type Document,
 } from "@/services/documents";
@@ -29,6 +32,7 @@ import { FplDetailPanel } from "./fpl-detail-panel";
 import { FplFilters } from "./fpl-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { type ColumnDef } from "@/components/common/data-table";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 // DataTable 은 { id: string } 제약 — wrapper 타입
 type DocRow = Document & { id: string };
@@ -160,11 +164,39 @@ export function FplListPanel() {
   // 기본 grid 뷰 — 운항 list 컨텍스트에서 컬럼 표가 더 효율적 (사용자 요청)
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [filters, setFilters] = React.useState<FilterRecord>({});
+  const [deleteTarget, setDeleteTarget] = React.useState<Document | null>(null);
 
   // BE FPL 문서 list (PDF + revision) — GET /api/v1/documents/fpl/list
   const docsQuery = useDocumentGlobalList("fpl");
   // 카드/그리드 컬럼에 schedule 정보 표시용 master
   const scheduleQuery = useScheduleList({});
+  const deleteMutation = useDeleteDocument("fpl");
+
+  const requestDelete = (doc: Document) => setDeleteTarget(doc);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    if (!target?.scheduleId) {
+      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      return;
+    }
+    try {
+      await deleteMutation.mutateAsync({
+        key: target.scheduleId,
+        version: target.version ?? undefined,
+      });
+      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      const targetKey = `${target.scheduleId}-${target.version ?? 0}`;
+      if (selectedKey === targetKey) {
+        setSelectedKey(null);
+        setRightPanel(null);
+      }
+    } catch (err) {
+      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      console.error(err);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
 
   // scheduleId → Schedule lookup 맵
   const scheduleById = new Map<string, Schedule>();
@@ -322,6 +354,7 @@ export function FplListPanel() {
                     schedule={schedule}
                     isSelected={selectedKey === key}
                     onClick={() => handleSelect(doc)}
+                    onDelete={() => requestDelete(doc)}
                   />
                 );
               })}
@@ -355,6 +388,10 @@ export function FplListPanel() {
                             {col.header}
                           </th>
                         ))}
+                        <th
+                          className="px-3 py-2 text-right font-semibold text-muted-foreground text-xs w-12"
+                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                        />
                       </tr>
                     </thead>
                     <tbody>
@@ -364,7 +401,7 @@ export function FplListPanel() {
                         <React.Fragment key={group.scheduleId}>
                           {/* 섹션 헤더 row */}
                           <tr className="bg-muted/40 border-t-2 border-primary/30">
-                            <td colSpan={columns.length} className="px-3 py-2">
+                            <td colSpan={columns.length + 1} className="px-3 py-2">
                               <div className="flex items-center gap-2 text-sm font-semibold">
                                 <SquareChartGantt className="h-3.5 w-3.5 text-primary" />
                                 <span>{group.scheduleNo}</span>
@@ -406,6 +443,20 @@ export function FplListPanel() {
                                       : "-"}
                                   </td>
                                 ))}
+                                <td className="px-3 py-2 text-right">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      requestDelete(doc);
+                                    }}
+                                    title={t({ ko: "삭제", en: "Delete" })}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </td>
                               </tr>
                             );
                           })}
@@ -420,6 +471,42 @@ export function FplListPanel() {
           )}
         </div>
       </ScrollArea>
+
+      <ConfirmationModal
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        type="danger"
+        title={t({ ko: "FPL 삭제", en: "Delete FPL" })}
+        description={
+          deleteTarget ? (
+            <>
+              {t({
+                ko: "다음 FPL 문서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+                en: "Delete the following FPL document? This action cannot be undone.",
+              })}
+              <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
+                <div className="font-mono font-semibold">
+                  {deleteTarget.scheduleId ?? "-"}{" "}
+                  <span className="text-muted-foreground font-normal">
+                    v{deleteTarget.version ?? "-"}
+                  </span>
+                </div>
+                {deleteTarget.originalFilename && (
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {deleteTarget.originalFilename}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
@@ -431,11 +518,13 @@ function FplCard({
   schedule,
   isSelected,
   onClick,
+  onDelete,
 }: {
   doc: Document;
   schedule: Schedule | undefined;
   isSelected: boolean;
   onClick: () => void;
+  onDelete?: () => void;
 }) {
   const { t } = useLanguage();
   const downloadUrl =
@@ -505,24 +594,40 @@ function FplCard({
         </div>
       </div>
 
-      {/* Zone 3: 파일명 + 다운로드 */}
+      {/* Zone 3: 파일명 + 다운로드 + 삭제 */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-mono text-muted-foreground truncate min-w-0">
           {doc.originalFilename ?? "-"}
         </span>
-        {downloadUrl && (
-          <a
-            href={downloadUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 flex-none px-2 py-1 rounded hover:bg-primary/5 transition-colors"
-            title={t({ ko: "다운로드", en: "Download" })}
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>{t({ ko: "다운로드", en: "DL" })}</span>
-          </a>
-        )}
+        <div className="flex items-center gap-1 flex-none">
+          {downloadUrl && (
+            <a
+              href={downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 px-2 py-1 rounded hover:bg-primary/5 transition-colors"
+              title={t({ ko: "다운로드", en: "Download" })}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{t({ ko: "다운로드", en: "DL" })}</span>
+            </a>
+          )}
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title={t({ ko: "삭제", en: "Delete" })}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
     </Card>
   );

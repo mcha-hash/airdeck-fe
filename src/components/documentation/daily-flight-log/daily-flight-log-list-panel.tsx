@@ -1,20 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { useDailyFlightLogStore } from "@/store/use-daily-flight-log-store";
 import {
   useDailyFlightLogList,
+  useDeleteDailyFlightLog,
   DailyFlightLog,
   DailyFlightLogListParams,
 } from "@/services/daily-flight-log";
 import { DailyFlightLogCard } from "./daily-flight-log-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { LayoutList, TableOfContents, FileText } from "lucide-react";
+import { LayoutList, TableOfContents, FileText, Trash2 } from "lucide-react";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
 import { DailyFlightLogFilters } from "./daily-flight-log-filters";
@@ -23,6 +26,27 @@ import { cn } from "@/lib/utils";
 export function DailyFlightLogListPanel() {
   const { t } = useLanguage();
   const { selectedLog, setSelectedLog } = useDailyFlightLogStore();
+  const [deleteTarget, setDeleteTarget] = useState<DailyFlightLog | null>(null);
+  const deleteMutation = useDeleteDailyFlightLog();
+
+  const requestDelete = (log: DailyFlightLog) => setDeleteTarget(log);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    if (!target?.id) {
+      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      return;
+    }
+    try {
+      await deleteMutation.mutateAsync(target.id);
+      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      if (selectedLog?.id === target.id) setSelectedLog(null);
+    } catch (err) {
+      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      console.error(err);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
 
   const columns: ColumnDef<DailyFlightLog>[] = [
     {
@@ -73,6 +97,26 @@ export function DailyFlightLogListPanel() {
       header: t({ ko: "수정일", en: "Updated At" }),
       cell: (log) =>
         log.updatedAt ? new Date(log.updatedAt).toLocaleDateString() : "-",
+    },
+    {
+      header: "",
+      cell: (log) => (
+        <div className="text-right">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            onClick={(e) => {
+              e.stopPropagation();
+              requestDelete(log);
+            }}
+            title={t({ ko: "삭제", en: "Delete" })}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      ),
+      headerClassName: "w-12",
     },
   ];
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
@@ -180,6 +224,7 @@ export function DailyFlightLogListPanel() {
                   log={log}
                   isSelected={selectedLog?.id === log.id}
                   onClick={() => setSelectedLog(log)}
+                  onDelete={() => requestDelete(log)}
                 />
               ))}
             </div>
@@ -198,6 +243,39 @@ export function DailyFlightLogListPanel() {
           )}
         </div>
       </ScrollArea>
+
+      <ConfirmationModal
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        type="danger"
+        title={t({ ko: "일간 비행 일지 삭제", en: "Delete Daily Flight Log" })}
+        description={
+          deleteTarget ? (
+            <>
+              {t({
+                ko: "다음 일지를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+                en: "Delete the following daily flight log? This action cannot be undone.",
+              })}
+              <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
+                <div className="font-mono font-semibold">
+                  {deleteTarget.logDate ?? "-"}
+                </div>
+                {deleteTarget.dutyDispatcher && (
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {deleteTarget.dutyDispatcher}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

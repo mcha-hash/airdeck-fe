@@ -85,6 +85,26 @@ export function ConfirmationModal({
     onOpenChange(false);
   };
 
+  // 단축키 — danger(삭제) 다이얼로그에 한해 `d` 키 = confirm.
+  // input/textarea/contenteditable 또는 modifier 동시 입력 시 무시.
+  React.useEffect(() => {
+    if (!open || type !== "danger") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (target?.isContentEditable) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        onConfirm();
+        onOpenChange(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, type, onConfirm, onOpenChange]);
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-md">
@@ -112,6 +132,11 @@ export function ConfirmationModal({
             className={config.confirmClass}
           >
             {resolvedConfirmText}
+            {type === "danger" && (
+              <kbd className="ml-2 inline-flex items-center rounded border border-white/30 bg-white/10 px-1.5 py-0.5 text-[10px] font-mono text-white/90">
+                D
+              </kbd>
+            )}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

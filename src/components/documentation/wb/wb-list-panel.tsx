@@ -2,19 +2,31 @@
 
 import * as React from "react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useWbStore } from "@/store/use-wb-store";
-import { useDocumentGlobalList, type Document } from "@/services/documents";
+import {
+  useDocumentGlobalList,
+  useDeleteDocument,
+  type Document,
+} from "@/services/documents";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { WbCard } from "./wb-card";
 import { WbFilters } from "./wb-filters";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { LayoutList, TableOfContents, FileText, Scale } from "lucide-react";
+import {
+  LayoutList,
+  TableOfContents,
+  FileText,
+  Scale,
+  Trash2,
+} from "lucide-react";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { type ColumnDef } from "@/components/common/data-table";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
@@ -123,9 +135,37 @@ export function WbListPanel() {
   // 기본 grid 뷰 — 운항 list 컨텍스트에서 컬럼 표가 더 효율적
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
+  const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
 
   const { data: docs = [], isLoading } = useDocumentGlobalList("wb");
   const { data: schedules = [] } = useScheduleList({});
+  const deleteMutation = useDeleteDocument("wb");
+
+  const requestDelete = (doc: Document) => setDeleteTarget(doc);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    if (!target?.scheduleId) {
+      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      return;
+    }
+    try {
+      await deleteMutation.mutateAsync({
+        key: target.scheduleId,
+        version: target.version ?? undefined,
+      });
+      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      const selectedMatch =
+        selectedDoc &&
+        selectedDoc.scheduleId === target.scheduleId &&
+        (selectedDoc.version ?? 0) === (target.version ?? 0);
+      if (selectedMatch) setSelectedDoc(null);
+    } catch (err) {
+      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      console.error(err);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
 
   // scheduleId → Schedule 빠른 조회 맵 — React Compiler 자동 메모이제이션 (useMemo 금지)
   const scheduleById = new Map<string, Schedule>();
@@ -256,6 +296,7 @@ export function WbListPanel() {
                     schedule={schedule}
                     isSelected={selectedKey === key}
                     onClick={() => setSelectedDoc(doc)}
+                    onDelete={() => requestDelete(doc)}
                   />
                 );
               })}
@@ -289,6 +330,10 @@ export function WbListPanel() {
                             {col.header}
                           </th>
                         ))}
+                        <th
+                          className="px-3 py-2 text-right font-semibold text-muted-foreground text-xs w-12"
+                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                        />
                       </tr>
                     </thead>
                     <tbody>
@@ -298,7 +343,7 @@ export function WbListPanel() {
                           <React.Fragment key={group.scheduleId}>
                             {/* 섹션 헤더 row */}
                             <tr className="bg-muted/40 border-t-2 border-primary/30">
-                              <td colSpan={columns.length} className="px-3 py-2">
+                              <td colSpan={columns.length + 1} className="px-3 py-2">
                                 <div className="flex items-center gap-2 text-sm font-semibold">
                                   <Scale className="h-3.5 w-3.5 text-primary" />
                                   <span>{group.scheduleNo}</span>
@@ -338,6 +383,20 @@ export function WbListPanel() {
                                       {col.cell ? col.cell(doc as DocRow) : "-"}
                                     </td>
                                   ))}
+                                  <td className="px-3 py-2 text-right">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        requestDelete(doc);
+                                      }}
+                                      title={t({ ko: "삭제", en: "Delete" })}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </td>
                                 </tr>
                               );
                             })}
@@ -352,6 +411,42 @@ export function WbListPanel() {
           )}
         </div>
       </ScrollArea>
+
+      <ConfirmationModal
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        type="danger"
+        title={t({ ko: "W&B 삭제", en: "Delete W&B" })}
+        description={
+          deleteTarget ? (
+            <>
+              {t({
+                ko: "다음 W&B 문서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+                en: "Delete the following W&B document? This action cannot be undone.",
+              })}
+              <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
+                <div className="font-mono font-semibold">
+                  {deleteTarget.scheduleId ?? "-"}{" "}
+                  <span className="text-muted-foreground font-normal">
+                    v{deleteTarget.version ?? "-"}
+                  </span>
+                </div>
+                {deleteTarget.originalFilename && (
+                  <div className="font-mono text-xs text-muted-foreground truncate">
+                    {deleteTarget.originalFilename}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
