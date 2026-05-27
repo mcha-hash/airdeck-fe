@@ -103,6 +103,10 @@ interface FleetScheduleTimelineViewProps {
   readOnly?: boolean;
   /** 타임라인이 보고 있는 시작일이 바뀔 때 호출 */
   onStartDateChange?: (date: Date | undefined) => void;
+  /** 외부에서 진입 시 타임라인 시작일 초기화 (예: /fleet-schedule?schedule=... 로 들어왔을 때 해당 flightDate). */
+  initialStartDate?: Date;
+  /** 외부에서 진입 시 포커스할 스케줄 id — 한 번 자동 scrollIntoView + FlightPopover 자동 오픈 (시각 강조는 없음). */
+  highlightedScheduleId?: string | null;
 }
 
 // Schedule 도메인 wrapper — formatLocalTime 적용 후 timeline-primitives 의 computeBarPosition 위임
@@ -120,11 +124,21 @@ export function FleetScheduleTimelineView({
   onSelect,
   readOnly = false,
   onStartDateChange,
+  initialStartDate,
+  highlightedScheduleId,
 }: FleetScheduleTimelineViewProps) {
   const { t } = useLanguage();
   const [startDate, setStartDate] = React.useState<Date | undefined>(
-    new Date(),
+    () => initialStartDate ?? new Date(),
   );
+  // initialStartDate 가 비동기로 결정되는 경우(예: 부모가 schedule list 도착 후 flightDate 추출)에도 동기화.
+  // getTime 기준 비교 — 매 render 새 Date 객체가 와도 같은 시각이면 setStartDate 미호출.
+  const initialStartTime = initialStartDate?.getTime();
+  React.useEffect(() => {
+    if (initialStartTime != null) {
+      setStartDate(new Date(initialStartTime));
+    }
+  }, [initialStartTime]);
   const [durationDays, setDurationDays] = React.useState<number>(7);
   // 운항 보유 기체만 필터 — 현재 보고 있는 기간 안에 1건이라도 스케줄이 있는 기체로 한정
   const [showOnlyWithSchedules, setShowOnlyWithSchedules] =
@@ -140,6 +154,24 @@ export function FleetScheduleTimelineView({
   const [drag, setDrag] = React.useState<DragState | null>(null);
   const suppressClickRef = React.useRef(false);
   const todayStr = format(new Date(), "yyyy-MM-dd");
+
+  // 강조 스케줄 bar 가 viewport 밖이면 한 번 자동 스크롤. URL 변경 시에만 재실행 — 사용자 수동 스크롤 후 재실행 방지.
+  // ref 콜백 자체가 매 render 호출되므로 scrolledScheduleIdRef 가드로 1회 트리거 보장.
+  const scrolledScheduleIdRef = React.useRef<string | null>(null);
+
+  // 어느 bar 의 FlightPopover 가 열려 있는지 — controlled mode.
+  // URL ?schedule=<id> 진입 시 그 popover 가 자동 오픈, 사용자가 다른 bar 클릭 시 그쪽으로 전환.
+  const [openPopoverScheduleId, setOpenPopoverScheduleId] = React.useState<
+    string | null
+  >(null);
+  // highlightedScheduleId 가 변경되면 한 번 자동 오픈. 사용자가 닫으면 재오픈 안 함 (가드 ref).
+  const autoOpenedPopoverRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!highlightedScheduleId) return;
+    if (autoOpenedPopoverRef.current === highlightedScheduleId) return;
+    setOpenPopoverScheduleId(highlightedScheduleId);
+    autoOpenedPopoverRef.current = highlightedScheduleId;
+  }, [highlightedScheduleId]);
 
   // PIC 결손 배지 / popover 버튼 클릭 시 승무원 배정 Dialog 대상.
   // id 만 저장하고 매 render 마다 safeSchedules 에서 찾아 Dialog 로 전달 —
@@ -1288,9 +1320,41 @@ export function FleetScheduleTimelineView({
                                   onAssignCrew={() =>
                                     setAssignTargetId(schedule.id ?? null)
                                   }
+                                  open={openPopoverScheduleId === schedule.id}
+                                  onOpenChange={(open) => {
+                                    if (open) {
+                                      setOpenPopoverScheduleId(
+                                        schedule.id ?? null,
+                                      );
+                                    } else if (
+                                      openPopoverScheduleId === schedule.id
+                                    ) {
+                                      setOpenPopoverScheduleId(null);
+                                    }
+                                  }}
                                 >
                                   <div
                                     style={style}
+                                    ref={
+                                      highlightedScheduleId === schedule.id
+                                        ? (node) => {
+                                            if (!node) return;
+                                            if (
+                                              scrolledScheduleIdRef.current ===
+                                              highlightedScheduleId
+                                            ) {
+                                              return;
+                                            }
+                                            node.scrollIntoView({
+                                              behavior: "smooth",
+                                              block: "center",
+                                              inline: "center",
+                                            });
+                                            scrolledScheduleIdRef.current =
+                                              highlightedScheduleId;
+                                          }
+                                        : undefined
+                                    }
                                     onMouseDown={(e) =>
                                       handleBarMouseDown(
                                         e,

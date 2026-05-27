@@ -60,6 +60,11 @@ interface ScheduleOpsTabProps {
   onDepartureFuelChange: (v: number) => void;
   onArrivalFuelChange: (v: number) => void;
   onFuelConsumedChange: (v: number) => void;
+  /** 연료 입력값이 BE 저장값과 다른가 — 인라인 "연료 저장" 버튼 dirty 가드 */
+  fuelChanged: boolean;
+  /** PATCH /schedules/{id}/fuel 전용 endpoint 호출 — IN_FLIGHT/FINISHED/CANCELED 에서도 동작 */
+  onSaveFuel: () => Promise<void>;
+  isFuelSaving: boolean;
 }
 
 export function ScheduleOpsTab({
@@ -96,6 +101,9 @@ export function ScheduleOpsTab({
   onDepartureFuelChange,
   onArrivalFuelChange,
   onFuelConsumedChange,
+  fuelChanged,
+  onSaveFuel,
+  isFuelSaving,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
 
@@ -260,15 +268,35 @@ export function ScheduleOpsTab({
               </div>
             )}
           </div>
-          {/* 연료량 — W&B 계산기의 fuel weight default 로 departureFuel 이 전파됨 (selectedWb 미존재 시) */}
+          {/* 연료량 — W&B 계산기의 fuel weight default 로 departureFuel 이 전파됨 (selectedWb 미존재 시).
+              저장은 PATCH /schedules/{id}/fuel 전용 endpoint 사용 (IN_FLIGHT/FINISHED/CANCELED 에서도 동작) — 메인 Save 버튼은 fuel 미커밋. */}
           <div
             className="rounded-lg border p-3 space-y-3 bg-card"
             data-testid="schedule-fuel-section"
           >
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Fuel className="h-4 w-4 text-primary" />
-              {t({ ko: "연료량 (kg)", en: "Fuel (kg)" })}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Fuel className="h-4 w-4 text-primary" />
+                {t({ ko: "연료량 (kg)", en: "Fuel (kg)" })}
+              </h3>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onSaveFuel}
+                disabled={isFuelSaving || !fuelChanged}
+                data-testid="save-fuel-button"
+                title={
+                  !fuelChanged
+                    ? t({
+                        ko: "변경된 연료 값이 없습니다.",
+                        en: "No fuel changes to save.",
+                      })
+                    : undefined
+                }
+              >
+                {t({ ko: "연료 저장", en: "Save Fuel" })}
+              </Button>
+            </div>
             <div className="grid gap-3 grid-cols-3">
               <div className="space-y-1.5">
                 <Label className="text-sm" htmlFor="schedule-departure-fuel">

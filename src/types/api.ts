@@ -1512,6 +1512,26 @@ export interface paths {
         patch: operations["changeStatus_1"];
         trace?: never;
     };
+    "/api/v1/operational-schedules/{scheduleId}/fuel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 연료 기록 (departure_fuel + arrival_fuel + fuel_consumed) — scheduleId 기반
+         * @description PATCH /operational-schedules/{id}/fuel. body 3 필드 모두 nullable, null 미변경 (partial update). PUT body 의 동일 필드와 양립 가능하나, 본 endpoint 가 fuel 전용 정통.
+         */
+        patch: operations["updateFuel"];
+        trace?: never;
+    };
     "/api/v1/operational-schedules/{scheduleId}/delayreason": {
         parameters: {
             query?: never;
@@ -5556,6 +5576,24 @@ export interface components {
             status: string;
             cancelReason?: string;
         };
+        /** @description 운항스케줄 연료 요청 — PATCH /operational-schedules/{id}/fuel. 3 필드 모두 nullable, null 인 필드는 미변경 (partial update) */
+        FuelRequest: {
+            /**
+             * @description 출발 시 연료 (소수 2자리). null = 미변경
+             * @example 850
+             */
+            departureFuel?: number;
+            /**
+             * @description 도착 시 연료 (소수 2자리). null = 미변경
+             * @example 300
+             */
+            arrivalFuel?: number;
+            /**
+             * @description 소비 연료 (소수 2자리). null = 미변경
+             * @example 550
+             */
+            fuelConsumed?: number;
+        };
         /** @description 운항스케줄 지연 사유 요청 — PATCH /operational-schedules/{id}/delayreason. delayYn 은 service 자동 판정 (delayReason non-blank → true) */
         DelayReasonRequest: {
             /**
@@ -5613,10 +5651,10 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
-            last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
+            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SystemEventLog"][];
@@ -5626,19 +5664,19 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
-            /** Format: int32 */
-            pageNumber?: number;
-            unpaged?: boolean;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
+            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
         };
         SortObject: {
-            unsorted?: boolean;
             sorted?: boolean;
+            unsorted?: boolean;
             empty?: boolean;
         };
         /** @description 운항 스케줄 목록 조회 요청 — GET /operational-schedules?startDate=...&status=... 필터 + page/size */
@@ -10050,6 +10088,36 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StatusChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    updateFuel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (operational_schedule.id, UUID)
+                 * @example 01010101-0000-4000-a000-000000000001
+                 */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FuelRequest"];
             };
         };
         responses: {

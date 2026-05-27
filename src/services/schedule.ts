@@ -41,6 +41,9 @@ export type ActualTimesRequest = Omit<
 // PATCH /operational-schedules/{id}/delayreason — 전용 endpoint (PUT 의 partial update 분기에서 제외됨).
 // body 두 필드 모두 nullable, null 미변경.
 export type DelayReasonRequest = components["schemas"]["DelayReasonRequest"];
+// PATCH /operational-schedules/{id}/fuel — 연료 전용 endpoint.
+// body 3 필드 모두 nullable, null 미변경 (partial update). IN_FLIGHT/FINISHED/CANCELED 에서도 동작.
+export type FuelRequest = components["schemas"]["FuelRequest"];
 export type TimelineResponse = Omit<
   components["schemas"]["TimelineResponse"],
   "etd" | "eta" | "atd" | "ata"
@@ -199,6 +202,13 @@ export async function updateDelayReason(
   return apiClient.patch<Schedule>(`${BASE}/${id}/delayreason`, body);
 }
 
+export async function updateFuel(
+  id: string,
+  body: FuelRequest
+): Promise<Schedule> {
+  return apiClient.patch<Schedule>(`${BASE}/${id}/fuel`, body);
+}
+
 export async function fetchTimeline(
   params: TimelineParams
 ): Promise<TimelineResponse[]> {
@@ -341,6 +351,18 @@ export function useUpdateDelayReason() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: DelayReasonRequest }) =>
       updateDelayReason(id, body),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+    },
+  });
+}
+
+export function useUpdateFuel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: FuelRequest }) =>
+      updateFuel(id, body),
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });

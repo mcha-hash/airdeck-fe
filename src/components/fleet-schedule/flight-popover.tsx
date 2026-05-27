@@ -34,6 +34,9 @@ interface FlightPopoverProps {
   children: React.ReactNode;
   /** popover 의 [배정/편집] 버튼 클릭 시 호출. 부모가 schedule 식별 후 Dialog 등으로 분기. */
   onAssignCrew?: () => void;
+  /** Controlled open state — 외부 진입 시 자동 오픈 등 부모가 open 제어 필요할 때. 미지정 시 uncontrolled. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -48,6 +51,8 @@ export function FlightPopover({
   schedule,
   children,
   onAssignCrew,
+  open,
+  onOpenChange,
 }: FlightPopoverProps) {
   const { t } = useLanguage();
   const status = (schedule.status ?? "PLANNED").toUpperCase();
@@ -107,7 +112,7 @@ export function FlightPopover({
   ] as const;
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         className="w-96 p-0 text-sm z-30 shadow-2xl border-border"

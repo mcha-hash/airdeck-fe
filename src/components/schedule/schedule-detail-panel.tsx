@@ -34,6 +34,7 @@ import {
   useChangeScheduleStatus,
   useRecordActualTimes,
   useUpdateDelayReason,
+  useUpdateFuel,
   useAssignCrew,
   useRemoveCrew,
   useAddSchedulePassenger,
@@ -154,6 +155,7 @@ export function ScheduleDetailPanel({
   const statusMutation = useChangeScheduleStatus();
   const timesMutation = useRecordActualTimes();
   const delayReasonMutation = useUpdateDelayReason();
+  const fuelMutation = useUpdateFuel();
   const assignCrewMutation = useAssignCrew(scheduleId ?? "");
   const removeCrewMutation = useRemoveCrew(scheduleId ?? "");
   const addPassengerMutation = useAddSchedulePassenger(scheduleId ?? "");
@@ -235,8 +237,7 @@ export function ScheduleDetailPanel({
     if (!isCreating) {
       const blockedStatuses = ["FINISHED", "CANCELED", "IN_FLIGHT"];
       if (blockedStatuses.includes(currentNormalizedStatus)) {
-        // fuel 만 변경됐는지 감지 — 사용자 의도(사후 fuel 기록)에 맞춰 별도 안내.
-        // fuel 전용 PATCH endpoint 가 BE 에 추가될 때까지 임시 메시지. (docs/todo.md 참조)
+        // fuel 만 변경됐다면 전용 PATCH /fuel endpoint 사용 안내 (운항 탭 인라인 "연료 저장" 버튼).
         const fuelOnlyChanged =
           (form.departureFuel !== (schedule?.departureFuel ?? 0) ||
             form.arrivalFuel !== (schedule?.arrivalFuel ?? 0) ||
@@ -254,8 +255,8 @@ export function ScheduleDetailPanel({
         if (fuelOnlyChanged) {
           toast.warning(
             t({
-              ko: `${currentNormalizedStatus} 상태의 연료 사후 기록은 BE 전용 endpoint 추가 후 지원됩니다. (docs/todo.md)`,
-              en: `Post-flight fuel update in ${currentNormalizedStatus} state requires a dedicated BE endpoint (pending — see docs/todo.md).`,
+              ko: `${currentNormalizedStatus} 상태의 연료는 운항 탭의 "연료 저장" 버튼으로 별도 저장하세요.`,
+              en: `Save fuel in ${currentNormalizedStatus} status via the "Save Fuel" button in the Ops tab.`,
             }),
           );
         } else {
@@ -560,6 +561,30 @@ export function ScheduleDetailPanel({
     );
   };
 
+  // 연료 dirty 추적 — BE 저장값과 다를 때만 인라인 "연료 저장" 버튼 활성화.
+  const fuelChanged =
+    form.departureFuel !== (schedule?.departureFuel ?? 0) ||
+    form.arrivalFuel !== (schedule?.arrivalFuel ?? 0) ||
+    form.fuelConsumed !== (schedule?.fuelConsumed ?? 0);
+
+  // 연료 즉시 저장 — 전용 endpoint PATCH /schedules/{id}/fuel 사용.
+  // 3 필드 모두 nullable, null = 미변경. 변경된 필드만 body 에 포함해 우발적 덮어쓰기 방지.
+  // IN_FLIGHT/FINISHED/CANCELED 에서도 동작 (일반 PUT 차단 우회).
+  const handleSaveFuel = async () => {
+    if (!scheduleId) return;
+    const body: import("@/services/schedule").FuelRequest = {};
+    if (form.departureFuel !== (schedule?.departureFuel ?? 0))
+      body.departureFuel = form.departureFuel;
+    if (form.arrivalFuel !== (schedule?.arrivalFuel ?? 0))
+      body.arrivalFuel = form.arrivalFuel;
+    if (form.fuelConsumed !== (schedule?.fuelConsumed ?? 0))
+      body.fuelConsumed = form.fuelConsumed;
+    await fuelMutation.mutateAsync({ id: scheduleId, body });
+    toast.success(
+      t({ ko: "연료량이 저장되었습니다.", en: "Fuel saved." })
+    );
+  };
+
   // 자동 status 전이 컨펌 — 사용자 OK 시 statusMutation 호출. BE 룰 위반 시 BE 토스트.
   const handleConfirmStatusTransition = async () => {
     if (!pendingStatusTransition || !scheduleId) return;
@@ -766,6 +791,20 @@ export function ScheduleDetailPanel({
                   <span className="font-mono">{schedule.reservationContractId}</span>
                 </Link>
               ) : null}
+              {scheduleId ? (
+                <Link
+                  href={`/fleet-schedule?schedule=${encodeURIComponent(scheduleId)}`}
+                  className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground"
+                  data-testid="schedule-fleet-timeline-link"
+                  title={t({
+                    ko: "기단 타임라인에서 보기",
+                    en: "View in Fleet Timeline",
+                  })}
+                >
+                  <Plane className="h-3 w-3" />
+                  <span>{t({ ko: "타임라인", en: "Timeline" })}</span>
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -892,9 +931,31 @@ export function ScheduleDetailPanel({
                   departureFuel={form.departureFuel}
                   arrivalFuel={form.arrivalFuel}
                   fuelConsumed={form.fuelConsumed}
-                  onDepartureFuelChange={(v) => update({ departureFuel: v })}
-                  onArrivalFuelChange={(v) => update({ arrivalFuel: v })}
+                  // departure/arrival 변경 시 consumed 도 max(0, dep - arr) 로 자동 동기화.
+                  // arrival 은 departure 를 넘지 못함 — dep > 0 일 때만 clamp (dep 미입력 시엔 arr 자유 입력 허용).
+                  // 사용자가 fuelConsumed 를 수동으로 다른 값으로 바꿔도, 다음 dep/arr 변경 시 다시 자동 계산값으로 덮어씀.
+                  onDepartureFuelChange={(v) => {
+                    const dep = v;
+                    const arr =
+                      dep > 0 && form.arrivalFuel > dep ? dep : form.arrivalFuel;
+                    update({
+                      departureFuel: dep,
+                      arrivalFuel: arr,
+                      fuelConsumed: Math.max(0, dep - arr),
+                    });
+                  }}
+                  onArrivalFuelChange={(v) => {
+                    const dep = form.departureFuel;
+                    const arr = dep > 0 ? Math.min(v, dep) : v;
+                    update({
+                      arrivalFuel: arr,
+                      fuelConsumed: dep > 0 ? Math.max(0, dep - arr) : 0,
+                    });
+                  }}
                   onFuelConsumedChange={(v) => update({ fuelConsumed: v })}
+                  fuelChanged={fuelChanged}
+                  onSaveFuel={handleSaveFuel}
+                  isFuelSaving={fuelMutation.isPending}
                 />
 
                 <ScheduleCrewTab

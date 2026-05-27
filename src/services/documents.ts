@@ -179,3 +179,44 @@ export function useUploadDocument(type: DocumentType) {
     },
   });
 }
+
+// ─── passenger-manifest 전용 ────────────────────────────────────────────────
+// BE 시그니처 특수: scheduleId + passengerId + manifestType 3개 query 필수.
+// 일반 uploadDocument 헬퍼가 단일 PK 만 지원하므로 별도 함수 + hook 제공.
+// docs/upload_2 (swagger): "Upload — multipart (scheduleId + passengerId + manifestType + file)".
+
+export type PassengerManifestType = "LONG_TERM_CHARTER" | "REGULAR";
+
+export async function uploadPassengerManifest(args: {
+  scheduleId: string;
+  passengerId: string;
+  manifestType: PassengerManifestType;
+  file: File;
+}): Promise<Document> {
+  const form = new FormData();
+  form.append("file", args.file);
+  return request<Document>(`${BASE}/passenger-manifest`, {
+    method: "POST",
+    body: form,
+    query: {
+      scheduleId: args.scheduleId,
+      passengerId: args.passengerId,
+      manifestType: args.manifestType,
+    },
+  });
+}
+
+export function useUploadPassengerManifest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: uploadPassengerManifest,
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({
+        queryKey: documentsKeys.list("passenger-manifest", vars.scheduleId),
+      });
+      qc.invalidateQueries({
+        queryKey: documentsKeys.globalList("passenger-manifest"),
+      });
+    },
+  });
+}

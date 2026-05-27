@@ -339,6 +339,11 @@ export function CrewScheduleTimelineView({
       };
 
       const prevDay = shiftDateStr(hoverDateStr, -1);
+      const nextDay = shiftDateStr(hoverDateStr, 1);
+      // 드래그 중인 schedule 의 새 rest 영역 — newEnd 부터 12h, 자정에서 cap.
+      // overflow > 0 이면 다음 날 [0, overflow) 까지 이어짐.
+      const newRestEnd = Math.min(newEndMin + 720, 1440);
+      const newRestOverflow = Math.max(0, newEndMin + 720 - 1440);
       for (const crewId of newCrewIds) {
         // 같은 셀의 다른 운항 + 그 운항의 rest 영역
         const sameCellSchedules = schedulesByCrew[crewId]?.[hoverDateStr] ?? [];
@@ -366,6 +371,17 @@ export function CrewScheduleTimelineView({
               }),
             };
           }
+          // 드래그 schedule 의 자기 새 rest 가 같은 셀 다른 운항 시간과 겹치는 케이스
+          // (앞 스케줄을 뒤로 옮길 때 자기 rest 가 뒤 스케줄을 덮는 시나리오)
+          if (overlaps(newEndMin, newRestEnd, etd, eta)) {
+            return {
+              invalid: true,
+              reason: t({
+                ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다른 운항과 겹칩니다.`,
+                en: `New rest period overlaps another flight on ${crewNameOf(crewId)}.`,
+              }),
+            };
+          }
         }
         // 이전 일자 운항의 rest overflow
         const prevSchedules = schedulesByCrew[crewId]?.[prevDay] ?? [];
@@ -383,6 +399,25 @@ export function CrewScheduleTimelineView({
                 en: `Overlaps previous flight's rest on ${crewNameOf(crewId)}.`,
               }),
             };
+          }
+        }
+        // 드래그 schedule 의 자기 새 rest 가 자정 넘어 다음 날 운항과 겹치는 케이스
+        if (newRestOverflow > 0) {
+          const nextSchedules = schedulesByCrew[crewId]?.[nextDay] ?? [];
+          for (const s of nextSchedules) {
+            if (s.id === drag.scheduleId) continue;
+            if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+            const etd = timeToMinutes(formatLocalTime(s.etd));
+            const eta = timeToMinutes(formatLocalTime(s.eta));
+            if (overlaps(0, newRestOverflow, etd, eta)) {
+              return {
+                invalid: true,
+                reason: t({
+                  ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다음 날 운항과 겹칩니다.`,
+                  en: `New rest period overlaps next-day flight on ${crewNameOf(crewId)}.`,
+                }),
+              };
+            }
           }
         }
       }

@@ -18,6 +18,12 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  usePathname: () => "/fleet-schedule",
+}));
+
 describe("FleetSchedulePage", () => {
   beforeEach(() => {
     getMock.mockReset();

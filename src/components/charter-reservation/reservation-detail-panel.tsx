@@ -195,6 +195,42 @@ function compareScheduleAsc(
   return ta.localeCompare(tb);
 }
 
+// ETD/ETA(HH:MM 또는 HH:MM:SS) 차이로 비행 시간을 계산. 자정 wrap 은 +24h 보정.
+function computeFlightDuration(
+  etd: string | undefined,
+  eta: string | undefined,
+): { hours: number; minutes: number } | null {
+  if (!etd || !eta) return null;
+  const parse = (s: string): number | null => {
+    const m = s.match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    return Number.parseInt(m[1], 10) * 60 + Number.parseInt(m[2], 10);
+  };
+  const startMin = parse(etd);
+  const endMin = parse(eta);
+  if (startMin === null || endMin === null) return null;
+  let diff = endMin - startMin;
+  if (diff < 0) diff += 24 * 60;
+  if (diff === 0) return null;
+  return { hours: Math.floor(diff / 60), minutes: diff % 60 };
+}
+
+function durationLangMap(d: { hours: number; minutes: number }): {
+  ko: string;
+  en: string;
+} {
+  if (d.hours > 0 && d.minutes > 0) {
+    return {
+      ko: `${d.hours}시간 ${d.minutes}분`,
+      en: `${d.hours}h ${d.minutes}m`,
+    };
+  }
+  if (d.hours > 0) {
+    return { ko: `${d.hours}시간`, en: `${d.hours}h` };
+  }
+  return { ko: `${d.minutes}분`, en: `${d.minutes}m` };
+}
+
 function enumerateRecurringDates(
   startDate: string,
   endDate: string,
@@ -1560,12 +1596,31 @@ export function ReservationDetailPanel({
                                       ETD
                                     </span>
                                   </div>
-                                  {/* 연결선 + 중앙 아이콘 */}
-                                  <div className="flex-1 flex items-center">
-                                    <div className="flex-1 border-t border-dashed border-border" />
-                                    <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
-                                    <div className="flex-1 border-t border-dashed border-border" />
-                                  </div>
+                                  {/* 연결선 + 중앙 아이콘 + 비행시간 */}
+                                  {(() => {
+                                    const duration = computeFlightDuration(
+                                      draft.etd
+                                        ? formatLocalTime(draft.etd)
+                                        : undefined,
+                                      draft.eta
+                                        ? formatLocalTime(draft.eta)
+                                        : undefined,
+                                    );
+                                    return (
+                                      <div className="flex-1 flex flex-col items-center justify-center gap-1">
+                                        <div className="w-full flex items-center">
+                                          <div className="flex-1 border-t border-dashed border-border" />
+                                          <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
+                                          <div className="flex-1 border-t border-dashed border-border" />
+                                        </div>
+                                        {duration ? (
+                                          <span className="rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs font-mono leading-none text-foreground">
+                                            {t(durationLangMap(duration))}
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    );
+                                  })()}
                                   {/* 도착 */}
                                   <div className="flex flex-col items-center min-w-13 rounded-md border bg-muted/40 px-2 py-1">
                                     <span className="font-mono font-semibold text-sm text-foreground leading-tight">
@@ -1756,12 +1811,31 @@ export function ReservationDetailPanel({
                                     ETD
                                   </span>
                                 </div>
-                                {/* 연결선 + 중앙 아이콘 */}
-                                <div className="flex-1 flex items-center">
-                                  <div className="flex-1 border-t border-dashed border-border" />
-                                  <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
-                                  <div className="flex-1 border-t border-dashed border-border" />
-                                </div>
+                                {/* 연결선 + 중앙 아이콘 + 비행시간 */}
+                                {(() => {
+                                  const duration = computeFlightDuration(
+                                    schedule.etd
+                                      ? formatLocalTime(schedule.etd)
+                                      : undefined,
+                                    schedule.eta
+                                      ? formatLocalTime(schedule.eta)
+                                      : undefined,
+                                  );
+                                  return (
+                                    <div className="flex-1 flex flex-col items-center justify-center gap-1">
+                                      <div className="w-full flex items-center">
+                                        <div className="flex-1 border-t border-dashed border-border" />
+                                        <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
+                                        <div className="flex-1 border-t border-dashed border-border" />
+                                      </div>
+                                      {duration ? (
+                                        <span className="rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs font-mono leading-none text-foreground">
+                                          {t(durationLangMap(duration))}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  );
+                                })()}
                                 {/* 도착 */}
                                 <div className="flex flex-col items-center min-w-13 rounded-md border bg-muted/40 px-2 py-1">
                                   <span className="font-mono font-semibold text-sm text-foreground leading-tight">

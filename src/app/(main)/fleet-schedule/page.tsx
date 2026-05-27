@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/common/page-header";
 import { FleetScheduleTimelineView } from "@/components/fleet-schedule/fleet-schedule-timeline-view";
 import { FleetScheduleDetailPanel } from "@/components/fleet-schedule/fleet-schedule-detail-panel";
@@ -13,8 +14,9 @@ import { useScheduleList } from "@/services/schedule";
 import { useAircraftList, type Aircraft } from "@/services/aircraft";
 import { useLanguage } from "@/components/layout/language-provider";
 
-export default function FleetSchedulePage() {
+function FleetSchedulePageInner() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
   const [selectedItem, setSelectedItem] = React.useState<Aircraft | null>(null);
   // 타임라인이 현재 보고 있는 시작일 — 다이얼로그 windowed 비행시간의 reference 로 전달.
   const [timelineStartDate, setTimelineStartDate] = React.useState<Date | undefined>(undefined);
@@ -24,6 +26,16 @@ export default function FleetSchedulePage() {
 
   const aircrafts = aircraftQuery.data ?? [];
   const schedules = scheduleQuery.data ?? [];
+
+  // 외부 진입 (?schedule=<id>) — 해당 스케줄의 flightDate 로 타임라인 시작 + bar scrollIntoView + FlightPopover 자동 오픈.
+  // aircraft 행 강조 / bar ring 효과는 명시적 미적용 (사용자 요청).
+  const focusScheduleId = searchParams.get("schedule");
+  const targetSchedule = focusScheduleId
+    ? schedules.find((s) => s.id === focusScheduleId)
+    : undefined;
+  const initialStartDate = targetSchedule?.flightDate
+    ? new Date(targetSchedule.flightDate)
+    : undefined;
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
@@ -54,6 +66,8 @@ export default function FleetSchedulePage() {
               selectedId={selectedItem?.registrationNo ?? null}
               onSelect={setSelectedItem}
               onStartDateChange={setTimelineStartDate}
+              initialStartDate={initialStartDate}
+              highlightedScheduleId={focusScheduleId}
             />
           )}
         </div>
@@ -85,5 +99,14 @@ export default function FleetSchedulePage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// useSearchParams 가 prerender 시 CSR bailout — Suspense wrap 으로 정적 셸 분리.
+export default function FleetSchedulePage() {
+  return (
+    <React.Suspense>
+      <FleetSchedulePageInner />
+    </React.Suspense>
   );
 }

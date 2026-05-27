@@ -41,9 +41,17 @@ import type { Crew } from "@/services/crew";
 import { useCompanyList } from "@/services/company";
 import {
   useDocumentList,
-  useUploadDocument,
+  useUploadPassengerManifest,
   getDocumentFileUrl,
+  type PassengerManifestType,
 } from "@/services/documents";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Popover,
   PopoverContent,
@@ -529,23 +537,45 @@ export function SchedulePaxTab({
   };
 
   // ─── Passenger Manifest PDF 업로드 + 첨부 목록 ──────────────────────────
-  // DocumentType="passenger-manifest" (scheduleId PK) — documentation/passenger-manifest 페이지와 동일 소스.
+  // BE 시그니처: scheduleId + passengerId + manifestType 3개 query 모두 필수.
+  // 따라서 단순 file input 이 아닌 "탑승객 + manifest type" 선택 다이얼로그를 거침.
   const PAX_DOC_TYPE = "passenger-manifest" as const;
-  const paxFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const paxFilesQuery = useDocumentList(
     PAX_DOC_TYPE,
     scheduleId ? scheduleId : null,
   );
-  const paxUploadMutation = useUploadDocument(PAX_DOC_TYPE);
+  const paxUploadMutation = useUploadPassengerManifest();
   const paxFiles = paxFilesQuery.data ?? [];
 
-  const handlePaxFilePick = () => paxFileInputRef.current?.click();
-  const handlePaxFileChange = async (
+  const [paxUploadOpen, setPaxUploadOpen] = React.useState(false);
+  const [paxUploadPassengerId, setPaxUploadPassengerId] = React.useState("");
+  const [paxUploadManifestType, setPaxUploadManifestType] =
+    React.useState<PassengerManifestType>("REGULAR");
+  const [paxUploadFile, setPaxUploadFile] = React.useState<File | null>(null);
+  const paxUploadFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  // 다이얼로그 열릴 때 — 기본값: 첫 번째 탑승객, REGULAR
+  React.useEffect(() => {
+    if (paxUploadOpen) {
+      const firstId = passengers.find(
+        (p) => typeof p.passengerId === "string" && p.passengerId.length > 0,
+      )?.passengerId;
+      setPaxUploadPassengerId(firstId ?? "");
+      setPaxUploadManifestType("REGULAR");
+      setPaxUploadFile(null);
+    }
+  }, [paxUploadOpen, passengers]);
+
+  const handlePaxUploadFilePick = () => paxUploadFileInputRef.current?.click();
+  const handlePaxUploadFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (file) setPaxUploadFile(file);
+  };
+
+  const handlePaxUploadConfirm = async () => {
     if (!scheduleId) {
       toast.error(
         t({
@@ -555,11 +585,35 @@ export function SchedulePaxTab({
       );
       return;
     }
-    try {
-      await paxUploadMutation.mutateAsync({ key: scheduleId, file });
-      toast.success(
-        t({ ko: `${file.name} 업로드 완료`, en: `Uploaded ${file.name}` }),
+    if (!paxUploadPassengerId) {
+      toast.error(
+        t({
+          ko: "탑승객을 선택하세요.",
+          en: "Select a passenger.",
+        }),
       );
+      return;
+    }
+    if (!paxUploadFile) {
+      toast.error(
+        t({ ko: "PDF 파일을 선택하세요.", en: "Select a PDF file." }),
+      );
+      return;
+    }
+    try {
+      await paxUploadMutation.mutateAsync({
+        scheduleId,
+        passengerId: paxUploadPassengerId,
+        manifestType: paxUploadManifestType,
+        file: paxUploadFile,
+      });
+      toast.success(
+        t({
+          ko: `${paxUploadFile.name} 업로드 완료`,
+          en: `Uploaded ${paxUploadFile.name}`,
+        }),
+      );
+      setPaxUploadOpen(false);
     } catch (err) {
       toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
       console.error(err);
@@ -862,7 +916,7 @@ export function SchedulePaxTab({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={handlePaxFilePick}
+                  onClick={() => setPaxUploadOpen(true)}
                   disabled={!scheduleId || paxUploadMutation.isPending}
                   data-testid="pax-upload-pdf-button"
                   title={
@@ -881,14 +935,6 @@ export function SchedulePaxTab({
                   )}
                   {t({ ko: "PDF 업로드", en: "Upload PDF" })}
                 </Button>
-                <input
-                  ref={paxFileInputRef}
-                  type="file"
-                  accept="application/pdf"
-                  onChange={handlePaxFileChange}
-                  className="hidden"
-                  data-testid="pax-upload-pdf-input"
-                />
 
                 <Button
                   type="button"
@@ -1071,6 +1117,172 @@ export function SchedulePaxTab({
           )}
         </>
       )}
+
+      {/* PAX manifest 업로드 다이얼로그 — 탑승객 + manifest type + 파일 선택 후 BE 3-query 업로드 */}
+      <Dialog open={paxUploadOpen} onOpenChange={setPaxUploadOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-4 w-4 text-primary" />
+              {t({
+                ko: "탑승객 명단 PDF 업로드",
+                en: "Upload Passenger Manifest PDF",
+              })}
+            </DialogTitle>
+            <DialogDescription>
+              {t({
+                ko: "BE 가 탑승객별·양식별 manifest 모델을 사용합니다. 대상 탑승객과 양식 구분을 선택해 주세요.",
+                en: "BE uses per-passenger / per-form-type manifest model. Select target passenger and form type.",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                {t({ ko: "탑승객", en: "Passenger" })}
+              </Label>
+              {passengers.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-2">
+                  {t({
+                    ko: "배정된 탑승객이 없습니다. 먼저 탑승객을 추가해 주세요.",
+                    en: "No passengers assigned. Please add a passenger first.",
+                  })}
+                </p>
+              ) : (
+                <Select
+                  value={paxUploadPassengerId}
+                  onValueChange={setPaxUploadPassengerId}
+                >
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue
+                      placeholder={t({
+                        ko: "탑승객 선택",
+                        en: "Select passenger",
+                      })}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {passengers
+                      .filter(
+                        (p): p is typeof p & { passengerId: string } =>
+                          typeof p.passengerId === "string" &&
+                          p.passengerId.length > 0,
+                      )
+                      .map((p) => (
+                        <SelectItem
+                          key={p.passengerId}
+                          value={p.passengerId}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="font-medium">
+                              {p.passengerName ?? "-"}
+                            </span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {p.passengerId}
+                            </span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                {t({ ko: "양식 구분", en: "Manifest Type" })}
+              </Label>
+              <Select
+                value={paxUploadManifestType}
+                onValueChange={(v) =>
+                  setPaxUploadManifestType(v as PassengerManifestType)
+                }
+              >
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="REGULAR">
+                    <span className="flex items-center gap-2">
+                      <span className="font-mono">REGULAR</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t({
+                          ko: "장기 전세 아닌 편",
+                          en: "Non-long-term charter",
+                        })}
+                      </span>
+                    </span>
+                  </SelectItem>
+                  <SelectItem value="LONG_TERM_CHARTER">
+                    <span className="flex items-center gap-2">
+                      <span className="font-mono">LONG_TERM_CHARTER</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t({ ko: "장기 전세", en: "Long-term charter" })}
+                      </span>
+                    </span>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                {t({ ko: "PDF 파일", en: "PDF File" })}
+              </Label>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePaxUploadFilePick}
+                  className="flex-none"
+                >
+                  <Upload className="mr-1.5 h-3.5 w-3.5" />
+                  {t({ ko: "파일 선택", en: "Select File" })}
+                </Button>
+                <span className="text-xs font-mono text-muted-foreground truncate flex-1">
+                  {paxUploadFile?.name ??
+                    t({ ko: "선택된 파일 없음", en: "No file selected" })}
+                </span>
+              </div>
+              <input
+                ref={paxUploadFileInputRef}
+                type="file"
+                accept="application/pdf"
+                onChange={handlePaxUploadFileChange}
+                className="hidden"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPaxUploadOpen(false)}
+            >
+              {t({ ko: "취소", en: "Cancel" })}
+            </Button>
+            <Button
+              type="button"
+              onClick={handlePaxUploadConfirm}
+              disabled={
+                !paxUploadPassengerId ||
+                !paxUploadFile ||
+                paxUploadMutation.isPending
+              }
+            >
+              {paxUploadMutation.isPending ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="mr-1.5 h-4 w-4" />
+              )}
+              {t({ ko: "업로드", en: "Upload" })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 메일 발송 다이얼로그 — 수신자 multi-select + 본문 미리보기 + mailto 호출 */}
       <Dialog open={mailDialogOpen} onOpenChange={setMailDialogOpen}>

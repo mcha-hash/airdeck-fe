@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Plus,
   Calendar,
+  CalendarDays,
   LayoutList,
   TableOfContents,
   FileText,
@@ -31,8 +32,9 @@ import { computeDelay, isOnTime } from "@/lib/schedule-delay";
 import { cn } from "@/lib/utils";
 
 type ScheduleGroup = {
-  contractId: string;
-  contractLabel: string;
+  /** 그룹 안정 키 — contract 모드에서는 contractId/__orphan__, date 모드에서는 YYYY-MM-DD/__nodate__ */
+  groupKey: string;
+  groupLabel: string;
   schedules: Schedule[];
 };
 
@@ -62,13 +64,47 @@ function groupByContract(
       contractId === "__orphan__"
         ? t({ ko: "기타", en: "Others" })
         : contractId;
-    groups.push({ contractId, contractLabel, schedules: list });
+    groups.push({ groupKey: contractId, groupLabel: contractLabel, schedules: list });
   }
   // 그룹 정렬: contractId asc, __orphan__ 은 맨 뒤
   groups.sort((a, b) => {
-    if (a.contractId === "__orphan__") return 1;
-    if (b.contractId === "__orphan__") return -1;
-    return a.contractId.localeCompare(b.contractId);
+    if (a.groupKey === "__orphan__") return 1;
+    if (b.groupKey === "__orphan__") return -1;
+    return a.groupKey.localeCompare(b.groupKey);
+  });
+  return groups;
+}
+
+function groupByDate(
+  schedules: Schedule[],
+  t: (m: { ko: string; en: string }) => string,
+): ScheduleGroup[] {
+  const map = new Map<string, Schedule[]>();
+  for (const s of schedules) {
+    const key = s.flightDate ?? "__nodate__";
+    const arr = map.get(key) ?? [];
+    arr.push(s);
+    map.set(key, arr);
+  }
+  const groups: ScheduleGroup[] = [];
+  for (const [dateKey, list] of map) {
+    // 그룹 내 정렬: etd asc (없으면 맨 뒤)
+    list.sort((a, b) => {
+      const ea = a.etd ?? "￿";
+      const eb = b.etd ?? "￿";
+      return ea.localeCompare(eb);
+    });
+    const dateLabel =
+      dateKey === "__nodate__"
+        ? t({ ko: "날짜 미정", en: "No date" })
+        : dateKey;
+    groups.push({ groupKey: dateKey, groupLabel: dateLabel, schedules: list });
+  }
+  // 그룹 정렬: 날짜 asc, __nodate__ 은 맨 뒤
+  groups.sort((a, b) => {
+    if (a.groupKey === "__nodate__") return 1;
+    if (b.groupKey === "__nodate__") return -1;
+    return a.groupKey.localeCompare(b.groupKey);
   });
   return groups;
 }
@@ -76,8 +112,8 @@ function groupByContract(
 interface ScheduleListPanelProps {
   schedules: Schedule[];
   selectedId: string | null;
-  viewMode: "card" | "grid";
-  onViewModeChange: (mode: "card" | "grid") => void;
+  viewMode: "card" | "grid" | "date";
+  onViewModeChange: (mode: "card" | "grid" | "date") => void;
   onFilter: (filters: FilterRecord) => void;
   onSelect: (schedule: Schedule) => void;
   onCreate: () => void;
@@ -176,6 +212,7 @@ export function ScheduleListPanel({
     {
       header: t({ ko: "기체", en: "Aircraft" }),
       accessorKey: "aircraftId",
+      cellClassName: "whitespace-nowrap",
     },
     {
       header: t({ ko: "노선", en: "Route" }),
@@ -183,7 +220,7 @@ export function ScheduleListPanel({
         `${schedule.departureHeliportId ?? "-"} → ${
           schedule.arrivalHeliportId ?? "-"
         }`,
-      cellClassName: "font-medium",
+      cellClassName: "font-medium whitespace-nowrap",
     },
     {
       header: t({ ko: "일자", en: "Date" }),
@@ -376,11 +413,15 @@ export function ScheduleListPanel({
             )}
           />
         );
-      case "grid": {
+      case "grid":
+      case "date": {
         const validSchedules = schedules.filter(
           (s): s is Schedule & { id: string } => Boolean(s.id),
         );
-        const groups = groupByContract(validSchedules, t);
+        const groups =
+          viewMode === "grid"
+            ? groupByContract(validSchedules, t)
+            : groupByDate(validSchedules, t);
         if (groups.length === 0) {
           return (
             <Card className="p-8 bg-background/50">
@@ -416,20 +457,23 @@ export function ScheduleListPanel({
               </thead>
               <tbody>
                 {groups.map((group) => {
-                  const isExpanded = !collapsedGroups.has(group.contractId);
+                  const isExpanded = !collapsedGroups.has(group.groupKey);
+                  const isPlaceholder =
+                    group.groupKey === "__orphan__" ||
+                    group.groupKey === "__nodate__";
                   return (
-                    <React.Fragment key={group.contractId}>
+                    <React.Fragment key={group.groupKey}>
                       {/* 섹션 헤더 row */}
                       <tr
                         className="bg-muted/40 border-t-2 border-primary/30 hover:bg-muted/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                         role="button"
                         tabIndex={0}
                         aria-expanded={isExpanded}
-                        onClick={() => toggleGroup(group.contractId)}
+                        onClick={() => toggleGroup(group.groupKey)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            toggleGroup(group.contractId);
+                            toggleGroup(group.groupKey);
                           }
                         }}
                       >
@@ -441,15 +485,19 @@ export function ScheduleListPanel({
                                 isExpanded ? "rotate-90" : "rotate-0",
                               )}
                             />
-                            <FileText className="h-3.5 w-3.5 text-primary" />
+                            {viewMode === "grid" ? (
+                              <FileText className="h-3.5 w-3.5 text-primary" />
+                            ) : (
+                              <CalendarDays className="h-3.5 w-3.5 text-primary" />
+                            )}
                             <span
                               className={
-                                group.contractId === "__orphan__"
+                                isPlaceholder
                                   ? "font-semibold"
                                   : "font-mono font-semibold"
                               }
                             >
-                              {group.contractLabel}
+                              {group.groupLabel}
                             </span>
                             <span className="text-muted-foreground">·</span>
                             <Badge
@@ -532,8 +580,18 @@ export function ScheduleListPanel({
               size="sm"
               className="h-7 px-2"
               onClick={() => onViewModeChange("grid")}
+              title={t({ ko: "계약 그룹", en: "Group by contract" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant={viewMode === "date" ? "secondary" : "ghost"}
+              size="sm"
+              className="h-7 px-2"
+              onClick={() => onViewModeChange("date")}
+              title={t({ ko: "날짜 그룹", en: "Group by date" })}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
             </Button>
           </div>
           <Button size="sm" onClick={onCreate}>
@@ -542,9 +600,9 @@ export function ScheduleListPanel({
           </Button>
         </div>
       </div>
-      {/* grid 모드: ScrollArea 는 카드/타임라인과 동일 패턴(pr-3, border 없음 → thumb 은 grid 바깥).
+      {/* grid/date 모드: ScrollArea 는 카드/타임라인과 동일 패턴(pr-3, border 없음 → thumb 은 grid 바깥).
           Radix Viewport 내부 wrapper div(display:table) 가 sticky 를 깨므로 인라인 셀렉터로 block 강제. */}
-      {viewMode === "grid" ? (
+      {viewMode === "grid" || viewMode === "date" ? (
         <ScrollArea className="flex-1 min-h-0 pr-3 [&>[data-slot=scroll-area-viewport]>div]:!block">
           <div className="pb-4">{renderContent()}</div>
         </ScrollArea>
