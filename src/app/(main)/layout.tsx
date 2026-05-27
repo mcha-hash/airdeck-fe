@@ -1,5 +1,6 @@
 import { AppLNB } from "@/components/layout/app-lnb";
 import { AppHeader } from "@/components/layout/app-header";
+import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 
 export default function MainLayout({
@@ -9,10 +10,13 @@ export default function MainLayout({
 }) {
   return (
     <SidebarProvider className="h-screen w-full overflow-hidden">
+      {/* 글로벌 페이지 단축키 — ` 대시보드 / 1 예약 / 2 운항 / 3 기단 / 4 승무원.
+          폼 입력 / modifier 동반 시 자동 보호. */}
+      <KeyboardShortcuts />
       <AppLNB />
       <SidebarInset className="flex flex-col h-full overflow-hidden">
         <AppHeader />
-        {/* 
+        {/*
           className="flex-1 bg-muted/40 p-4 md:p-8" 해석:
           - flex-1: 플렉스 컨테이너에서 해당 요소가 남은 공간을 모두 차지하도록 함
           - bg-muted/40: Tailwind의 theme에서 muted 컬러를 40% 투명도로 배경에 사용

@@ -1,20 +1,21 @@
-import { Notebook, User, Calendar } from "lucide-react";
+import { Notebook, Plane, Calendar } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
-import type { Crew } from "@/services/crew";
+import type { Aircraft } from "@/services/aircraft";
 
 interface LogbookCardProps {
   doc: Document;
-  crew: Crew | undefined;
+  aircraft: Aircraft | undefined;
   isSelected: boolean;
   onClick: () => void;
 }
 
+// logbook 의 PK 는 registrationNo (기단). BE v0.61.2 부터 pilot 단위 → aircraft 단위 전환.
 export function LogbookCard({
   doc,
-  crew,
+  aircraft,
   isSelected,
   onClick,
 }: LogbookCardProps) {
@@ -30,8 +31,8 @@ export function LogbookCard({
         <h3 className="font-semibold text-sm flex items-center gap-2 min-w-0">
           <Notebook className="h-3.5 w-3.5 text-primary flex-none" />
           <span className="truncate">
-            {crew?.crewName ??
-              doc.employeeNo ??
+            {doc.registrationNo ??
+              aircraft?.aircraftModel ??
               doc.originalFilename ??
               "-"}
           </span>
@@ -42,12 +43,12 @@ export function LogbookCard({
       </div>
       <div className="space-y-1 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">
-          <User className="h-3 w-3" />
-          <span className="font-mono">{doc.employeeNo ?? "-"}</span>
-          {crew?.crewRole && (
+          <Plane className="h-3 w-3" />
+          <span className="font-mono">{doc.registrationNo ?? "-"}</span>
+          {aircraft?.aircraftModel && (
             <>
               <span>·</span>
-              <span>{crew.crewRole}</span>
+              <span>{aircraft.aircraftModel}</span>
             </>
           )}
         </div>

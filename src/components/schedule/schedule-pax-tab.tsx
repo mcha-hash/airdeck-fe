@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,10 +66,10 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  SchedulePaxPrintView,
-  mapPaxPrintRows,
-} from "./schedule-pax-print-view";
+import { mapPaxPrintRows } from "./schedule-pax-print-view";
+import { generatePaxManifestPdfBlob } from "@/lib/pax-manifest-pdf";
+import { safePdfFilename, downloadBlob } from "@/lib/pdf-utils";
+import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 
 interface SchedulePaxTabProps {
   isCreating: boolean;
@@ -142,8 +141,8 @@ export function SchedulePaxTab({
   const [extraEmails, setExtraEmails] = React.useState<string[]>([]);
   const [extraEmailInput, setExtraEmailInput] = React.useState("");
 
-  // PDF 인쇄 portal 상태 — wb-manifest 패턴 동일
-  const [isPrinting, setIsPrinting] = React.useState(false);
+  // PDF 다운로드/업로드 진행 표시 — @react-pdf/renderer Blob 생성 중 버튼 disable
+  const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
 
   // Passenger master lookup (id/email 키 양쪽 등록)
   const passengerByKey = new Map<string, (typeof passengerList)[number]>();
@@ -499,42 +498,17 @@ export function SchedulePaxTab({
     );
   };
 
-  // ─── PDF 인쇄 — 양식 "경항공기 탑승객 명단" ─────────────────────────────
-  // wb-manifest-calculator.handlePrint 와 동일 구조: document.title 로 파일명 설정,
-  // 두 번의 rAF 로 portal mount 보장 후 window.print() 호출. afterprint 에서 cleanup.
-  const handlePrintPdf = () => {
-    if (passengers.length === 0) {
-      toast.error(
-        t({
-          ko: "탑승객이 배정되어 있지 않습니다.",
-          en: "No passengers assigned.",
-        }),
-      );
-      return;
-    }
-    setIsPrinting(true);
-
-    const originalTitle = document.title;
-    const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "-");
-    const sno = flightSummary?.scheduleNo ?? "";
-    const fd = flightSummary?.flightDate ?? "";
-    const base = sno
-      ? `PAX_${safe(sno)}_${safe(fd)}`
-      : `PAX_${safe(fd || "manifest")}`;
-    document.title = base;
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const cleanup = () => {
-          setIsPrinting(false);
-          document.title = originalTitle;
-          window.removeEventListener("afterprint", cleanup);
-        };
-        window.addEventListener("afterprint", cleanup);
-        window.print();
-      });
-    });
-  };
+  // ─── PDF 양식 props 빌더 — 미리보기 / 다운로드 / 업로드 공용 ──────────────
+  // @react-pdf/renderer SchedulePaxPdfDocument 와 동일 시그니처. 한 곳에서 데이터 조립.
+  const buildPdfProps = () => ({
+    flightDate: flightSummary?.flightDate ?? "",
+    aircraftId: flightSummary?.aircraftId ?? "",
+    departure: flightSummary?.departureHeliportId ?? "",
+    arrival: flightSummary?.arrivalHeliportId ?? "",
+    pilotName,
+    crewRows: printCrewRows,
+    passengerRows: printPassengerRows,
+  });
 
   // ─── Passenger Manifest PDF 업로드 + 첨부 목록 ──────────────────────────
   // BE 시그니처: scheduleId + passengerId + manifestType 3개 query 모두 필수.
@@ -547,76 +521,63 @@ export function SchedulePaxTab({
   const paxUploadMutation = useUploadPassengerManifest();
   const paxFiles = paxFilesQuery.data ?? [];
 
-  const [paxUploadOpen, setPaxUploadOpen] = React.useState(false);
+  // 새 PDF 파일명 suffix — 동일 schedule 의 첨부 중 trailing `_N` 패턴을 스캔해 max+1.
+  // 파일이 없으면 1 부터 시작. 사용자가 중간 파일 삭제해도 충돌 없이 다음 번호 부여.
+  // FPL/W&B/fleet logbook 탭과 동일 패턴.
+  const nextPaxPdfIndex = (() => {
+    const indices = paxFiles
+      .map((f) => {
+        const m = (f.originalFilename ?? "").match(/_(\d+)(?:\.pdf)?$/i);
+        return m ? Number(m[1]) : 0;
+      })
+      .filter((n) => n > 0);
+    return indices.length > 0 ? Math.max(...indices) + 1 : 1;
+  })();
+
+  // 미리보기·업로드 통합 다이얼로그 — open 만 부모가 추적. PDF Blob/뷰어 cleanup 은 PdfPreviewDialog 내부.
+  const [paxPreviewOpen, setPaxPreviewOpen] = React.useState(false);
   const [paxUploadPassengerId, setPaxUploadPassengerId] = React.useState("");
   const [paxUploadManifestType, setPaxUploadManifestType] =
     React.useState<PassengerManifestType>("REGULAR");
-  const [paxUploadFile, setPaxUploadFile] = React.useState<File | null>(null);
-  const paxUploadFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  // 다이얼로그 열릴 때 — 기본값: 첫 번째 탑승객, REGULAR
+  // 다이얼로그 open 시 기본 탑승객/manifest type 세팅
   React.useEffect(() => {
-    if (paxUploadOpen) {
-      const firstId = passengers.find(
-        (p) => typeof p.passengerId === "string" && p.passengerId.length > 0,
-      )?.passengerId;
-      setPaxUploadPassengerId(firstId ?? "");
-      setPaxUploadManifestType("REGULAR");
-      setPaxUploadFile(null);
-    }
-  }, [paxUploadOpen, passengers]);
+    if (!paxPreviewOpen) return;
+    const firstId = passengers.find(
+      (p) => typeof p.passengerId === "string" && p.passengerId.length > 0,
+    )?.passengerId;
+    setPaxUploadPassengerId(firstId ?? "");
+    setPaxUploadManifestType("REGULAR");
+    // 다이얼로그 open/close 만 트리거. 데이터 변경 시 재생성하려면 사용자가 닫고 다시 열면 됨.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paxPreviewOpen]);
 
-  const handlePaxUploadFilePick = () => paxUploadFileInputRef.current?.click();
-  const handlePaxUploadFileChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (file) setPaxUploadFile(file);
-  };
-
-  const handlePaxUploadConfirm = async () => {
-    if (!scheduleId) {
+  // 메일 다이얼로그 "① PDF 다운로드" — 즉석 생성 후 다운로드 (미리보기 다이얼로그 외부 호출).
+  const handleDownloadPdf = async () => {
+    const fileName = safePdfFilename({
+      prefix: "PAX",
+      scheduleNo: flightSummary?.scheduleNo,
+      flightDate: flightSummary?.flightDate,
+      suffix: nextPaxPdfIndex,
+    });
+    if (passengers.length === 0) {
       toast.error(
         t({
-          ko: "스케줄을 먼저 저장해 주세요.",
-          en: "Please save the schedule first.",
+          ko: "탑승객이 배정되어 있지 않습니다.",
+          en: "No passengers assigned.",
         }),
       );
       return;
     }
-    if (!paxUploadPassengerId) {
-      toast.error(
-        t({
-          ko: "탑승객을 선택하세요.",
-          en: "Select a passenger.",
-        }),
-      );
-      return;
-    }
-    if (!paxUploadFile) {
-      toast.error(
-        t({ ko: "PDF 파일을 선택하세요.", en: "Select a PDF file." }),
-      );
-      return;
-    }
+    setIsGeneratingPdf(true);
     try {
-      await paxUploadMutation.mutateAsync({
-        scheduleId,
-        passengerId: paxUploadPassengerId,
-        manifestType: paxUploadManifestType,
-        file: paxUploadFile,
-      });
-      toast.success(
-        t({
-          ko: `${paxUploadFile.name} 업로드 완료`,
-          en: `Uploaded ${paxUploadFile.name}`,
-        }),
-      );
-      setPaxUploadOpen(false);
+      const blob = await generatePaxManifestPdfBlob(buildPdfProps());
+      downloadBlob(blob, fileName);
     } catch (err) {
-      toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
       console.error(err);
+      toast.error(t({ ko: "PDF 생성 실패", en: "Failed to generate PDF" }));
+    } finally {
+      setIsGeneratingPdf(false);
     }
   };
 
@@ -819,21 +780,6 @@ export function SchedulePaxTab({
                 })}
               </span>
               <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handlePrintPdf}
-                  data-testid="pax-print-pdf-button"
-                  title={t({
-                    ko: "양식 PDF 인쇄 (경항공기 탑승객 명단)",
-                    en: "Print PDF (Passenger Manifest form)",
-                  })}
-                >
-                  <Printer className="mr-1.5 h-3.5 w-3.5" />
-                  {t({ ko: "인쇄 / PDF", en: "Print / PDF" })}
-                </Button>
-
                 {/* 첨부 PDF 목록 popover */}
                 <Popover>
                   <PopoverTrigger asChild>
@@ -916,24 +862,16 @@ export function SchedulePaxTab({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setPaxUploadOpen(true)}
-                  disabled={!scheduleId || paxUploadMutation.isPending}
-                  data-testid="pax-upload-pdf-button"
-                  title={
-                    !scheduleId
-                      ? t({
-                          ko: "스케줄 저장 후 업로드 가능",
-                          en: "Save schedule before uploading",
-                        })
-                      : t({ ko: "PDF 업로드", en: "Upload PDF" })
-                  }
+                  onClick={() => setPaxPreviewOpen(true)}
+                  disabled={passengers.length === 0}
+                  data-testid="pax-preview-pdf-button"
+                  title={t({
+                    ko: "양식 PDF 미리보기 (다운로드·업로드 가능)",
+                    en: "Preview manifest PDF (download / upload)",
+                  })}
                 >
-                  {paxUploadMutation.isPending ? (
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="mr-1.5 h-3.5 w-3.5" />
-                  )}
-                  {t({ ko: "PDF 업로드", en: "Upload PDF" })}
+                  <FileText className="mr-1.5 h-3.5 w-3.5" />
+                  {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
                 </Button>
 
                 <Button
@@ -1118,35 +1056,84 @@ export function SchedulePaxTab({
         </>
       )}
 
-      {/* PAX manifest 업로드 다이얼로그 — 탑승객 + manifest type + 파일 선택 후 BE 3-query 업로드 */}
-      <Dialog open={paxUploadOpen} onOpenChange={setPaxUploadOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Upload className="h-4 w-4 text-primary" />
-              {t({
-                ko: "탑승객 명단 PDF 업로드",
-                en: "Upload Passenger Manifest PDF",
-              })}
-            </DialogTitle>
-            <DialogDescription>
-              {t({
-                ko: "BE 가 탑승객별·양식별 manifest 모델을 사용합니다. 대상 탑승객과 양식 구분을 선택해 주세요.",
-                en: "BE uses per-passenger / per-form-type manifest model. Select target passenger and form type.",
-              })}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-2">
-            <div className="space-y-1.5">
+      {/* PAX manifest 미리보기 다이얼로그 — 공용 PdfPreviewDialog + 우측 컨트롤(rightPanel) */}
+      <PdfPreviewDialog
+        open={paxPreviewOpen}
+        onOpenChange={setPaxPreviewOpen}
+        title={t({
+          ko: "탑승객 명단 PDF 미리보기",
+          en: "Passenger Manifest PDF Preview",
+        })}
+        description={t({
+          ko: "현재 탑승객·승무원 정보로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
+          en: "Auto-generated from current crew/passenger data. Preview, then download or upload directly to BE.",
+        })}
+        generateBlob={() => generatePaxManifestPdfBlob(buildPdfProps())}
+        filename={safePdfFilename({
+          prefix: "PAX",
+          scheduleNo: flightSummary?.scheduleNo,
+          flightDate: flightSummary?.flightDate,
+          suffix: nextPaxPdfIndex,
+        })}
+        onUpload={async (file) => {
+          if (!scheduleId) {
+            toast.error(
+              t({
+                ko: "스케줄을 먼저 저장해 주세요.",
+                en: "Please save the schedule first.",
+              }),
+            );
+            return;
+          }
+          if (!paxUploadPassengerId) {
+            toast.error(
+              t({ ko: "탑승객을 선택하세요.", en: "Select a passenger." }),
+            );
+            return;
+          }
+          try {
+            await paxUploadMutation.mutateAsync({
+              scheduleId,
+              passengerId: paxUploadPassengerId,
+              manifestType: paxUploadManifestType,
+              file,
+            });
+            toast.success(
+              t({
+                ko: `${file.name} 업로드 완료`,
+                en: `Uploaded ${file.name}`,
+              }),
+            );
+            setPaxPreviewOpen(false);
+          } catch (err) {
+            toast.error(
+              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+            );
+            console.error(err);
+          }
+        }}
+        uploadPending={paxUploadMutation.isPending}
+        canUpload={!!scheduleId && !!paxUploadPassengerId}
+        uploadDisabledTitle={
+          !scheduleId
+            ? t({
+                ko: "스케줄 저장 후 업로드 가능",
+                en: "Save schedule before uploading",
+              })
+            : t({ ko: "탑승객을 선택하세요", en: "Select a passenger" })
+        }
+        testIdPrefix="pax-preview"
+        rightPanel={
+          <>
+            <div className="space-y-1.5 mx-1">
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t({ ko: "탑승객", en: "Passenger" })}
               </Label>
               {passengers.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-2">
                   {t({
-                    ko: "배정된 탑승객이 없습니다. 먼저 탑승객을 추가해 주세요.",
-                    en: "No passengers assigned. Please add a passenger first.",
+                    ko: "배정된 탑승객이 없습니다.",
+                    en: "No passengers assigned.",
                   })}
                 </p>
               ) : (
@@ -1189,7 +1176,7 @@ export function SchedulePaxTab({
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 mx-1">
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t({ ko: "양식 구분", en: "Manifest Type" })}
               </Label>
@@ -1226,63 +1213,17 @@ export function SchedulePaxTab({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({ ko: "PDF 파일", en: "PDF File" })}
-              </Label>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handlePaxUploadFilePick}
-                  className="flex-none"
-                >
-                  <Upload className="mr-1.5 h-3.5 w-3.5" />
-                  {t({ ko: "파일 선택", en: "Select File" })}
-                </Button>
-                <span className="text-xs font-mono text-muted-foreground truncate flex-1">
-                  {paxUploadFile?.name ??
-                    t({ ko: "선택된 파일 없음", en: "No file selected" })}
-                </span>
-              </div>
-              <input
-                ref={paxUploadFileInputRef}
-                type="file"
-                accept="application/pdf"
-                onChange={handlePaxUploadFileChange}
-                className="hidden"
-              />
+            <div className="rounded-md border border-dashed border-primary/40 bg-primary/5 p-2.5 space-y-1 mx-1">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {t({
+                  ko: "좌측 미리보기 내용 그대로 다운로드 또는 BE 에 업로드합니다. 데이터를 수정하려면 다이얼로그를 닫고 탭에서 변경한 뒤 다시 여세요.",
+                  en: "Downloads or uploads the exact PDF shown on the left. To edit data, close this dialog, change values in the tab, then reopen.",
+                })}
+              </p>
             </div>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setPaxUploadOpen(false)}
-            >
-              {t({ ko: "취소", en: "Cancel" })}
-            </Button>
-            <Button
-              type="button"
-              onClick={handlePaxUploadConfirm}
-              disabled={
-                !paxUploadPassengerId ||
-                !paxUploadFile ||
-                paxUploadMutation.isPending
-              }
-            >
-              {paxUploadMutation.isPending ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-              ) : (
-                <Upload className="mr-1.5 h-4 w-4" />
-              )}
-              {t({ ko: "업로드", en: "Upload" })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      />
 
       {/* 메일 발송 다이얼로그 — 수신자 multi-select + 본문 미리보기 + mailto 호출 */}
       <Dialog open={mailDialogOpen} onOpenChange={setMailDialogOpen}>
@@ -1461,7 +1402,8 @@ export function SchedulePaxTab({
             <Button
               type="button"
               variant="outline"
-              onClick={handlePrintPdf}
+              onClick={handleDownloadPdf}
+              disabled={isGeneratingPdf}
               data-testid="pax-mail-download-pdf"
               className="sm:mr-auto"
               title={t({
@@ -1469,7 +1411,11 @@ export function SchedulePaxTab({
                 en: "Download manifest PDF (step ①)",
               })}
             >
-              <Printer className="mr-1.5 h-4 w-4" />
+              {isGeneratingPdf ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <Printer className="mr-1.5 h-4 w-4" />
+              )}
               {t({ ko: "① PDF 다운로드", en: "① Download PDF" })}
             </Button>
             <Button
@@ -1494,66 +1440,6 @@ export function SchedulePaxTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* PDF 인쇄 전용 global CSS + portal — wb-manifest 패턴 동일 */}
-      <>
-        <style jsx global>{`
-          @media print {
-            @page {
-              size: A4 portrait;
-              margin: 0;
-            }
-            body > *:not(#pax-manifest-print-portal) {
-              display: none !important;
-            }
-            #pax-manifest-print-portal {
-              display: block !important;
-              position: static !important;
-              left: auto !important;
-              top: auto !important;
-              width: 210mm !important;
-              margin: 0 !important;
-              padding: 0 !important;
-              background: white !important;
-              pointer-events: auto !important;
-              visibility: visible !important;
-            }
-            * {
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              box-sizing: border-box !important;
-            }
-          }
-        `}</style>
-
-        {isPrinting &&
-          typeof window !== "undefined" &&
-          createPortal(
-            <div
-              id="pax-manifest-print-portal"
-              style={{
-                position: "fixed",
-                left: 0,
-                top: 0,
-                width: "210mm",
-                visibility: "hidden",
-                pointerEvents: "none",
-                zIndex: -1,
-              }}
-            >
-              <SchedulePaxPrintView
-                flightDate={flightSummary?.flightDate ?? ""}
-                aircraftId={flightSummary?.aircraftId ?? ""}
-                departure={flightSummary?.departureHeliportId ?? ""}
-                arrival={flightSummary?.arrivalHeliportId ?? ""}
-                pilotName={pilotName}
-                crewRows={printCrewRows}
-                passengerRows={printPassengerRows}
-              />
-            </div>,
-            document.body,
-          )}
-      </>
     </TabsContent>
   );
 }

@@ -615,6 +615,8 @@ export function FleetScheduleTimelineView({
             ? (safeSchedules.find((s) => s.id === assignTargetId) ?? null)
             : null
         }
+        // Auto Assign 시 시간대 충돌 검사용 — 같은 날짜의 모든 schedule 의 PIC/SIC 배정 목록 lookup.
+        allSchedules={safeSchedules}
         onOpenChange={(open) => {
           if (!open) setAssignTargetId(null);
         }}

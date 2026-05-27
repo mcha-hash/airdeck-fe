@@ -155,6 +155,14 @@ function SchedulePageInner() {
     setIsCreating(true);
   };
 
+  // 글로벌 단축키 `n` — KeyboardShortcuts 에서 디스패치한 `airdeck:create` event 수신.
+  // 폼 입력 등 보호는 글로벌 layer 에서 이미 처리됨.
+  React.useEffect(() => {
+    const onCreateShortcut = () => handleCreate();
+    window.addEventListener("airdeck:create", onCreateShortcut);
+    return () => window.removeEventListener("airdeck:create", onCreateShortcut);
+  }, []);
+
   const handleClose = () => {
     setSelectedId(null);
     setIsCreating(false);

@@ -14,6 +14,7 @@ import {
   Download,
   ArrowRight,
   FileText,
+  BarChartHorizontal,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -801,7 +802,7 @@ export function ScheduleDetailPanel({
                     en: "View in Fleet Timeline",
                   })}
                 >
-                  <Plane className="h-3 w-3" />
+                  <BarChartHorizontal className="h-3 w-3" />
                   <span>{t({ ko: "타임라인", en: "Timeline" })}</span>
                 </Link>
               ) : null}

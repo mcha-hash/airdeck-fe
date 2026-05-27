@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import {
   Notebook,
   Calendar,
-  User,
+  Plane,
   Download,
   Loader2,
   AlertCircle,
@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { apiClient } from "@/lib/api/client";
 import { useLogbookStore } from "@/store/use-logbook-store";
-import { useCrewList } from "@/services/crew";
+import { useAircraftList } from "@/services/aircraft";
 import { getDocumentFileUrl } from "@/services/documents";
 
 // PDF 뷰어는 client-only. WB detail 패널과 동일하게 FplPdfViewer 를 재사용.
@@ -36,20 +36,21 @@ const FplPdfViewer = dynamic(
   },
 );
 
-// logbook 의 PK 는 employeeNo. BE DocumentResponse 가 employeeNo 정식 필드 보유 — doc.employeeNo 로 직접 join.
+// logbook 의 PK 는 registrationNo (기단). BE v0.61.2 부터 pilot 단위 → aircraft 단위 전환.
+// DocumentResponse.registrationNo 정식 필드로 직접 aircraft join.
 export function LogbookDetailPanel() {
   const { t } = useLanguage();
   const { selectedDoc } = useLogbookStore();
-  const { data: crews = [] } = useCrewList({});
+  const { data: aircrafts = [] } = useAircraftList({});
 
-  const employeeNo = selectedDoc?.employeeNo ?? undefined;
-  const crew = employeeNo
-    ? crews.find((c) => c.employeeNo === employeeNo)
+  const registrationNo = selectedDoc?.registrationNo ?? undefined;
+  const aircraft = registrationNo
+    ? aircrafts.find((a) => a.registrationNo === registrationNo)
     : undefined;
 
-  // logbook PDF 다운로드 URL — WB 와 동일 패턴, type 만 "logbook" 으로.
-  const pdfUrl = employeeNo
-    ? getDocumentFileUrl("logbook", employeeNo, selectedDoc?.version)
+  // logbook PDF 다운로드 URL — WB 와 동일 패턴, type "logbook" + key=registrationNo.
+  const pdfUrl = registrationNo
+    ? getDocumentFileUrl("logbook", registrationNo, selectedDoc?.version)
     : undefined;
 
   const [blobUrl, setBlobUrl] = React.useState<string | undefined>(undefined);
@@ -129,9 +130,14 @@ export function LogbookDetailPanel() {
         <div className="flex items-center justify-between mb-2 gap-2">
           <h2 className="text-base font-bold flex items-center gap-2 min-w-0">
             <Notebook className="h-4 w-4 text-primary flex-none" />
-            <span className="truncate">
-              {crew?.crewName ?? employeeNo ?? "-"}
+            <span className="truncate font-mono">
+              {registrationNo ?? "-"}
             </span>
+            {aircraft?.aircraftModel && (
+              <span className="text-sm text-muted-foreground font-normal truncate">
+                {aircraft.aircraftModel}
+              </span>
+            )}
           </h2>
           <div className="flex items-center gap-2 flex-none">
             {selectedDoc.version != null && (
@@ -157,18 +163,18 @@ export function LogbookDetailPanel() {
         </div>
         <div className="text-xs text-muted-foreground space-y-1">
           <div className="flex items-center gap-1.5">
-            <User className="h-3 w-3" />
-            <span className="font-mono">{employeeNo ?? "-"}</span>
-            {crew?.crewRole && (
+            <Plane className="h-3 w-3" />
+            <span className="font-mono">{registrationNo ?? "-"}</span>
+            {aircraft?.manufacturer && (
               <>
                 <span>·</span>
-                <span>{crew.crewRole}</span>
+                <span>{aircraft.manufacturer}</span>
               </>
             )}
-            {crew?.nameEn && (
+            {aircraft?.serialNo && (
               <>
                 <span>·</span>
-                <span>{crew.nameEn}</span>
+                <span className="font-mono">S/N {aircraft.serialNo}</span>
               </>
             )}
           </div>

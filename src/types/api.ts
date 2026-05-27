@@ -1136,7 +1136,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload — multipart body (employeeNo + file). version 자동 */
+        /** Upload — multipart body (registrationNo + file). version 자동 */
         post: operations["upload_3"];
         delete?: never;
         options?: never;
@@ -2331,7 +2331,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/logbook/{employeeNo}": {
+    "/api/v1/documents/logbook/{registrationNo}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2349,14 +2349,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/logbook/{employeeNo}/list": {
+    "/api/v1/documents/logbook/{registrationNo}/list": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** ReadList — employeeNo 의 모든 version (version DESC) */
+        /** ReadList — registrationNo(기단) 의 모든 version (version DESC) */
         get: operations["list_18"];
         put?: never;
         post?: never;
@@ -2366,7 +2366,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/logbook/{employeeNo}/file": {
+    "/api/v1/documents/logbook/{registrationNo}/file": {
         parameters: {
             query?: never;
             header?: never;
@@ -3063,10 +3063,10 @@ export interface components {
             roles?: string[];
             /** Format: int64 */
             createdTimestamp?: number;
-            /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
-            readonly keycloakId?: string;
             /** @description 스펙 alias — userId 와 동일 값 */
             readonly username?: string;
+            /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
+            readonly keycloakId?: string;
         };
         /** @description 관리자 비밀번호 재설정 요청 — POST /users/{id}/password/reset (password + temporary 플래그) */
         PasswordResetRequest: {
@@ -4891,7 +4891,10 @@ export interface components {
              * @description [FK operational_schedule.id] — FPL/WB/BRIEFING_SHEET 의 자연 PK 구성 요소. DAILY_FLIGHT_LOG 는 null
              */
             scheduleId?: string;
+            /** @description [FCC/FEC/FER 전용] crew_member.employee_no — 승무원 자연키. LOGBOOK 은 v0.61.2 부터 registrationNo 로 전환 (별도 필드) */
             employeeNo?: string;
+            /** @description [LOGBOOK 전용] aircraft.registration_no — 기단(항공기) 자연키. type=LOGBOOK 일 때만 채워짐, 다른 type 은 null */
+            registrationNo?: string;
             /**
              * Format: int32
              * @description PDF 누적 version (entity version 과 별개 트랙 — 같은 schedule 의 FPL entity v=3 ↔ document v=15 다른 의미)
@@ -5667,9 +5670,9 @@ export interface components {
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
+            unpaged?: boolean;
             /** Format: int32 */
             pageNumber?: number;
-            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -9336,8 +9339,8 @@ export interface operations {
     upload_3: {
         parameters: {
             query: {
-                /** @description crew_member.employee_no (자연키) (PK) */
-                employeeNo: string;
+                /** @description aircraft.registration_no (자연키) — 기단 (PK) */
+                registrationNo: string;
             };
             header?: never;
             path?: never;
@@ -11257,7 +11260,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                employeeNo: string;
+                registrationNo: string;
             };
             cookie?: never;
         };
@@ -11281,7 +11284,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                employeeNo: string;
+                registrationNo: string;
             };
             cookie?: never;
         };
@@ -11301,7 +11304,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                employeeNo: string;
+                registrationNo: string;
             };
             cookie?: never;
         };
@@ -11325,7 +11328,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                employeeNo: string;
+                registrationNo: string;
             };
             cookie?: never;
         };

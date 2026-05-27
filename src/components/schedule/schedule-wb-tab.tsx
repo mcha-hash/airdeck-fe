@@ -8,8 +8,6 @@ import {
   Download,
   Trash2,
   Save,
-  Printer,
-  Upload,
   Loader2,
   Scale,
 } from "lucide-react";
@@ -39,12 +37,17 @@ import { useWeightBalanceVersions } from "@/services/weight-balance";
 import {
   useFileMetadataByEntity,
   useDeleteFileMetadata,
+  useUploadFileMetadata,
   getFileDownloadUrl,
 } from "@/services/file-metadata";
 import {
   WbManifestCalculator,
   type WbCalculatorActions,
+  type WbPreviewData,
 } from "@/components/documentation/wb/wb-manifest-calculator";
+import { generateWbManifestPdfBlob } from "@/lib/wb-manifest-pdf";
+import { safePdfFilename } from "@/lib/pdf-utils";
+import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 
 // W&B 문서 entityType 상수 — FPL 탭의 FPL_FILE_ENTITY_TYPE 패턴 그대로
 const WB_FILE_ENTITY_TYPE = "WB";
@@ -127,6 +130,20 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
 
   const files = filesQuery.data ?? [];
 
+  // PDF 업로드 mutation — Calculator 에서 떨어진 책임을 부모 탭에서 호스팅.
+  const uploadFileMutation = useUploadFileMetadata(
+    WB_FILE_ENTITY_TYPE,
+    scheduleId,
+  );
+
+  // PDF 미리보기 통합 다이얼로그 — open 만 부모가 추적.
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+
+  // Calculator 가 emit 한 미리보기 데이터 (variant/result/flightDate/scheduleNo)
+  const [previewData, setPreviewData] = React.useState<WbPreviewData | null>(
+    null,
+  );
+
   // 사용자가 "새로 생성" 버튼을 누르면 calculator 강제 표시 (EmptyState 우회).
   const [creating, setCreating] = React.useState(false);
   // scheduleId 변경 시 creating 리셋
@@ -148,6 +165,9 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
   const [wbActions, setWbActions] = React.useState<WbCalculatorActions | null>(
     null,
   );
+
+  // PDF 파일명의 N (= 동일 schedule 의 다음 PDF 인덱스)
+  const nextPdfIndex = (filesQuery.data?.length ?? 0) + 1;
 
   const handleDeleteFile = async (_id: string, name?: string) => {
     try {
@@ -175,7 +195,7 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
         )}
         data-testid="wb-action-bar"
       >
-        {/* 좌측: 버전 Select + PDF 첨부 Popover */}
+        {/* 좌측: 버전 Select + Save — 편집 흐름의 primary 액션을 좌측에 정렬 */}
         <div className="flex items-center gap-2 flex-wrap">
           {/* W&B 버전 정보 표시 — useWeightBalanceVersions 결과 사용 */}
           <Select
@@ -259,6 +279,44 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
             </SelectContent>
           </Select>
 
+          {/* Save — 버전 Select 옆 좌측 그룹 (FPL 컨벤션 동일) */}
+          {!readOnly && wbActions && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={wbActions.onSave}
+                    disabled={!wbActions.canSave}
+                    data-testid="wb-save-button"
+                  >
+                    {wbActions.isSaving ? (
+                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="mr-1 h-4 w-4" />
+                    )}
+                    {t({ ko: "저장", en: "Save" })}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              {!wbActions.hasSchedule && (
+                <TooltipContent>
+                  <p className="text-xs">
+                    {t({
+                      ko: "스케줄을 선택해야 저장할 수 있습니다",
+                      en: "Select a schedule to save",
+                    })}
+                  </p>
+                </TooltipContent>
+              )}
+            </Tooltip>
+          )}
+        </div>
+
+        {/* 우측: PDF popover + Preview PDF (primary) — 출력 액션 그룹 (FPL 컨벤션 동일). */}
+        <div className="flex items-center gap-2 flex-wrap">
           {/* PDF 첨부 파일 목록 Popover — useFileMetadataByEntity("WB", scheduleId) 사용 */}
           <Popover>
             <PopoverTrigger asChild>
@@ -281,7 +339,7 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
             </PopoverTrigger>
             <PopoverContent
               className="w-80 p-2 space-y-1"
-              align="start"
+              align="end"
               data-testid="wb-pdf-popover-content"
             >
               {filesQuery.isPending ? (
@@ -346,88 +404,24 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
               )}
             </PopoverContent>
           </Popover>
-        </div>
 
-        {/* 우측: 액션 버튼들 (readOnly 시 숨김) — FPL 탭과 동일 위치/패턴.
-            계산기 내부 상태(scheduleId/result/isSaving 등)는 onActionsChange 로 emit 받음. */}
-        {!readOnly && wbActions && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={wbActions.onSave}
-                    disabled={!wbActions.canSave}
-                    data-testid="wb-save-button"
-                  >
-                    {wbActions.isSaving ? (
-                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Save className="mr-1 h-4 w-4" />
-                    )}
-                    {t({ ko: "저장", en: "Save" })}
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              {!wbActions.hasSchedule && (
-                <TooltipContent>
-                  <p className="text-xs">
-                    {t({
-                      ko: "스케줄을 선택해야 저장할 수 있습니다",
-                      en: "Select a schedule to save",
-                    })}
-                  </p>
-                </TooltipContent>
-              )}
-            </Tooltip>
-
+          {!readOnly && wbActions && (
             <Button
               type="button"
-              variant="outline"
               size="sm"
-              onClick={wbActions.onPrint}
-              disabled={!wbActions.canPrint}
-              data-testid="wb-make-pdf-button"
+              onClick={() => setPreviewOpen(true)}
+              disabled={!wbActions.canPreview}
+              data-testid="wb-preview-pdf-button"
+              title={t({
+                ko: "W&B PDF 미리보기 (다운로드·업로드 가능)",
+                en: "Preview W&B PDF (download / upload)",
+              })}
             >
-              <Printer className="mr-1 h-4 w-4" />
-              {t({ ko: "인쇄 / PDF", en: "Print / PDF" })}
+              <FileText className="mr-1 h-4 w-4" />
+              {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
             </Button>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={wbActions.onUpload}
-                    disabled={!wbActions.canUpload}
-                    data-testid="wb-upload-pdf-button"
-                  >
-                    {wbActions.isUploading ? (
-                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Upload className="mr-1 h-4 w-4" />
-                    )}
-                    {t({ ko: "PDF 업로드", en: "Upload PDF" })}
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              {!wbActions.hasSchedule && (
-                <TooltipContent>
-                  <p className="text-xs">
-                    {t({
-                      ko: "스케줄을 선택해야 PDF를 업로드할 수 있습니다",
-                      en: "Select a schedule to upload PDF",
-                    })}
-                  </p>
-                </TooltipContent>
-              )}
-            </Tooltip>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* 본문 — W&B 계산기 (입력·계산·저장 일체). 기존 form/메타/이력 카드 영역을 대체.
@@ -472,9 +466,61 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
             initialScheduleId={scheduleId}
             selectedWb={selectedWb}
             onActionsChange={readOnly ? undefined : setWbActions}
+            onPreviewDataChange={readOnly ? undefined : setPreviewData}
           />
         )}
       </div>
+
+      {/* W&B PDF 미리보기 통합 다이얼로그 — 공용 PdfPreviewDialog 사용 */}
+      <PdfPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        title={t({ ko: "W&B PDF 미리보기", en: "W&B PDF Preview" })}
+        description={t({
+          ko: "현재 W&B 계산 결과로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
+          en: "Auto-generated from current W&B calculation. Preview, then download or upload directly to BE.",
+        })}
+        generateBlob={() => {
+          if (!previewData) {
+            return Promise.reject(
+              new Error(
+                "W&B 데이터가 준비되지 않았습니다. variant + result 가 필요합니다.",
+              ),
+            );
+          }
+          return generateWbManifestPdfBlob(previewData);
+        }}
+        filename={safePdfFilename({
+          prefix: "WB",
+          scheduleNo: previewData?.scheduleNo,
+          flightDate: previewData?.flightDate ?? "",
+          suffix: nextPdfIndex,
+        })}
+        onUpload={async (file) => {
+          try {
+            await uploadFileMutation.mutateAsync(file);
+            toast.success(
+              t({
+                ko: `${file.name} 업로드 완료`,
+                en: `Uploaded ${file.name}`,
+              }),
+            );
+            setPreviewOpen(false);
+          } catch (err) {
+            toast.error(
+              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+            );
+            console.error(err);
+          }
+        }}
+        uploadPending={uploadFileMutation.isPending}
+        canUpload={!!scheduleId}
+        uploadDisabledTitle={t({
+          ko: "스케줄 저장 후 업로드 가능",
+          en: "Save schedule before uploading",
+        })}
+        testIdPrefix="wb-preview"
+      />
     </div>
   );
 }

@@ -233,9 +233,12 @@ export async function fetchScheduleCrews(
 
 export async function assignCrew(
   scheduleId: string,
-  body: CrewAssignRequest
+  body: CrewAssignRequest,
+  options?: { skipErrorToast?: boolean }
 ): Promise<ScheduleCrew> {
-  return apiClient.post<ScheduleCrew>(`${BASE}/${scheduleId}/crew`, body);
+  return apiClient.post<ScheduleCrew>(`${BASE}/${scheduleId}/crew`, body, {
+    skipErrorToast: options?.skipErrorToast,
+  });
 }
 
 // BE path 변경: /crew/{crewId} → /crew/{employeeNo} (sync 2026-04-28).

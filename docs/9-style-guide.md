@@ -842,6 +842,118 @@ shadcn 기본 톤 (`DialogContent` = `bg-background border shadow-lg`, `DialogOv
 - 프리미티브 적용 위치: `src/components/ui/dialog.tsx`, `src/components/ui/alert-dialog.tsx`
 - Sheet (`src/components/ui/sheet.tsx`) 는 사이드 드로어로 풀 사이드 패널 특성상 별도 정책. 동일 패턴 무조건 적용 금지 — 필요 시 별도 검토 후 갱신.
 
+### PDF 미리보기·다운로드·업로드 (PdfPreviewDialog, 필수)
+
+문서 양식 PDF (PAX 명단·FPL·W&B·Briefing·Logbook·운항허가 등) 의 **클라이언트 PDF 생성 → 미리보기 → 다운로드/업로드** 단일 흐름은 **`@/components/common/pdf-preview-dialog` 의 `<PdfPreviewDialog>` 컴포넌트를 의무 사용**한다. 신규 양식 추가 시 자체 `<Dialog>` + `react-pdf` 뷰어 조립 금지.
+
+**왜 표준화**
+
+`window.print()` → 사용자 OS 다이얼로그 → 로컬 저장 → 별도 파일 선택 업로드의 2단계 흐름은 데이터 불일치 위험 + UX 마찰이 크다. `@react-pdf/renderer` 로 클라이언트에서 Blob 을 직접 생성해 같은 Blob 으로 (1) 뷰어 렌더 (2) 다운로드 (3) BE 업로드 모두 처리한다. PAX/FPL/W&B 세 양식 모두 같은 다이얼로그 셸 + footer 액션을 공유한다.
+
+**핵심 호출 패턴**
+
+```tsx
+import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
+import { safePdfFilename } from "@/lib/pdf-utils";
+import { generateMyDocPdfBlob } from "@/lib/my-doc-pdf";
+
+<PdfPreviewDialog
+  open={previewOpen}
+  onOpenChange={setPreviewOpen}
+  title={t({ ko: "...PDF 미리보기", en: "... PDF Preview" })}
+  description={t({ ko: "...", en: "..." })}
+  generateBlob={() => generateMyDocPdfBlob(buildPdfProps())}
+  filename={safePdfFilename({
+    prefix: "MYDOC",          // FPL/WB/PAX/BRIEFING 등 문서 약어
+    scheduleNo: schedule?.scheduleNo,
+    flightDate: schedule?.flightDate,
+    suffix: nextPdfIndex,     // 동일 schedule 의 N 번째 PDF
+  })}
+  onUpload={async (file) => {
+    await uploadMutation.mutateAsync(file);
+    toast.success(...);
+    setPreviewOpen(false);
+  }}
+  uploadPending={uploadMutation.isPending}
+  canUpload={!!scheduleId}    // 추가 가드 (예: 스케줄 저장 후만 업로드 허용)
+  uploadDisabledTitle={t({ ko: "스케줄 저장 후 업로드 가능", en: "..." })}
+  testIdPrefix="mydoc-preview"  // {prefix}-dialog/-download-button/-upload-button 자동 부여
+/>
+```
+
+**props 책임 분담**
+
+| Prop | 호출부 책임 | 다이얼로그 내부 책임 |
+| --- | --- | --- |
+| `open / onOpenChange` | 트리거 버튼·외부 상태 관리 | 다이얼로그 마운트 |
+| `title / description` | 양식별 라벨 (i18n `t()` 결과) | 헤더 렌더 |
+| `generateBlob` | 호출 시점의 form/schedule props 캡쳐해서 `@react-pdf/renderer` Blob 생성기 호출 | open 시 1회 실행, ref 패턴으로 재-render 영향 차단 |
+| `filename` | `safePdfFilename({ prefix, scheduleNo, flightDate, suffix })` 결과 | 다운로드 attribute + `new File(blob, name)` |
+| `onUpload` | BE upload mutation 호출 + toast + close. 미제공 시 [업로드] 버튼 자동 숨김 | 클릭 시 `new File([blob], filename, { type:"application/pdf" })` wrap 후 호출 |
+| `uploadPending / canUpload / uploadDisabledTitle` | mutation `isPending` + 추가 가드 + 툴팁 텍스트 | 버튼 disable / spinner / hover title |
+| `rightPanel` | 양식별 추가 메타 컨트롤 (예: PAX 의 passengerId·manifestType select) | 좌측 PDF 뷰어 + 우측 패널 자동 분할 레이아웃 |
+| `testIdPrefix` | 양식별 prefix (`fpl-preview` / `wb-preview` / `pax-preview` 등) | `{prefix}-dialog/-download-button/-upload-button` data-testid |
+
+**자동 처리되는 것** (호출부에서 절대 재구현 금지)
+
+- `previewBlob / previewBlobUrl / previewLoading / previewError` state 라이프사이클
+- 다이얼로그 open 시 `generateBlob()` 1회 호출, close 시 `URL.revokeObjectURL` + state reset
+- `FplPdfViewer` (`react-pdf`) dynamic import — SSR 평가 차단
+- 로딩 / 에러 / 뷰어 상태 분기 + 한글 안내문
+- [닫기] / [다운로드] / [업로드(선택)] footer 레이아웃
+- `rightPanel` 유무로 좌우 분할 vs 단일 컬럼 자동 분기
+
+**필수 의존 헬퍼**
+
+- `@/lib/pdf-utils` — `safePdfFilename({ prefix, scheduleNo, flightDate, suffix })`, `downloadBlob(blob, name)` 공용. 직접 만들지 말 것.
+- 양식별 Blob 생성기 — `@/lib/{pax,flightplan,wb}-manifest-pdf` 패턴. 신규 양식은 같은 패턴으로 `@/lib/{doc}-pdf.ts` 추가:
+  ```ts
+  export async function generateMyDocPdfBlob(props: MyDocPdfDocumentProps): Promise<Blob> {
+    const [{ pdf }, { MyDocPdfDocument }] = await Promise.all([
+      import("@react-pdf/renderer"),
+      import("@/components/{path}/my-doc-pdf-document"),
+    ]);
+    const element = React.createElement(MyDocPdfDocument, props) as unknown as ReactElement<DocumentProps>;
+    return pdf(element).toBlob();
+  }
+  ```
+  `@react-pdf/renderer` 는 client-only (DOMMatrix 등 브라우저 globals 의존) → 반드시 `dynamic import` 로 lazy load.
+- 한글 폰트 — `Font.register({ family: "Pretendard", fonts: [{ src: "/fonts/Pretendard-Regular.ttf" }, { src: "/fonts/Pretendard-Bold.ttf", fontWeight: "bold" }] })` + `Font.registerHyphenationCallback((w) => Array.from(w))`. 기존 PDF 컴포넌트와 동일 등록 패턴 재사용.
+
+**적용 사례**
+
+- `src/components/schedule/schedule-pax-tab.tsx` — `rightPanel` 로 passengerId + manifestType select + 안내 카드 슬롯
+- `src/components/schedule/schedule-fpl-tab.tsx` — 단순 미리보기 (rightPanel 없음)
+- `src/components/schedule/schedule-wb-tab.tsx` — Calculator 가 emit 한 `WbPreviewData` 를 `generateBlob` 클로저로 캡쳐
+
+**안티패턴 (금지)**
+
+```tsx
+// ❌ 자체 Dialog + react-pdf 뷰어 직접 조립 — PdfPreviewDialog 셸 우회
+<Dialog open={open} onOpenChange={setOpen}>
+  <DialogContent className="sm:max-w-5xl ...">
+    <FplPdfViewer blobUrl={blobUrl} />
+    ...
+  </DialogContent>
+</Dialog>
+
+// ❌ window.print() 기반 인쇄 portal — 사용자 OS 다이얼로그 거치는 2단계
+window.print();
+
+// ❌ 별도 file input 으로 사용자에게 PDF 선택 받아 업로드 — 데이터 불일치 위험
+<input type="file" accept="application/pdf" onChange={...} />
+
+// ❌ safePdfFilename 우회한 자체 파일명 빌더
+const filename = `PAX_${scheduleNo}_${flightDate}.pdf`;  // safe(...) 누락 → 한글/특수문자 깨짐
+```
+
+**참고**
+
+- 컴포넌트: `src/components/common/pdf-preview-dialog.tsx`
+- 공용 헬퍼: `src/lib/pdf-utils.ts`
+- 양식별 PDF 컴포넌트 예시: `src/components/schedule/schedule-pax-pdf-document.tsx`, `src/components/schedule/flightplan-pdf-document.tsx`, `src/components/documentation/wb/wb-manifest-pdf-document.tsx`
+- 한글 폰트: `public/fonts/Pretendard-Regular.ttf`, `Pretendard-Bold.ttf` (SIL OFL 라이선스)
+
 ### 스크롤 영역 (ScrollArea)
 
 shadcn `<ScrollArea>` (Radix Primitive 기반, `@/components/ui/scroll-area`) 가 **모든 스크롤 컨테이너의 표준**. native `overflow-x-auto` / `overflow-y-auto` 는 신규 코드에서 지양 (기존 코드는 ScrollArea 로 마이그레이션 권장). 임의 webkit scrollbar 클래스(`custom-scrollbar`, `scrollbar-thin` 등 — `globals.css` 에 정의되지 않은 no-op) 사용 금지.

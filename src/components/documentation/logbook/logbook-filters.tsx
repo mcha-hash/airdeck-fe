@@ -10,7 +10,7 @@ interface LogbookFiltersProps {
   onFilter: (filters: FilterRecord) => void;
 }
 
-// logbook 은 crew(pilot) 단위 — schedule 필터 대신 crew(사번/이름) 검색.
+// logbook 은 aircraft(기단) 단위 — schedule 필터 대신 등록번호/모델 검색. (BE v0.61.2 부터 pilot → aircraft 전환)
 const logbookFilterConfig: FilterFieldConfig[] = [
   {
     type: "date-range",
@@ -21,9 +21,9 @@ const logbookFilterConfig: FilterFieldConfig[] = [
   },
   {
     type: "text",
-    name: "crew",
-    label: { ko: "사번 / 성명", en: "Emp No / Name" },
-    placeholder: "EMP-...",
+    name: "aircraft",
+    label: { ko: "등록번호 / 모델", en: "Reg No / Model" },
+    placeholder: "HL...",
     minWidth: "180px",
   },
   {

@@ -21,10 +21,7 @@ import {
   Plane,
   AlertTriangle,
   TrendingUp,
-  Printer,
   Upload,
-  FileText,
-  ChevronDown,
   Download,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -33,7 +30,6 @@ import type { Crew } from "@/services/crew";
 import { useCrewDetail, useCrewPhoto } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
-import { useAircraftList } from "@/services/aircraft";
 import {
   useDocumentList,
   useUploadDocument,
@@ -45,20 +41,8 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import type { components } from "@/types/api";
 import { useLanguage } from "@/components/layout/language-provider";
-import { CrewLogbookPrintView } from "@/components/crew-schedule/crew-logbook-print-view";
 
 type CrewExperience = components["schemas"]["CrewExperienceResponse"];
 
@@ -210,53 +194,6 @@ export function CrewScheduleDetailPanel({
     ? schedules.filter((s) => (s.crew ?? []).some((c) => c.crewId === empNo))
     : [];
 
-  // Logbook 컬럼 TYPE 매핑용 — registrationNo → aircraftType.
-  // schedule-detail-panel 의 useAircraftList({}) 와 cache 공유 (queryKey 동일) → 추가 fetch 없음.
-  // React Compiler 자동 메모이제이션에 위임 (useMemo 금지 — CLAUDE.md 지침).
-  const aircraftsQuery = useAircraftList({});
-  const aircraftTypeByReg = (() => {
-    const m = new Map<string, string>();
-    for (const a of aircraftsQuery.data ?? []) {
-      if (a.registrationNo && a.aircraftType) {
-        m.set(a.registrationNo, a.aircraftType);
-      }
-    }
-    return m;
-  })();
-
-  // FINISHED 운항만 logbook row 로 변환 — 최신순. PAX/landings/night 등 BE 미지원 컬럼은 표시 단계에서 빈 셀.
-  // 시간 계산은 위 flightHours 의 (etd→eta 분 wrap) 패턴을 inline 으로 재사용.
-  const logbookRows = (() => {
-    const rows = assignedSchedules
-      .filter((s) => (s.status ?? "").toUpperCase() === "FINISHED")
-      .filter((s) => s.flightDate && s.etd && s.eta)
-      .map((s) => {
-        const etd = formatLocalTime(s.etd);
-        const eta = formatLocalTime(s.eta);
-        const [eh, em] = etd.split(":").map(Number);
-        const [ah, am] = eta.split(":").map(Number);
-        let mins = ah * 60 + am - (eh * 60 + em);
-        if (mins < 0) mins += 24 * 60;
-        const hours = Math.round(mins / 6) / 10; // 0.1h 단위
-        const myEntry = (s.crew ?? []).find((c) => c.crewId === empNo);
-        const myRole = (myEntry?.role ?? "").toUpperCase();
-        return {
-          id: s.id ?? s.scheduleNo ?? `${s.flightDate}-${etd}`,
-          date: s.flightDate ?? "",
-          type: aircraftTypeByReg.get(s.aircraftId ?? "") ?? "",
-          totalTime: hours,
-          registration: s.aircraftId ?? "",
-          from: s.departureHeliportId ?? "",
-          to: s.arrivalHeliportId ?? "",
-          pic: myRole === "PIC" ? hours : null,
-          sic: myRole === "SIC" ? hours : null,
-          remarks: s.memo ?? s.callsign ?? "",
-        };
-      });
-    rows.sort((a, b) => b.date.localeCompare(a.date));
-    return rows;
-  })();
-
   // referenceDate(타임라인 보기 시점) 기준 windowed 비행시간 클라이언트 계산.
   // BE 의 /flight-hours 가 항상 "현재 시점" 기준이라 타임라인 이동 시 동기화되지 않는 문제를 해소.
   // CANCELED 제외. FINISHED 와 그 외(planned) 로 분리 — FDP 진척바 stacked segment 용.
@@ -337,71 +274,8 @@ export function CrewScheduleDetailPanel({
   const monthlySubLabel = `${flightHours.year}.${String(flightHours.month + 1).padStart(2, "0")}`;
   const yearlySubLabel = `${flightHours.year}`;
 
-  // ─── Logbook PDF 액션 (Make / Upload / 첨부 목록) ─────────────────────────
-  // PK: employeeNo. DocumentType="logbook" — documentation/logbook 페이지와 동일 데이터 소스.
-  // documents.ts EMPLOYEE_NO_TYPES 에 포함되어 upload query key="employeeNo" 로 전송됨.
-  const LOGBOOK_DOC_TYPE = "logbook" as const;
-  const [logbookPrintOpen, setLogbookPrintOpen] = React.useState(false);
-  const logbookFileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const logbookFilesQuery = useDocumentList(
-    LOGBOOK_DOC_TYPE,
-    empNo ? empNo : null,
-  );
-  const logbookUploadMutation = useUploadDocument(LOGBOOK_DOC_TYPE);
-  const logbookFiles = logbookFilesQuery.data ?? [];
-
-  // 동일 employeeNo 의 첨부 파일 중 trailing _N 패턴을 스캔해 max+1 → 새 PDF 파일명 suffix.
-  // React Compiler 자동 메모이제이션에 위임 (useMemo 금지 — CLAUDE.md 지침).
-  const nextLogbookPdfIndex = (() => {
-    const indices = logbookFiles
-      .map((f) => {
-        const m = (f.originalFilename ?? "").match(/_(\d+)(?:\.pdf)?$/i);
-        return m ? Number(m[1]) : 0;
-      })
-      .filter((n) => n > 0);
-    return indices.length > 0 ? Math.max(...indices) + 1 : 1;
-  })();
-
-  const handleLogbookMakePdf = () => {
-    if (logbookRows.length === 0) {
-      toast.warning(
-        t({
-          ko: "완료된 운항이 없어 로그북을 생성할 수 없습니다.",
-          en: "No completed flights to generate a logbook.",
-        }),
-      );
-      return;
-    }
-    setLogbookPrintOpen(true);
-  };
-
-  const handleLogbookFilePick = () => logbookFileInputRef.current?.click();
-
-  const handleLogbookFileChange = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!empNo) {
-      toast.error(
-        t({ ko: "사번이 없어 업로드할 수 없습니다.", en: "Missing employee no." }),
-      );
-      return;
-    }
-    try {
-      await logbookUploadMutation.mutateAsync({ key: empNo, file });
-      toast.success(
-        t({
-          ko: `${file.name} 업로드 완료`,
-          en: `Uploaded ${file.name}`,
-        }),
-      );
-    } catch (err) {
-      toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
-      console.error(err);
-    }
-  };
+  // Logbook 은 BE v0.61.2 부터 기단(registrationNo) 단위로 전환되어 pilot 페이지 의미 상실 →
+  // crew-schedule 탭에서 제거. 첨부 PDF + 자동 인쇄 모두 fleet-schedule(기체) detail panel 의 Logbook 탭으로 이전.
 
   // ─── 인증서 PDF 액션 (Documents 탭) ────────────────────────────────────────
   // PK: employeeNo. 2종 통합 — 종류 select 로 toggle. BE 데이터 엔티티 없음 → 업로드/다운로드만.
@@ -625,7 +499,7 @@ export function CrewScheduleDetailPanel({
       {/* 탭 */}
       <Tabs defaultValue="profile" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
             <TabsTrigger value="license">{t({ ko: "면허·신검", en: "License & Medical" })}</TabsTrigger>
             <TabsTrigger value="schedules">
@@ -633,14 +507,6 @@ export function CrewScheduleDetailPanel({
               {assignedSchedules.length > 0 && (
                 <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
                   {assignedSchedules.length}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="logbook">
-              {t({ ko: "로그북", en: "Logbook" })}
-              {logbookRows.length > 0 && (
-                <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
-                  {logbookRows.length}
                 </Badge>
               )}
             </TabsTrigger>
@@ -1357,335 +1223,6 @@ export function CrewScheduleDetailPanel({
                     </div>
                   </>
                 )}
-              </div>
-            )}
-          </TabsContent>
-
-          {/* Tab: Logbook — schedules prop 에서 FINISHED 운항만 derive. 표준 파일럿 logbook 컬럼 양식 유지.
-              MULTI/SINGLE-ENGINE → TOTAL TIME 단일 컬럼으로 통합. BE 미지원 컬럼(LANDINGS/VIA/INSTRUCTOR/XC/NIGHT
-              /INSTRUMENT/APPROACHES/HOLDS) 은 양식 보존 위해 헤더는 두고 셀은 em-dash 표시. */}
-          <TabsContent value="logbook" className="p-4 mt-0 space-y-3">
-            {/* PDF 인쇄 미리보기 Dialog */}
-            <Dialog open={logbookPrintOpen} onOpenChange={setLogbookPrintOpen}>
-              <DialogContent
-                className="sm:max-w-[95vw] w-[95vw] h-[90vh] p-0 overflow-hidden flex flex-col gap-0"
-                showCloseButton={false}
-              >
-                <DialogTitle className="sr-only">
-                  {t({ ko: "로그북 인쇄 미리보기", en: "Logbook Print Preview" })}
-                </DialogTitle>
-                <DialogDescription className="sr-only">
-                  {t({
-                    ko: "로그북 인쇄 미리보기 및 PDF 저장",
-                    en: "Logbook print preview and PDF export",
-                  })}
-                </DialogDescription>
-                <CrewLogbookPrintView
-                  employeeNo={empNo}
-                  crewName={data.crewName ?? undefined}
-                  nameEn={data.nameEn ?? undefined}
-                  licenseNo={data.licenseNo ?? undefined}
-                  rows={logbookRows}
-                  onClose={() => setLogbookPrintOpen(false)}
-                  nextPdfIndex={nextLogbookPdfIndex}
-                />
-              </DialogContent>
-            </Dialog>
-
-            {/* 액션 바 — 첨부 popover / Make PDF / Upload PDF */}
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-sm gap-1.5"
-                    disabled={
-                      logbookFiles.length === 0 && !logbookFilesQuery.isPending
-                    }
-                  >
-                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span>
-                      {logbookFilesQuery.isPending
-                        ? t({ ko: "PDF 불러오는 중...", en: "Loading PDFs..." })
-                        : `PDF (${logbookFiles.length})`}
-                    </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80 p-2 space-y-1" align="start">
-                  {logbookFilesQuery.isPending ? (
-                    <p className="text-xs text-muted-foreground px-2 py-1">
-                      {t({ ko: "불러오는 중...", en: "Loading..." })}
-                    </p>
-                  ) : logbookFiles.length === 0 ? (
-                    <p className="text-xs text-muted-foreground px-2 py-1">
-                      {t({
-                        ko: "첨부된 PDF가 없습니다.",
-                        en: "No attached PDFs.",
-                      })}
-                    </p>
-                  ) : (
-                    logbookFiles.map((f) => (
-                      <div
-                        key={`${f.id ?? f.originalFilename}-${f.version ?? 0}`}
-                        className="flex items-center justify-between gap-2 text-xs bg-muted/40 rounded border border-border/60 p-2"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium truncate">
-                            {f.originalFilename ?? "-"}
-                          </p>
-                          <p className="text-muted-foreground font-mono text-xs">
-                            v{f.version ?? "-"}
-                            {f.createdAt ? ` · ${f.createdAt}` : ""}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1 flex-none">
-                          <a
-                            href={getDocumentFileUrl(
-                              LOGBOOK_DOC_TYPE,
-                              empNo,
-                              f.version,
-                            )}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground"
-                            title={t({ ko: "다운로드", en: "Download" })}
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </PopoverContent>
-              </Popover>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleLogbookMakePdf}
-                  disabled={logbookRows.length === 0}
-                >
-                  <Printer className="mr-1 h-4 w-4" />
-                  {t({ ko: "PDF 생성", en: "Make PDF" })}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleLogbookFilePick}
-                  disabled={logbookUploadMutation.isPending || !empNo}
-                >
-                  {logbookUploadMutation.isPending ? (
-                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Upload className="mr-1 h-4 w-4" />
-                  )}
-                  {t({ ko: "PDF 업로드", en: "Upload PDF" })}
-                </Button>
-                <input
-                  ref={logbookFileInputRef}
-                  type="file"
-                  accept="application/pdf"
-                  onChange={handleLogbookFileChange}
-                  className="hidden"
-                />
-              </div>
-            </div>
-
-            {/* 표 영역 */}
-            {logbookRows.length === 0 ? (
-              <EmptyState
-                message={t({
-                  ko: "완료된 운항이 없습니다.",
-                  en: "No completed flights.",
-                })}
-              />
-            ) : (
-              <div className="rounded-lg border bg-card overflow-clip">
-                <ScrollArea
-                  type="always"
-                  className="w-full [&>[data-slot=scroll-area-viewport]>div]:!block"
-                >
-                  <table className="w-full text-xs font-mono tabular-nums border-collapse">
-                    <thead>
-                      <tr className="bg-muted text-muted-foreground border-b">
-                        <th className="sticky left-0 z-10 bg-muted px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "날짜", en: "Date" })}
-                        </th>
-                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "기종", en: "Type" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "총 시간", en: "Total Time" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "착륙", en: "Landings" })}
-                        </th>
-                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "등록기호", en: "Registration" })}
-                        </th>
-                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "출발", en: "From" })}
-                        </th>
-                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "경유", en: "Via" })}
-                        </th>
-                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "도착", en: "To" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          PIC
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "교관", en: "Instructor" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          SIC
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          XC
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "교육 수강", en: "Instruction Received" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "야간", en: "Night" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "계기 모의", en: "Instrument Simulated" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "계기 실제", en: "Instrument Actual" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "접근", en: "Approaches" })}
-                        </th>
-                        <th className="px-2 py-2 text-right font-bold uppercase tracking-wider border-r whitespace-nowrap">
-                          {t({ ko: "체공", en: "Holds" })}
-                        </th>
-                        <th className="px-2 py-2 text-left font-bold uppercase tracking-wider whitespace-nowrap">
-                          {t({ ko: "비고", en: "Remarks" })}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {logbookRows.map((r) => (
-                        <tr
-                          key={r.id}
-                          className="border-b last:border-b-0 hover:bg-muted/40 transition-colors"
-                        >
-                          <td className="sticky left-0 z-[5] bg-card px-2 py-1.5 border-r whitespace-nowrap text-foreground">
-                            {r.date || "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
-                            {r.type || "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-foreground">
-                            {r.totalTime > 0 ? r.totalTime.toFixed(1) : "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
-                            {r.registration || "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
-                            {r.from || "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r whitespace-nowrap text-foreground">
-                            {r.to || "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-foreground">
-                            {r.pic !== null ? r.pic.toFixed(1) : "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-foreground">
-                            {r.sic !== null ? r.sic.toFixed(1) : "—"}
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 border-r text-right text-muted-foreground">
-                            —
-                          </td>
-                          <td className="px-2 py-1.5 whitespace-nowrap text-foreground max-w-[200px] truncate" title={r.remarks || undefined}>
-                            {r.remarks || "—"}
-                          </td>
-                        </tr>
-                      ))}
-                      {/* 합계 행 — TOTAL/PIC/SIC 컬럼만 합산. 빈 컬럼은 — 유지. */}
-                      {(() => {
-                        const sumTotal = logbookRows.reduce(
-                          (a, r) => a + r.totalTime,
-                          0,
-                        );
-                        const sumPic = logbookRows.reduce(
-                          (a, r) => a + (r.pic ?? 0),
-                          0,
-                        );
-                        const sumSic = logbookRows.reduce(
-                          (a, r) => a + (r.sic ?? 0),
-                          0,
-                        );
-                        return (
-                          <tr className="bg-muted/60 font-semibold border-t-2 border-border">
-                            <td className="sticky left-0 z-[5] bg-muted/60 px-2 py-2 border-r whitespace-nowrap uppercase tracking-wider text-xs text-muted-foreground">
-                              {t({ ko: "합계", en: "Total" })}
-                            </td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-right text-foreground">
-                              {sumTotal.toFixed(1)}
-                            </td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-right text-foreground">
-                              {sumPic > 0 ? sumPic.toFixed(1) : "—"}
-                            </td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-right text-foreground">
-                              {sumSic > 0 ? sumSic.toFixed(1) : "—"}
-                            </td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 border-r text-muted-foreground">—</td>
-                            <td className="px-2 py-2 text-muted-foreground">—</td>
-                          </tr>
-                        );
-                      })()}
-                    </tbody>
-                  </table>
-                </ScrollArea>
               </div>
             )}
           </TabsContent>

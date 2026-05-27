@@ -1044,11 +1044,12 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 
 **document_type** (file_metadata.document_type)
 
-FE 사용 기준 10종. PK 분류:
+FE 사용 기준 10종. PK 분류 (sync-api 2026-05-27 BE v0.61.2 — LOGBOOK 의 PK 가 `employeeNo` → `registrationNo` 로 전환):
 
-- _scheduleId 키_: `FPL` / `WB` / `BRIEFING_SHEET` / `LOGBOOK` / `PASSENGER_MANIFEST` / `TAKEOFF_LANDING_PERMIT` / `FLIGHT_CAREER_CERTIFICATE` / `FLIGHT_EXPERIENCE_CERTIFICATE`
+- _scheduleId 키_: `FPL` / `WB` / `BRIEFING_SHEET` / `PASSENGER_MANIFEST` / `TAKEOFF_LANDING_PERMIT`
 - _date 키_: `DAILY_FLIGHT_LOG`
-- _employeeNo 키_: `FLIGHT_EXPERIENCE_RETENTION`
+- _employeeNo 키_: `FLIGHT_CAREER_CERTIFICATE` / `FLIGHT_EXPERIENCE_CERTIFICATE` / `FLIGHT_EXPERIENCE_RETENTION`
+- _registrationNo 키_: `LOGBOOK` — pilot 단위에서 기단(항공기) 단위로 전환. `DocumentResponse.registrationNo` 정식 필드로 aircraft join.
 
 > BE swagger enum 에 `CREW_INFO` 잔존 (endpoint path 는 이미 제거됨). FE 는 사용 안 함. BE 정리 시점에 enum 도 함께 제거 예정.
 

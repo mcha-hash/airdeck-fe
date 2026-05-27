@@ -4,7 +4,7 @@ import * as React from "react";
 import { useState } from "react";
 import { useLogbookStore } from "@/store/use-logbook-store";
 import { useDocumentGlobalList, type Document } from "@/services/documents";
-import { useCrewList, type Crew } from "@/services/crew";
+import { useAircraftList, type Aircraft } from "@/services/aircraft";
 import { LogbookCard } from "./logbook-card";
 import { LogbookFilters } from "./logbook-filters";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -22,60 +22,63 @@ import { cn } from "@/lib/utils";
 // DataTable 컬럼 타입 — { id: string } 제약을 만족시키는 wrapper 타입
 type DocRow = Document & { id: string };
 
-// employeeNo 기반 그룹 타입 — logbook 은 crew(pilot) 단위.
+// registrationNo 기반 그룹 타입 — logbook 은 BE v0.61.2 부터 aircraft(기단) 단위.
 type DocGroup = {
-  employeeNo: string;
-  crewName: string;
+  registrationNo: string;
+  aircraftLabel: string;
   docs: Document[];
 };
 
-// filteredDocs 를 employeeNo 별로 묶어 그룹 배열로 변환.
-// 2026-05-26 sync-api(2회차): BE 가 DocumentResponse 에 employeeNo 정식 필드 추가 — doc.employeeNo 로 join.
-function groupByCrew(
+// filteredDocs 를 registrationNo 별로 묶어 그룹 배열로 변환.
+function groupByAircraft(
   docs: Document[],
-  crewByEmpNo: Map<string, Crew>,
+  aircraftByRegNo: Map<string, Aircraft>,
   t: (m: { ko: string; en: string }) => string,
 ): DocGroup[] {
   const map = new Map<string, Document[]>();
   for (const doc of docs) {
-    const key = doc.employeeNo ?? "__orphan__";
+    const key = doc.registrationNo ?? "__orphan__";
     const arr = map.get(key) ?? [];
     arr.push(doc);
     map.set(key, arr);
   }
   const groups: DocGroup[] = [];
-  for (const [employeeNo, list] of map) {
+  for (const [registrationNo, list] of map) {
     list.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
-    const crew = crewByEmpNo.get(employeeNo);
-    const crewName =
-      employeeNo === "__orphan__"
+    const aircraft = aircraftByRegNo.get(registrationNo);
+    const aircraftLabel =
+      registrationNo === "__orphan__"
         ? t({ ko: "기타", en: "Others" })
-        : (crew?.crewName ?? employeeNo);
-    groups.push({ employeeNo, crewName, docs: list });
+        : (aircraft?.aircraftModel
+            ? `${registrationNo} (${aircraft.aircraftModel})`
+            : registrationNo);
+    groups.push({ registrationNo, aircraftLabel, docs: list });
   }
-  // 그룹 정렬: 이름(가나다/abc) asc, orphan 은 맨 뒤
+  // 그룹 정렬: 등록번호 asc, orphan 은 맨 뒤
   groups.sort((a, b) => {
-    if (a.employeeNo === "__orphan__") return 1;
-    if (b.employeeNo === "__orphan__") return -1;
-    return a.crewName.localeCompare(b.crewName);
+    if (a.registrationNo === "__orphan__") return 1;
+    if (b.registrationNo === "__orphan__") return -1;
+    return a.registrationNo.localeCompare(b.registrationNo);
   });
   return groups;
 }
 
 const buildColumns = (
-  crewByEmpNo: Map<string, Crew>,
+  aircraftByRegNo: Map<string, Aircraft>,
   t: (m: { ko: string; en: string }) => string,
 ): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "사번", en: "Emp No" }),
-    cell: (doc) => doc.employeeNo ?? "-",
+    header: t({ ko: "등록번호", en: "Reg No" }),
+    cell: (doc) => doc.registrationNo ?? "-",
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "성명", en: "Name" }),
+    header: t({ ko: "모델", en: "Model" }),
     cell: (doc) => {
-      const c = doc.employeeNo ? crewByEmpNo.get(doc.employeeNo) : undefined;
-      return c?.crewName ?? "-";
+      const a = doc.registrationNo
+        ? aircraftByRegNo.get(doc.registrationNo)
+        : undefined;
+      return a?.aircraftModel ?? "-";
     },
     cellClassName: "font-medium",
   },
@@ -85,10 +88,12 @@ const buildColumns = (
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "직위", en: "Role" }),
+    header: t({ ko: "제조사", en: "Manufacturer" }),
     cell: (doc) => {
-      const c = doc.employeeNo ? crewByEmpNo.get(doc.employeeNo) : undefined;
-      return c?.crewRole ?? "-";
+      const a = doc.registrationNo
+        ? aircraftByRegNo.get(doc.registrationNo)
+        : undefined;
+      return a?.manufacturer ?? "-";
     },
     cellClassName: "text-xs",
   },
@@ -108,17 +113,17 @@ const buildColumns = (
 export function LogbookListPanel() {
   const { t } = useLanguage();
   const { selectedDoc, setSelectedDoc } = useLogbookStore();
-  // 기본 grid 뷰 — crew 단위 grouping 에서 컬럼 표가 더 효율적 (WB 컨벤션 동일)
+  // 기본 grid 뷰 — aircraft 단위 grouping 에서 컬럼 표가 더 효율적 (WB 컨벤션 동일)
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
 
   const { data: docs = [], isLoading } = useDocumentGlobalList("logbook");
-  const { data: crews = [] } = useCrewList({});
+  const { data: aircrafts = [] } = useAircraftList({});
 
-  // employeeNo → Crew 빠른 조회 맵 — React Compiler 자동 메모이제이션 (useMemo 금지)
-  const crewByEmpNo = new Map<string, Crew>();
-  for (const c of crews) {
-    if (c.employeeNo) crewByEmpNo.set(c.employeeNo, c);
+  // registrationNo → Aircraft 빠른 조회 맵 — React Compiler 자동 메모이제이션 (useMemo 금지)
+  const aircraftByRegNo = new Map<string, Aircraft>();
+  for (const a of aircrafts) {
+    if (a.registrationNo) aircraftByRegNo.set(a.registrationNo, a);
   }
 
   // 클라이언트 사이드 필터링 — React Compiler 자동 메모이제이션 (useMemo 금지)
@@ -127,13 +132,15 @@ export function LogbookListPanel() {
   const dateRange = filters.dateRange;
   const drFrom = isDateRangeObj(dateRange) ? dateRange.from : undefined;
   const drTo = isDateRangeObj(dateRange) ? dateRange.to : undefined;
-  const crewSearch =
-    typeof filters.crew === "string" ? filters.crew : undefined;
+  const aircraftSearch =
+    typeof filters.aircraft === "string" ? filters.aircraft : undefined;
   const filenameSearch =
     typeof filters.filename === "string" ? filters.filename : undefined;
 
   const filteredDocs = docs.filter((doc) => {
-    const crew = doc.employeeNo ? crewByEmpNo.get(doc.employeeNo) : undefined;
+    const aircraft = doc.registrationNo
+      ? aircraftByRegNo.get(doc.registrationNo)
+      : undefined;
 
     if ((drFrom || drTo) && doc.createdAt) {
       const dateStr = doc.createdAt.slice(0, 10);
@@ -147,15 +154,15 @@ export function LogbookListPanel() {
       }
     }
 
-    if (crewSearch) {
-      const search = crewSearch.toLowerCase();
-      const empNo = (doc.employeeNo ?? "").toLowerCase();
-      const name = (crew?.crewName ?? "").toLowerCase();
-      const nameEn = (crew?.nameEn ?? "").toLowerCase();
+    if (aircraftSearch) {
+      const search = aircraftSearch.toLowerCase();
+      const regNo = (doc.registrationNo ?? "").toLowerCase();
+      const model = (aircraft?.aircraftModel ?? "").toLowerCase();
+      const mfg = (aircraft?.manufacturer ?? "").toLowerCase();
       if (
-        !empNo.includes(search) &&
-        !name.includes(search) &&
-        !nameEn.includes(search)
+        !regNo.includes(search) &&
+        !model.includes(search) &&
+        !mfg.includes(search)
       ) {
         return false;
       }
@@ -171,10 +178,10 @@ export function LogbookListPanel() {
     return true;
   });
 
-  const columns = buildColumns(crewByEmpNo, t);
+  const columns = buildColumns(aircraftByRegNo, t);
 
   const selectedKey = selectedDoc
-    ? `${selectedDoc.employeeNo ?? selectedDoc.id ?? ""}-${selectedDoc.version ?? 0}`
+    ? `${selectedDoc.registrationNo ?? selectedDoc.id ?? ""}-${selectedDoc.version ?? 0}`
     : null;
 
   return (
@@ -236,15 +243,15 @@ export function LogbookListPanel() {
           ) : viewMode === "card" ? (
             <div className="grid grid-cols-1 @[500px]:grid-cols-2 @[900px]:grid-cols-3 gap-4">
               {filteredDocs.map((doc) => {
-                const key = `${doc.employeeNo ?? doc.id ?? ""}-${doc.version ?? 0}`;
-                const crew = doc.employeeNo
-                  ? crewByEmpNo.get(doc.employeeNo)
+                const key = `${doc.registrationNo ?? doc.id ?? ""}-${doc.version ?? 0}`;
+                const aircraft = doc.registrationNo
+                  ? aircraftByRegNo.get(doc.registrationNo)
                   : undefined;
                 return (
                   <LogbookCard
                     key={key}
                     doc={doc}
-                    crew={crew}
+                    aircraft={aircraft}
                     isSelected={selectedKey === key}
                     onClick={() => setSelectedDoc(doc)}
                   />
@@ -252,9 +259,9 @@ export function LogbookListPanel() {
               })}
             </div>
           ) : (
-            // 그리드뷰 — employeeNo(crew) 기반 섹션 헤더 그룹핑
+            // 그리드뷰 — registrationNo(aircraft) 기반 섹션 헤더 그룹핑
             (() => {
-              const groups = groupByCrew(filteredDocs, crewByEmpNo, t);
+              const groups = groupByAircraft(filteredDocs, aircraftByRegNo, t);
               if (groups.length === 0) {
                 return (
                   <Card className="p-8 bg-background/50">
@@ -284,9 +291,11 @@ export function LogbookListPanel() {
                     </thead>
                     <tbody>
                       {groups.map((group) => {
-                        const groupCrew = crewByEmpNo.get(group.employeeNo);
+                        const groupAircraft = aircraftByRegNo.get(
+                          group.registrationNo,
+                        );
                         return (
-                          <React.Fragment key={group.employeeNo}>
+                          <React.Fragment key={group.registrationNo}>
                             {/* 섹션 헤더 row */}
                             <tr className="bg-muted/40 border-t-2 border-primary/30">
                               <td
@@ -295,15 +304,17 @@ export function LogbookListPanel() {
                               >
                                 <div className="flex items-center gap-2 text-sm font-semibold">
                                   <Notebook className="h-3.5 w-3.5 text-primary" />
-                                  <span>{group.crewName}</span>
-                                  {groupCrew?.employeeNo && (
-                                    <span className="font-mono text-xs text-muted-foreground font-normal">
-                                      {groupCrew.employeeNo}
+                                  <span className="font-mono">
+                                    {group.registrationNo}
+                                  </span>
+                                  {groupAircraft?.aircraftModel && (
+                                    <span className="text-xs text-muted-foreground font-normal">
+                                      {groupAircraft.aircraftModel}
                                     </span>
                                   )}
-                                  {groupCrew?.crewRole && (
+                                  {groupAircraft?.manufacturer && (
                                     <span className="text-xs text-muted-foreground font-normal">
-                                      · {groupCrew.crewRole}
+                                      · {groupAircraft.manufacturer}
                                     </span>
                                   )}
                                   <span className="text-muted-foreground">
@@ -321,7 +332,7 @@ export function LogbookListPanel() {
                             </tr>
                             {/* revision rows */}
                             {group.docs.map((doc) => {
-                              const key = `${doc.employeeNo ?? doc.id ?? ""}-${doc.version ?? 0}`;
+                              const key = `${doc.registrationNo ?? doc.id ?? ""}-${doc.version ?? 0}`;
                               const isSelected = selectedKey === key;
                               return (
                                 <tr

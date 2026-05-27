@@ -5,12 +5,12 @@ import type { components } from "@/types/api";
 export type Document = components["schemas"]["DocumentResponse"];
 
 // 운항 문서 타입 — `/api/v1/documents/{type}/...` path 의 type 부분.
-// 2026-05-26 sync-api(2회차): BE 가 crew 단위 도큐먼트의 PK 명을 employeeNo 로 환원
-// (이전 sync 에서 crewId 로 잠깐 통일됐다가 되돌아옴). DocumentResponse 필드도 employeeNo.
-// PK 별 분류:
-//   - date key:        daily-flight-log
-//   - employeeNo key:  logbook, flight-experience-retention, flight-experience-certificate, flight-career-certificate
-//   - scheduleId key:  나머지 전부
+// PK 별 분류 (sync-api 2026-05-27 BE v0.61.2 — logbook PK 가 employeeNo → registrationNo 로 전환):
+//   - date key:            daily-flight-log
+//   - registrationNo key:  logbook (기단/항공기 단위 — 종전 pilot 단위에서 변경)
+//   - employeeNo key:      flight-experience-retention, flight-experience-certificate, flight-career-certificate
+//   - scheduleId key:      나머지 전부
+// DocumentResponse 는 employeeNo (FCC/FEC/FER 전용) 와 registrationNo (LOGBOOK 전용) 별도 필드.
 export type DocumentType =
   | "fpl"
   | "wb"
@@ -23,24 +23,31 @@ export type DocumentType =
   | "flight-career-certificate"
   | "flight-experience-retention";
 
-// upload key 결정 — crew 단위 도큐먼트는 BE 에서 employeeNo 로 받음.
+// crew(직원) 단위 도큐먼트 — BE upload query key="employeeNo".
 const EMPLOYEE_NO_TYPES: ReadonlySet<DocumentType> = new Set([
-  "logbook",
   "flight-experience-retention",
   "flight-experience-certificate",
   "flight-career-certificate",
 ]);
 
+// aircraft(기단) 단위 도큐먼트 — BE upload query key="registrationNo".
+const REGISTRATION_NO_TYPES: ReadonlySet<DocumentType> = new Set(["logbook"]);
+
 export function getDocumentKeyField(
   type: DocumentType
-): "date" | "employeeNo" | "scheduleId" {
+): "date" | "employeeNo" | "registrationNo" | "scheduleId" {
   if (type === "daily-flight-log") return "date";
+  if (REGISTRATION_NO_TYPES.has(type)) return "registrationNo";
   if (EMPLOYEE_NO_TYPES.has(type)) return "employeeNo";
   return "scheduleId";
 }
 
 export function isEmployeeNoDocument(type: DocumentType): boolean {
   return EMPLOYEE_NO_TYPES.has(type);
+}
+
+export function isRegistrationNoDocument(type: DocumentType): boolean {
+  return REGISTRATION_NO_TYPES.has(type);
 }
 
 const BASE = "/api/v1/documents";
@@ -146,10 +153,11 @@ export function useDocumentGlobalList(type: DocumentType) {
  * 문서 파일 업로드.
  * - multipart body: file 만
  * - PK 는 query parameter 로 전달 — BE 가 @RequestParam 으로 받음 (file-metadata 패턴과 동일).
- *   key field 명:
- *     - daily-flight-log: "date"
- *     - employeeNo PK 도큐먼트(logbook, flight-experience-retention): "employeeNo"
- *     - 나머지: "scheduleId"
+ *   key field 명 (getDocumentKeyField 가 type 별로 매핑):
+ *     - "date":            daily-flight-log
+ *     - "registrationNo":  logbook (기단/항공기 단위, BE v0.61.2 부터)
+ *     - "employeeNo":      flight-career-certificate / flight-experience-certificate / flight-experience-retention
+ *     - "scheduleId":      나머지 전부 (fpl / wb / briefing-sheet / passenger-manifest / takeoff-landing-permit)
  * BE 가 swagger 주석상 "multipart body (scheduleId + file)" 라고 표기하지만 실제 controller 는
  * @RequestParam 으로 query 에서 읽음 — form field 로 보내면 400 "필수 파라미터 누락" 응답.
  */

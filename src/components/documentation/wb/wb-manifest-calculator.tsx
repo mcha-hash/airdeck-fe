@@ -1,13 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
   Calculator,
   Save,
-  Printer,
-  Upload,
+  FileText,
   CheckCircle,
   AlertTriangle,
   Info,
@@ -55,30 +53,24 @@ import {
   useUpdateWeightBalance,
   type WeightBalance,
 } from "@/services/weight-balance";
-import {
-  useFileMetadataByEntity,
-  useUploadFileMetadata,
-} from "@/services/file-metadata";
 import { useScheduleList, useSchedulePassengers } from "@/services/schedule";
 
 import { WbWeightBreakdownChart } from "./wb-weight-breakdown-chart";
 import { WbCgEnvelopeChart } from "./wb-cg-envelope-chart";
-import { WbManifestPrintView } from "./wb-manifest-print-view";
 
 // 메인 탭 — 운영 BEW 데이터가 입력된 variant 만 (현재 11석 2종 + 6석 VIP 2종)
 const PRIMARY_VARIANTS = AW139_VARIANTS;
 
-/** 부모(액션 헤더)가 외부에서 렌더할 액션 슬롯. onActionsChange 로 emit. */
+/** 부모(액션 헤더)가 외부에서 렌더할 액션 슬롯. onActionsChange 로 emit.
+ *  PAX/FPL 컨벤션과 동일하게 PDF 미리보기·다운로드·업로드는 부모가 통합 다이얼로그로 처리.
+ *  Calculator 는 저장 액션과 미리보기 가능 여부만 emit. 미리보기 데이터는 onPreviewDataChange 별도 prop. */
 export interface WbCalculatorActions {
   onSave: () => void;
-  onPrint: () => void;
-  onUpload: () => void;
   canSave: boolean;
-  canPrint: boolean;
-  canUpload: boolean;
   isSaving: boolean;
-  isUploading: boolean;
   hasSchedule: boolean;
+  /** PDF 미리보기 가능 — variant + result 가 모두 준비됐을 때 true */
+  canPreview: boolean;
 }
 
 interface WbManifestCalculatorProps {
@@ -87,12 +79,23 @@ interface WbManifestCalculatorProps {
   selectedWb?: WeightBalance;
   /** 부모가 액션 버튼을 외부에서 렌더할 때 사용. 제공 시 내부 액션 행 숨김. */
   onActionsChange?: (actions: WbCalculatorActions) => void;
+  /** 부모가 PDF 미리보기 다이얼로그를 렌더하기 위한 데이터 emit.
+   *  variant + result + flightDate(+scheduleNo) 패키지. 계산 결과 변경 시마다 호출. */
+  onPreviewDataChange?: (data: WbPreviewData | null) => void;
+}
+
+export interface WbPreviewData {
+  variant: AircraftVariant;
+  result: WbResult;
+  flightDate: string;
+  scheduleNo?: string;
 }
 
 export function WbManifestCalculator({
   initialScheduleId,
   selectedWb,
   onActionsChange,
+  onPreviewDataChange,
 }: WbManifestCalculatorProps = {}) {
   const { t } = useLanguage();
   const today = new Date().toISOString().slice(0, 10);
@@ -125,11 +128,7 @@ export function WbManifestCalculator({
   const passengersQuery = useSchedulePassengers(scheduleId || null);
   const createWb = useCreateWeightBalance(scheduleId);
   const updateWb = useUpdateWeightBalance(scheduleId);
-  // FPL 과 동일 hook — 업로드 성공 시 fileMetadataKeys.byEntity 를 invalidate 해서
-  // 카운트(W&B 탭 라벨)와 popover 첨부 목록이 즉시 갱신됨.
-  const uploadFileMutation = useUploadFileMetadata("WB", scheduleId);
-  // PDF 파일명의 N (= 동일 schedule 의 다음 PDF 인덱스) 계산용. ScheduleWbTab 과 캐시 공유.
-  const wbFilesQuery = useFileMetadataByEntity("WB", scheduleId || null);
+  // PDF 업로드 / 첨부 목록은 부모(schedule-wb-tab) 가 통합 다이얼로그에서 호출하므로 calculator 에서 제거.
 
   // ─── 입력 상태 ────────────────────────────────────────────────────────────
   const flightDate = today;
@@ -140,9 +139,7 @@ export function WbManifestCalculator({
   const [fuelKg, setFuelKg] = React.useState(0);
 
 
-  // ─── 인쇄 portal 상태 ─────────────────────────────────────────────────────
-  const [isPrinting, setIsPrinting] = React.useState(false);
-  const pdfInputRef = React.useRef<HTMLInputElement>(null);
+  // PDF 미리보기·업로드는 부모(schedule-wb-tab) 가 통합 다이얼로그로 처리.
 
   // variant 변경 시 PAX count 초기화 (새 variant 한계 초과 방지).
   // prev ref 가드로 *실제로 variantId 가 바뀐 경우에만* reset — Strict Mode dual-run 호환.
@@ -297,24 +294,6 @@ export function WbManifestCalculator({
     }
   };
 
-  // ─── PDF 업로드 핸들러 ────────────────────────────────────────────────────
-  const handlePdfUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file || !scheduleId) return;
-    try {
-      await uploadFileMutation.mutateAsync(file);
-      toast.success(
-        t({ ko: "PDF 업로드 완료", en: "PDF uploaded successfully" })
-      );
-    } catch {
-      // apiClient 가 자동 toast.error 호출
-    }
-    // input 초기화
-    if (pdfInputRef.current) pdfInputRef.current.value = "";
-  };
-
   const isSaving = createWb.isPending || updateWb.isPending;
 
   // 핸들러 ref — useEffect 의존배열 변동 없이 최신 핸들러 호출 보장.
@@ -326,66 +305,51 @@ export function WbManifestCalculator({
 
   const scheduleNo = selectedSchedule?.scheduleNo ?? undefined;
 
-  // ─── 인쇄 핸들러 ─────────────────────────────────────────────────────────
-  const handlePrint = () => {
-    if (!result) return;
-    setIsPrinting(true);
-
-    // PDF 파일명 = document.title — Chrome/Edge "PDF로 저장" 기본 파일명.
-    // 포맷: WB_{scheduleNo}_{flightDate}_{N}.pdf — FPL 규칙과 동일. N 은 현재 첨부 PDF 수 + 1.
-    const originalTitle = document.title;
-    const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "-");
-    const sno = scheduleNo ?? scheduleId ?? "";
-    const nextPdfIndex = (wbFilesQuery.data?.length ?? 0) + 1;
-    const base = sno
-      ? `WB_${safe(sno)}_${safe(flightDate)}`
-      : `WB_${safe(flightDate)}`;
-    const filename = `${base}_${nextPdfIndex}`;
-    document.title = filename;
-
-    // 다음 렌더 사이클에 portal 이 DOM 에 마운트된 뒤 print 호출
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const cleanup = () => {
-          setIsPrinting(false);
-          document.title = originalTitle;
-          window.removeEventListener("afterprint", cleanup);
-        };
-        window.addEventListener("afterprint", cleanup);
-        window.print();
-      });
-    });
-  };
-
-  const handlePrintRef = React.useRef(handlePrint);
-  React.useEffect(() => {
-    handlePrintRef.current = handlePrint;
-  });
-
   // 부모 액션 헤더로 액션/상태 emit. onActionsChange 미제공 시 내부 액션 행 자체 렌더.
   // deps 에는 primitive 만 — result 객체는 IIFE 로 매 render 새로 생성되므로
   // 객체 reference 를 dep 에 넣으면 emit → 부모 setState → 자식 re-render → 객체 재생성 → 무한 루프.
   const hasResult = !!result;
-  const isUploading = uploadFileMutation.isPending;
   React.useEffect(() => {
     if (!onActionsChange) return;
     onActionsChange({
       onSave: () => handleSaveRef.current(),
-      onPrint: () => handlePrintRef.current(),
-      onUpload: () => pdfInputRef.current?.click(),
       canSave: !!scheduleId && hasResult && !isSaving,
-      canPrint: hasResult,
-      canUpload: !!scheduleId && !isUploading,
+      canPreview: hasResult,
       isSaving,
-      isUploading,
       hasSchedule: !!scheduleId,
     });
+  }, [onActionsChange, scheduleId, hasResult, isSaving]);
+
+  // 미리보기 데이터 emit — variant + result 가 모두 있을 때만 (없으면 null).
+  // 부모는 이 데이터로 통합 다이얼로그 안에서 PDF Blob 을 생성한다.
+  //
+  // ⚠ deps 주의 — `result` 는 IIFE 로 매 render 새 객체. variant 도 동일하게 새 객체일 수 있음.
+  // dep 에 그대로 두면 emit → 부모 setState → re-render → 새 객체 → 또 emit … 무한 루프.
+  // 해결: input primitive(paxFwd/paxMid/paxAft/baggageKg/fuelKg/variant.id) 만 dep.
+  // result 가 input 변경 없이 새 reference 만 만들어지는 경우는 무시한다 (값은 동일).
+  // 핸들러는 ref 로 최신 onPreviewDataChange 추적 — 부모가 다른 callback 을 넘기는 회귀에도 안전.
+  const onPreviewDataChangeRef = React.useRef(onPreviewDataChange);
+  React.useEffect(() => {
+    onPreviewDataChangeRef.current = onPreviewDataChange;
+  });
+  React.useEffect(() => {
+    const emit = onPreviewDataChangeRef.current;
+    if (!emit) return;
+    if (!variant || !result) {
+      emit(null);
+      return;
+    }
+    emit({ variant, result, flightDate, scheduleNo });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    onActionsChange,
-    scheduleId,
-    hasResult,
-    isSaving,
-    isUploading,
+    variant?.id,
+    paxFwd,
+    paxMid,
+    paxAft,
+    baggageKg,
+    fuelKg,
+    flightDate,
+    scheduleNo,
   ]);
 
   if (!variant) return null;
@@ -411,10 +375,10 @@ export function WbManifestCalculator({
         </Tabs>
       </div>
 
-      {/* ── 액션 영역 (상단) — 부모가 외부 헤더로 호스팅하지 않을 때만 렌더 ── */}
+      {/* ── 액션 영역 (상단) — 부모가 외부 헤더로 호스팅하지 않을 때만 렌더.
+            저장 버튼만 노출. PDF 미리보기는 부모(schedule-wb-tab) 통합 다이얼로그를 통해서만 호출. ── */}
       {!onActionsChange && (
         <div className="flex flex-wrap items-center gap-2">
-          {/* 저장 버튼 */}
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
@@ -442,59 +406,8 @@ export function WbManifestCalculator({
               </TooltipContent>
             )}
           </Tooltip>
-
-          {/* 인쇄 버튼 */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={handlePrint}
-            disabled={!result}
-          >
-            <Printer className="h-3.5 w-3.5" />
-            {t({ ko: "인쇄 / PDF", en: "Print / PDF" })}
-          </Button>
-
-          {/* PDF 업로드 */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5"
-                  disabled={!scheduleId || uploadFileMutation.isPending}
-                  onClick={() => pdfInputRef.current?.click()}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  {uploadFileMutation.isPending
-                    ? t({ ko: "업로드 중…", en: "Uploading…" })
-                    : t({ ko: "PDF 업로드", en: "Upload PDF" })}
-                </Button>
-              </span>
-            </TooltipTrigger>
-            {!scheduleId && (
-              <TooltipContent>
-                <p className="text-xs">
-                  {t({
-                    ko: "스케줄을 선택해야 PDF를 업로드할 수 있습니다",
-                    en: "Select a schedule to upload PDF",
-                  })}
-                </p>
-              </TooltipContent>
-            )}
-          </Tooltip>
         </div>
       )}
-
-      {/* 숨겨진 파일 input — 외부 헤더에서도 동일 ref 로 트리거 */}
-      <input
-        ref={pdfInputRef}
-        type="file"
-        accept="application/pdf"
-        className="hidden"
-        onChange={handlePdfUpload}
-      />
 
       {/* ── 기체 정보 카드 ── */}
       <div className="rounded-lg border p-3 space-y-2 bg-card">
@@ -859,72 +772,6 @@ export function WbManifestCalculator({
         </div>
       )}
 
-      {/* ── 인쇄 전용 global CSS + portal ── */}
-      <>
-        <style jsx global>{`
-          @media print {
-            @page {
-              size: A4 portrait;
-              margin: 0;
-            }
-
-            /* 모든 앱 UI 숨김 */
-            body > *:not(#wb-manifest-print-portal) {
-              display: none !important;
-            }
-
-            /* portal div — 화면에선 visibility:hidden 으로 숨겨져 있는데
-               인쇄 시에는 좌표·visibility 를 reset 해서 페이지 영역 안에 정상 표시. */
-            #wb-manifest-print-portal {
-              display: block !important;
-              position: static !important;
-              left: auto !important;
-              top: auto !important;
-              width: 210mm !important;
-              margin: 0 !important;
-              padding: 0 !important;
-              background: white !important;
-              pointer-events: auto !important;
-              visibility: visible !important;
-            }
-
-            * {
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              box-sizing: border-box !important;
-            }
-          }
-        `}</style>
-
-        {isPrinting &&
-          result &&
-          typeof window !== "undefined" &&
-          createPortal(
-            <div
-              id="wb-manifest-print-portal"
-              style={{
-                // 화면 안에 layout 시켜야 ResponsiveContainer 가 부모 width 를 정상 측정.
-                // off-screen(left: -10000px) 이면 width=-1 측정되어 차트가 그려지지 않음.
-                // visibility:hidden 으로 시각만 차단 — getBoundingClientRect 는 정상 동작.
-                position: "fixed",
-                left: 0,
-                top: 0,
-                width: "210mm",
-                visibility: "hidden",
-                pointerEvents: "none",
-                zIndex: -1,
-              }}
-            >
-              <WbManifestPrintView
-                variant={variant}
-                result={result}
-                flightDate={flightDate}
-                scheduleNo={scheduleNo}
-              />
-            </div>,
-            document.body
-          )}
-      </>
     </div>
   );
 }

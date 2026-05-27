@@ -7,7 +7,7 @@
 | [4-project-structure.md](./4-project-structure.md) | 디렉토리/네이밍/테스트/환경변수/Status 배지 | 새 파일 생성, 컨벤션 확인, 테스트 작성 |
 | [6-erd.md](./6-erd.md) | DB 스키마 (BE 진실 원천) | 엔티티 필드·관계·PK/FK·CASCADE 정책 |
 | [7-execution-plan.md](./7-execution-plan.md) | Phase 0~7 진행 상황, BE 연동 체크리스트 | 무엇이 미구현인지, BE 의존 점검 |
-| [9-style-guide.md](./9-style-guide.md) | OKLCH 색상·컴포넌트 패턴·§7 구조화 입력 규칙 | UI 작업 (특히 §7 폼 필드 컴포넌트 선택) |
+| [9-style-guide.md](./9-style-guide.md) | OKLCH 색상·컴포넌트 패턴·§7 구조화 입력 규칙·§7 PdfPreviewDialog (PDF 미리보기/다운로드/업로드 표준) | UI 작업 (특히 §7 폼 필드 컴포넌트 선택, 신규 문서 PDF 생성·업로드 구현) |
 | [10-domain-relations.md](./10-domain-relations.md) | FE 폼 작성용 도메인 관계·상태 전환 요약 | 상세 폼 구현, PM 관점 체크포인트 |
 | [12-fpl-icao-doc4444.md](./12-fpl-icao-doc4444.md) | FPL ICAO Doc 4444 매핑·JSON Schema | FPL 관련 작업 (항공 표준 매핑 필요 시) |
 

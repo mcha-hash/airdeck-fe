@@ -14,8 +14,6 @@ import {
   ClipboardList,
   Fuel,
   Wand2,
-  Printer,
-  Upload,
   Download,
   Trash2,
   History,
@@ -61,17 +59,10 @@ import {
 import { useFlightplanDraftStore } from "@/store/use-flightplan-draft-store";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { FlightplanPrintView } from "@/components/schedule/flightplan-print-view";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { TimePickerHybrid } from "@/components/ui/custom/time-picker-hybrid";
 import {
@@ -79,6 +70,10 @@ import {
   FLIGHT_TYPE_OPTIONS,
   type FlightplanCodeOption,
 } from "@/lib/flightplan-options";
+import type { FlightplanPdfDocumentProps } from "@/components/schedule/flightplan-pdf-document";
+import { generateFlightplanPdfBlob } from "@/lib/flightplan-pdf";
+import { safePdfFilename } from "@/lib/pdf-utils";
+import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { FLIGHTPLAN_DEFAULTS } from "@/lib/flightplan-defaults";
 import {
   deriveFromSchedule,
@@ -380,7 +375,8 @@ export function ScheduleFplTab({
 }: Props) {
   const { t } = useLanguage();
 
-  const [printOpen, setPrintOpen] = React.useState(false);
+  // PDF 미리보기 통합 다이얼로그 — open 만 부모가 추적, 나머지는 PdfPreviewDialog 내부에서.
+  const [previewOpen, setPreviewOpen] = React.useState(false);
 
   // 사용자가 이력에서 명시적으로 선택한 version (없으면 versionProp 또는 최신)
   const [selectedVersion, setSelectedVersion] = React.useState<
@@ -474,7 +470,6 @@ export function ScheduleFplTab({
     FPL_FILE_ENTITY_TYPE,
     scheduleId,
   );
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [form, setForm] = React.useState<FlightplanRequest>({});
   // 사용자가 폼을 편집 중인지 여부 — true 이면 BE refetch 가 form 을 덮지 않음.
@@ -847,34 +842,102 @@ export function ScheduleFplTab({
     }
   };
 
-  // PDF 생성 — Dialog 로 인쇄 미리보기 표시. 현재 form 을 draft 에 임시 commit 후 open.
-  const handleMakePdf = () => {
-    // 빈 폼이면 draft 저장 skip — 안내 분기("FPL 데이터가 없습니다")가 정상 동작하도록.
-    // BE 데이터만으로 미리보기를 렌더할지, 데이터 없음 안내를 띄울지는 print view 가 판단.
-    if (Object.keys(form).length > 0) {
-      draftStore.saveDraft(scheduleId, form);
-    }
-    setPrintOpen(true);
-  };
+  // ─── PDF 미리보기·다운로드·업로드 — 통합 (PAX 패턴) ────────────────────────
+  // 현재 form + schedule/aircraft/crew master 로 FlightplanPdfDocument props 빌더.
+  const buildFplPdfProps = React.useCallback((): FlightplanPdfDocumentProps => {
+    const schedule = scheduleQuery.data;
+    const aircraft = schedule?.aircraftId
+      ? aircrafts.find((a) => a.registrationNo === schedule.aircraftId)
+      : undefined;
 
-  // PDF 업로드 — 파일 선택 → multipart 업로드 → 첨부 목록 invalidate.
-  const handleFilePick = () => fileInputRef.current?.click();
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ""; // 같은 파일 재선택 가능하도록 reset
-    if (!file) return;
-    try {
-      await uploadMutation.mutateAsync(file);
-      toast.success(
+    const heliportByCode: Record<string, string> = {};
+    for (const h of heliports) {
+      if (h.heliportCode && h.heliportName)
+        heliportByCode[h.heliportCode] = h.heliportName;
+    }
+
+    // BE response 의 crew 항목은 CrewResponse 기반 — runtime 에 crewName 이 enrich 되어 들어오므로
+    // print-view 와 동일한 cast 패턴 사용 (ScheduleCrew = CrewResponse & { crewName? }).
+    const crewByRole: Record<string, string> = {};
+    const scheduleCrews = (schedule?.crew ?? []) as Array<{
+      role?: string;
+      crewId?: string;
+      crewName?: string;
+    }>;
+    for (const c of scheduleCrews) {
+      if (!c.role || !c.crewId) continue;
+      const master = (crewListQuery.data ?? []).find(
+        (m) => m.employeeNo === c.crewId,
+      );
+      crewByRole[c.role] = c.crewName ?? master?.crewName ?? c.crewId;
+    }
+
+    const flightRulesLabel = form.flightRules
+      ? FLIGHT_RULES_OPTIONS.find((o) => o.value === form.flightRules)?.label
+          ?.ko
+      : undefined;
+    const flightTypeLabel = form.flightType
+      ? FLIGHT_TYPE_OPTIONS.find((o) => o.value === form.flightType)?.label?.ko
+      : undefined;
+
+    const fuelSum = [
+      form.takeoffFuel,
+      form.enrouteFuel,
+      form.reserveFuel,
+      form.finalReserveFuel,
+      form.diversionFuel,
+    ]
+      .filter((v): v is number => typeof v === "number")
+      .reduce((a, b) => a + b, 0);
+
+    const personsOnBoard =
+      form.personsOnBoard ??
+      (schedule?.crew?.length ?? 0) + (schedule?.passengers?.length ?? 0);
+
+    return {
+      schedule: {
+        scheduleNo: schedule?.scheduleNo,
+        flightDate: schedule?.flightDate,
+        callsign: schedule?.callsign,
+        aircraftId: schedule?.aircraftId,
+        aircraftModel: aircraft?.aircraftModel,
+        departureHeliportId: schedule?.departureHeliportId,
+        arrivalHeliportId: schedule?.arrivalHeliportId,
+        etd: schedule?.etd,
+      },
+      fpl: {
+        ...form,
+        flightRulesLabel,
+        flightTypeLabel,
+      },
+      crewByRole,
+      heliportByCode,
+      fuelTotal: fuelSum > 0 ? fuelSum : undefined,
+      personsOnBoard,
+      lang: "ko",
+    };
+  }, [
+    scheduleQuery.data,
+    aircrafts,
+    heliports,
+    crewListQuery.data,
+    form,
+  ]);
+
+  const handleOpenPreview = () => {
+    // form 이 비어있으면 안내 — 빈 미리보기 의미 없음.
+    if (Object.keys(form).length === 0) {
+      toast.warning(
         t({
-          ko: `${file.name} 업로드 완료`,
-          en: `Uploaded ${file.name}`,
+          ko: "FPL 데이터가 없습니다. 폼을 작성한 뒤 다시 시도하세요.",
+          en: "No FPL data. Fill in the form and try again.",
         }),
       );
-    } catch (err) {
-      toast.error(t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }));
-      console.error(err);
+      return;
     }
+    // 미리보기 직전 draft 에도 commit — 다른 곳(documentation) 에서 같은 데이터 참조 시 일관성.
+    draftStore.saveDraft(scheduleId, form);
+    setPreviewOpen(true);
   };
 
   const handleDeleteFile = async (_id: string, name?: string) => {
@@ -908,32 +971,47 @@ export function ScheduleFplTab({
 
   return (
     <div className="relative" data-testid="schedule-fpl-tab">
-      {/* PDF 미리보기 Dialog — 페이지 이동 없이 floating 으로 표시 */}
-      <Dialog open={printOpen} onOpenChange={setPrintOpen}>
-        <DialogContent
-          className="sm:max-w-5xl w-[95vw] h-[90vh] p-0 overflow-hidden flex flex-col gap-0"
-          showCloseButton={false}
-          data-testid="fpl-print-dialog"
-        >
-          {/* Radix Dialog a11y — 시각 헤더는 print view 내부에 있어 sr-only 로만. */}
-          <DialogTitle className="sr-only">
-            {t({ ko: "FPL 인쇄 미리보기", en: "FPL Print Preview" })}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {t({
-              ko: "비행계획서 인쇄 미리보기 및 PDF 저장",
-              en: "Flight plan print preview and PDF export",
-            })}
-          </DialogDescription>
-          <FlightplanPrintView
-            scheduleId={scheduleId}
-            onClose={() => setPrintOpen(false)}
-            nextPdfIndex={nextPdfIndex}
-          />
-        </DialogContent>
-      </Dialog>
+      {/* PDF 미리보기 통합 다이얼로그 — 공용 PdfPreviewDialog 사용 */}
+      <PdfPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        title={t({
+          ko: "비행계획서 PDF 미리보기",
+          en: "Flight Plan PDF Preview",
+        })}
+        description={t({
+          ko: "현재 FPL 데이터로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
+          en: "Auto-generated from current FPL form. Preview, then download or upload directly to BE.",
+        })}
+        generateBlob={() => generateFlightplanPdfBlob(buildFplPdfProps())}
+        filename={safePdfFilename({
+          prefix: "FPL",
+          scheduleNo: scheduleQuery.data?.scheduleNo,
+          flightDate: scheduleQuery.data?.flightDate,
+          suffix: nextPdfIndex,
+        })}
+        onUpload={async (file) => {
+          try {
+            await uploadMutation.mutateAsync(file);
+            toast.success(
+              t({
+                ko: `${file.name} 업로드 완료`,
+                en: `Uploaded ${file.name}`,
+              }),
+            );
+            setPreviewOpen(false);
+          } catch (err) {
+            toast.error(
+              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+            );
+            console.error(err);
+          }
+        }}
+        uploadPending={uploadMutation.isPending}
+        testIdPrefix="fpl-preview"
+      />
 
-      {/* 상단 sticky 액션 헤더 — 버전 선택 / PDF 콤보박스 / 자동 채우기 / 저장 / PDF 생성 / PDF 업로드 */}
+      {/* 상단 sticky 액션 헤더 — 버전 선택 / PDF 콤보박스 / 자동 채우기 / 저장 / PDF 미리보기 */}
       <div
         className={cn(
           "sticky top-0 z-20 flex items-center justify-between gap-2 flex-wrap",
@@ -942,7 +1020,7 @@ export function ScheduleFplTab({
         )}
         data-testid="fpl-action-bar"
       >
-        {/* 좌측: 콤보박스 2개 */}
+        {/* 좌측: 버전 Select + Save — 편집 흐름의 primary 액션을 좌측에 정렬 */}
         <div className="flex items-center gap-2 flex-wrap">
           {/* FPL 데이터 버전 선택 — Select (단순 선택) */}
           <Select
@@ -1032,6 +1110,42 @@ export function ScheduleFplTab({
             </SelectContent>
           </Select>
 
+          {/* Save — 버전 Select 옆 좌측 그룹 (편집 흐름의 primary 액션) */}
+          {!readOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSave}
+              disabled={upsertMutation.isPending || isEmptyState}
+              data-testid="fpl-save-button"
+            >
+              {upsertMutation.isPending ? (
+                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="mr-1 h-4 w-4" />
+              )}
+              {t({ ko: "저장", en: "Save" })}
+            </Button>
+          )}
+        </div>
+
+        {/* 우측: Auto-fill + PDF popover + Preview PDF — 보조/출력 액션 그룹 (readOnly 시 PDF popover 만) */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {!readOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleAutofill}
+              disabled={scheduleQuery.isPending}
+              data-testid="fpl-autofill-button"
+            >
+              <Wand2 className="mr-1 h-4 w-4" />
+              {t({ ko: "자동 채우기", en: "Auto-fill" })}
+            </Button>
+          )}
+
           {/* PDF 첨부 파일 목록 — Popover (다운로드/삭제 버튼 필요) */}
           <Popover>
             <PopoverTrigger asChild>
@@ -1054,7 +1168,7 @@ export function ScheduleFplTab({
             </PopoverTrigger>
             <PopoverContent
               className="w-80 p-2 space-y-1"
-              align="start"
+              align="end"
               data-testid="fpl-pdf-popover-content"
             >
               {filesQuery.isPending ? (
@@ -1116,72 +1230,24 @@ export function ScheduleFplTab({
               )}
             </PopoverContent>
           </Popover>
-        </div>
 
-        {/* 우측: 액션 버튼들 (readOnly 시 숨김) */}
-        {!readOnly && (
-          <div className="flex items-center gap-2 flex-wrap">
+          {!readOnly && (
             <Button
               type="button"
-              variant="outline"
               size="sm"
-              onClick={handleAutofill}
-              disabled={scheduleQuery.isPending}
-              data-testid="fpl-autofill-button"
-            >
-              <Wand2 className="mr-1 h-4 w-4" />
-              {t({ ko: "자동 채우기", en: "Auto-fill" })}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleSave}
-              disabled={upsertMutation.isPending || isEmptyState}
-              data-testid="fpl-save-button"
-            >
-              {upsertMutation.isPending ? (
-                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="mr-1 h-4 w-4" />
-              )}
-              {t({ ko: "저장", en: "Save" })}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleMakePdf}
+              onClick={handleOpenPreview}
               disabled={isEmptyState}
-              data-testid="fpl-make-pdf-button"
+              data-testid="fpl-preview-pdf-button"
+              title={t({
+                ko: "비행계획서 PDF 미리보기 (다운로드·업로드 가능)",
+                en: "Preview FPL PDF (download / upload)",
+              })}
             >
-              <Printer className="mr-1 h-4 w-4" />
-              {t({ ko: "PDF 생성", en: "Make PDF" })}
+              <FileText className="mr-1 h-4 w-4" />
+              {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleFilePick}
-              disabled={uploadMutation.isPending}
-              data-testid="fpl-upload-pdf-button"
-            >
-              {uploadMutation.isPending ? (
-                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-              ) : (
-                <Upload className="mr-1 h-4 w-4" />
-              )}
-              {t({ ko: "PDF 업로드", en: "Upload PDF" })}
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/pdf"
-              onChange={handleFileChange}
-              className="hidden"
-              data-testid="fpl-upload-pdf-input"
-            />
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* sticky 헤더 아래 스크롤 영역 */}

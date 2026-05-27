@@ -13,6 +13,7 @@
 - `docs/4-project-structure.md`의 프로젝트 구조 원칙을 적용한다 (테스트 컨벤션 포함).
 - UI 관련 작업은 `docs/9-style-guide.md` 내용을 참조하여 적절한 에이전트를 통해 개발한다.
 - 폼 필드 작성·검토 시 **`docs/9-style-guide.md` §7 "구조화 입력 컴포넌트 규칙"** 표를 반드시 사전 확인한다. BE swagger가 `string`으로 직렬화하더라도 필드 _의미_(날짜·시각·enum·마스터 PK 참조·duration)에 맞는 컴포넌트(`DatePickerHybrid`·`TimePickerHybrid`·shadcn `Select`·`SearchableCombobox`)를 의무 적용한다. 자유 텍스트 `<Input>`은 비구조화 필드(이름·메모 등)에만 허용.
+- 문서 양식 PDF 생성·미리보기·다운로드·업로드는 **`docs/9-style-guide.md` §7 "PDF 미리보기·다운로드·업로드 (PdfPreviewDialog)"** 를 의무 적용한다. 자체 `<Dialog>` + `react-pdf` 뷰어 조립 또는 `window.print()` 기반 인쇄 portal 금지. 신규 문서 추가 시 `@/components/common/pdf-preview-dialog` + `@/lib/pdf-utils` (`safePdfFilename`/`downloadBlob`) + 양식별 `@react-pdf/renderer` Blob 생성기 패턴을 재사용한다.
 - `src/types/api.ts` 는 `npm run gen:api` 로 BE swagger 에서 자동 생성된다. **직접 편집 금지**. 타입 갱신이 필요하면 BE 가 swagger 를 업데이트한 뒤 `gen:api` 를 다시 돌린다.
 - 본 프로젝트는 `next.config.ts` 에서 `reactCompiler: true` 가 활성화되어 있다. 컴파일러가 메모이제이션을 자동 처리하므로 **`useCallback`·`useMemo`·`React.memo` 는 기본적으로 추가하지 않는다** (벤치마크로 입증된 hot path 만 예외).
 
