@@ -821,7 +821,7 @@ export function FleetScheduleTimelineView({
           type="always"
           className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
         >
-          <div className="border rounded-xl bg-card shadow-sm overflow-clip">
+          <div className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]">
             <div
               className="grid transition-all duration-200"
               style={{

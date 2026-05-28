@@ -1067,7 +1067,7 @@ export function CrewScheduleTimelineView({
           type="always"
           className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
         >
-          <div className="border rounded-xl bg-card shadow-sm overflow-clip">
+          <div className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]">
           <div
             className="grid transition-all duration-200"
             style={{
@@ -1675,11 +1675,12 @@ export function CrewScheduleTimelineView({
                                     // drag 우선이라 drag 가 아닐 때만 적용. drag 의 primary 와 색상 구분.
                                     isPopoverOpen &&
                                       !isDragging &&
-                                      "ring-2 ring-amber-400 dark:ring-amber-300 ring-offset-1 ring-offset-background z-20 shadow-lg",
-                                    // 연결된 다른 행의 같은 운항 bar — 같은 amber 패밀리에서 opacity 낮춰 연하게.
+                                      "ring-4 ring-amber-400 dark:ring-amber-300 ring-offset-1 ring-offset-background z-20 shadow-lg",
+                                    // 연결된 다른 행의 같은 운항 bar — 같은 amber 패밀리, 점선 outline 으로 본체(solid ring)와 시각 구분.
+                                    // ring 은 box-shadow 라 dashed 불가 → outline 사용.
                                     isLinked &&
                                       !isDragging &&
-                                      "ring-2 ring-amber-400/45 dark:ring-amber-300/45 ring-offset-1 ring-offset-background z-20",
+                                      "outline-4 outline-dashed outline-amber-400/75 dark:outline-amber-300/75 outline-offset-1 z-20 shadow-md",
                                   )}
                                 >
                                   {/* callsign 라벨 — BarCallsignLabel 단독으로 가로/세로/숨김 자동 결정.

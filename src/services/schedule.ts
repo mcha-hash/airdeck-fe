@@ -34,7 +34,8 @@ export type ScheduleRequest = Omit<
 > & { etd?: LocalTime; eta?: LocalTime };
 export type StatusChangeRequest =
   components["schemas"]["StatusChangeRequest"];
-// atd/ata: null 명시 전송 시 BE 에서 clear 처리 (swagger 미명시이지만 partial update endpoint 의 통상 패턴).
+// PATCH /operational-schedules/{id}/times — swagger 정통 (sync 2026-05-28):
+// "본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경." atd/ata clear 시 명시적으로 null 전송.
 export type ActualTimesRequest = Omit<
   components["schemas"]["ActualTimesRequest"],
   "atd" | "ata"

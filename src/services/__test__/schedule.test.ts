@@ -196,6 +196,16 @@ describe("schedule services", () => {
       atd: "09:15:00",
       ata: "10:30:00",
     });
+
+    // null clear — BE swagger 정통 (sync 2026-05-28): 키가 존재하면 (null 포함) 컬럼 갱신.
+    await recordActualTimes("s1", { atd: null });
+    expect(patchMock).toHaveBeenLastCalledWith("/api/v1/operational-schedules/s1/times", {
+      atd: null,
+    });
+    await recordActualTimes("s1", { ata: null });
+    expect(patchMock).toHaveBeenLastCalledWith("/api/v1/operational-schedules/s1/times", {
+      ata: null,
+    });
   });
 
   test("캘린더/타임라인 조회", async () => {

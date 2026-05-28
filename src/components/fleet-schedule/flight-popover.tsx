@@ -2,17 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  Clock,
-  FileText,
-  Pencil,
-  User,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { Clock, FileText, Pencil, User, UserPlus, Users } from "lucide-react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
@@ -114,9 +107,33 @@ export function FlightPopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent
-        className="w-96 p-0 text-sm z-30 shadow-2xl border-border"
+      {/*
+       * Portal 비활성 — shadcn PopoverContent 는 PopoverPrimitive.Portal 로 body 에 mount 되어
+       * timeline stacking context 와 별개 평면이 된다. 이 컴포넌트는 timeline thead(sticky z-30)
+       * 아래에 깔려야 하므로 PopoverPrimitive.Content 를 직접 사용해 Portal 을 건너뜀.
+       * popover 가 timeline 의 stacking context 안에 위치하면 thead(z-30)가 자연스럽게 위에 올라온다.
+       *
+       * frosted-glass: Tailwind bg-popover 와 specificity 충돌을 피해 inline style 로 직접 지정.
+       */}
+      <PopoverPrimitive.Content
+        data-slot="popover-content"
+        className="w-96 p-0 text-sm shadow-xl ring-1 ring-black/10 dark:ring-white/10 border border-border rounded-md bg-popover text-popover-foreground outline-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=right]:slide-in-from-left-2"
+        style={{
+          // Portal 없이 inline 렌더되므로 z-index 는 timeline stacking context 내에서만 적용.
+          // bar(z-10~z-20) 보다는 위, 날짜 헤더(sticky z-30) 보다는 아래로 유지.
+          zIndex: 15,
+          backgroundColor:
+            "color-mix(in oklch, var(--popover) 10%, transparent)",
+          backdropFilter: "blur(15px) saturate(150%)",
+          WebkitBackdropFilter: "blur(15px) saturate(150%)",
+        }}
+        side="right"
         align="start"
+        sideOffset={5}
+        // ScrollArea 의 overflow:hidden 안에서 popover 가 잘리지 않도록
+        // collision 감지를 활성화해 공간이 부족하면 반대 방향으로 flip.
+        avoidCollisions
+        collisionPadding={8}
       >
         <div className="p-4 space-y-3">
           {/* 헤더: 기체 + 노선 / 상태 배지 */}
@@ -408,7 +425,7 @@ export function FlightPopover({
             </>
           )}
         </div>
-      </PopoverContent>
+      </PopoverPrimitive.Content>
     </Popover>
   );
 }

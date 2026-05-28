@@ -5565,7 +5565,7 @@ export interface components {
             targetUsers?: string;
             isDeleted?: boolean;
         };
-        /** @description 운항 실 시각 기록 요청 — PATCH /operational-schedules/{id}/times. atd(실 출발)/ata(실 도착) */
+        /** @description 운항 실 시각 기록 요청 — PATCH /operational-schedules/{id}/times. 본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경. */
         ActualTimesRequest: {
             atd?: components["schemas"]["LocalTime"];
             ata?: components["schemas"]["LocalTime"];
@@ -5654,10 +5654,10 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
+            last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
-            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SystemEventLog"][];
@@ -5667,12 +5667,12 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
+            /** Format: int32 */
+            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
             unpaged?: boolean;
-            /** Format: int32 */
-            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
