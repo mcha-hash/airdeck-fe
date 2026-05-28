@@ -176,6 +176,25 @@ export function CrewScheduleTimelineView({
   const openedScheduleId = openedBarKey
     ? openedBarKey.split("::")[0]
     : null;
+  // FlightPopover 의 collisionBoundary — wrapper(overflow-clip) + ScrollArea viewport(overflow:hidden) 둘 다 전달.
+  // wrapper 만 넘기면 grid content sized 라 flip 트리거가 안 됨. 진짜 작은 박스는 viewport.
+  const [timelineWrapperEl, setTimelineWrapperEl] =
+    React.useState<HTMLDivElement | null>(null);
+  const [collisionBoundaries, setCollisionBoundaries] = React.useState<
+    Element[]
+  >([]);
+  React.useEffect(() => {
+    if (!timelineWrapperEl) {
+      setCollisionBoundaries([]);
+      return;
+    }
+    const next: Element[] = [timelineWrapperEl];
+    const viewport = timelineWrapperEl.closest(
+      "[data-slot=scroll-area-viewport]",
+    );
+    if (viewport) next.push(viewport);
+    setCollisionBoundaries(next);
+  }, [timelineWrapperEl]);
   // 오늘 날짜 문자열 — 과거 데이터 잠금 판정 기준
   const todayStr = format(new Date(), "yyyy-MM-dd");
 
@@ -1067,7 +1086,10 @@ export function CrewScheduleTimelineView({
           type="always"
           className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
         >
-          <div className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]">
+          <div
+            ref={setTimelineWrapperEl}
+            className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]"
+          >
           <div
             className="grid transition-all duration-200"
             style={{
@@ -1630,6 +1652,7 @@ export function CrewScheduleTimelineView({
                                 onOpenChange={(o) =>
                                   setOpenedBarKey(o ? barKey : null)
                                 }
+                                collisionBoundary={collisionBoundaries}
                               >
                                 <div
                                   style={style}

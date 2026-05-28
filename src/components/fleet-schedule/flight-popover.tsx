@@ -30,6 +30,13 @@ interface FlightPopoverProps {
   /** Controlled open state — 외부 진입 시 자동 오픈 등 부모가 open 제어 필요할 때. 미지정 시 uncontrolled. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Radix flip/collision 기준 박스. Portal 비활성 상태에서는 ScrollArea viewport(overflow:hidden) 와
+   * timeline wrapper(overflow-clip) 두 군데서 popover 가 잘릴 수 있다.
+   * wrapper 만 넘기면 wrapper 가 grid 와 같은 사이즈라 flip 이 안 됨 — viewport 도 함께 넘겨야
+   * 마지막 행의 bar 에서 popover 가 자동으로 align=end 로 flip 된다.
+   */
+  collisionBoundary?: Element | Element[] | null;
 }
 
 /**
@@ -46,6 +53,7 @@ export function FlightPopover({
   onAssignCrew,
   open,
   onOpenChange,
+  collisionBoundary,
 }: FlightPopoverProps) {
   const { t } = useLanguage();
   const status = (schedule.status ?? "PLANNED").toUpperCase();
@@ -130,10 +138,11 @@ export function FlightPopover({
         side="right"
         align="start"
         sideOffset={5}
-        // ScrollArea 의 overflow:hidden 안에서 popover 가 잘리지 않도록
-        // collision 감지를 활성화해 공간이 부족하면 반대 방향으로 flip.
+        // timeline wrapper 의 overflow-clip 이 popover 를 잘라먹으므로
+        // collisionBoundary 에 wrapper element 를 전달해 마지막 행에서도 align=end 로 flip.
         avoidCollisions
         collisionPadding={8}
+        collisionBoundary={collisionBoundary ?? undefined}
       >
         <div className="p-4 space-y-3">
           {/* 헤더: 기체 + 노선 / 상태 배지 */}

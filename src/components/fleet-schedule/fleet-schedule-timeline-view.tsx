@@ -180,6 +180,26 @@ export function FleetScheduleTimelineView({
     null,
   );
 
+  // FlightPopover 의 collisionBoundary — wrapper(overflow-clip) + ScrollArea viewport(overflow:hidden) 둘 다 전달.
+  // wrapper 만 넘기면 grid content sized 라 flip 트리거가 안 됨 (popover 가 wrapper 안에는 fit). 진짜 작은 박스는 viewport.
+  const [timelineWrapperEl, setTimelineWrapperEl] =
+    React.useState<HTMLDivElement | null>(null);
+  const [collisionBoundaries, setCollisionBoundaries] = React.useState<
+    Element[]
+  >([]);
+  React.useEffect(() => {
+    if (!timelineWrapperEl) {
+      setCollisionBoundaries([]);
+      return;
+    }
+    const next: Element[] = [timelineWrapperEl];
+    const viewport = timelineWrapperEl.closest(
+      "[data-slot=scroll-area-viewport]",
+    );
+    if (viewport) next.push(viewport);
+    setCollisionBoundaries(next);
+  }, [timelineWrapperEl]);
+
   const safeAircrafts = React.useMemo(() => aircrafts || [], [aircrafts]);
   const safeSchedules = React.useMemo(() => schedules || [], [schedules]);
 
@@ -821,7 +841,10 @@ export function FleetScheduleTimelineView({
           type="always"
           className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
         >
-          <div className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]">
+          <div
+            ref={setTimelineWrapperEl}
+            className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]"
+          >
             <div
               className="grid transition-all duration-200"
               style={{
@@ -1334,6 +1357,7 @@ export function FleetScheduleTimelineView({
                                       setOpenPopoverScheduleId(null);
                                     }
                                   }}
+                                  collisionBoundary={collisionBoundaries}
                                 >
                                   <div
                                     style={style}
