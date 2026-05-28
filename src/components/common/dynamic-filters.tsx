@@ -170,14 +170,13 @@ export function DynamicFilters({
     const initialState = getInitialState(filterConfig);
     setFilters(initialState);
     const clearedForOnFilter = { ...initialState };
-    // For date range, onFilter expects undefined when cleared
-    const dateRangeField = filterConfig.find((f) => f.type === "date-range");
-    if (dateRangeField) {
-      clearedForOnFilter[dateRangeField.name] = {
-        from: undefined,
-        to: undefined,
-      };
-    }
+    // defaultValue 가 지정된 date-range 는 그대로 적용 (예: Schedule next7, Reservation thisMonth).
+    // defaultValue 가 없는 date-range 만 빈 범위로 비움.
+    filterConfig.forEach((field) => {
+      if (field.type === "date-range" && !field.defaultValue) {
+        clearedForOnFilter[field.name] = { from: undefined, to: undefined };
+      }
+    });
     onFilter(clearedForOnFilter);
   };
 

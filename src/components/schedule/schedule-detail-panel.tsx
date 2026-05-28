@@ -500,6 +500,17 @@ export function ScheduleDetailPanel({
   const handleRecordTimes = async () => {
     if (!scheduleId) return;
 
+    // ATA 는 ATD 이전일 수 없음 — 둘 다 입력된 경우 HH:MM 문자열 비교로 가드.
+    if (atd && ata && ata < atd) {
+      toast.error(
+        t({
+          ko: "도착 시각(ATA)은 출발 시각(ATD)보다 빠를 수 없습니다.",
+          en: "Arrival time (ATA) cannot be earlier than departure time (ATD).",
+        })
+      );
+      return;
+    }
+
     // 신규 입력 여부 — 자동 status 전이 컨펌 대상 판단
     const oldAtd = formatLocalTime(schedule?.atd);
     const oldAta = formatLocalTime(schedule?.ata);
@@ -546,6 +557,28 @@ export function ScheduleDetailPanel({
         trigger,
       });
     }
+  };
+
+  // ATD/ATA 개별 clear — BE 에 명시적 null 전송. local state 도 함께 비워 즉시 반영.
+  // 저장된 값이 있을 때만 의미가 있어 UI 측에서 savedAtd/savedAta 존재 시에만 버튼 노출.
+  const handleClearAtd = async () => {
+    if (!scheduleId) return;
+    await timesMutation.mutateAsync({
+      id: scheduleId,
+      body: { atd: null },
+    });
+    setAtd("");
+    toast.success(t({ ko: "ATD가 삭제되었습니다.", en: "ATD cleared." }));
+  };
+
+  const handleClearAta = async () => {
+    if (!scheduleId) return;
+    await timesMutation.mutateAsync({
+      id: scheduleId,
+      body: { ata: null },
+    });
+    setAta("");
+    toast.success(t({ ko: "ATA가 삭제되었습니다.", en: "ATA cleared." }));
   };
 
   // 지연 사유 즉시 저장 — 전용 endpoint PATCH /schedules/{id}/delayreason 사용.
@@ -914,6 +947,8 @@ export function ScheduleDetailPanel({
                   scheduledEtd={formatLocalTime(schedule?.etd)}
                   scheduledEta={formatLocalTime(schedule?.eta)}
                   onRecordTimes={handleRecordTimes}
+                  onClearAtd={handleClearAtd}
+                  onClearAta={handleClearAta}
                   onChangeStatus={handleChangeStatus}
                   isStatusPending={statusMutation.isPending}
                   isTimesPending={timesMutation.isPending}

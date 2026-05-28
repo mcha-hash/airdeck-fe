@@ -169,6 +169,13 @@ export function CrewScheduleTimelineView({
   const [drag, setDrag] = React.useState<DragState | null>(null);
   // 드래그 직후 mouseup 이 PopoverTrigger 의 click 으로 흐르는 것을 차단 (드래그 후 의도치 않은 팝오버 오픈 방지)
   const suppressClickRef = React.useRef(false);
+  // 현재 popover 가 열린 bar 식별 — `${scheduleId}::${empNo}::${dateStr}` 키.
+  // 같은 scheduleId 의 다른 bar(=같은 운항을 공유하는 PIC/SIC 행)에 outline 강조를 적용해
+  // 한 운항이 어느 크루 행에 분산돼 있는지 시각적으로 잇는 효과를 낸다.
+  const [openedBarKey, setOpenedBarKey] = React.useState<string | null>(null);
+  const openedScheduleId = openedBarKey
+    ? openedBarKey.split("::")[0]
+    : null;
   // 오늘 날짜 문자열 — 과거 데이터 잠금 판정 기준
   const todayStr = format(new Date(), "yyyy-MM-dd");
 
@@ -1606,7 +1613,24 @@ export function CrewScheduleTimelineView({
                                   </TooltipContent>
                                 </Tooltip>
                               )}
-                              <FlightPopover schedule={schedule}>
+                              {(() => {
+                                // 같은 운항을 PIC/SIC 행에 동시에 그릴 경우 trigger 가 여러 개라 — popover 자체는 클릭한 한 곳에서만
+                                // 열리도록 barKey 로 식별, outline 강조는 schedule.id 매칭으로 모든 bar 에 적용.
+                                const barKey = `${schedule.id ?? ""}::${empNo}::${dateStr}`;
+                                const isPopoverOpen = openedBarKey === barKey;
+                                // 같은 운항을 공유하는 다른 크루 행의 bar — popover 본체는 제외해 색상 구분.
+                                const isLinked =
+                                  !!schedule.id &&
+                                  openedScheduleId === schedule.id &&
+                                  !isPopoverOpen;
+                                return (
+                              <FlightPopover
+                                schedule={schedule}
+                                open={isPopoverOpen}
+                                onOpenChange={(o) =>
+                                  setOpenedBarKey(o ? barKey : null)
+                                }
+                              >
                                 <div
                                   style={style}
                                   onMouseDown={(e) =>
@@ -1647,6 +1671,15 @@ export function CrewScheduleTimelineView({
                                         : isDragging && isLinkedBar
                                           ? "cursor-grab ring-1 ring-primary/50 z-20"
                                           : "cursor-grab",
+                                    // 선택한 bar (popover 본체) — amber 진한 톤으로 강조.
+                                    // drag 우선이라 drag 가 아닐 때만 적용. drag 의 primary 와 색상 구분.
+                                    isPopoverOpen &&
+                                      !isDragging &&
+                                      "ring-2 ring-amber-400 dark:ring-amber-300 ring-offset-1 ring-offset-background z-20 shadow-lg",
+                                    // 연결된 다른 행의 같은 운항 bar — 같은 amber 패밀리에서 opacity 낮춰 연하게.
+                                    isLinked &&
+                                      !isDragging &&
+                                      "ring-2 ring-amber-400/45 dark:ring-amber-300/45 ring-offset-1 ring-offset-background z-20",
                                   )}
                                 >
                                   {/* callsign 라벨 — BarCallsignLabel 단독으로 가로/세로/숨김 자동 결정.
@@ -1728,6 +1761,8 @@ export function CrewScheduleTimelineView({
                                   {/* 드래그 시각 툴팁은 셀 직속(외부)에서 통합 렌더링 — bar overflow-hidden 회피 */}
                                 </div>
                               </FlightPopover>
+                                );
+                              })()}
                             </React.Fragment>
                           );
                         })}

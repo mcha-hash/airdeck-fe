@@ -34,10 +34,11 @@ export type ScheduleRequest = Omit<
 > & { etd?: LocalTime; eta?: LocalTime };
 export type StatusChangeRequest =
   components["schemas"]["StatusChangeRequest"];
+// atd/ata: null 명시 전송 시 BE 에서 clear 처리 (swagger 미명시이지만 partial update endpoint 의 통상 패턴).
 export type ActualTimesRequest = Omit<
   components["schemas"]["ActualTimesRequest"],
   "atd" | "ata"
-> & { atd?: LocalTime; ata?: LocalTime };
+> & { atd?: LocalTime | null; ata?: LocalTime | null };
 // PATCH /operational-schedules/{id}/delayreason — 전용 endpoint (PUT 의 partial update 분기에서 제외됨).
 // body 두 필드 모두 nullable, null 미변경.
 export type DelayReasonRequest = components["schemas"]["DelayReasonRequest"];

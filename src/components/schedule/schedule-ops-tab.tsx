@@ -11,7 +11,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Plane, ArrowRight, Fuel } from "lucide-react";
+import { Clock, Plane, ArrowRight, Fuel, X } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
@@ -41,6 +41,10 @@ interface ScheduleOpsTabProps {
   /** BE 에 저장된 ETA (ATA 입력 시 참조용, read-only) */
   scheduledEta: string;
   onRecordTimes: () => void;
+  /** ATD 단독 clear — BE 에 null 명시 전송. savedAtd 존재 시에만 호출. */
+  onClearAtd: () => void;
+  /** ATA 단독 clear — BE 에 null 명시 전송. savedAta 존재 시에만 호출. */
+  onClearAta: () => void;
   onChangeStatus: () => void;
   isStatusPending: boolean;
   isTimesPending: boolean;
@@ -86,6 +90,8 @@ export function ScheduleOpsTab({
   scheduledEtd,
   scheduledEta,
   onRecordTimes,
+  onClearAtd,
+  onClearAta,
   onChangeStatus,
   isStatusPending,
   isTimesPending,
@@ -192,7 +198,24 @@ export function ScheduleOpsTab({
             </div>
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-sm">ATD</Label>
+                <div className="flex items-center justify-between min-h-5">
+                  <Label className="text-sm">ATD</Label>
+                  {savedAtd && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={onClearAtd}
+                      disabled={isTimesPending}
+                      data-testid="clear-atd-button"
+                      title={t({ ko: "ATD 삭제", en: "Clear ATD" })}
+                    >
+                      <X className="h-3 w-3 mr-0.5" />
+                      {t({ ko: "지우기", en: "Clear" })}
+                    </Button>
+                  )}
+                </div>
                 <div title={atdDisabledTitle}>
                   <TimePickerHybrid
                     value={atd}
@@ -203,7 +226,24 @@ export function ScheduleOpsTab({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-sm">ATA</Label>
+                <div className="flex items-center justify-between min-h-5">
+                  <Label className="text-sm">ATA</Label>
+                  {savedAta && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={onClearAta}
+                      disabled={isTimesPending}
+                      data-testid="clear-ata-button"
+                      title={t({ ko: "ATA 삭제", en: "Clear ATA" })}
+                    >
+                      <X className="h-3 w-3 mr-0.5" />
+                      {t({ ko: "지우기", en: "Clear" })}
+                    </Button>
+                  )}
+                </div>
                 <div title={ataDisabledTitle}>
                   <TimePickerHybrid
                     value={ata}

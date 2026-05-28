@@ -54,8 +54,8 @@ export function ReservationFilters({
       label: { ko: "비행 기간", en: "Flight Period" },
       placeholder: { ko: "기간 선택", en: "Select period" },
       minWidth: "260px",
-      // 디폴트: 이번 달 (thisMonth preset). 예약은 운항보다 호흡이 길어 진행 중/예정 계약을 한 번에 본다.
-      defaultValue: getPresetRange("thisMonth"),
+      // 디폴트: 오늘 ~ +29일 (next30 preset). 예약은 운항보다 호흡이 길어 진행 중/예정 계약을 한 번에 본다.
+      defaultValue: getPresetRange("next30"),
       presets: ["today", "next7", "next30", "thisMonth"],
     },
   ];

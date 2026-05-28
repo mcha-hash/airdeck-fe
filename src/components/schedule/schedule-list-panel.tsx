@@ -195,11 +195,6 @@ export function ScheduleListPanel({
 
   const columns: ColumnDef<Schedule>[] = [
     {
-      header: t({ ko: "스케줄 번호", en: "Schedule No." }),
-      accessorKey: "scheduleNo",
-      cellClassName: "whitespace-nowrap",
-    },
-    {
       header: t({ ko: "콜사인", en: "Callsign" }),
       cell: (schedule) =>
         schedule.callsign ? (
