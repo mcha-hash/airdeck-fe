@@ -6,6 +6,8 @@ import {
   CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  Sunrise,
+  Sunset,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -25,20 +27,21 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/components/layout/language-provider";
-import {
-  useHourlyWeather,
-  type HourlyWeatherPoint,
+import type {
+  HourlyWeatherPoint,
+  HourlyWeatherResult,
 } from "@/services/weather";
 import {
   TIMELINE_END_HOUR,
   TIMELINE_HOURS,
   TIMELINE_START_HOUR,
+  localTimeToMinutes,
   todayInTz,
 } from "./_constants";
 
 type LangMap = { ko: string; en: string };
 
-interface Airport {
+export interface Airport {
   code: string;
   lat: number;
   lon: number;
@@ -46,7 +49,7 @@ interface Airport {
   en: string;
 }
 
-const AIRPORTS: Airport[] = [
+export const AIRPORTS: Airport[] = [
   { code: "RKSS", lat: 37.5583, lon: 126.7906, ko: "김포", en: "Gimpo" },
   { code: "RKSI", lat: 37.4602, lon: 126.4407, ko: "인천", en: "Incheon" },
   { code: "RKPK", lat: 35.1795, lon: 128.9382, ko: "김해", en: "Gimhae" },
@@ -72,6 +75,8 @@ const PREV_DAY: LangMap = { ko: "이전 날짜", en: "Previous day" };
 const NEXT_DAY: LangMap = { ko: "다음 날짜", en: "Next day" };
 const TODAY_BTN: LangMap = { ko: "오늘", en: "Today" };
 const GO_TODAY: LangMap = { ko: "오늘로 이동", en: "Go to today" };
+const SUNRISE: LangMap = { ko: "일출", en: "Sunrise" };
+const SUNSET: LangMap = { ko: "일몰", en: "Sunset" };
 
 const STRIP_HEIGHT = 48;
 const PAD_TOP = 4;
@@ -80,6 +85,10 @@ const CHART_H = STRIP_HEIGHT - PAD_TOP - PAD_BOTTOM;
 const SLOT_PCT = 100 / TIMELINE_HOURS;
 const BAR_WIDTH_PCT = SLOT_PCT * 0.6;
 const PRECIP_AREA_H = CHART_H * 0.65;
+
+// 일출=주황, 일몰=인디고. NowLine 빨강과 구분.
+const SUNRISE_COLOR = "oklch(0.78 0.16 70)";
+const SUNSET_COLOR = "oklch(0.55 0.16 280)";
 
 interface ChartScales {
   precipMax: number;
@@ -163,28 +172,44 @@ function shiftDate(date: string, days: number): string {
   return toIsoLocalDate(d);
 }
 
+// "HH:mm" → 시간축(06–22) 내 시간 단위 소수. 범위 밖이면 null.
+function clockToHour(clock: string | null): number | null {
+  if (!clock) return null;
+  const min = localTimeToMinutes(clock);
+  if (min === undefined) return null;
+  const hour = min / 60;
+  if (hour < TIMELINE_START_HOUR || hour > TIMELINE_END_HOUR) return null;
+  return hour;
+}
+
 interface TodayWeatherStripProps {
   date: string;
   onDateChange: (date: string) => void;
+  airport: Airport;
+  onAirportChange: (airport: Airport) => void;
+  weather: HourlyWeatherResult | undefined;
+  isLoading: boolean;
+  isError: boolean;
 }
 
 export function TodayWeatherStrip({
   date,
   onDateChange,
+  airport,
+  onAirportChange,
+  weather,
+  isLoading,
+  isError,
 }: TodayWeatherStripProps) {
   const { t } = useLanguage();
-  const [airport, setAirport] = useState<Airport>(AIRPORTS[0]);
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
 
-  const { data, isLoading, isError } = useHourlyWeather(
-    airport.lat,
-    airport.lon,
-    date
-  );
-
-  const points = (data ?? []).filter(
+  const points = (weather?.points ?? []).filter(
     (p) => p.hour >= TIMELINE_START_HOUR && p.hour <= TIMELINE_END_HOUR
   );
+
+  const sunriseHour = clockToHour(weather?.sunrise ?? null);
+  const sunsetHour = clockToHour(weather?.sunset ?? null);
 
   const hovered =
     hoveredHour === null ? null : points.find((p) => p.hour === hoveredHour);
@@ -196,7 +221,7 @@ export function TodayWeatherStrip({
           value={airport.code}
           onValueChange={(code) => {
             const next = AIRPORTS.find((a) => a.code === code);
-            if (next) setAirport(next);
+            if (next) onAirportChange(next);
           }}
         >
           <SelectTrigger className="h-7 w-full px-2 text-xs font-medium">
@@ -210,40 +235,70 @@ export function TodayWeatherStrip({
             ))}
           </SelectContent>
         </Select>
-        <div className="flex items-center justify-end gap-0.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => onDateChange(shiftDate(date, -1))}
-            aria-label={t(PREV_DAY)}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => onDateChange(todayInTz())}
-            disabled={date === todayInTz()}
-            aria-label={t(GO_TODAY)}
-          >
-            {t(TODAY_BTN)}
-          </Button>
-          <CompactDatePicker
-            value={date}
-            onChange={onDateChange}
-            label={t(PICK_DATE)}
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={() => onDateChange(shiftDate(date, 1))}
-            aria-label={t(NEXT_DAY)}
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
+        <div className="flex items-center justify-end gap-2">
+          {(weather?.sunrise || weather?.sunset) && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              {weather?.sunrise && (
+                <span
+                  className="flex items-center gap-1 tabular-nums"
+                  aria-label={t(SUNRISE)}
+                >
+                  <Sunrise
+                    className="h-3.5 w-3.5"
+                    style={{ color: SUNRISE_COLOR }}
+                  />
+                  {weather.sunrise}
+                </span>
+              )}
+              {weather?.sunset && (
+                <span
+                  className="flex items-center gap-1 tabular-nums"
+                  aria-label={t(SUNSET)}
+                >
+                  <Sunset
+                    className="h-3.5 w-3.5"
+                    style={{ color: SUNSET_COLOR }}
+                  />
+                  {weather.sunset}
+                </span>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => onDateChange(shiftDate(date, -1))}
+              aria-label={t(PREV_DAY)}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() => onDateChange(todayInTz())}
+              disabled={date === todayInTz()}
+              aria-label={t(GO_TODAY)}
+            >
+              {t(TODAY_BTN)}
+            </Button>
+            <CompactDatePicker
+              value={date}
+              onChange={onDateChange}
+              label={t(PICK_DATE)}
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => onDateChange(shiftDate(date, 1))}
+              aria-label={t(NEXT_DAY)}
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -315,6 +370,8 @@ export function TodayWeatherStrip({
               ariaLabel={t(CHART_LABEL)}
               hoveredHour={hoveredHour}
               onHover={setHoveredHour}
+              sunriseHour={sunriseHour}
+              sunsetHour={sunsetHour}
             />
           )}
         </div>
@@ -328,11 +385,15 @@ function WeatherChart({
   ariaLabel,
   hoveredHour,
   onHover,
+  sunriseHour,
+  sunsetHour,
 }: {
   points: HourlyWeatherPoint[];
   ariaLabel: string;
   hoveredHour: number | null;
   onHover: (hour: number | null) => void;
+  sunriseHour: number | null;
+  sunsetHour: number | null;
 }) {
   const scales = computeScales(points);
 
@@ -371,6 +432,33 @@ function WeatherChart({
             ))}
           </linearGradient>
         </defs>
+
+        {sunriseHour !== null && (
+          <line
+            x1={toX(sunriseHour)}
+            x2={toX(sunriseHour)}
+            y1={0}
+            y2={STRIP_HEIGHT}
+            stroke={SUNRISE_COLOR}
+            strokeWidth={1}
+            strokeDasharray="3 2"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        )}
+        {sunsetHour !== null && (
+          <line
+            x1={toX(sunsetHour)}
+            x2={toX(sunsetHour)}
+            y1={0}
+            y2={STRIP_HEIGHT}
+            stroke={SUNSET_COLOR}
+            strokeWidth={1}
+            strokeDasharray="3 2"
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        )}
 
         {hovered && (
           <line

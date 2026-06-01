@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GanttChartSquare, TableOfContents } from "lucide-react";
 import {
@@ -18,6 +18,7 @@ import { useAircraftList } from "@/services/aircraft";
 import { useReservationList } from "@/services/reservation";
 import { useCompanyList } from "@/services/company";
 import { useCrewList } from "@/services/crew";
+import { useHourlyWeather } from "@/services/weather";
 import {
   localTimeToMinutes,
   TIMELINE_END_HOUR,
@@ -27,7 +28,11 @@ import {
 import { buildCompanyLookup, buildCrewLookup } from "./today-data";
 import { TodayTimelineView } from "./today-timeline-view";
 import { TodayGridView } from "./today-grid-view";
-import { TodayWeatherStrip } from "./today-weather-strip";
+import {
+  TodayWeatherStrip,
+  AIRPORTS,
+  type Airport,
+} from "./today-weather-strip";
 
 type LangMap = { ko: string; en: string };
 type ViewMode = "timeline" | "grid";
@@ -73,6 +78,23 @@ export function TodayTimelineWidget() {
   // weather strip 의 날짜 picker 가 widget 전체 날짜 셀렉터 역할.
   // 변경 시 weather + schedule 모두 그 날짜로 갱신된다.
   const [selectedDate, setSelectedDate] = useState<string>(todayInTz());
+  // airport 는 sunrise/sunset 마커를 timeline 에도 그려야 해서 widget 으로 lift-up.
+  const [airport, setAirport] = useState<Airport>(AIRPORTS[0]);
+
+  // sticky 헤더 stack — weather strip sticky 바로 아래에 timeline 시간축 헤더가 따라붙도록
+  // weather strip 의 실측 높이를 ResizeObserver 로 받아 TodayTimelineView 에 전달.
+  const stickyStripRef = useRef<HTMLDivElement>(null);
+  const [stickyStripHeight, setStickyStripHeight] = useState(0);
+
+  useEffect(() => {
+    const el = stickyStripRef.current;
+    if (!el) return;
+    const measure = () => setStickyStripHeight(el.offsetHeight);
+    measure();
+    const obs = new ResizeObserver(measure);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const scheduleQuery = useScheduleList({
     startDate: selectedDate,
@@ -82,6 +104,10 @@ export function TodayTimelineWidget() {
   const reservationQuery = useReservationList({});
   const companyQuery = useCompanyList({});
   const crewQuery = useCrewList({});
+  const weatherQuery = useHourlyWeather(airport.lat, airport.lon, selectedDate);
+
+  const sunriseMinutes = localTimeToMinutes(weatherQuery.data?.sunrise ?? undefined);
+  const sunsetMinutes = localTimeToMinutes(weatherQuery.data?.sunset ?? undefined);
 
   const isLoading = scheduleQuery.isLoading || aircraftQuery.isLoading;
   const isError = scheduleQuery.isError || aircraftQuery.isError;
@@ -132,7 +158,11 @@ export function TodayTimelineWidget() {
         </div>
       </CardHeader>
       <CardContent className="min-h-0 flex-1 p-0">
-        <ScrollArea className="h-full">
+        {/*
+          Radix ScrollArea viewport 의 내부 wrapper 는 기본 `display: table` 이라
+          sticky 자식이 동작하지 않는다 — `!block` 으로 override (메모리 참조: Radix ScrollArea sticky 깨짐).
+        */}
+        <ScrollArea className="h-full [&>[data-slot=scroll-area-viewport]>div]:!block">
           <div className="px-4 pt-2 pb-4">
             {(() => {
               // 로딩/에러일 때만 placeholder. 비행 0건은 timeline 모드에서
@@ -152,15 +182,35 @@ export function TodayTimelineWidget() {
               if (viewMode === "timeline") {
                 return (
                   <>
-                    <TodayWeatherStrip
-                      date={selectedDate}
-                      onDateChange={setSelectedDate}
-                    />
+                    {/*
+                      sticky wrapper — 스크롤 시 weather strip 이 카드 상단에 고정.
+                      `-mx-4 px-4` 로 부모 px-4 를 캔슬해 카드 가로 끝까지 채움(좌우 카드 배경 비치는 것 방지).
+                      `bg-card` 로 아래 timeline 콘텐츠가 비치는 것을 막고, `border-b` 로 경계 명확화.
+                      ref + ResizeObserver 로 측정한 높이를 timeline 헤더의 sticky top 으로 전달해
+                      두 sticky 가 겹치지 않고 stack 되도록.
+                    */}
+                    <div
+                      ref={stickyStripRef}
+                      className="sticky top-0 z-10 -mx-4 bg-card px-4 pb-1 border-b border-border"
+                    >
+                      <TodayWeatherStrip
+                        date={selectedDate}
+                        onDateChange={setSelectedDate}
+                        airport={airport}
+                        onAirportChange={setAirport}
+                        weather={weatherQuery.data}
+                        isLoading={weatherQuery.isLoading}
+                        isError={weatherQuery.isError}
+                      />
+                    </div>
                     {flightPlaceholder ?? (
                       <>
                         <TodayTimelineView
                           schedules={dayFlights}
                           aircrafts={aircrafts}
+                          sunriseMinutes={sunriseMinutes ?? null}
+                          sunsetMinutes={sunsetMinutes ?? null}
+                          headerStickyTop={stickyStripHeight}
                         />
                         {nightCount > 0 && (
                           <Link

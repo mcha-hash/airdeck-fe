@@ -64,6 +64,24 @@ const TIMELINE_START_MIN = TIMELINE_START_HOUR * 60;
 const TIMELINE_END_MIN = TIMELINE_END_HOUR * 60;
 const TIMELINE_TOTAL_MIN = TIMELINE_HOURS * 60;
 
+// 일출=주황, 일몰=인디고. weather strip 마커와 동일 색.
+const SUNRISE_COLOR = "oklch(0.78 0.16 70)";
+const SUNSET_COLOR = "oklch(0.55 0.16 280)";
+
+// 분 단위 시각을 timeline 06–22 범위 내 leftPct 로 변환. 범위 밖이면 null.
+function minutesToLeftPct(minutes: number | null): number | null {
+  if (minutes === null) return null;
+  if (minutes < TIMELINE_START_MIN || minutes > TIMELINE_END_MIN) return null;
+  return ((minutes - TIMELINE_START_MIN) / TIMELINE_TOTAL_MIN) * 100;
+}
+
+function minutesToClockLabel(minutes: number | null): string | null {
+  if (minutes === null) return null;
+  const hh = Math.floor(minutes / 60);
+  const mm = minutes % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
 interface FlightBar {
   schedule: Schedule;
   leftPct: number;
@@ -186,11 +204,21 @@ export function buildTimelineRows(
 interface TodayTimelineViewProps {
   schedules: Schedule[];
   aircrafts: Aircraft[];
+  sunriseMinutes?: number | null;
+  sunsetMinutes?: number | null;
+  /**
+   * 시간축 헤더의 sticky top 위치(px). 정의되면 헤더가 sticky 로 동작.
+   * 부모(weather strip) 의 측정 높이를 ResizeObserver 로 받아 전달.
+   */
+  headerStickyTop?: number;
 }
 
 export function TodayTimelineView({
   schedules,
   aircrafts,
+  sunriseMinutes = null,
+  sunsetMinutes = null,
+  headerStickyTop,
 }: TodayTimelineViewProps) {
   const rows = buildTimelineRows(schedules, aircrafts);
   const now = useNowMinutesInRange();
@@ -207,10 +235,29 @@ export function TodayTimelineView({
       : ((now.minutes - TIMELINE_START_HOUR * 60) / (TIMELINE_HOURS * 60)) *
         100;
 
+  const sunriseLeftPct = minutesToLeftPct(sunriseMinutes);
+  const sunsetLeftPct = minutesToLeftPct(sunsetMinutes);
+  const sunriseLabel = minutesToClockLabel(sunriseMinutes);
+  const sunsetLabel = minutesToClockLabel(sunsetMinutes);
+
   return (
     <div className="relative flex flex-col gap-1">
-      <TimelineHeader nowLeftPct={nowLeftPct} nowLabel={now?.label} />
+      <TimelineHeader
+        nowLeftPct={nowLeftPct}
+        nowLabel={now?.label}
+        sunriseLeftPct={sunriseLeftPct}
+        sunriseLabel={sunriseLabel}
+        sunsetLeftPct={sunsetLeftPct}
+        sunsetLabel={sunsetLabel}
+        stickyTop={headerStickyTop}
+      />
       <div className="relative">
+        {sunriseLeftPct !== null && (
+          <SunLine leftPct={sunriseLeftPct} color={SUNRISE_COLOR} />
+        )}
+        {sunsetLeftPct !== null && (
+          <SunLine leftPct={sunsetLeftPct} color={SUNSET_COLOR} />
+        )}
         {nowLeftPct !== null && (
           <NowLine leftPct={nowLeftPct} />
         )}
@@ -243,17 +290,76 @@ function NowLine({ leftPct }: { leftPct: number }) {
   );
 }
 
+function SunLine({ leftPct, color }: { leftPct: number; color: string }) {
+  // NowLine 과 동일 패턴 — grid 우측 영역에 1px 점선 수직선.
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 grid grid-cols-[120px_1fr] gap-2"
+      aria-hidden
+    >
+      <div />
+      <div className="relative">
+        <div
+          className="absolute inset-y-0 w-px"
+          style={{
+            left: `${leftPct}%`,
+            backgroundImage: `linear-gradient(to bottom, ${color} 0, ${color} 3px, transparent 3px, transparent 5px)`,
+            backgroundSize: "100% 5px",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function TimelineHeader({
   nowLeftPct,
   nowLabel,
+  sunriseLeftPct,
+  sunriseLabel,
+  sunsetLeftPct,
+  sunsetLabel,
+  stickyTop,
 }: {
   nowLeftPct: number | null;
   nowLabel?: string;
+  sunriseLeftPct: number | null;
+  sunriseLabel: string | null;
+  sunsetLeftPct: number | null;
+  sunsetLabel: string | null;
+  stickyTop?: number;
 }) {
+  // 위쪽 row(h-4): sunrise/sunset 라벨 — 시간 마커와 겹치지 않도록 분리.
+  // 아래쪽 row(h-5): 시간 마커 06/08/.../22 + NowLabel(빨강).
+  // sticky wrapper 가 outer 에 있어야 카드 가로 끝까지 -mx-4 로 확장 가능.
+  // 내부 grid 의 컬럼 정렬은 rows 와 동일하게 유지하기 위해 px-4 로 다시 padding 부여.
+  const isSticky = stickyTop !== undefined;
   return (
-    <div className="grid grid-cols-[120px_1fr] gap-2 pb-1 border-b border-border">
+    <div
+      className={cn(
+        isSticky && "sticky z-[9] -mx-4 bg-card px-4 pt-1"
+      )}
+      style={isSticky ? { top: `${stickyTop}px` } : undefined}
+    >
+      <div className="grid grid-cols-[120px_1fr] gap-2 pb-1 border-b border-border">
       <div />
-      <div className="relative h-5">
+      <div className="relative h-9">
+        {sunriseLeftPct !== null && sunriseLabel && (
+          <span
+            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm"
+            style={{ left: `${sunriseLeftPct}%`, backgroundColor: SUNRISE_COLOR }}
+          >
+            {sunriseLabel}
+          </span>
+        )}
+        {sunsetLeftPct !== null && sunsetLabel && (
+          <span
+            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm"
+            style={{ left: `${sunsetLeftPct}%`, backgroundColor: SUNSET_COLOR }}
+          >
+            {sunsetLabel}
+          </span>
+        )}
         {TIME_MARKERS.map((hour) => {
           const leftPct =
             ((hour - TIMELINE_START_HOUR) / TIMELINE_HOURS) * 100;
@@ -263,7 +369,7 @@ function TimelineHeader({
             <span
               key={hour}
               className={cn(
-                "absolute top-0 text-xs tabular-nums text-muted-foreground",
+                "absolute bottom-0 text-xs tabular-nums text-muted-foreground",
                 isLast && "-translate-x-full",
                 !isFirst && !isLast && "-translate-x-1/2"
               )}
@@ -275,12 +381,13 @@ function TimelineHeader({
         })}
         {nowLeftPct !== null && nowLabel && (
           <span
-            className="absolute -top-0.5 -translate-x-1/2 rounded-sm bg-red-500 px-1 py-px text-xs font-semibold tabular-nums text-white shadow-sm"
+            className="absolute -bottom-0.5 -translate-x-1/2 rounded-sm bg-red-500 px-1 py-px text-xs font-semibold tabular-nums text-white shadow-sm"
             style={{ left: `${nowLeftPct}%` }}
           >
             {nowLabel}
           </span>
         )}
+      </div>
       </div>
     </div>
   );
