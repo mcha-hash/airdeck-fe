@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { apiClient } from "@/lib/api/client";
+import type { components } from "@/types/api";
 
 const TZ = "Asia/Seoul";
 
@@ -103,5 +105,78 @@ export function useHourlyWeather(lat: number, lon: number, date: string) {
     queryFn: () => fetchHourly(lat, lon, date),
     staleTime: 10 * 60_000,
     gcTime: 30 * 60_000,
+  });
+}
+
+// ─── BE 외부 항공기상 / NOTAM (KMA 캐시) ──────────────────────────────────────
+// 위 Open-Meteo (시간별 기온·바람) 와 별개. 브리핑 시트의 METAR/TAF·NOTAM 섹션용.
+// BE: GET /api/v1/external/weather?icaoCode&dataType, GET /api/v1/external/notam?icaoCode.
+// 외부 API 실패 시 rawText/notams=null 로 응답 → 404 아님, skipErrorToast 로 toast 억제.
+
+export type WeatherResponse = components["schemas"]["WeatherResponse"];
+export type NotamResponse = components["schemas"]["NotamResponse"];
+export type NotamItem = components["schemas"]["NotamItem"];
+
+export type WeatherDataType = "METAR" | "TAF";
+
+// 항로 기상 고정 인근 공항 세트 (수도권 운항 기준). 출발/도착 외 항로상 METAR 표시용.
+// 추후 운영자 설정화 가능 — 현재는 상수. 출발/도착과 중복되는 코드는 호출부에서 제외.
+export const ENROUTE_WEATHER_STATIONS: ReadonlyArray<{
+  icao: string;
+  label: string;
+}> = [
+  { icao: "RKSM", label: "서울" },
+  { icao: "RKSW", label: "수원" },
+  { icao: "RKSO", label: "오산" },
+  { icao: "RKTP", label: "서산" },
+];
+
+export const externalWeatherKeys = {
+  all: ["external-weather"] as const,
+  metarTaf: (icaoCode: string, dataType: WeatherDataType) =>
+    [...externalWeatherKeys.all, icaoCode, dataType] as const,
+  notam: (icaoCode: string) =>
+    ["external-notam", icaoCode] as const,
+};
+
+export async function fetchAirportWeather(
+  icaoCode: string,
+  dataType: WeatherDataType
+): Promise<WeatherResponse> {
+  return apiClient.get<WeatherResponse>("/api/v1/external/weather", {
+    query: { icaoCode, dataType },
+    skipErrorToast: true,
+  });
+}
+
+/** 공항 METAR/TAF 조회 — icaoCode (헬리포트 자연키) + dataType. */
+export function useAirportWeather(
+  icaoCode: string | null | undefined,
+  dataType: WeatherDataType
+) {
+  return useQuery<WeatherResponse>({
+    queryKey: externalWeatherKeys.metarTaf(icaoCode ?? "", dataType),
+    queryFn: () => fetchAirportWeather(icaoCode as string, dataType),
+    enabled: Boolean(icaoCode),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+}
+
+export async function fetchNotam(icaoCode: string): Promise<NotamResponse> {
+  return apiClient.get<NotamResponse>("/api/v1/external/notam", {
+    query: { icaoCode },
+    skipErrorToast: true,
+  });
+}
+
+/** NOTAM 조회 — icaoCode (공항/FIR 코드, 예: RKRR). */
+export function useNotam(icaoCode: string | null | undefined) {
+  return useQuery<NotamResponse>({
+    queryKey: externalWeatherKeys.notam(icaoCode ?? ""),
+    queryFn: () => fetchNotam(icaoCode as string),
+    enabled: Boolean(icaoCode),
+    staleTime: 10 * 60_000,
+    retry: false,
   });
 }
