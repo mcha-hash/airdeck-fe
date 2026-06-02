@@ -42,24 +42,61 @@ import type { Reservation } from "@/services/reservation";
 
 // §3 월 레이블 — 브라우저 로케일 의존 대신 명시적 배열
 const MONTH_LABELS_KO = [
-  "1월", "2월", "3월", "4월", "5월", "6월",
-  "7월", "8월", "9월", "10월", "11월", "12월",
+  "1월",
+  "2월",
+  "3월",
+  "4월",
+  "5월",
+  "6월",
+  "7월",
+  "8월",
+  "9월",
+  "10월",
+  "11월",
+  "12월",
 ];
 const MONTH_LABELS_EN = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
 
 // 분기 경계 월 인덱스 (4월·7월·10월)
 const QUARTER_BOUNDARY = new Set([3, 6, 9]);
+
+/** 예약 바 하단에 찍는 일 단위 운항 틱. 같은 날 여러 편은 count 로 합산. */
+export type ScheduleDayTick = { date: string; status: string; count: number };
+
+// 작은 틱은 솔리드 fill 이 필요 — 배지의 bg-*/10 은 약함. SCHEDULE_STATUS 색조와 일치.
+const TICK_COLOR: Record<string, string> = {
+  PENDING: "bg-yellow-500",
+  PLANNED: "bg-gray-400",
+  CONFIRMED: "bg-blue-500",
+  IN_FLIGHT: "bg-green-500",
+  FINISHED: "bg-purple-500",
+  CANCELED: "bg-red-500",
+};
 
 interface ReservationTimelineViewProps {
   reservations: Reservation[];
   selectedId: string | null;
   onSelect: (reservation: Reservation) => void;
   companyMap?: Record<string, string>;
-  /** reservation.id → 운항 편수 (gridview 의 "편수" 컬럼과 동일 소스) */
+  /** reservation.id → 전체 운항 편수 (gridview 의 "편수" 컬럼과 동일 소스) */
   scheduleCountMap?: Record<string, number>;
+  /** reservation.id → 현재 날짜 필터 범위 내 운항 편수. 블럭 표기는 (필터/전체). */
+  scheduleFilteredCountMap?: Record<string, number>;
+  /** reservation.id → 일 단위 운항 틱 목록. 바 하단에 날짜 위치로 표시. */
+  scheduleDatesMap?: Record<string, ScheduleDayTick[]>;
   /** reservation.id → 다음 운항일 YYYY-MM-DD (gridview 의 "다음 운항" 컬럼) */
   nextFlightDateMap?: Record<string, string>;
 }
@@ -77,6 +114,8 @@ export function ReservationTimelineView({
   onSelect,
   companyMap = {},
   scheduleCountMap = {},
+  scheduleFilteredCountMap = {},
+  scheduleDatesMap = {},
   nextFlightDateMap = {},
 }: ReservationTimelineViewProps) {
   const { t } = useLanguage();
@@ -176,7 +215,7 @@ export function ReservationTimelineView({
               "h-8 px-3 inline-flex items-center text-xs font-mono font-semibold tabular-nums border rounded-md",
               isCurrentYear
                 ? "border-border bg-muted/30"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
             )}
           >
             {year}
@@ -192,7 +231,7 @@ export function ReservationTimelineView({
           </Button>
         </div>
 
-        <div className="ml-auto">
+        <div className="ml-auto pt-1">
           <Select
             value={sortBy}
             onValueChange={(v) =>
@@ -268,7 +307,7 @@ export function ReservationTimelineView({
                 key={monthIdx}
                 className={cn(
                   "bg-muted/50 border-b border-border sticky top-0 z-20 flex items-center justify-center px-2 py-2",
-                  isQuarterBoundary ? "border-l-2" : "border-l"
+                  isQuarterBoundary ? "border-l-2" : "border-l",
                 )}
               >
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -284,12 +323,18 @@ export function ReservationTimelineView({
           {sortedReservations.map((r) => {
             const rawStart = r.startDate ?? r.endDate ?? yearStartYmd;
             const rawEnd = r.endDate ?? r.startDate ?? yearEndYmd;
-            const clampedStart = rawStart < yearStartYmd ? yearStartYmd : rawStart;
+            const clampedStart =
+              rawStart < yearStartYmd ? yearStartYmd : rawStart;
             const clampedEnd = rawEnd > yearEndYmd ? yearEndYmd : rawEnd;
-            const startOffset = differenceInCalendarDays(parseISO(clampedStart), yearStart);
+            const startOffset = differenceInCalendarDays(
+              parseISO(clampedStart),
+              yearStart,
+            );
             const barDays = Math.max(
               1,
-              differenceInCalendarDays(parseISO(clampedEnd), yearStart) - startOffset + 1
+              differenceInCalendarDays(parseISO(clampedEnd), yearStart) -
+                startOffset +
+                1,
             );
             const leftPct = (startOffset / totalDays) * 100;
             const widthPct = (barDays / totalDays) * 100;
@@ -300,12 +345,22 @@ export function ReservationTimelineView({
               (r.companyId && companyMap[r.companyId]) || r.companyId || "-";
             const isSelected = selectedId === r.id;
             const durationDays =
-              differenceInCalendarDays(parseISO(rawEnd), parseISO(rawStart)) + 1;
+              differenceInCalendarDays(parseISO(rawEnd), parseISO(rawStart)) +
+              1;
             // gridview 컬럼과 동일 소스 (편수 / 다음 운항) — props 로 받은 lookup 맵
-            const scheduleCount =
-              (r.id && scheduleCountMap[r.id]) ?? undefined;
+            const scheduleCount = (r.id && scheduleCountMap[r.id]) ?? undefined;
+            const scheduleFilteredCount =
+              (r.id && scheduleFilteredCountMap[r.id]) ?? undefined;
+            // 블럭 표기: (필터 범위 편수 / 전체 편수)
+            const countLabel =
+              typeof scheduleCount === "number"
+                ? `(${scheduleFilteredCount ?? 0}/${scheduleCount})`
+                : null;
             const nextFlightDate =
               (r.id && nextFlightDateMap[r.id]) ?? undefined;
+            // 바 하단 일 단위 운항 틱 — 좁은 바는 스킵 (count 라벨 임계와 동일 취지)
+            const dayTicks =
+              barDays > 3 ? (r.id && scheduleDatesMap[r.id]) || [] : [];
             const hasMeta =
               !!r.purpose ||
               typeof r.passengerCount === "number" ||
@@ -319,14 +374,14 @@ export function ReservationTimelineView({
                   className={cn(
                     "sticky left-0 z-10 border-b border-border bg-background px-3 flex flex-col justify-center gap-0.5 h-12 cursor-pointer transition-colors",
                     "hover:bg-accent/40",
-                    isSelected && "bg-accent/80 font-medium"
+                    isSelected && "bg-accent/80 font-medium",
                   )}
                   onClick={() => onSelect(r)}
                 >
                   <span
                     className={cn(
                       "font-mono font-semibold text-xs truncate",
-                      isSelected && "text-primary"
+                      isSelected && "text-primary",
                     )}
                   >
                     {r.contractNo ?? "-"}
@@ -354,12 +409,12 @@ export function ReservationTimelineView({
                       <button
                         type="button"
                         className={cn(
-                          "absolute top-1/2 -translate-y-1/2 h-7 rounded-md border cursor-pointer text-xs px-1 truncate",
+                          "absolute top-1/2 -translate-y-[70%] h-7 rounded-md border cursor-pointer text-xs px-1 truncate",
                           "font-medium",
                           "hover:ring-2 hover:ring-primary/40 hover:z-10 transition-shadow",
                           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                           statusColor,
-                          isSelected && "ring-2 ring-primary shadow-sm z-10"
+                          isSelected && "ring-2 ring-primary shadow-sm z-10",
                         )}
                         style={{
                           left: `${leftPct}%`,
@@ -367,20 +422,22 @@ export function ReservationTimelineView({
                           minWidth: "6px",
                         }}
                         onClick={() => onSelect(r)}
-                        aria-label={r.contractNo ?? t({ ko: "예약", en: "Reservation" })}
+                        aria-label={
+                          r.contractNo ?? t({ ko: "예약", en: "Reservation" })
+                        }
                       >
                         {barDays > 14 ? (
                           <span className="inline-flex items-center gap-1">
                             <span className="truncate">{r.contractNo}</span>
-                            {typeof scheduleCount === "number" && (
+                            {countLabel && (
                               <span className="opacity-80 tabular-nums shrink-0">
-                                ({scheduleCount})
+                                {countLabel}
                               </span>
                             )}
                           </span>
-                        ) : barDays > 6 && typeof scheduleCount === "number" ? (
+                        ) : barDays > 6 && countLabel ? (
                           <span className="opacity-80 tabular-nums">
-                            ({scheduleCount})
+                            {countLabel}
                           </span>
                         ) : (
                           ""
@@ -474,7 +531,9 @@ export function ReservationTimelineView({
                               {nextFlightDate && (
                                 <div className="col-span-2 flex items-center gap-1.5 text-muted-foreground">
                                   <CalendarClock className="h-3.5 w-3.5 shrink-0" />
-                                  <span>{t({ ko: "다음 운항", en: "Next Flight" })}</span>
+                                  <span>
+                                    {t({ ko: "다음 운항", en: "Next Flight" })}
+                                  </span>
                                   <span className="ml-auto font-mono tabular-nums text-foreground">
                                     {nextFlightDate}
                                   </span>
@@ -486,6 +545,55 @@ export function ReservationTimelineView({
                       )}
                     </TooltipContent>
                   </Tooltip>
+
+                  {/* 운항 날짜 틱 — 바 위에 정렬된 형제 오버레이 (바 button 과 분리해 툴팁 중첩 방지) */}
+                  {dayTicks.length > 0 && (
+                    <div
+                      className="absolute bottom-1 h-1.5 pointer-events-none z-10"
+                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                    >
+                      {dayTicks.map((tk) => {
+                        const off = differenceInCalendarDays(
+                          parseISO(tk.date),
+                          parseISO(clampedStart),
+                        );
+                        // 기간 밖 스케줄은 바 안에 위치시킬 수 없어 스킵 (편수 카운트에는 포함됨)
+                        if (off < 0 || off > barDays - 1) return null;
+                        const pct = (off / barDays) * 100;
+                        return (
+                          <Tooltip key={tk.date}>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className={cn(
+                                  "absolute bottom-0 w-0.5 h-1.5 rounded-sm pointer-events-auto",
+                                  TICK_COLOR[tk.status] ?? "bg-foreground/50",
+                                )}
+                                style={{ left: `${pct}%` }}
+                                onClick={() => onSelect(r)}
+                                aria-label={`${tk.date} · ${tk.count}`}
+                              />
+                            </TooltipTrigger>
+                            <TooltipContent
+                              side="top"
+                              hideArrow
+                              className="bg-popover text-popover-foreground border border-border shadow-md rounded-md px-2.5 py-1.5 space-y-0.5"
+                            >
+                              <p className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                                {tk.date}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {t({
+                                  ko: `${tk.count}편`,
+                                  en: `${tk.count} flight${tk.count === 1 ? "" : "s"}`,
+                                })}
+                              </p>
+                            </TooltipContent>
+                          </Tooltip>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </React.Fragment>
             );

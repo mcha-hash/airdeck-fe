@@ -3,6 +3,7 @@
 import {
   DynamicFilters,
   FilterFieldConfig,
+  getPresetRange,
 } from "@/components/common/dynamic-filters";
 
 export interface TransactionLogFilterValues {
@@ -49,7 +50,7 @@ export function TransactionLogFilters({
       name: "range",
       label: { ko: "기간", en: "Range" },
       minWidth: "240px",
-      defaultValue: { from: undefined, to: undefined },
+      defaultValue: getPresetRange("today"),
       presets: ["today", "next7", "next30", "thisMonth"],
     },
   ];

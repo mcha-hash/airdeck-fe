@@ -4,7 +4,13 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { TableOfContents, LayoutList, Plus, Calendar, GanttChartSquare } from "lucide-react";
+import {
+  TableOfContents,
+  LayoutList,
+  Plus,
+  Calendar,
+  GanttChartSquare,
+} from "lucide-react";
 
 import { ReservationFilters } from "@/components/charter-reservation/reservation-filters";
 import { ReservationStatusCards } from "@/components/charter-reservation/reservation-status-cards";
@@ -15,7 +21,10 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { SkeletonCard } from "@/components/common/skeleton-card";
 import { SkeletonTable } from "@/components/common/skeleton-table";
 import { ReservationCard } from "./reservation-card";
-import { ReservationTimelineView } from "./reservation-timeline-view";
+import {
+  ReservationTimelineView,
+  type ScheduleDayTick,
+} from "./reservation-timeline-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -33,6 +42,10 @@ interface ReservationListPanelProps {
   isError?: boolean;
   companyMap?: Record<string, string>;
   scheduleCountMap?: Record<string, number>;
+  /** reservation.id → 현재 날짜 필터 범위 내 운항 편수 (타임라인 블럭의 필터/전체 표기용) */
+  scheduleFilteredCountMap?: Record<string, number>;
+  /** reservation.id → 일 단위 운항 틱 (타임라인 바 하단 날짜 마커용) */
+  scheduleDatesMap?: Record<string, ScheduleDayTick[]>;
   nextFlightDateMap?: Record<string, string>;
   aircraftsMap?: Record<string, string[]>;
   companyOptions?: readonly string[];
@@ -55,6 +68,8 @@ export function ReservationListPanel({
   isError = false,
   companyMap = {},
   scheduleCountMap = {},
+  scheduleFilteredCountMap = {},
+  scheduleDatesMap = {},
   nextFlightDateMap = {},
   aircraftsMap = {},
   companyOptions = [],
@@ -79,7 +94,10 @@ export function ReservationListPanel({
       header: t({ ko: "목적", en: "Purpose" }),
       cell: (reservation) =>
         reservation.purpose ? (
-          <StatusBadge config={RESERVATION_PURPOSE} value={reservation.purpose} />
+          <StatusBadge
+            config={RESERVATION_PURPOSE}
+            value={reservation.purpose}
+          />
         ) : null,
     },
     {
@@ -121,7 +139,7 @@ export function ReservationListPanel({
     },
   ];
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
+    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-2 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
         <ReservationFilters
           onFilter={onFilter}
@@ -178,7 +196,12 @@ export function ReservationListPanel({
           ) : isError ? (
             <Card className="p-8" data-testid="reservation-list-error">
               <div className="text-center text-destructive">
-                <p className="text-sm">{t({ ko: "예약 목록을 불러오지 못했습니다", en: "Failed to load reservations" })}</p>
+                <p className="text-sm">
+                  {t({
+                    ko: "예약 목록을 불러오지 못했습니다",
+                    en: "Failed to load reservations",
+                  })}
+                </p>
               </div>
             </Card>
           ) : (
@@ -188,6 +211,8 @@ export function ReservationListPanel({
               onSelect={onSelect}
               companyMap={companyMap}
               scheduleCountMap={scheduleCountMap}
+              scheduleFilteredCountMap={scheduleFilteredCountMap}
+              scheduleDatesMap={scheduleDatesMap}
               nextFlightDateMap={nextFlightDateMap}
             />
           )}
@@ -206,14 +231,21 @@ export function ReservationListPanel({
             ) : isError ? (
               <Card className="p-8" data-testid="reservation-list-error">
                 <div className="text-center text-destructive">
-                  <p className="text-sm">{t({ ko: "예약 목록을 불러오지 못했습니다", en: "Failed to load reservations" })}</p>
+                  <p className="text-sm">
+                    {t({
+                      ko: "예약 목록을 불러오지 못했습니다",
+                      en: "Failed to load reservations",
+                    })}
+                  </p>
                 </div>
               </Card>
             ) : reservations.length === 0 ? (
               <Card className="p-8" data-testid="reservation-list-empty">
                 <div className="text-center text-muted-foreground">
                   <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                  <p className="text-sm">{t({ ko: "예약이 없습니다", en: "No reservations found" })}</p>
+                  <p className="text-sm">
+                    {t({ ko: "예약이 없습니다", en: "No reservations found" })}
+                  </p>
                 </div>
               </Card>
             ) : viewMode === "card" ? (
@@ -247,7 +279,7 @@ export function ReservationListPanel({
             ) : (
               <PaginatedDataTable
                 data={reservations.filter(
-                  (r): r is Reservation & { id: string } => Boolean(r.id)
+                  (r): r is Reservation & { id: string } => Boolean(r.id),
                 )}
                 columns={columns}
                 selectedId={selectedId}

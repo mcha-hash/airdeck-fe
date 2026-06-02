@@ -6,6 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Plus,
   Calendar,
   CalendarDays,
@@ -562,32 +567,66 @@ export function ScheduleListPanel({
         />
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
-            <Button
-              variant={viewMode === "card" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => onViewModeChange("card")}
-            >
-              <LayoutList className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => onViewModeChange("grid")}
-              title={t({ ko: "계약 그룹", en: "Group by contract" })}
-            >
-              <TableOfContents className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant={viewMode === "date" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => onViewModeChange("date")}
-              title={t({ ko: "날짜 그룹", en: "Group by date" })}
-            >
-              <CalendarDays className="h-3.5 w-3.5" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={viewMode === "card" ? "secondary" : "ghost"}
+                  size="sm"
+                  className="h-7 px-2"
+                  onClick={() => onViewModeChange("card")}
+                  aria-label={t({ ko: "카드 보기", en: "Card view" })}
+                >
+                  <LayoutList className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "카드 보기", en: "Card view" })}
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={viewMode === "grid" ? "secondary" : "ghost"}
+                  size="sm"
+                  className="h-7 px-2"
+                  onClick={() => onViewModeChange("grid")}
+                  aria-label={t({ ko: "계약 그룹", en: "Group by contract" })}
+                >
+                  <TableOfContents className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "계약 그룹", en: "Group by contract" })}
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant={viewMode === "date" ? "secondary" : "ghost"}
+                  size="sm"
+                  className="h-7 px-2"
+                  onClick={() => onViewModeChange("date")}
+                  aria-label={t({ ko: "날짜 그룹", en: "Group by date" })}
+                >
+                  <CalendarDays className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "날짜 그룹", en: "Group by date" })}
+              </TooltipContent>
+            </Tooltip>
           </div>
           <Button size="sm" onClick={onCreate}>
             <Plus className="mr-2 h-4 w-4" />

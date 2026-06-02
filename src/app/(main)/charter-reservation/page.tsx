@@ -5,11 +5,13 @@ import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { ReservationListPanel } from "@/components/charter-reservation/reservation-list-panel";
+import type { ScheduleDayTick } from "@/components/charter-reservation/reservation-timeline-view";
 import { ReservationDetailPanel } from "@/components/charter-reservation/reservation-detail-panel";
 import { Plus } from "lucide-react";
 import { useReservationList, type Reservation } from "@/services/reservation";
 import { useCompanyList } from "@/services/company";
-import { useScheduleList } from "@/services/schedule";
+import { useQueries } from "@tanstack/react-query";
+import { fetchScheduleList, scheduleKeys } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   getPresetRange,
@@ -77,11 +79,16 @@ function ReservationPageInner() {
   }, [searchParams, listQuery.data]);
 
   const companyQuery = useCompanyList({});
-  // 카드/그리드에 segs·next·aircrafts 를 채우기 위해 현재 필터 기간의 전체 스케줄을 1회 조회.
-  // reservationContractId 는 생략하여 기간 내 모든 예약의 스케줄을 한 번에 집계한다.
-  const scheduleQuery = useScheduleList({
-    startDate: listParams.startDate,
-    endDate: listParams.endDate,
+  // 카드/그리드의 segs·next·aircrafts 는 예약별로 reservationContractId 필터 쿼리로 집계한다.
+  // 목록 조회 `{}` 는 BE 페이지네이션/기본 날짜창에 잘려 전체를 돌려주지 않으므로(segs 가 실제보다 적게 표기됨),
+  // detail panel 과 동일한 per-contract 쿼리를 재사용한다. queryKey 가 동일해 detail 진입 시 캐시도 공유된다.
+  const _reservationsForCount = listQuery.data ?? [];
+  const scheduleCountQueries = useQueries({
+    queries: _reservationsForCount.map((r) => ({
+      queryKey: scheduleKeys.list({ reservationContractId: r.id }),
+      queryFn: () => fetchScheduleList({ reservationContractId: r.id }),
+      enabled: Boolean(r.id),
+    })),
   });
 
   const companyMap: Record<string, string> = {};
@@ -103,33 +110,61 @@ function ReservationPageInner() {
   const contractNoOptions = Array.from(_contractNoSet).sort();
 
   const scheduleCountMap: Record<string, number> = {};
+  // 현재 날짜 필터(filters.dateRange) 범위 내 운항 편수. 타임라인 블럭의 (필터/전체) 표기에 사용.
+  const scheduleFilteredCountMap: Record<string, number> = {};
+  // 타임라인 바 하단 일 단위 운항 틱. 같은 날 여러 편은 count 로 합산, status 는 그날 첫 스케줄 대표값.
+  const scheduleDatesMap: Record<string, ScheduleDayTick[]> = {};
   const nextFlightDateMap: Record<string, string> = {};
   const _aircraftsByReservation: Record<string, Set<string>> = {};
   const _today = new Date();
   _today.setHours(0, 0, 0, 0);
-  for (const s of scheduleQuery.data ?? []) {
-    const rid = s.reservationContractId;
-    if (!rid) continue;
-    scheduleCountMap[rid] = (scheduleCountMap[rid] ?? 0) + 1;
-    if (s.flightDate) {
-      const [y, m, d] = s.flightDate.split("-").map(Number);
-      if (y && m && d) {
-        const date = new Date(y, m - 1, d);
-        if (date >= _today) {
-          const current = nextFlightDateMap[rid];
-          if (!current || s.flightDate < current) {
-            nextFlightDateMap[rid] = s.flightDate;
+  _reservationsForCount.forEach((r, i) => {
+    const rid = r.id;
+    if (!rid) return;
+    const schedules = scheduleCountQueries[i]?.data ?? [];
+    scheduleCountMap[rid] = schedules.length;
+    let filtered = 0;
+    const byDay = new Map<string, { status: string; count: number }>();
+    for (const s of schedules) {
+      const fd = s.flightDate;
+      if (fd) {
+        const ex = byDay.get(fd);
+        if (ex) ex.count++;
+        else byDay.set(fd, { status: s.status ?? "", count: 1 });
+      }
+      if (
+        fd &&
+        (!listParams.startDate || fd >= listParams.startDate) &&
+        (!listParams.endDate || fd <= listParams.endDate)
+      ) {
+        filtered++;
+      }
+      if (s.flightDate) {
+        const [y, m, d] = s.flightDate.split("-").map(Number);
+        if (y && m && d) {
+          const date = new Date(y, m - 1, d);
+          if (date >= _today) {
+            const current = nextFlightDateMap[rid];
+            if (!current || s.flightDate < current) {
+              nextFlightDateMap[rid] = s.flightDate;
+            }
           }
         }
       }
+      const acft = s.aircraftId;
+      if (acft) {
+        if (!_aircraftsByReservation[rid])
+          _aircraftsByReservation[rid] = new Set();
+        _aircraftsByReservation[rid].add(acft);
+      }
     }
-    const acft = s.aircraftId;
-    if (acft) {
-      if (!_aircraftsByReservation[rid])
-        _aircraftsByReservation[rid] = new Set();
-      _aircraftsByReservation[rid].add(acft);
-    }
-  }
+    scheduleFilteredCountMap[rid] = filtered;
+    scheduleDatesMap[rid] = Array.from(byDay, ([date, v]) => ({
+      date,
+      status: v.status,
+      count: v.count,
+    })).sort((a, b) => a.date.localeCompare(b.date));
+  });
   const aircraftsMap: Record<string, string[]> = {};
   for (const [rid, set] of Object.entries(_aircraftsByReservation)) {
     aircraftsMap[rid] = Array.from(set).sort();
@@ -247,6 +282,8 @@ function ReservationPageInner() {
               isError={listQuery.isError}
               companyMap={companyMap}
               scheduleCountMap={scheduleCountMap}
+              scheduleFilteredCountMap={scheduleFilteredCountMap}
+              scheduleDatesMap={scheduleDatesMap}
               nextFlightDateMap={nextFlightDateMap}
               aircraftsMap={aircraftsMap}
               companyOptions={companyOptions}

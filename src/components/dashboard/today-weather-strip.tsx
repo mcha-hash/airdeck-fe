@@ -3,6 +3,8 @@
 import { useId, useState } from "react";
 import { format } from "date-fns";
 import {
+  AlertTriangle,
+  ArrowUp,
   CalendarIcon,
   ChevronLeft,
   ChevronRight,
@@ -62,6 +64,9 @@ export const AIRPORTS: Airport[] = [
 
 const PRECIP: LangMap = { ko: "강수", en: "Precip" };
 const TEMP: LangMap = { ko: "기온", en: "Temp" };
+const WIND: LangMap = { ko: "바람", en: "Wind" };
+const WIND_WARNING: LangMap = { ko: "강풍 경고", en: "Strong wind" };
+const WIND_CAUTION: LangMap = { ko: "강풍 주의", en: "Wind caution" };
 const ERROR: LangMap = {
   ko: "기상 정보를 불러올 수 없습니다",
   en: "Weather unavailable",
@@ -85,6 +90,28 @@ const CHART_H = STRIP_HEIGHT - PAD_TOP - PAD_BOTTOM;
 const SLOT_PCT = 100 / TIMELINE_HOURS;
 const BAR_WIDTH_PCT = SLOT_PCT * 0.6;
 const PRECIP_AREA_H = CHART_H * 0.65;
+// 차트 하단 풍향 화살표 레인 높이. (화살표 12px + 풍속 숫자 12px + 돌풍 G## 줄 + 간격)
+const WIND_LANE_H = 44;
+// 돌풍 표기 임계 — 평균 풍속보다 이만큼 이상 클 때만 G## 노출 (노이즈 억제).
+const WIND_GUST_DELTA_KT = 5;
+// calm 판정(kt) — 이하면 화살표 대신 점.
+const WIND_CALM_KT = 1;
+// 헬기 운항 기준 주의/경고 풍속 임계값(kt).
+const WIND_CAUTION_KT = 25;
+const WIND_WARNING_KT = 35;
+
+// 풍속(kt) → 화살표 불투명도. 약풍 흐릿 → 강풍 진하게(0kt 0.3 → ≥20kt 1.0).
+function windOpacity(kt: number): number {
+  return 0.3 + Math.min(1, kt / 20) * 0.7;
+}
+
+// 풍속·돌풍 최댓값 기준 심각도 판정.
+function windSeverity(speed: number, gust: number): "warn" | "caution" | "none" {
+  const max = Math.max(speed, gust);
+  if (max >= WIND_WARNING_KT) return "warn";
+  if (max >= WIND_CAUTION_KT) return "caution";
+  return "none";
+}
 
 // 일출=주황, 일몰=인디고. NowLine 빨강과 구분.
 const SUNRISE_COLOR = "oklch(0.78 0.16 70)";
@@ -331,6 +358,37 @@ export function TodayWeatherStrip({
                 </span>
                 °C
               </span>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <ArrowUp
+                  className="h-3 w-3 shrink-0"
+                  style={{
+                    transform: `rotate(${hovered.windDirection + 180}deg)`,
+                    opacity: windOpacity(hovered.windSpeed),
+                  }}
+                />
+                <span className="tabular-nums text-foreground">
+                  {Math.round(hovered.windDirection)}°
+                </span>
+                <span
+                  className={cn(
+                    "font-semibold tabular-nums",
+                    windSeverity(hovered.windSpeed, hovered.windGust) === "warn"
+                      ? "text-red-600 dark:text-red-400"
+                      : windSeverity(hovered.windSpeed, hovered.windGust) === "caution"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-foreground"
+                  )}
+                >
+                  {Math.round(hovered.windSpeed)}
+                </span>
+                kt
+                {/* 돌풍이 평균보다 임계 이상 강할 때만 표기 (레인과 동일 기준) */}
+                {hovered.windGust >= hovered.windSpeed + WIND_GUST_DELTA_KT && (
+                  <span className="tabular-nums text-amber-600 dark:text-amber-400">
+                    G{Math.round(hovered.windGust)}
+                  </span>
+                )}
+              </span>
             </>
           ) : (
             <>
@@ -350,29 +408,38 @@ export function TodayWeatherStrip({
                 {t(TEMP)}
                 <span className="text-foreground/70">(°C)</span>
               </span>
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <ArrowUp className="h-3 w-3 shrink-0 opacity-70" />
+                {t(WIND)}
+                <span className="text-foreground/70">(kt)</span>
+              </span>
             </>
           )}
         </div>
         <div
-          className="relative"
-          style={{ height: STRIP_HEIGHT }}
+          className="flex flex-col"
           onMouseLeave={() => setHoveredHour(null)}
         >
-          {isLoading ? (
-            <Skeleton className="h-full w-full" />
-          ) : isError || points.length === 0 ? (
-            <div className="flex h-full items-center justify-center rounded-md bg-muted/20 text-xs text-muted-foreground">
-              {t(ERROR)}
-            </div>
-          ) : (
-            <WeatherChart
-              points={points}
-              ariaLabel={t(CHART_LABEL)}
-              hoveredHour={hoveredHour}
-              onHover={setHoveredHour}
-              sunriseHour={sunriseHour}
-              sunsetHour={sunsetHour}
-            />
+          <div className="relative" style={{ height: STRIP_HEIGHT }}>
+            {isLoading ? (
+              <Skeleton className="h-full w-full" />
+            ) : isError || points.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-md bg-muted/20 text-xs text-muted-foreground">
+                {t(ERROR)}
+              </div>
+            ) : (
+              <WeatherChart
+                points={points}
+                ariaLabel={t(CHART_LABEL)}
+                hoveredHour={hoveredHour}
+                onHover={setHoveredHour}
+                sunriseHour={sunriseHour}
+                sunsetHour={sunsetHour}
+              />
+            )}
+          </div>
+          {!isLoading && !isError && points.length > 0 && (
+            <WindLane points={points} hoveredHour={hoveredHour} />
           )}
         </div>
       </div>
@@ -552,6 +619,95 @@ function WeatherChart({
         );
       })}
     </>
+  );
+}
+
+// 차트 하단 풍향·풍속 레인 — 시간별 화살표(회전) + 숫자(kt). hover 는 차트 hit-rect 가 담당.
+function WindLane({
+  points,
+  hoveredHour,
+}: {
+  points: HourlyWeatherPoint[];
+  hoveredHour: number | null;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className="relative" style={{ height: WIND_LANE_H }}>
+      {points.map((p) => {
+        const x = toX(p.hour);
+        const isHover = hoveredHour === p.hour;
+        const severity = windSeverity(p.windSpeed, p.windGust);
+        const isCalm = p.windSpeed < WIND_CALM_KT;
+
+        // aria-label: 경고·주의 셀만 의미 있는 레이블, 나머지는 장식
+        const ariaLabel =
+          severity === "warn"
+            ? t(WIND_WARNING)
+            : severity === "caution"
+              ? t(WIND_CAUTION)
+              : undefined;
+
+        // 색상 클래스: 심각도에 따라 결정
+        const colorClass =
+          severity === "warn"
+            ? "text-red-600 dark:text-red-400"
+            : severity === "caution"
+              ? "text-amber-600 dark:text-amber-400"
+              : "text-foreground";
+
+        return (
+          <span
+            key={`wind-${p.hour}`}
+            className="pointer-events-none absolute flex flex-col items-center gap-0.5"
+            style={{
+              left: `${x}%`,
+              top: 0,
+              transform: "translateX(-50%)",
+              height: WIND_LANE_H,
+            }}
+            aria-label={ariaLabel}
+            aria-hidden={ariaLabel === undefined ? true : undefined}
+          >
+            {/* 화살표 슬롯 (상단) */}
+            {isCalm ? (
+              <span className="mt-0.5 h-1 w-1 rounded-full bg-muted-foreground/40" />
+            ) : (
+              <ArrowUp
+                className={cn("h-3 w-3 shrink-0 transition-transform", colorClass)}
+                aria-hidden
+                style={{
+                  transform: `rotate(${p.windDirection + 180}deg) scale(${isHover ? 1.3 : 1})`,
+                  opacity: severity === "none" ? windOpacity(p.windSpeed) : 1,
+                }}
+              />
+            )}
+            {/* 숫자 슬롯 (하단) */}
+            <span
+              className={cn(
+                "tabular-nums leading-none",
+                "text-xs",
+                isCalm ? "text-muted-foreground/40" : colorClass
+              )}
+            >
+              {isCalm ? "0" : Math.round(p.windSpeed)}
+              {/* 경고 시 AlertTriangle 아이콘을 숫자 우측에 인라인으로 표시 */}
+              {severity === "warn" && (
+                <AlertTriangle
+                  className="ml-px inline h-2.5 w-2.5 align-middle"
+                  aria-hidden
+                />
+              )}
+            </span>
+            {/* 돌풍 슬롯 — 평균보다 5kt 이상 강할 때만 G## (METAR 관례), amber 강조 */}
+            {!isCalm && p.windGust >= p.windSpeed + WIND_GUST_DELTA_KT && (
+              <span className="text-[10px] leading-none tabular-nums text-amber-600 dark:text-amber-400">
+                G{Math.round(p.windGust)}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </div>
   );
 }
 

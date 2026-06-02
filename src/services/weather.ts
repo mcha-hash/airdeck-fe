@@ -6,6 +6,9 @@ export interface HourlyWeatherPoint {
   hour: number; // 0..23 (Asia/Seoul)
   temperature: number; // °C
   precipitation: number; // mm
+  windSpeed: number; // kt (10m)
+  windDirection: number; // deg — 기상학적, 바람이 불어오는 방향 (북=0, 시계방향)
+  windGust: number; // kt (10m gust)
 }
 
 export interface HourlyWeatherResult {
@@ -19,6 +22,9 @@ interface OpenMeteoResponse {
     time?: string[];
     temperature_2m?: number[];
     precipitation?: number[];
+    windspeed_10m?: number[];
+    winddirection_10m?: number[];
+    windgusts_10m?: number[];
   };
   daily?: {
     sunrise?: string[];
@@ -49,9 +55,14 @@ async function fetchHourly(
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", String(lat));
   url.searchParams.set("longitude", String(lon));
-  url.searchParams.set("hourly", "temperature_2m,precipitation");
+  url.searchParams.set(
+    "hourly",
+    "temperature_2m,precipitation,windspeed_10m,winddirection_10m,windgusts_10m"
+  );
   url.searchParams.set("daily", "sunrise,sunset");
   url.searchParams.set("timezone", TZ);
+  // 풍속/돌풍을 항공 표준 knots 로 직접 수신 (수동 변환 불필요).
+  url.searchParams.set("wind_speed_unit", "kn");
   url.searchParams.set("start_date", date);
   url.searchParams.set("end_date", date);
 
@@ -62,6 +73,9 @@ async function fetchHourly(
   const times = data.hourly?.time ?? [];
   const temps = data.hourly?.temperature_2m ?? [];
   const precs = data.hourly?.precipitation ?? [];
+  const windSpeeds = data.hourly?.windspeed_10m ?? [];
+  const windDirs = data.hourly?.winddirection_10m ?? [];
+  const windGusts = data.hourly?.windgusts_10m ?? [];
 
   const points: HourlyWeatherPoint[] = times.map((t, i) => {
     const time = t.split("T")[1] ?? "00:00";
@@ -70,6 +84,9 @@ async function fetchHourly(
       hour,
       temperature: temps[i] ?? 0,
       precipitation: precs[i] ?? 0,
+      windSpeed: windSpeeds[i] ?? 0,
+      windDirection: windDirs[i] ?? 0,
+      windGust: windGusts[i] ?? 0,
     };
   });
 

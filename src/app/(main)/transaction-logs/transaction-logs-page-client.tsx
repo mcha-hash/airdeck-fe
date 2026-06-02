@@ -17,9 +17,21 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, Loader2, Globe } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
 
-function toIsoDate(d: Date | undefined): string | undefined {
+// date-range 는 일(day) 단위 선택이므로 쿼리 윈도우를 그날 경계로 정규화한다.
+// (BE 는 ISO 시각으로 필터 — from 을 00:00, to 를 23:59:59.999 로 확장해야
+//  "today" 프리셋 {now,now} 가 오늘 하루 전체 로그를 포함한다.)
+function startOfDayIso(d: Date | undefined): string | undefined {
   if (!d) return undefined;
-  return d.toISOString();
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x.toISOString();
+}
+
+function endOfDayIso(d: Date | undefined): string | undefined {
+  if (!d) return undefined;
+  const x = new Date(d);
+  x.setHours(23, 59, 59, 999);
+  return x.toISOString();
 }
 
 const TRANSACTION_ACTIONS: TransactionAction[] = [
@@ -43,13 +55,20 @@ export default function TransactionLogsPageClient() {
   const [selectedLog, setSelectedLog] = React.useState<TransactionLog | null>(
     null,
   );
-  const [filters, setFilters] = React.useState<TransactionLogFilterValues>({});
+  // 기본 period = 1d (오늘). "today" 프리셋과 동일한 {now,now} 로 시드해 1D 토글이 활성화되고,
+  // 쿼리는 startOfDayIso/endOfDayIso 로 오늘 하루 전체(00:00~23:59)를 포함한다.
+  const [filters, setFilters] = React.useState<TransactionLogFilterValues>(
+    () => {
+      const now = new Date();
+      return { range: { from: now, to: now } };
+    },
+  );
 
   const queryParams: TransactionLogSearchParams = {
     endpoint: filters.endpoint || undefined,
     action: isTransactionAction(filters.action) ? filters.action : undefined,
-    from: toIsoDate(filters.range?.from),
-    to: toIsoDate(filters.range?.to),
+    from: startOfDayIso(filters.range?.from),
+    to: endOfDayIso(filters.range?.to),
   };
 
   const {
