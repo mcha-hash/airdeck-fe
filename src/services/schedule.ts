@@ -499,9 +499,15 @@ export async function upsertBriefing(
  * PATCH /api/v1/briefing-sheets/{briefingId}/confirm-pic
  * 반환값: BriefingSheetResponse (picConfirmed=true)
  */
-export async function confirmBriefing(briefingId: string): Promise<Briefing> {
+export async function confirmBriefing(
+  scheduleId: string,
+  version?: number
+): Promise<Briefing> {
+  // confirm-pic 은 ?version=N 으로 특정 version 확정(생략 시 최신). 옛 버전 확정 시 필수.
   return apiClient.patch<Briefing>(
-    `${BRIEFING_BASE}/${briefingId}/confirm-pic`
+    `${BRIEFING_BASE}/${scheduleId}/confirm-pic`,
+    undefined,
+    version != null ? { query: { version } } : undefined
   );
 }
 
@@ -547,7 +553,7 @@ export function useUpsertBriefing(
 export function useConfirmBriefing(scheduleId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (briefingId: string) => confirmBriefing(briefingId),
+    mutationFn: (version?: number) => confirmBriefing(scheduleId, version),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.briefing(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.briefingVersions(scheduleId) });

@@ -1,16 +1,51 @@
 "use client";
 
-import { BookOpen, Calendar, Plane, Download, History, Info } from "lucide-react";
+import * as React from "react";
+import Link from "next/link";
+import dynamic from "next/dynamic";
+import {
+  BookOpen,
+  Calendar,
+  Plane,
+  Download,
+  Loader2,
+  AlertCircle,
+  ExternalLink,
+  Info,
+} from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/components/layout/language-provider";
+import { apiClient } from "@/lib/api/client";
 import { useBriefingStore } from "@/store/use-briefing-store";
 import { useScheduleList } from "@/services/schedule";
-import { getDocumentFileUrl, useDocumentList } from "@/services/documents";
+import { getDocumentFileUrl } from "@/services/documents";
 
+// PDF 뷰어는 client-only.
+// react-pdf 의 pdfjs-dist 가 module-top-level 에서 DOMMatrix (브라우저 globals) 참조 →
+// server prerender 시 ReferenceError. next/dynamic({ ssr: false }) 로 SSR 평가 차단.
+// FplPdfViewer 를 그대로 재사용 (브리핑 전용 뷰어 별도 생성은 오버엔지니어링) — W&B 패턴 동일.
+const FplPdfViewer = dynamic(
+  () =>
+    import("@/components/documentation/fpl/fpl-pdf-viewer").then(
+      (m) => m.FplPdfViewer,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center h-full p-8 gap-2">
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">PDF…</p>
+      </div>
+    ),
+  },
+);
+
+// documentation/briefing 페이지는 발간된 PDF 가 있어야 list 에 노출되므로 doc.scheduleId/version 은 항상 존재.
+// 본문은 client-only react-pdf 뷰어 (FplPdfViewer 재사용). BE 가 Content-Disposition: attachment 로
+// 응답해 브라우저가 inline 렌더 거부하는 케이스 우회 위해 apiClient.getBlob → blob URL 로 뷰어에 전달.
+// blob URL 은 effect cleanup 에서 항상 revoke — 메모리 누수 방지.
 export function BriefingDetailPanel() {
   const { t } = useLanguage();
   const { selectedDoc } = useBriefingStore();
@@ -20,19 +55,71 @@ export function BriefingDetailPanel() {
     ? schedules.find((s) => s.id === selectedDoc.scheduleId)
     : undefined;
 
-  const historyQuery = useDocumentList(
-    "briefing-sheet",
-    selectedDoc?.scheduleId ?? null
-  );
+  const scheduleId = selectedDoc?.scheduleId;
 
-  const downloadUrl =
-    selectedDoc?.scheduleId
-      ? getDocumentFileUrl(
-          "briefing-sheet",
-          selectedDoc.scheduleId,
-          selectedDoc.version
-        )
-      : null;
+  // 브리핑 시트 PDF 다운로드 URL — W&B 와 동일 패턴, type 만 "briefing-sheet" 로 변경
+  const pdfUrl = selectedDoc?.scheduleId
+    ? getDocumentFileUrl(
+        "briefing-sheet",
+        selectedDoc.scheduleId,
+        selectedDoc.version,
+      )
+    : undefined;
+
+  const [blobUrl, setBlobUrl] = React.useState<string | undefined>(undefined);
+  const [loading, setLoading] = React.useState(false);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!pdfUrl) {
+      setBlobUrl(undefined);
+      setLoading(false);
+      setErrorMsg(null);
+      return;
+    }
+
+    // AbortController: cleanup 시 abort() 호출로 진행 중인 네트워크 요청 즉시 취소.
+    const controller = new AbortController();
+    let createdUrl: string | undefined;
+
+    setLoading(true);
+    setErrorMsg(null);
+
+    const relativePath = pdfUrl.replace(
+      process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "",
+      "",
+    );
+
+    apiClient
+      .getBlob(relativePath, { signal: controller.signal, skipErrorToast: true })
+      .then((blob) => {
+        // BE 가 application/pdf MIME 안 보낼 가능성 대비해 blob type 을 강제 지정.
+        const pdfBlob =
+          blob.type === "application/pdf"
+            ? blob
+            : new Blob([blob], { type: "application/pdf" });
+        createdUrl = URL.createObjectURL(pdfBlob);
+        setBlobUrl(createdUrl);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setBlobUrl(undefined);
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+        setLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [pdfUrl]);
+
+  // FplPdfViewer 의 onLoadError 콜백 — PDF 파싱 실패 시 errorMsg + blobUrl 초기화.
+  const handleViewerError = React.useCallback((message: string) => {
+    setErrorMsg(message);
+    setBlobUrl(undefined);
+  }, []);
 
   // 선택된 문서 없음 — 안내 화면
   if (!selectedDoc) {
@@ -55,165 +142,113 @@ export function BriefingDetailPanel() {
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-card/50">
-      {/* 헤더 */}
-      <div className="flex-none p-4 border-b border-border bg-background flex justify-between items-center gap-2">
-        <div className="flex flex-col gap-1 min-w-0">
+    <div className="flex flex-col h-full min-h-0 overflow-hidden">
+      <div className="flex-none border-b border-border p-4 bg-background">
+        <div className="flex items-center justify-between mb-2 gap-2">
           <h2 className="text-base font-bold flex items-center gap-2 min-w-0">
+            {/* 브리핑 식별용 BookOpen 아이콘 유지 */}
             <BookOpen className="h-4 w-4 text-primary flex-none" />
-            <span className="truncate">
-              {schedule?.scheduleNo ??
-                selectedDoc.scheduleId?.slice(0, 8) ??
-                "-"}
-            </span>
-            <Badge variant="outline" className="font-mono text-xs flex-none">
-              v{selectedDoc.version ?? "-"}
-            </Badge>
+            {scheduleId ? (
+              <Link
+                href={`/schedule?id=${scheduleId}${
+                  schedule?.flightDate ? `&date=${schedule.flightDate}` : ""
+                }`}
+                className="truncate inline-flex items-center gap-1 hover:text-primary hover:underline transition-colors min-w-0"
+                title={t({
+                  ko: "운항 스케줄로 이동",
+                  en: "Open in Schedule",
+                })}
+                data-testid="briefing-detail-schedule-link"
+              >
+                <span className="truncate">
+                  {schedule?.scheduleNo ?? scheduleId.slice(0, 8)}
+                </span>
+                <ExternalLink className="h-3.5 w-3.5 flex-none opacity-60" />
+              </Link>
+            ) : (
+              <span className="truncate">-</span>
+            )}
           </h2>
-          <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="flex items-center gap-1">
-              <Calendar className="h-3 w-3" />
-              {schedule?.flightDate ?? selectedDoc.docDate ?? "-"}
-            </span>
-            {schedule?.aircraftId && (
-              <span className="flex items-center gap-1">
-                <Plane className="h-3 w-3" />
-                <span className="font-mono">{schedule.aircraftId}</span>
-                {schedule.departureHeliportId && (
-                  <span>
-                    · {schedule.departureHeliportId} →{" "}
-                    {schedule.arrivalHeliportId ?? "?"}
-                  </span>
-                )}
-              </span>
+          <div className="flex items-center gap-2 flex-none">
+            {selectedDoc.version != null && (
+              <Badge
+                variant="outline"
+                className="font-mono bg-primary/10 text-primary border-primary/20"
+              >
+                v{selectedDoc.version} {t({ ko: "표시 중", en: "viewing" })}
+              </Badge>
+            )}
+            <Badge variant="outline" className="font-mono">
+              {t({ ko: "브리핑", en: "Briefing" })}
+            </Badge>
+            {pdfUrl && (
+              <Button variant="outline" size="sm" asChild>
+                <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                  <Download className="mr-1 h-3.5 w-3.5" />
+                  {t({ ko: "다운로드", en: "Download" })}
+                </a>
+              </Button>
             )}
           </div>
         </div>
-
-        <div className="flex items-center gap-2 flex-none">
-          {downloadUrl ? (
-            <Button variant="outline" size="sm" asChild>
-              <a href={downloadUrl} target="_blank" rel="noopener noreferrer">
-                <Download className="mr-1.5 h-3.5 w-3.5" />
-                {t({ ko: "다운로드", en: "Download" })}
-              </a>
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" disabled>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              {t({ ko: "다운로드", en: "Download" })}
-            </Button>
+        <div className="text-xs text-muted-foreground space-y-1">
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-3 w-3" />
+            <span>{schedule?.flightDate ?? selectedDoc.docDate ?? "-"}</span>
+          </div>
+          {schedule && (
+            <div className="flex items-center gap-1.5">
+              <Plane className="h-3 w-3" />
+              <span className="font-mono">{schedule.aircraftId ?? "-"}</span>
+              <span>·</span>
+              <span>
+                {schedule.departureHeliportId ?? "?"} →{" "}
+                {schedule.arrivalHeliportId ?? "?"}
+              </span>
+            </div>
+          )}
+          {selectedDoc.originalFilename && (
+            <p className="font-mono text-xs text-muted-foreground/80 truncate">
+              {selectedDoc.originalFilename}
+            </p>
           )}
         </div>
       </div>
 
-      {/* 본문 */}
-      <div className="flex-1 min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-6 space-y-6 max-w-[800px] mx-auto">
-            {/* 메타 정보 */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "문서 날짜", en: "Doc Date" })}
-                </span>
-                <p className="text-sm font-medium">
-                  {selectedDoc.docDate ?? "-"}
-                </p>
-              </div>
-              <div className="space-y-1">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "등록자", en: "Created By" })}
-                </span>
-                <p className="text-sm font-medium">
-                  {selectedDoc.createdBy ?? "-"}
-                </p>
-              </div>
-              <div className="space-y-1">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "등록일시", en: "Created At" })}
-                </span>
-                <p className="text-sm font-medium">
-                  {selectedDoc.createdAt
-                    ? new Date(selectedDoc.createdAt).toLocaleString()
-                    : "-"}
-                </p>
-              </div>
-            </div>
-
-            {selectedDoc.originalFilename && (
-              <div className="space-y-1">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "파일명", en: "Filename" })}
-                </span>
-                <p className="text-sm font-mono text-muted-foreground">
-                  {selectedDoc.originalFilename}
-                </p>
-              </div>
-            )}
-
-            <Separator />
-
-            {/* 개정 이력 — 2건 이상일 때만 표시 */}
-            {historyQuery.data && historyQuery.data.length > 1 && (
-              <section className="rounded-lg border p-3 space-y-3 bg-card">
-                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <History className="h-4 w-4 text-primary" />
-                  {t({ ko: "개정 이력", en: "Revision History" })}
-                  <Badge variant="outline" className="text-xs font-mono">
-                    {historyQuery.data.length}
-                  </Badge>
-                </h3>
-                {historyQuery.isPending ? (
-                  <Skeleton className="h-12 w-full" />
-                ) : (
-                  <div className="space-y-1.5">
-                    {historyQuery.data.map((doc) => (
-                      <div
-                        key={`${doc.id ?? ""}-${doc.version ?? 0}`}
-                        className="flex items-center justify-between gap-2 text-xs bg-muted/40 rounded border border-border/60 p-2"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <Badge
-                              variant="outline"
-                              className="font-mono text-xs"
-                            >
-                              rev {doc.version ?? "-"}
-                            </Badge>
-                            <span className="font-medium truncate">
-                              {doc.originalFilename ?? "-"}
-                            </span>
-                          </div>
-                          <p className="text-muted-foreground font-mono text-xs mt-0.5">
-                            {doc.createdBy ?? "-"}
-                            {doc.createdAt ? ` · ${doc.createdAt}` : ""}
-                          </p>
-                        </div>
-                        {selectedDoc.scheduleId && (
-                          <a
-                            href={getDocumentFileUrl(
-                              "briefing-sheet",
-                              selectedDoc.scheduleId,
-                              doc.version
-                            )}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
-                            title={t({ ko: "다운로드", en: "Download" })}
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+      {/* PDF 뷰어 영역 */}
+      <div className="flex-1 min-h-0 flex flex-col bg-muted/20 overflow-hidden">
+        {!pdfUrl ? (
+          <div className="flex items-center justify-center h-full p-8">
+            <p className="text-sm text-muted-foreground">
+              {t({ ko: "PDF 정보가 없습니다.", en: "No PDF available." })}
+            </p>
+          </div>
+        ) : loading ? (
+          <div className="flex items-center justify-center h-full p-8 gap-2">
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">
+              {t({ ko: "PDF 불러오는 중...", en: "Loading PDF..." })}
+            </p>
+          </div>
+        ) : errorMsg ? (
+          <div className="flex flex-col items-center justify-center h-full p-8 gap-2">
+            <AlertCircle className="h-6 w-6 text-destructive" />
+            <p className="text-sm text-destructive">
+              {t({ ko: "PDF 불러오기 실패", en: "Failed to load PDF" })}
+            </p>
+            <p className="text-xs text-muted-foreground font-mono">{errorMsg}</p>
+            {pdfUrl && (
+              <Button variant="outline" size="sm" asChild className="mt-2">
+                <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                  <Download className="mr-1 h-3.5 w-3.5" />
+                  {t({ ko: "다운로드 시도", en: "Try download" })}
+                </a>
+              </Button>
             )}
           </div>
-        </ScrollArea>
+        ) : blobUrl ? (
+          <FplPdfViewer blobUrl={blobUrl} onLoadError={handleViewerError} />
+        ) : null}
       </div>
     </div>
   );

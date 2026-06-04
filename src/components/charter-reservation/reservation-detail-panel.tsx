@@ -26,6 +26,7 @@ import {
   ExternalLink,
   EyeOff,
   ChevronRight,
+  ArrowRight,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -311,6 +312,8 @@ export function ReservationDetailPanel({
   );
   // CANCELED 전이 시 사유 입력 다이얼로그. BE 가 ?reason 으로 받아 memo 에 누적.
   const [cancelReasonOpen, setCancelReasonOpen] = React.useState(false);
+  // 변경할 상태 — Select 로 고른 뒤 "상태 적용" 버튼 클릭 시 반영 (schedule 패널과 동일 컨벤션).
+  const [nextStatus, setNextStatus] = React.useState("DRAFT");
 
   React.useEffect(() => {
     if (isCreating) {
@@ -318,6 +321,7 @@ export function ReservationDetailPanel({
       setErrors({});
       setDraftSchedules([]);
       setRecurWeekdays([]);
+      setNextStatus("DRAFT");
       return;
     }
     if (detail) {
@@ -335,6 +339,8 @@ export function ReservationDetailPanel({
         memo: detail.memo ?? "",
       });
       setErrors({});
+      // 초기값은 현재 상태 — 사용자가 Select 에서 자유롭게 변경 가능.
+      setNextStatus(detail.status ?? "DRAFT");
     }
   }, [detail, isCreating]);
 
@@ -456,26 +462,32 @@ export function ReservationDetailPanel({
     setDeleteReservationOpen(true);
   };
 
-  const handleStatusChange = async (nextStatus: string) => {
+  // 현재 상태(badge) → Select → "상태 적용" 버튼 (schedule 패널과 동일 컨벤션).
+  const currentStatus = detail?.status ?? "DRAFT";
+  const reservationStatusKeys = Object.keys(RESERVATION_STATUS);
+  const displayedSelectValue = reservationStatusKeys.includes(nextStatus)
+    ? nextStatus
+    : currentStatus;
+
+  const handleApplyStatus = async () => {
     if (!reservationId || !detail) return;
-    const currentStatus = detail.status ?? "DRAFT";
-    if (nextStatus === currentStatus) return;
+    const target = displayedSelectValue;
 
     // BE sync 2026-05-15 (2차): 상태별 전용 endpoint 5종 통일 (/status/{draft|confirmed|executing|completed|canceled}).
     // CANCELED 만 사유(?reason) 입력 다이얼로그를 경유. BE 가 memo 에 누적함.
     // 그 외 전이는 단일 mutation 즉시 호출. 전이 제약은 BE 가 강제 (FE 사전 가드 없음).
-    if (nextStatus === "CANCELED") {
+    if (target === "CANCELED") {
       setCancelReasonOpen(true);
       return;
     }
     await statusMutation.mutateAsync({
       id: reservationId,
-      target: nextStatus as ReservationStatus,
+      target: target as ReservationStatus,
     });
     toast.success(
       t({
-        ko: `예약 상태가 ${nextStatus} 로 변경되었습니다.`,
-        en: `Reservation status changed to ${nextStatus}.`,
+        ko: `예약 상태가 ${target} 로 변경되었습니다.`,
+        en: `Reservation status changed to ${target}.`,
       }),
     );
   };
@@ -812,25 +824,43 @@ export function ReservationDetailPanel({
         <div className="flex items-center gap-2">
           {!isCreating && reservationId && detail && (
             <>
-              <Select
-                value={detail.status ?? "DRAFT"}
-                onValueChange={handleStatusChange}
-                disabled={statusMutation.isPending}
-              >
-                <SelectTrigger
-                  className="h-9 w-[150px] text-sm"
-                  data-testid="reservation-status-select"
+              {/* 상태 변경 — 현재 상태 → Select → (CANCELED 시 사유 다이얼로그) → 적용 버튼. schedule 패널과 동일 컨벤션. */}
+              <div className="flex items-center gap-2 min-w-0">
+                <StatusBadge config={RESERVATION_STATUS} value={currentStatus} />
+                <ArrowRight className="h-3.5 w-3.5 text-muted-foreground flex-none" />
+                <Select value={displayedSelectValue} onValueChange={setNextStatus}>
+                  <SelectTrigger
+                    className="h-9 w-[130px] text-sm"
+                    data-testid="reservation-status-select"
+                  >
+                    <StatusBadge
+                      config={RESERVATION_STATUS}
+                      value={displayedSelectValue}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reservationStatusKeys.map((key) => (
+                      <SelectItem key={key} value={key}>
+                        <StatusBadge config={RESERVATION_STATUS} value={key} />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleApplyStatus}
+                  disabled={statusMutation.isPending}
+                  data-testid="reservation-change-status-button"
+                  title={
+                    statusMutation.isPending
+                      ? t({ ko: "처리 중…", en: "Processing…" })
+                      : undefined
+                  }
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.keys(RESERVATION_STATUS).map((key) => (
-                    <SelectItem key={key} value={key}>
-                      {key}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                  {t({ ko: "상태 적용", en: "Apply Status" })}
+                </Button>
+              </div>
               <Button
                 type="button"
                 variant="destructive"

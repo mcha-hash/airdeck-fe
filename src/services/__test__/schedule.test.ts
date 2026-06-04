@@ -303,11 +303,23 @@ describe("briefing-sheets services (Phase C-2)", () => {
     expect(putMock).toHaveBeenCalledWith("/api/v1/briefing-sheets/b1", body);
   });
 
-  test("confirmBriefing: PATCH /api/v1/briefing-sheets/{id}/confirm-pic", async () => {
+  test("confirmBriefing: PATCH /api/v1/briefing-sheets/{id}/confirm-pic (version 미지정 → 최신)", async () => {
     patchMock.mockResolvedValue({ id: "b1", picConfirmed: true });
     await confirmBriefing("b1");
     expect(patchMock).toHaveBeenCalledWith(
-      "/api/v1/briefing-sheets/b1/confirm-pic"
+      "/api/v1/briefing-sheets/b1/confirm-pic",
+      undefined,
+      undefined
+    );
+  });
+
+  test("confirmBriefing: PATCH .../confirm-pic?version=N (특정 version 확정)", async () => {
+    patchMock.mockResolvedValue({ id: "b1", picConfirmed: true });
+    await confirmBriefing("b1", 5);
+    expect(patchMock).toHaveBeenCalledWith(
+      "/api/v1/briefing-sheets/b1/confirm-pic",
+      undefined,
+      { query: { version: 5 } }
     );
   });
 });

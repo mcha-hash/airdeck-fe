@@ -3,6 +3,12 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
 import {
@@ -40,6 +46,7 @@ import {
   useRemoveCrew,
   useAddSchedulePassenger,
   useRemoveSchedulePassenger,
+  useBriefingVersions,
   fetchOperationExport,
   formatLocalTime,
   parseLocalTime,
@@ -59,6 +66,7 @@ import { SchedulePaxTab } from "./schedule-pax-tab";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/types";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { PromptDialog } from "@/components/common/prompt-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useAircraftList } from "@/services/aircraft";
@@ -68,6 +76,7 @@ import { usePassengerList } from "@/services/passenger";
 import { useFlightplanVersions } from "@/services/flightplan";
 import { useWeightBalanceVersions } from "@/services/weight-balance";
 import { useFileMetadataByEntity } from "@/services/file-metadata";
+import { useDocumentList } from "@/services/documents";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   computeDelay,
@@ -149,6 +158,14 @@ export function ScheduleDetailPanel({
     "WB",
     isCreating ? null : scheduleId
   );
+  // 브리핑 탭 제목 카운트용 — 동일 패턴. ScheduleBriefingTab 의 useBriefingVersions/useDocumentList 와 캐시 공유.
+  const briefingVersionsQuery = useBriefingVersions(
+    isCreating ? null : scheduleId
+  );
+  const briefingDocsQuery = useDocumentList(
+    "briefing-sheet",
+    isCreating ? null : scheduleId
+  );
 
   const createMutation = useCreateSchedule();
   const updateMutation = useUpdateSchedule();
@@ -171,6 +188,8 @@ export function ScheduleDetailPanel({
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
+  // CANCELED 전이 시 사유 입력 다이얼로그. 기존 cancelReason 을 defaultValue 로 prefill.
+  const [cancelReasonOpen, setCancelReasonOpen] = React.useState(false);
   // ATD/ATA 기록 직후 자동 status 전이 컨펌용. 사용자 OK 시 statusMutation 호출.
   // - ATA 신규 입력 → FINISHED (운항 종료)
   // - ATD 신규 입력 only → IN_FLIGHT (운항 시작)
@@ -413,10 +432,6 @@ export function ScheduleDetailPanel({
   const currentNormalizedStatus = schedule?.status
     ? schedule.status.toUpperCase().replace(/-/g, "_")
     : "PLANNED";
-  // CANCELED 선택 시 사유 input 표시 (UX 차원, 가드 아님).
-  const isCancelReasonEditable = nextStatus === "CANCELED";
-  const cancelReasonChanged =
-    isCancelReasonEditable && cancelReason !== (schedule?.cancelReason ?? "");
   const displayedSelectValue = allowedNextStatuses.includes(nextStatus)
     ? nextStatus
     : currentNormalizedStatus;
@@ -424,24 +439,16 @@ export function ScheduleDetailPanel({
   const handleChangeStatus = async () => {
     if (!scheduleId) return;
     const target = displayedSelectValue;
-    // CANCELED 선택 시 사유 필수 — BE 한국어 단일 메시지 대신 i18n 토스트로 사전 차단.
-    if (target === "CANCELED" && !cancelReason.trim()) {
-      toast.error(
-        t({
-          ko: "취소 사유를 입력해 주세요.",
-          en: "Please enter a cancel reason.",
-        })
-      );
+    // CANCELED 전이는 사유 입력 다이얼로그를 경유. 기존 사유는 defaultValue 로 prefill.
+    if (target === "CANCELED") {
+      setCancelReasonOpen(true);
       return;
     }
     // 그 외 상태 전이 룰은 BE 가 강제. BE 거부 시 apiClient 가 toast.error 자동 표시.
     try {
       await statusMutation.mutateAsync({
         id: scheduleId,
-        body: {
-          status: target,
-          cancelReason: target === "CANCELED" ? cancelReason : undefined,
-        },
+        body: { status: target },
       });
       toast.success(
         t({
@@ -454,7 +461,32 @@ export function ScheduleDetailPanel({
         scheduleId,
         from: currentNormalizedStatus,
         to: target,
-        cancelReason: target === "CANCELED" ? cancelReason : undefined,
+        error: err,
+      });
+    }
+  };
+
+  // CANCELED 전이 확정 — 다이얼로그에서 입력한 사유로 status mutation 호출.
+  const handleConfirmCancel = async (reason: string) => {
+    if (!scheduleId) return;
+    const trimmed = reason.trim();
+    try {
+      await statusMutation.mutateAsync({
+        id: scheduleId,
+        body: { status: "CANCELED", cancelReason: trimmed },
+      });
+      toast.success(
+        t({
+          ko: "상태가 CANCELED 로 변경되었습니다.",
+          en: "Status changed to CANCELED.",
+        })
+      );
+    } catch (err) {
+      console.error("[changeStatus] failed", {
+        scheduleId,
+        from: currentNormalizedStatus,
+        to: "CANCELED",
+        cancelReason: trimmed,
         error: err,
       });
     }
@@ -702,6 +734,27 @@ export function ScheduleDetailPanel({
         </DialogContent>
       </Dialog>
 
+      {/* CANCELED 전이 시 취소 사유 입력 다이얼로그. 기존 사유를 prefill, 사유 필수. */}
+      <PromptDialog
+        open={cancelReasonOpen}
+        onOpenChange={setCancelReasonOpen}
+        title={t({ ko: "스케줄 취소", en: "Cancel Schedule" })}
+        description={t({
+          ko: "이 스케줄을 취소합니다. 취소 사유를 입력해 주세요.",
+          en: "Cancel this schedule. Please enter a reason.",
+        })}
+        label={t({ ko: "취소 사유", en: "Cancel reason" })}
+        placeholder={t({
+          ko: "예) 고객 요청, 기체 정비, 기상 …",
+          en: "e.g. customer request, maintenance, weather …",
+        })}
+        defaultValue={cancelReason}
+        required
+        confirmText={t({ ko: "스케줄 취소", en: "Cancel schedule" })}
+        cancelText={t({ ko: "닫기", en: "Close" })}
+        onConfirm={handleConfirmCancel}
+      />
+
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
@@ -843,6 +896,48 @@ export function ScheduleDetailPanel({
           ) : null}
         </div>
         <div className="flex items-center gap-2">
+          {/* 상태 변경 — Ops 탭에서 헤더로 이동. 현재 상태 → Select → (CANCELED 시 사유) → 적용 버튼. */}
+          {!isCreating && scheduleId && (
+            <div className="flex items-center gap-2 min-w-0">
+              <StatusBadge
+                config={SCHEDULE_STATUS}
+                value={currentNormalizedStatus}
+              />
+              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground flex-none" />
+              <Select value={displayedSelectValue} onValueChange={setNextStatus}>
+                <SelectTrigger
+                  className="h-9 w-[130px] text-sm"
+                  data-testid="schedule-status-select"
+                >
+                  <StatusBadge
+                    config={SCHEDULE_STATUS}
+                    value={displayedSelectValue}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {allowedNextStatuses.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      <StatusBadge config={SCHEDULE_STATUS} value={s} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleChangeStatus}
+                disabled={statusMutation.isPending}
+                data-testid="change-status-button"
+                title={
+                  statusMutation.isPending
+                    ? t({ ko: "처리 중…", en: "Processing…" })
+                    : undefined
+                }
+              >
+                {t({ ko: "상태 적용", en: "Apply Status" })}
+              </Button>
+            </div>
+          )}
           {!isCreating && scheduleId && (
             <Button
               type="button"
@@ -911,7 +1006,9 @@ export function ScheduleDetailPanel({
                 {wbFilesQuery.data?.length ?? 0})
               </TabsTrigger>
               <TabsTrigger value="briefing" disabled={isCreating}>
-                {t({ ko: "브리핑", en: "Briefing" })}
+                {t({ ko: "브리핑", en: "Briefing" })} (
+                {briefingVersionsQuery.data?.length ?? 0} /{" "}
+                {briefingDocsQuery.data?.length ?? 0})
               </TabsTrigger>
             </TabsList>
           </div>
@@ -934,13 +1031,6 @@ export function ScheduleDetailPanel({
                   ata={ata}
                   onAtdChange={setAtd}
                   onAtaChange={setAta}
-                  displayedSelectValue={displayedSelectValue}
-                  onNextStatusChange={setNextStatus}
-                  cancelReason={cancelReason}
-                  onCancelReasonChange={setCancelReason}
-                  allowedNextStatuses={allowedNextStatuses}
-                  isCancelReasonEditable={isCancelReasonEditable}
-                  cancelReasonChanged={cancelReasonChanged}
                   currentNormalizedStatus={currentNormalizedStatus}
                   savedAtd={formatLocalTime(schedule?.atd)}
                   savedAta={formatLocalTime(schedule?.ata)}
@@ -949,8 +1039,6 @@ export function ScheduleDetailPanel({
                   onRecordTimes={handleRecordTimes}
                   onClearAtd={handleClearAtd}
                   onClearAta={handleClearAta}
-                  onChangeStatus={handleChangeStatus}
-                  isStatusPending={statusMutation.isPending}
                   isTimesPending={timesMutation.isPending}
                   delayReason={form.delayReason}
                   onDelayReasonChange={(v) => update({ delayReason: v })}

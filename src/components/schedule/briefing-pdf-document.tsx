@@ -73,8 +73,10 @@ export interface BriefingPdfWeather {
   taf?: string | null;
 }
 
-/** NOTAM 항목 — BE /external/notam 응답 기반. */
+/** NOTAM 항목 — BE /external/notam 응답 기반. icaoCode/label = 조회 공항(출발·도착·항로). */
 export interface BriefingPdfNotam {
+  icaoCode?: string | null;
+  label?: string | null;
   notamId?: string | null;
   text?: string | null;
   effectiveFrom?: string | null;
@@ -152,16 +154,6 @@ const L = {
   notamSummary: { ko: "NOTAM 요약", en: "NOTAM Summary" },
   noData: { ko: "데이터 없음", en: "No data" },
   effective: { ko: "유효", en: "Effective" },
-  opsTitle: { ko: "운항 상태", en: "Operational Status" },
-  fuel: { ko: "연료 가용", en: "Fuel Available" },
-  aircraftStatus: { ko: "항공기 상태", en: "Aircraft Status" },
-  heliportStatus: { ko: "헬리포트 상태", en: "Heliport Status" },
-  confirmTitle: { ko: "확인 정보", en: "Confirmation" },
-  briefedBy: { ko: "브리핑 실시자", en: "Briefed By" },
-  picConfirmed: { ko: "PIC 확정", en: "PIC Confirmed" },
-  approvedBy: { ko: "승인자", en: "Approved By" },
-  yes: { ko: "예", en: "Yes" },
-  no: { ko: "아니오", en: "No" },
   picSign: { ko: "PIC 서명", en: "PIC Signature" },
   dispSign: { ko: "디스패처 서명", en: "Dispatcher Signature" },
   legal: {
@@ -424,17 +416,6 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
   const aircraftValue = schedule.aircraftModel
     ? `${fmtString(schedule.aircraftId)} (${schedule.aircraftModel})`
     : fmtString(schedule.aircraftId);
-  const fuelValue =
-    briefing.fuelAvailability === true
-      ? tr(lang, "yes")
-      : briefing.fuelAvailability === false
-        ? tr(lang, "no")
-        : "-";
-  const picValue = briefing.picId
-    ? briefing.picConfirmed
-      ? `${briefing.picId} (${tr(lang, "picConfirmed")})`
-      : briefing.picId
-    : "-";
 
   return (
     <Document>
@@ -591,30 +572,6 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
           </SectionBox>
         ) : null}
 
-        {/* §3 위험 평가 */}
-        <SectionBox title={tr(lang, "riskTitle")} wrap>
-          <TextField
-            label={tr(lang, "riskAssessment")}
-            value={fmtString(briefing.riskAssessment)}
-          />
-        </SectionBox>
-
-        {/* §3 브리핑 */}
-        <SectionBox title={tr(lang, "briefingTitle")} wrap>
-          <TextField
-            label={tr(lang, "crewBriefing")}
-            value={fmtString(briefing.crewBriefing)}
-          />
-          <TextField
-            label={tr(lang, "passengerBriefing")}
-            value={fmtString(briefing.passengerBriefing)}
-          />
-          <TextField
-            label={tr(lang, "specialInstructions")}
-            value={fmtString(briefing.specialInstructions)}
-          />
-        </SectionBox>
-
         {/* §5 NOTAM */}
         <SectionBox title={tr(lang, "notamTitle")} wrap>
           {briefing.notamInfo ? (
@@ -630,12 +587,16 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
           ) : (
             notams.map((n, i) => (
               <View
-                key={n.notamId ?? `notam-${i}`}
+                key={`${n.icaoCode ?? ""}-${n.notamId ?? i}`}
                 style={styles.notamItem}
                 wrap={false}
               >
                 <View style={styles.notamHead}>
-                  <Text style={styles.notamId}>{fmtString(n.notamId)}</Text>
+                  <Text style={styles.notamId}>
+                    {n.icaoCode ?? "-"}
+                    {n.label ? ` · ${n.label}` : ""}
+                    {n.notamId ? ` · ${n.notamId}` : ""}
+                  </Text>
                   {(n.effectiveFrom || n.effectiveTo) && (
                     <Text style={styles.notamPeriod}>
                       {tr(lang, "effective")}: {fmtString(n.effectiveFrom)} ~{" "}
@@ -649,52 +610,28 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
           )}
         </SectionBox>
 
-        {/* §6 운항 상태 */}
-        <SectionBox title={tr(lang, "opsTitle")}>
-          <View style={styles.grid}>
-            <GridCell cols={3}>
-              <Field label={tr(lang, "fuel")} value={fuelValue} />
-            </GridCell>
-            <GridCell cols={3}>
-              <Field
-                label={tr(lang, "aircraftStatus")}
-                value={fmtString(briefing.aircraftStatus)}
-              />
-            </GridCell>
-            <GridCell cols={3}>
-              <Field
-                label={tr(lang, "heliportStatus")}
-                value={fmtString(briefing.heliportStatusSnapshot)}
-              />
-            </GridCell>
-          </View>
+        {/* 위험 평가 */}
+        <SectionBox title={tr(lang, "riskTitle")} wrap>
+          <TextField
+            label={tr(lang, "riskAssessment")}
+            value={fmtString(briefing.riskAssessment)}
+          />
         </SectionBox>
 
-        {/* §7 확인 정보 */}
-        <SectionBox title={tr(lang, "confirmTitle")}>
-          <View style={styles.grid}>
-            <GridCell cols={3}>
-              <Field
-                label={tr(lang, "briefedBy")}
-                value={
-                  briefing.briefedBy
-                    ? briefing.briefedAt
-                      ? `${briefing.briefedBy} · ${briefing.briefedAt}`
-                      : briefing.briefedBy
-                    : "-"
-                }
-              />
-            </GridCell>
-            <GridCell cols={3}>
-              <Field label={tr(lang, "pic")} value={picValue} />
-            </GridCell>
-            <GridCell cols={3}>
-              <Field
-                label={tr(lang, "approvedBy")}
-                value={fmtString(briefing.approvedBy)}
-              />
-            </GridCell>
-          </View>
+        {/* 브리핑 */}
+        <SectionBox title={tr(lang, "briefingTitle")} wrap>
+          <TextField
+            label={tr(lang, "crewBriefing")}
+            value={fmtString(briefing.crewBriefing)}
+          />
+          <TextField
+            label={tr(lang, "passengerBriefing")}
+            value={fmtString(briefing.passengerBriefing)}
+          />
+          <TextField
+            label={tr(lang, "specialInstructions")}
+            value={fmtString(briefing.specialInstructions)}
+          />
         </SectionBox>
 
         {/* §8 서명란 */}

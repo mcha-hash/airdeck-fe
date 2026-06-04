@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useBriefingStore } from "@/store/use-briefing-store";
@@ -14,28 +15,75 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { BookOpen, LayoutList, TableOfContents, Trash2 } from "lucide-react";
-import { DataTable, type ColumnDef } from "@/components/common/data-table";
+import { type ColumnDef } from "@/components/common/data-table";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Document } from "@/services/documents";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { isWithinInterval, parseISO } from "date-fns";
+import { cn } from "@/lib/utils";
 
-type DocWithId = Document & { id: string };
+type DocRow = Document & { id: string };
+
+// scheduleId 기반 그룹 타입
+type DocGroup = {
+  scheduleId: string;
+  scheduleNo: string;
+  docs: Document[];
+};
+
+// filteredDocs 를 scheduleId 별로 묶어 그룹 배열로 변환
+function groupBySchedule(
+  docs: Document[],
+  scheduleById: Map<string, Schedule>,
+  t: (m: { ko: string; en: string }) => string
+): DocGroup[] {
+  const map = new Map<string, Document[]>();
+  for (const doc of docs) {
+    const key = doc.scheduleId ?? "__orphan__";
+    const arr = map.get(key) ?? [];
+    arr.push(doc);
+    map.set(key, arr);
+  }
+  const groups: DocGroup[] = [];
+  for (const [scheduleId, list] of map) {
+    // 그룹 내 정렬: version desc
+    list.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
+    const schedule = scheduleById.get(scheduleId);
+    const scheduleNo =
+      scheduleId === "__orphan__"
+        ? t({ ko: "기타", en: "Others" })
+        : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
+    groups.push({ scheduleId, scheduleNo, docs: list });
+  }
+  // 그룹 정렬: scheduleNo asc, orphan 은 맨 뒤
+  groups.sort((a, b) => {
+    if (a.scheduleId === "__orphan__") return 1;
+    if (b.scheduleId === "__orphan__") return -1;
+    return a.scheduleNo.localeCompare(b.scheduleNo);
+  });
+  return groups;
+}
 
 // 그리드 뷰용 컬럼 정의 — scheduleById 와 t 를 인자로 받아 컴포넌트 외부에서 호출 가능
 const buildColumns = (
   scheduleById: Map<string, Schedule>,
   t: (m: { ko: string; en: string }) => string
-): ColumnDef<DocWithId>[] => [
+): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "스케줄", en: "Schedule" }),
+    header: t({ ko: "스케줄 번호", en: "Schedule No" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-";
     },
-    cellClassName: "font-medium text-xs",
+    cellClassName: "font-medium",
+  },
+  {
+    header: t({ ko: "버전", en: "Version" }),
+    cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
+    cellClassName: "font-mono text-xs font-semibold",
   },
   {
     header: t({ ko: "날짜", en: "Date" }),
@@ -43,7 +91,7 @@ const buildColumns = (
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.flightDate ?? doc.docDate ?? "-";
     },
-    cellClassName: "font-medium",
+    cellClassName: "font-mono text-xs",
   },
   {
     header: t({ ko: "등록기호", en: "Reg Mark" }),
@@ -63,9 +111,15 @@ const buildColumns = (
     cellClassName: "text-xs",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
-    cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
+    header: t({ ko: "등록일시", en: "Created At" }),
+    cell: (doc) => (doc.createdAt ? doc.createdAt.slice(0, 10) : "-"),
     cellClassName: "font-mono text-xs text-muted-foreground",
+  },
+  {
+    header: t({ ko: "파일명", en: "Filename" }),
+    cell: (doc) => doc.originalFilename ?? "-",
+    cellClassName:
+      "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
   },
 ];
 
@@ -116,32 +170,6 @@ export function BriefingListPanel() {
     if (s.id) scheduleById.set(s.id, s);
   }
 
-  // 기본 컬럼 + 액션(삭제) 컬럼 — DataTable 의 cell function 으로 휴지통 button 렌더.
-  // button onClick 에 stopPropagation 으로 row click(상세 열기)과 분리.
-  const columns: ColumnDef<DocWithId>[] = [
-    ...buildColumns(scheduleById, t),
-    {
-      header: "",
-      cell: (doc) => (
-        <div className="text-right">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-            onClick={(e) => {
-              e.stopPropagation();
-              requestDelete(doc);
-            }}
-            title={t({ ko: "삭제", en: "Delete" })}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      ),
-      headerClassName: "w-12",
-    },
-  ];
-
   // 클라이언트 사이드 필터링 — 4종 필터 적용
   const filteredDocs = docs.filter((doc) => {
     const schedule = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
@@ -182,14 +210,11 @@ export function BriefingListPanel() {
     return true;
   });
 
+  const columns = buildColumns(scheduleById, t);
+
   const selectedKey = selectedDoc
     ? `${selectedDoc.scheduleId ?? selectedDoc.id ?? ""}-${selectedDoc.version ?? 0}`
     : null;
-
-  const docsWithId: DocWithId[] = filteredDocs.map((d) => ({
-    ...d,
-    id: d.scheduleId ?? d.id ?? "",
-  }));
 
   return (
     <div className="h-full min-h-0 flex flex-col p-4 gap-4 overflow-hidden @container bg-card/30">
@@ -268,21 +293,100 @@ export function BriefingListPanel() {
               })}
             </div>
           ) : (
-            <div className="bg-background rounded-lg">
-              <DataTable
-                data={docsWithId}
-                columns={columns}
-                selectedId={
-                  selectedDoc?.scheduleId ?? selectedDoc?.id ?? null
-                }
-                onRowClick={(row) => {
-                  const doc = filteredDocs.find(
-                    (d) => (d.scheduleId ?? d.id ?? "") === row.id
-                  );
-                  if (doc) setSelectedDoc(doc);
-                }}
-              />
-            </div>
+            // 그리드뷰 — scheduleId 기반 섹션 헤더 그룹핑 (WB 컨벤션: 자체 table)
+            (() => {
+              const groups = groupBySchedule(filteredDocs, scheduleById, t);
+              return (
+                <div className="bg-background rounded-lg overflow-hidden border border-border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/50 border-b border-border">
+                      <tr>
+                        {columns.map((col) => (
+                          <th
+                            key={col.header}
+                            className="px-3 py-2 text-left font-semibold text-muted-foreground text-xs"
+                          >
+                            {col.header}
+                          </th>
+                        ))}
+                        <th
+                          className="px-3 py-2 text-right font-semibold text-muted-foreground text-xs w-12"
+                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                        />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groups.map((group) => {
+                        const groupSchedule = scheduleById.get(group.scheduleId);
+                        return (
+                          <React.Fragment key={group.scheduleId}>
+                            {/* 섹션 헤더 row */}
+                            <tr className="bg-muted/40 border-t-2 border-primary/30">
+                              <td colSpan={columns.length + 1} className="px-3 py-2">
+                                <div className="flex items-center gap-2 text-sm font-semibold">
+                                  <BookOpen className="h-3.5 w-3.5 text-primary" />
+                                  <span>{group.scheduleNo}</span>
+                                  {groupSchedule?.callsign && (
+                                    <span className="font-mono text-xs text-muted-foreground font-normal">
+                                      {groupSchedule.callsign}
+                                    </span>
+                                  )}
+                                  <span className="text-muted-foreground">·</span>
+                                  <Badge variant="outline" className="font-mono text-xs">
+                                    {group.docs.length}{" "}
+                                    {t({ ko: "개정본", en: "revisions" })}
+                                  </Badge>
+                                </div>
+                              </td>
+                            </tr>
+                            {/* revision rows */}
+                            {group.docs.map((doc) => {
+                              const key = `${doc.scheduleId ?? doc.id ?? ""}-${doc.version ?? 0}`;
+                              const isSelected = selectedKey === key;
+                              return (
+                                <tr
+                                  key={key}
+                                  className={cn(
+                                    "border-b cursor-pointer transition-colors",
+                                    isSelected
+                                      ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
+                                      : "border-border hover:bg-muted/50 dark:hover:bg-muted/70"
+                                  )}
+                                  onClick={() => setSelectedDoc(doc)}
+                                >
+                                  {columns.map((col, idx) => (
+                                    <td
+                                      key={idx}
+                                      className={cn("px-3 py-2", col.cellClassName)}
+                                    >
+                                      {col.cell ? col.cell(doc as DocRow) : "-"}
+                                    </td>
+                                  ))}
+                                  <td className="px-3 py-2 text-right">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        requestDelete(doc);
+                                      }}
+                                      title={t({ ko: "삭제", en: "Delete" })}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()
           )}
         </div>
       </ScrollArea>

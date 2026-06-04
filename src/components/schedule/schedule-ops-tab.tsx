@@ -4,17 +4,9 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Plane, ArrowRight, Fuel, X } from "lucide-react";
+import { Clock, Fuel, X } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
-import { StatusBadge } from "@/components/common/status-badge";
-import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 
@@ -24,13 +16,6 @@ interface ScheduleOpsTabProps {
   ata: string;
   onAtdChange: (v: string) => void;
   onAtaChange: (v: string) => void;
-  displayedSelectValue: string;
-  onNextStatusChange: (v: string) => void;
-  cancelReason: string;
-  onCancelReasonChange: (v: string) => void;
-  allowedNextStatuses: string[];
-  isCancelReasonEditable: boolean;
-  cancelReasonChanged: boolean;
   currentNormalizedStatus: string;
   /** BE 에 저장된 원본 ATD (dirty 추적용) */
   savedAtd: string;
@@ -45,8 +30,6 @@ interface ScheduleOpsTabProps {
   onClearAtd: () => void;
   /** ATA 단독 clear — BE 에 null 명시 전송. savedAta 존재 시에만 호출. */
   onClearAta: () => void;
-  onChangeStatus: () => void;
-  isStatusPending: boolean;
   isTimesPending: boolean;
   /** 지연 사유 — BE 가 delayYn=true 로 판정한 운항에만 노출. 인라인 "사유 저장" 버튼으로 즉시 PUT (다른 dirty 필드는 미커밋). */
   delayReason: string;
@@ -77,13 +60,6 @@ export function ScheduleOpsTab({
   ata,
   onAtdChange,
   onAtaChange,
-  displayedSelectValue,
-  onNextStatusChange,
-  cancelReason,
-  onCancelReasonChange,
-  allowedNextStatuses,
-  isCancelReasonEditable,
-  cancelReasonChanged,
   currentNormalizedStatus,
   savedAtd,
   savedAta,
@@ -92,8 +68,6 @@ export function ScheduleOpsTab({
   onRecordTimes,
   onClearAtd,
   onClearAta,
-  onChangeStatus,
-  isStatusPending,
   isTimesPending,
   delayReason,
   onDelayReasonChange,
@@ -418,72 +392,6 @@ export function ScheduleOpsTab({
                     })}
               </p>
             )}
-          </div>
-          <div className="rounded-lg border p-3 space-y-3 bg-card">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Plane className="h-4 w-4 text-primary" />
-              {t({ ko: "상태 변경", en: "Change Status" })}
-            </h3>
-            <div className="grid gap-3 grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "상태", en: "Status" })}
-                </Label>
-                <div className="flex items-center gap-2 min-w-0">
-                  {/* 현재 상태 — 시각적 컨텍스트 */}
-                  <StatusBadge
-                    config={SCHEDULE_STATUS}
-                    value={currentNormalizedStatus}
-                  />
-                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground flex-none" />
-                  {/* 변경할 상태 — Select */}
-                  <Select
-                    value={displayedSelectValue}
-                    onValueChange={onNextStatusChange}
-                  >
-                    <SelectTrigger className="h-9 text-sm flex-1 min-w-0">
-                      <StatusBadge
-                        config={SCHEDULE_STATUS}
-                        value={displayedSelectValue}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {allowedNextStatuses.map((s) => (
-                        <SelectItem key={s} value={s}>
-                          <StatusBadge config={SCHEDULE_STATUS} value={s} />
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              {displayedSelectValue === "CANCELED" && (
-                <div className="space-y-1.5">
-                  <Label className="text-sm">{t({ ko: "취소 사유", en: "Cancel Reason" })}</Label>
-                  <Input
-                    value={cancelReason}
-                    onChange={(e) => onCancelReasonChange(e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-              )}
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={onChangeStatus}
-              disabled={isStatusPending}
-              data-testid="change-status-button"
-              title={
-                isStatusPending
-                  ? t({ ko: "처리 중…", en: "Processing…" })
-                  : undefined
-              }
-            >
-              {isCancelReasonEditable && cancelReasonChanged
-                ? t({ ko: "사유 업데이트", en: "Update Reason" })
-                : t({ ko: "상태 적용", en: "Apply Status" })}
-            </Button>
           </div>
         </>
       )}
