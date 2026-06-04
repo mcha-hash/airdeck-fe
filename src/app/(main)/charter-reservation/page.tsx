@@ -5,13 +5,20 @@ import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { ReservationListPanel } from "@/components/charter-reservation/reservation-list-panel";
-import type { ScheduleDayTick } from "@/components/charter-reservation/reservation-timeline-view";
+import type {
+  ScheduleDayTick,
+  ScheduleFlightDetail,
+} from "@/components/charter-reservation/reservation-timeline-view";
 import { ReservationDetailPanel } from "@/components/charter-reservation/reservation-detail-panel";
 import { Plus } from "lucide-react";
 import { useReservationList, type Reservation } from "@/services/reservation";
 import { useCompanyList } from "@/services/company";
 import { useQueries } from "@tanstack/react-query";
-import { fetchScheduleList, scheduleKeys } from "@/services/schedule";
+import {
+  fetchScheduleList,
+  formatLocalTime,
+  scheduleKeys,
+} from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   getPresetRange,
@@ -124,13 +131,45 @@ function ReservationPageInner() {
     const schedules = scheduleCountQueries[i]?.data ?? [];
     scheduleCountMap[rid] = schedules.length;
     let filtered = 0;
-    const byDay = new Map<string, { status: string; count: number }>();
+    const byDay = new Map<
+      string,
+      { status: string; count: number; flights: ScheduleFlightDetail[] }
+    >();
     for (const s of schedules) {
       const fd = s.flightDate;
       if (fd) {
+        // 편별 호버 툴팁용 상세 — 콜사인/노선/시각 + PIC·SIC 결손 단계화(취소편 제외)
+        const crew = s.crew ?? [];
+        const hasPic = crew.some(
+          (c) => (c.role ?? "").toUpperCase() === "PIC",
+        );
+        const hasSic = crew.some(
+          (c) => (c.role ?? "").toUpperCase() === "SIC",
+        );
+        const canceled = (s.status ?? "").toUpperCase() === "CANCELED";
+        const flight: ScheduleFlightDetail = {
+          id: s.id ?? undefined,
+          callsign: s.callsign ?? undefined,
+          scheduleNo: s.scheduleNo ?? undefined,
+          status: s.status ?? "",
+          dep: s.departureHeliportId ?? undefined,
+          arr: s.arrivalHeliportId ?? undefined,
+          etd: formatLocalTime(s.etd),
+          eta: formatLocalTime(s.eta),
+          missingPic: !hasPic && !canceled,
+          missingSic: hasPic && !hasSic && !canceled,
+        };
         const ex = byDay.get(fd);
-        if (ex) ex.count++;
-        else byDay.set(fd, { status: s.status ?? "", count: 1 });
+        if (ex) {
+          ex.count++;
+          ex.flights.push(flight);
+        } else {
+          byDay.set(fd, {
+            status: s.status ?? "",
+            count: 1,
+            flights: [flight],
+          });
+        }
       }
       if (
         fd &&
@@ -163,6 +202,10 @@ function ReservationPageInner() {
       date,
       status: v.status,
       count: v.count,
+      // 같은 날 여러 편은 ETD 오름차순 (시각 없는 편은 뒤로)
+      flights: v.flights.sort((a, b) =>
+        (a.etd || "99:99").localeCompare(b.etd || "99:99"),
+      ),
     })).sort((a, b) => a.date.localeCompare(b.date));
   });
   const aircraftsMap: Record<string, string[]> = {};

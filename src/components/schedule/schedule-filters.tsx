@@ -12,6 +12,8 @@ import { useReservationList } from "@/services/reservation";
 
 interface ScheduleFiltersProps {
   onFilter: (filters: FilterRecord) => void;
+  /** URL ?date= 진입 시 필터 UI 의 운항 기간을 동기화하기 위한 외부 주입 값. */
+  valueOverrides?: FilterRecord;
 }
 
 // BE/도메인 표준은 UPPERCASE_SNAKE (lib/status.ts SCHEDULE_STATUS, lib/validation.ts SCHEDULE_TRANSITIONS 와 동일).
@@ -26,7 +28,10 @@ export const scheduleStatuses = [
   "CANCELED",
 ];
 
-export function ScheduleFilters({ onFilter }: ScheduleFiltersProps) {
+export function ScheduleFilters({
+  onFilter,
+  valueOverrides,
+}: ScheduleFiltersProps) {
   const aircraftsQuery = useAircraftList({});
   const heliportsQuery = useHeliportList({});
   const reservationsQuery = useReservationList({});
@@ -89,6 +94,10 @@ export function ScheduleFilters({ onFilter }: ScheduleFiltersProps) {
   ];
 
   return (
-    <DynamicFilters filterConfig={scheduleFilterConfig} onFilter={onFilter} />
+    <DynamicFilters
+      filterConfig={scheduleFilterConfig}
+      onFilter={onFilter}
+      valueOverrides={valueOverrides}
+    />
   );
 }

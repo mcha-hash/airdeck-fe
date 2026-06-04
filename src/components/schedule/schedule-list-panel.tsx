@@ -128,6 +128,8 @@ interface ScheduleListPanelProps {
   activeStatus?: string;
   /** status bar 클릭 콜백. null = All 로 해제. */
   onStatusClick?: (status: string | null) => void;
+  /** URL ?date= 진입 시 필터 UI 동기화용 외부 주입 값. ScheduleFilters 로 전달. */
+  filterOverrides?: FilterRecord;
 }
 
 export function ScheduleListPanel({
@@ -142,6 +144,7 @@ export function ScheduleListPanel({
   isError = false,
   activeStatus,
   onStatusClick,
+  filterOverrides,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
 
@@ -559,7 +562,7 @@ export function ScheduleListPanel({
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none space-y-4">
-        <ScheduleFilters onFilter={onFilter} />
+        <ScheduleFilters onFilter={onFilter} valueOverrides={filterOverrides} />
         <ScheduleStatusCards
           schedules={schedules}
           activeStatus={activeStatus}

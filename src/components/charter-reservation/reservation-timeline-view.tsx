@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowUpDown,
   Calendar,
   CalendarClock,
@@ -9,7 +11,9 @@ import {
   ChevronRight,
   GanttChartSquare,
   Plane,
+  RotateCcw,
   Users,
+  X,
 } from "lucide-react";
 import {
   startOfYear,
@@ -73,8 +77,35 @@ const MONTH_LABELS_EN = [
 // 분기 경계 월 인덱스 (4월·7월·10월)
 const QUARTER_BOUNDARY = new Set([3, 6, 9]);
 
-/** 예약 바 하단에 찍는 일 단위 운항 틱. 같은 날 여러 편은 count 로 합산. */
-export type ScheduleDayTick = { date: string; status: string; count: number };
+// 요일 레이블 — 호버 툴팁 날짜 옆 표기. getDay() 0=일.
+const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
+const WEEKDAY_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** 운항 틱 호버 시 편별로 펼치는 상세. page.tsx 가 Schedule 에서 추출해 채운다. */
+export type ScheduleFlightDetail = {
+  id?: string;
+  callsign?: string;
+  scheduleNo?: string;
+  status: string;
+  dep?: string;
+  arr?: string;
+  /** HH:MM (없으면 빈 문자열) */
+  etd?: string;
+  eta?: string;
+  /** PIC 결손 (취소편 제외) */
+  missingPic?: boolean;
+  /** PIC 있고 SIC 결손 (취소편 제외) */
+  missingSic?: boolean;
+};
+
+/** 예약 바 하단에 찍는 일 단위 운항 틱. 같은 날 여러 편은 count 로 합산.
+ *  flights 는 호버 툴팁에서 편별로 펼치기 위한 상세 목록(있을 때만). */
+export type ScheduleDayTick = {
+  date: string;
+  status: string;
+  count: number;
+  flights?: ScheduleFlightDetail[];
+};
 
 // 작은 틱은 솔리드 fill 이 필요 — 배지의 bg-*/10 은 약함. SCHEDULE_STATUS 색조와 일치.
 const TICK_COLOR: Record<string, string> = {
@@ -108,6 +139,131 @@ function toYmd(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+// 라벨 열 고정 폭 (grid template 의 첫 번째 컬럼과 동일하게 유지)
+const LABEL_COL_WIDTH = 220;
+
+// 확대 오버레이 좌우 여백(px) — 뷰포트/스크롤바 가장자리에 딱 붙지 않도록 양쪽으로 띄움
+const OVERLAY_SIDE_GAP = 10;
+
+/** 주어진 요소에서 위로 올라가며 가로 스크롤 가능한 첫 번째 조상을 반환.
+ *  className 에 의존하지 않고 computedStyle.overflowX 로 판단 — 리팩터링에 강함. */
+function findScrollContainer(el: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur && cur !== document.documentElement) {
+    const ox = window.getComputedStyle(cur).overflowX;
+    if (ox === "auto" || ox === "scroll") return cur;
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
+/** 운항 틱 호버 시 그날의 편을 한 줄씩 펼치는 툴팁 본문.
+ *  [상태 dot/⚠ 크루결손] 콜사인·scheduleNo · DEP→ARR · ETD–ETA. flights 없으면 카운트만. */
+function DayFlightsTooltipContent({
+  tick,
+  t,
+}: {
+  tick: ScheduleDayTick;
+  t: (m: { ko: string; en: string }) => string;
+}) {
+  const dow = parseISO(tick.date).getDay();
+  const flights = tick.flights ?? [];
+  return (
+    <div className="space-y-1.5 min-w-[210px] max-w-[300px]">
+      {/* 헤더 — 날짜(요일) + 편수 */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-mono text-xs font-semibold tabular-nums text-foreground">
+          {tick.date}
+          <span className="ml-1 font-sans text-muted-foreground">
+            ({t({ ko: WEEKDAY_KO[dow], en: WEEKDAY_EN[dow] })})
+          </span>
+        </p>
+        <span className="text-xs text-muted-foreground shrink-0">
+          {t({
+            ko: `${tick.count}편`,
+            en: `${tick.count} flight${tick.count === 1 ? "" : "s"}`,
+          })}
+        </span>
+      </div>
+
+      {flights.length > 0 && (
+        <>
+          <div className="border-t border-border" />
+          <div className="flex flex-col gap-1">
+            {flights.map((f, i) => {
+              const missing = f.missingPic || f.missingSic;
+              const route =
+                f.dep || f.arr ? `${f.dep ?? "—"}→${f.arr ?? "—"}` : null;
+              const time =
+                f.etd || f.eta ? `${f.etd || "—"}–${f.eta || "—"}` : null;
+              const rowClass =
+                "flex items-center gap-1.5 text-xs rounded px-1 -mx-1 py-0.5";
+              const inner = (
+                <>
+                  {/* 상태 dot — 크루 결손이면 경고 아이콘으로 대체 */}
+                  {missing ? (
+                    <AlertTriangle
+                      className={cn(
+                        "h-3 w-3 shrink-0",
+                        f.missingPic
+                          ? "text-red-500 dark:text-red-400"
+                          : "text-amber-500 dark:text-amber-400",
+                      )}
+                      aria-label={f.missingPic ? "PIC 미배정" : "SIC 미배정"}
+                    />
+                  ) : (
+                    <span
+                      className={cn(
+                        "h-2 w-2 rounded-full shrink-0",
+                        TICK_COLOR[(f.status ?? "").toUpperCase()] ??
+                          "bg-foreground/50",
+                      )}
+                    />
+                  )}
+                  <span className="font-medium text-foreground truncate max-w-[96px] group-hover:text-accent-foreground">
+                    {f.callsign || f.scheduleNo || "-"}
+                  </span>
+                  {route && (
+                    <span className="font-mono text-muted-foreground group-hover:text-accent-foreground">
+                      {route}
+                    </span>
+                  )}
+                  {time && (
+                    <span className="ml-auto font-mono tabular-nums text-muted-foreground shrink-0 group-hover:text-accent-foreground">
+                      {time}
+                    </span>
+                  )}
+                </>
+              );
+              // id 있으면 스케줄 상세로 이동하는 Link, 없으면 정적 행
+              return f.id ? (
+                <Link
+                  key={f.id}
+                  href={`/schedule?id=${encodeURIComponent(f.id)}&date=${tick.date}`}
+                  className={cn(
+                    rowClass,
+                    "group cursor-pointer hover:bg-accent transition-colors",
+                  )}
+                  title={t({
+                    ko: "스케줄 상세로 이동",
+                    en: "Open schedule detail",
+                  })}
+                >
+                  {inner}
+                </Link>
+              ) : (
+                <div key={i} className={rowClass}>
+                  {inner}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ReservationTimelineView({
   reservations,
   selectedId,
@@ -123,6 +279,128 @@ export function ReservationTimelineView({
   const [sortBy, setSortBy] = React.useState<
     "startDate" | "contractNo" | "company"
   >("startDate");
+  // 바 클릭 시 확대 오버레이 대상. null 이면 닫힘.
+  const [zoomTarget, setZoomTarget] = React.useState<Reservation | null>(null);
+  // 오버레이 스트립 가로 확대/축소 배율(마우스 휠). zoomTarget 변경 시 1로 리셋.
+  const [zoom, setZoom] = React.useState(1);
+  // 오버레이 위치·폭 — 스크롤 컨테이너의 scrollLeft + clientWidth 기반으로 실시간 추적.
+  // overlayLeft: 바 셀 왼쪽 기준 오버레이 left(px). overlayWidth: 오버레이 가시 폭(px).
+  const [overlayLeft, setOverlayLeft] = React.useState(0);
+  const [overlayWidth, setOverlayWidth] = React.useState(0);
+  const overlayContainerRef = React.useRef<HTMLDivElement>(null);
+  const gridRef = React.useRef<HTMLDivElement>(null);
+  const stripRef = React.useRef<HTMLDivElement>(null);
+  const closeButtonRef = React.useRef<HTMLButtonElement>(null);
+
+  React.useEffect(() => {
+    setZoom(1);
+  }, [zoomTarget]);
+
+  // Esc 키로 오버레이 닫기
+  React.useEffect(() => {
+    if (!zoomTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomTarget(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [zoomTarget]);
+
+  // 오버레이 열릴 때 닫기 버튼에 포커스
+  React.useEffect(() => {
+    if (zoomTarget) {
+      // 다음 프레임에서 포커스 — DOM 렌더 완료 후
+      const id = requestAnimationFrame(() => closeButtonRef.current?.focus());
+      return () => cancelAnimationFrame(id);
+    }
+  }, [zoomTarget]);
+
+  // 오버레이 위치/폭 추적 — 스크롤 컨테이너 기반.
+  // 오버레이는 바 셀(absolute) 안에 있어 그리드 폭(min 1180px)에 종속됨.
+  // 패널이 좁아 그리드가 가로 스크롤될 때 오버레이가 화면 밖으로 밀리는 문제를 해결:
+  //   overlayLeft  = scrollContainer.scrollLeft      (스크롤 위치만큼 바 셀 안에서 우측 이동 → 뷰포트 좌측 220px 에 고정)
+  //   overlayWidth = scrollContainer.clientWidth - LABEL_COL_WIDTH  (sticky 라벨 열 폭 제외한 가시 폭)
+  // 이 계산으로 어떤 scrollLeft 값에서도 오버레이 뷰포트-left = 220px, right = clientWidth 로 일정.
+  React.useEffect(() => {
+    if (!zoomTarget) return;
+    const root = overlayContainerRef.current;
+    if (!root) return;
+    const sc = findScrollContainer(root);
+    if (!sc) return;
+
+    const update = () => {
+      const left = sc.scrollLeft;
+      // 좌측 여백만큼 바 셀 안에서 우측으로 더 밀어 뷰포트 좌측에서 띄운다.
+      setOverlayLeft(left + OVERLAY_SIDE_GAP);
+      // 가시 폭(sticky 라벨 열 제외)과 바 셀 우측 경계(=12월 끝) 중 작은 값으로 클램프.
+      // 그리드가 스크롤 컨테이너보다 좁으면(패널이 넓을 때) 오버레이가 12월을 넘어
+      // 빈 공간까지 뻗는 문제를 방지한다.
+      // 폭에서 좌우 여백(2×)을 빼 양쪽 가장자리와 띄운다.
+      const visibleWidth =
+        sc.clientWidth - LABEL_COL_WIDTH - OVERLAY_SIDE_GAP * 2;
+      const gridWidth = gridRef.current?.offsetWidth ?? sc.scrollWidth;
+      const availableWidth =
+        gridWidth - LABEL_COL_WIDTH - left - OVERLAY_SIDE_GAP * 2;
+      setOverlayWidth(Math.max(0, Math.min(visibleWidth, availableWidth)));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(sc);
+    sc.addEventListener("scroll", update, { passive: true });
+    return () => {
+      ro.disconnect();
+      sc.removeEventListener("scroll", update);
+    };
+  }, [zoomTarget]);
+
+  // 마우스 휠 확대/축소 + 드래그 패닝(PDF 읽기 모드처럼 손으로 잡아 좌우 이동).
+  // 콘텐츠 폭은 width:zoom*100% (네이티브 overflow 라 측정 불필요).
+  React.useEffect(() => {
+    const container = stripRef.current;
+    if (!container) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) =>
+        Math.min(8, Math.max(1, e.deltaY < 0 ? z * 1.15 : z / 1.15)),
+      );
+    };
+
+    // 포인터 드래그 패닝 — zoom>1 로 오버플로된 스트립을 좌우로 끌어 이동.
+    let panning = false;
+    let startX = 0;
+    let startScroll = 0;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      panning = true;
+      startX = e.clientX;
+      startScroll = container.scrollLeft;
+      container.setPointerCapture(e.pointerId);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!panning) return;
+      container.scrollLeft = startScroll - (e.clientX - startX);
+    };
+    const endPan = (e: PointerEvent) => {
+      if (!panning) return;
+      panning = false;
+      if (container.hasPointerCapture(e.pointerId)) {
+        container.releasePointerCapture(e.pointerId);
+      }
+    };
+
+    container.addEventListener("wheel", onWheel, { passive: false });
+    container.addEventListener("pointerdown", onPointerDown);
+    container.addEventListener("pointermove", onPointerMove);
+    container.addEventListener("pointerup", endPan);
+    container.addEventListener("pointercancel", endPan);
+    return () => {
+      container.removeEventListener("wheel", onWheel);
+      container.removeEventListener("pointerdown", onPointerDown);
+      container.removeEventListener("pointermove", onPointerMove);
+      container.removeEventListener("pointerup", endPan);
+      container.removeEventListener("pointercancel", endPan);
+    };
+  }, [zoomTarget]);
 
   const currentYear = new Date().getFullYear();
   const isCurrentYear = year === currentYear;
@@ -182,7 +460,7 @@ export function ReservationTimelineView({
   })();
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={overlayContainerRef} className="flex flex-col gap-3">
       {/* 헤더 액션 행 — [h3] [올해] [<] [year display] [>] ··· [Sort Select] */}
       <div className="flex items-center gap-2 flex-wrap">
         <h3 className="text-sm font-semibold">
@@ -286,6 +564,7 @@ export function ReservationTimelineView({
       ) : (
         /* Grid 본체 — overflow-x-auto 는 부모(list-panel)가 담당 */
         <div
+          ref={gridRef}
           className="rounded-lg border border-border shadow-sm"
           style={{
             display: "grid",
@@ -344,6 +623,10 @@ export function ReservationTimelineView({
             const companyName =
               (r.companyId && companyMap[r.companyId]) || r.companyId || "-";
             const isSelected = selectedId === r.id;
+            const isZoomed =
+              !!zoomTarget &&
+              (zoomTarget.id ?? zoomTarget.contractNo) ===
+                (r.id ?? r.contractNo);
             const durationDays =
               differenceInCalendarDays(parseISO(rawEnd), parseISO(rawStart)) +
               1;
@@ -422,6 +705,7 @@ export function ReservationTimelineView({
                           minWidth: "6px",
                         }}
                         onClick={() => onSelect(r)}
+                        onDoubleClick={() => setZoomTarget(isZoomed ? null : r)}
                         aria-label={
                           r.contractNo ?? t({ ko: "예약", en: "Reservation" })
                         }
@@ -577,21 +861,288 @@ export function ReservationTimelineView({
                             <TooltipContent
                               side="top"
                               hideArrow
-                              className="bg-popover text-popover-foreground border border-border shadow-md rounded-md px-2.5 py-1.5 space-y-0.5"
+                              className="bg-popover text-popover-foreground border border-border shadow-md rounded-md p-2.5"
                             >
-                              <p className="font-mono text-xs font-semibold tabular-nums text-foreground">
-                                {tk.date}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {t({
-                                  ko: `${tk.count}편`,
-                                  en: `${tk.count} flight${tk.count === 1 ? "" : "s"}`,
-                                })}
-                              </p>
+                              <DayFlightsTooltipContent tick={tk} t={t} />
                             </TooltipContent>
                           </Tooltip>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {/* 확대 오버레이 — 클릭한 행 바로 아래, 스크롤 컨테이너 가시 폭에 맞춰 floating.
+                      overlayLeft/overlayWidth 는 scrollContainer 의 scrollLeft + clientWidth 기반으로
+                      계산되어 패널 폭/가로 스크롤에 무관하게 항상 뷰포트 내부에 고정됨. */}
+                  {isZoomed && (
+                    <div
+                      className="absolute top-full z-40 mt-1 rounded-lg border border-border ring-1 ring-black/10 dark:ring-white/30 shadow-xl p-3 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-150"
+                      style={{
+                        // frosted-glass 배경 — fleet FlightPopover 와 동일 처리.
+                        // bg-card 와 specificity 충돌을 피해 inline 으로 직접 지정.
+                        backgroundColor:
+                          "color-mix(in oklch, var(--card) 10%, transparent)",
+                        backdropFilter: "blur(10px) saturate(100%)",
+                        WebkitBackdropFilter: "blur(10px) saturate(100%)",
+                        ...(overlayWidth > 0
+                          ? { left: overlayLeft, width: overlayWidth }
+                          : { left: 0, right: 0 }),
+                      }}
+                      data-testid="reservation-zoom-overlay"
+                      role="region"
+                      aria-label={t({
+                        ko: `${r.contractNo ?? "예약"} 확대 보기`,
+                        en: `${r.contractNo ?? "Reservation"} zoom view`,
+                      })}
+                    >
+                      {/* 헤더 1행 — 계약번호 + 회사 + 상태/목적 배지 */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                          <span className="font-mono font-semibold text-sm">
+                            {r.contractNo ?? "-"}
+                          </span>
+                          <span className="text-xs text-muted-foreground truncate max-w-[180px]">
+                            {companyName}
+                          </span>
+                          {r.status && (
+                            <StatusBadge
+                              config={RESERVATION_STATUS}
+                              value={r.status}
+                            />
+                          )}
+                          {r.purpose && (
+                            <StatusBadge
+                              config={RESERVATION_PURPOSE}
+                              value={r.purpose}
+                            />
+                          )}
+                        </div>
+                        {/* 닫기 버튼 — 1행 우측 고정 */}
+                        <Button
+                          ref={closeButtonRef}
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0"
+                          onClick={() => setZoomTarget(null)}
+                          aria-label={t({ ko: "닫기", en: "Close" })}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+
+                      {/* 헤더 2행 — 메타 칩 + 상세 보기 버튼 */}
+                      <div className="flex items-center gap-3 flex-wrap">
+                        {typeof r.passengerCount === "number" && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="tabular-nums font-semibold text-foreground">
+                              {r.passengerCount}
+                            </span>
+                            {t({ ko: "명", en: "pax" })}
+                          </span>
+                        )}
+                        {typeof scheduleCount === "number" && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Plane className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="tabular-nums font-semibold text-foreground">
+                              {scheduleFilteredCount ?? 0}/{scheduleCount}
+                            </span>
+                            {t({ ko: "편", en: "segs" })}
+                          </span>
+                        )}
+                        {nextFlightDate && (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <CalendarClock
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span className="font-mono tabular-nums text-foreground">
+                              {nextFlightDate}
+                            </span>
+                          </span>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="ml-auto h-7 text-xs"
+                          onClick={() => {
+                            onSelect(r);
+                            setZoomTarget(null);
+                          }}
+                        >
+                          {t({ ko: "상세 보기", en: "Details" })}
+                        </Button>
+                      </div>
+
+                      {/* 확대 기간 스트립 — 예약 기간을 좌우 꽉 채워 펼침 */}
+                      <div className="space-y-1">
+                        {/* 날짜 레일 + 줌 컨트롤 */}
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            {rawStart}
+                          </span>
+                          <div className="flex-1 flex items-center justify-center gap-1">
+                            <span className="text-xs text-foreground">
+                              <span className="font-semibold tabular-nums">
+                                {durationDays}
+                              </span>{" "}
+                              {t({
+                                ko: "일",
+                                en: durationDays === 1 ? "day" : "days",
+                              })}
+                            </span>
+                          </div>
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            {rawEnd}
+                          </span>
+                        </div>
+
+                        {/* 스트립 본체 — 네이티브 overflow-x-auto + scrollbar-thin-themed(앱 ScrollArea 와 시각 일치).
+                            네이티브 스크롤은 content 폭(zoom) 변경 시 thumb 를 브라우저가 동기 갱신 → resize 불필요.
+                            globals 의 min-width:max-content override 는 Radix viewport 전용이라 네이티브 div 와 무관 →
+                            width:zoom*100% 만으로 1×=오버플로 없음(스크롤바 숨김), zoom>1=비례 오버플로+패닝. */}
+                        <div
+                          ref={stripRef}
+                          className={cn(
+                            "relative h-12 w-full rounded-md select-none cursor-grab active:cursor-grabbing",
+                            // 1× 에서는 콘텐츠 폭이 100% 라 스크롤 불필요 — 서브픽셀 반올림으로
+                            // 생기는 불필요한 가로 스크롤바를 숨긴다. 확대(zoom>1) 시에만 패닝 허용.
+                            zoom > 1
+                              ? "overflow-x-auto scrollbar-thin-themed"
+                              : "overflow-x-hidden",
+                          )}
+                          aria-label={t({
+                            ko: "운항 일정 스트립. 마우스 휠로 확대/축소",
+                            en: "Flight schedule strip. Scroll to zoom",
+                          })}
+                        >
+                          <div
+                            className="relative h-full"
+                            style={{ width: `${zoom * 100}%` }}
+                          >
+                            {/* 배경 바 */}
+                            <div
+                              className={cn(
+                                "absolute inset-0 rounded-md border",
+                                statusColor,
+                              )}
+                            />
+                            {/* 틱 트랙 — 좌우 10px 안쪽으로 inset 해 둥근 모서리/클리핑에서 첫·마지막 틱이 잘리지 않게.
+                                positioned(absolute) 라 내부 틱의 left:% 가 이 트랙 기준이 된다. */}
+                            <div className="absolute inset-y-0 left-2.5 right-2.5">
+                            {/* 오늘 마커 — 예약 기간 안에 오늘이 포함될 때만. 틱과 동일 좌표 매핑이라 줌에 함께 스케일 */}
+                            {(() => {
+                              const off = differenceInCalendarDays(
+                                new Date(),
+                                parseISO(rawStart),
+                              );
+                              if (off < 0 || off > durationDays - 1)
+                                return null;
+                              const pct =
+                                durationDays <= 1
+                                  ? 50
+                                  : (off / (durationDays - 1)) * 100;
+                              return (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div
+                                      className="absolute top-0 bottom-0 w-0.5 -translate-x-1/2 bg-red-500 shadow-[0_0_0_1px_rgba(255,255,255,0.6)] z-[5]"
+                                      style={{ left: `${pct}%` }}
+                                      aria-label={t({
+                                        ko: "오늘",
+                                        en: "Today",
+                                      })}
+                                    />
+                                  </TooltipTrigger>
+                                  <TooltipContent
+                                    side="top"
+                                    hideArrow
+                                    className="bg-popover text-popover-foreground border border-border shadow-md rounded-md px-2.5 py-1.5"
+                                  >
+                                    <p className="text-xs font-medium text-foreground">
+                                      {t({ ko: "오늘", en: "Today" })}
+                                    </p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              );
+                            })()}
+                            {/* 운항 틱 */}
+                            {((r.id && scheduleDatesMap[r.id]) || []).map(
+                              (tk) => {
+                                const off = differenceInCalendarDays(
+                                  parseISO(tk.date),
+                                  parseISO(rawStart),
+                                );
+                                if (off < 0 || off > durationDays - 1)
+                                  return null;
+                                const pct =
+                                  durationDays <= 1
+                                    ? 50
+                                    : (off / (durationDays - 1)) * 100;
+                                return (
+                                  <Tooltip key={tk.date}>
+                                    <TooltipTrigger asChild>
+                                      <button
+                                        type="button"
+                                        className={cn(
+                                          "absolute top-2 bottom-2 w-1 -translate-x-1/2 rounded-sm z-10",
+                                          TICK_COLOR[tk.status] ??
+                                            "bg-foreground/50",
+                                        )}
+                                        style={{ left: `${pct}%` }}
+                                        aria-label={`${tk.date} · ${tk.count}`}
+                                      />
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                      side="top"
+                                      hideArrow
+                                      className="bg-popover text-popover-foreground border border-border shadow-md rounded-md p-2.5"
+                                    >
+                                      <DayFlightsTooltipContent
+                                        tick={tk}
+                                        t={t}
+                                      />
+                                    </TooltipContent>
+                                  </Tooltip>
+                                );
+                              },
+                            )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 줌 컨트롤 행 — 힌트 텍스트 + 배율 표시 + 리셋 버튼 */}
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="text-xs text-muted-foreground">
+                            {t({
+                              ko: "마우스 휠로 확대/축소",
+                              en: "Scroll to zoom",
+                            })}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                              {zoom.toFixed(1)}×
+                            </span>
+                            {zoom > 1 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={() => setZoom(1)}
+                                aria-label={t({
+                                  ko: "축소 복귀",
+                                  en: "Reset zoom",
+                                })}
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>

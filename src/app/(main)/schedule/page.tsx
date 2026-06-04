@@ -209,6 +209,7 @@ function SchedulePageInner() {
               onCreate={handleCreate}
               activeStatus={filters.status}
               onStatusClick={handleStatusClick}
+              filterOverrides={{ dateRange: filters.dateRange }}
               isLoading={listQuery.isLoading}
               isError={listQuery.isError}
             />

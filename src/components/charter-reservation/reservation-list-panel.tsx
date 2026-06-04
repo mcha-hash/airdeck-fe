@@ -188,34 +188,41 @@ export function ReservationListPanel({
       </div>
 
       {viewMode === "timeline" ? (
-        <div className="flex-1 min-h-0 overflow-auto pr-4">
-          {isLoading ? (
-            <div data-testid="reservation-list-loading">
-              <SkeletonCard count={4} />
+        // §7 예외 패턴 (가로 스크롤 + 가로 sticky 좌/상 컬럼): 외부 wrapper(overflow-hidden) +
+        // ScrollArea type="always". 타임라인 그리드(minWidth 1180)가 가로 스크롤되며 sticky 라벨/헤더를 가짐.
+        <div className="flex-1 min-h-0 overflow-hidden">
+          {/* pr-3: 세로 thumb 가 콘텐츠 밖 여백에 위치 / 내부 pb-3: 가로 thumb 가 마지막 행과 겹치지 않게 (schedule-list-panel 패턴) */}
+          <ScrollArea type="always" className="h-full w-full pr-3">
+            <div className="pb-3">
+              {isLoading ? (
+                <div data-testid="reservation-list-loading">
+                  <SkeletonCard count={4} />
+                </div>
+              ) : isError ? (
+                <Card className="p-8" data-testid="reservation-list-error">
+                  <div className="text-center text-destructive">
+                    <p className="text-sm">
+                      {t({
+                        ko: "예약 목록을 불러오지 못했습니다",
+                        en: "Failed to load reservations",
+                      })}
+                    </p>
+                  </div>
+                </Card>
+              ) : (
+                <ReservationTimelineView
+                  reservations={reservations}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                  companyMap={companyMap}
+                  scheduleCountMap={scheduleCountMap}
+                  scheduleFilteredCountMap={scheduleFilteredCountMap}
+                  scheduleDatesMap={scheduleDatesMap}
+                  nextFlightDateMap={nextFlightDateMap}
+                />
+              )}
             </div>
-          ) : isError ? (
-            <Card className="p-8" data-testid="reservation-list-error">
-              <div className="text-center text-destructive">
-                <p className="text-sm">
-                  {t({
-                    ko: "예약 목록을 불러오지 못했습니다",
-                    en: "Failed to load reservations",
-                  })}
-                </p>
-              </div>
-            </Card>
-          ) : (
-            <ReservationTimelineView
-              reservations={reservations}
-              selectedId={selectedId}
-              onSelect={onSelect}
-              companyMap={companyMap}
-              scheduleCountMap={scheduleCountMap}
-              scheduleFilteredCountMap={scheduleFilteredCountMap}
-              scheduleDatesMap={scheduleDatesMap}
-              nextFlightDateMap={nextFlightDateMap}
-            />
-          )}
+          </ScrollArea>
         </div>
       ) : (
         <ScrollArea className="flex-1 min-h-0 pr-4">

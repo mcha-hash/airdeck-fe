@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.9.0      |
+| 버전        | 1.9.1      |
 | 작성일      | 2026-04-17 |
-| 최종 수정일 | 2026-05-21 |
+| 최종 수정일 | 2026-06-04 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -29,6 +29,7 @@
 | 1.8.1 | 2026-05-20 | junghoon | §7 공통 규칙 — sticky thead + border wrapper 조합 패턴 명문화: table wrapper div 에 `isolate` 필수. tbody DOM 순서 문제로 z-index 단독으로는 불충분하며 격리된 stacking context 로 해결. schedule-list-panel grid viewMode 적용 사례 반영 |
 | 1.8.2 | 2026-05-21 | junghoon | §7 Tooltip — **TooltipContent 톤을 라이트 카드 톤으로 표준화**. shadcn 기본 `bg-foreground text-background` 는 라이트 모드에서도 어두운 콘트라스트가 강해 카드/패널 위에서 시각 부조화. 모든 TooltipContent 에 `bg-popover text-popover-foreground border border-border shadow-md` + `hideArrow` 적용. Arrow 가 컴포넌트 내부에서 `fill-foreground` 하드코딩이라 background override 와 색 불일치 → hideArrow 필수. 에러 보조 텍스트 색도 라이트 카드 톤 가정으로 `text-red-700 dark:text-red-300` 으로 변경. fleet-schedule-timeline ATD/ATA 마커, session-countdown, backend-status 적용 사례 반영 |
 | 1.9.0 | 2026-05-21 | junghoon | §7 "다이얼로그 (Dialog)" 신설 — shadcn 기본 `bg-background border shadow-lg` + `bg-black/50` overlay 는 다크모드에서 다이얼로그가 페이지 main(`bg-muted/40` 합성색) 보다 어두워 "구멍" 처럼 묻히고 검정 overlay 가 다크 네이비 다이얼로그와 색상 분리 안 되는 문제. **Content** 는 `bg-popover text-popover-foreground border dark:border-white/15 shadow-lg dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)]`, **Overlay** 는 `bg-black/5 backdrop-blur-xs dark:bg-primary/5` 표준화. 검정 강한 dim 대신 frosted glass + 브랜드 보라 미세 틴트로 chromatic 분리. Tooltip §7 정책과 톤 계열 통일. dialog/alert-dialog 프리미티브 반영, Sheet 는 별도 정책 (사이드 드로어 특성) |
+| 1.9.1 | 2026-06-04 | junghoon | §7 ScrollArea — **동적 폭/줌 콘텐츠 예외 패턴 신설**: 콘텐츠 폭이 인라인 `style.width` 로 런타임에 바뀌는 스크롤(줌·애니메이션·JS 계산 폭)은 Radix `<ScrollArea>` 금지. Radix 는 thumb 를 내부 ResizeObserver 로만 갱신해 style.width 변경을 **resize 이벤트 전까지 반영 못 함**("정지 시 thumb 가 트랙 전체로 꽉참 → 패널 미세 이동 시에만 비례") + `[data-slot=scroll-area-viewport] > div { min-width: max-content }` override 가 absolute-only 자식 오버플로 계산 방해. → 네이티브 `overflow-x-auto` + **정의된** `scrollbar-thin-themed` 유틸 사용(브라우저가 폭 변경 동기 반영, override 무관). reservation-timeline-view 확대 오버레이 디버깅 사례 반영 |
 
 ---
 
@@ -956,7 +957,7 @@ const filename = `PAX_${scheduleNo}_${flightDate}.pdf`;  // safe(...) 누락 →
 
 ### 스크롤 영역 (ScrollArea)
 
-shadcn `<ScrollArea>` (Radix Primitive 기반, `@/components/ui/scroll-area`) 가 **모든 스크롤 컨테이너의 표준**. native `overflow-x-auto` / `overflow-y-auto` 는 신규 코드에서 지양 (기존 코드는 ScrollArea 로 마이그레이션 권장). 임의 webkit scrollbar 클래스(`custom-scrollbar`, `scrollbar-thin` 등 — `globals.css` 에 정의되지 않은 no-op) 사용 금지.
+shadcn `<ScrollArea>` (Radix Primitive 기반, `@/components/ui/scroll-area`) 가 **모든 스크롤 컨테이너의 표준**. native `overflow-x-auto` / `overflow-y-auto` 는 신규 코드에서 지양 (기존 코드는 ScrollArea 로 마이그레이션 권장). 임의 webkit scrollbar 클래스(`custom-scrollbar`, `scrollbar-thin` 등 — `globals.css` 에 정의되지 않은 no-op) 사용 금지. **단, 콘텐츠 폭이 런타임에 변하는 줌/애니메이션 스크롤은 예외** — Radix ScrollArea 대신 네이티브 + `globals.css` 에 *정의된* `scrollbar-thin-themed` 유틸을 사용한다 (아래 "예외 패턴 (동적 폭/줌 콘텐츠)" 참조).
 
 **기준 패턴 (vertical-only 리스트 — `daily-flight-log-list-panel.tsx` L120/L152 표준)**
 
@@ -997,6 +998,42 @@ shadcn `<ScrollArea>` (Radix Primitive 기반, `@/components/ui/scroll-area`) �
 - 외부 wrapper 가 `flex-1 min-h-0 overflow-hidden` — ScrollArea 자체에 flex-1 만 주면 viewport height 0 으로 계산되는 케이스가 있음 (가로 스크롤 + 큰 minWidth)
 - ScrollBar `z-50` 보다 sticky 자식 z-index 가 낮아야 (≤ `z-40`) scrollbar 가 가려지지 않음
 - 가로 스크롤이 주 용도면 `type="always"` — `"hover"` default 는 horizontal scrollbar 발견성 낮음
+
+**예외 패턴 (동적 폭/줌 콘텐츠 — Radix ScrollArea 금지, 네이티브 + `scrollbar-thin-themed`)**
+
+콘텐츠 폭이 **인라인 `style.width` 로 런타임에 변하는** 스크롤 컨테이너(줌, 애니메이션, JS 계산 폭)에는 Radix `<ScrollArea>` 를 쓰지 않는다. 두 가지 결함이 겹친다:
+
+1. Radix 는 thumb 크기·노출을 **내부 ResizeObserver** 로 계산하는데, `style.width` 만 바뀌는 변경은 **resize 이벤트가 오기 전까지 thumb 에 반영되지 않는다** → "정지 시 thumb 가 트랙 전체로 꽉 차 있다가, 리사이저블 패널을 살짝 움직이면 그제야 비율이 맞춰지는" 버그.
+2. 위 공통 규칙의 `[data-slot="scroll-area-viewport"] > div { min-width: max-content }` override 가 **absolute-only 자식의 max-content 를 0 으로** 만들어 `scrollWidth > clientWidth` 오버플로 계산을 방해한다.
+
+→ 이 경우 **네이티브 `overflow-x-auto` + `scrollbar-thin-themed`** (globals.css 에 정의된 유틸 — ScrollArea thumb 와 시각 일치) 를 쓴다. 네이티브 스크롤바는 콘텐츠 폭 변경을 브라우저가 **동기 반영**하므로 resize 없이 정확하고, viewport override 의 영향도 받지 않아 `width: <zoom>*100%` 만으로 결정적으로 동작한다.
+
+```tsx
+// 줌 가능한 스트립 (reservation-timeline-view 확대 오버레이 사례)
+<div
+  ref={stripRef}  // wheel 리스너 부착 대상 (아래)
+  className="relative h-12 w-full overflow-x-auto scrollbar-thin-themed rounded-md"
+>
+  <div className="relative h-full" style={{ width: `${zoom * 100}%` }}>
+    {/* 배경 바 + 틱(absolute, left:%). zoom>1 이면 넘쳐 네이티브 스크롤바 노출, thumb ≈ 1/zoom */}
+  </div>
+</div>
+
+// 휠로 줌 — 페이지 스크롤 방지 위해 네이티브 컨테이너에 non-passive wheel 리스너
+React.useEffect(() => {
+  const el = stripRef.current;
+  if (!el) return;
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    setZoom((z) => Math.min(8, Math.max(1, e.deltaY < 0 ? z * 1.15 : z / 1.15)));
+  };
+  el.addEventListener("wheel", onWheel, { passive: false });
+  return () => el.removeEventListener("wheel", onWheel);
+}, [zoomTarget]);
+```
+
+- `scrollbar-thin-themed` **외의** 임의 webkit 클래스(미정의 no-op) 는 여전히 금지 — 이 유틸만 사용.
+- 이 예외는 **콘텐츠 폭이 런타임에 변하는** 경우 한정. 정적/단순 폭 스크롤은 위 기준 패턴(ScrollArea) 그대로.
 
 **공통 규칙**
 

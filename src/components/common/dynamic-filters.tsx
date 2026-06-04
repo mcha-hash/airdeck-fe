@@ -106,6 +106,9 @@ export type FilterRecord = Record<string, FilterValue>;
 interface DynamicFiltersProps {
   filterConfig: FilterFieldConfig[];
   onFilter: (filters: FilterRecord) => void;
+  /** 외부 주입 값 — URL ?date= 등으로 부모가 특정 필드를 강제할 때 내부 필터 상태에 병합한다.
+   *  표시 동기화 전용 (onFilter 는 호출하지 않음 — 부모가 이미 자체 상태로 fetch 중). */
+  valueOverrides?: FilterRecord;
 }
 
 const createDefaultDateRange = () => {
@@ -146,11 +149,22 @@ const getInitialState = (config: FilterFieldConfig[]) => {
 export function DynamicFilters({
   filterConfig,
   onFilter,
+  valueOverrides,
 }: DynamicFiltersProps) {
   const { t } = useLanguage();
   const [filters, setFilters] = React.useState<FilterRecord>(() =>
     getInitialState(filterConfig)
   );
+
+  // 외부 주입 값 동기화 — 내용 기준 key 로 비교해 같은 값 재주입 시 무한 루프 방지.
+  // (Date 는 JSON.stringify 가 ISO 문자열로 직렬화 → 내용 변화만 감지.)
+  const overridesKey = valueOverrides ? JSON.stringify(valueOverrides) : "";
+  React.useEffect(() => {
+    if (!valueOverrides) return;
+    setFilters((prev) => ({ ...prev, ...valueOverrides }));
+    // overridesKey 가 valueOverrides 내용 변화를 대표
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overridesKey]);
 
   const handleValueChange = (name: string, value: FilterValue) => {
     setFilters((prev) => {
