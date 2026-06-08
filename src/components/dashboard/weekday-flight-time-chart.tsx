@@ -13,7 +13,7 @@ import {
   LabelList,
 } from "recharts";
 import { format } from "date-fns";
-import { CalendarIcon, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,7 +36,7 @@ import { localTimeToMinutes, todayInTz } from "./_constants";
 // ── 타입 ──────────────────────────────────────────────────────────────────
 
 type Period = "week" | "month" | "year";
-type Aggregation = "sum" | "avg";
+type Aggregation = "sum" | "count";
 
 interface FlightBar {
   label: string;
@@ -201,8 +201,9 @@ function buildBars(
     }
   }
 
+  // sum = 비행시간(분) 합계, count = 운항 편수
   const agg = (sum: number, cnt: number) =>
-    aggregation === "avg" && cnt > 0 ? Math.round(sum / cnt) : Math.round(sum);
+    aggregation === "count" ? cnt : Math.round(sum);
 
   return Array.from({ length: n }, (_, idx) => ({
     label: period === "week" ? (dayLabels[idx] ?? String(idx)) : String(idx + 1),
@@ -224,12 +225,6 @@ function formatHm(totalMinutes: number): string {
   return `${h}h ${m}m`;
 }
 
-// ── Y축 포매터 ────────────────────────────────────────────────────────────
-
-function yTickFormatter(minutes: number): string {
-  return `${Math.floor(minutes / 60)}h`;
-}
-
 // ── 호버 시 전체 값 라벨 ──────────────────────────────────────────────────
 
 function compactHm(totalMinutes: number): string {
@@ -242,6 +237,7 @@ function compactHm(totalMinutes: number): string {
 
 // 각 데이터 포인트 라벨 — 기본 숨김, hovered=true 면 opacity 트랜지션으로 스윽 드러남.
 // 계획=점 위, 실적=점 아래로 분리(dy)해 충돌 완화. 0 은 미표시.
+// asCount=true 면 편수(정수), 아니면 비행시간(Xh Ym).
 function PointLabel(props: {
   x?: number | string;
   y?: number | string;
@@ -249,6 +245,7 @@ function PointLabel(props: {
   hovered: boolean;
   dy: number;
   fill: string;
+  asCount: boolean;
 }) {
   const xn = Number(props.x);
   const yn = Number(props.y);
@@ -270,7 +267,7 @@ function PointLabel(props: {
         pointerEvents: "none",
       }}
     >
-      {compactHm(v)}
+      {props.asCount ? `${v}` : compactHm(v)}
     </text>
   );
 }
@@ -360,8 +357,11 @@ export function WeekdayFlightTimeChart() {
   };
   const AGG_LABELS: Record<Aggregation, { ko: string; en: string }> = {
     sum: { ko: "합계", en: "Sum" },
-    avg: { ko: "평균(편당)", en: "Avg (per flight)" },
+    count: { ko: "편수", en: "Flights" },
   };
+  // count 모드는 정수(편수), sum 모드는 비행시간 → y축·라벨·합계 표기 분기
+  const isCount = aggregation === "count";
+  const fmtValue = (v: number) => (isCount ? `${v}` : formatHm(v));
 
   // month 버킷이 31개이므로 tick interval 조정 (5 단위 간격)
   const xTickInterval = period === "month" ? 4 : 0;
@@ -402,8 +402,7 @@ export function WeekdayFlightTimeChart() {
     <Card>
       {/* ── 헤더 1줄: 제목(아이콘) + 기간/집계 토글 ── */}
       <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
-        <CardTitle className="flex items-center gap-1.5 text-sm font-semibold">
-          <Clock className="h-4 w-4 text-muted-foreground" />
+        <CardTitle className="text-sm font-semibold">
           {t({ ko: "비행시간", en: "Flight Time" })}
         </CardTitle>
         <div className="flex items-center gap-1.5">
@@ -423,7 +422,7 @@ export function WeekdayFlightTimeChart() {
           </div>
           {/* 집계 토글 */}
           <div className="flex items-center rounded-md border border-border p-0.5">
-            {(["sum", "avg"] as const).map((a) => (
+            {(["sum", "count"] as const).map((a) => (
               <Button
                 key={a}
                 variant={aggregation === a ? "secondary" : "ghost"}
@@ -449,7 +448,7 @@ export function WeekdayFlightTimeChart() {
             />
             <span className="text-muted-foreground">{PLAN_LABEL}</span>
             <span className="font-semibold text-foreground tabular-nums">
-              {formatHm(planTotal)}
+              {fmtValue(planTotal)}
             </span>
           </span>
           <span className="flex items-center gap-1.5">
@@ -459,7 +458,7 @@ export function WeekdayFlightTimeChart() {
             />
             <span className="text-muted-foreground">{ACTUAL_LABEL}</span>
             <span className="font-semibold text-foreground tabular-nums">
-              {formatHm(actualTotal)}
+              {fmtValue(actualTotal)}
             </span>
           </span>
         </div>
@@ -556,7 +555,9 @@ export function WeekdayFlightTimeChart() {
                 interval={xTickInterval}
               />
               <YAxis
-                tickFormatter={yTickFormatter}
+                tickFormatter={(v: number) =>
+                  isCount ? `${v}` : `${Math.floor(v / 60)}h`
+                }
                 tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
@@ -591,6 +592,7 @@ export function WeekdayFlightTimeChart() {
                       hovered={hovered}
                       dy={-8}
                       fill="var(--chart-1)"
+                      asCount={isCount}
                     />
                   )}
                 />
@@ -614,6 +616,7 @@ export function WeekdayFlightTimeChart() {
                       hovered={hovered}
                       dy={15}
                       fill="var(--chart-5)"
+                      asCount={isCount}
                     />
                   )}
                 />
