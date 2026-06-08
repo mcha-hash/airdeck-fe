@@ -23,6 +23,12 @@ import {
   formatLocalTime,
 } from "@/services/schedule";
 import { computeDelay } from "@/lib/schedule-delay";
+import {
+  EXPIRY_CRITICAL_DAYS,
+  EXPIRY_WARN_DAYS,
+  nearestServiceDue,
+  type ServiceDueKind,
+} from "./expiry-helpers";
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
 
 type LangMap = { ko: string; en: string };
@@ -39,9 +45,26 @@ const ERROR: LangMap = {
 const IDLE: LangMap = { ko: "Idle", en: "Idle" };
 const NEXT_PREFIX: LangMap = { ko: "다음", en: "Next" };
 const ETA_PREFIX: LangMap = { ko: "ETA", en: "ETA" };
-const MAINT_HINT: LangMap = { ko: "정비 중", en: "In maintenance" };
-const GROUND_HINT: LangMap = { ko: "운항 정지", en: "Grounded" };
+const NO_REASON: LangMap = { ko: "사유 미입력", en: "No reason" };
+const OVERDUE: LangMap = { ko: "초과", en: "overdue" };
 const FLIGHTS_UNIT: LangMap = { ko: "편", en: "flt" };
+
+// 다음 점검·만료 종류 라벨 (정비/운항정지 행 우측 배지)
+const DUE_KIND_LABEL: Record<ServiceDueKind, LangMap> = {
+  inspection: { ko: "점검", en: "Inspection" },
+  airworthiness: { ko: "감항", en: "Airworthiness" },
+  registration: { ko: "등록", en: "Registration" },
+  insurance: { ko: "보험", en: "Insurance" },
+};
+
+type DueTone = "critical" | "warn" | "muted";
+
+const DUE_TONE_CLASS: Record<DueTone, string> = {
+  critical:
+    "border-red-500/20 bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+  warn: "border-yellow-500/20 bg-yellow-500/10 text-yellow-600 dark:bg-yellow-500/20 dark:text-yellow-500 dark:border-yellow-500/30",
+  muted: "text-muted-foreground",
+};
 
 type GroupKey = "AVAILABLE" | "IN_FLIGHT" | "MAINTENANCE" | "GROUNDED";
 
@@ -191,8 +214,11 @@ export function AircraftStatusPanel() {
 
   const liveTextFor = (ac: Aircraft, schedules: Schedule[]): string => {
     const key = groupKeyOf(ac.status);
-    if (key === "MAINTENANCE") return t(MAINT_HINT);
-    if (key === "GROUNDED") return t(GROUND_HINT);
+    // 정비·운항정지 기체는 운항 정보 대신 사유(memo)를 노출. 복구 예정일 필드는
+    // BE 에 없어 표시 불가 — 사유 + 다음 점검·만료(우측 배지)로 대체한다.
+    if (key === "MAINTENANCE" || key === "GROUNDED") {
+      return ac.memo?.trim() || t(NO_REASON);
+    }
     if (key === "IN_FLIGHT") {
       const sch = findInFlight(schedules);
       if (!sch) return "—";
@@ -217,6 +243,22 @@ export function AircraftStatusPanel() {
     const arr = next.arrivalHeliportId ?? "?";
     const etd = (next.etd ?? "").slice(0, 5);
     return `${t(NEXT_PREFIX)} ${etd} ${dep}→${arr}`;
+  };
+
+  // 정비·운항정지 행 우측 배지 — 다음 점검·만료 D-day. due 정보 없으면 null.
+  const dueBadgeFor = (ac: Aircraft): { text: string; tone: DueTone } | null => {
+    const due = nearestServiceDue(ac);
+    if (!due) return null;
+    const kind = t(DUE_KIND_LABEL[due.kind]);
+    const text =
+      due.daysLeft < 0 ? `${kind} ${t(OVERDUE)}` : `${kind} D-${due.daysLeft}`;
+    const tone: DueTone =
+      due.daysLeft <= EXPIRY_CRITICAL_DAYS
+        ? "critical"
+        : due.daysLeft <= EXPIRY_WARN_DAYS
+          ? "warn"
+          : "muted";
+    return { text, tone };
   };
 
   const utilTextFor = (schedules: Schedule[]): string => {
@@ -312,6 +354,9 @@ export function AircraftStatusPanel() {
                               const href = ac.registrationNo
                                 ? `/resource/fleet?id=${encodeURIComponent(ac.registrationNo)}`
                                 : "/resource/fleet";
+                              const isDown =
+                                key === "MAINTENANCE" || key === "GROUNDED";
+                              const due = isDown ? dueBadgeFor(ac) : null;
                               return (
                                 <li key={ac.registrationNo ?? `${key}-${idx}`}>
                                   <Link
@@ -332,12 +377,26 @@ export function AircraftStatusPanel() {
                                     <span className="flex-1 truncate text-xs text-muted-foreground">
                                       {liveTextFor(ac, schs)}
                                     </span>
-                                    <Badge
-                                      variant="secondary"
-                                      className="shrink-0 h-5 px-1.5 text-xs font-mono tabular-nums"
-                                    >
-                                      {utilTextFor(schs)}
-                                    </Badge>
+                                    {isDown ? (
+                                      due && (
+                                        <Badge
+                                          variant="outline"
+                                          className={cn(
+                                            "shrink-0 h-5 px-1.5 text-xs tabular-nums",
+                                            DUE_TONE_CLASS[due.tone]
+                                          )}
+                                        >
+                                          {due.text}
+                                        </Badge>
+                                      )
+                                    ) : (
+                                      <Badge
+                                        variant="secondary"
+                                        className="shrink-0 h-5 px-1.5 text-xs font-mono tabular-nums"
+                                      >
+                                        {utilTextFor(schs)}
+                                      </Badge>
+                                    )}
                                   </Link>
                                 </li>
                               );

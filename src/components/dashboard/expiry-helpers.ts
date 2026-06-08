@@ -96,6 +96,36 @@ export function findExpiringCrew(list: Crew[]): CrewExpiryItem[] {
   return out;
 }
 
+export type ServiceDueKind =
+  | "inspection"
+  | "airworthiness"
+  | "registration"
+  | "insurance";
+
+export interface ServiceDueItem {
+  daysLeft: number;
+  kind: ServiceDueKind;
+}
+
+// 정비/운항정지 기체의 "다음 점검·만료" 근사값.
+// inspection/airworthiness/registration/insurance 만료일 중 가장 임박한 것을 반환.
+// 이미 만료된(음수) 값도 포함 — 정비 기체는 만료 초과 상태일 수 있음. 4개 모두 없으면 null.
+export function nearestServiceDue(ac: Aircraft): ServiceDueItem | null {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const candidates: ServiceDueItem[] = [];
+  const push = (dateStr: string | undefined, kind: ServiceDueKind) => {
+    const d = daysUntil(dateStr, today);
+    if (d !== null) candidates.push({ daysLeft: d, kind });
+  };
+  push(ac.inspectionExpiry, "inspection");
+  push(ac.airworthinessExpiry, "airworthiness");
+  push(ac.registrationExpiry, "registration");
+  push(ac.insuranceExpiry, "insurance");
+  if (candidates.length === 0) return null;
+  return candidates.reduce((min, c) => (c.daysLeft < min.daysLeft ? c : min));
+}
+
 export interface ClearanceExpiryItem {
   clearanceId: string;
   heliportId: string;

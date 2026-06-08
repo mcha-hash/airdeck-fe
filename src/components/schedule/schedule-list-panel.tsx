@@ -726,44 +726,67 @@ export function ScheduleListPanel({
                           </div>
                         </td>
                       </tr>
-                      {/* schedule rows */}
-                      {isExpanded &&
-                        group.schedules.map((schedule) => {
-                          const isSelected = selectedId === schedule.id;
-                          return (
-                            <tr
-                              key={schedule.id}
-                              className={cn(
-                                "border-b cursor-pointer transition-colors",
-                                isSelected
-                                  ? // 옅은 틴트 + 상하 primary 라인으로 선택 표시 (좌측 컬러 바 지양).
-                                    // border 대신 td 인셋 box-shadow 사용 — border-collapse 테이블에서 row border 는
-                                    // 인접 행 border 와 병합돼 두 번째 행부터 top 이 사라지는 문제가 있어, collapse 영향을
-                                    // 받지 않는 box-shadow 로 모든 선택 행의 상·하 라인을 일관되게 그린다.
-                                    // fill 을 낮추고 본문을 text-foreground 로 끌어올려 light/dark 모두 셀 내용 대비 확보.
-                                    "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80 [&>td]:shadow-[inset_0_1px_0_var(--color-primary),inset_0_-1px_0_var(--color-primary)]"
-                                  : "border-border hover:bg-muted/50 dark:hover:bg-muted/70",
-                              )}
-                              onClick={() => onSelect(schedule)}
-                            >
-                              {columns.map((col, idx) => (
-                                <td
-                                  key={idx}
-                                  className={cn("px-3 py-2", col.cellClassName)}
+                      {/* schedule rows — 펼침/접힘 애니메이션을 위해 항상 mount 하고
+                          각 셀 안쪽 div 를 grid-rows 0fr↔1fr 트릭으로 collapse 시킨다.
+                          (tr 은 div 로 감쌀 수 없어 셀 단위로 높이를 접는다.) */}
+                      {group.schedules.map((schedule) => {
+                        const isSelected = selectedId === schedule.id;
+                        return (
+                          <tr
+                            key={schedule.id}
+                            className={cn(
+                              "cursor-pointer transition-colors",
+                              isSelected
+                                ? // 옅은 틴트 + 상하 primary 라인으로 선택 표시 (좌측 컬러 바 지양).
+                                  // fill 을 낮추고 본문을 text-foreground 로 끌어올려 light/dark 모두 셀 내용 대비 확보.
+                                  "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80"
+                                : "hover:bg-muted/50 dark:hover:bg-muted/70",
+                            )}
+                            onClick={() => onSelect(schedule)}
+                          >
+                            {columns.map((col, idx) => (
+                              // 구분선·선택 라인은 행 전체 높이로 정렬되도록 td 에 두되,
+                              // 접힘 시 0 높이 잔상이 남지 않게 isExpanded 로 토글한다.
+                              // 선택 라인은 border-collapse 영향을 받지 않는 inset box-shadow 사용.
+                              <td
+                                key={idx}
+                                className={cn(
+                                  "px-3",
+                                  isExpanded && "border-b border-border",
+                                  isSelected &&
+                                    isExpanded &&
+                                    "shadow-[inset_0_1px_0_var(--color-primary),inset_0_-1px_0_var(--color-primary)]",
+                                  col.cellClassName,
+                                )}
+                              >
+                                {/* grid-rows 0fr↔1fr 트릭으로 셀 콘텐츠 높이를 부드럽게 접고 편다. */}
+                                <div
+                                  className={cn(
+                                    "grid transition-[grid-template-rows] duration-200 ease-out",
+                                    isExpanded
+                                      ? "grid-rows-[1fr]"
+                                      : "grid-rows-[0fr]",
+                                  )}
                                 >
-                                  {col.cell
-                                    ? col.cell(schedule)
-                                    : col.accessorKey != null
-                                      ? (() => {
-                                          const v = schedule[col.accessorKey!];
-                                          return v != null ? String(v) : "-";
-                                        })()
-                                      : "-"}
-                                </td>
-                              ))}
-                            </tr>
-                          );
-                        })}
+                                  <div className="overflow-hidden">
+                                    <div className="py-2">
+                                      {col.cell
+                                        ? col.cell(schedule)
+                                        : col.accessorKey != null
+                                          ? (() => {
+                                              const v =
+                                                schedule[col.accessorKey!];
+                                              return v != null ? String(v) : "-";
+                                            })()
+                                          : "-"}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
                     </React.Fragment>
                   );
                 })}

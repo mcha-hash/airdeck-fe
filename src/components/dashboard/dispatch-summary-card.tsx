@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { computeDelay, isOnTime } from "@/lib/schedule-delay";
+import { useCountUp } from "@/hooks/use-count-up";
 import { localTimeToMinutes } from "./_constants";
 import { useDashboardDateStore } from "@/store/use-dashboard-date-store";
 
@@ -170,6 +171,14 @@ export function DispatchSummaryCard() {
 
   const stats = aggregate(data ?? []);
 
+  // 날짜 변경 시 placeholderData 로 이전 수치가 유지되다 새 값으로 교체되는데,
+  // 그 전환을 카운트업으로 부드럽게 보간한다. 값이 바뀔 때만 재생.
+  const animHours = useCountUp(stats.flightHours);
+  const animFuel = useCountUp(stats.fuelConsumed);
+  const animPax = useCountUp(stats.totalPax);
+  const animFinished = useCountUp(stats.finished);
+  const animCanceled = useCountUp(stats.canceled);
+
   return (
     <Card className="flex h-full flex-col gap-1 overflow-hidden">
       <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
@@ -199,25 +208,25 @@ export function DispatchSummaryCard() {
                   <SummaryItem
                     icon={<Clock className="h-4 w-4" />}
                     label={t(LABEL.flightHours)}
-                    value={fmtHours(stats.flightHours)}
+                    value={fmtHours(animHours)}
                     unit={t(HOUR_UNIT)}
                   />
                   <SummaryItem
                     icon={<Droplet className="h-4 w-4" />}
                     label={t(LABEL.fuel)}
-                    value={fmtNumber(stats.fuelConsumed)}
+                    value={fmtNumber(Math.round(animFuel))}
                     unit={FUEL_UNIT}
                   />
                   <SummaryItem
                     icon={<Users className="h-4 w-4" />}
                     label={t(LABEL.pax)}
-                    value={fmtNumber(stats.totalPax)}
+                    value={fmtNumber(Math.round(animPax))}
                     unit={t(PAX_UNIT)}
                   />
                   <SummaryItem
                     icon={<ListChecks className="h-4 w-4" />}
                     label={t(LABEL.doneCanceled)}
-                    value={`${stats.finished} / ${stats.canceled}`}
+                    value={`${Math.round(animFinished)} / ${Math.round(animCanceled)}`}
                   />
                 </div>
                 <OtpSection otp={stats.otp} />
@@ -260,6 +269,11 @@ function SummaryItem({
 function OtpSection({ otp }: { otp: OtpStats }) {
   const { t } = useLanguage();
   const total = otp.onTime + otp.delayed + otp.early;
+  // 카운트업 훅은 조건부 return 이전에 호출(Hooks 규칙).
+  const animOnTime = useCountUp(otp.onTime);
+  const animDelayed = useCountUp(otp.delayed);
+  const animEarly = useCountUp(otp.early);
+  const animAvgDelay = useCountUp(otp.avgDelayMin);
   // 완료 운항이 없으면 섹션 숨김
   if (total === 0) return null;
 
@@ -272,24 +286,24 @@ function OtpSection({ otp }: { otp: OtpStats }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <OtpChip
           label={t(OTP_LABEL.onTime)}
-          count={otp.onTime}
+          count={Math.round(animOnTime)}
           className="border-green-500/20 bg-green-500/10 text-green-700 dark:text-green-400"
         />
         <OtpChip
           label={t(OTP_LABEL.delayed)}
-          count={otp.delayed}
+          count={Math.round(animDelayed)}
           className="border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400"
         />
         <OtpChip
           label={t(OTP_LABEL.early)}
-          count={otp.early}
+          count={Math.round(animEarly)}
           className="border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400"
         />
         {otp.delayed > 0 && (
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
             {t(OTP_LABEL.avgDelay)}{" "}
             <span className="font-semibold text-foreground">
-              +{otp.avgDelayMin}
+              +{Math.round(animAvgDelay)}
             </span>{" "}
             {t(OTP_LABEL.min)}
           </span>

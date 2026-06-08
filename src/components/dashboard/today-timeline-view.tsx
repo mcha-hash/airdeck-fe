@@ -261,8 +261,8 @@ export function TodayTimelineView({
         {nowLeftPct !== null && (
           <NowLine leftPct={nowLeftPct} />
         )}
-        {rows.map((row) => (
-          <TimelineRowView key={row.key} row={row} />
+        {rows.map((row, i) => (
+          <TimelineRowView key={row.key} row={row} rowIndex={i} />
         ))}
       </div>
     </div>
@@ -282,7 +282,7 @@ function NowLine({ leftPct }: { leftPct: number }) {
       <div />
       <div className="relative">
         <div
-          className="absolute inset-y-0 w-px bg-red-500/70 shadow-[0_0_0_1px_rgba(239,68,68,0.15)]"
+          className="absolute inset-y-0 w-px bg-red-500/70 shadow-[0_0_0_1px_rgba(239,68,68,0.15)] transition-[left] duration-1000 ease-linear"
           style={{ left: `${leftPct}%` }}
         />
       </div>
@@ -300,7 +300,7 @@ function SunLine({ leftPct, color }: { leftPct: number; color: string }) {
       <div />
       <div className="relative">
         <div
-          className="absolute inset-y-0 w-px"
+          className="absolute inset-y-0 w-px transition-[left] duration-500 ease-out"
           style={{
             left: `${leftPct}%`,
             backgroundImage: `linear-gradient(to bottom, ${color} 0, ${color} 3px, transparent 3px, transparent 5px)`,
@@ -346,7 +346,7 @@ function TimelineHeader({
       <div className="relative h-9">
         {sunriseLeftPct !== null && sunriseLabel && (
           <span
-            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm"
+            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm transition-[left] duration-500 ease-out"
             style={{ left: `${sunriseLeftPct}%`, backgroundColor: SUNRISE_COLOR }}
           >
             {sunriseLabel}
@@ -354,7 +354,7 @@ function TimelineHeader({
         )}
         {sunsetLeftPct !== null && sunsetLabel && (
           <span
-            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm"
+            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm transition-[left] duration-500 ease-out"
             style={{ left: `${sunsetLeftPct}%`, backgroundColor: SUNSET_COLOR }}
           >
             {sunsetLabel}
@@ -381,7 +381,7 @@ function TimelineHeader({
         })}
         {nowLeftPct !== null && nowLabel && (
           <span
-            className="absolute -bottom-0.5 -translate-x-1/2 rounded-sm bg-red-500 px-1 py-px text-xs font-semibold tabular-nums text-white shadow-sm"
+            className="absolute -bottom-0.5 -translate-x-1/2 rounded-sm bg-red-500 px-1 py-px text-xs font-semibold tabular-nums text-white shadow-sm transition-[left] duration-1000 ease-linear"
             style={{ left: `${nowLeftPct}%` }}
           >
             {nowLabel}
@@ -393,7 +393,13 @@ function TimelineHeader({
   );
 }
 
-function TimelineRowView({ row }: { row: TimelineRow }) {
+function TimelineRowView({
+  row,
+  rowIndex,
+}: {
+  row: TimelineRow;
+  rowIndex: number;
+}) {
   const { t } = useLanguage();
   const dim = isDimAircraftStatus(row.aircraftStatus);
 
@@ -437,6 +443,7 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
           <FlightBarView
             key={bar.schedule.id ?? bar.schedule.scheduleNo}
             bar={bar}
+            rowIndex={rowIndex}
           />
         ))}
       </div>
@@ -444,9 +451,18 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
   );
 }
 
-function FlightBarView({ bar }: { bar: FlightBar }) {
+function FlightBarView({
+  bar,
+  rowIndex,
+}: {
+  bar: FlightBar;
+  rowIndex: number;
+}) {
   const { schedule, leftPct, widthPct, clippedLeft, clippedRight } = bar;
   const { bg, border } = getBarColor(schedule.status);
+  // 날짜 변경으로 새 데이터가 mount 될 때 위→아래로 살짝 채워지는 stagger.
+  // 막대 key=schedule.id 라 새 데이터 도착 시점에만 1회 재생(자동 새로고침엔 안 튐).
+  const enterDelayMs = Math.min(rowIndex, 8) * 35;
 
   const tooltipParts = [
     schedule.callsign ?? schedule.scheduleNo ?? "",
@@ -472,6 +488,7 @@ function FlightBarView({ bar }: { bar: FlightBar }) {
       aria-label={tooltipParts.join(" · ")}
       className={cn(
         "absolute top-1 bottom-1 flex items-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xs font-medium transition-all hover:shadow-md",
+        "animate-in fade-in slide-in-from-left-1 duration-300",
         bg,
         border,
         clippedLeft && "rounded-l-none",
@@ -480,6 +497,9 @@ function FlightBarView({ bar }: { bar: FlightBar }) {
       style={{
         left: `${leftPct}%`,
         width: `${Math.max(widthPct, 1.5)}%`,
+        // 지연 동안 시작 상태(투명)를 유지하도록 backwards — 그래야 깜빡임이 없다.
+        animationDelay: enterDelayMs ? `${enterDelayMs}ms` : undefined,
+        animationFillMode: enterDelayMs ? "backwards" : undefined,
       }}
     >
       <span className="truncate">
