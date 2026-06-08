@@ -18,6 +18,8 @@ interface TimePickerProps {
   className?: string;
   placeholder?: string;
   disabled?: boolean;
+  /** value 가 비어있을 때 표시/편집 기준으로 쓸 시각("HH:mm"). 미지정 시 00:00. */
+  baseValue?: string;
 }
 
 export function TimePickerHybrid({
@@ -28,6 +30,7 @@ export function TimePickerHybrid({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   placeholder = "Pick a time",
   disabled = false,
+  baseValue,
 }: TimePickerProps) {
   const { t } = useLanguage();
   const hours = Array.from({ length: 24 }, (_, i) =>
@@ -37,12 +40,35 @@ export function TimePickerHybrid({
     i.toString().padStart(2, "0")
   );
 
-  const [selectedHour, selectedMinute] = value
-    ? value.split(":")
+  // value 가 있으면 그 값, 없으면 baseValue(예: ETD/ETA) 를 기준으로 표시·편집. 둘 다 없으면 00:00.
+  const effective = value || baseValue || "";
+  const [selectedHour, selectedMinute] = effective
+    ? effective.split(":")
     : ["00", "00"];
 
   const hourRef = React.useRef<HTMLInputElement>(null);
   const minuteRef = React.useRef<HTMLInputElement>(null);
+
+  // 팝오버 open 시 선택된 시/분을 목록 가운데로 스크롤 (스크롤 안 해도 보이게).
+  const [open, setOpen] = React.useState(false);
+  const hourListRef = React.useRef<HTMLDivElement>(null);
+  const minuteListRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const id = requestAnimationFrame(() => {
+      const ITEM = 32; // h-8
+      const VIEW = 200; // 목록 높이
+      const center = (idx: number) =>
+        Math.max(0, idx * ITEM - VIEW / 2 + ITEM / 2);
+      // 현재 표시값은 input ref 에서 읽음 (reactive 의존성 없이 open 시 1회 정렬).
+      const hIdx = Number.parseInt(hourRef.current?.value || "0", 10) || 0;
+      const mIdx = Number.parseInt(minuteRef.current?.value || "0", 10) || 0;
+      if (hourListRef.current) hourListRef.current.scrollTop = center(hIdx);
+      if (minuteListRef.current) minuteListRef.current.scrollTop = center(mIdx);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open]);
 
   // --- 핵심 로직: 시간 입력 (Rolling / Shift Logic) ---
   const handleHourChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -126,6 +152,9 @@ export function TimePickerHybrid({
   // 탭 등으로 포커스 잡혔을 때 전체 선택 (그래야 바로 덮어쓰기 편함)
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     e.target.select();
+    // value 가 비어 표시만 baseValue(ETD/ETA)로 되어 있던 경우, 진입 즉시 그 값을 실제로 커밋.
+    // → 정시(ATD=ETD)처럼 보이는 값을 안 건드려도 기록(dirty) 가능. 미포커스 시엔 빈 값 유지(미기록 경고 보존).
+    if (!value && baseValue && onChange) onChange(baseValue);
   };
 
   return (
@@ -136,7 +165,7 @@ export function TimePickerHybrid({
         className
       )}
     >
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="ghost"
@@ -153,7 +182,10 @@ export function TimePickerHybrid({
           <div className="flex flex-col sm:flex-row p-4 gap-4">
             <div className="flex flex-col items-center gap-2">
               <Label className="text-xs font-semibold">{t({ ko: "시", en: "Hour" })}</Label>
-              <div className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar">
+              <div
+                ref={hourListRef}
+                className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar"
+              >
                 {hours.map((hour) => (
                   <div
                     key={hour}
@@ -174,7 +206,10 @@ export function TimePickerHybrid({
             </div>
             <div className="flex flex-col items-center gap-2">
               <Label className="text-xs font-semibold">{t({ ko: "분", en: "Min" })}</Label>
-              <div className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar">
+              <div
+                ref={minuteListRef}
+                className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar"
+              >
                 {minutes.map((minute) => (
                   <div
                     key={minute}

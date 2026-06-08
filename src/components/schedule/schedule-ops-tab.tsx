@@ -200,6 +200,7 @@ export function ScheduleOpsTab({
                   <TimePickerHybrid
                     value={atd}
                     onChange={onAtdChange}
+                    baseValue={scheduledEtd}
                     className="h-9 text-sm"
                     disabled={isAtdDisabled}
                   />
@@ -240,6 +241,7 @@ export function ScheduleOpsTab({
                   <TimePickerHybrid
                     value={ata}
                     onChange={onAtaChange}
+                    baseValue={scheduledEta}
                     className="h-9 text-sm"
                     disabled={isAtaDisabled}
                   />
