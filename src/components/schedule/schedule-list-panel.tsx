@@ -42,7 +42,6 @@ import {
   useDailyFlightLogList,
   type DailyFlightLog,
 } from "@/services/daily-flight-log";
-import { useDailyFlightLogStore } from "@/store/use-daily-flight-log-store";
 import { DailyFlightLogCreateDialog } from "./daily-flight-log-create-dialog";
 import { DailyFlightLogViewDialog } from "./daily-flight-log-view-dialog";
 import {
@@ -180,7 +179,6 @@ export function ScheduleListPanel({
 
   // 일일 운항일지 — 날짜(logDate)별 기존 로그 맵. 있으면 헤더 버튼이 "보기", 없으면 "생성".
   const router = useRouter();
-  const setSelectedLog = useDailyFlightLogStore((s) => s.setSelectedLog);
   const dailyLogsQuery = useDailyFlightLogList();
   const dailyLogByDate = new Map<string, DailyFlightLog>();
   for (const log of dailyLogsQuery.data ?? [])
@@ -195,9 +193,8 @@ export function ScheduleListPanel({
     null,
   );
 
-  // 전체 상세 페이지로 이동 (편집/인쇄/PDF) — store 에 선택 세팅 후 문서 페이지로.
-  const openDailyLogFullPage = (log: DailyFlightLog) => {
-    setSelectedLog(log);
+  // documentation 운항일지(PDF 아카이브) 페이지로 이동.
+  const openDailyLogFullPage = () => {
     router.push("/documentation/daily-flight-log");
   };
 
