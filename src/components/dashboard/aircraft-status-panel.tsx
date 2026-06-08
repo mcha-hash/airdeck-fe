@@ -229,7 +229,7 @@ export function AircraftStatusPanel() {
 
   return (
     <Card className="flex h-full flex-col gap-0 overflow-hidden">
-      <CardHeader className="shrink-0">
+      <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
         <CardTitle className="text-sm font-semibold">{t(TITLE)}</CardTitle>
       </CardHeader>
       <CardContent className="min-h-0 flex-1 p-0">

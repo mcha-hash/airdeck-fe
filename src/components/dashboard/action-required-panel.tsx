@@ -183,29 +183,27 @@ export function ActionRequiredPanel() {
 
   return (
     <Card className="flex flex-col gap-0 overflow-hidden">
-      <CardHeader className="shrink-0 py-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-semibold">
-            {t(TITLE)}
-          </CardTitle>
-          <div className="flex items-center gap-1.5">
-            {criticalCount > 0 && (
-              <Badge
-                variant="outline"
-                className="h-5 border-red-500/20 bg-red-500/10 px-1.5 text-xs text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-              >
-                {criticalCount}
-              </Badge>
-            )}
-            {items.length > 0 && (
-              <Badge
-                variant="outline"
-                className="h-5 px-1.5 text-xs text-muted-foreground"
-              >
-                {items.length}
-              </Badge>
-            )}
-          </div>
+      <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
+        <CardTitle className="text-sm font-semibold">
+          {t(TITLE)}
+        </CardTitle>
+        <div className="flex items-center gap-1.5">
+          {criticalCount > 0 && (
+            <Badge
+              variant="outline"
+              className="h-5 border-red-500/20 bg-red-500/10 px-1.5 text-xs text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+            >
+              {criticalCount}
+            </Badge>
+          )}
+          {items.length > 0 && (
+            <Badge
+              variant="outline"
+              className="h-5 px-1.5 text-xs text-muted-foreground"
+            >
+              {items.length}
+            </Badge>
+          )}
         </div>
       </CardHeader>
 

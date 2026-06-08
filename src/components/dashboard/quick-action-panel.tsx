@@ -1,6 +1,13 @@
 "use client";
 
-import { ExternalLink, MapPin, Plane, Radar, Satellite, TreePine } from "lucide-react";
+import {
+  ExternalLink,
+  MapPin,
+  Plane,
+  Radar,
+  Satellite,
+  TreePine,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -55,8 +62,8 @@ export function QuickActionPanel() {
   const { t } = useLanguage();
 
   return (
-    <Card className="gap-0">
-      <CardHeader>
+    <Card className="gap-2">
+      <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
         <CardTitle className="text-sm font-semibold">{t(TITLE)}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-1.5 px-4 pb-4">

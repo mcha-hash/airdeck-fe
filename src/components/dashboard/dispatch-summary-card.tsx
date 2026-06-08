@@ -2,12 +2,7 @@
 
 import * as React from "react";
 import { Clock, Droplet, Users, ListChecks, TrendingUp } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,17 +10,21 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { computeDelay, isOnTime } from "@/lib/schedule-delay";
-import { todayInTz, localTimeToMinutes } from "./_constants";
+import { localTimeToMinutes } from "./_constants";
+import { useDashboardDateStore } from "@/store/use-dashboard-date-store";
 
 type LangMap = { ko: string; en: string };
 
-const TITLE: LangMap = { ko: "당일 운항 요약", en: "Today Dispatch Summary" };
+const TITLE: LangMap = { ko: "운항 요약", en: "Dispatch Summary" };
 const ERROR: LangMap = {
   ko: "운항 정보를 불러올 수 없습니다",
   en: "Failed to load summary",
 };
 const LABEL = {
-  flightHours: { ko: "총 비행시간", en: "Total Flight Hours" } satisfies LangMap,
+  flightHours: {
+    ko: "총 비행시간",
+    en: "Total Flight Hours",
+  } satisfies LangMap,
   fuel: { ko: "소비 연료", en: "Fuel Consumed" } satisfies LangMap,
   pax: { ko: "누적 탑승객", en: "Total PAX" } satisfies LangMap,
   doneCanceled: { ko: "완료 / 취소", en: "Done / Canceled" } satisfies LangMap,
@@ -162,18 +161,24 @@ function fmtNumber(n: number): string {
 
 export function DispatchSummaryCard() {
   const { t } = useLanguage();
-  const today = todayInTz();
+  // 상단 "당일 운항(Today Flights)" 날짜 선택기와 연동 — 날짜 변경 시 함께 갱신.
+  const selectedDate = useDashboardDateStore((s) => s.date);
   const { data, isLoading, isError } = useScheduleList({
-    startDate: today,
-    endDate: today,
+    startDate: selectedDate,
+    endDate: selectedDate,
   });
 
   const stats = aggregate(data ?? []);
 
   return (
-    <Card className="flex h-full flex-col gap-0 overflow-hidden">
-      <CardHeader className="shrink-0">
-        <CardTitle className="text-sm font-semibold">{t(TITLE)}</CardTitle>
+    <Card className="flex h-full flex-col gap-1 overflow-hidden">
+      <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <CardTitle className="text-sm font-semibold">{t(TITLE)}</CardTitle>
+          <span className="font-mono text-xs text-muted-foreground">
+            {selectedDate}
+          </span>
+        </div>
       </CardHeader>
       <CardContent className="min-h-0 flex-1 p-0">
         <ScrollArea className="h-full">
@@ -246,9 +251,7 @@ function SummaryItem({
         <span className="text-2xl font-bold tabular-nums leading-tight">
           {value}
         </span>
-        {unit && (
-          <span className="text-xs text-muted-foreground">{unit}</span>
-        )}
+        {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
       </span>
     </div>
   );
@@ -311,10 +314,7 @@ function OtpChip({
   className: string;
 }) {
   return (
-    <Badge
-      variant="outline"
-      className={cn("h-5 px-1.5 text-xs", className)}
-    >
+    <Badge variant="outline" className={cn("h-5 px-1.5 text-xs", className)}>
       {label} {count}
     </Badge>
   );

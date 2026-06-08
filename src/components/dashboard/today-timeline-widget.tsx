@@ -23,8 +23,8 @@ import {
   localTimeToMinutes,
   TIMELINE_END_HOUR,
   TIMELINE_START_HOUR,
-  todayInTz,
 } from "./_constants";
+import { useDashboardDateStore } from "@/store/use-dashboard-date-store";
 import { buildCompanyLookup, buildCrewLookup } from "./today-data";
 import { TodayTimelineView } from "./today-timeline-view";
 import { TodayGridView } from "./today-grid-view";
@@ -37,7 +37,7 @@ import {
 type LangMap = { ko: string; en: string };
 type ViewMode = "timeline" | "grid";
 
-const TITLE: LangMap = { ko: "당일 운항", en: "Today Flights" };
+const TITLE: LangMap = { ko: "운항 타임라인", en: "Flight Timeline" };
 const EMPTY: LangMap = {
   ko: "당일 운항이 없습니다",
   en: "No flights today",
@@ -76,8 +76,9 @@ export function TodayTimelineWidget() {
   const { t } = useLanguage();
   const [viewMode, setViewMode] = useState<ViewMode>("timeline");
   // weather strip 의 날짜 picker 가 widget 전체 날짜 셀렉터 역할.
-  // 변경 시 weather + schedule 모두 그 날짜로 갱신된다.
-  const [selectedDate, setSelectedDate] = useState<string>(todayInTz());
+  // 공유 스토어로 들어 올려 하단 위젯(당일 운항 요약 등)도 같은 날짜로 연동된다.
+  const selectedDate = useDashboardDateStore((s) => s.date);
+  const setSelectedDate = useDashboardDateStore((s) => s.setDate);
   // airport 는 sunrise/sunset 마커를 timeline 에도 그려야 해서 widget 으로 lift-up.
   const [airport, setAirport] = useState<Airport>(AIRPORTS[0]);
 
