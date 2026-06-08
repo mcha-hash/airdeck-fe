@@ -21,6 +21,7 @@ import {
   ArrowRight,
   FileText,
   BarChartHorizontal,
+  AlertTriangle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -81,8 +82,11 @@ import { useLanguage } from "@/components/layout/language-provider";
 import {
   computeDelay,
   isOnTime,
+  isDepartureOverdue,
+  isArrivalOverdue,
   ON_TIME_THRESHOLD_MIN,
 } from "@/lib/schedule-delay";
+import { useNow } from "@/hooks/use-now";
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -432,6 +436,15 @@ export function ScheduleDetailPanel({
   const currentNormalizedStatus = schedule?.status
     ? schedule.status.toUpperCase().replace(/-/g, "_")
     : "PLANNED";
+  // CONFIRMED 인데 운항 준비 항목(승무원·FPL·W&B·브리핑·승객)이 비어 있으면 탭 제목에 경고.
+  const isConfirmed = currentNormalizedStatus === "CONFIRMED";
+  // 실제 시간 기준 "출발 미기록(ETD 경과)" 경고 — 60초 tick 으로 자동 갱신.
+  const now = useNow();
+  const overdueSrc = schedule ?? fallbackSchedule;
+  const departureOverdue = overdueSrc
+    ? isDepartureOverdue(overdueSrc, now)
+    : false;
+  const arrivalOverdue = overdueSrc ? isArrivalOverdue(overdueSrc, now) : false;
   const displayedSelectValue = allowedNextStatuses.includes(nextStatus)
     ? nextStatus
     : currentNormalizedStatus;
@@ -846,6 +859,34 @@ export function ScheduleDetailPanel({
               className="flex items-center gap-1.5 mt-1.5 flex-wrap"
               data-testid="schedule-doc-status"
             >
+              {departureOverdue && (
+                <Badge
+                  variant="outline"
+                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-red-400 dark:border-destructive/40"
+                  data-testid="schedule-departure-overdue-badge"
+                  title={t({
+                    ko: "ETD가 지났지만 ATD가 입력되지 않았습니다.",
+                    en: "ETD has passed but ATD is not entered.",
+                  })}
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  {t({ ko: "출발 미기록 (ETD 경과)", en: "Departure overdue" })}
+                </Badge>
+              )}
+              {arrivalOverdue && (
+                <Badge
+                  variant="outline"
+                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-red-400 dark:border-destructive/40"
+                  data-testid="schedule-arrival-overdue-badge"
+                  title={t({
+                    ko: "ETA가 지났지만 ATA가 입력되지 않았습니다.",
+                    en: "ETA has passed but ATA is not entered.",
+                  })}
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  {t({ ko: "도착 미기록 (ETA 경과)", en: "Arrival overdue" })}
+                </Badge>
+              )}
               {(
                 [
                   { label: "FPL", done: !!detailQuery.data.fplId },
@@ -988,27 +1029,88 @@ export function ScheduleDetailPanel({
               </TabsTrigger>
               <TabsTrigger value="ops">
                 {t({ ko: "운항", en: "Ops" })}
+                {(departureOverdue || arrivalOverdue) && (
+                  <TabAlert
+                    tone="warn"
+                    label={
+                      departureOverdue
+                        ? t({
+                            ko: "ETD 경과, ATD 미기록",
+                            en: "ETD passed, ATD not recorded",
+                          })
+                        : t({
+                            ko: "ETA 경과, ATA 미기록",
+                            en: "ETA passed, ATA not recorded",
+                          })
+                    }
+                  />
+                )}
               </TabsTrigger>
               <TabsTrigger value="crew">
                 {t({ ko: "승무원", en: "Crew" })} ({crews.length})
+                {isConfirmed && crews.length === 0 && (
+                  <TabAlert
+                    tone="warn"
+                    label={t({
+                      ko: "확정 스케줄에 승무원 미배정",
+                      en: "No crew on confirmed schedule",
+                    })}
+                  />
+                )}
               </TabsTrigger>
               <TabsTrigger value="pax">
                 {t({ ko: "승객", en: "PAX" })} ({passengers.length})
+                {isConfirmed && passengers.length === 0 && (
+                  <TabAlert
+                    tone="muted"
+                    label={t({
+                      ko: "확정 스케줄에 승객 미등록",
+                      en: "No passengers on confirmed schedule",
+                    })}
+                  />
+                )}
               </TabsTrigger>
               <TabsTrigger value="fpl" disabled={isCreating}>
                 {t({ ko: "FPL", en: "FPL" })} (
                 {fplVersionsQuery.data?.length ?? 0} /{" "}
                 {fplFilesQuery.data?.length ?? 0})
+                {isConfirmed && !schedule?.fplId && (
+                  <TabAlert
+                    tone="warn"
+                    label={t({
+                      ko: "확정 스케줄에 FPL 미작성",
+                      en: "No FPL on confirmed schedule",
+                    })}
+                  />
+                )}
               </TabsTrigger>
               <TabsTrigger value="wb" disabled={isCreating}>
                 {t({ ko: "W&B", en: "W&B" })} (
                 {wbVersionsQuery.data?.length ?? 0} /{" "}
                 {wbFilesQuery.data?.length ?? 0})
+                {isConfirmed && !schedule?.wbId && (
+                  <TabAlert
+                    tone="warn"
+                    label={t({
+                      ko: "확정 스케줄에 W&B 미작성",
+                      en: "No W&B on confirmed schedule",
+                    })}
+                  />
+                )}
               </TabsTrigger>
               <TabsTrigger value="briefing" disabled={isCreating}>
                 {t({ ko: "브리핑", en: "Briefing" })} (
                 {briefingVersionsQuery.data?.length ?? 0} /{" "}
                 {briefingDocsQuery.data?.length ?? 0})
+                {isConfirmed && !schedule?.briefingSheetId && (
+                  <TabAlert
+                    tone="warn"
+                    label={t({
+                      ko: "확정 스케줄에 브리핑 미작성",
+                      en: "No briefing on confirmed schedule",
+                    })}
+                  />
+                )}
               </TabsTrigger>
             </TabsList>
           </div>
@@ -1032,6 +1134,8 @@ export function ScheduleDetailPanel({
                   onAtdChange={setAtd}
                   onAtaChange={setAta}
                   currentNormalizedStatus={currentNormalizedStatus}
+                  departureOverdue={departureOverdue}
+                  arrivalOverdue={arrivalOverdue}
                   savedAtd={formatLocalTime(schedule?.atd)}
                   savedAta={formatLocalTime(schedule?.ata)}
                   scheduledEtd={formatLocalTime(schedule?.etd)}
@@ -1090,6 +1194,7 @@ export function ScheduleDetailPanel({
                   onAssign={handleAssignCrew}
                   onRemove={handleRemoveCrew}
                   isAssignPending={assignCrewMutation.isPending}
+                  isConfirmed={isConfirmed}
                 />
 
                 <SchedulePaxTab
@@ -1228,5 +1333,21 @@ export function ScheduleDetailPanel({
         </div>
       </form>
     </div>
+  );
+}
+
+// CONFIRMED 스케줄의 운항 준비 미비 탭 제목 경고 아이콘.
+// tone="warn"(노랑)=필수 운항 항목, tone="muted"(약한 톤)=PAX 등 선택 항목.
+function TabAlert({ tone, label }: { tone: "warn" | "muted"; label: string }) {
+  return (
+    <AlertTriangle
+      className={cn(
+        "ml-1 h-3.5 w-3.5 shrink-0",
+        tone === "warn"
+          ? "text-yellow-600 dark:text-yellow-400"
+          : "text-muted-foreground"
+      )}
+      aria-label={label}
+    />
   );
 }

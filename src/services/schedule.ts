@@ -545,7 +545,10 @@ export function useUpsertBriefing(
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.briefing(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.briefingVersions(scheduleId) });
-      qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+      // schedule 전 view(list/detail/timeline/calendar) 일괄 invalidate —
+      // briefingSheetId 가 새로 생기면 schedule-list/card 의 BRIEF 배지가 즉시 반영되어야 함
+      // (detail 만 invalidate 하면 list 쿼리는 별도 가지라 F5 전까지 안 바뀜). FPL upsert 와 동일 컨벤션.
+      qc.invalidateQueries({ queryKey: scheduleKeys.all });
     },
   });
 }

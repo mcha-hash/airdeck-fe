@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Fuel, X } from "lucide-react";
+import { Clock, Fuel, X, AlertTriangle } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,10 @@ interface ScheduleOpsTabProps {
   onAtdChange: (v: string) => void;
   onAtaChange: (v: string) => void;
   currentNormalizedStatus: string;
+  /** 실제 시간상 ETD(+유예)를 지났는데 ATD 미기록 — ATD 입력 옆에 경고 노출 */
+  departureOverdue: boolean;
+  /** 실제 시간상 ETA(+유예)를 지났는데 ATA 미기록 — ATA 입력 옆에 경고 노출 */
+  arrivalOverdue: boolean;
   /** BE 에 저장된 원본 ATD (dirty 추적용) */
   savedAtd: string;
   /** BE 에 저장된 원본 ATA (dirty 추적용) */
@@ -61,6 +65,8 @@ export function ScheduleOpsTab({
   onAtdChange,
   onAtaChange,
   currentNormalizedStatus,
+  departureOverdue,
+  arrivalOverdue,
   savedAtd,
   savedAta,
   scheduledEtd,
@@ -198,6 +204,18 @@ export function ScheduleOpsTab({
                     disabled={isAtdDisabled}
                   />
                 </div>
+                {departureOverdue && !atd && (
+                  <p
+                    className="text-xs text-destructive flex items-center gap-1"
+                    data-testid="atd-overdue-warning"
+                  >
+                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                    {t({
+                      ko: "ETD가 지났습니다. ATD를 기록해 주세요.",
+                      en: "ETD has passed. Please record ATD.",
+                    })}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
@@ -226,6 +244,23 @@ export function ScheduleOpsTab({
                     disabled={isAtaDisabled}
                   />
                 </div>
+                {arrivalOverdue && !ata && (
+                  <p
+                    className="text-xs text-destructive flex items-center gap-1"
+                    data-testid="ata-overdue-warning"
+                  >
+                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                    {currentNormalizedStatus === "IN_FLIGHT"
+                      ? t({
+                          ko: "ETA가 지났습니다. ATA를 기록해 주세요.",
+                          en: "ETA has passed. Please record ATA.",
+                        })
+                      : t({
+                          ko: "ETA가 지났습니다. 먼저 ATD를 기록하세요.",
+                          en: "ETA has passed. Record ATD first.",
+                        })}
+                  </p>
+                )}
               </div>
             </div>
             <Button

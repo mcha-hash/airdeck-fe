@@ -12,6 +12,7 @@ import {
 import type { Aircraft } from "@/services/aircraft";
 import {
   AlertTriangle,
+  ArrowRight,
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
@@ -56,6 +57,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import {
   BarCallsignLabel,
   HourGridLines,
@@ -92,6 +94,7 @@ interface DragState {
   hoverInvalid: boolean; // 잘못된 드롭 (다른 일자 / 시간 충돌)
   hoverReason: string; // hoverInvalid 사유 텍스트
   previewStartMin: number; // ghost 표시용 시작 분 — 원본 셀이면 origStart+delta, 다른 셀이면 마우스 위치 기반
+  hoverSwapTargetId: string | null; // 겹침이 정확히 1건(잠금 해제)일 때 swap 후보 id
 }
 
 
@@ -115,6 +118,22 @@ function getBarStyles(schedule: Schedule) {
     formatLocalTime(schedule.etd),
     formatLocalTime(schedule.eta),
   );
+}
+
+// busy 구간(분 단위 [start,end))들을 피해 길이 duration 이 들어갈 첫 빈 슬롯의 시작분을 반환. 없으면 null.
+// swap 임시 파킹용 — 하루(0~1440분) 안에서 gap 탐색.
+function findFreeStart(
+  busy: { start: number; end: number }[],
+  duration: number,
+): number | null {
+  const sorted = [...busy].sort((a, b) => a.start - b.start);
+  let cursor = 0;
+  for (const iv of sorted) {
+    if (iv.start - cursor >= duration) return cursor;
+    cursor = Math.max(cursor, iv.end);
+  }
+  if (1440 - cursor >= duration) return cursor;
+  return null;
 }
 
 export function FleetScheduleTimelineView({
@@ -152,6 +171,10 @@ export function FleetScheduleTimelineView({
   const updateMutation = useUpdateSchedule();
   const qc = useQueryClient();
   const [drag, setDrag] = React.useState<DragState | null>(null);
+  const [pendingSwap, setPendingSwap] = React.useState<{
+    draggedId: string;
+    targetId: string;
+  } | null>(null);
   const suppressClickRef = React.useRef(false);
   const todayStr = format(new Date(), "yyyy-MM-dd");
 
@@ -272,6 +295,7 @@ export function FleetScheduleTimelineView({
       hoverInvalid: false,
       hoverReason: "",
       previewStartMin: startMinutes,
+      hoverSwapTargetId: null,
     });
   };
 
@@ -283,17 +307,19 @@ export function FleetScheduleTimelineView({
     const overlaps = (s1: number, e1: number, s2: number, e2: number) =>
       !(e1 <= s2 || s1 >= e2);
 
-    // hover 셀이 드롭 가능한지 검사 — 같은 일자 + 잠금 통과 + 대상 기체의 다른 운항과 시간 겹침 없음
+    // hover 셀이 드롭 가능한지 검사 — 같은 일자 + 잠금 통과 + 대상 기체의 다른 운항과 시간 겹침 없음.
+    // 겹침이 정확히 1건(잠금 해제)이면 swap 후보로 처리.
     const evaluateHover = (
       hoverRegNo: string,
       hoverDateStr: string,
       newStartMin: number,
       newEndMin: number,
-    ): { invalid: boolean; reason: string } => {
+    ): { invalid: boolean; reason: string; swapTargetId: string | null } => {
       if (!hoverRegNo || !hoverDateStr) {
         return {
           invalid: true,
           reason: t({ ko: "타임라인 바깥", en: "Outside timeline" }),
+          swapTargetId: null,
         };
       }
       if (hoverDateStr !== drag.dayDateStr) {
@@ -303,9 +329,11 @@ export function FleetScheduleTimelineView({
             ko: "다른 날짜로는 이동할 수 없습니다.",
             en: "Cannot move to a different date.",
           }),
+          swapTargetId: null,
         };
       }
       // 시간 충돌 검사 — 대상 기체의 같은 날짜 다른 스케줄과 겹침
+      const overlapping: Schedule[] = [];
       for (const s of safeSchedules) {
         if (s.id === drag.scheduleId) continue;
         if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
@@ -314,16 +342,48 @@ export function FleetScheduleTimelineView({
         const etd = timeToMinutes(formatLocalTime(s.etd));
         const eta = timeToMinutes(formatLocalTime(s.eta));
         if (overlaps(newStartMin, newEndMin, etd, eta)) {
-          return {
-            invalid: true,
-            reason: t({
-              ko: `${hoverRegNo} 의 다른 운항 시간과 겹칩니다.`,
-              en: `Overlaps another flight on ${hoverRegNo}.`,
-            }),
-          };
+          overlapping.push(s);
         }
       }
-      return { invalid: false, reason: "" };
+      if (overlapping.length === 0) {
+        return { invalid: false, reason: "", swapTargetId: null };
+      }
+      // 겹침 2건 이상 → swap 불가
+      if (overlapping.length >= 2) {
+        return {
+          invalid: true,
+          reason: t({
+            ko: "여러 운항과 겹쳐 교환할 수 없습니다.",
+            en: "Cannot swap — overlaps multiple flights.",
+          }),
+          swapTargetId: null,
+        };
+      }
+      // 겹침 정확히 1건 — swap 후보
+      const candidate = overlapping[0]!;
+      // 같은 기체 행에서는 기체 교환이 무의미(시각만 바뀌게 됨) → swap 제외, 기존 겹침 거부 유지.
+      // swap 은 "기체만 교환, 시각 그대로" 이므로 다른 기체 행 드롭에서만 성립한다.
+      if (hoverRegNo === drag.origRegNo) {
+        return {
+          invalid: true,
+          reason: t({
+            ko: `${hoverRegNo} 의 다른 운항 시간과 겹칩니다.`,
+            en: `Overlaps another flight on ${hoverRegNo}.`,
+          }),
+          swapTargetId: null,
+        };
+      }
+      if (isScheduleLocked(candidate, hoverDateStr)) {
+        return {
+          invalid: true,
+          reason: t({
+            ko: "교환 대상이 잠긴 운항입니다.",
+            en: "Swap target is locked.",
+          }),
+          swapTargetId: null,
+        };
+      }
+      return { invalid: false, reason: "", swapTargetId: candidate.id ?? null };
     };
 
     const onMove = (e: MouseEvent) => {
@@ -367,7 +427,7 @@ export function FleetScheduleTimelineView({
         }
       }
       const newEndMin = previewStartMin + drag.duration;
-      const { invalid, reason } = evaluateHover(
+      const { invalid, reason, swapTargetId } = evaluateHover(
         hoverRegNo,
         hoverDateStr,
         previewStartMin,
@@ -381,7 +441,8 @@ export function FleetScheduleTimelineView({
         nextHoverDateStr === drag.hoverDateStr &&
         invalid === drag.hoverInvalid &&
         reason === drag.hoverReason &&
-        previewStartMin === drag.previewStartMin
+        previewStartMin === drag.previewStartMin &&
+        swapTargetId === drag.hoverSwapTargetId
       ) {
         return;
       }
@@ -396,6 +457,7 @@ export function FleetScheduleTimelineView({
               hoverInvalid: invalid,
               hoverReason: reason,
               previewStartMin,
+              hoverSwapTargetId: swapTargetId,
             }
           : prev,
       );
@@ -424,6 +486,16 @@ export function FleetScheduleTimelineView({
       window.setTimeout(() => {
         suppressClickRef.current = false;
       }, 0);
+
+      // swap 후보가 있으면 즉시 mutate 않고 pendingSwap 으로 저장 → 확인 다이얼로그 표시
+      if (drag.hoverSwapTargetId) {
+        setPendingSwap({
+          draggedId: drag.scheduleId,
+          targetId: drag.hoverSwapTargetId,
+        });
+        setDrag(null);
+        return;
+      }
 
       const newStartMin = drag.previewStartMin;
       const newEndMin = newStartMin + drag.duration;
@@ -500,7 +572,7 @@ export function FleetScheduleTimelineView({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [drag, updateMutation, qc, safeSchedules, t]);
+  }, [drag, updateMutation, qc, safeSchedules, t, isScheduleLocked, setPendingSwap]);
 
   // 7일 모드는 월요일, 30일 모드는 1일을 기준으로
   const effectiveStart = React.useMemo(() => {
@@ -622,6 +694,206 @@ export function FleetScheduleTimelineView({
     return result;
   }, [safeAircrafts, safeSchedules, effectiveStart]);
 
+  // swap 실행 핸들러 — pendingSwap 승인 시 두 스케줄의 aircraftId 또는 etd/eta 를 교환
+  const handleConfirmSwap = async () => {
+    if (!pendingSwap) return;
+    const { draggedId, targetId } = pendingSwap;
+    const schedA = safeSchedules.find((s) => s.id === draggedId);
+    const schedB = safeSchedules.find((s) => s.id === targetId);
+    if (!schedA || !schedB) {
+      toast.error(
+        t({
+          ko: "교환 대상 스케줄을 찾을 수 없습니다.",
+          en: "Swap target schedule not found.",
+        }),
+      );
+      setPendingSwap(null);
+      return;
+    }
+    const aircraftA = schedA.aircraftId ?? "";
+    const aircraftB = schedB.aircraftId ?? "";
+    const flightDate = schedA.flightDate ?? "";
+    const labelA =
+      schedA.callsign || schedA.scheduleNo || schedA.aircraftId || draggedId;
+    const labelB =
+      schedB.callsign || schedB.scheduleNo || schedB.aircraftId || targetId;
+
+    // 기체만 교환, 시각은 그대로 — 나머지 필드 보존하는 공통 body 빌더.
+    // (임시 파킹 단계에서만 etd/eta 를 일시적으로 바꿔 넘긴다.)
+    const buildBody = (
+      s: Schedule,
+      aircraftId: string,
+      etd: Schedule["etd"],
+      eta: Schedule["eta"],
+    ): ScheduleRequest => ({
+      aircraftId,
+      departureHeliportId: s.departureHeliportId ?? "",
+      arrivalHeliportId: s.arrivalHeliportId ?? "",
+      flightDate: s.flightDate ?? "",
+      callsign: s.callsign || undefined,
+      routeDescription: s.routeDescription || undefined,
+      memo: s.memo || undefined,
+      reservationContractId: s.reservationContractId ?? undefined,
+      etd,
+      eta,
+    });
+
+    // 시각(분) — 겹침 판정 / 임시 슬롯 계산용
+    const aStart = timeToMinutes(formatLocalTime(schedA.etd));
+    const aEnd = timeToMinutes(formatLocalTime(schedA.eta));
+    const bStart = timeToMinutes(formatLocalTime(schedB.etd));
+    const bEnd = timeToMinutes(formatLocalTime(schedB.eta));
+    const timesValid =
+      [aStart, aEnd, bStart, bEnd].every((n) => Number.isFinite(n)) &&
+      aEnd > aStart &&
+      bEnd > bStart;
+    const rangesOverlap = (s1: number, e1: number, s2: number, e2: number) =>
+      s1 < e2 && s2 < e1;
+    // 같은 날짜·기체의 다른 운항 구간(취소·A·B 제외) 수집
+    const intervalsOn = (aircraftId: string) =>
+      safeSchedules
+        .filter(
+          (s) =>
+            s.id !== draggedId &&
+            s.id !== targetId &&
+            s.aircraftId === aircraftId &&
+            s.flightDate === flightDate &&
+            (s.status ?? "").toUpperCase() !== "CANCELED",
+        )
+        .map((s) => ({
+          start: timeToMinutes(formatLocalTime(s.etd)),
+          end: timeToMinutes(formatLocalTime(s.eta)),
+        }))
+        .filter(
+          (iv) =>
+            Number.isFinite(iv.start) &&
+            Number.isFinite(iv.end) &&
+            iv.end > iv.start,
+        );
+
+    // 최종 배치 사전 검증 — 교환 후 A(→aircraftB, T_A) / B(→aircraftA, T_B) 가 제3의 운항과
+    // 겹치면 중간 단계 부분 실패를 막기 위해 시작 전에 차단.
+    if (timesValid) {
+      const finalAConflict = intervalsOn(aircraftB).some((iv) =>
+        rangesOverlap(aStart, aEnd, iv.start, iv.end),
+      );
+      const finalBConflict = intervalsOn(aircraftA).some((iv) =>
+        rangesOverlap(bStart, bEnd, iv.start, iv.end),
+      );
+      if (finalAConflict || finalBConflict) {
+        toast.error(
+          t({
+            ko: "교환 후 다른 운항과 시간이 겹쳐 교환할 수 없습니다.",
+            en: "Cannot swap — would overlap another flight after the swap.",
+          }),
+        );
+        setPendingSwap(null);
+        return;
+      }
+    }
+
+    // A·B 시간이 겹치면 직접 1단계 이동 시 같은 기체에 일시 충돌 → 임시 슬롯 파킹(3단계) 필요.
+    const needPark =
+      timesValid &&
+      aircraftA !== aircraftB &&
+      rangesOverlap(aStart, aEnd, bStart, bEnd);
+
+    try {
+      if (needPark) {
+        // 목적 기체(aircraftB)의 빈 슬롯(B·다른 운항 회피)에 A 를 임시 파킹.
+        const dur = aEnd - aStart;
+        const busy = safeSchedules
+          .filter(
+            (s) =>
+              s.id !== draggedId &&
+              s.aircraftId === aircraftB &&
+              s.flightDate === flightDate &&
+              (s.status ?? "").toUpperCase() !== "CANCELED",
+          )
+          .map((s) => ({
+            start: timeToMinutes(formatLocalTime(s.etd)),
+            end: timeToMinutes(formatLocalTime(s.eta)),
+          }))
+          .filter(
+            (iv) =>
+              Number.isFinite(iv.start) &&
+              Number.isFinite(iv.end) &&
+              iv.end > iv.start,
+          );
+        const tempStart = findFreeStart(busy, dur);
+        if (tempStart === null) {
+          toast.error(
+            t({
+              ko: "교환할 임시 시간대를 찾지 못했습니다. 해당 기체의 하루 일정이 가득 찼습니다.",
+              en: "No free slot to perform the swap — the aircraft's day is full.",
+            }),
+          );
+          setPendingSwap(null);
+          return;
+        }
+        const tempEtd = parseLocalTime(minutesToTimeStr(tempStart));
+        const tempEta = parseLocalTime(minutesToTimeStr(tempStart + dur));
+        // 1) A → 목적 기체, 임시 시간  2) B → 원 기체, 원 시간  3) A → 목적 기체, 원 시간
+        await updateMutation.mutateAsync({
+          id: draggedId,
+          body: buildBody(schedA, aircraftB, tempEtd, tempEta),
+        });
+        await updateMutation.mutateAsync({
+          id: targetId,
+          body: buildBody(schedB, aircraftA, schedB.etd, schedB.eta),
+        });
+        await updateMutation.mutateAsync({
+          id: draggedId,
+          body: buildBody(schedA, aircraftB, schedA.etd, schedA.eta),
+        });
+      } else {
+        // 겹침 없음 → 직접 2단계 (사전 검증으로 충돌 없음 보장)
+        await updateMutation.mutateAsync({
+          id: draggedId,
+          body: buildBody(schedA, aircraftB, schedA.etd, schedA.eta),
+        });
+        await updateMutation.mutateAsync({
+          id: targetId,
+          body: buildBody(schedB, aircraftA, schedB.etd, schedB.eta),
+        });
+      }
+      toast.success(
+        t({
+          ko: `${labelA} ↔ ${labelB} 운항을 교환했습니다.`,
+          en: `Swapped ${labelA} ↔ ${labelB}.`,
+        }),
+      );
+    } catch (err) {
+      console.error("[fleet-timeline swapSchedule] failed", err);
+      if (err instanceof ApiError) {
+        console.error("[fleet-timeline swapSchedule] BE response", {
+          status: err.status,
+          message: err.message,
+          body: err.body,
+        });
+      }
+      toast.error(
+        t({
+          ko: "교환에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+          en: "Swap failed. Please try again.",
+        }),
+      );
+    } finally {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(draggedId) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(targetId) });
+      setPendingSwap(null);
+    }
+  };
+
+  // swap 확인 다이얼로그용 스케줄 정보 (pendingSwap 이 있을 때만 유효)
+  const swapSchedA = pendingSwap
+    ? safeSchedules.find((s) => s.id === pendingSwap.draggedId)
+    : null;
+  const swapSchedB = pendingSwap
+    ? safeSchedules.find((s) => s.id === pendingSwap.targetId)
+    : null;
+
   return (
     <div
       className="w-full h-full flex flex-col space-y-4"
@@ -641,6 +913,64 @@ export function FleetScheduleTimelineView({
           if (!open) setAssignTargetId(null);
         }}
       />
+
+      {/* 운항 교환 확인 다이얼로그 */}
+      <ConfirmationModal
+        open={pendingSwap !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingSwap(null);
+        }}
+        title={t({ ko: "운항 교환 확인", en: "Confirm Swap" })}
+        description={
+          swapSchedA && swapSchedB ? (
+            <span className="flex flex-col gap-3">
+              <span className="text-sm text-muted-foreground">
+                {t({
+                  ko: "두 운항의 기체를 교환합니다. 시각(ETD/ETA)은 그대로 유지됩니다.",
+                  en: "Swap the aircraft between the two flights. Times (ETD/ETA) stay unchanged.",
+                })}
+              </span>
+              <span className="flex flex-col gap-1.5 text-sm">
+                <span className="flex items-center gap-2">
+                  <span className="font-semibold w-4 shrink-0">A</span>
+                  <span className="text-foreground">
+                    {swapSchedA.aircraftId}{" "}
+                    {formatLocalTime(swapSchedA.etd)}–{formatLocalTime(swapSchedA.eta)}
+                    {swapSchedA.callsign ? ` (${swapSchedA.callsign})` : ""}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2 pl-4">
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground text-xs">
+                    {t({ ko: `기체 → ${swapSchedB.aircraftId}`, en: `aircraft → ${swapSchedB.aircraftId}` })}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="font-semibold w-4 shrink-0">B</span>
+                  <span className="text-foreground">
+                    {swapSchedB.aircraftId}{" "}
+                    {formatLocalTime(swapSchedB.etd)}–{formatLocalTime(swapSchedB.eta)}
+                    {swapSchedB.callsign ? ` (${swapSchedB.callsign})` : ""}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2 pl-4">
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground text-xs">
+                    {t({ ko: `기체 → ${swapSchedA.aircraftId}`, en: `aircraft → ${swapSchedA.aircraftId}` })}
+                  </span>
+                </span>
+              </span>
+            </span>
+          ) : (
+            ""
+          )
+        }
+        type="info"
+        confirmText={t({ ko: "교환", en: "Swap" })}
+        cancelText={t({ ko: "취소", en: "Cancel" })}
+        onConfirm={handleConfirmSwap}
+      />
+
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 flex-none">
         <h3 className="text-sm font-semibold">
           {t({ ko: "타임라인 범위", en: "Timeline Range" })}
@@ -1026,24 +1356,45 @@ export function FleetScheduleTimelineView({
                           {drag &&
                             drag.moved &&
                             drag.hoverRegNo === regNo &&
-                            drag.hoverDateStr === dateStr && (
-                              <div
-                                className={cn(
-                                  "absolute -translate-x-1/2 -translate-y-full z-50 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none",
-                                  drag.hoverInvalid && drag.hoverReason
-                                    ? "bg-destructive text-destructive-foreground"
-                                    : "bg-foreground text-background font-mono tabular-nums",
-                                )}
-                                style={{
-                                  left: `${((drag.previewStartMin + drag.duration / 2) / 1440) * 100}%`,
-                                  top: "8px",
-                                }}
-                              >
-                                {drag.hoverInvalid && drag.hoverReason
-                                  ? drag.hoverReason
-                                  : `${minutesToTimeStr(drag.previewStartMin)}–${minutesToTimeStr(drag.previewStartMin + drag.duration)}`}
-                              </div>
-                            )}
+                            drag.hoverDateStr === dateStr && (() => {
+                              const swapTarget = drag.hoverSwapTargetId
+                                ? safeSchedules.find((s) => s.id === drag.hoverSwapTargetId)
+                                : null;
+                              const draggedSchedule = safeSchedules.find((s) => s.id === drag.scheduleId);
+                              const labelA =
+                                draggedSchedule?.callsign ||
+                                draggedSchedule?.scheduleNo ||
+                                draggedSchedule?.aircraftId ||
+                                drag.scheduleId;
+                              const labelB =
+                                swapTarget?.callsign ||
+                                swapTarget?.scheduleNo ||
+                                swapTarget?.aircraftId ||
+                                drag.hoverSwapTargetId;
+                              const isSwapCandidate = !drag.hoverInvalid && !!drag.hoverSwapTargetId;
+                              return (
+                                <div
+                                  className={cn(
+                                    "absolute -translate-x-1/2 -translate-y-full z-50 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none",
+                                    drag.hoverInvalid && drag.hoverReason
+                                      ? "bg-destructive text-destructive-foreground"
+                                      : isSwapCandidate
+                                        ? "bg-primary text-primary-foreground font-medium"
+                                        : "bg-foreground text-background font-mono tabular-nums",
+                                  )}
+                                  style={{
+                                    left: `${((drag.previewStartMin + drag.duration / 2) / 1440) * 100}%`,
+                                    top: "8px",
+                                  }}
+                                >
+                                  {drag.hoverInvalid && drag.hoverReason
+                                    ? drag.hoverReason
+                                    : isSwapCandidate
+                                      ? t({ ko: `교환: ${labelA} ↔ ${labelB}`, en: `Swap: ${labelA} ↔ ${labelB}` })
+                                      : `${minutesToTimeStr(drag.previewStartMin)}–${minutesToTimeStr(drag.previewStartMin + drag.duration)}`}
+                                </div>
+                              );
+                            })()}
 
                           {daySchedules.map((schedule) => {
                             const {

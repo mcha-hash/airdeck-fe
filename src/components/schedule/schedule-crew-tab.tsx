@@ -41,6 +41,8 @@ interface ScheduleCrewTabProps {
   onAssign: (body: CrewAssignRequest) => Promise<void>;
   onRemove: (crewId: string) => void;
   isAssignPending: boolean;
+  /** 스케줄이 CONFIRMED 상태인지 — 승무원 미배정 시 경고 UI 노출 판단에 사용 */
+  isConfirmed: boolean;
 }
 
 // 자격 만료 경고 — 30일 이내 또는 만료 시 반환.
@@ -68,6 +70,7 @@ export function ScheduleCrewTab({
   onAssign,
   onRemove,
   isAssignPending,
+  isConfirmed,
 }: ScheduleCrewTabProps) {
   const { t } = useLanguage();
 
@@ -251,12 +254,35 @@ export function ScheduleCrewTab({
           </div>
 
           {crews.length === 0 ? (
-            <div
-              className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
-              data-testid="crew-empty"
-            >
-              {t({ ko: "배정된 승무원 없음", en: "No crew assigned" })}
-            </div>
+            isConfirmed ? (
+              <div
+                className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-4 flex items-start gap-3 text-sm dark:border-yellow-500/30 dark:bg-yellow-500/20"
+                data-testid="crew-empty-confirmed-warning"
+              >
+                <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-yellow-700 dark:text-yellow-300">
+                    {t({
+                      ko: "확정된 스케줄에 승무원이 배정되지 않았습니다.",
+                      en: "No crew assigned to a confirmed schedule.",
+                    })}
+                  </p>
+                  <p className="text-yellow-700/80 dark:text-yellow-300/80">
+                    {t({
+                      ko: "운항 전 승무원을 배정해 주세요.",
+                      en: "Please assign crew before the flight.",
+                    })}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
+                data-testid="crew-empty"
+              >
+                {t({ ko: "배정된 승무원 없음", en: "No crew assigned" })}
+              </div>
+            )
           ) : (
             crews.map((c, idx) => {
               // BE swagger: CrewResponse.id 는 "JSONB embed 전환 후 항상 null" shim 필드.

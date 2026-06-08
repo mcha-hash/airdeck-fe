@@ -18,6 +18,53 @@ export const ON_TIME_THRESHOLD_MIN = 10;
 export function isOnTime(mins: number | null): boolean {
   return mins !== null && Math.abs(mins) <= ON_TIME_THRESHOLD_MIN;
 }
+
+// CONFIRMED 인데 실제 시간상 ETD(+유예)를 지났는데도 ATD 가 기록되지 않은 "출발 미기록" 판정.
+// - etd/atd 는 시각만 있는 LocalTime("HH:mm[:ss]"), 날짜는 flightDate("YYYY-MM-DD") 라
+//   `flightDate + etd` 를 합쳐 datetime 으로 만들어 now 와 비교한다 (타임존 suffix 없음 → 브라우저 로컬/KST).
+// - graceMin: ETD 직후 노이즈 방지용 유예(분). 기본 ON_TIME_THRESHOLD_MIN(10).
+// - ATD 가 입력되면 자동으로 IN_FLIGHT 로 전이되므로, CONFIRMED + ATD 없음 = 출발 미기록.
+export function isDepartureOverdue(
+  schedule: {
+    status?: string;
+    flightDate?: string | null;
+    etd?: string | null;
+    atd?: string | null;
+  },
+  now: Date = new Date(),
+  graceMin: number = ON_TIME_THRESHOLD_MIN
+): boolean {
+  const status = (schedule.status ?? "").toUpperCase().replace(/-/g, "_");
+  if (status !== "CONFIRMED") return false;
+  if (schedule.atd) return false; // 실제 출발 기록됨
+  if (!schedule.flightDate || !schedule.etd) return false;
+  const etdDt = new Date(`${schedule.flightDate}T${schedule.etd}`);
+  if (Number.isNaN(etdDt.getTime())) return false;
+  return now.getTime() > etdDt.getTime() + graceMin * 60_000;
+}
+
+// CONFIRMED 또는 IN_FLIGHT 인데 실제 시간상 ETA(+유예)를 지났는데도 ATA 가 기록되지 않은 "도착 미기록" 판정.
+// - ATA 가 입력되면 자동 FINISHED 로 전이되므로, ATA 없음 + ETA 경과 = 도착 미기록.
+// - CONFIRMED 포함(운영 결정): 출발 미기록이라도 ETA 까지 지났으면 도착 경고도 함께 노출(이중 경고 허용).
+// - 단거리 운항 가정으로 flightDate+eta 를 그대로 datetime 으로 사용(자정 wrap 미고려).
+export function isArrivalOverdue(
+  schedule: {
+    status?: string;
+    flightDate?: string | null;
+    eta?: string | null;
+    ata?: string | null;
+  },
+  now: Date = new Date(),
+  graceMin: number = ON_TIME_THRESHOLD_MIN
+): boolean {
+  const status = (schedule.status ?? "").toUpperCase().replace(/-/g, "_");
+  if (status !== "CONFIRMED" && status !== "IN_FLIGHT") return false;
+  if (schedule.ata) return false; // 실제 도착 기록됨
+  if (!schedule.flightDate || !schedule.eta) return false;
+  const etaDt = new Date(`${schedule.flightDate}T${schedule.eta}`);
+  if (Number.isNaN(etaDt.getTime())) return false;
+  return now.getTime() > etaDt.getTime() + graceMin * 60_000;
+}
 export function computeDelay(
   planned: string | undefined | null,
   actual: string | undefined | null

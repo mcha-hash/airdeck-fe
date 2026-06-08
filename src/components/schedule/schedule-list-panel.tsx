@@ -17,8 +17,11 @@ import {
   LayoutList,
   TableOfContents,
   FileText,
+  FileCheck,
   ChevronRight,
   AlertTriangle,
+  ClipboardList,
+  Eye,
 } from "lucide-react";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
@@ -32,8 +35,23 @@ import { ScheduleCard } from "./schedule-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { useRouter } from "next/navigation";
 import { useCrewList } from "@/services/crew";
-import { computeDelay, isOnTime } from "@/lib/schedule-delay";
+import { useDocumentGlobalList } from "@/services/documents";
+import {
+  useDailyFlightLogList,
+  type DailyFlightLog,
+} from "@/services/daily-flight-log";
+import { useDailyFlightLogStore } from "@/store/use-daily-flight-log-store";
+import { DailyFlightLogCreateDialog } from "./daily-flight-log-create-dialog";
+import { DailyFlightLogViewDialog } from "./daily-flight-log-view-dialog";
+import {
+  computeDelay,
+  isOnTime,
+  isDepartureOverdue,
+  isArrivalOverdue,
+} from "@/lib/schedule-delay";
+import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 
 type ScheduleGroup = {
@@ -69,7 +87,11 @@ function groupByContract(
       contractId === "__orphan__"
         ? t({ ko: "기타", en: "Others" })
         : contractId;
-    groups.push({ groupKey: contractId, groupLabel: contractLabel, schedules: list });
+    groups.push({
+      groupKey: contractId,
+      groupLabel: contractLabel,
+      schedules: list,
+    });
   }
   // 그룹 정렬: contractId asc, __orphan__ 은 맨 뒤
   groups.sort((a, b) => {
@@ -147,10 +169,37 @@ export function ScheduleListPanel({
   filterOverrides,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
+  // 실제 시간 기준 "출발 미기록(ETD 경과)" 경고를 자동 반영하기 위한 60초 tick.
+  const now = useNow();
+  // 오늘 날짜(로컬, YYYY-MM-DD) — date 뷰 그룹 키(flightDate)와 비교해 TODAY 배지 표시. 자정 넘으면 tick 으로 롤오버.
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
   const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
     new Set(),
   );
+
+  // 일일 운항일지 — 날짜(logDate)별 기존 로그 맵. 있으면 헤더 버튼이 "보기", 없으면 "생성".
+  const router = useRouter();
+  const setSelectedLog = useDailyFlightLogStore((s) => s.setSelectedLog);
+  const dailyLogsQuery = useDailyFlightLogList();
+  const dailyLogByDate = new Map<string, DailyFlightLog>();
+  for (const log of dailyLogsQuery.data ?? [])
+    if (log.logDate) dailyLogByDate.set(log.logDate, log);
+  // 생성 다이얼로그 대상 (날짜 + 해당 날짜 스케줄)
+  const [dflDialog, setDflDialog] = React.useState<{
+    date: string;
+    schedules: Schedule[];
+  } | null>(null);
+  // 보기 다이얼로그 대상 (기존 로그)
+  const [dflViewLog, setDflViewLog] = React.useState<DailyFlightLog | null>(
+    null,
+  );
+
+  // 전체 상세 페이지로 이동 (편집/인쇄/PDF) — store 에 선택 세팅 후 문서 페이지로.
+  const openDailyLogFullPage = (log: DailyFlightLog) => {
+    setSelectedLog(log);
+    router.push("/documentation/daily-flight-log");
+  };
 
   function toggleGroup(contractId: string) {
     setCollapsedGroups((prev) => {
@@ -171,6 +220,24 @@ export function ScheduleListPanel({
   for (const c of crewListQuery.data ?? []) {
     if (c.employeeNo) crewById.set(c.employeeNo, { crewName: c.crewName });
   }
+
+  // PDF(파일) 보유 여부 — 타입별 전사 문서 목록 1회씩(총 3회) 조회 후 scheduleId Set 으로 매핑.
+  // 행마다 조회하지 않고, Documentation 패널과 react-query 캐시 공유라 추가 부하 최소.
+  // 배지 색 = 데이터 저장(fplId/wbId/briefingSheetId), PDF 아이콘 = 아래 Set 보유 여부.
+  const fplDocsQuery = useDocumentGlobalList("fpl");
+  const wbDocsQuery = useDocumentGlobalList("wb");
+  const briefDocsQuery = useDocumentGlobalList("briefing-sheet");
+  const pdfByLabel: Record<string, Set<string>> = {
+    FPL: new Set(),
+    "W&B": new Set(),
+    BRIEF: new Set(),
+  };
+  for (const d of fplDocsQuery.data ?? [])
+    if (d.scheduleId) pdfByLabel.FPL.add(d.scheduleId);
+  for (const d of wbDocsQuery.data ?? [])
+    if (d.scheduleId) pdfByLabel["W&B"].add(d.scheduleId);
+  for (const d of briefDocsQuery.data ?? [])
+    if (d.scheduleId) pdfByLabel.BRIEF.add(d.scheduleId);
 
   // 비행시간(분) → "1h 25m" / "45m" 형태
   const formatFlightTime = (mins: number | undefined): string | null => {
@@ -193,8 +260,8 @@ export function ScheduleListPanel({
     }
     if (mins > 0) {
       return (
-        <span className="inline-flex items-center gap-0.5 rounded-md bg-warning/15 border border-warning/30 text-warning px-1.5 py-0.5 font-semibold">
-          <AlertTriangle className="h-3 w-3" />+{mins}m
+        <span className="inline-flex h-4 items-center gap-0.5 rounded-md bg-warning/15 border border-warning/30 text-warning px-1 font-medium leading-none">
+          <AlertTriangle className="h-3 w-3 shrink-0" />+{mins}m
         </span>
       );
     }
@@ -204,12 +271,53 @@ export function ScheduleListPanel({
   const columns: ColumnDef<Schedule>[] = [
     {
       header: t({ ko: "콜사인", en: "Callsign" }),
-      cell: (schedule) =>
-        schedule.callsign ? (
-          <span className="font-mono text-xs">{schedule.callsign}</span>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
+      cell: (schedule) => {
+        const depOverdue = isDepartureOverdue(schedule, now);
+        const arrOverdue = isArrivalOverdue(schedule, now);
+        const overdue = depOverdue || arrOverdue;
+        return (
+          <span className="inline-flex items-center gap-1">
+            {overdue && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  hideArrow
+                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                >
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {depOverdue
+                        ? t({ ko: "출발 미기록", en: "Departure not recorded" })
+                        : t({ ko: "도착 미기록", en: "Arrival not recorded" })}
+                    </p>
+                    <p className="text-xs opacity-80">
+                      {depOverdue
+                        ? t({
+                            ko: "ETD가 지났지만 ATD가 입력되지 않았습니다.",
+                            en: "ETD has passed but ATD is not entered.",
+                          })
+                        : t({
+                            ko: "ETA가 지났지만 ATA가 입력되지 않았습니다.",
+                            en: "ETA has passed but ATA is not entered.",
+                          })}
+                    </p>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+            )}
+            {schedule.callsign ? (
+              <span className="font-mono text-xs">{schedule.callsign}</span>
+            ) : (
+              <span className="text-muted-foreground">-</span>
+            )}
+          </span>
+        );
+      },
       cellClassName: "whitespace-nowrap",
     },
     {
@@ -246,11 +354,15 @@ export function ScheduleListPanel({
         const ata = formatLocalTime(schedule.ata);
         const depDelay = computeDelay(schedule.etd, schedule.atd);
         const arrDelay = computeDelay(schedule.eta, schedule.ata);
+        const depOverdue = isDepartureOverdue(schedule, now);
+        const arrOverdue = isArrivalOverdue(schedule, now);
         const row = (
           label: string,
           planned: string,
           actual: string,
           delay: number | null,
+          overdue = false,
+          overdueText = "",
         ) => (
           <div className="flex items-center gap-1 font-mono text-xs">
             <span className="text-[10px] font-semibold text-muted-foreground w-6">
@@ -258,22 +370,47 @@ export function ScheduleListPanel({
             </span>
             <span className="text-muted-foreground">{planned || "-"}</span>
             <span className="text-muted-foreground">→</span>
-            <span
-              className={cn(
-                actual
-                  ? "font-medium text-foreground"
-                  : "text-muted-foreground",
-              )}
-            >
-              {actual || "-"}
-            </span>
-            <span className="pl-1.5">{renderDelay(delay)}</span>
+            {overdue && !actual ? (
+              // ET_ 경과 + AT_ 미기록 — 지연 +Nm pill 과 동일한 배지 형태(아이콘 + 텍스트), destructive 톤.
+              // h-4 + leading-none + py 제거 → pill 높이를 글자 줄(16px)에 맞춰 행이 커지지 않게 한다.
+              <span className="inline-flex h-4 items-center gap-0.5 rounded-md bg-destructive/15 border border-destructive/30 text-destructive px-1 font-medium leading-none">
+                <AlertTriangle className="h-3 w-3 shrink-0" />
+                {overdueText}
+              </span>
+            ) : (
+              <>
+                <span
+                  className={cn(
+                    actual
+                      ? "font-medium text-foreground"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {actual || "-"}
+                </span>
+                <span className="pl-1.5">{renderDelay(delay)}</span>
+              </>
+            )}
           </div>
         );
         return (
           <div className="leading-tight space-y-0.5">
-            {row(t({ ko: "출발", en: "DEP" }), etd, atd, depDelay)}
-            {row(t({ ko: "도착", en: "ARR" }), eta, ata, arrDelay)}
+            {row(
+              t({ ko: "출발", en: "DEP" }),
+              etd,
+              atd,
+              depDelay,
+              depOverdue,
+              t({ ko: "ATD 미기록", en: "ATD missing" }),
+            )}
+            {row(
+              t({ ko: "도착", en: "ARR" }),
+              eta,
+              ata,
+              arrDelay,
+              arrOverdue,
+              t({ ko: "ATA 미기록", en: "ATA missing" }),
+            )}
           </div>
         );
       },
@@ -314,31 +451,56 @@ export function ScheduleListPanel({
     {
       header: t({ ko: "문서", en: "Docs" }),
       cell: (schedule) => {
+        // done = 데이터 저장(합성 id) → 배지 색. hasPdf = 생성/업로드된 PDF 존재 → 파일체크 아이콘.
         const docs = [
           { label: "FPL", done: !!schedule.fplId },
           { label: "W&B", done: !!schedule.wbId },
           { label: "BRIEF", done: !!schedule.briefingSheetId },
-        ] as const;
+        ].map((d) => ({
+          ...d,
+          hasPdf: schedule.id ? pdfByLabel[d.label].has(schedule.id) : false,
+        }));
         return (
           <div className="flex items-center gap-1">
             {docs.map((d) => (
-              <Badge
-                key={d.label}
-                variant="outline"
-                className={cn(
-                  "text-[10px] h-5 px-1.5 font-mono",
-                  d.done
-                    ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
-                    : "bg-muted text-muted-foreground/60 border-border",
-                )}
-                title={
-                  d.done
-                    ? t({ ko: `${d.label} 준비됨`, en: `${d.label} ready` })
-                    : t({ ko: `${d.label} 미준비`, en: `${d.label} missing` })
-                }
-              >
-                {d.label}
-              </Badge>
+              <Tooltip key={d.label}>
+                <TooltipTrigger asChild>
+                  {/* Badge 는 forwardRef 미지원 span 이라 span 으로 감싸 트리거 ref 안정화 */}
+                  <span className="inline-flex">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "text-[10px] h-5 px-1.5 font-mono inline-flex items-center gap-0.5 cursor-default",
+                        d.done
+                          ? "bg-green-500/15 text-green-700 border-green-500/40 dark:bg-green-500/25 dark:text-green-400 dark:border-green-500/40"
+                          : "bg-muted text-muted-foreground border-border",
+                      )}
+                    >
+                      {d.label}
+                      {d.hasPdf && <FileCheck className="h-3 w-3 shrink-0" />}
+                    </Badge>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  hideArrow
+                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                >
+                  <div className="space-y-1">
+                    <p className="font-semibold">{d.label}</p>
+                    <p className="text-xs opacity-80">
+                      {d.done
+                        ? t({ ko: "데이터 저장됨", en: "Data saved" })
+                        : t({ ko: "데이터 없음", en: "No data" })}
+                    </p>
+                    <p className="text-xs opacity-70">
+                      {d.hasPdf
+                        ? t({ ko: "PDF 생성됨", en: "PDF generated" })
+                        : t({ ko: "PDF 없음", en: "No PDF" })}
+                    </p>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
             ))}
           </div>
         );
@@ -464,6 +626,14 @@ export function ScheduleListPanel({
                   const isPlaceholder =
                     group.groupKey === "__orphan__" ||
                     group.groupKey === "__nodate__";
+                  // date 뷰 + 실제 날짜 그룹에서만 운항일지 버튼 노출. 기존 로그 있으면 "보기".
+                  const dailyLogTarget =
+                    viewMode === "date" && !isPlaceholder
+                      ? group.groupKey
+                      : null;
+                  const existingDailyLog = dailyLogTarget
+                    ? dailyLogByDate.get(dailyLogTarget)
+                    : undefined;
                   return (
                     <React.Fragment key={group.groupKey}>
                       {/* 섹션 헤더 row */}
@@ -502,6 +672,15 @@ export function ScheduleListPanel({
                             >
                               {group.groupLabel}
                             </span>
+                            {viewMode === "date" &&
+                              group.groupKey === todayStr && (
+                                <Badge
+                                  className="h-5 text-xs border-transparent bg-primary text-primary-foreground"
+                                  data-testid="schedule-group-today-badge"
+                                >
+                                  {t({ ko: "오늘", en: "TODAY" })}
+                                </Badge>
+                              )}
                             <span className="text-muted-foreground">·</span>
                             <Badge
                               variant="outline"
@@ -510,6 +689,43 @@ export function ScheduleListPanel({
                               {group.schedules.length}{" "}
                               {t({ ko: "운항", en: "flights" })}
                             </Badge>
+                            {dailyLogTarget &&
+                              (existingDailyLog ? (
+                                <button
+                                  type="button"
+                                  className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 h-6 text-xs text-muted-foreground hover:bg-accent hover:text-foreground transition-colors shrink-0"
+                                  data-testid="view-daily-flight-log-button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDflViewLog(existingDailyLog);
+                                  }}
+                                >
+                                  <Eye className="h-3 w-3 shrink-0" />
+                                  {t({
+                                    ko: "운항일지 보기",
+                                    en: "View Log",
+                                  })}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="ml-auto inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2 h-6 text-xs text-primary hover:bg-primary/10 transition-colors shrink-0"
+                                  data-testid="create-daily-flight-log-button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDflDialog({
+                                      date: group.groupKey,
+                                      schedules: group.schedules,
+                                    });
+                                  }}
+                                >
+                                  <ClipboardList className="h-3 w-3 shrink-0" />
+                                  {t({
+                                    ko: "운항일지 생성",
+                                    en: "Create Log",
+                                  })}
+                                </button>
+                              ))}
                           </div>
                         </td>
                       </tr>
@@ -523,7 +739,12 @@ export function ScheduleListPanel({
                               className={cn(
                                 "border-b cursor-pointer transition-colors",
                                 isSelected
-                                  ? "bg-primary/15 dark:bg-primary/30 border-primary/40 dark:border-primary/50 font-medium"
+                                  ? // 옅은 틴트 + 상하 primary 라인으로 선택 표시 (좌측 컬러 바 지양).
+                                    // border 대신 td 인셋 box-shadow 사용 — border-collapse 테이블에서 row border 는
+                                    // 인접 행 border 와 병합돼 두 번째 행부터 top 이 사라지는 문제가 있어, collapse 영향을
+                                    // 받지 않는 box-shadow 로 모든 선택 행의 상·하 라인을 일관되게 그린다.
+                                    // fill 을 낮추고 본문을 text-foreground 로 끌어올려 light/dark 모두 셀 내용 대비 확보.
+                                    "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80 [&>td]:shadow-[inset_0_1px_0_var(--color-primary),inset_0_-1px_0_var(--color-primary)]"
                                   : "border-border hover:bg-muted/50 dark:hover:bg-muted/70",
                               )}
                               onClick={() => onSelect(schedule)}
@@ -561,6 +782,22 @@ export function ScheduleListPanel({
 
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
+      <DailyFlightLogCreateDialog
+        open={dflDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setDflDialog(null);
+        }}
+        date={dflDialog?.date ?? null}
+        schedules={dflDialog?.schedules ?? []}
+      />
+      <DailyFlightLogViewDialog
+        open={dflViewLog !== null}
+        onOpenChange={(open) => {
+          if (!open) setDflViewLog(null);
+        }}
+        log={dflViewLog}
+        onOpenFullPage={openDailyLogFullPage}
+      />
       <div className="flex-none space-y-4">
         <ScheduleFilters onFilter={onFilter} valueOverrides={filterOverrides} />
         <ScheduleStatusCards

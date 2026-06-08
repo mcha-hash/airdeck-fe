@@ -67,7 +67,10 @@ export function useCreateWeightBalance(scheduleId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: wbKeys.detail(scheduleId) });
       qc.invalidateQueries({ queryKey: wbKeys.versions(scheduleId) });
-      qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+      // schedule 전 view(list/detail/timeline/calendar) 일괄 invalidate —
+      // wbId 가 새로 생기면 schedule-list/card 의 W&B 배지가 save 즉시 반영되어야 함
+      // (detail 만 invalidate 하면 list 쿼리는 별도 가지라 PDF 업로드/F5 전까지 안 바뀜). FPL/Briefing 과 동일 컨벤션.
+      qc.invalidateQueries({ queryKey: scheduleKeys.all });
     },
   });
 }
@@ -80,7 +83,8 @@ export function useUpdateWeightBalance(scheduleId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: wbKeys.detail(scheduleId) });
       qc.invalidateQueries({ queryKey: wbKeys.versions(scheduleId) });
-      qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
+      // schedule 전 view 일괄 invalidate — wbId 변경이 list/card W&B 배지에 즉시 반영. FPL/Briefing 과 동일 컨벤션.
+      qc.invalidateQueries({ queryKey: scheduleKeys.all });
     },
   });
 }
