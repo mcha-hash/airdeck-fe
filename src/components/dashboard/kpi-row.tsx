@@ -27,11 +27,21 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { useReservationList } from "@/services/reservation";
-import { useAircraftList, type Aircraft } from "@/services/aircraft";
-import { useCrewList, type Crew } from "@/services/crew";
-import { useAllClearances, type Clearance } from "@/services/heliport";
+import { useAircraftList } from "@/services/aircraft";
+import { useCrewList } from "@/services/crew";
+import { useAllClearances } from "@/services/heliport";
 import { DashboardKpiCard } from "./dashboard-kpi-card";
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
+import {
+  EXPIRY_CRITICAL_DAYS as _EXPIRY_CRITICAL_DAYS,
+  findExpiringAircraft,
+  findExpiringCrew,
+  findExpiringClearance,
+  bucketize,
+  type AircraftExpiryItem as ExpiryItem,
+  type CrewExpiryItem,
+  type ClearanceExpiryItem,
+} from "./expiry-helpers";
 
 type LangMap = { ko: string; en: string };
 
@@ -68,8 +78,7 @@ const LABEL = {
 
 const SCHEDULE_TODO = new Set(["PENDING", "PLANNED", "CONFIRMED"]);
 
-const EXPIRY_WARN_DAYS = 30;
-const EXPIRY_CRITICAL_DAYS = 7;
+const EXPIRY_CRITICAL_DAYS = _EXPIRY_CRITICAL_DAYS;
 const NEXT_ETD_WARN_MIN = 60;
 const NEXT_ETD_CRITICAL_MIN = 10;
 
@@ -107,133 +116,9 @@ function findNextEtd(list: Schedule[], nowMin: number): NextEtdResult | null {
   return best;
 }
 
-interface ExpiryItem {
-  registrationNo: string;
-  daysLeft: number;
-  reason: "registration" | "insurance";
-}
-
-function daysUntil(dateStr: string | undefined, today: Date): number | null {
-  if (!dateStr) return null;
-  const d = new Date(`${dateStr}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  const diffMs = d.getTime() - today.getTime();
-  return Math.floor(diffMs / 86_400_000);
-}
-
-function findExpiringAircraft(list: Aircraft[]): ExpiryItem[] {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const items: ExpiryItem[] = [];
-  for (const a of list) {
-    if (!a.registrationNo) continue;
-    const regLeft = daysUntil(a.registrationExpiry, today);
-    const insLeft = daysUntil(a.insuranceExpiry, today);
-    // 두 만료 중 가장 임박한 것을 대표값으로
-    let pick: ExpiryItem | null = null;
-    if (regLeft !== null && regLeft <= EXPIRY_WARN_DAYS && regLeft >= 0) {
-      pick = {
-        registrationNo: a.registrationNo,
-        daysLeft: regLeft,
-        reason: "registration",
-      };
-    }
-    if (insLeft !== null && insLeft <= EXPIRY_WARN_DAYS && insLeft >= 0) {
-      if (!pick || insLeft < pick.daysLeft) {
-        pick = {
-          registrationNo: a.registrationNo,
-          daysLeft: insLeft,
-          reason: "insurance",
-        };
-      }
-    }
-    if (pick) items.push(pick);
-  }
-  items.sort((x, y) => x.daysLeft - y.daysLeft);
-  return items;
-}
-
-interface CrewExpiryItem {
-  employeeNo: string;
-  crewName: string;
-  daysLeft: number;
-  reason: "license" | "medical";
-}
-
-// crew 면허·신검 중 더 임박한 만료를 대표값으로 1 entry/crew 집계.
-function findExpiringCrew(list: Crew[]): CrewExpiryItem[] {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const out: CrewExpiryItem[] = [];
-  for (const c of list) {
-    if (!c.employeeNo) continue;
-    const lic = daysUntil(c.licenseExpiry, today);
-    const med = daysUntil(c.medicalExpiry, today);
-    let pick: CrewExpiryItem | null = null;
-    if (lic !== null && lic >= 0 && lic <= EXPIRY_WARN_DAYS) {
-      pick = {
-        employeeNo: c.employeeNo,
-        crewName: c.crewName ?? c.employeeNo,
-        daysLeft: lic,
-        reason: "license",
-      };
-    }
-    if (med !== null && med >= 0 && med <= EXPIRY_WARN_DAYS) {
-      if (!pick || med < pick.daysLeft) {
-        pick = {
-          employeeNo: c.employeeNo,
-          crewName: c.crewName ?? c.employeeNo,
-          daysLeft: med,
-          reason: "medical",
-        };
-      }
-    }
-    if (pick) out.push(pick);
-  }
-  out.sort((x, y) => x.daysLeft - y.daysLeft);
-  return out;
-}
-
-interface ClearanceExpiryItem {
-  clearanceId: string;
-  heliportId: string;
-  clearanceType: string;
-  daysLeft: number;
-}
-
-// clearance 는 1 entry 단위로 집계 (heliport·type 별 row).
-function findExpiringClearance(list: Clearance[]): ClearanceExpiryItem[] {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const out: ClearanceExpiryItem[] = [];
-  for (const c of list) {
-    if (!c.id || !c.heliportId) continue;
-    const left = daysUntil(c.validTo, today);
-    if (left === null || left < 0 || left > EXPIRY_WARN_DAYS) continue;
-    out.push({
-      clearanceId: c.id,
-      heliportId: c.heliportId,
-      clearanceType: c.clearanceType ?? "-",
-      daysLeft: left,
-    });
-  }
-  out.sort((x, y) => x.daysLeft - y.daysLeft);
-  return out;
-}
-
-function bucketize(daysList: number[]): {
-  total: number;
-  critical: number;
-  warn: number;
-} {
-  let critical = 0;
-  let warn = 0;
-  for (const d of daysList) {
-    if (d <= EXPIRY_CRITICAL_DAYS) critical += 1;
-    else warn += 1;
-  }
-  return { total: daysList.length, critical, warn };
-}
+// ExpiryItem · CrewExpiryItem · ClearanceExpiryItem 타입 및
+// findExpiringAircraft / findExpiringCrew / findExpiringClearance / bucketize 는
+// expiry-helpers 에서 import 함.
 
 export function KpiRow() {
   const { t } = useLanguage();

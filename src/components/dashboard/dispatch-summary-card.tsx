@@ -1,17 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { Clock, Droplet, Users, ListChecks } from "lucide-react";
+import { Clock, Droplet, Users, ListChecks, TrendingUp } from "lucide-react";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useScheduleList, type Schedule } from "@/services/schedule";
+import { computeDelay, isOnTime } from "@/lib/schedule-delay";
 import { todayInTz, localTimeToMinutes } from "./_constants";
 
 type LangMap = { ko: string; en: string };
@@ -32,12 +35,31 @@ const HOUR_UNIT: LangMap = { ko: "시간", en: "h" };
 const FUEL_UNIT = "L";
 const PAX_UNIT: LangMap = { ko: "명", en: "PAX" };
 
+const OTP_LABEL = {
+  section: { ko: "정시성", en: "On-Time Performance" } satisfies LangMap,
+  onTime: { ko: "정시", en: "On-time" } satisfies LangMap,
+  delayed: { ko: "지연", en: "Delayed" } satisfies LangMap,
+  early: { ko: "조기", en: "Early" } satisfies LangMap,
+  avgDelay: { ko: "평균 지연", en: "Avg Delay" } satisfies LangMap,
+  topReason: { ko: "주요 사유", en: "Top Reason" } satisfies LangMap,
+  min: { ko: "분", en: "min" } satisfies LangMap,
+};
+
+interface OtpStats {
+  onTime: number;
+  delayed: number;
+  early: number;
+  avgDelayMin: number; // 지연 편만 평균
+  topReason: string | null;
+}
+
 interface SummaryStats {
   flightHours: number;
   fuelConsumed: number;
   totalPax: number;
   finished: number;
   canceled: number;
+  otp: OtpStats;
 }
 
 /**
@@ -54,6 +76,53 @@ function flightMinutesOf(s: Schedule): number {
     if (atd !== undefined && ata !== undefined && ata > atd) return ata - atd;
   }
   return s.flightTimeMinutes ?? 0;
+}
+
+function computeOtp(schedules: Schedule[]): OtpStats {
+  let onTime = 0;
+  let delayed = 0;
+  let early = 0;
+  let totalDelayMin = 0;
+  const reasonCounts: Record<string, number> = {};
+
+  for (const s of schedules) {
+    if ((s.status ?? "").toUpperCase() !== "FINISHED") continue;
+    // 출발·도착 지연 중 절댓값 최대를 대표값으로 사용
+    const depDelay = computeDelay(s.etd, s.atd);
+    const arrDelay = computeDelay(s.eta, s.ata);
+    let rep: number | null = null;
+    if (depDelay !== null && arrDelay !== null) {
+      rep = Math.abs(depDelay) >= Math.abs(arrDelay) ? depDelay : arrDelay;
+    } else {
+      rep = depDelay ?? arrDelay;
+    }
+    if (rep === null) continue;
+    if (isOnTime(rep)) {
+      onTime += 1;
+    } else if (rep > 0) {
+      delayed += 1;
+      totalDelayMin += rep;
+      const reason = s.delayReason?.trim();
+      if (reason) {
+        reasonCounts[reason] = (reasonCounts[reason] ?? 0) + 1;
+      }
+    } else {
+      early += 1;
+    }
+  }
+
+  const avgDelayMin = delayed > 0 ? Math.round(totalDelayMin / delayed) : 0;
+
+  let topReason: string | null = null;
+  let topCount = 0;
+  for (const [reason, count] of Object.entries(reasonCounts)) {
+    if (count > topCount) {
+      topCount = count;
+      topReason = reason;
+    }
+  }
+
+  return { onTime, delayed, early, avgDelayMin, topReason };
 }
 
 function aggregate(schedules: Schedule[]): SummaryStats {
@@ -78,6 +147,7 @@ function aggregate(schedules: Schedule[]): SummaryStats {
     totalPax: pax,
     finished,
     canceled,
+    otp: computeOtp(schedules),
   };
 }
 
@@ -119,30 +189,33 @@ export function DispatchSummaryCard() {
                 {t(ERROR)}
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <SummaryItem
-                  icon={<Clock className="h-4 w-4" />}
-                  label={t(LABEL.flightHours)}
-                  value={fmtHours(stats.flightHours)}
-                  unit={t(HOUR_UNIT)}
-                />
-                <SummaryItem
-                  icon={<Droplet className="h-4 w-4" />}
-                  label={t(LABEL.fuel)}
-                  value={fmtNumber(stats.fuelConsumed)}
-                  unit={FUEL_UNIT}
-                />
-                <SummaryItem
-                  icon={<Users className="h-4 w-4" />}
-                  label={t(LABEL.pax)}
-                  value={fmtNumber(stats.totalPax)}
-                  unit={t(PAX_UNIT)}
-                />
-                <SummaryItem
-                  icon={<ListChecks className="h-4 w-4" />}
-                  label={t(LABEL.doneCanceled)}
-                  value={`${stats.finished} / ${stats.canceled}`}
-                />
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <SummaryItem
+                    icon={<Clock className="h-4 w-4" />}
+                    label={t(LABEL.flightHours)}
+                    value={fmtHours(stats.flightHours)}
+                    unit={t(HOUR_UNIT)}
+                  />
+                  <SummaryItem
+                    icon={<Droplet className="h-4 w-4" />}
+                    label={t(LABEL.fuel)}
+                    value={fmtNumber(stats.fuelConsumed)}
+                    unit={FUEL_UNIT}
+                  />
+                  <SummaryItem
+                    icon={<Users className="h-4 w-4" />}
+                    label={t(LABEL.pax)}
+                    value={fmtNumber(stats.totalPax)}
+                    unit={t(PAX_UNIT)}
+                  />
+                  <SummaryItem
+                    icon={<ListChecks className="h-4 w-4" />}
+                    label={t(LABEL.doneCanceled)}
+                    value={`${stats.finished} / ${stats.canceled}`}
+                  />
+                </div>
+                <OtpSection otp={stats.otp} />
               </div>
             )}
           </div>
@@ -178,5 +251,71 @@ function SummaryItem({
         )}
       </span>
     </div>
+  );
+}
+
+function OtpSection({ otp }: { otp: OtpStats }) {
+  const { t } = useLanguage();
+  const total = otp.onTime + otp.delayed + otp.early;
+  // 완료 운항이 없으면 섹션 숨김
+  if (total === 0) return null;
+
+  return (
+    <div className="rounded-md border border-border bg-muted/20 p-3">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
+        <TrendingUp className="h-4 w-4" />
+        <span>{t(OTP_LABEL.section)}</span>
+      </span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <OtpChip
+          label={t(OTP_LABEL.onTime)}
+          count={otp.onTime}
+          className="border-green-500/20 bg-green-500/10 text-green-700 dark:text-green-400"
+        />
+        <OtpChip
+          label={t(OTP_LABEL.delayed)}
+          count={otp.delayed}
+          className="border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400"
+        />
+        <OtpChip
+          label={t(OTP_LABEL.early)}
+          count={otp.early}
+          className="border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+        />
+        {otp.delayed > 0 && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            {t(OTP_LABEL.avgDelay)}{" "}
+            <span className="font-semibold text-foreground">
+              +{otp.avgDelayMin}
+            </span>{" "}
+            {t(OTP_LABEL.min)}
+          </span>
+        )}
+      </div>
+      {otp.topReason && (
+        <p className="mt-1.5 truncate text-xs text-muted-foreground">
+          {t(OTP_LABEL.topReason)}: {otp.topReason}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function OtpChip({
+  label,
+  count,
+  className,
+}: {
+  label: string;
+  count: number;
+  className: string;
+}) {
+  return (
+    <Badge
+      variant="outline"
+      className={cn("h-5 px-1.5 text-xs", className)}
+    >
+      {label} {count}
+    </Badge>
   );
 }
