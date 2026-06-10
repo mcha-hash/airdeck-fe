@@ -34,6 +34,13 @@ import type {
   HourlyWeatherResult,
 } from "@/services/weather";
 import {
+  WIND_CALM_KT,
+  WIND_GUST_DELTA_KT,
+  windOpacity,
+  windSeverity,
+  tempToColor,
+} from "@/lib/weather-format";
+import {
   TIMELINE_END_HOUR,
   TIMELINE_HOURS,
   TIMELINE_START_HOUR,
@@ -92,26 +99,6 @@ const BAR_WIDTH_PCT = SLOT_PCT * 0.6;
 const PRECIP_AREA_H = CHART_H * 0.65;
 // 차트 하단 풍향 화살표 레인 높이. (화살표 12px + 풍속 숫자 12px + 돌풍 G## 줄 + 간격)
 const WIND_LANE_H = 44;
-// 돌풍 표기 임계 — 평균 풍속보다 이만큼 이상 클 때만 G## 노출 (노이즈 억제).
-const WIND_GUST_DELTA_KT = 5;
-// calm 판정(kt) — 이하면 화살표 대신 점.
-const WIND_CALM_KT = 1;
-// 헬기 운항 기준 주의/경고 풍속 임계값(kt).
-const WIND_CAUTION_KT = 25;
-const WIND_WARNING_KT = 35;
-
-// 풍속(kt) → 화살표 불투명도. 약풍 흐릿 → 강풍 진하게(0kt 0.3 → ≥20kt 1.0).
-function windOpacity(kt: number): number {
-  return 0.3 + Math.min(1, kt / 20) * 0.7;
-}
-
-// 풍속·돌풍 최댓값 기준 심각도 판정.
-function windSeverity(speed: number, gust: number): "warn" | "caution" | "none" {
-  const max = Math.max(speed, gust);
-  if (max >= WIND_WARNING_KT) return "warn";
-  if (max >= WIND_CAUTION_KT) return "caution";
-  return "none";
-}
 
 // 일출=주황, 일몰=인디고. NowLine 빨강과 구분.
 const SUNRISE_COLOR = "oklch(0.78 0.16 70)";
@@ -143,25 +130,6 @@ function tempToY(temp: number, scales: ChartScales): number {
   const range = scales.tempMax - scales.tempMin || 1;
   const norm = (temp - scales.tempMin) / range;
   return PAD_TOP + (1 - norm) * CHART_H;
-}
-
-// 온도 → OKLCH 색상. 0°C(blue) → 30°C(red) 절대 기준 매핑.
-// OKLCH hue: 240=blue → 200=cyan → 160=green → 100=yellow → 50=orange → 25=red
-// Lightness/chroma 는 styleguide §2 chart-1 (oklch 0.76/0.09) 톤에 맞춰 차분하게.
-const TEMP_COLOR_MIN = 0;
-const TEMP_COLOR_MAX = 30;
-function tempToHue(temp: number): number {
-  const norm = Math.max(
-    0,
-    Math.min(1, (temp - TEMP_COLOR_MIN) / (TEMP_COLOR_MAX - TEMP_COLOR_MIN))
-  );
-  return 240 - norm * 215; // 240 → 25
-}
-function tempToColor(temp: number, alpha = 1): string {
-  const hue = tempToHue(temp).toFixed(0);
-  return alpha < 1
-    ? `oklch(0.68 0.16 ${hue} / ${alpha})`
-    : `oklch(0.68 0.16 ${hue})`;
 }
 
 // Catmull-Rom 스플라인을 cubic Bezier 로 변환해 부드러운 path 문자열 생성.

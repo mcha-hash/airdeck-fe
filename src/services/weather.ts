@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
 
@@ -99,12 +99,187 @@ async function fetchHourly(
   };
 }
 
-export function useHourlyWeather(lat: number, lon: number, date: string) {
+export function useHourlyWeather(
+  lat: number,
+  lon: number,
+  date: string,
+  // 패널 등 lazy 컨텍스트에서 열기 전 fetch 억제용. 기본 true (대시보드 기존 동작 유지).
+  enabled = true,
+) {
   return useQuery({
     queryKey: weatherKeys.point(lat, lon, date),
     queryFn: () => fetchHourly(lat, lon, date),
+    enabled: enabled && Boolean(date),
     staleTime: 10 * 60_000,
     gcTime: 30 * 60_000,
+  });
+}
+
+// ─── 바람 격자 (지도 viewport 위 파티클 애니메이션용) ─────────────────────────
+// Open-Meteo 다중 좌표 한 번에 조회 → N×N 격자, 시각별(0~23h) 풍속·풍향 보관.
+// 시각 스크럽은 refetch 없이 시간 인덱스만 바꿔 cell.speed[hour]/dir[hour] 사용.
+// 고도 레벨(AGL 10~180m / 기압면 850·700hPa) 선택 가능 — 변수명만 동적 구성.
+
+// 노출 고도 레벨. suffix = Open-Meteo 변수 접미사(현행 `wind_speed_*` 규칙).
+export type WindLevelId =
+  | "agl10"
+  | "agl80"
+  | "agl120"
+  | "agl180"
+  | "p850"
+  | "p700";
+
+export interface WindLevel {
+  id: WindLevelId;
+  suffix: string;
+  label: { ko: string; en: string };
+}
+
+// 라벨은 고도(높이)로만 표기 — 850/700hPa 는 대략 고도 1.5km/3km 로 노출.
+export const WIND_LEVELS: WindLevel[] = [
+  { id: "agl10", suffix: "_10m", label: { ko: "10m", en: "10m" } },
+  { id: "agl80", suffix: "_80m", label: { ko: "80m", en: "80m" } },
+  { id: "agl120", suffix: "_120m", label: { ko: "120m", en: "120m" } },
+  { id: "agl180", suffix: "_180m", label: { ko: "180m", en: "180m" } },
+  { id: "p850", suffix: "_850hPa", label: { ko: "1.5km", en: "1.5km" } },
+  { id: "p700", suffix: "_700hPa", label: { ko: "3km", en: "3km" } },
+];
+
+const levelSuffix = (id: WindLevelId): string =>
+  WIND_LEVELS.find((l) => l.id === id)?.suffix ?? "_10m";
+
+export interface ForecastGridCellHourly {
+  lat: number;
+  lon: number;
+  speed: number[]; // m/s, index=로컬 시각. windLevel 없으면 빈 배열
+  dir: number[]; // deg(불어오는 방향)
+  precip: number[]; // mm, index=로컬 시각. precip=false 면 빈 배열
+}
+
+export interface ForecastGridResult {
+  cells: ForecastGridCellHourly[];
+}
+
+type Bbox = [number, number, number, number]; // [minLon, minLat, maxLon, maxLat]
+
+interface OpenMeteoGridLoc {
+  latitude?: number;
+  longitude?: number;
+  // 변수명이 레벨별로 동적이라 인덱스 시그니처로 받는다 (time 은 string[]).
+  hourly?: { time?: string[] } & Record<string, number[] | undefined>;
+}
+
+// 바람(선택 고도) + 강수를 한 격자 요청으로 — 둘 다 켜지면 호출 1회(429 완화).
+async function fetchForecastGrid(
+  bbox: Bbox,
+  date: string,
+  level: WindLevelId | null,
+  precip: boolean,
+  gridN: number,
+): Promise<ForecastGridResult> {
+  const suffix = level ? levelSuffix(level) : "";
+  const speedVar = level ? `wind_speed${suffix}` : "";
+  const dirVar = level ? `wind_direction${suffix}` : "";
+  const vars: string[] = [];
+  if (level) vars.push(speedVar, dirVar);
+  if (precip) vars.push("precipitation");
+  if (vars.length === 0) return { cells: [] };
+
+  const [minLon, minLat, maxLon, maxLat] = bbox;
+  const n = Math.max(2, Math.min(10, gridN));
+  const lats: number[] = [];
+  const lons: number[] = [];
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      lats.push(minLat + ((maxLat - minLat) * j) / (n - 1));
+      lons.push(minLon + ((maxLon - minLon) * i) / (n - 1));
+    }
+  }
+
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", lats.map((v) => v.toFixed(4)).join(","));
+  url.searchParams.set("longitude", lons.map((v) => v.toFixed(4)).join(","));
+  url.searchParams.set("hourly", vars.join(","));
+  if (level) url.searchParams.set("wind_speed_unit", "ms");
+  url.searchParams.set("timezone", TZ);
+  url.searchParams.set("start_date", date);
+  url.searchParams.set("end_date", date);
+
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  const json = (await res.json()) as OpenMeteoGridLoc | OpenMeteoGridLoc[];
+  const arr = Array.isArray(json) ? json : [json];
+
+  const cells: ForecastGridCellHourly[] = arr
+    .map((loc) => {
+      const times = loc.hourly?.time ?? [];
+      const sp = level ? (loc.hourly?.[speedVar] ?? []) : [];
+      const dr = level ? (loc.hourly?.[dirVar] ?? []) : [];
+      const pr = precip ? (loc.hourly?.["precipitation"] ?? []) : [];
+      // timezone 지정 시 time[i] = "YYYY-MM-DDTHH:00" → index 가 로컬 시각.
+      const speed: number[] = [];
+      const dir: number[] = [];
+      const precipArr: number[] = [];
+      times.forEach((tStr, i) => {
+        const hour = Number.parseInt(tStr.split("T")[1]?.slice(0, 2) ?? "", 10);
+        if (!Number.isFinite(hour)) return;
+        if (level) {
+          speed[hour] = sp[i] ?? 0;
+          dir[hour] = dr[i] ?? 0;
+        }
+        if (precip) precipArr[hour] = pr[i] ?? 0;
+      });
+      return {
+        lat: loc.latitude ?? 0,
+        lon: loc.longitude ?? 0,
+        speed,
+        dir,
+        precip: precipArr,
+      };
+    })
+    .filter((c) => c.speed.length > 0 || c.precip.length > 0);
+
+  return { cells };
+}
+
+export const forecastGridKeys = {
+  all: ["forecast-grid"] as const,
+  grid: (
+    bbox: Bbox | null,
+    date: string,
+    level: WindLevelId | null,
+    precip: boolean,
+    gridN: number,
+  ) =>
+    [
+      ...forecastGridKeys.all,
+      bbox ? bbox.map((n) => n.toFixed(3)).join(",") : "none",
+      date,
+      level ?? "none",
+      precip ? "precip" : "noprecip",
+      gridN,
+    ] as const,
+};
+
+/** 지도 화면 bbox 위 예보 격자(바람+강수) — windOn/rainOn 토글 시에만 fetch. */
+export function useForecastGrid(
+  bbox: Bbox | null,
+  date: string,
+  level: WindLevelId | null,
+  precip: boolean,
+  gridN: number,
+  enabled: boolean,
+) {
+  return useQuery<ForecastGridResult>({
+    queryKey: forecastGridKeys.grid(bbox, date, level, precip, gridN),
+    queryFn: () => fetchForecastGrid(bbox as Bbox, date, level, precip, gridN),
+    enabled: enabled && !!bbox && !!date && (!!level || precip),
+    // 화면 이동 중 새 격자 fetch 동안 직전 격자를 유지 → 끊김 방지(429 시도 유지).
+    placeholderData: keepPreviousData,
+    // 한도(429) 완화: 같은 영역 재방문 시 오래 캐시 재사용.
+    staleTime: 30 * 60_000,
+    gcTime: 2 * 60 * 60_000,
+    retry: false,
   });
 }
 

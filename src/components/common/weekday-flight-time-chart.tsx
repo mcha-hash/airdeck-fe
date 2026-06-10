@@ -31,7 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useScheduleList, type Schedule } from "@/services/schedule";
-import { localTimeToMinutes, todayInTz } from "./_constants";
+import { localTimeToMinutes, todayInTz } from "@/lib/tz";
 
 // ── 타입 ──────────────────────────────────────────────────────────────────
 
@@ -317,7 +317,12 @@ function CompactDatePicker({
 
 // ── 메인 컴포넌트 ─────────────────────────────────────────────────────────
 
-export function WeekdayFlightTimeChart() {
+export function WeekdayFlightTimeChart({
+  filterSchedule,
+}: {
+  /** 지정 시 이 술어를 통과한 스케줄만 집계(특정 기체·크루 등). 미지정 시 전체. */
+  filterSchedule?: (s: Schedule) => boolean;
+} = {}) {
   const { t } = useLanguage();
 
   const [period, setPeriod] = React.useState<Period>("week");
@@ -341,7 +346,9 @@ export function WeekdayFlightTimeChart() {
     ? ["월", "화", "수", "목", "금", "토", "일"]
     : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-  const schedules = data ?? [];
+  const schedules = filterSchedule
+    ? (data ?? []).filter(filterSchedule)
+    : (data ?? []);
   const bars = buildBars(schedules, anchor, period, aggregation, DAY_LABELS);
 
   const planTotal = bars.reduce((acc, b) => acc + b.planMinutes, 0);

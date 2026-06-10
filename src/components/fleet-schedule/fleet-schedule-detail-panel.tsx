@@ -1,12 +1,17 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Calendar,
   Clock,
@@ -15,6 +20,10 @@ import {
   Notebook,
   Download,
   FileText,
+  Gauge,
+  ShieldCheck,
+  ChevronRight,
+  ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Aircraft } from "@/services/aircraft";
@@ -30,6 +39,7 @@ import { SCHEDULE_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
+import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
 import type { AircraftLogbookRow } from "@/components/fleet-schedule/aircraft-logbook-pdf-document";
 import { generateAircraftLogbookPdfBlob } from "@/lib/aircraft-logbook-pdf";
 import { safePdfFilename } from "@/lib/pdf-utils";
@@ -76,12 +86,13 @@ function InfoRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-start gap-2">
-      <dt className="text-xs text-muted-foreground w-24 shrink-0 pt-0.5">{label}</dt>
+    <div className="flex items-start justify-between gap-4 py-1.5">
+      <dt className="text-xs text-muted-foreground shrink-0 pt-0.5">{label}</dt>
       <dd
         className={cn(
-          "text-sm text-foreground flex-1",
-          mono && "font-mono text-xs text-muted-foreground",
+          "text-sm text-foreground text-right min-w-0 break-words",
+          // 코드/식별자는 monospace 로만 구분 — 크기·색은 나머지 값과 통일.
+          mono && "font-mono",
         )}
       >
         {value ?? "-"}
@@ -106,6 +117,105 @@ function SectionCard({
         {title}
       </h3>
       {children}
+    </div>
+  );
+}
+
+// 제원·성능 stat 칩 — 2열 그리드, 라벨 좌 / 값 우 정렬로 칩 폭을 채운다.
+function SpecItem({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 px-2.5 py-1.5">
+      <dt className="text-xs text-muted-foreground min-w-0 truncate" title={label}>
+        {label}
+      </dt>
+      <dd className="text-sm font-medium text-foreground tabular-nums shrink-0">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+// 인증·만료 행 — 날짜 + 임박도 배지(만료/D-7=red, ≤30=yellow, 그 외 muted).
+function ExpiryRow({ label, dateStr }: { label: string; dateStr?: string }) {
+  const { t } = useLanguage();
+  const days = daysUntil(dateStr);
+  let badge: React.ReactNode = null;
+  if (dateStr && days !== null) {
+    const tone =
+      days <= 7
+        ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+        : days <= 30
+          ? "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+          : "bg-muted text-muted-foreground border-border";
+    badge = (
+      <Badge
+        variant="outline"
+        className={cn("text-xs h-5 px-1.5 tabular-nums", tone)}
+      >
+        {days < 0 ? t({ ko: "만료", en: "Expired" }) : `D-${days}`}
+      </Badge>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-4 py-1.5">
+      <dt className="text-xs text-muted-foreground shrink-0">{label}</dt>
+      <dd className="text-sm text-foreground flex items-center gap-2">
+        <span className="tabular-nums">{formatDate(dateStr)}</span>
+        {badge}
+      </dd>
+    </div>
+  );
+}
+
+// 스케줄 탭 접이식 섹션 헤더 — chevron + 라벨 + 건수 배지. 클릭 시 펼침/접힘.
+function ScheduleSectionHeader({
+  label,
+  count,
+  open,
+  onToggle,
+}: {
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left transition-colors hover:bg-muted/50"
+    >
+      <ChevronRight
+        className={cn(
+          "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+          open && "rotate-90",
+        )}
+      />
+      <span className="text-xs font-semibold text-foreground">{label}</span>
+      <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0">
+        {count}
+      </Badge>
+    </button>
+  );
+}
+
+// 접이식 섹션 본문 래퍼 — grid-rows 0fr↔1fr 트릭으로 부드럽게 펼침/접힘.
+function CollapsibleBody({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "grid transition-[grid-template-rows] duration-200 ease-out",
+        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+      )}
+    >
+      <div className="overflow-hidden">{children}</div>
     </div>
   );
 }
@@ -151,6 +261,18 @@ export function FleetScheduleDetailPanel({
 
   // 자동 PDF 미리보기 다이얼로그 — open 만 추적, 나머지는 PdfPreviewDialog 내부.
   const [logbookPreviewOpen, setLogbookPreviewOpen] = React.useState(false);
+
+  // 스케줄 탭 — 다가오는/지난 운항 섹션 접힘 상태. 기본 모두 펼침(Set 에 있으면 접힘).
+  const [collapsedSchedSections, setCollapsedSchedSections] = React.useState<
+    Set<string>
+  >(() => new Set());
+  const toggleSchedSection = (key: string) =>
+    setCollapsedSchedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   // crew master — PIC/SIC 이름 enrich. 같은 query key 의 캐시 공유로 추가 fetch 없음.
   const crewListQuery = useCrewList({});
@@ -379,6 +501,65 @@ export function FleetScheduleDetailPanel({
     return "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
   }
 
+  // 제원·성능 칩 — 값이 있는 항목만 노출 (없는 필드는 생략해 "-" 잡음 방지).
+  // 순수 리터럴 + filter (mutation 없음 → React Compiler memoization 보존).
+  const specItems = (
+    [
+      aircraft.maxPassenger != null && {
+        key: "pax",
+        label: t({ ko: "최대 승객", en: "Max PAX" }),
+        value: `${aircraft.maxPassenger}${t({ ko: "명", en: "" })}`,
+      },
+      aircraft.maxWeightKg != null && {
+        key: "mtow",
+        label: t({ ko: "최대 중량", en: "Max Weight" }),
+        value: `${aircraft.maxWeightKg} kg`,
+      },
+      aircraft.maxLandingWeight != null && {
+        key: "mlw",
+        label: t({ ko: "최대 착륙중량", en: "Max Landing" }),
+        value: `${aircraft.maxLandingWeight} kg`,
+      },
+      aircraft.maxZeroFuelWeight != null && {
+        key: "mzfw",
+        label: t({ ko: "최대 무연료중량", en: "Max Zero-Fuel" }),
+        value: `${aircraft.maxZeroFuelWeight} kg`,
+      },
+      aircraft.emptyWeightKg != null && {
+        key: "ew",
+        label: t({ ko: "자체 중량", en: "Empty Weight" }),
+        value: `${aircraft.emptyWeightKg} kg`,
+      },
+      aircraft.fuelCapacityLiter != null && {
+        key: "fuel",
+        label: t({ ko: "연료 용량", en: "Fuel Cap." }),
+        value: `${aircraft.fuelCapacityLiter} L`,
+      },
+      aircraft.cruiseSpeedKt != null && {
+        key: "spd",
+        label: t({ ko: "순항 속도", en: "Cruise Spd" }),
+        value: `${aircraft.cruiseSpeedKt} kt`,
+      },
+      aircraft.rangeNm != null && {
+        key: "rng",
+        label: t({ ko: "항속 거리", en: "Range" }),
+        value: `${aircraft.rangeNm} nm`,
+      },
+      aircraft.totalFlightHours != null && {
+        key: "tfh",
+        label: t({ ko: "누적 비행시간", en: "Total Hours" }),
+        value: `${aircraft.totalFlightHours} h`,
+      },
+    ] as const
+  ).filter(Boolean) as { key: string; label: string; value: string }[];
+
+  const hasExpiry = Boolean(
+    aircraft.airworthinessExpiry ||
+      aircraft.inspectionExpiry ||
+      aircraft.registrationExpiry ||
+      aircraft.insuranceExpiry,
+  );
+
   return (
     <div className="h-full flex flex-col overflow-hidden bg-background">
       {/* 헤더 */}
@@ -419,9 +600,37 @@ export function FleetScheduleDetailPanel({
                 </Badge>
               )}
             </div>
-            <p className="font-mono text-xs text-muted-foreground">
-              {aircraft.serialNo ?? "-"}
-            </p>
+            {aircraft.serialNo ? (
+              // 시리얼 넘버 클릭 → 기체 관리 페이지에서 이 기체(registrationNo PK)로 열기.
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href={`/resource/fleet?id=${encodeURIComponent(regNo)}`}
+                    className="group inline-flex w-fit items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                  >
+                    {aircraft.serialNo}
+                    <ExternalLink className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  hideArrow
+                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                >
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {t({
+                        ko: "기체 관리에서 열기",
+                        en: "Open in Fleet management",
+                      })}
+                    </p>
+                    <p className="font-mono text-xs opacity-80">{regNo}</p>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <p className="font-mono text-xs text-muted-foreground">-</p>
+            )}
           </div>
         </div>
 
@@ -499,11 +708,16 @@ export function FleetScheduleDetailPanel({
         <ScrollArea className="flex-1 min-h-0">
           {/* Tab: 기체 정보 */}
           <TabsContent value="info" className="p-4 space-y-3 mt-0">
+            {/* 이 기체 중심 비행시간 차트 — 대시보드 컨벤션 재사용(스케줄 필터). */}
+            <WeekdayFlightTimeChart
+              filterSchedule={(s) => s.aircraftId === regNo}
+            />
+
             <SectionCard
-              title={t({ ko: "기본 정보", en: "Basic Info" })}
+              title={t({ ko: "식별 정보", en: "Identification" })}
               icon={<Plane className="h-4 w-4 text-primary" />}
             >
-              <dl className="space-y-2">
+              <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
                   label={t({ ko: "등록번호", en: "Reg No" })}
                   value={aircraft.registrationNo}
@@ -531,28 +745,59 @@ export function FleetScheduleDetailPanel({
                   value={formatDate(aircraft.manufactureDate)}
                 />
                 <InfoRow
-                  label={t({ ko: "최대 승객", en: "Max PAX" })}
-                  value={aircraft.maxPassenger != null ? `${aircraft.maxPassenger}명` : "-"}
-                />
-                <InfoRow
-                  label={t({ ko: "최대 중량", en: "Max Weight" })}
-                  value={aircraft.maxWeightKg != null ? `${aircraft.maxWeightKg} kg` : "-"}
-                />
-                <InfoRow
-                  label={t({ ko: "자체 중량", en: "Empty Weight" })}
-                  value={aircraft.emptyWeightKg != null ? `${aircraft.emptyWeightKg} kg` : "-"}
-                />
-                <InfoRow
                   label={t({ ko: "AOC 번호", en: "AOC No" })}
                   value={aircraft.aocNo ?? "-"}
                   mono
                 />
-                <InfoRow
-                  label={t({ ko: "누적 비행시간", en: "Total Flight Hours" })}
-                  value={aircraft.totalFlightHours != null ? `${aircraft.totalFlightHours}h` : "-"}
-                />
               </dl>
             </SectionCard>
+
+            {specItems.length > 0 && (
+              <SectionCard
+                title={t({ ko: "제원 · 성능", en: "Specifications" })}
+                icon={<Gauge className="h-4 w-4 text-primary" />}
+              >
+                <dl className="grid grid-cols-2 gap-2">
+                  {specItems.map((s) => (
+                    <SpecItem key={s.key} label={s.label} value={s.value} />
+                  ))}
+                </dl>
+              </SectionCard>
+            )}
+
+            {hasExpiry && (
+              <SectionCard
+                title={t({ ko: "인증 · 만료", en: "Certifications & Expiry" })}
+                icon={<ShieldCheck className="h-4 w-4 text-primary" />}
+              >
+                <dl className="-my-1.5 divide-y divide-border/60">
+                  {aircraft.airworthinessExpiry && (
+                    <ExpiryRow
+                      label={t({ ko: "감항 만료", en: "Airworthiness" })}
+                      dateStr={aircraft.airworthinessExpiry}
+                    />
+                  )}
+                  {aircraft.inspectionExpiry && (
+                    <ExpiryRow
+                      label={t({ ko: "점검 만료", en: "Inspection" })}
+                      dateStr={aircraft.inspectionExpiry}
+                    />
+                  )}
+                  {aircraft.registrationExpiry && (
+                    <ExpiryRow
+                      label={t({ ko: "등록 만료", en: "Registration" })}
+                      dateStr={aircraft.registrationExpiry}
+                    />
+                  )}
+                  {aircraft.insuranceExpiry && (
+                    <ExpiryRow
+                      label={t({ ko: "보험 만료", en: "Insurance" })}
+                      dateStr={aircraft.insuranceExpiry}
+                    />
+                  )}
+                </dl>
+              </SectionCard>
+            )}
 
             {aircraft.memo && (
               <SectionCard title={t({ ko: "비고", en: "Memo" })}>
@@ -670,8 +915,18 @@ export function FleetScheduleDetailPanel({
 
                 {/* 다가오는 운항 */}
                 {sortedUpcoming.length > 0 && (
-                  <div className="space-y-2">
-                    {sortedUpcoming.map((s) => {
+                  <div>
+                    <ScheduleSectionHeader
+                      label={t({ ko: "다가오는 운항", en: "Upcoming" })}
+                      count={sortedUpcoming.length}
+                      open={!collapsedSchedSections.has("upcoming")}
+                      onToggle={() => toggleSchedSection("upcoming")}
+                    />
+                    <CollapsibleBody
+                      open={!collapsedSchedSections.has("upcoming")}
+                    >
+                      <div className="space-y-2 pt-2">
+                        {sortedUpcoming.map((s) => {
                       const dayLabel = flightDateLabel(s.flightDate, t);
                       return (
                         <div
@@ -713,22 +968,24 @@ export function FleetScheduleDetailPanel({
                           </div>
                         </div>
                       );
-                    })}
+                        })}
+                      </div>
+                    </CollapsibleBody>
                   </div>
                 )}
 
                 {/* 지난 운항 */}
                 {sortedPast.length > 0 && (
-                  <>
-                    <div className="flex items-center gap-2 pt-1">
-                      <Separator className="flex-1" />
-                      <span className="text-xs text-muted-foreground shrink-0">
-                        {t({ ko: "지난 운항", en: "Past Schedules" })}
-                      </span>
-                      <Separator className="flex-1" />
-                    </div>
-                    <div className="space-y-2">
-                      {sortedPast.map((s) => (
+                  <div>
+                    <ScheduleSectionHeader
+                      label={t({ ko: "지난 운항", en: "Past" })}
+                      count={sortedPast.length}
+                      open={!collapsedSchedSections.has("past")}
+                      onToggle={() => toggleSchedSection("past")}
+                    />
+                    <CollapsibleBody open={!collapsedSchedSections.has("past")}>
+                      <div className="space-y-2 pt-2">
+                        {sortedPast.map((s) => (
                         <div
                           key={s.id ?? s.scheduleNo}
                           className="rounded-lg border p-3 bg-card space-y-1.5 opacity-70"
@@ -757,9 +1014,10 @@ export function FleetScheduleDetailPanel({
                             )}
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  </>
+                        ))}
+                      </div>
+                    </CollapsibleBody>
+                  </div>
                 )}
               </div>
             )}
@@ -1072,7 +1330,7 @@ export function FleetScheduleDetailPanel({
           {/* Tab: 시스템 */}
           <TabsContent value="system" className="p-4 mt-0">
             <SectionCard title={t({ ko: "시스템 정보", en: "System Info" })}>
-              <dl className="space-y-2">
+              <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
                   label={t({ ko: "등록번호 (PK)", en: "Reg No (PK)" })}
                   value={aircraft.registrationNo}

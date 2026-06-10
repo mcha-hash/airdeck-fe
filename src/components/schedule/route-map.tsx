@@ -1,0 +1,1496 @@
+"use client";
+
+import * as React from "react";
+import mapboxgl from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
+import * as THREE from "three";
+import {
+  Layers,
+  Check,
+  LocateFixed,
+  CloudSun,
+  CloudRain,
+  Wind,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useLanguage } from "@/components/layout/language-provider";
+import { useTheme } from "@/components/layout/theme-provider";
+import {
+  useHourlyWeather,
+  useForecastGrid,
+  WIND_LEVELS,
+  type WindLevelId,
+  type HourlyWeatherPoint,
+} from "@/services/weather";
+import { pickHourPoint, bearingDeg, windComponents } from "@/lib/weather-format";
+import { assessPoint } from "@/lib/flight-weather-impact";
+import { localTimeToMinutes } from "@/lib/tz";
+import {
+  WindField,
+  windToUV,
+  windParticleColor,
+  WIND_COLOR_BANDS,
+  MS_TO_KT,
+  type WindCell,
+  type WindParticle,
+} from "@/lib/wind-particles";
+import {
+  precipColor,
+  PRECIP_COLOR_BANDS,
+  PRECIP_MIN_MM,
+  type PrecipCell,
+} from "@/lib/precip";
+import {
+  RouteWeatherChip,
+  RouteForecastTimeBar,
+  WindColorLegend,
+  PrecipColorLegend,
+  FlightImpactCriteria,
+  RouteImpactMatrix,
+} from "./route-weather";
+
+const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+// 선택 전 기본 중심 (대한민국 인근)
+const DEFAULT_CENTER: [number, number] = [127.5, 36.2];
+// 3D 튜브가 아크로 보이도록 카메라를 기울이는 각도. fitBounds/easeTo 가 pitch 를
+// 명시하지 않으면 0(top-down)으로 리셋하므로 카메라 이동마다 이 값을 함께 지정한다.
+const DEFAULT_PITCH = 40;
+// 날씨 카드 기본 띄움 높이(px) — 마커 중심에서 카드 하단까지.
+const CHIP_OFFSET_Y = 46;
+// 카드 기본 가로 오프셋(px) — 마커 중심에서 오른쪽으로.
+const CHIP_OFFSET_X = 30;
+// 출발/도착/항로 식별 색 — 판정 상태색(정상=녹/주의=황/경고=적)과 겹치지 않도록
+// primary(oklch 0.268 0.1265 270.34) 기준 낮은 채도(≤0.13) 인디고 원톤으로 통일.
+// 채도를 0.12~0.13 이하로 억제해 비비드 바이올렛이 아닌 차분한 인디고로 읽히게 한다.
+const DEP_COLOR = "#4458a1"; // 출발 — oklch(0.48 0.12 270), 중간 명도 인디고
+const ARR_COLOR = "#212f75"; // 도착 — oklch(0.34 0.12 270), 진한 인디고(primary 근처)
+
+// waypoints/heliports 패널과 동일한 스타일 세트.
+const MAP_STYLES = [
+  {
+    id: "streets",
+    label: "Streets",
+    url: "mapbox://styles/mapbox/streets-v12",
+  },
+  {
+    id: "satellite",
+    label: "Satellite",
+    url: "mapbox://styles/mapbox/satellite-streets-v12",
+  },
+  { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
+  { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
+];
+
+// 앱 테마와 연동되는 기본 스타일 (라이트→light / 다크→dark).
+const STYLE_LIGHT = MAP_STYLES.find((s) => s.id === "light") ?? MAP_STYLES[0];
+const STYLE_DARK = MAP_STYLES.find((s) => s.id === "dark") ?? MAP_STYLES[0];
+
+export interface RoutePoint {
+  code: string;
+  name?: string;
+  lat: number;
+  lon: number;
+}
+
+interface RouteMapProps {
+  departure: RoutePoint | null;
+  arrival: RoutePoint | null;
+  /** 날씨 조회용 운항일 (YYYY-MM-DD). 없으면 날씨 버튼 비활성. */
+  flightDate?: string;
+  /** 출발 예정시각 "HH:mm" — 출발 지점 날씨를 이 시각으로 정렬. */
+  etd?: string;
+  /** 도착 예정시각 "HH:mm" — 도착 지점 날씨를 이 시각으로 정렬. */
+  eta?: string;
+  className?: string;
+}
+
+// 두 좌표 거리(m) — Haversine. 아크 정점 고도를 거리에 비례시키는 데 사용.
+function distanceMeters(a: [number, number], b: [number, number]): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b[1] - a[1]);
+  const dLon = toRad(b[0] - a[0]);
+  const lat1 = toRad(a[1]);
+  const lat2 = toRad(b[1]);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// heliports 지도와 동일한 마커 모양(흰 테두리 원 + 점선 링 + H 심볼). 색상으로 출발/도착 구분 +
+// 출발=상단 ▲(이륙)/도착=하단 ▼(착륙) 흰색 쉐브론으로 모양 구별(색만 의존하지 않게).
+const createRouteMarkerElement = (
+  color: string,
+  kind: "dep" | "arr",
+): HTMLDivElement => {
+  const el = document.createElement("div");
+  el.style.cursor = "pointer";
+  // 칩 오버레이(z-10) 위로 올려 연결 점선이 마커 뒤로 가도록(중심~가장자리 구간 가려짐).
+  el.style.zIndex = "11";
+  const chevron =
+    kind === "dep"
+      ? `<path d="M15 9 L20 5 L25 9" stroke="white" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" />`
+      : `<path d="M15 31 L20 35 L25 31" stroke="white" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" />`;
+  el.innerHTML = `
+    <svg width="36" height="36" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20" cy="20" r="18" fill="${color}" stroke="white" stroke-width="2.5" />
+      <circle cx="20" cy="20" r="14" stroke="white" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8" />
+      <path d="M14 14V26M26 14V26M14 20H26" stroke="white" stroke-width="4" stroke-linecap="round" />
+      ${chevron}
+    </svg>
+  `;
+  return el;
+};
+
+// three Object3D(그룹 포함) 의 모든 geometry/material 해제.
+function disposeObject3D(obj: THREE.Object3D) {
+  obj.traverse((child) => {
+    const c = child as THREE.Mesh;
+    if (c.geometry) c.geometry.dispose();
+    const mat = c.material;
+    if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+    else if (mat) (mat as THREE.Material).dispose();
+  });
+}
+
+// 진행방향(T)에 수직인 "수평 가로축 R + 세로축 U=R×T" 프레임으로 정사각 단면 튜브를 직접 생성.
+// ExtrudeGeometry 의 Frenet 프레임은 곡률 따라 임의 회전(단면이 diamond 로 기울어짐)하는데,
+// 이 방식은 R 을 항상 수평으로 고정 → 순항(수평) 구간에서 단면이 똑바로 선 정사각형이 된다.
+function buildSquareTubeGeometry(
+  points: THREE.Vector3[],
+  r: number,
+): THREE.BufferGeometry {
+  const up = new THREE.Vector3(0, 1, 0);
+  const n = points.length;
+  const verts: number[] = [];
+  const uvs: number[] = []; // u=길이방향(0→1, 흐름 애니메이션용), v=단면 둘레
+  const T = new THREE.Vector3();
+  const R = new THREE.Vector3();
+  const U = new THREE.Vector3();
+  const cornerR = [-1, 1, 1, -1];
+  const cornerU = [-1, -1, 1, 1];
+  for (let i = 0; i < n; i++) {
+    const prev = points[Math.max(0, i - 1)];
+    const next = points[Math.min(n - 1, i + 1)];
+    T.subVectors(next, prev).normalize();
+    R.crossVectors(up, T);
+    if (R.lengthSq() < 1e-8) R.set(1, 0, 0); // 접선이 수직이면 폴백
+    R.normalize();
+    U.crossVectors(T, R).normalize();
+    const P = points[i];
+    const uLen = i / (n - 1);
+    for (let k = 0; k < 4; k++) {
+      verts.push(
+        P.x + R.x * r * cornerR[k] + U.x * r * cornerU[k],
+        P.y + R.y * r * cornerR[k] + U.y * r * cornerU[k],
+        P.z + R.z * r * cornerR[k] + U.z * r * cornerU[k],
+      );
+      uvs.push(uLen, k / 4);
+    }
+  }
+  const indices: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < 4; j++) {
+      const a0 = i * 4 + j;
+      const a1 = i * 4 + ((j + 1) % 4);
+      const b0 = (i + 1) * 4 + j;
+      const b1 = (i + 1) * 4 + ((j + 1) % 4);
+      indices.push(a0, b0, a1, a1, b0, b1);
+    }
+  }
+  // 양끝 단면 캡.
+  indices.push(0, 2, 1, 0, 3, 2);
+  const last = (n - 1) * 4;
+  indices.push(last, last + 1, last + 2, last, last + 2, last + 3);
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  geom.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  return geom;
+}
+
+// 출발→도착 흐름 애니메이션용 텍스처 — 밝은 머리 → 투명 꼬리(혜성)가 반복.
+// repeat 만큼 길이방향으로 타일링하고, 매 프레임 offset 을 이동시켜 흐르게 한다.
+function createFlowTexture(repeat: number): THREE.CanvasTexture {
+  const w = 128;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = 1;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    // primary 인디고 계열 — 비비드 보라가 아니라 저채도 인디고(블루 레닝, hue≈267).
+    // 마커 인디고 팔레트(#4458a1 등)와 통일. 꼬리(1.0)=머리(0.0) 동일색으로 타일 seamless,
+    // 중간 골(0.6)로 "이어지는 빛 흐름 + 밝은 크레스트". 머리는 near-white(살짝 푸른) 코어.
+    g.addColorStop(0.0, "rgba(226,230,248,1)"); // 밝은 머리(코어) — near-white 인디고 틴트
+    g.addColorStop(0.06, "rgba(124,142,212,0.95)"); // 글로우 — oklch≈0.65 0.11 267
+    g.addColorStop(0.28, "rgba(74,92,165,0.55)"); // 본체 — 마커 DEP(#4458a1) 근처 인디고
+    g.addColorStop(0.6, "rgba(44,58,120,0.16)"); // 꼬리 골 — 진한 인디고 baseline
+    g.addColorStop(0.9, "rgba(104,122,190,0.6)"); // 꼬리가 다음 머리로 다시 차오름
+    g.addColorStop(1.0, "rgba(226,230,248,1)"); // = 0.0 머리, 타일 경계 seamless
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(repeat, 1);
+  return tex;
+}
+
+// 출발→도착을 잇는 3D 아크 튜브(정사각 단면) 메시 생성.
+// three 좌표계: x=동(east m), y=상(altitude m), z=남(south m). 원점은 출발점(고도 0).
+function buildTubeMesh(
+  departure: RoutePoint,
+  arrival: RoutePoint,
+): {
+  object: THREE.Group;
+  transform: { x: number; y: number; z: number; scale: number };
+  flowTexture: THREE.CanvasTexture;
+} {
+  const origin = mapboxgl.MercatorCoordinate.fromLngLat(
+    [departure.lon, departure.lat],
+    0,
+  );
+  const scale = origin.meterInMercatorCoordinateUnits();
+  const a: [number, number] = [departure.lon, departure.lat];
+  const b: [number, number] = [arrival.lon, arrival.lat];
+  // 헬리콥터 비행 프로파일(사다리꼴 고도): 수평+수직 이륙 → 순항고도 유지 → 수평+수직 하강.
+  const dist = distanceMeters(a, b);
+  const cruiseAlt = Math.min(Math.max(dist * 0.12, 1500), 14000);
+  // 상승/하강은 거리 비율이 아니라 고정 거리(약 3km) 안에서 순항고도 확보.
+  // 짧은 노선은 절반까지로 cap(상승·하강이 겹치지 않게).
+  const climbFrac = Math.min(3000 / Math.max(dist, 1), 0.45);
+  const climbEnd = climbFrac; // 0 ~ climbFrac 구간 상승
+  const descentStart = 1 - climbFrac; // (1-climbFrac) ~ 1 구간 하강
+  const altAt = (f: number): number => {
+    if (f <= climbEnd) return cruiseAlt * (f / climbEnd);
+    if (f >= descentStart) return cruiseAlt * ((1 - f) / (1 - descentStart));
+    return cruiseAlt; // 순항: 고도 유지
+  };
+  const steps = 120;
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const lng = a[0] + (b[0] - a[0]) * f;
+    const lat = a[1] + (b[1] - a[1]) * f;
+    const alt = altAt(f);
+    const m = mapboxgl.MercatorCoordinate.fromLngLat([lng, lat], alt);
+    pts.push(
+      new THREE.Vector3(
+        (m.x - origin.x) / scale, // east m
+        alt, // up m
+        (m.y - origin.y) / scale, // south m
+      ),
+    );
+  }
+  // centripetal Catmull-Rom — 사다리꼴 코너를 과도한 overshoot 없이 부드럽게 연결.
+  const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  // 정사각 단면 반치수(m) — 순항고도 비례.
+  const r = Math.min(Math.max(cruiseAlt * 0.04, 60), 800);
+  // 곡선을 촘촘히 샘플 후, 수평축 고정 프레임으로 정사각 튜브 생성(단면 회전 방지).
+  const samples = curve.getPoints(200);
+  const geometry = buildSquareTubeGeometry(samples, r);
+  // 출발→도착 흐름 텍스처 — 거리에 비례한 수의 혜성이 길이방향으로 흐른다.
+  const repeat = Math.min(Math.max(Math.round(dist / 3000), 5), 40);
+  const flowTexture = createFlowTexture(repeat);
+  const material = new THREE.MeshBasicMaterial({
+    map: flowTexture,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  // 가장자리(사각 단면 모서리) 강조 — EdgesGeometry(코너만) + 밝은 라인.
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geometry, 30),
+    // 연한 인디고 — oklch≈0.74 0.08 267 (저채도, 블루 레닝). flow 인디고와 통일.
+    new THREE.LineBasicMaterial({ color: 0x9fb0e0 }),
+  );
+  const object = new THREE.Group();
+  object.add(mesh);
+  object.add(edges);
+  return {
+    object,
+    transform: { x: origin.x, y: origin.y, z: origin.z, scale },
+    flowTexture,
+  };
+}
+
+/**
+ * 출발·도착 헬리포트 좌표로 마커 2개 + 3D 아크 튜브(three.js 커스텀 레이어)를 그리는 지도.
+ * heliports/waypoints 패널과 동일하게 mapbox-gl + NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 사용,
+ * Layers 스타일 전환 컨트롤러·앱 테마 연동. Mapbox 로고는 .route-map-mapbox 스코프 CSS 로 숨김.
+ */
+export function RouteMap({
+  departure,
+  arrival,
+  flightDate,
+  etd,
+  eta,
+  className,
+}: RouteMapProps) {
+  const { t } = useLanguage();
+  const { theme } = useTheme();
+  const initialStyleRef = React.useRef(
+    theme === "dark" ? STYLE_DARK : STYLE_LIGHT,
+  );
+  const appliedThemeRef = React.useRef(theme);
+
+  const [mapContainer, setMapContainer] = React.useState<HTMLDivElement | null>(
+    null,
+  );
+  // 전체화면 토글 대상(루트 컨테이너) + 현재 전체화면 여부.
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const mapRef = React.useRef<mapboxgl.Map | null>(null);
+  const depMarkerRef = React.useRef<mapboxgl.Marker | null>(null);
+  const arrMarkerRef = React.useRef<mapboxgl.Marker | null>(null);
+  const [mapError, setMapError] = React.useState<string | null>(null);
+  const [currentStyle, setCurrentStyle] = React.useState(
+    theme === "dark" ? STYLE_DARK : STYLE_LIGHT,
+  );
+  // style.load 마다 증가 — setStyle 시 커스텀 레이어가 소실되므로 재적용 트리거.
+  const [styleNonce, setStyleNonce] = React.useState(0);
+  // 사용자가 하단 핸들로 조절하는 지도 높이(px). 기본 432(=288×1.5).
+  const [height, setHeight] = React.useState(432);
+  // 우측 하단 표시용 현재 카메라 zoom / pitch(각도).
+  const [view, setView] = React.useState({ zoom: 5.5, pitch: DEFAULT_PITCH });
+  // 날씨 오버레이(칩 + 하단 패널) 토글. 열기 전에는 Open-Meteo fetch 안 함.
+  const [weatherOpen, setWeatherOpen] = React.useState(false);
+  // 면(field) 오버레이 토글 — 강수 히트맵 / 바람 파티클 (둘 다 Open-Meteo 예보 격자).
+  const [rainOn, setRainOn] = React.useState(false);
+  const [windOn, setWindOn] = React.useState(false);
+  // 면 오버레이가 보여주는 예보 시각(0~23h, 로컬). null = ETD 기본값을 따름.
+  const [displayHour, setDisplayHour] = React.useState<number | null>(null);
+  // 바람 고도 레벨 (지상 10m ~ 700hPa).
+  const [windLevel, setWindLevel] = React.useState<WindLevelId>("agl10");
+  // 격자를 받을 현재 화면 bbox (0.5° 양자화, moveend 디바운스로 갱신).
+  const [windViewBbox, setWindViewBbox] = React.useState<
+    [number, number, number, number] | null
+  >(null);
+  const windCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const rainCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  // 칩의 화면 픽셀 좌표 — render 중 mapRef 접근 금지 규칙 때문에 effect 에서 project 후 보관.
+  const [chipXY, setChipXY] = React.useState<{
+    dep: { x: number; y: number } | null;
+    arr: { x: number; y: number } | null;
+    mid: { x: number; y: number } | null;
+  }>({ dep: null, arr: null, mid: null });
+  // 날씨 카드 수동 드래그 오프셋(마커 기준 px) — 카드가 겹칠 때 사용자가 옮길 수 있게.
+  const [chipDrag, setChipDrag] = React.useState<{
+    dep: { x: number; y: number };
+    arr: { x: number; y: number };
+    mid: { x: number; y: number };
+  }>({ dep: { x: 0, y: 0 }, arr: { x: 0, y: 0 }, mid: { x: 0, y: 0 } });
+  const chipDragRef = React.useRef<{
+    key: "dep" | "arr" | "mid";
+    sx: number;
+    sy: number;
+    bx: number;
+    by: number;
+  } | null>(null);
+
+  // ── 날씨 (Open-Meteo 시간별, lazy: weatherOpen 시에만) ──────────────────────
+  const date = flightDate ?? "";
+  const depWxQuery = useHourlyWeather(
+    departure?.lat ?? 0,
+    departure?.lon ?? 0,
+    date,
+    weatherOpen && !!departure && !!date,
+  );
+  const arrWxQuery = useHourlyWeather(
+    arrival?.lat ?? 0,
+    arrival?.lon ?? 0,
+    date,
+    weatherOpen && !!arrival && !!date,
+  );
+  // 항로(enroute) — 노선 중점. 출발·도착 둘 다 있을 때만. 시각은 ETD(없으면 ETA) 기준.
+  const midPoint: RoutePoint | null =
+    departure && arrival
+      ? {
+          code: "ENR",
+          lat: (departure.lat + arrival.lat) / 2,
+          lon: (departure.lon + arrival.lon) / 2,
+        }
+      : null;
+  const midWxQuery = useHourlyWeather(
+    midPoint?.lat ?? 0,
+    midPoint?.lon ?? 0,
+    date,
+    weatherOpen && !!midPoint && !!date,
+  );
+  // ETD/ETA 시각에 가장 가까운 시간별 포인트 (칩이 표시하는 기준 시각).
+  const depWxPoint = pickHourPoint(depWxQuery.data?.points ?? [], etd);
+  const arrWxPoint = pickHourPoint(arrWxQuery.data?.points ?? [], eta);
+  // 항로(ENR)는 ETD~ETA 의 중간 시각 기준 (둘 다 있을 때 평균, 아니면 있는 쪽).
+  const midTime = (() => {
+    const a = etd ? localTimeToMinutes(etd) : undefined;
+    const b = eta ? localTimeToMinutes(eta) : undefined;
+    if (a != null && b != null) {
+      const m = Math.round((a + b) / 2);
+      const hh = String(Math.floor(m / 60)).padStart(2, "0");
+      const mm = String(m % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+    return etd ?? eta;
+  })();
+  const midWxPoint = pickHourPoint(midWxQuery.data?.points ?? [], midTime);
+  const routeBearing =
+    departure && arrival ? bearingDeg(departure, arrival) : null;
+  const canWeather = !!date && (!!departure || !!arrival);
+  // 지점 종합 판정 — 주의/경고일 때만 마커 카드 노출(정상은 좌하단 매트릭스에만).
+  const overallOf = (p: HourlyWeatherPoint | null) =>
+    p
+      ? assessPoint({
+          windSpeed: p.windSpeed,
+          windGust: p.windGust,
+          precip: p.precipitation,
+          temp: p.temperature,
+          crosswind:
+            routeBearing != null
+              ? windComponents(p.windDirection, p.windSpeed, routeBearing)
+                  .crosswind
+              : null,
+        }).overall
+      : "ok";
+
+  // 밝은 basemap(light/streets) 여부 — 약풍 파티클·레전드를 진한 색으로 전환해 가시성 확보.
+  // 앱 테마가 아니라 실제 지도 스타일 기준(Layers 로 따로 바꿀 수 있으므로).
+  const lightBasemap =
+    currentStyle.id === "light" || currentStyle.id === "streets";
+
+  // ── 면 오버레이 (Open-Meteo 격자: 바람+강수, windOn/rainOn 시 현재 화면 bbox 조회) ──
+  const gridActive = windOn || rainOn;
+  const hourOf = (hhmm?: string): number | null => {
+    const m = hhmm ? /^(\d{2}):/.exec(hhmm) : null;
+    return m ? Number.parseInt(m[1], 10) : null;
+  };
+  const defaultHour = hourOf(etd) ?? hourOf(eta) ?? 12;
+  const displayHourEff = displayHour ?? defaultHour;
+  // 줌에 따라 격자수(N×N) 가변. Open-Meteo 무료 한도(좌표 수로 비용 가중)를
+  // 고려해 최대 7×7=49 로 제한(과도하면 429). 화면 넓을수록 촘촘히.
+  const gridN = (() => {
+    if (!windViewBbox) return 5;
+    const span = Math.max(
+      windViewBbox[2] - windViewBbox[0],
+      windViewBbox[3] - windViewBbox[1],
+    );
+    if (span <= 1.5) return 5;
+    if (span <= 4) return 6;
+    return 7;
+  })();
+  // 바람+강수를 한 격자 요청으로 (둘 다 켜지면 호출 1회).
+  const forecastGridQuery = useForecastGrid(
+    windViewBbox,
+    date,
+    windOn ? windLevel : null,
+    rainOn,
+    gridN,
+    gridActive && !!windViewBbox,
+  );
+  // 선택 시각의 격자 셀 → 바람 (u,v). (off 면 speed 빈 배열 → 0, wind effect 가 게이팅)
+  const windCells: WindCell[] = (forecastGridQuery.data?.cells ?? []).map((c) => {
+    const { u, v } = windToUV(
+      c.speed[displayHourEff] ?? 0,
+      c.dir[displayHourEff] ?? 0,
+    );
+    return { lat: c.lat, lon: c.lon, u, v };
+  });
+  // 선택 시각의 격자 셀 → 강수 (mm). (off 면 precip 빈 배열 → 0, rain effect 가 게이팅)
+  const precipCells: PrecipCell[] = (forecastGridQuery.data?.cells ?? []).map(
+    (c) => ({ lat: c.lat, lon: c.lon, mm: c.precip[displayHourEff] ?? 0 }),
+  );
+
+  // three.js 커스텀 레이어 리소스.
+  const rendererRef = React.useRef<THREE.WebGLRenderer | null>(null);
+  const sceneRef = React.useRef<THREE.Scene | null>(null);
+  const cameraRef = React.useRef<THREE.Camera | null>(null);
+  const groupRef = React.useRef<THREE.Group | null>(null);
+  const transformRef = React.useRef<{
+    x: number;
+    y: number;
+    z: number;
+    scale: number;
+  } | null>(null);
+  // 마지막으로 메시·뷰를 갱신한 경로 키 — 동일 경로의 불필요한 fitBounds(뷰 리셋) 방지.
+  const routeKeyRef = React.useRef<string>("");
+  // 흐름 애니메이션용 텍스처 + rAF 핸들.
+  const flowTexRef = React.useRef<THREE.CanvasTexture | null>(null);
+  const rafRef = React.useRef<number | null>(null);
+
+  // ── 지도 init (컨테이너 mount 당 1회) ──────────────────────────────────────
+  React.useEffect(() => {
+    if (!mapContainer || mapRef.current) return;
+    if (!MAPBOX_ACCESS_TOKEN) {
+      setMapError(
+        "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 환경변수가 설정되지 않았습니다.",
+      );
+      return;
+    }
+
+    let map: mapboxgl.Map;
+    try {
+      mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+      map = new mapboxgl.Map({
+        container: mapContainer,
+        style: initialStyleRef.current.url,
+        center: DEFAULT_CENTER,
+        zoom: 5.5,
+        pitch: DEFAULT_PITCH,
+        // mapbox v3 는 낮은 줌에서 globe 투영을 쓰는데, three.js 튜브는 Mercator 좌표
+        // 수학으로 위치를 잡으므로 globe 구간(낮은 줌)에서 좌표가 어긋나 사라진다.
+        // mercator 로 고정해 모든 줌에서 커스텀 레이어 위치를 일관되게 유지.
+        projection: "mercator",
+        attributionControl: false,
+      });
+    } catch (err) {
+      console.error("RouteMap init error", err);
+      setMapError("Failed to load map");
+      return;
+    }
+
+    mapRef.current = map;
+    map.on("style.load", () => {
+      // setStyle(테마/Layers 전환) 가 투영을 globe 로 되돌릴 수 있어 매번 재확인.
+      map.setProjection({ name: "mercator" });
+      map.resize();
+      setStyleNonce((n) => n + 1);
+    });
+    // 카메라 이동(pan/zoom/pitch) 시 우측 하단 표시값 갱신.
+    map.on("move", () => setView({ zoom: map.getZoom(), pitch: map.getPitch() }));
+
+    const resizeObserver = new ResizeObserver(() => map.resize());
+    resizeObserver.observe(mapContainer);
+    const resizeTimer = window.setTimeout(() => map.resize(), 300);
+
+    return () => {
+      window.clearTimeout(resizeTimer);
+      resizeObserver.disconnect();
+      depMarkerRef.current?.remove();
+      arrMarkerRef.current?.remove();
+      depMarkerRef.current = null;
+      arrMarkerRef.current = null;
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      flowTexRef.current?.dispose();
+      flowTexRef.current = null;
+      if (groupRef.current) {
+        sceneRef.current?.remove(groupRef.current);
+        disposeObject3D(groupRef.current);
+        groupRef.current = null;
+      }
+      rendererRef.current?.dispose();
+      rendererRef.current = null;
+      map.remove();
+      mapRef.current = null;
+      setStyleNonce(0);
+    };
+  }, [mapContainer]);
+
+  // ── 선택 변경 / style.load 시: 커스텀 레이어 보장 + 튜브/마커/bounds 갱신 ──
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleNonce === 0) return;
+
+    // 3D 빌딩 (heliports 지도와 동일) — composite/building 이 있는 스타일에서만.
+    if (map.getSource("composite") && !map.getLayer("3d-buildings")) {
+      map.addLayer({
+        id: "3d-buildings",
+        source: "composite",
+        "source-layer": "building",
+        filter: ["==", "extrude", "true"],
+        type: "fill-extrusion",
+        minzoom: 15,
+        paint: {
+          "fill-extrusion-color": "#aaa",
+          "fill-extrusion-height": ["get", "height"],
+          "fill-extrusion-base": ["get", "min_height"],
+          "fill-extrusion-opacity": 0.6,
+        },
+      });
+    }
+
+    // three.js 커스텀 3D 레이어 (setStyle 시 소실 → 재추가).
+    if (!map.getLayer("route-3d")) {
+      map.addLayer({
+        id: "route-3d",
+        type: "custom",
+        renderingMode: "3d",
+        onAdd(m, gl) {
+          cameraRef.current = new THREE.Camera();
+          sceneRef.current = new THREE.Scene();
+          const renderer = new THREE.WebGLRenderer({
+            canvas: m.getCanvas(),
+            context: gl,
+            antialias: true,
+          });
+          renderer.autoClear = false;
+          rendererRef.current = renderer;
+          if (groupRef.current) sceneRef.current.add(groupRef.current);
+        },
+        render(_gl, matrix) {
+          const t = transformRef.current;
+          const scene = sceneRef.current;
+          const camera = cameraRef.current;
+          const renderer = rendererRef.current;
+          if (!t || !scene || !camera || !renderer) return;
+          const l = new THREE.Matrix4()
+            .makeTranslation(t.x, t.y, t.z)
+            .scale(new THREE.Vector3(t.scale, -t.scale, t.scale))
+            .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+          camera.projectionMatrix = new THREE.Matrix4()
+            .fromArray(matrix as number[])
+            .multiply(l);
+          renderer.resetState();
+          renderer.render(scene, camera);
+        },
+      });
+      map.triggerRepaint();
+    }
+
+    // 실제 경로(좌표)가 바뀔 때만 메시·마커·뷰 갱신 — 부모 리렌더로 prop 참조만
+    // 바뀌는 경우엔 건너뛰어 사용자 인터랙션(팬/줌/틸트) 뷰가 리셋되지 않게 한다.
+    const keyOf = (p: RoutePoint | null) =>
+      p ? `${p.lon.toFixed(6)},${p.lat.toFixed(6)}` : "";
+    const routeKey = `${keyOf(departure)}|${keyOf(arrival)}`;
+    if (routeKey === routeKeyRef.current) return;
+    routeKeyRef.current = routeKey;
+
+    // 기존 애니메이션·텍스처·튜브 정리.
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    flowTexRef.current?.dispose();
+    flowTexRef.current = null;
+    if (groupRef.current) {
+      sceneRef.current?.remove(groupRef.current);
+      disposeObject3D(groupRef.current);
+      groupRef.current = null;
+    }
+    if (departure && arrival) {
+      const { object, transform, flowTexture } = buildTubeMesh(
+        departure,
+        arrival,
+      );
+      transformRef.current = transform;
+      groupRef.current = object;
+      flowTexRef.current = flowTexture;
+      sceneRef.current?.add(object);
+      // 출발→도착 방향으로 흐르는 애니메이션 — 매 프레임 텍스처 offset 이동 + repaint.
+      const animate = () => {
+        const tex = flowTexRef.current;
+        const m = mapRef.current;
+        if (!tex || !m) return;
+        tex.offset.x -= 0.006; // 음수 = 출발→도착 방향
+        m.triggerRepaint();
+        rafRef.current = requestAnimationFrame(animate);
+      };
+      rafRef.current = requestAnimationFrame(animate);
+    } else {
+      transformRef.current = null;
+    }
+    map.triggerRepaint();
+
+    // 마커.
+    // HTML 특수문자 이스케이프 — code/name 을 setHTML 에 직접 삽입할 때 XSS 방지.
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const upsertMarker = (
+      ref: React.MutableRefObject<mapboxgl.Marker | null>,
+      point: RoutePoint | null,
+      color: string,
+      kind: "dep" | "arr",
+    ) => {
+      if (!point) {
+        ref.current?.remove();
+        ref.current = null;
+        return;
+      }
+      const nameHtml = point.name
+        ? `<span class="route-popup-name">${esc(point.name)}</span>`
+        : "";
+      const popup = new mapboxgl.Popup({
+        offset: 24,
+        closeButton: false,
+        className: "route-popup",
+      }).setHTML(
+        `<span class="route-popup-code">${esc(point.code)}</span>${nameHtml}`,
+      );
+      if (!ref.current) {
+        ref.current = new mapboxgl.Marker({
+          element: createRouteMarkerElement(color, kind),
+        })
+          .setLngLat([point.lon, point.lat])
+          .setPopup(popup)
+          .addTo(map);
+      } else {
+        ref.current.setLngLat([point.lon, point.lat]).setPopup(popup);
+      }
+    };
+    upsertMarker(depMarkerRef, departure, DEP_COLOR, "dep");
+    upsertMarker(arrMarkerRef, arrival, ARR_COLOR, "arr");
+
+    // bounds.
+    const pts = [departure, arrival].filter((p): p is RoutePoint => p !== null);
+    if (pts.length === 2) {
+      const bounds = new mapboxgl.LngLatBounds();
+      pts.forEach((p) => bounds.extend([p.lon, p.lat]));
+      map.fitBounds(bounds, {
+        padding: 64,
+        maxZoom: 11,
+        duration: 600,
+        pitch: DEFAULT_PITCH, // fitBounds 기본값은 pitch 0 → 명시해 기울기 유지
+      });
+    } else if (pts.length === 1) {
+      map.easeTo({
+        center: [pts[0].lon, pts[0].lat],
+        zoom: 11,
+        duration: 600,
+        pitch: DEFAULT_PITCH,
+      });
+    }
+  }, [departure, arrival, styleNonce]);
+
+  // ── 앱 테마 변경 시 라이트/다크 스타일로 전환 ─────────────────────────────
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (appliedThemeRef.current === theme) return;
+    appliedThemeRef.current = theme;
+    const style = theme === "dark" ? STYLE_DARK : STYLE_LIGHT;
+    setCurrentStyle(style);
+    map.setStyle(style.url);
+  }, [theme]);
+
+  // 날씨 칩 픽셀 위치 — weatherOpen/카메라 이동(view)/노선 변경 시 좌표를 project.
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !weatherOpen) {
+      setChipXY({ dep: null, arr: null, mid: null });
+      return;
+    }
+    const proj = (lon: number, lat: number) => {
+      const q = map.project([lon, lat]);
+      return { x: q.x, y: q.y };
+    };
+    setChipXY({
+      dep: departure ? proj(departure.lon, departure.lat) : null,
+      arr: arrival ? proj(arrival.lon, arrival.lat) : null,
+      // 항로 중점은 departure/arrival 로부터 inline 계산 (effect 의존성 객체 churn 방지).
+      mid:
+        departure && arrival
+          ? proj(
+              (departure.lon + arrival.lon) / 2,
+              (departure.lat + arrival.lat) / 2,
+            )
+          : null,
+    });
+  }, [weatherOpen, departure, arrival, view]);
+
+  // ── 바람 격자용 화면 bbox 추적 (windOn 시, moveend 디바운스 + 0.25° 양자화) ──
+  // 작은 팬은 같은 양자화 bbox → query 캐시 hit(refetch 없음). 이동 종료 후에만 갱신.
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map || (!windOn && !rainOn)) {
+      setWindViewBbox(null);
+      return;
+    }
+    const STEP = 0.5; // 양자화 칸 — 클수록 캐시 재사용↑·요청↓ (429 완화)
+    const snap = (v: number) => Math.round(v / STEP) * STEP;
+    const same = (
+      a: [number, number, number, number] | null,
+      b: [number, number, number, number],
+    ) =>
+      !!a && a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
+    const update = () => {
+      const b = map.getBounds();
+      if (!b) return;
+      const west = snap(b.getWest());
+      const south = snap(b.getSouth());
+      // 줌인으로 east/north 가 west/south 와 같은 칸에 스냅되면 최소 1칸 확보.
+      const east = Math.max(snap(b.getEast()), west + STEP);
+      const north = Math.max(snap(b.getNorth()), south + STEP);
+      const next: [number, number, number, number] = [west, south, east, north];
+      setWindViewBbox((prev) => (same(prev, next) ? prev : next));
+    };
+    update(); // 켜질 때 즉시 1회
+    let timer: number | undefined;
+    const onMoveEnd = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(update, 700);
+    };
+    map.on("moveend", onMoveEnd);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      map.off("moveend", onMoveEnd);
+    };
+  }, [windOn, rainOn]);
+
+  // ── 강수 히트맵 오버레이 (Open-Meteo 격자 → canvas 2D 라디얼 blob) ──────────
+  // 격자 강수(mm)를 셀별 라디얼 그라데이션 blob 으로 그려 부드러운 히트맵. 매 프레임
+  // map.project 로 셀 중심·반경을 픽셀에 갱신(팬/줌/틸트 추종). 시각 스크럽/재생으로 변화.
+  React.useEffect(() => {
+    const map = mapRef.current;
+    const canvas = rainCanvasRef.current;
+    if (!map || !canvas || !rainOn || precipCells.length === 0) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    let raf = 0;
+    const frame = () => {
+      const cw = canvas.clientWidth;
+      const ch = canvas.clientHeight;
+      const bw = Math.round(cw * dpr);
+      const bh = Math.round(ch * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      // 셀 픽셀 반경 추정 — 첫 두 셀(인접 경도) 투영 거리 × 0.9, blob 겹침으로 부드럽게.
+      let radius = 48;
+      if (precipCells.length >= 2) {
+        const a = map.project([precipCells[0].lon, precipCells[0].lat]);
+        const b = map.project([precipCells[1].lon, precipCells[1].lat]);
+        radius = Math.max(24, Math.hypot(b.x - a.x, b.y - a.y) * 0.9);
+      }
+      for (const c of precipCells) {
+        if (c.mm < PRECIP_MIN_MM) continue;
+        const p = map.project([c.lon, c.lat]);
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius);
+        // 강할수록 중심 alpha↑ (최대 0.55).
+        const a0 = Math.min(0.55, 0.18 + c.mm * 0.05);
+        g.addColorStop(0, precipColor(c.mm, a0));
+        g.addColorStop(1, precipColor(c.mm, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+  }, [rainOn, precipCells]);
+
+  // ── 바람 파티클 오버레이 (Open-Meteo 격자 → canvas 2D 파티클 적분) ──────────
+  // 격자 (u,v)[m/s] 를 IDW 보간한 벡터장 위로 입자를 lon/lat 공간에서 적분하고
+  // 매 프레임 map.project 로 픽셀에 그린다(팬/줌 추종). 꼬리는 destination-in 페이드.
+  React.useEffect(() => {
+    const map = mapRef.current;
+    const canvas = windCanvasRef.current;
+    if (!map || !canvas || !windOn || windCells.length === 0) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const field = new WindField(windCells);
+    const COUNT = 500;
+    // deg/frame 기준 배율(물리값 아님). 화면상 속도가 줌과 무관하도록 매 프레임
+    // 줌 보정(px/deg ∝ 2^zoom 이므로 deg step 을 2^-zoom 으로 스케일). ref zoom=8.
+    const ADVECT = 0.0012;
+    const REF_ZOOM = 8;
+    // 입자는 화면(viewport) 전체에 뿌린다 — unproject(random px) → lon/lat.
+    // 데이터 격자(bbox) 밖이어도 IDW 가 외삽하므로 보이는 지도 전역을 덮는다.
+    const spawn = (p: WindParticle, cw: number, ch: number) => {
+      const ll = map.unproject([Math.random() * cw, Math.random() * ch]);
+      p.lon = ll.lng;
+      p.lat = ll.lat;
+      p.age = 0;
+      p.hasPx = false;
+    };
+    const cw0 = canvas.clientWidth || 320;
+    const ch0 = canvas.clientHeight || 200;
+    const particles: WindParticle[] = Array.from({ length: COUNT }, () => {
+      const p: WindParticle = {
+        lon: 0,
+        lat: 0,
+        px: 0,
+        py: 0,
+        hasPx: false,
+        age: Math.floor(Math.random() * 100),
+        maxAge: 60 + Math.floor(Math.random() * 80),
+      };
+      spawn(p, cw0, ch0);
+      return p;
+    });
+    let raf = 0;
+    const frame = () => {
+      const cw = canvas.clientWidth;
+      const ch = canvas.clientHeight;
+      const bw = Math.round(cw * dpr);
+      const bh = Math.round(ch * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // 직전 트레일 페이드.
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = "rgba(0,0,0,0.92)";
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.lineWidth = 1.1;
+      // 줌 보정: 화면상 속도를 ref zoom 기준으로 일정하게 (0.0625~16 클램프).
+      const advect =
+        ADVECT *
+        Math.min(16, Math.max(0.0625, Math.pow(2, REF_ZOOM - map.getZoom())));
+      for (const p of particles) {
+        const w = field.sample(p.lon, p.lat);
+        const nLon = p.lon + w.u * advect;
+        const nLat = p.lat + w.v * advect;
+        const cur = map.project([nLon, nLat]);
+        if (p.hasPx && w.speed > 0.2) {
+          ctx.strokeStyle = windParticleColor(w.speed * MS_TO_KT, lightBasemap);
+          ctx.beginPath();
+          ctx.moveTo(p.px, p.py);
+          ctx.lineTo(cur.x, cur.y);
+          ctx.stroke();
+        }
+        p.lon = nLon;
+        p.lat = nLat;
+        p.px = cur.x;
+        p.py = cur.y;
+        p.hasPx = true;
+        p.age++;
+        // 화면 밖으로 나가거나 수명 다하면 viewport 어딘가에 재생성.
+        const out =
+          cur.x < -10 || cur.x > cw + 10 || cur.y < -10 || cur.y > ch + 10;
+        if (p.age > p.maxAge || out || w.speed < 0.15) {
+          spawn(p, cw, ch);
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+  }, [windOn, windCells, lightBasemap]);
+
+  const handleStyleChange = (style: (typeof MAP_STYLES)[number]) => {
+    setCurrentStyle(style);
+    mapRef.current?.setStyle(style.url);
+  };
+
+  // ── 전체화면 토글 (Fullscreen API) ─────────────────────────────────────────
+  // 루트 컨테이너를 전체화면화. 진입/이탈 시 mapbox 캔버스 크기를 재계산.
+  React.useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === rootRef.current);
+      // 전체화면 전환으로 컨테이너 크기가 바뀌므로 캔버스 재계산.
+      mapRef.current?.resize();
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void rootRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  // ── 날씨 카드 드래그 (마커 기준 오프셋 갱신) ───────────────────────────────
+  const onChipDown = (key: "dep" | "arr" | "mid", e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation(); // 지도 팬 방지
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const b = chipDrag[key];
+    chipDragRef.current = {
+      key,
+      sx: e.clientX,
+      sy: e.clientY,
+      bx: b.x,
+      by: b.y,
+    };
+  };
+  const onChipMove = (e: React.PointerEvent) => {
+    const d = chipDragRef.current;
+    if (!d || e.buttons !== 1) return;
+    const nx = d.bx + (e.clientX - d.sx);
+    const ny = d.by + (e.clientY - d.sy);
+    setChipDrag((prev) => ({ ...prev, [d.key]: { x: nx, y: ny } }));
+  };
+  const onChipUp = () => {
+    chipDragRef.current = null;
+  };
+
+  // 초기 시점으로 이동 — 현재 선택된 노선(있으면)에 맞춰 fitBounds, 없으면 기본 중심.
+  // bearing/pitch 도 기본값으로 되돌려 사용자가 회전·틸트한 뷰를 리셋한다.
+  const handleResetView = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pts = [departure, arrival].filter((p): p is RoutePoint => p !== null);
+    if (pts.length === 2) {
+      const bounds = new mapboxgl.LngLatBounds();
+      pts.forEach((p) => bounds.extend([p.lon, p.lat]));
+      map.fitBounds(bounds, {
+        padding: 64,
+        maxZoom: 11,
+        duration: 600,
+        pitch: DEFAULT_PITCH,
+        bearing: 0,
+      });
+    } else if (pts.length === 1) {
+      map.easeTo({
+        center: [pts[0].lon, pts[0].lat],
+        zoom: 11,
+        duration: 600,
+        pitch: DEFAULT_PITCH,
+        bearing: 0,
+      });
+    } else {
+      map.easeTo({
+        center: DEFAULT_CENTER,
+        zoom: 5.5,
+        duration: 600,
+        pitch: DEFAULT_PITCH,
+        bearing: 0,
+      });
+    }
+  };
+
+  // 하단 핸들 드래그 → 지도 높이 조절(180~720px). ResizeObserver 가 map.resize() 자동 호출.
+  const onResizeStart = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = height;
+    const onMove = (ev: PointerEvent) => {
+      setHeight(Math.min(Math.max(startH + (ev.clientY - startY), 180), 720));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className={cn(
+        "relative w-full overflow-hidden rounded-md border border-border bg-muted/20",
+        className,
+      )}
+      style={{ height }}
+    >
+      {mapError ? (
+        <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+          {mapError}
+        </div>
+      ) : (
+        <>
+          {/* route-map-mapbox: globals.css 에서 이 스코프의 Mapbox 로고만 숨김 */}
+          <div
+            ref={setMapContainer}
+            className="route-map-mapbox h-full w-full"
+          />
+
+          {/* 강수 히트맵 canvas — 바람 파티클 아래(z-[4]) */}
+          {rainOn && (
+            <canvas
+              ref={rainCanvasRef}
+              className="pointer-events-none absolute inset-0 z-[4] h-full w-full"
+            />
+          )}
+
+          {/* 바람 파티클 canvas — Open-Meteo 격자 벡터장 위 입자 애니메이션 */}
+          {windOn && (
+            <canvas
+              ref={windCanvasRef}
+              // canvas 는 replaced 요소라 inset-0 만으로는 안 늘어남 → h-full w-full 로
+              // CSS 크기를 컨테이너에 맞춰야 clientWidth/backing store 가 일치한다.
+              className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
+            />
+          )}
+
+          {/* 좌측 상단 컨트롤 — 초기 시점 이동 / 날씨 */}
+          <div className="absolute top-2 left-2 z-10 flex items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  onClick={handleResetView}
+                  aria-label={t({ ko: "초기 시점으로 이동", en: "Reset view" })}
+                  className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
+                >
+                  <LocateFixed className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "초기 시점으로 이동", en: "Reset view" })}
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant={weatherOpen ? "default" : "secondary"}
+                  size="icon"
+                  onClick={() => {
+                    // 토글 시 카드 드래그 위치 초기화 (껐다 켜면 원위치).
+                    setChipDrag({
+                      dep: { x: 0, y: 0 },
+                      arr: { x: 0, y: 0 },
+                      mid: { x: 0, y: 0 },
+                    });
+                    setWeatherOpen((v) => !v);
+                  }}
+                  disabled={!canWeather}
+                  aria-label={t({ ko: "날씨", en: "Weather" })}
+                  aria-pressed={weatherOpen}
+                  className={cn(
+                    "h-8 w-8 shadow-md backdrop-blur-sm border",
+                    weatherOpen
+                      ? "border-primary/50"
+                      : "bg-background/10 border-border/50",
+                  )}
+                >
+                  <CloudSun className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {canWeather
+                  ? t({ ko: "운항 기상", en: "Flight weather" })
+                  : t({
+                      ko: "운항일·헬리포트 선택 후 가능",
+                      en: "Select date & heliport first",
+                    })}
+              </TooltipContent>
+            </Tooltip>
+            {/* 운항 영향 판정 기준 표 (Flight Weather 켜졌을 때) */}
+            {weatherOpen && <FlightImpactCriteria />}
+            {/* 강수 히트맵 (Open-Meteo 예보) 토글 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant={rainOn ? "default" : "secondary"}
+                  size="icon"
+                  onClick={() => setRainOn((v) => !v)}
+                  aria-label={t({ ko: "강수", en: "Precipitation" })}
+                  aria-pressed={rainOn}
+                  className={cn(
+                    "h-8 w-8 shadow-md backdrop-blur-sm border",
+                    rainOn
+                      ? "border-primary/50"
+                      : "bg-background/10 border-border/50",
+                  )}
+                >
+                  <CloudRain className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "강수 (예보)", en: "Precipitation (forecast)" })}
+              </TooltipContent>
+            </Tooltip>
+            {/* 바람 파티클 (예보) 토글 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant={windOn ? "default" : "secondary"}
+                  size="icon"
+                  onClick={() => setWindOn((v) => !v)}
+                  aria-label={t({ ko: "바람 파티클", en: "Wind particles" })}
+                  aria-pressed={windOn}
+                  className={cn(
+                    "h-8 w-8 shadow-md backdrop-blur-sm border",
+                    windOn
+                      ? "border-primary/50"
+                      : "bg-background/10 border-border/50",
+                  )}
+                >
+                  <Wind className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "바람 파티클 (예보)", en: "Wind particles (forecast)" })}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+
+          {/* 우측 컨트롤러 — 전체화면 + Layers 스타일 전환 (줌/각도 아래) */}
+          <div className="absolute top-12 right-2 z-10 flex flex-col items-end gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  onClick={toggleFullscreen}
+                  aria-label={
+                    isFullscreen
+                      ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
+                      : t({ ko: "전체화면", en: "Fullscreen" })
+                  }
+                  aria-pressed={isFullscreen}
+                  className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-4 w-4" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="left"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {isFullscreen
+                  ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
+                  : t({ ko: "전체화면", en: "Fullscreen" })}
+              </TooltipContent>
+            </Tooltip>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label="Layers"
+                  className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
+                >
+                  <Layers className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-auto min-w-0 bg-background/10 backdrop-blur-sm"
+              >
+                {MAP_STYLES.map((style) => (
+                  <DropdownMenuItem
+                    key={style.id}
+                    onClick={() => handleStyleChange(style)}
+                    className="text-xs flex justify-between items-center"
+                  >
+                    {style.label}
+                    {currentStyle.id === style.id && (
+                      <Check className="h-3.5 w-3.5 text-primary" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {/* 면 오버레이 출처 표기 — 둘 다 Open-Meteo */}
+          {(rainOn || windOn) && (
+            <div className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-md border border-border bg-background/10 px-2 py-0.5 text-xs text-muted-foreground/80 shadow-sm backdrop-blur-sm">
+              {t({
+                ko: "출처: Open-Meteo (예보)",
+                en: "Source: Open-Meteo (forecast)",
+              })}
+            </div>
+          )}
+
+          {/* 좌측 상단 색 레전드 (강수/바람, 켜짐 시) */}
+          {(rainOn || windOn) && (
+            <div className="absolute top-12 left-2 z-10 flex flex-col gap-1">
+              {rainOn && <PrecipColorLegend bands={PRECIP_COLOR_BANDS} />}
+              {windOn && (
+                <WindColorLegend bands={WIND_COLOR_BANDS} light={lightBasemap} />
+              )}
+            </div>
+          )}
+
+          {/* 날씨 정보 카드 — 출발/도착/항로 마커 위 (Flight Weather 토글).
+              좌표는 effect 에서 project 한 chipXY 사용. 헤더에 기준 시각 표시. */}
+          {weatherOpen && (
+            <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+              {(
+                [
+                  {
+                    key: "dep",
+                    xy: chipXY.dep,
+                    wx: depWxPoint,
+                    label: t({ ko: "출발", en: "Dep" }),
+                    color: DEP_COLOR,
+                  },
+                  {
+                    key: "arr",
+                    xy: chipXY.arr,
+                    wx: arrWxPoint,
+                    label: t({ ko: "도착", en: "Arr" }),
+                    color: ARR_COLOR,
+                  },
+                  {
+                    key: "mid",
+                    xy: chipXY.mid,
+                    wx: midWxPoint,
+                    label: t({ ko: "항로", en: "Route" }),
+                    color: "#8596ca", // 항로 — oklch(0.68 0.08 270), 연/뮤트 인디고
+                  },
+                ] as const
+              ).map((c) => {
+                // 주의/경고 지점만 카드 노출 (정상은 좌하단 매트릭스에만).
+                if (!c.xy || !c.wx || overallOf(c.wx) === "ok") return null;
+                const off = chipDrag[c.key];
+                return (
+                  // 마커 지점(xy)에 앵커. 카드는 띄우고(드래그 가능), 마커까지 연결선으로 잇는다.
+                  <div
+                    key={c.key}
+                    className="absolute"
+                    style={{ left: c.xy.x, top: c.xy.y }}
+                  >
+                    {/* 연결선 — 마커에서 카드 하단까지 (드래그 따라 대각선). 항로는 생략. */}
+                    {c.key !== "mid" && (
+                      <svg
+                        className="absolute left-0 top-0 overflow-visible"
+                        width="1"
+                        height="1"
+                        aria-hidden
+                      >
+                        <line
+                          x1={0}
+                          y1={0}
+                          x2={CHIP_OFFSET_X + off.x}
+                          y2={-CHIP_OFFSET_Y + off.y}
+                          className="stroke-muted-foreground/50"
+                          strokeWidth={1}
+                          strokeDasharray="3 3"
+                        />
+                      </svg>
+                    )}
+                    {/* 카드 (드래그 가능) */}
+                    <div
+                      className="pointer-events-auto absolute left-0 top-0 cursor-move"
+                      style={{
+                        transform: `translate(calc(-50% + ${CHIP_OFFSET_X + off.x}px), calc(-100% - ${CHIP_OFFSET_Y}px + ${off.y}px))`,
+                      }}
+                      onPointerDown={(e) => onChipDown(c.key, e)}
+                      onPointerMove={onChipMove}
+                      onPointerUp={onChipUp}
+                    >
+                      <RouteWeatherChip
+                        wx={c.wx}
+                        label={c.label}
+                        kind={c.key}
+                        dotColor={c.color}
+                        routeBearing={routeBearing}
+                        summaryOnly
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 우측 상단 — 줌/각도(맨 위, Layers 위) */}
+          <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
+            <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-background/10 px-2 py-1 font-mono text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
+              <span>{t({ ko: "줌", en: "Zoom" })} {view.zoom.toFixed(1)}</span>
+              <span className="text-border">|</span>
+              <span>{t({ ko: "각도", en: "Tilt" })} {Math.round(view.pitch)}°</span>
+            </div>
+          </div>
+
+          {/* 운항 영향 종합 매트릭스 — 좌하단 (시각 바 위로 올림) */}
+          {weatherOpen && (depWxPoint || arrWxPoint || midWxPoint) && (
+            <RouteImpactMatrix
+              points={[
+                {
+                  key: "dep" as const,
+                  label: t({ ko: "출발", en: "Dep" }),
+                  dotColor: DEP_COLOR,
+                  wx: depWxPoint,
+                },
+                {
+                  key: "mid" as const,
+                  label: t({ ko: "항로", en: "Route" }),
+                  dotColor: "#8596ca", // 항로 — oklch(0.68 0.08 270), 연/뮤트 인디고
+                  wx: midWxPoint,
+                },
+                {
+                  key: "arr" as const,
+                  label: t({ ko: "도착", en: "Arr" }),
+                  dotColor: ARR_COLOR,
+                  wx: arrWxPoint,
+                },
+              ]}
+              routeBearing={routeBearing}
+              className={gridActive ? "bottom-14 left-2" : "bottom-2 left-2"}
+            />
+          )}
+
+          {/* 예보 시각 바 — 강수·바람 공통 예보 시각(스크럽/재생) + 바람 고도 선택 */}
+          {gridActive && (
+            <RouteForecastTimeBar
+              date={date}
+              hour={displayHourEff}
+              onHourChange={setDisplayHour}
+              etdHour={hourOf(etd)}
+              etaHour={hourOf(eta)}
+              loading={forecastGridQuery.isLoading}
+              error={forecastGridQuery.isError}
+              showLevel={windOn}
+              levels={WIND_LEVELS}
+              level={windLevel}
+              onLevelChange={setWindLevel}
+              portalContainer={isFullscreen ? rootRef.current : undefined}
+            />
+          )}
+        </>
+      )}
+
+      {/* 하단 세로 리사이즈 핸들 — 드래그로 지도 높이 조절 */}
+      <div
+        onPointerDown={onResizeStart}
+        className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
+        title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
+      >
+        <div className="h-1 w-10 rounded-full bg-foreground/30" />
+      </div>
+    </div>
+  );
+}

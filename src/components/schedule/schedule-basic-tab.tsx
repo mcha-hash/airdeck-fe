@@ -4,13 +4,7 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { TabsContent } from "@/components/ui/tabs";
 import { Plane, Info } from "lucide-react";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
@@ -18,6 +12,7 @@ import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Aircraft } from "@/services/aircraft";
 import type { Heliport } from "@/services/heliport";
+import { RouteMap, type RoutePoint } from "./route-map";
 
 type FormState = {
   aircraftId: string;
@@ -51,6 +46,22 @@ export function ScheduleBasicTab({
 }: ScheduleBasicTabProps) {
   const { t } = useLanguage();
 
+  // 선택된 출발/도착 헬리포트를 좌표가 있는 RoutePoint 로 변환 (없으면 null → 지도에서 생략).
+  const toRoutePoint = (code: string): RoutePoint | null => {
+    if (!code) return null;
+    const h = heliports.find((hp) => hp.heliportCode === code);
+    if (!h || typeof h.latitude !== "number" || typeof h.longitude !== "number")
+      return null;
+    return {
+      code: h.heliportCode,
+      name: h.heliportName ?? undefined,
+      lat: h.latitude,
+      lon: h.longitude,
+    };
+  };
+  const departurePoint = toRoutePoint(form.departureHeliportId);
+  const arrivalPoint = toRoutePoint(form.arrivalHeliportId);
+
   return (
     <TabsContent value="basic" className="space-y-4 mt-0">
       <div className="rounded-lg border p-3 space-y-3 bg-card">
@@ -60,40 +71,41 @@ export function ScheduleBasicTab({
         </h3>
         <div className="grid gap-3 grid-cols-2">
           <div className="space-y-1.5">
-            <Label
-              htmlFor="aircraftId"
-              className="text-xs font-medium text-muted-foreground"
-            >
+            <Label className="text-xs font-medium text-muted-foreground">
               {t({ ko: "항공기 *", en: "Aircraft *" })}
             </Label>
-            <Select
-              // master list 가 mount 이후 도착하면 Radix 의 controlled value <-> SelectItem
-              // 매칭이 자동 갱신되지 않는 문제(빈 trigger) 우회 — list 길이 변동 시 re-mount.
-              key={`aircraft-${aircrafts.length}`}
+            {/* 마스터 PK(registrationNo) 참조 — shadcn Select 는 hydration sync 실패
+                known issue 라 SearchableCombobox(items.find lookup) 로 구현. */}
+            <SearchableCombobox
+              items={aircrafts}
               value={form.aircraftId}
-              onValueChange={(v) => onUpdate({ aircraftId: v })}
+              onChange={(v) => onUpdate({ aircraftId: v })}
+              getKey={(a) => a.registrationNo}
+              getSearchText={(a) => `${a.registrationNo} ${a.aircraftModel ?? ""}`}
+              renderItem={(a) => (
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono">{a.registrationNo}</span>
+                  {a.aircraftModel && (
+                    <span className="truncate text-muted-foreground">
+                      {a.aircraftModel}
+                    </span>
+                  )}
+                </span>
+              )}
+              placeholder={
+                isAircraftsPending
+                  ? t({ ko: "불러오는 중...", en: "Loading..." })
+                  : t({ ko: "기체 선택", en: "Select aircraft" })
+              }
+              searchPlaceholder={t({
+                ko: "등록기호/기종 검색",
+                en: "Search reg/model",
+              })}
+              emptyMessage={t({ ko: "일치하는 기체 없음", en: "No matches" })}
               disabled={isAircraftsPending}
-            >
-              <SelectTrigger id="aircraftId" className="h-9 text-sm">
-                <SelectValue
-                  placeholder={isAircraftsPending ? "Loading..." : "기체 선택"}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {aircrafts.map((a) =>
-                  a.registrationNo ? (
-                    <SelectItem key={a.registrationNo} value={a.registrationNo}>
-                      <span className="font-mono">{a.registrationNo}</span>
-                      {a.aircraftModel ? (
-                        <span className="text-muted-foreground ml-2">
-                          {a.aircraftModel}
-                        </span>
-                      ) : null}
-                    </SelectItem>
-                  ) : null
-                )}
-              </SelectContent>
-            </Select>
+              className="h-9"
+              data-testid="schedule-aircraft-combobox"
+            />
           </div>
           <div className="space-y-1.5">
             <Label
@@ -112,69 +124,80 @@ export function ScheduleBasicTab({
             <Label className="text-xs font-medium text-muted-foreground">
               {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
             </Label>
-            <Select
-              // master list 도착 시 Radix Select 가 매칭을 재평가하도록 re-mount.
-              key={`dep-heliport-${heliports.length}`}
+            {/* 마스터 PK(heliportCode) 참조 — Select hydration sync 회피용 Combobox. */}
+            <SearchableCombobox
+              items={heliports}
               value={form.departureHeliportId}
-              onValueChange={(v) => onUpdate({ departureHeliportId: v })}
+              onChange={(v) => onUpdate({ departureHeliportId: v })}
+              getKey={(h) => h.heliportCode}
+              getSearchText={(h) => `${h.heliportCode} ${h.heliportName ?? ""}`}
+              renderItem={(h) => (
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono">{h.heliportCode}</span>
+                  {h.heliportName && (
+                    <span className="truncate text-muted-foreground">
+                      {h.heliportName}
+                    </span>
+                  )}
+                </span>
+              )}
+              placeholder={
+                isHeliportsPending
+                  ? t({ ko: "불러오는 중...", en: "Loading..." })
+                  : t({ ko: "헬기장 선택", en: "Select heliport" })
+              }
+              searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}
+              emptyMessage={t({ ko: "일치하는 헬기장 없음", en: "No matches" })}
               disabled={isHeliportsPending}
-            >
-              <SelectTrigger className="h-9 text-sm">
-                <SelectValue
-                  placeholder={
-                    isHeliportsPending ? "Loading..." : "헬기장 선택"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {heliports.map((h) =>
-                  h.heliportCode ? (
-                    <SelectItem key={h.heliportCode} value={h.heliportCode}>
-                      <span className="font-mono">{h.heliportCode}</span>
-                      {h.heliportName ? (
-                        <span className="text-muted-foreground ml-2">
-                          {h.heliportName}
-                        </span>
-                      ) : null}
-                    </SelectItem>
-                  ) : null
-                )}
-              </SelectContent>
-            </Select>
+              className="h-9"
+              data-testid="schedule-departure-heliport-combobox"
+            />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
               {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
             </Label>
-            <Select
-              // master list 도착 시 Radix Select 가 매칭을 재평가하도록 re-mount.
-              key={`arr-heliport-${heliports.length}`}
+            {/* 마스터 PK(heliportCode) 참조 — Select hydration sync 회피용 Combobox. */}
+            <SearchableCombobox
+              items={heliports}
               value={form.arrivalHeliportId}
-              onValueChange={(v) => onUpdate({ arrivalHeliportId: v })}
+              onChange={(v) => onUpdate({ arrivalHeliportId: v })}
+              getKey={(h) => h.heliportCode}
+              getSearchText={(h) => `${h.heliportCode} ${h.heliportName ?? ""}`}
+              renderItem={(h) => (
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono">{h.heliportCode}</span>
+                  {h.heliportName && (
+                    <span className="truncate text-muted-foreground">
+                      {h.heliportName}
+                    </span>
+                  )}
+                </span>
+              )}
+              placeholder={
+                isHeliportsPending
+                  ? t({ ko: "불러오는 중...", en: "Loading..." })
+                  : t({ ko: "헬기장 선택", en: "Select heliport" })
+              }
+              searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}
+              emptyMessage={t({ ko: "일치하는 헬기장 없음", en: "No matches" })}
               disabled={isHeliportsPending}
-            >
-              <SelectTrigger className="h-9 text-sm">
-                <SelectValue
-                  placeholder={
-                    isHeliportsPending ? "Loading..." : "헬기장 선택"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {heliports.map((h) =>
-                  h.heliportCode ? (
-                    <SelectItem key={h.heliportCode} value={h.heliportCode}>
-                      <span className="font-mono">{h.heliportCode}</span>
-                      {h.heliportName ? (
-                        <span className="text-muted-foreground ml-2">
-                          {h.heliportName}
-                        </span>
-                      ) : null}
-                    </SelectItem>
-                  ) : null
-                )}
-              </SelectContent>
-            </Select>
+              className="h-9"
+              data-testid="schedule-arrival-heliport-combobox"
+            />
+          </div>
+          {/* 출발→도착 노선 미리보기 지도 (선택 좌표 기반) */}
+          <div className="col-span-2 space-y-1.5">
+            <Label className="text-xs font-medium text-muted-foreground">
+              {t({ ko: "노선 미리보기", en: "Route Preview" })}
+            </Label>
+            <RouteMap
+              departure={departurePoint}
+              arrival={arrivalPoint}
+              flightDate={form.flightDate}
+              etd={form.etd}
+              eta={form.eta}
+            />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">

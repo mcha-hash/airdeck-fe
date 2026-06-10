@@ -1,0 +1,714 @@
+"use client";
+
+// 운항 노선 미리보기(route-map) 날씨 오버레이.
+// 데이터 소스: Open-Meteo 시간별 예보. 마커 위 기상 정보 카드(칩) + 예보 시각 바 + 색 레전드.
+
+import * as React from "react";
+import {
+  ArrowUp,
+  AlertTriangle,
+  Clock,
+  Loader2,
+  Play,
+  Pause,
+  Info,
+  PlaneTakeoff,
+  PlaneLanding,
+  Waypoints,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { useLanguage } from "@/components/layout/language-provider";
+import type {
+  HourlyWeatherPoint,
+  WindLevel,
+  WindLevelId,
+} from "@/services/weather";
+import type { WindColorBand } from "@/lib/wind-particles";
+import type { PrecipBand } from "@/lib/precip";
+import { windComponents, windOpacity } from "@/lib/weather-format";
+import {
+  windSpeedLevel,
+  gustLevel,
+  crosswindLevel,
+  precipLevel,
+  tempLevel,
+  worstLevel,
+  impactDotClass,
+  impactTextClass,
+  impactLabel,
+  assessPoint,
+  IMPACT_CRITERIA,
+  type ImpactLevel,
+  type ImpactKey,
+} from "@/lib/flight-weather-impact";
+
+// 지점 식별 아이콘 — 출발=이륙/도착=착륙/항로=경로. 상태(둥근 dot)와 시각 채널 분리.
+export function PointKindIcon({
+  kind,
+  className,
+  style,
+}: {
+  kind: "dep" | "arr" | "mid";
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const Icon =
+    kind === "dep" ? PlaneTakeoff : kind === "arr" ? PlaneLanding : Waypoints;
+  return <Icon className={className} style={style} aria-hidden />;
+}
+
+// ── 지도 마커 위에 떠 있는 기상 정보 카드 ───────────────────────────────────
+// 헤더(라벨 + 기준 시각) + 바람(방향·풍속·돌풍) + 기온·강수 + 측풍/정풍.
+// 기준 시각 = 해당 데이터의 정시(wx.hour) — ETD/ETA 에 가장 가까운 시간.
+export function RouteWeatherChip({
+  wx,
+  label,
+  kind,
+  dotColor,
+  routeBearing,
+  summaryOnly = false,
+}: {
+  wx: HourlyWeatherPoint;
+  /** 지점 라벨 (출발/도착/항로) */
+  label?: string;
+  /** 지점 종류 — 식별 아이콘(이륙/착륙/경로) */
+  kind?: "dep" | "arr" | "mid";
+  /** 식별 아이콘 색 */
+  dotColor?: string;
+  /** 노선 방위(측풍/정풍 분해용). null 이면 측풍 줄 생략 */
+  routeBearing?: number | null;
+  /** true 면 정상 항목 숨기고 주의/경고 항목만 (경고 카드 요약) */
+  summaryOnly?: boolean;
+}) {
+  const { t } = useLanguage();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const comp =
+    routeBearing != null
+      ? windComponents(wx.windDirection, wx.windSpeed, routeBearing)
+      : null;
+
+  // 항목별 운항 영향 판정 + 표시값.
+  const factors: {
+    name: string;
+    value: React.ReactNode;
+    level: ImpactLevel;
+  }[] = [
+    {
+      name: t({ ko: "풍속", en: "Wind" }),
+      value: (
+        <span className="flex items-center gap-1">
+          <ArrowUp
+            className="h-3 w-3 shrink-0"
+            style={{
+              transform: `rotate(${wx.windDirection + 180}deg)`,
+              opacity: windOpacity(wx.windSpeed),
+            }}
+          />
+          {Math.round(wx.windDirection)}° {Math.round(wx.windSpeed)}kt
+        </span>
+      ),
+      level: windSpeedLevel(wx.windSpeed),
+    },
+    {
+      name: t({ ko: "돌풍", en: "Gust" }),
+      value: `G${Math.round(wx.windGust)}`,
+      level: gustLevel(wx.windGust),
+    },
+    ...(comp
+      ? [
+          {
+            name: t({ ko: "측풍", en: "X-wind" }),
+            value: `${Math.round(comp.crosswind)}${comp.crossSide ?? ""}`,
+            level: crosswindLevel(comp.crosswind),
+          },
+        ]
+      : []),
+    {
+      name: t({ ko: "강수", en: "Precip" }),
+      value: `${wx.precipitation.toFixed(1)}mm`,
+      level: precipLevel(wx.precipitation),
+    },
+    {
+      name: t({ ko: "기온", en: "Temp" }),
+      value: `${wx.temperature.toFixed(1)}℃`,
+      level: tempLevel(wx.temperature, wx.precipitation),
+    },
+  ];
+  const overall = worstLevel(factors.map((f) => f.level));
+  const shown = summaryOnly ? factors.filter((f) => f.level !== "ok") : factors;
+
+  return (
+    <div className="pointer-events-none w-max rounded-md border border-border bg-background/10 px-1.5 py-1 text-xs shadow-sm backdrop-blur-sm">
+      {/* 헤더 — 라벨 + 기준 시각 + 종합 판정 */}
+      <div className="mb-1 flex items-center gap-1">
+        {kind && (
+          <PointKindIcon
+            kind={kind}
+            className="h-3.5 w-3.5 shrink-0"
+            style={{ color: dotColor }}
+          />
+        )}
+        {label && <span className="font-medium">{label}</span>}
+        <span className="font-mono tabular-nums text-muted-foreground">
+          {pad(wx.hour)}:00
+        </span>
+        <span
+          className={cn("ml-auto pl-2 font-semibold", impactTextClass(overall))}
+        >
+          {t(impactLabel(overall))}
+        </span>
+      </div>
+      {/* 항목별 판정 표 (요약 모드면 주의/경고만) */}
+      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-0.5">
+        {shown.map((f) => (
+          <React.Fragment key={f.name}>
+            <span className="text-muted-foreground">{f.name}</span>
+            <span className="font-mono tabular-nums text-foreground">
+              {f.value}
+            </span>
+            <span
+              className={cn(
+                "h-2 w-2 justify-self-end rounded-full",
+                impactDotClass(f.level),
+              )}
+            />
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── 예보 시각 바 — 바람 파티클 예보 시각(스크럽) + 고도 레벨 선택 ─────────────
+interface RouteForecastTimeBarProps {
+  date: string;
+  hour: number;
+  onHourChange: (h: number) => void;
+  etdHour: number | null;
+  etaHour: number | null;
+  loading: boolean;
+  error: boolean;
+  /** 고도 Select 노출 (바람 켜짐 시에만; 강수 전용일 땐 숨김) */
+  showLevel: boolean;
+  levels: WindLevel[];
+  level: WindLevelId;
+  onLevelChange: (id: WindLevelId) => void;
+  /** 고도 Select 드롭다운 Portal 대상 — 전체화면 시 맵 루트로 보내 화면에 보이게. */
+  portalContainer?: HTMLElement | null;
+}
+
+// 출발/도착 틱 색 — route-map DEP_COLOR/ARR_COLOR 와 동일값 유지.
+// primary(oklch 0.268 0.1265 270.34) 기준 낮은 채도(≤0.12) 인디고 원톤.
+const DEP_DOT = "#4458a1"; // 출발 — oklch(0.48 0.12 270), 중간 명도 인디고
+const ARR_DOT = "#212f75"; // 도착 — oklch(0.34 0.12 270), 진한 인디고(primary 근처)
+
+// 커스텀 시각 트랙 — 0~23h. 현재시각 thumb·ETD/ETA 틱·운항 구간 밴드를 한 트랙에 통합.
+// native input 대신 div 로 그려 모든 마커를 thumb 와 같은 선에 정밀 배치(드래그·클릭·키보드).
+function ForecastTrack({
+  hour,
+  onHourChange,
+  etdHour,
+  etaHour,
+}: {
+  hour: number;
+  onHourChange: (h: number) => void;
+  etdHour: number | null;
+  etaHour: number | null;
+}) {
+  const { t } = useLanguage();
+  const trackRef = React.useRef<HTMLDivElement | null>(null);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const pct = (h: number) => (h / 23) * 100;
+
+  const hourFromClientX = (clientX: number): number => {
+    const el = trackRef.current;
+    if (!el) return hour;
+    const rect = el.getBoundingClientRect();
+    const ratio = (clientX - rect.left) / rect.width;
+    return Math.max(0, Math.min(23, Math.round(ratio * 23)));
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    onHourChange(hourFromClientX(e.clientX));
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (e.buttons !== 1) return; // 누른 상태에서만 드래그
+    onHourChange(hourFromClientX(e.clientX));
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      onHourChange(Math.max(0, hour - 1));
+    } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      onHourChange(Math.min(23, hour + 1));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      onHourChange(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      onHourChange(23);
+    }
+  };
+
+  const hasBand = etdHour != null && etaHour != null;
+  const bandL = hasBand ? Math.min(etdHour, etaHour) : 0;
+  const bandR = hasBand ? Math.max(etdHour, etaHour) : 0;
+
+  // 틱 — 트랙을 가로지르는 짧은 세로 막대 (색으로 ETD=녹/ETA=적 구분, 숫자 미표시)
+  const tick = (h: number, color: string, label: string) => (
+    <span
+      className="pointer-events-none absolute top-1/2 h-3 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+      style={{ left: `${pct(h)}%`, backgroundColor: color }}
+      aria-label={label}
+    />
+  );
+
+  return (
+    <div
+      ref={trackRef}
+      role="slider"
+      tabIndex={0}
+      aria-label={t({ ko: "예보 시각", en: "Forecast hour" })}
+      aria-valuemin={0}
+      aria-valuemax={23}
+      aria-valuenow={hour}
+      aria-valuetext={`${pad(hour)}:00`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onKeyDown={onKeyDown}
+      className="relative flex-1 cursor-pointer touch-none select-none rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <div className="relative h-4">
+        {/* 트랙 라인 (수직 중앙) */}
+        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-muted">
+          {/* 운항 구간 밴드 */}
+          {hasBand && (
+            <div
+              className="absolute inset-y-0 rounded-full bg-primary/30"
+              style={{
+                left: `${pct(bandL)}%`,
+                width: `${pct(bandR) - pct(bandL)}%`,
+              }}
+            />
+          )}
+          {/* 0→현재 채움 */}
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-primary/60"
+            style={{ width: `${pct(hour)}%` }}
+          />
+          {/* ETD/ETA 틱 */}
+          {etdHour != null && tick(etdHour, DEP_DOT, `ETD ${pad(etdHour)}:00`)}
+          {etaHour != null && tick(etaHour, ARR_DOT, `ETA ${pad(etaHour)}:00`)}
+          {/* 현재 시각 thumb */}
+          <span
+            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow"
+            style={{ left: `${pct(hour)}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RouteForecastTimeBar({
+  date,
+  hour,
+  onHourChange,
+  etdHour,
+  etaHour,
+  loading,
+  error,
+  showLevel,
+  levels,
+  level,
+  onLevelChange,
+  portalContainer,
+}: RouteForecastTimeBarProps) {
+  const { t } = useLanguage();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  // 재생 — 0~23h 를 800ms 간격으로 순환. 매 시각 변경마다 다음 setTimeout 재설정.
+  const [playing, setPlaying] = React.useState(false);
+  React.useEffect(() => {
+    if (!playing) return;
+    const id = window.setTimeout(() => onHourChange((hour + 1) % 24), 1500);
+    return () => window.clearTimeout(id);
+  }, [playing, hour, onHourChange]);
+  return (
+    <div className="absolute inset-x-2 bottom-2 z-30 rounded-lg border border-border bg-popover/10 px-3 py-1.5 text-popover-foreground shadow-lg backdrop-blur-sm">
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 whitespace-nowrap text-xs">
+          <Clock className="h-3.5 w-3.5 text-primary" />
+          <span className="text-muted-foreground">
+            {t({ ko: "예보", en: "Forecast" })}
+          </span>
+          <span className="font-mono font-semibold tabular-nums">
+            {date} {pad(hour)}:00
+          </span>
+          {loading && (
+            <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+          )}
+          {!loading && error && (
+            <span
+              className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400"
+              title={t({
+                ko: "기상 데이터 일시 제한(요청 한도). 잠시 후 다시 시도됩니다.",
+                en: "Weather data rate-limited. Will retry shortly.",
+              })}
+            >
+              <AlertTriangle className="h-3 w-3" />
+              {t({ ko: "한도", en: "Limit" })}
+            </span>
+          )}
+        </div>
+        {/* 고도 레벨 선택 (바람 전용) */}
+        {showLevel && (
+          <Select
+            value={level}
+            onValueChange={(v) => onLevelChange(v as WindLevelId)}
+          >
+            <SelectTrigger
+              className="h-7 w-fit shrink-0 gap-1 px-2 text-xs"
+              aria-label={t({ ko: "바람 고도", en: "Wind altitude" })}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent
+              className="min-w-0"
+              side="top"
+              container={portalContainer}
+            >
+              {levels.map((l) => (
+                <SelectItem key={l.id} value={l.id} className="pr-3 text-xs">
+                  {t(l.label)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {/* 재생/일시정지 — 예보 시각 자동 순환 */}
+        <Button
+          type="button"
+          variant={playing ? "default" : "secondary"}
+          size="icon"
+          className="h-7 w-7 shrink-0"
+          onClick={() => setPlaying((v) => !v)}
+          aria-pressed={playing}
+          aria-label={
+            playing
+              ? t({ ko: "일시정지", en: "Pause" })
+              : t({ ko: "재생", en: "Play" })
+          }
+        >
+          {playing ? (
+            <Pause className="h-3.5 w-3.5" />
+          ) : (
+            <Play className="h-3.5 w-3.5" />
+          )}
+        </Button>
+        {/* 커스텀 트랙 — 현재시각 thumb + ETD/ETA 틱 + 운항 구간 밴드를 한 트랙에 통합 */}
+        <ForecastTrack
+          hour={hour}
+          onHourChange={onHourChange}
+          etdHour={etdHour}
+          etaHour={etaHour}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── 바람 색 레전드 (풍속 kt 구간별 색) — 세로·컴팩트 ─────────────────────────
+export function WindColorLegend({
+  bands,
+  light = false,
+}: {
+  bands: WindColorBand[];
+  /** 밝은 basemap 위에선 진한(lightColor) 칩으로 — 지도 파티클 색과 일치 */
+  light?: boolean;
+}) {
+  const { t } = useLanguage();
+  // 강풍이 위로 오도록 역순.
+  const rows = [...bands].reverse();
+  return (
+    <div className="pointer-events-none flex flex-col gap-0.5 rounded-md border border-border bg-background/10 px-1.5 py-1 text-xs shadow-sm backdrop-blur-sm">
+      <span className="font-medium text-muted-foreground leading-none">
+        {t({ ko: "바람 kt", en: "Wind kt" })}
+      </span>
+      {rows.map((b) => (
+        <span key={b.label} className="flex items-center gap-1 leading-none">
+          <span
+            className="h-2 w-2.5 shrink-0 rounded-[2px]"
+            style={{ backgroundColor: light ? b.lightColor : b.color }}
+          />
+          <span className="font-mono text-muted-foreground">{b.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ── 강수 색 레전드 (mm/h 구간별 색) — 세로·컴팩트, 바람 레전드와 동일 형식 ────
+export function PrecipColorLegend({ bands }: { bands: PrecipBand[] }) {
+  const { t } = useLanguage();
+  // 강한 강수가 위로 오도록 역순.
+  const rows = [...bands].reverse();
+  return (
+    <div className="pointer-events-none flex flex-col gap-0.5 rounded-md border border-border bg-background/10 px-1.5 py-1 text-xs shadow-sm backdrop-blur-sm">
+      <span className="font-medium leading-none text-muted-foreground">
+        {t({ ko: "강수 mm/h", en: "Rain mm/h" })}
+      </span>
+      {rows.map((b) => (
+        <span key={b.label} className="flex items-center gap-1 leading-none">
+          <span
+            className="h-2 w-2.5 shrink-0 rounded-[2px]"
+            style={{
+              backgroundColor: `rgba(${b.rgb[0]},${b.rgb[1]},${b.rgb[2]},0.85)`,
+            }}
+          />
+          <span className="font-mono text-muted-foreground">{b.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ── 운항 영향 판정 기준 표 (팝오버) ─────────────────────────────────────────
+export function FlightImpactCriteria() {
+  const { t } = useLanguage();
+  const head = (level: ImpactLevel, dot: string) => (
+    <span className="inline-flex items-center gap-1">
+      <span className={cn("h-2 w-2 rounded-full", dot)} />
+      {t(impactLabel(level))}
+    </span>
+  );
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label={t({ ko: "판정 기준", en: "Impact criteria" })}
+          className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
+        >
+          <Info className="h-4 w-4" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        side="bottom"
+        className="w-auto bg-background/10 text-xs backdrop-blur-sm"
+      >
+        <p className="mb-1.5 font-semibold">
+          {t({ ko: "운항 영향 판정 기준", en: "Operational impact criteria" })}
+        </p>
+        <table className="border-collapse">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="pb-1 pr-2 text-left font-medium">
+                {t({ ko: "항목", en: "Factor" })}
+              </th>
+              <th className="px-1.5 pb-1 font-medium">
+                {head("ok", "bg-green-500")}
+              </th>
+              <th className="px-1.5 pb-1 font-medium">
+                {head("caution", "bg-amber-500")}
+              </th>
+              <th className="px-1.5 pb-1 font-medium">
+                {head("warn", "bg-red-500")}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="font-mono tabular-nums">
+            {IMPACT_CRITERIA.map((c) => (
+              <tr key={c.key} className="border-t border-border/50">
+                <td className="py-0.5 pr-2 font-sans">
+                  {t(c.label)}{" "}
+                  <span className="text-muted-foreground">{c.unit}</span>
+                </td>
+                <td className="px-1.5 text-center">{c.ok}</td>
+                <td className="px-1.5 text-center">{c.caution}</td>
+                <td className="px-1.5 text-center">{c.warn}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-2 max-w-[20rem] text-muted-foreground">
+          {t({
+            ko: "참고용 자동 판정 — 최종 운항 판단은 PIC/디스패처 책임. 공식 항공기상(METAR/TAF) 아님.",
+            en: "Advisory only — final go/no-go is the PIC/dispatcher's responsibility. Not official aviation weather.",
+          })}
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ── 운항 영향 종합 매트릭스 (좌하단) — 항목 × 출발/도착/항로, 셀=값(상태색) ──
+export interface ImpactMatrixPoint {
+  key: "dep" | "arr" | "mid";
+  label: string;
+  dotColor: string;
+  wx: HourlyWeatherPoint | null;
+}
+export function RouteImpactMatrix({
+  points,
+  routeBearing,
+  className,
+}: {
+  points: ImpactMatrixPoint[];
+  routeBearing: number | null;
+  className?: string;
+}) {
+  const { t } = useLanguage();
+
+  const crosswindOf = (wx: HourlyWeatherPoint): number | null =>
+    routeBearing != null
+      ? windComponents(wx.windDirection, wx.windSpeed, routeBearing).crosswind
+      : null;
+
+  // 항목별 셀 {표시값, 판정}.
+  const cell = (
+    wx: HourlyWeatherPoint | null,
+    key: ImpactKey,
+  ): { value: string; level: ImpactLevel } | null => {
+    if (!wx) return null;
+    switch (key) {
+      case "windSpeed":
+        return {
+          value: `${Math.round(wx.windSpeed)}`,
+          level: windSpeedLevel(wx.windSpeed),
+        };
+      case "gust":
+        return {
+          value: `${Math.round(wx.windGust)}`,
+          level: gustLevel(wx.windGust),
+        };
+      case "crosswind": {
+        const c = crosswindOf(wx);
+        if (c == null) return null;
+        const side = windComponents(
+          wx.windDirection,
+          wx.windSpeed,
+          routeBearing as number,
+        ).crossSide;
+        return {
+          value: `${Math.round(c)}${side ?? ""}`,
+          level: crosswindLevel(c),
+        };
+      }
+      case "precip":
+        return {
+          value: wx.precipitation.toFixed(1),
+          level: precipLevel(wx.precipitation),
+        };
+      case "temp":
+        return {
+          value: `${Math.round(wx.temperature)}`,
+          level: tempLevel(wx.temperature, wx.precipitation),
+        };
+    }
+  };
+  const overallOf = (wx: HourlyWeatherPoint | null): ImpactLevel | null =>
+    wx
+      ? assessPoint({
+          windSpeed: wx.windSpeed,
+          windGust: wx.windGust,
+          precip: wx.precipitation,
+          temp: wx.temperature,
+          crosswind: crosswindOf(wx),
+        }).overall
+      : null;
+
+  return (
+    <div
+      className={cn(
+        "absolute z-30 rounded-lg border border-border bg-popover/10 px-2 py-1.5 text-xs text-popover-foreground shadow-lg backdrop-blur-sm",
+        className,
+      )}
+    >
+      <p className="mb-1 font-semibold">
+        {t({ ko: "운항 영향", en: "Impact" })}{" "}
+        <span className="font-normal text-muted-foreground">
+          ({t({ ko: "참고", en: "advisory" })})
+        </span>
+      </p>
+      <table className="border-collapse">
+        <thead>
+          <tr className="text-muted-foreground">
+            <th className="pr-2 text-left font-medium"> </th>
+            {points.map((p) => (
+              <th key={p.key} className="px-1.5 pb-0.5 font-medium">
+                <span className="inline-flex items-center gap-1">
+                  <PointKindIcon
+                    kind={p.key}
+                    className="h-3 w-3 shrink-0"
+                    style={{ color: p.dotColor }}
+                  />
+                  {p.label}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="font-mono tabular-nums">
+          {IMPACT_CRITERIA.map((cri) => (
+            <tr key={cri.key}>
+              <td className="pr-2 font-sans text-muted-foreground">
+                {t(cri.label)}
+              </td>
+              {points.map((p) => {
+                const c = cell(p.wx, cri.key);
+                return (
+                  <td
+                    key={p.key}
+                    className={cn(
+                      "px-1.5 text-center font-semibold",
+                      c ? impactTextClass(c.level) : "text-muted-foreground",
+                    )}
+                  >
+                    {c ? c.value : "-"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+          <tr className="border-t border-border/50">
+            <td className="pr-2 font-sans font-medium">
+              {t({ ko: "종합", en: "Overall" })}
+            </td>
+            {points.map((p) => {
+              const o = overallOf(p.wx);
+              return (
+                <td
+                  key={p.key}
+                  className={cn(
+                    "px-1.5 text-center font-sans font-semibold",
+                    o ? impactTextClass(o) : "text-muted-foreground",
+                  )}
+                >
+                  {o ? t(impactLabel(o)) : "-"}
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -24,6 +25,8 @@ import {
   Upload,
   Download,
   FileText,
+  ChevronRight,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -42,6 +45,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
+import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -172,14 +176,13 @@ function InfoRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-start gap-2">
-      <dt className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5">
-        {label}
-      </dt>
+    <div className="flex items-start justify-between gap-4 py-1.5">
+      <dt className="text-xs text-muted-foreground shrink-0 pt-0.5">{label}</dt>
       <dd
         className={cn(
-          "text-sm text-foreground flex-1",
-          mono && "font-mono text-xs text-muted-foreground",
+          "text-sm text-foreground text-right min-w-0 break-words",
+          // 코드/식별자는 monospace 로만 구분 — 크기·색은 나머지 값과 통일.
+          mono && "font-mono",
         )}
       >
         {value ?? "-"}
@@ -216,6 +219,59 @@ function EmptyState({ message }: { message: string }) {
   );
 }
 
+// 스케줄 탭 접이식 섹션 헤더 — chevron + 라벨 + 건수 배지. 클릭 시 펼침/접힘.
+function ScheduleSectionHeader({
+  label,
+  count,
+  open,
+  onToggle,
+}: {
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left transition-colors hover:bg-muted/50"
+    >
+      <ChevronRight
+        className={cn(
+          "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+          open && "rotate-90",
+        )}
+      />
+      <span className="text-xs font-semibold text-foreground">{label}</span>
+      <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0">
+        {count}
+      </Badge>
+    </button>
+  );
+}
+
+// 접이식 섹션 본문 래퍼 — grid-rows 0fr↔1fr 트릭으로 부드럽게 펼침/접힘.
+function CollapsibleBody({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "grid transition-[grid-template-rows] duration-200 ease-out",
+        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+      )}
+    >
+      <div className="overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
 /** 스케줄 날짜 기준 "오늘/내일/D-N" 라벨 */
 function flightDateLabel(
   dateStr: string | undefined,
@@ -240,6 +296,18 @@ export function CrewScheduleDetailPanel({
   const { t } = useLanguage();
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
+  // 스케줄 탭 — 다가오는/지난 운항 섹션 접힘 상태. 기본 모두 펼침(Set 에 있으면 접힘).
+  const [collapsedSchedSections, setCollapsedSchedSections] = React.useState<
+    Set<string>
+  >(() => new Set());
+  const toggleSchedSection = (key: string) =>
+    setCollapsedSchedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
   // crewMember(list 캐시) + detail(상세 캐시) 병합 — detail 오면 덮어쓰기
   const data = detailQuery.data ?? crewMember;
   const experiences: CrewExperience[] =
@@ -252,9 +320,17 @@ export function CrewScheduleDetailPanel({
 
   // 이 crew 에게 배정된 스케줄 필터
   const empNo = data.employeeNo ?? "";
-  const assignedSchedules = empNo
-    ? schedules.filter((s) => (s.crew ?? []).some((c) => c.crewId === empNo))
-    : [];
+  // useMemo 로 안정화 — 아래 flightHours useMemo 의 의존성이라 매 render 새 배열이면
+  // React Compiler 가 해당 메모를 보존하지 못한다(exhaustive-deps 경고 + compile skip).
+  const assignedSchedules = React.useMemo(
+    () =>
+      empNo
+        ? schedules.filter((s) =>
+            (s.crew ?? []).some((c) => c.crewId === empNo),
+          )
+        : [],
+    [schedules, empNo],
+  );
 
   // referenceDate(타임라인 보기 시점) 기준 windowed 비행시간 클라이언트 계산.
   // BE 의 /flight-hours 가 항상 "현재 시점" 기준이라 타임라인 이동 시 동기화되지 않는 문제를 해소.
@@ -562,9 +638,39 @@ export function CrewScheduleDetailPanel({
                 </Badge>
               )}
             </div>
-            <p className="font-mono text-xs text-muted-foreground">
-              {data.employeeNo ?? "-"}
-            </p>
+            {data.employeeNo ? (
+              // 사번 클릭 → 승무원 관리 페이지에서 이 크루(employeeNo PK)로 열기.
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href={`/resource/crew?id=${encodeURIComponent(data.employeeNo)}`}
+                    className="group inline-flex w-fit items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                  >
+                    {data.employeeNo}
+                    <ExternalLink className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  hideArrow
+                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                >
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {t({
+                        ko: "승무원 관리에서 열기",
+                        en: "Open in Crew management",
+                      })}
+                    </p>
+                    <p className="font-mono text-xs opacity-80">
+                      {data.employeeNo}
+                    </p>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <p className="font-mono text-xs text-muted-foreground">-</p>
+            )}
           </div>
         </div>
 
@@ -692,6 +798,13 @@ export function CrewScheduleDetailPanel({
         <ScrollArea className="flex-1 min-h-0">
           {/* Tab: Profile */}
           <TabsContent value="profile" className="p-4 space-y-3 mt-0">
+            {/* 이 크루 중심 비행시간 차트 — 대시보드 컨벤션 재사용(스케줄 crew 필터). */}
+            <WeekdayFlightTimeChart
+              filterSchedule={(s) =>
+                (s.crew ?? []).some((c) => c.crewId === empNo)
+              }
+            />
+
             {/* FDP 진척바 + Next Available — 진척바는 completed(녹색) + planned(주황) stacked segment.
                 기존 임계치 70/90% 단일 색상은 폐기 (한도 시각 단서는 segment 비율로 일관). */}
             {(() => {
@@ -940,7 +1053,7 @@ export function CrewScheduleDetailPanel({
               title={t({ ko: "인적사항", en: "Personal Info" })}
               icon={<User className="h-4 w-4 text-primary" />}
             >
-              <dl className="space-y-2">
+              <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
                   label={t({ ko: "성명 (한글)", en: "Name (KR)" })}
                   value={data.crewName ?? "-"}
@@ -977,7 +1090,7 @@ export function CrewScheduleDetailPanel({
               title={t({ ko: "연락처", en: "Contact" })}
               icon={<Phone className="h-3.5 w-3.5 text-primary" />}
             >
-              <dl className="space-y-2">
+              <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
                   label={t({ ko: "전화번호", en: "Phone" })}
                   value={
@@ -1019,7 +1132,7 @@ export function CrewScheduleDetailPanel({
               title={t({ ko: "자격·면허", en: "Licenses" })}
               icon={<Shield className="h-4 w-4 text-primary" />}
             >
-              <dl className="space-y-2">
+              <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
                   label={t({ ko: "면허 종류", en: "Type" })}
                   value={data.licenseType ?? "-"}
@@ -1031,7 +1144,7 @@ export function CrewScheduleDetailPanel({
                 />
                 <div
                   className={cn(
-                    "flex items-start gap-2 rounded-md px-2 py-1 -mx-2",
+                    "flex items-center justify-between gap-4 rounded-md px-2 py-1.5 -mx-2",
                     daysUntil(data.licenseExpiry) !== null &&
                       daysUntil(data.licenseExpiry)! < 0
                       ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
@@ -1040,10 +1153,10 @@ export function CrewScheduleDetailPanel({
                         : "",
                   )}
                 >
-                  <dt className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5">
+                  <dt className="text-xs text-muted-foreground shrink-0 pt-0.5">
                     {t({ ko: "면허 만료일", en: "Expiry" })}
                   </dt>
-                  <dd className="text-sm text-foreground flex-1 flex items-center gap-1">
+                  <dd className="text-sm text-foreground flex items-center gap-1">
                     {formatDate(data.licenseExpiry)}
                     <ExpiryWarning
                       dateStr={data.licenseExpiry}
@@ -1058,10 +1171,10 @@ export function CrewScheduleDetailPanel({
               title={t({ ko: "신체검사", en: "Medical" })}
               icon={<Calendar className="h-4 w-4 text-primary" />}
             >
-              <dl className="space-y-2">
+              <dl className="-my-1.5 divide-y divide-border/60">
                 <div
                   className={cn(
-                    "flex items-start gap-2 rounded-md px-2 py-1 -mx-2",
+                    "flex items-center justify-between gap-4 rounded-md px-2 py-1.5 -mx-2",
                     daysUntil(data.medicalExpiry) !== null &&
                       daysUntil(data.medicalExpiry)! < 0
                       ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
@@ -1070,10 +1183,10 @@ export function CrewScheduleDetailPanel({
                         : "",
                   )}
                 >
-                  <dt className="text-xs text-muted-foreground w-20 shrink-0 pt-0.5">
+                  <dt className="text-xs text-muted-foreground shrink-0 pt-0.5">
                     {t({ ko: "신검 만료일", en: "Expiry" })}
                   </dt>
-                  <dd className="text-sm text-foreground flex-1 flex items-center gap-1">
+                  <dd className="text-sm text-foreground flex items-center gap-1">
                     {formatDate(data.medicalExpiry)}
                     <ExpiryWarning
                       dateStr={data.medicalExpiry}
@@ -1409,8 +1522,18 @@ export function CrewScheduleDetailPanel({
 
                 {/* 다가오는 운항 */}
                 {sortedUpcoming.length > 0 && (
-                  <div className="space-y-2">
-                    {sortedUpcoming.map((s) => {
+                  <div>
+                    <ScheduleSectionHeader
+                      label={t({ ko: "다가오는 운항", en: "Upcoming" })}
+                      count={sortedUpcoming.length}
+                      open={!collapsedSchedSections.has("upcoming")}
+                      onToggle={() => toggleSchedSection("upcoming")}
+                    />
+                    <CollapsibleBody
+                      open={!collapsedSchedSections.has("upcoming")}
+                    >
+                      <div className="space-y-2 pt-2">
+                        {sortedUpcoming.map((s) => {
                       const dayLabel = flightDateLabel(s.flightDate, t);
                       return (
                         <div
@@ -1462,22 +1585,24 @@ export function CrewScheduleDetailPanel({
                           </div>
                         </div>
                       );
-                    })}
+                        })}
+                      </div>
+                    </CollapsibleBody>
                   </div>
                 )}
 
                 {/* 지난 운항 */}
                 {sortedPast.length > 0 && (
-                  <>
-                    <div className="flex items-center gap-2 pt-1">
-                      <Separator className="flex-1" />
-                      <span className="text-xs text-muted-foreground shrink-0">
-                        {t({ ko: "지난 운항", en: "Past Schedules" })}
-                      </span>
-                      <Separator className="flex-1" />
-                    </div>
-                    <div className="space-y-2">
-                      {sortedPast.map((s) => (
+                  <div>
+                    <ScheduleSectionHeader
+                      label={t({ ko: "지난 운항", en: "Past" })}
+                      count={sortedPast.length}
+                      open={!collapsedSchedSections.has("past")}
+                      onToggle={() => toggleSchedSection("past")}
+                    />
+                    <CollapsibleBody open={!collapsedSchedSections.has("past")}>
+                      <div className="space-y-2 pt-2">
+                        {sortedPast.map((s) => (
                         <div
                           key={s.id ?? s.scheduleNo}
                           className="rounded-lg border p-3 bg-card space-y-1.5 opacity-70"
@@ -1516,9 +1641,10 @@ export function CrewScheduleDetailPanel({
                             )}
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  </>
+                        ))}
+                      </div>
+                    </CollapsibleBody>
+                  </div>
                 )}
               </div>
             )}
@@ -1669,7 +1795,7 @@ export function CrewScheduleDetailPanel({
           {/* Tab: System */}
           <TabsContent value="system" className="p-4 mt-0">
             <SectionCard title={t({ ko: "시스템 정보", en: "System Info" })}>
-              <dl className="space-y-2">
+              <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
                   label={t({ ko: "ID (shim)", en: "ID (shim)" })}
                   value={data.id ?? data.employeeNo}

@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { KpiRow } from "@/components/dashboard/kpi-row";
 import { TodayTimelineWidget } from "@/components/dashboard/today-timeline-widget";
 import { DispatchSummaryCard } from "@/components/dashboard/dispatch-summary-card";
-import { WeekdayFlightTimeChart } from "@/components/dashboard/weekday-flight-time-chart";
+import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
 import { AircraftStatusPanel } from "@/components/dashboard/aircraft-status-panel";
 import { QuickActionPanel } from "@/components/dashboard/quick-action-panel";
 import { ActionRequiredPanel } from "@/components/dashboard/action-required-panel";
