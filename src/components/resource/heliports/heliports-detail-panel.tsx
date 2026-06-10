@@ -35,6 +35,8 @@ import {
   Layers,
   Check,
   BoxSelect,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import mapboxgl from "mapbox-gl";
@@ -52,6 +54,7 @@ import { Badge } from "@/components/ui/badge";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { useTheme } from "@/components/layout/theme-provider";
 
 const CLEARANCE_STATUS_OPTIONS = [
   "ACTIVE",
@@ -84,6 +87,10 @@ const MAP_STYLES = [
   { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
   { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
 ];
+
+// 앱 테마 연동 기본 스타일 (라이트→light / 다크→dark) — schedule RouteMap 과 동일.
+const STYLE_LIGHT = MAP_STYLES.find((s) => s.id === "light") ?? MAP_STYLES[0];
+const STYLE_DARK = MAP_STYLES.find((s) => s.id === "dark") ?? MAP_STYLES[0];
 
 const generateClipPolygon = (lat: number, lng: number) => {
   const size = 0.001;
@@ -196,9 +203,18 @@ export function HeliportsDetailPanel({
     Partial<Record<keyof HeliportRequest, string>>
   >({});
   const { t } = useLanguage();
+  const { theme } = useTheme();
   const [mapError, setMapError] = React.useState<string | null>(null);
-  const [currentStyle, setCurrentStyle] = React.useState(MAP_STYLES[0]);
+  const [currentStyle, setCurrentStyle] = React.useState(
+    theme === "dark" ? STYLE_DARK : STYLE_LIGHT
+  );
   const [isClipMode, setIsClipMode] = React.useState(false);
+  // 지도 컨벤션(schedule RouteMap) 정렬 — 줌/각도 표시·전체화면·높이 조절.
+  const [view, setView] = React.useState({ zoom: 13, pitch: 45 });
+  const [height, setHeight] = React.useState(370);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const appliedThemeRef = React.useRef(theme);
 
   const [mapContainer, setMapContainer] =
     React.useState<HTMLDivElement | null>(null);
@@ -291,6 +307,10 @@ export function HeliportsDetailPanel({
 
       mapRef.current = map;
       markerRef.current = marker;
+
+      map.on("move", () =>
+        setView({ zoom: map.getZoom(), pitch: map.getPitch() })
+      );
 
       map.on("style.load", () => {
         const lat = formDataRef.current.latitude ?? DEFAULT_LAT;
@@ -468,6 +488,51 @@ export function HeliportsDetailPanel({
       setCurrentStyle(style);
       mapRef.current.setStyle(style.url);
     }
+  };
+
+  // 앱 테마 변경 시 라이트/다크 스타일 자동 전환 (사용자가 Layers 로 바꾸기 전 기본).
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (appliedThemeRef.current === theme) return;
+    appliedThemeRef.current = theme;
+    const style = theme === "dark" ? STYLE_DARK : STYLE_LIGHT;
+    setCurrentStyle(style);
+    map.setStyle(style.url);
+  }, [theme]);
+
+  // 전체화면 토글 (Fullscreen API) — 진입/이탈 시 캔버스 크기 재계산.
+  React.useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === rootRef.current);
+      mapRef.current?.resize();
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void rootRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  // 하단 핸들 드래그 → 지도 높이 조절(180~720px). ResizeObserver 가 map.resize() 자동 호출.
+  const onResizeStart = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = height;
+    const onMove = (ev: PointerEvent) => {
+      setHeight(Math.min(Math.max(startH + (ev.clientY - startY), 180), 720));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
   };
 
   // Clearances
@@ -847,29 +912,66 @@ export function HeliportsDetailPanel({
 
                   <Separator className="my-2" />
 
-                  <div className="relative">
-                    <div
-                      ref={setMapContainer}
-                      className="w-full h-[350px] rounded-md border overflow-hidden bg-muted relative group"
-                      style={{ zIndex: 1 }}
-                    />
+                  <div
+                    ref={rootRef}
+                    className="relative w-full overflow-hidden rounded-md border bg-muted"
+                    style={{ height }}
+                  >
+                    <div ref={setMapContainer} className="h-full w-full" />
 
+                    {/* 우측 상단 — 줌/각도 표시 */}
                     {!mapError && (
-                      <div className="absolute top-2 right-2 z-10 flex flex-col gap-2">
+                      <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
+                        <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-background/10 px-2 py-1 font-mono text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
+                          <span>{t({ ko: "줌", en: "Zoom" })} {view.zoom.toFixed(1)}</span>
+                          <span className="text-border">|</span>
+                          <span>{t({ ko: "각도", en: "Tilt" })} {Math.round(view.pitch)}°</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 우측 — 전체화면 + Layers + Clip (줌/각도 아래) */}
+                    {!mapError && (
+                      <div className="absolute top-12 right-2 z-10 flex flex-col items-end gap-1">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="icon"
+                          onClick={toggleFullscreen}
+                          aria-label={
+                            isFullscreen
+                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
+                              : t({ ko: "전체화면", en: "Fullscreen" })
+                          }
+                          aria-pressed={isFullscreen}
+                          title={
+                            isFullscreen
+                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
+                              : t({ ko: "전체화면", en: "Fullscreen" })
+                          }
+                          className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
+                        >
+                          {isFullscreen ? (
+                            <Minimize2 className="h-4 w-4" />
+                          ) : (
+                            <Maximize2 className="h-4 w-4" />
+                          )}
+                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
                               variant="secondary"
-                              size="sm"
-                              className="h-8 px-2 gap-1.5 shadow-md bg-background/90 backdrop-blur-sm border-border/50"
+                              size="icon"
+                              aria-label="Layers"
+                              className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                             >
-                              <Layers className="h-3.5 w-3.5" />
-                              <span className="text-xs font-bold uppercase tracking-tight">
-                                Layers
-                              </span>
+                              <Layers className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuContent
+                            align="end"
+                            className="w-auto min-w-0 bg-background/10 backdrop-blur-sm"
+                          >
                             {MAP_STYLES.map((style) => (
                               <DropdownMenuItem
                                 key={style.id}
@@ -884,33 +986,23 @@ export function HeliportsDetailPanel({
                             ))}
                           </DropdownMenuContent>
                         </DropdownMenu>
-
                         <Button
                           type="button"
-                          variant={isClipMode ? "secondary" : "outline"}
-                          size="sm"
+                          variant={isClipMode ? "default" : "secondary"}
+                          size="icon"
                           onClick={() => setIsClipMode(!isClipMode)}
+                          aria-label="Clip Mode"
+                          aria-pressed={isClipMode}
+                          title={t({ ko: "클립 모드 (3D 건물 절단)", en: "Clip mode (cut 3D buildings)" })}
                           className={cn(
-                            "h-8 px-2 gap-1.5 shadow-md backdrop-blur-sm border-border/50",
+                            "h-8 w-8 shadow-md backdrop-blur-sm border",
                             isClipMode
-                              ? "bg-primary text-primary-foreground border-primary"
-                              : "bg-background/90"
+                              ? "border-primary/50"
+                              : "bg-background/10 border-border/50"
                           )}
                         >
-                          <BoxSelect className="h-3.5 w-3.5" />
-                          <span className="text-xs font-bold uppercase tracking-tight">
-                            Clip Mode
-                          </span>
+                          <BoxSelect className="h-4 w-4" />
                         </Button>
-                      </div>
-                    )}
-
-                    {!mapError && (
-                      <div className="absolute top-2 left-2 z-10 bg-background/90 backdrop-blur-md px-2 py-1 rounded border shadow-sm flex items-center gap-1.5 pointer-events-none">
-                        <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                        <span className="text-xs font-bold uppercase tracking-tight">
-                          {currentStyle.label} View
-                        </span>
                       </div>
                     )}
 
@@ -919,6 +1011,15 @@ export function HeliportsDetailPanel({
                         {mapError}
                       </div>
                     ) : null}
+
+                    {/* 하단 세로 리사이즈 핸들 — 드래그로 지도 높이 조절 */}
+                    <div
+                      onPointerDown={onResizeStart}
+                      className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
+                      title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
+                    >
+                      <div className="h-1 w-10 rounded-full bg-foreground/30" />
+                    </div>
                   </div>
                   <p className="text-xs text-muted-foreground italic text-center">
                     * 마커를 드래그하거나 지도를 클릭하면 좌표가 자동 동기화됩니다.

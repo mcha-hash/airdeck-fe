@@ -22,7 +22,7 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { CrewCard } from "./crew-card";
 import { StatusBadge } from "@/components/common/status-badge";
-import { CREW_STATUS } from "@/lib/status";
+import { CREW_STATUS, CREW_ROLE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 
@@ -60,7 +60,10 @@ export function CrewListPanel({
         cellClassName: "font-mono",
       },
       { header: t({ ko: "이름", en: "Name" }), cell: (c) => c.crewName ?? "-" },
-      { header: t({ ko: "역할", en: "Role" }), cell: (c) => c.crewRole ?? "-" },
+      {
+        header: t({ ko: "역할", en: "Role" }),
+        cell: (c) => <StatusBadge config={CREW_ROLE} value={c.crewRole} />,
+      },
       {
         header: t({ ko: "상태", en: "Status" }),
         cell: (c) => (

@@ -13,12 +13,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Loader2, X, Trash2, Save, MapPin, Navigation, Layers, Check } from "lucide-react";
+import { Loader2, X, Trash2, Save, MapPin, Navigation, Layers, Check, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { useTheme } from "@/components/layout/theme-provider";
 import type { Waypoint, WaypointRequest } from "@/services/waypoint";
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
@@ -36,6 +37,10 @@ const MAP_STYLES = [
   { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
   { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
 ];
+
+// 앱 테마 연동 기본 스타일 (라이트→light / 다크→dark) — schedule RouteMap 과 동일.
+const STYLE_LIGHT = MAP_STYLES.find((s) => s.id === "light") ?? MAP_STYLES[0];
+const STYLE_DARK = MAP_STYLES.find((s) => s.id === "dark") ?? MAP_STYLES[0];
 
 const createWaypointMarkerElement = () => {
   const el = document.createElement("div");
@@ -100,13 +105,22 @@ export function WaypointsDetailPanel({
   isDeleting = false,
 }: WaypointsDetailPanelProps) {
   const { t } = useLanguage();
+  const { theme } = useTheme();
   const [formData, setFormData] = React.useState<WaypointRequest>(() =>
     toRequest(waypoint)
   );
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [mapError, setMapError] = React.useState<string | null>(null);
-  const [currentStyle, setCurrentStyle] = React.useState(MAP_STYLES[0]);
+  const [currentStyle, setCurrentStyle] = React.useState(
+    theme === "dark" ? STYLE_DARK : STYLE_LIGHT
+  );
+  // 지도 컨벤션(schedule RouteMap) 정렬 — 줌/각도 표시·전체화면·높이 조절.
+  const [view, setView] = React.useState({ zoom: 13, pitch: 0 });
+  const [height, setHeight] = React.useState(300);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const appliedThemeRef = React.useRef(theme);
 
   const [mapContainer, setMapContainer] =
     React.useState<HTMLDivElement | null>(null);
@@ -173,6 +187,10 @@ export function WaypointsDetailPanel({
 
       mapRef.current = map;
       markerRef.current = marker;
+
+      map.on("move", () =>
+        setView({ zoom: map.getZoom(), pitch: map.getPitch() })
+      );
 
       map.on("style.load", () => {
         map.resize();
@@ -252,6 +270,51 @@ export function WaypointsDetailPanel({
       setCurrentStyle(style);
       mapRef.current.setStyle(style.url);
     }
+  };
+
+  // 앱 테마 변경 시 라이트/다크 스타일 자동 전환 (사용자가 Layers 로 바꾸기 전 기본).
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (appliedThemeRef.current === theme) return;
+    appliedThemeRef.current = theme;
+    const style = theme === "dark" ? STYLE_DARK : STYLE_LIGHT;
+    setCurrentStyle(style);
+    map.setStyle(style.url);
+  }, [theme]);
+
+  // 전체화면 토글 (Fullscreen API) — 진입/이탈 시 캔버스 크기 재계산.
+  React.useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === rootRef.current);
+      mapRef.current?.resize();
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void rootRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  // 하단 핸들 드래그 → 지도 높이 조절(180~720px). ResizeObserver 가 map.resize() 자동 호출.
+  const onResizeStart = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = height;
+    const onMove = (ev: PointerEvent) => {
+      setHeight(Math.min(Math.max(startH + (ev.clientY - startY), 180), 720));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -538,29 +601,66 @@ export function WaypointsDetailPanel({
                     {t({ ko: "지도 미리보기", en: "Map Preview" })}
                   </h3>
 
-                  <div className="relative">
-                    <div
-                      ref={setMapContainer}
-                      className="w-full h-[280px] rounded-md border overflow-hidden bg-muted relative group"
-                      style={{ zIndex: 1 }}
-                    />
+                  <div
+                    ref={rootRef}
+                    className="relative w-full overflow-hidden rounded-md border bg-muted"
+                    style={{ height }}
+                  >
+                    <div ref={setMapContainer} className="h-full w-full" />
 
+                    {/* 우측 상단 — 줌/각도 표시 */}
                     {!mapError && (
-                      <div className="absolute top-2 right-2 z-10">
+                      <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
+                        <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-background/10 px-2 py-1 font-mono text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
+                          <span>{t({ ko: "줌", en: "Zoom" })} {view.zoom.toFixed(1)}</span>
+                          <span className="text-border">|</span>
+                          <span>{t({ ko: "각도", en: "Tilt" })} {Math.round(view.pitch)}°</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 우측 — 전체화면 + Layers (줌/각도 아래) */}
+                    {!mapError && (
+                      <div className="absolute top-12 right-2 z-10 flex flex-col items-end gap-1">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="icon"
+                          onClick={toggleFullscreen}
+                          aria-label={
+                            isFullscreen
+                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
+                              : t({ ko: "전체화면", en: "Fullscreen" })
+                          }
+                          aria-pressed={isFullscreen}
+                          title={
+                            isFullscreen
+                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
+                              : t({ ko: "전체화면", en: "Fullscreen" })
+                          }
+                          className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
+                        >
+                          {isFullscreen ? (
+                            <Minimize2 className="h-4 w-4" />
+                          ) : (
+                            <Maximize2 className="h-4 w-4" />
+                          )}
+                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
                               variant="secondary"
-                              size="sm"
-                              className="h-8 px-2 gap-1.5 shadow-md bg-background/90 backdrop-blur-sm border-border/50"
+                              size="icon"
+                              aria-label="Layers"
+                              className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                             >
-                              <Layers className="h-3.5 w-3.5" />
-                              <span className="text-xs font-bold uppercase tracking-tight">
-                                Layers
-                              </span>
+                              <Layers className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuContent
+                            align="end"
+                            className="w-auto min-w-0 bg-background/10 backdrop-blur-sm"
+                          >
                             {MAP_STYLES.map((style) => (
                               <DropdownMenuItem
                                 key={style.id}
@@ -578,20 +678,20 @@ export function WaypointsDetailPanel({
                       </div>
                     )}
 
-                    {!mapError && (
-                      <div className="absolute top-2 left-2 z-10 bg-background/90 backdrop-blur-md px-2 py-1 rounded border shadow-sm flex items-center gap-1.5 pointer-events-none">
-                        <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                        <span className="text-xs font-bold uppercase tracking-tight">
-                          {currentStyle.label} View
-                        </span>
-                      </div>
-                    )}
-
                     {mapError ? (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/80 text-sm text-destructive">
                         {mapError}
                       </div>
                     ) : null}
+
+                    {/* 하단 세로 리사이즈 핸들 — 드래그로 지도 높이 조절 */}
+                    <div
+                      onPointerDown={onResizeStart}
+                      className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
+                      title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
+                    >
+                      <div className="h-1 w-10 rounded-full bg-foreground/30" />
+                    </div>
                   </div>
 
                   <p className="text-xs text-muted-foreground italic text-center">

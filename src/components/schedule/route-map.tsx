@@ -367,8 +367,8 @@ export function RouteMap({
   );
   // style.load 마다 증가 — setStyle 시 커스텀 레이어가 소실되므로 재적용 트리거.
   const [styleNonce, setStyleNonce] = React.useState(0);
-  // 사용자가 하단 핸들로 조절하는 지도 높이(px). 기본 432(=288×1.5).
-  const [height, setHeight] = React.useState(432);
+  // 사용자가 하단 핸들로 조절하는 지도 높이(px). 기본 452(=288×1.5 +20).
+  const [height, setHeight] = React.useState(452);
   // 우측 하단 표시용 현재 카메라 zoom / pitch(각도).
   const [view, setView] = React.useState({ zoom: 5.5, pitch: DEFAULT_PITCH });
   // 날씨 오버레이(칩 + 하단 패널) 토글. 열기 전에는 Open-Meteo fetch 안 함.
@@ -386,6 +386,9 @@ export function RouteMap({
   >(null);
   const windCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const rainCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  // 바람 벡터장 — windCells 변경(강수 토글·시각 스크럽 등)을 애니메이션 재시작 없이
+  // 반영하기 위해 ref 로 보관. 파티클 effect 는 이 ref 만 읽는다.
+  const windFieldRef = React.useRef<WindField | null>(null);
   // 칩의 화면 픽셀 좌표 — render 중 mapRef 접근 금지 규칙 때문에 effect 에서 project 후 보관.
   const [chipXY, setChipXY] = React.useState<{
     dep: { x: number; y: number } | null;
@@ -898,17 +901,23 @@ export function RouteMap({
     };
   }, [rainOn, precipCells]);
 
+  // 바람 벡터장 갱신 — windCells 가 바뀔 때 ref 만 교체(애니메이션 루프는 건드리지 않음).
+  // 강수 토글/시각 스크럽으로 windCells 참조가 새로 생겨도 입자가 재생성되지 않는다.
+  React.useEffect(() => {
+    windFieldRef.current = windCells.length ? new WindField(windCells) : null;
+  }, [windCells]);
+
   // ── 바람 파티클 오버레이 (Open-Meteo 격자 → canvas 2D 파티클 적분) ──────────
   // 격자 (u,v)[m/s] 를 IDW 보간한 벡터장 위로 입자를 lon/lat 공간에서 적분하고
   // 매 프레임 map.project 로 픽셀에 그린다(팬/줌 추종). 꼬리는 destination-in 페이드.
+  // 벡터장은 windFieldRef 로 읽어, windOn/lightBasemap 변화 때만 루프를 재시작한다.
   React.useEffect(() => {
     const map = mapRef.current;
     const canvas = windCanvasRef.current;
-    if (!map || !canvas || !windOn || windCells.length === 0) return;
+    if (!map || !canvas || !windOn) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const dpr = window.devicePixelRatio || 1;
-    const field = new WindField(windCells);
     const COUNT = 500;
     // deg/frame 기준 배율(물리값 아님). 화면상 속도가 줌과 무관하도록 매 프레임
     // 줌 보정(px/deg ∝ 2^zoom 이므로 deg step 을 2^-zoom 으로 스케일). ref zoom=8.
@@ -954,6 +963,12 @@ export function RouteMap({
       ctx.fillStyle = "rgba(0,0,0,0.92)";
       ctx.fillRect(0, 0, cw, ch);
       ctx.globalCompositeOperation = "source-over";
+      // 격자가 아직 없으면(데이터 로딩/강수만 켠 상태) 페이드만 하고 다음 프레임 대기.
+      const field = windFieldRef.current;
+      if (!field) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       ctx.lineWidth = 1.1;
       // 줌 보정: 화면상 속도를 ref zoom 기준으로 일정하게 (0.0625~16 클램프).
       const advect =
@@ -992,7 +1007,7 @@ export function RouteMap({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, [windOn, windCells, lightBasemap]);
+  }, [windOn, lightBasemap]);
 
   const handleStyleChange = (style: (typeof MAP_STYLES)[number]) => {
     setCurrentStyle(style);

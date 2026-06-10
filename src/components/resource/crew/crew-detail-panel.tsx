@@ -42,6 +42,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { CrewExperienceSection } from "@/components/resource/crew/crew-experience-section";
+import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { CREW_ROLE, statusLabel } from "@/lib/status";
 
@@ -267,11 +268,16 @@ export function CrewDetailPanel({
             }}
           />
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold leading-tight">
-              {isCreating
-                ? t({ ko: "신규 승무원", en: "New Crew" })
-                : t({ ko: "승무원 수정", en: "Edit Crew" })}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-semibold leading-tight">
+                {isCreating
+                  ? t({ ko: "신규 승무원", en: "New Crew" })
+                  : t({ ko: "승무원 수정", en: "Edit Crew" })}
+              </h2>
+              {formData.crewRole ? (
+                <StatusBadge config={CREW_ROLE} value={formData.crewRole} />
+              ) : null}
+            </div>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
                 ? t({ ko: "승무원 신규 등록", en: "Register new crew member" })
