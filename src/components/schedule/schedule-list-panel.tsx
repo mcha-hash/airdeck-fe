@@ -22,11 +22,24 @@ import {
   AlertTriangle,
   ClipboardList,
   Eye,
+  Check,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
+import { PromptDialog } from "@/components/common/prompt-dialog";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { ScheduleStatusCards } from "@/components/schedule/schedule-status-cards";
-import { type Schedule, formatLocalTime } from "@/services/schedule";
+import {
+  type Schedule,
+  formatLocalTime,
+  useChangeScheduleStatus,
+} from "@/services/schedule";
 import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
 import { SkeletonCard } from "@/components/common/skeleton-card";
@@ -52,6 +65,16 @@ import {
 } from "@/lib/schedule-delay";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+
+// 상태 전이 옵션 — 상세 패널과 동일하게 6개 모두 노출(FE 사전 가드 없음, 룰은 BE 강제).
+const SCHEDULE_STATUS_OPTIONS = [
+  "PENDING",
+  "PLANNED",
+  "CONFIRMED",
+  "IN_FLIGHT",
+  "FINISHED",
+  "CANCELED",
+] as const;
 
 type ScheduleGroup = {
   /** 그룹 안정 키 — contract 모드에서는 contractId/__orphan__, date 모드에서는 YYYY-MM-DD/__nodate__ */
@@ -217,6 +240,78 @@ export function ScheduleListPanel({
   for (const c of crewListQuery.data ?? []) {
     if (c.employeeNo) crewById.set(c.employeeNo, { crewName: c.crewName });
   }
+
+  // PIC/SIC 등 역할별 승무원 이름 셀 — crew master 에서 이름 lookup (없으면 crewId mono).
+  const renderCrewByRole = (schedule: Schedule, role: string) => {
+    const member = schedule.crew?.find((c) => c.role === role);
+    if (!member?.crewId) {
+      return <span className="text-muted-foreground text-xs">-</span>;
+    }
+    const master = crewById.get(member.crewId);
+    return (
+      <span className="text-xs">
+        {master?.crewName ?? (
+          <span className="font-mono text-muted-foreground">
+            {member.crewId}
+          </span>
+        )}
+      </span>
+    );
+  };
+
+  // 스케줄 status 전이 — 상세 패널과 동일 컨벤션. CANCELED 는 사유 입력(PromptDialog) 경유.
+  const statusMutation = useChangeScheduleStatus();
+  const [cancelTarget, setCancelTarget] = React.useState<Schedule | null>(null);
+
+  const changeStatus = async (schedule: Schedule, target: string) => {
+    if (!schedule.id) return;
+    if (target === "CANCELED") {
+      setCancelTarget(schedule);
+      return;
+    }
+    // 전이 룰은 BE 가 강제 — 거부 시 apiClient 가 toast.error 자동 표시.
+    try {
+      await statusMutation.mutateAsync({
+        id: schedule.id,
+        body: { status: target },
+      });
+      toast.success(
+        t({
+          ko: `상태가 ${target} 로 변경되었습니다.`,
+          en: `Status changed to ${target}.`,
+        }),
+      );
+    } catch (err) {
+      console.error("[changeStatus] failed", {
+        id: schedule.id,
+        to: target,
+        error: err,
+      });
+    }
+  };
+
+  const confirmCancel = async (reason: string) => {
+    const schedule = cancelTarget;
+    if (!schedule?.id) return;
+    try {
+      await statusMutation.mutateAsync({
+        id: schedule.id,
+        body: { status: "CANCELED", cancelReason: reason.trim() },
+      });
+      toast.success(
+        t({
+          ko: "상태가 CANCELED 로 변경되었습니다.",
+          en: "Status changed to CANCELED.",
+        }),
+      );
+    } catch (err) {
+      console.error("[changeStatus] failed", {
+        id: schedule.id,
+        to: "CANCELED",
+        error: err,
+      });
+    }
+  };
 
   // PDF(파일) 보유 여부 — 타입별 전사 문서 목록 1회씩(총 3회) 조회 후 scheduleId Set 으로 매핑.
   // 행마다 조회하지 않고, Documentation 패널과 react-query 캐시 공유라 추가 부하 최소.
@@ -427,22 +522,12 @@ export function ScheduleListPanel({
     },
     {
       header: t({ ko: "기장", en: "PIC" }),
-      cell: (schedule) => {
-        const pic = schedule.crew?.find((c) => c.role === "PIC");
-        if (!pic?.crewId) {
-          return <span className="text-muted-foreground text-xs">-</span>;
-        }
-        const master = crewById.get(pic.crewId);
-        return (
-          <span className="text-xs">
-            {master?.crewName ?? (
-              <span className="font-mono text-muted-foreground">
-                {pic.crewId}
-              </span>
-            )}
-          </span>
-        );
-      },
+      cell: (schedule) => renderCrewByRole(schedule, "PIC"),
+      cellClassName: "whitespace-nowrap",
+    },
+    {
+      header: t({ ko: "부기장", en: "SIC" }),
+      cell: (schedule) => renderCrewByRole(schedule, "SIC"),
       cellClassName: "whitespace-nowrap",
     },
     {
@@ -506,10 +591,50 @@ export function ScheduleListPanel({
     },
     {
       header: t({ ko: "상태", en: "Status" }),
-      cell: (schedule) =>
-        schedule.status ? (
-          <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
-        ) : null,
+      // 배지 클릭 → 상태 전이 메뉴(6개 모두 노출). 행 선택과 겹치지 않게 stopPropagation.
+      cell: (schedule) => {
+        if (!schedule.status) return null;
+        const current = schedule.status.toUpperCase().replace(/-/g, "_");
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={t({ ko: "상태 변경", en: "Change status" })}
+                className="inline-flex cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:ring-offset-0"
+                data-testid="schedule-status-trigger"
+              >
+                <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {SCHEDULE_STATUS_OPTIONS.map((s) => (
+                <DropdownMenuItem
+                  key={s}
+                  disabled={s === current || statusMutation.isPending}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    changeStatus(schedule, s);
+                  }}
+                  // hover/focus 기본 bg-accent(채도 있는 블루-그레이)가 배지의
+                  // 반투명 의미색(/10~20 알파)을 압도해 묻히는 문제 해결.
+                  // neutral muted 배경으로 대체하면 배지 색이 그 위에서 유지됨.
+                  className="gap-2 focus:bg-muted/60 dark:focus:bg-muted/80 focus:text-foreground"
+                >
+                  <StatusBadge config={SCHEDULE_STATUS} value={s} />
+                  {s === current && (
+                    <Check className="ml-auto h-3.5 w-3.5 text-primary" />
+                  )}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
     },
     {
       header: t({ ko: "승객", en: "Pax" }),
@@ -817,6 +942,28 @@ export function ScheduleListPanel({
         }}
         log={dflViewLog}
         onOpenFullPage={openDailyLogFullPage}
+      />
+      {/* 상태 → CANCELED 전이 사유 입력 (상세 패널과 동일 흐름) */}
+      <PromptDialog
+        open={cancelTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
+        title={t({ ko: "스케줄 취소", en: "Cancel Schedule" })}
+        description={t({
+          ko: "이 스케줄을 취소합니다. 취소 사유를 입력해 주세요.",
+          en: "Cancel this schedule. Please enter a reason.",
+        })}
+        label={t({ ko: "취소 사유", en: "Cancel reason" })}
+        placeholder={t({
+          ko: "예) 고객 요청, 기체 정비, 기상 …",
+          en: "e.g. customer request, maintenance, weather …",
+        })}
+        defaultValue={cancelTarget?.cancelReason ?? ""}
+        required
+        confirmText={t({ ko: "스케줄 취소", en: "Cancel schedule" })}
+        cancelText={t({ ko: "닫기", en: "Close" })}
+        onConfirm={confirmCancel}
       />
       <div className="flex-none space-y-4">
         <ScheduleFilters onFilter={onFilter} valueOverrides={filterOverrides} />

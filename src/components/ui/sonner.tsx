@@ -1,10 +1,17 @@
 'use client'
 
+import { useEffect } from 'react'
 import { useTheme } from 'next-themes'
 import { Toaster as Sonner, ToasterProps } from 'sonner'
+import { installToastHistoryCapture } from '@/lib/toast-history'
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = 'system' } = useTheme()
+
+  // 앱 전역 토스트 캡처 1회 설치 (헤더 벨 팝오버 히스토리용).
+  useEffect(() => {
+    installToastHistoryCapture()
+  }, [])
 
   return (
     <Sonner

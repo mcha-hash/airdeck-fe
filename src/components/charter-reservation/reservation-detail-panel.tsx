@@ -314,6 +314,13 @@ export function ReservationDetailPanel({
   const [cancelReasonOpen, setCancelReasonOpen] = React.useState(false);
   // 변경할 상태 — Select 로 고른 뒤 "상태 적용" 버튼 클릭 시 반영 (schedule 패널과 동일 컨벤션).
   const [nextStatus, setNextStatus] = React.useState("DRAFT");
+  // 정기편 대량 생성(직렬 루프) 로딩 상태 + 진행률(n/total). raw createSchedule 호출이라
+  // mutation.isPending 으로는 추적 안 됨 → 로컬 state 로 버튼 스피너/진행 카운트 제공.
+  const [addingSchedule, setAddingSchedule] = React.useState(false);
+  const [addProgress, setAddProgress] = React.useState<{
+    current: number;
+    total: number;
+  } | null>(null);
 
   React.useEffect(() => {
     if (isCreating) {
@@ -506,6 +513,7 @@ export function ReservationDetailPanel({
   };
 
   const handleAddSchedule = async () => {
+    if (addingSchedule) return; // 진행 중 중복 제출 방지
     if (
       !scheduleForm.aircraftId ||
       !scheduleForm.departureHeliportId ||
@@ -586,28 +594,37 @@ export function ReservationDetailPanel({
         errorBody?: unknown;
       }> = [];
       let succeeded = 0;
-      for (let i = 0; i < bodies.length; i++) {
-        const jsonSent = JSON.stringify(bodies[i]);
-        try {
-          await createSchedule(bodies[i], { skipErrorToast: true });
-          succeeded++;
-        } catch (err) {
-          failures.push({
-            index: i,
-            body: bodies[i],
-            jsonSent,
-            error: err,
-            errorBody: err instanceof ApiError ? err.body : undefined,
-          });
-          if (i === 0) {
-            console.error("[Recurring schedules] first failure detail:", {
+      // 직렬 생성 진행 인디케이터 — 성공·실패 모두 "처리 완료"로 카운트해 total 까지 도달.
+      setAddingSchedule(true);
+      setAddProgress({ current: 0, total: bodies.length });
+      try {
+        for (let i = 0; i < bodies.length; i++) {
+          const jsonSent = JSON.stringify(bodies[i]);
+          try {
+            await createSchedule(bodies[i], { skipErrorToast: true });
+            succeeded++;
+          } catch (err) {
+            failures.push({
+              index: i,
+              body: bodies[i],
               jsonSent,
-              status: err instanceof ApiError ? err.status : undefined,
-              errorBody: err instanceof ApiError ? err.body : undefined,
               error: err,
+              errorBody: err instanceof ApiError ? err.body : undefined,
             });
+            if (i === 0) {
+              console.error("[Recurring schedules] first failure detail:", {
+                jsonSent,
+                status: err instanceof ApiError ? err.status : undefined,
+                errorBody: err instanceof ApiError ? err.body : undefined,
+                error: err,
+              });
+            }
           }
+          setAddProgress({ current: i + 1, total: bodies.length });
         }
+      } finally {
+        setAddingSchedule(false);
+        setAddProgress(null);
       }
       queryClient.invalidateQueries({ queryKey: scheduleKeys.lists() });
       setScheduleForm(emptyScheduleForm);
@@ -692,7 +709,12 @@ export function ReservationDetailPanel({
     );
   };
 
-  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isSaving =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    createScheduleMutation.isPending;
+  // 스케줄 추가 버튼 로딩 — 단건(mutation.isPending) + 정기편 직렬 루프(로컬 state) 모두 커버.
+  const isAddingSchedule = addingSchedule || createScheduleMutation.isPending;
   const scheduleDateMin = isCreating
     ? form.startDate
     : (detail?.startDate ?? "");
@@ -1446,16 +1468,31 @@ export function ReservationDetailPanel({
                           type="button"
                           onClick={handleAddSchedule}
                           size="sm"
-                          disabled={createScheduleMutation.isPending}
+                          disabled={isAddingSchedule}
+                          aria-busy={isAddingSchedule}
                           data-testid="add-schedule-button"
                         >
-                          <Plus className="mr-1.5 h-3.5 w-3.5" />
-                          {recurWeekdays.length > 0
-                            ? t({
-                                ko: "정기편 스케줄 추가",
-                                en: "Add Recurring Schedules",
-                              })
-                            : t({ ko: "스케줄 추가", en: "Add Schedule" })}
+                          {isAddingSchedule ? (
+                            <>
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                              {addProgress
+                                ? t({
+                                    ko: `생성 중… ${addProgress.current}/${addProgress.total}`,
+                                    en: `Creating… ${addProgress.current}/${addProgress.total}`,
+                                  })
+                                : t({ ko: "생성 중…", en: "Creating…" })}
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="mr-1.5 h-3.5 w-3.5" />
+                              {recurWeekdays.length > 0
+                                ? t({
+                                    ko: "정기편 스케줄 추가",
+                                    en: "Add Recurring Schedules",
+                                  })
+                                : t({ ko: "스케줄 추가", en: "Add Schedule" })}
+                            </>
+                          )}
                         </Button>
                       </div>
                     ) : null}

@@ -30,6 +30,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useLanguage } from "@/components/layout/language-provider";
 import type {
   HourlyWeatherPoint,
@@ -512,6 +517,8 @@ export function FlightImpactCriteria() {
       <PopoverContent
         align="start"
         side="bottom"
+        // 열릴 때 첫 포커스 요소(풍속 행 ⓘ)로 auto-focus 되며 툴팁이 저절로 뜨는 것 방지.
+        onOpenAutoFocus={(e) => e.preventDefault()}
         className="w-auto bg-background/10 text-xs backdrop-blur-sm"
       >
         <p className="mb-1.5 font-semibold">
@@ -538,8 +545,31 @@ export function FlightImpactCriteria() {
             {IMPACT_CRITERIA.map((c) => (
               <tr key={c.key} className="border-t border-border/50">
                 <td className="py-0.5 pr-2 font-sans">
-                  {t(c.label)}{" "}
-                  <span className="text-muted-foreground">{c.unit}</span>
+                  <span className="inline-flex items-center gap-1">
+                    {t(c.label)}{" "}
+                    <span className="text-muted-foreground">{c.unit}</span>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={t({
+                            ko: `${t(c.label)} 임계값 근거 보기`,
+                            en: `View source for ${t(c.label)}`,
+                          })}
+                          className="inline-flex items-center justify-center rounded text-muted-foreground opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                          <Info className="h-3 w-3" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent
+                        side="right"
+                        hideArrow
+                        className="max-w-[18rem] bg-popover text-popover-foreground border border-border shadow-md text-xs leading-relaxed"
+                      >
+                        {t(c.source)}
+                      </TooltipContent>
+                    </Tooltip>
+                  </span>
                 </td>
                 <td className="px-1.5 text-center">{c.ok}</td>
                 <td className="px-1.5 text-center">{c.caution}</td>

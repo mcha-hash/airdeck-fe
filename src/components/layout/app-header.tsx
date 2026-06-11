@@ -16,6 +16,7 @@ import { LanguageToggle } from "./language-toggle";
 import { useLanguage } from "./language-provider";
 import { BackendStatus } from "./backend-status";
 import { EventLogsPopover } from "./event-logs-popover";
+import { ToastHistoryPopover } from "./toast-history-popover";
 import { SessionCountdown } from "./session-countdown";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
@@ -74,6 +75,8 @@ export function AppHeader() {
           <LanguageToggle />
 
           <EventLogsPopover />
+
+          <ToastHistoryPopover />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
