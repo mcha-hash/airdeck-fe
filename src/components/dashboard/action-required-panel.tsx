@@ -214,7 +214,7 @@ export function ActionRequiredPanel() {
             <span className="text-xs">{t(EMPTY_LABEL)}</span>
           </div>
         ) : (
-          <ScrollArea className="max-h-64">
+          <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-64">
             <ul className="divide-y divide-border">
               {items.map((item) => (
                 <ActionRow key={item.id} item={item} />
