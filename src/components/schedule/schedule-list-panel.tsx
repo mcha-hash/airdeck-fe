@@ -23,6 +23,7 @@ import {
   ClipboardList,
   Eye,
   Check,
+  Navigation,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -419,10 +420,46 @@ export function ScheduleListPanel({
     },
     {
       header: t({ ko: "노선", en: "Route" }),
-      cell: (schedule) =>
-        `${schedule.departureHeliportId ?? "-"} → ${
-          schedule.arrivalHeliportId ?? "-"
-        }`,
+      // 회항(divertedYn) 시 도착지가 변경된 것이므로 노선 셀에 회항 배지 + 사유 Tooltip.
+      cell: (schedule) => (
+        <span className="inline-flex items-center gap-1.5">
+          <span>
+            {schedule.departureHeliportId ?? "-"} →{" "}
+            {schedule.arrivalHeliportId ?? "-"}
+          </span>
+          {schedule.divertedYn === true && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Badge
+                    variant="outline"
+                    className="h-5 gap-0.5 px-1 text-[10px] cursor-default bg-orange-500/10 text-orange-600 border-orange-500/30 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
+                  >
+                    <Navigation className="h-3 w-3 shrink-0" />
+                    {t({ ko: "회항", en: "Diverted" })}
+                  </Badge>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent
+                side="top"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    {t({ ko: "회항 처리됨", en: "Diverted" })}
+                  </p>
+                  {schedule.divertReason && (
+                    <p className="text-xs opacity-80">
+                      {schedule.divertReason}
+                    </p>
+                  )}
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </span>
+      ),
       cellClassName: "font-medium whitespace-nowrap",
     },
     {

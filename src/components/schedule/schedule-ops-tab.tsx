@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Fuel, X, AlertTriangle } from "lucide-react";
+import { Clock, Fuel, X, AlertTriangle, Navigation } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
+import type { Heliport } from "@/services/heliport";
 
 interface ScheduleOpsTabProps {
   isCreating: boolean;
@@ -56,6 +58,18 @@ interface ScheduleOpsTabProps {
   /** PATCH /schedules/{id}/fuel 전용 endpoint 호출 — IN_FLIGHT/FINISHED/CANCELED 에서도 동작 */
   onSaveFuel: () => Promise<void>;
   isFuelSaving: boolean;
+  /** 회항 처리 — arrivalHeliportId + divertReason. PATCH /schedules/{id}/divert. 상태 제한 없음. */
+  divertArrivalHeliportId: string;
+  onDivertArrivalHeliportIdChange: (v: string) => void;
+  divertReason: string;
+  onDivertReasonChange: (v: string) => void;
+  /** 회항 저장 버튼 dirty 가드 — 현재 폼 값이 BE 저장값과 다를 때 true */
+  divertChanged: boolean;
+  onSaveDivert: () => Promise<void>;
+  isDivertSaving: boolean;
+  /** 헬리포트 마스터 목록 (SearchableCombobox 용) */
+  heliports: (Heliport & { heliportCode: string })[];
+  isHeliportsPending: boolean;
 }
 
 export function ScheduleOpsTab({
@@ -90,6 +104,15 @@ export function ScheduleOpsTab({
   fuelChanged,
   onSaveFuel,
   isFuelSaving,
+  divertArrivalHeliportId,
+  onDivertArrivalHeliportIdChange,
+  divertReason,
+  onDivertReasonChange,
+  divertChanged,
+  onSaveDivert,
+  isDivertSaving,
+  heliports,
+  isHeliportsPending,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
 
@@ -429,6 +452,78 @@ export function ScheduleOpsTab({
                     })}
               </p>
             )}
+          </div>
+          {/* 회항 처리 — PATCH /schedules/{id}/divert. 상태 제한 없음. arrivalHeliportId + divertReason 필수. */}
+          <div
+            className="rounded-lg border p-3 space-y-3 bg-card"
+            data-testid="schedule-divert-section"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Navigation className="h-4 w-4 text-primary" />
+                {t({ ko: "회항 처리", en: "Divert" })}
+              </h3>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onSaveDivert}
+                disabled={isDivertSaving || !divertChanged}
+                data-testid="save-divert-button"
+                title={
+                  !divertChanged
+                    ? t({
+                        ko: "변경된 회항 정보가 없습니다.",
+                        en: "No divert changes to save.",
+                      })
+                    : undefined
+                }
+              >
+                {t({ ko: "회항 저장", en: "Save Divert" })}
+              </Button>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm" htmlFor="schedule-divert-heliport">
+                {t({ ko: "변경 도착 헬리포트 *", en: "Alternate Arrival Heliport *" })}
+              </Label>
+              <SearchableCombobox
+                items={heliports}
+                value={divertArrivalHeliportId}
+                onChange={onDivertArrivalHeliportIdChange}
+                getKey={(h) => h.heliportCode}
+                getSearchText={(h) => `${h.heliportCode} ${h.heliportName ?? ""}`}
+                renderItem={(h) => (
+                  <>
+                    <span className="font-mono">{h.heliportCode}</span>
+                    {h.heliportName && (
+                      <span className="ml-1.5 text-muted-foreground">{h.heliportName}</span>
+                    )}
+                  </>
+                )}
+                placeholder={
+                  isHeliportsPending
+                    ? t({ ko: "로딩 중…", en: "Loading…" })
+                    : t({ ko: "헬기장 선택", en: "Select heliport" })
+                }
+                disabled={isHeliportsPending}
+                data-testid="schedule-divert-heliport-combobox"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm" htmlFor="schedule-divert-reason">
+                {t({ ko: "회항 사유 *", en: "Divert Reason *" })}
+              </Label>
+              <Input
+                id="schedule-divert-reason"
+                value={divertReason}
+                onChange={(e) => onDivertReasonChange(e.target.value)}
+                className="h-9 text-sm"
+                placeholder={t({
+                  ko: "예: 도착지 기상 악화 (시정 미달)",
+                  en: "e.g., Weather deterioration at destination",
+                })}
+                data-testid="schedule-divert-reason-input"
+              />
+            </div>
           </div>
         </>
       )}

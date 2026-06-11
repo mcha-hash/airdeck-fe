@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 2.2.0      |
+| 버전        | 2.6.0      |
 | 작성일      | 2026-04-20 |
-| 최종 수정일 | 2026-04-28 |
+| 최종 수정일 | 2026-06-11 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -25,6 +25,8 @@
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 3종 엔티티 제거 — reservation_contract 가 operation_schedule 에 1:N 직결, 탑승객 명단과 승무원 배정은 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존).                                                                                                                                      |
 | 2.3.0 | 2026-05-13 | junghoon | customer_passenger / aircraft_info / crew_member 3종 엔티티에 프로필 사진 컬럼 3개씩 추가 — `profile_photo` (bytea, binary), `profile_photo_content_type` (image/jpeg\|png\|webp), `profile_photo_updated_at` (timestamp). BE 가 `/api/v1/{resource}/{id}/photo` GET/PUT/DELETE endpoint 9종 신설(2026-05-13 sync-api 감지) + FE apply-ui 로 detail-panel·list-card 통합 완료. file_metadata 별도 테이블 신설 없이 각 리소스 테이블에 컬럼 추가 방식 채택. |
 | 2.4.0 | 2026-05-21 | junghoon | `system_event_log` 정의를 BE swagger `SystemEventLog` (2026-04-23 wide schema 확장본) 기준으로 정합 갱신 — audit-only 9필드(event_type/entity_type/entity_id/action/changes/user_id/user_ip/event_time/created_at) → audit+notification 통합 17필드(event_category/severity/source_table/source_id/title/description/old_value/new_value/ip_address/user_agent/action_by/action_at/is_read/read_at/target_users/is_deleted). §3.20 표·메인 mermaid 블록·§6 enum 정의 동시 갱신. 알림(notification) 기능 통합 결정으로 severity/is_read/read_at/target_users 신규 — `event_category` enum 안정화·`target_users` 직렬화 형식 등 4항목은 BE 협의 미확정으로 todo.md 에 이관. |
+| 2.5.0 | 2026-06-11 | junghoon | **전면 갱신** — PK 비즈니스 키 완성(registration_no/employee_no/business_no/email/heliport_code/contract_no), operation_schedule → `operational_schedule` 테이블명, crew_assignments/passengers → JSONB embed (CrewResponse/SchedulePassengerEntry), crew role PIC/SIC/MECHANIC (소문자 폐기), 문서 엔티티 1:N+version 이력(fplId/wbId/briefingSheetId는 합성 필드), daily_operation_log 필드 전면 갱신(morning/day/evening/night_duty_summary 폐기, totalFlights/completedFlights/cancelledFlights/delayedFlights/totalFlightTime/totalPassengers/totalFuelConsumed/weatherSummary/issues/remarks/dutyDispatcher/dutyManager/standbyCrew/notamInfo/handoverNotes 신설). 신규 엔티티 추가: military_permit(permitNo PK)/waypoint(waypointCode PK)/ops_clearance(clearanceNo PK)/project_issue(UUID PK). SchedulePassengerEntry 필드 정합(passengerId/passengerName/passengerWeight/baggageWeight/seatNo/boardingStatus), CrewResponse 역할 enum 정합(PIC/SIC/MECHANIC). |
+| 2.6.0 | 2026-06-11 | junghoon | BE swagger sync (2026-06-11) — project_issue 엔티티 완전 제거, vip_type 신규 엔티티 추가(PK=code 자연키, customer_passenger FK), operational_schedule divert 필드 추가(divertedYn/divertReason, PATCH /operational-schedules/{id}/divert endpoint), customer_passenger vip_type FK 추가, document_type enum AIRWORTHINESS_CERTIFICATE 추가(감항증명서, 11종 합계). |
 
 ---
 
@@ -36,33 +38,33 @@
 erDiagram
     %% 영업/계약 도메인
     customer_company ||--o{ reservation_contract : "makes"
-    reservation_contract ||--o{ operation_schedule : "produces"
-    customer_passenger }o..o{ operation_schedule : "boards (passengers[] 임베디드)"
+    reservation_contract ||--o{ operational_schedule : "produces"
+    customer_passenger }o..o{ operational_schedule : "boards (passenger_list JSONB)"
 
     %% 운항 도메인
-    operation_schedule ||--|| operation_flightplan : "has"
-    operation_schedule ||--o{ weight_balance : "documents"
-    operation_schedule ||--|| briefing_sheet : "has"
-    operation_schedule }o--|| daily_operation_log : "belongs_to"
+    operational_schedule ||--o{ flightplan : "has (1:N + version)"
+    operational_schedule ||--o{ weight_balance : "documents (1:N + version)"
+    operational_schedule ||--o{ briefing_sheet : "has (1:N + version)"
+    operational_schedule }o--|| daily_operation_log : "belongs_to"
     weather_cache ||--o{ briefing_sheet : "references"
 
     %% 자원 도메인
-    aircraft_info ||--o{ operation_schedule : "operates"
+    aircraft_info ||--o{ operational_schedule : "operates"
     crew_member ||--o{ crew_experience : "has"
-    crew_member }o..o{ operation_schedule : "assigned (crew_assignments[] 임베디드)"
-    heliport_info ||--o{ heliport_clearance : "grants"
-    heliport_info ||--o{ operation_schedule : "origin"
-    heliport_info ||--o{ operation_schedule : "destination"
+    crew_member }o..o{ operational_schedule : "assigned (crew_list JSONB)"
+    heliport_info ||--o{ clearance : "grants"
+    heliport_info ||--o{ operational_schedule : "origin"
+    heliport_info ||--o{ operational_schedule : "destination"
+    heliport_info ||--o{ military_permit : "permits"
+    waypoint ||--o{ military_permit : "sequence"
 
-    %% 파일 메타데이터
-    file_metadata ||--|| briefing_sheet : "documents"
-    file_metadata ||--|| operation_flightplan : "documents"
-    file_metadata ||--|| weight_balance : "documents"
-    file_metadata ||--|| daily_operation_log : "documents"
+    %% 운항 허가
+    operational_schedule ||--o{ ops_clearance : "authorizes"
+    
+    %% VIP 타입
+    vip_type ||--o{ customer_passenger : "categorizes"
 
     %% 독립 엔티티 (관계 없음): app_setting, system_event_log, transaction_log
-    %% v2.2.0: reservation_schedule, flight_passenger_manifest, operation_crew 제거
-    %% → 탑승객/승무원은 operation_schedule 의 임베디드 리스트(passengers[]/crew_assignments[]) 로 통합
 ```
 
 ---
@@ -74,150 +76,232 @@ erDiagram
 ```mermaid
 erDiagram
     customer_company ||--o{ reservation_contract : "makes"
-    reservation_contract ||--o{ operation_schedule : "produces"
-    customer_passenger }o..o{ operation_schedule : "boards (passengers[] 임베디드)"
+    reservation_contract ||--o{ operational_schedule : "produces"
+    customer_passenger }o..o{ operational_schedule : "boards (passenger_list JSONB)"
+    vip_type ||--o{ customer_passenger : "categorizes"
+
+    vip_type {
+        string code PK
+        string name
+        string description
+    }
 
     customer_company {
-        uuid id PK
+        string business_no PK
+        string id "호환 shim (= business_no)"
         string company_name UK
-        string business_registration_number UK
-        string representative_name
+        string ceo_name
+        string address
         string phone
         string email
-        string headquarters_address
-        string business_type
+        string contact_person
+        string contact_phone
+        string category
         string status
         datetime created_at
         datetime updated_at
     }
 
     reservation_contract {
-        uuid id PK
-        uuid customer_company_id FK
-        string contract_number UK
+        string contract_no PK
+        string id "호환 shim (= contract_no)"
+        string company_id FK
         string contract_type
-        date contract_start_date
-        date contract_end_date
+        date start_date
+        date end_date
         string status
-        decimal estimated_cost
-        string notes
+        string contact_person
+        string contact_phone
+        string contact_category
+        string purpose
+        string region
+        string internal_external
+        int passenger_count
+        string memo
         datetime created_at
         datetime updated_at
     }
 
     customer_passenger {
-        uuid id PK
-        string name
-        string contact
-        string group
-        string consent_status
-        date data_expiry_date
-        datetime deleted_at
+        string email PK
+        string id "호환 shim (= email)"
+        string company_id FK
+        string vip_type FK "nullable"
+        string passenger_name
+        string name_en
+        date birth_date
+        string gender
+        string nationality
+        string id_type
+        string id_number
+        string phone
+        int weight_kg
+        int accumulated_flight_hours
+        string emergency_contact
+        string emergency_phone
+        string position
+        string address
+        string internal_external
+        string privacy_consent
+        date privacy_expiry_date
+        string memo
         datetime created_at
         datetime updated_at
     }
-
-    %% v2.2.0: reservation_schedule, flight_passenger_manifest 제거
-    %% 탑승객 명단은 operation_schedule.passengers[] (name_snapshot/contact_snapshot 복사 보존)
 ```
 
 ### 2.2 운항 도메인 (Operations Domain)
 
 ```mermaid
 erDiagram
-    operation_schedule ||--|| operation_flightplan : "has"
-    operation_schedule ||--o{ weight_balance : "documents"
-    operation_schedule ||--|| briefing_sheet : "has"
-    operation_schedule }o--|| daily_operation_log : "belongs_to"
-    aircraft_info ||--o{ operation_schedule : "operates"
-    heliport_info ||--o{ operation_schedule : "origin"
-    heliport_info ||--o{ operation_schedule : "destination"
+    operational_schedule ||--o{ flightplan : "has (1:N + version)"
+    operational_schedule ||--o{ weight_balance : "documents (1:N + version)"
+    operational_schedule ||--o{ briefing_sheet : "has (1:N + version)"
+    operational_schedule }o--|| daily_operation_log : "belongs_to"
+    aircraft_info ||--o{ operational_schedule : "operates"
+    heliport_info ||--o{ operational_schedule : "origin"
+    heliport_info ||--o{ operational_schedule : "destination"
+    reservation_contract ||--o{ operational_schedule : "produces"
     weather_cache ||--o{ briefing_sheet : "references"
-    reservation_contract ||--o{ operation_schedule : "produces"
 
-    operation_schedule {
+    operational_schedule {
         uuid id PK
-        uuid reservation_contract_id FK
-        uuid aircraft_info_id FK
-        string origin_heliport_id FK
-        string destination_heliport_id FK
-        datetime estimated_departure
-        datetime estimated_arrival
-        int estimated_flight_time
-        datetime actual_departure
-        datetime actual_arrival
+        string schedule_no
+        string aircraft_id FK "registrationNo"
+        string departure_heliport_id FK "heliportCode"
+        string arrival_heliport_id FK "heliportCode"
+        string reservation_contract_id FK "contractNo (nullable)"
+        date flight_date
+        time etd
+        time eta
+        time atd
+        time ata
+        int flight_time_minutes
         string status
-        decimal fuel_departure
-        decimal fuel_arrival
-        decimal fuel_consumption
+        string cancel_reason
+        decimal departure_fuel
+        decimal arrival_fuel
+        decimal fuel_consumed
+        boolean delay_yn
         string delay_reason
+        boolean diverted_yn "회항 여부"
+        string divert_reason "회항 사유"
         int passenger_count
-        string notes
-        json crew_assignments "임베디드: [{crew_member_id, role(pic/sic/crew), duty_notes}]"
-        json passengers "임베디드 스냅샷: [{customer_passenger_id, name_snapshot, contact_snapshot, seat_number, notes}]"
+        string callsign
+        string route_description
+        string memo
+        jsonb crew_list "임베디드: CrewResponse[]"
+        jsonb passenger_list "임베디드: SchedulePassengerEntry[]"
+        string created_by
+        int version_no
         datetime created_at
         datetime updated_at
     }
 
-    operation_flightplan {
+    flightplan {
         uuid id PK
-        uuid operation_schedule_id FK
-        uuid file_metadata_id FK
-        string fpl_identifier
-        string departure_airfield
-        string destination_airfield
-        string aircraft_type
-        string proposed_departure_time
-        string proposed_cruise_level
+        uuid schedule_id FK
+        int version
+        string flight_rules
+        string flight_type
+        string departure_aerodrome
+        time departure_time
+        string departure_alternate
+        string cruising_speed
+        string cruising_level
         string route
-        int endurance_time
-        string alternate_airfield
+        string destination_aerodrome
+        string total_eet
+        string alternate_aerodrome
+        string second_alternate
+        date dof
+        string operator
+        string reg_mark
+        string selcal_code
+        string other_info
+        string endurance
+        int persons_on_board
+        string emergency_equipment
+        string pilot_in_command
+        string sar_time
         string remarks
-        string status
+        string supplementary_info
+        int takeoff_fuel
+        int enroute_fuel
+        int reserve_fuel
+        int final_reserve_fuel
+        int diversion_fuel
         datetime created_at
         datetime updated_at
     }
 
     briefing_sheet {
         uuid id PK
-        uuid operation_schedule_id FK
+        uuid schedule_id FK
         uuid weather_cache_id FK
-        uuid file_metadata_id FK
-        string weather_summary
-        string notam_summary
-        string route_summary
-        string hazards_and_notes
+        int version
+        string briefing_no
+        string weather_info
+        string notam_info
+        string route_info
+        string risk_assessment
+        string crew_briefing
+        string passenger_briefing
+        string special_instructions
+        string risk_level
+        string document_paths
+        string briefed_by
+        datetime briefed_at
+        string approved_by
+        string heliport_status_snapshot
+        boolean fuel_availability
+        string aircraft_status
+        string pic_id
+        boolean pic_confirmed
         datetime created_at
         datetime updated_at
     }
 
     weight_balance {
         uuid id PK
-        uuid operation_schedule_id FK
-        uuid file_metadata_id FK
-        string wb_document_number
-        decimal total_weight
-        decimal center_of_gravity
-        decimal max_allowable_weight
-        decimal max_forward_cg
-        decimal max_aft_cg
-        string status
-        datetime calculated_at
+        uuid schedule_id FK
+        int version
+        string aircraft_type
+        string reg_no
+        string seat_config
+        int max_gross_weight_kg
+        int max_gross_weight_lb
+        jsonb load
+        jsonb snapshot
+        jsonb result
+        string calculated_by
+        string wb_status
         datetime created_at
         datetime updated_at
     }
 
     daily_operation_log {
         uuid id PK
-        date operation_date UK
-        uuid file_metadata_id FK
-        string morning_duty_summary
-        string day_duty_summary
-        string evening_duty_summary
-        string night_duty_summary
-        string weather_observations
-        string notam_observations
-        string performance_notes
+        date log_date UK
+        uuid schedule_id FK
+        int version
+        int total_flights
+        int completed_flights
+        int cancelled_flights
+        int delayed_flights
+        decimal total_flight_time
+        int total_passengers
+        decimal total_fuel_consumed
+        string weather_summary
+        string issues
+        string remarks
+        string duty_dispatcher
+        string duty_manager
+        string standby_crew
+        string notam_info
+        string handover_notes
+        string created_by
+        string updated_by
         datetime created_at
         datetime updated_at
     }
@@ -227,89 +311,151 @@ erDiagram
 
 ```mermaid
 erDiagram
-    aircraft_info ||--o{ operation_schedule : "operates"
+    aircraft_info ||--o{ operational_schedule : "operates"
     crew_member ||--o{ crew_experience : "has"
-    crew_member }o..o{ operation_schedule : "assigned (crew_assignments[] 임베디드)"
-    heliport_info ||--o{ heliport_clearance : "grants"
-    heliport_info ||--o{ operation_schedule : "serves"
+    crew_member }o..o{ operational_schedule : "assigned (crew_list JSONB)"
+    heliport_info ||--o{ clearance : "grants"
+    heliport_info ||--o{ operational_schedule : "serves"
+    heliport_info ||--o{ military_permit : "permits"
+    waypoint ||--o{ military_permit : "sequence"
 
     aircraft_info {
-        uuid id PK
-        string registration_mark UK
+        string registration_no PK
+        string id "호환 shim (= registration_no)"
         string aircraft_type
+        string aircraft_model
         string manufacturer
-        int year_of_manufacture
-        int max_passengers
-        decimal max_takeoff_weight
-        string home_base_heliport_id FK
+        string serial_no
+        date manufacture_date
+        int max_passenger
+        decimal max_weight_kg
+        decimal empty_weight_kg
+        decimal fuel_capacity_liter
+        int cruise_speed_kt
+        int range_nm
+        decimal empty_weight_cg
+        decimal cg_forward_limit
+        decimal cg_aft_limit
+        decimal max_zero_fuel_weight
+        decimal max_landing_weight
+        date registration_expiry
+        date insurance_expiry
+        date airworthiness_expiry
+        date inspection_expiry
+        string aoc_no
         string status
-        string fuel_type
-        decimal fuel_capacity
-        datetime last_maintenance_date
-        datetime next_maintenance_date
-        string notes
+        decimal total_flight_hours
+        string memo
         datetime created_at
         datetime updated_at
     }
 
     crew_member {
-        uuid id PK
-        string employee_number UK
-        string name
-        string date_of_birth
+        string employee_no PK
+        string id "호환 shim (= employee_no)"
+        string crew_name
+        string name_en
+        string crew_role
+        string license_type
+        string license_no
+        date license_expiry
+        date medical_expiry
         string phone
         string email
-        string address
-        string license_type
-        string license_number
-        date license_expiry_date
+        date birth_date
+        decimal total_flight_hours
         string status
-        int total_flight_hours
+        string user_id FK
+        date hire_date
+        datetime deleted_at
+        string deactivate_reason
+        string activate_reason
+        int weight_kg
+        string member_type
+        string company
         datetime created_at
         datetime updated_at
     }
 
     crew_experience {
         uuid id PK
-        uuid crew_member_id FK
+        string crew_member_id FK
         string aircraft_type
-        int total_hours
-        int total_landings
-        date last_flight_date
-        string qualification_status
+        string experience_type
+        string organization
+        date start_date
+        date end_date
+        decimal flight_hours
+        string description
+        boolean verified
+        int landing_count
+        string mission_flight_hours
+        string status
         datetime created_at
         datetime updated_at
     }
 
     heliport_info {
-        uuid id PK
-        string heliport_code UK
+        string heliport_code PK
+        string id "호환 shim (= heliport_code)"
         string heliport_name
         string heliport_type
-        string status
+        string region
         string address
         decimal latitude
         decimal longitude
-        decimal elevation
-        string operating_hours
+        decimal elevation_ft
         string contact_phone
-        string contact_email
-        string remarks
+        string operating_hours
+        string status
+        decimal radius_nm
+        string surface_type
+        decimal max_weight_ton
+        boolean fuel_available
+        boolean night_ops
+        boolean obstacle_free
+        string memo
         datetime created_at
         datetime updated_at
     }
 
-    heliport_clearance {
+    clearance {
         uuid id PK
-        uuid heliport_info_id FK
-        date clearance_date
+        string heliport_id FK
+        int sequence_no
         string clearance_type
-        string authorized_aircraft_types
-        datetime valid_from
-        datetime valid_until
-        string clearance_status
-        string issued_by
-        string remarks
+        string clearance_no
+        string issuer_company
+        date valid_from
+        date valid_to
+        string status
+        string document_path
+        string memo
+        string created_by
+        string aircraft_type
+        datetime created_at
+        datetime updated_at
+    }
+
+    military_permit {
+        string permit_no PK
+        string departure_heliport_id FK
+        string arrival_heliport_id FK
+        string waypoint_sequence "배열: waypointCode[]"
+        string issuing_authority
+        date valid_from
+        date valid_to
+        string status
+        string document_path
+        datetime created_at
+        datetime updated_at
+    }
+
+    waypoint {
+        string waypoint_code PK
+        string waypoint_name
+        decimal latitude
+        decimal longitude
         datetime created_at
         datetime updated_at
     }
@@ -319,22 +465,16 @@ erDiagram
 
 ```mermaid
 erDiagram
-    file_metadata ||--|| briefing_sheet : "documents"
-    file_metadata ||--|| operation_flightplan : "documents"
-    file_metadata ||--|| weight_balance : "documents"
-    file_metadata ||--|| daily_operation_log : "documents"
+    operational_schedule ||--o{ ops_clearance : "authorizes"
 
-    file_metadata {
-        uuid id PK
-        string file_name
-        string file_path
-        string file_type
-        bigint file_size
-        string content_hash
-        string upload_status
-        string document_type
-        uuid uploaded_by_user_id FK
-        datetime uploaded_at
+    ops_clearance {
+        string clearance_no PK
+        uuid schedule_id FK
+        string approver
+        date valid_from
+        date valid_to
+        string status
+        string memo
         datetime created_at
         datetime updated_at
     }
@@ -350,12 +490,17 @@ erDiagram
 
     weather_cache {
         uuid id PK
-        string location_code
-        datetime request_time
-        string weather_json
-        string data_source
-        datetime valid_until
+        string icao_code
+        string data_type
+        string raw_text
+        datetime observed_at
+        datetime fetched_at
+        datetime expires_at
+        boolean is_deleted
+        datetime deleted_at
+        string deleted_by
         datetime created_at
+        datetime updated_at
     }
 
     system_event_log {
@@ -376,6 +521,7 @@ erDiagram
         datetime read_at
         string target_users
         boolean is_deleted
+        datetime created_at
     }
 
     transaction_log {
@@ -385,7 +531,7 @@ erDiagram
         string action
         string user_id
         datetime time
-        json context
+        jsonb context
     }
 ```
 
@@ -397,337 +543,464 @@ erDiagram
 
 거래처 정보 (전세 예약 고객사, 법인/단체).
 
-| 필드명                       | 타입         | 제약조건         | 설명                               |
-| ---------------------------- | ------------ | ---------------- | ---------------------------------- |
-| id                           | UUID         | PK               | 거래처 고유 ID                     |
-| company_name                 | String       | UNIQUE, NOT NULL | 회사명                             |
-| business_registration_number | String       | UNIQUE, NOT NULL | 사업자 등록번호                    |
-| representative_name          | String       | -                | 대표자 성명                        |
-| phone                        | String       | -                | 대표 연락처                        |
-| email                        | String       | -                | 이메일 주소                        |
-| headquarters_address         | String       | -                | 본사 주소                          |
-| business_type                | String       | -                | 사업 분야                          |
-| status                       | String(Enum) | NOT NULL         | 상태 (ACTIVE, SUSPENDED, INACTIVE) |
-| created_at                   | DateTime     | NOT NULL         | 생성 일시                          |
-| updated_at                   | DateTime     | NOT NULL         | 수정 일시                          |
+| 필드명                | 타입         | 제약조건         | 설명                               |
+| -------------------- | ------------ | ---------------- | ---------------------------------- |
+| business_no          | String       | PK, UNIQUE       | 사업자 등록번호                    |
+| id                   | String       | -                | 호환 shim (= business_no)          |
+| company_name         | String       | NOT NULL         | 회사명                             |
+| ceo_name             | String       | -                | 대표자 성명                        |
+| address              | String       | -                | 본사 주소                          |
+| phone                | String       | -                | 대표 연락처                        |
+| email                | String       | NOT NULL         | 이메일 주소                        |
+| contact_person       | String       | -                | 담당자명                           |
+| contact_phone        | String       | -                | 담당자 연락처                      |
+| category             | String       | -                | 고객사 분류                        |
+| status               | String(Enum) | NOT NULL         | 상태 (ACTIVE, SUSPENDED, INACTIVE) |
+| memo                 | String       | -                | 메모                               |
+| created_at           | DateTime     | NOT NULL         | 생성 일시                          |
+| updated_at           | DateTime     | NOT NULL         | 수정 일시                          |
 
 ### 3.2 reservation_contract (예약 계약)
 
 전세 예약 계약 (기간 단위, 여러 스케줄을 묶음).
 
-| 필드명              | 타입         | 제약조건                        | 설명                                                    |
-| ------------------- | ------------ | ------------------------------- | ------------------------------------------------------- |
-| id                  | UUID         | PK                              | 계약 고유 ID                                            |
-| customer_company_id | UUID         | FK → customer_company, NOT NULL | 거래처 ID                                               |
-| contract_number     | String       | UNIQUE, NOT NULL                | 계약 번호                                               |
-| contract_type       | String(Enum) | NOT NULL                        | 계약 유형 (single_trip, package, monthly, custom)       |
-| contract_start_date | Date         | NOT NULL                        | 계약 시작일                                             |
-| contract_end_date   | Date         | NOT NULL                        | 계약 종료일                                             |
-| status              | String(Enum) | NOT NULL                        | 상태 (DRAFT, CONFIRMED, EXECUTING, COMPLETED, CANCELED) |
-| estimated_cost      | Decimal      | -                               | 예상 비용                                               |
-| notes               | String       | -                               | 특수 요구사항 메모                                      |
-| created_at          | DateTime     | NOT NULL                        | 생성 일시                                               |
-| updated_at          | DateTime     | NOT NULL                        | 수정 일시                                               |
+| 필드명                  | 타입         | 제약조건                        | 설명                                      |
+| ----------------------- | ------------ | ------------------------------- | ----------------------------------------- |
+| contract_no            | String       | PK, UNIQUE, NOT NULL            | 계약 번호                                 |
+| id                      | String       | -                               | 호환 shim (= contract_no)                 |
+| company_id             | String       | FK → customer_company, NOT NULL | 고객사 자연키 (business_no)               |
+| contract_type          | String       | -                               | 계약 유형 (CHARTER, 자유 입력)            |
+| status                 | String(Enum) | NOT NULL                        | 상태 (DRAFT, CONFIRMED, EXECUTING, COMPLETED, CANCELED) |
+| start_date             | Date         | NOT NULL                        | 계약 시작일                               |
+| end_date               | Date         | NOT NULL                        | 계약 종료일                               |
+| contact_person         | String       | -                               | 담당자명                                  |
+| contact_phone          | String       | -                               | 담당자 연락처                             |
+| contact_category       | String       | -                               | 담당자 구분                               |
+| purpose                | String       | -                               | 운항 목적                                 |
+| region                 | String       | -                               | 운항 권역                                 |
+| internal_external      | String       | -                               | 내부/외부 구분                            |
+| passenger_count        | Int          | -                               | 예상 탑승 인원                            |
+| memo                   | String       | -                               | 비고                                      |
+| created_by             | String       | -                               | 최초 등록자                               |
+| created_at             | DateTime     | NOT NULL                        | 생성 일시                                 |
+| updated_at             | DateTime     | NOT NULL                        | 수정 일시                                 |
 
-### 3.3 reservation_schedule (예약 스케줄) — ⚠️ **DEPRECATED (2026-04-23)**
+### 3.3 vip_type (VIP 타입)
 
-> **이 테이블은 제거되었습니다.** `operation_schedule`(§3.11)로 병합.
-> 엔드포인트 `/api/v1/reservation-schedules/*` 및 `/api/v1/reservation-contracts/{id}/schedules/*` 폐기, `ScheduleCreateFlatRequest`·`ScheduleFullResponse` 스키마 제거.
-> reservation↔operation_schedule 연결 FK는 후속 작업 #5에서 추가 예정.
+VIP 승객 카테고리 (신규 v2.6.0).
 
-~~예약 계약 내 개별 운항편.~~ _(historical)_
-
-| 필드명                    | 타입         | 제약조건                            | 설명                                                      |
-| ------------------------- | ------------ | ----------------------------------- | --------------------------------------------------------- |
-| id                        | UUID         | PK                                  | 예약 스케줄 고유 ID                                       |
-| reservation_contract_id   | UUID         | FK → reservation_contract, NOT NULL | 계약 ID                                                   |
-| operation_schedule_id     | UUID         | FK → operation_schedule             | 운항 스케줄 ID (실제 배차편)                              |
-| estimated_departure       | DateTime     | NOT NULL                            | 예정 출발 시각                                            |
-| estimated_arrival         | DateTime     | NOT NULL                            | 예정 도착 시각                                            |
-| origin                    | String       | NOT NULL                            | 출발지 (헬리포트 코드)                                    |
-| destination               | String       | NOT NULL                            | 목적지 (헬리포트 코드)                                    |
-| estimated_passenger_count | Int          | -                                   | 예상 탑승 인원                                            |
-| status                    | String(Enum) | NOT NULL                            | 상태 (PENDING, CONFIRMED, EXECUTING, COMPLETED, CANCELED) |
-| created_at                | DateTime     | NOT NULL                            | 생성 일시                                                 |
-| updated_at                | DateTime     | NOT NULL                            | 수정 일시                                                 |
+| 필드명      | 타입   | 제약조건         | 설명                        |
+| ----------- | ------ | ---------------- | --------------------------- |
+| code        | String | PK, UNIQUE       | VIP 타입 코드 (자연키)      |
+| name        | String | -                | 표시명                      |
+| description | String | -                | 설명                        |
 
 ### 3.4 customer_passenger (탑승객 마스터)
 
-탑승객 마스터 (내·외부 인물 정보), soft delete 지원.
+탑승객 마스터 (내·외부 인물 정보).
 
-| 필드명                     | 타입         | 제약조건 | 설명                                                            |
-| -------------------------- | ------------ | -------- | --------------------------------------------------------------- |
-| id                         | UUID         | PK       | 탑승객 고유 ID                                                  |
-| name                       | String       | NOT NULL | 성명                                                            |
-| contact                    | String       | -        | 연락처                                                          |
-| group                      | String(Enum) | NOT NULL | 그룹 (internal, external)                                       |
-| consent_status             | String(Enum) | NOT NULL | 개인정보 동의 상태 (AGREED, PENDING, WITHDRAWN)                 |
-| data_expiry_date           | Date         | -        | 데이터 만료일                                                   |
-| profile_photo              | Bytea        | -        | 프로필 사진 binary (image/jpeg·png·webp, ≤5MB). 2026-05-13 신설 |
-| profile_photo_content_type | String       | -        | 사진 MIME type. 2026-05-13 신설                                 |
-| profile_photo_updated_at   | DateTime     | -        | 사진 최종 갱신 시각 (cache busting 키). 2026-05-13 신설         |
-| deleted_at                 | DateTime     | -        | 소프트 삭제 시각 (NULL = 활성)                                  |
-| created_at                 | DateTime     | NOT NULL | 생성 일시                                                       |
-| updated_at                 | DateTime     | NOT NULL | 수정 일시                                                       |
+| 필드명                    | 타입         | 제약조건 | 설명                                   |
+| ------------------------- | ------------ | -------- | -------------------------------------- |
+| email                     | String       | PK       | 이메일 (자연키, 고유)                  |
+| id                        | String       | -        | 호환 shim (= email)                    |
+| company_id               | String       | FK       | 소속 회사 (customer_company.business_no) |
+| vip_type                 | String       | FK       | VIP 타입 코드 (vip_type.code, nullable) |
+| passenger_name           | String       | NOT NULL | 성명                                   |
+| name_en                  | String       | -        | 영문명                                 |
+| birth_date               | Date         | -        | 생년월일                               |
+| gender                   | String       | -        | 성별                                   |
+| nationality              | String       | -        | 국籍                                   |
+| id_type                  | String       | -        | 신분증 유형                            |
+| id_number                | String       | -        | 신분증 번호                            |
+| phone                    | String       | -        | 연락처                                 |
+| weight_kg                | Int          | -        | 체중 (kg) — W&B 계산용                |
+| accumulated_flight_hours | Int          | -        | 누적 비행 시간                         |
+| emergency_contact        | String       | -        | 비상연락처 명                          |
+| emergency_phone          | String       | -        | 비상연락처                             |
+| position                 | String       | -        | 직책                                   |
+| address                  | String       | -        | 주소                                   |
+| internal_external        | String       | -        | 내부/외부 구분                         |
+| privacy_consent          | String(Enum) | -        | 개인정보 동의 (AGREED, PENDING, WITHDRAWN) |
+| privacy_expiry_date      | Date         | -        | 개인정보 만료일                        |
+| memo                     | String       | -        | 메모                                   |
+| created_at               | DateTime     | NOT NULL | 생성 일시                              |
+| updated_at               | DateTime     | NOT NULL | 수정 일시                              |
 
-### 3.5 flight_passenger_manifest (운항 탑승객 명단) — ⚠️ **DEPRECATED (2026-04-28)**
+### 3.5 aircraft_info (기체 정보)
 
-> **이 테이블은 제거되었습니다 (v2.2.0).** `operation_schedule.passengers[]` 임베디드 리스트로 통합되었습니다.
-> 각 항목 구조: `{ customer_passenger_id, name_snapshot, contact_snapshot, seat_number, notes }`.
-> 운항 시점의 스냅샷 의미는 `name_snapshot`/`contact_snapshot` 필드에 운항 당시 값을 복사 보존하는 방식으로 유지 (B-016).
+기체 정보 (항공기 자산).
 
-### 3.6 aircraft_info (기체 정보)
+| 필드명                  | 타입         | 제약조건         | 설명                               |
+| ----------------------- | ------------ | ---------------- | ---------------------------------- |
+| registration_no        | String       | PK, UNIQUE       | 등록번호 (자연키, HL####)          |
+| id                     | String       | -                | 호환 shim (= registration_no)      |
+| aircraft_type          | String(Enum) | NOT NULL         | 기종 (AW139, H160 등)              |
+| aircraft_model         | String       | -                | 기체 모델/형식                     |
+| manufacturer           | String       | -                | 제조사                             |
+| serial_no              | String       | -                | 시리얼 번호                        |
+| manufacture_date       | Date         | -                | 제조 일자                          |
+| max_passenger          | Int          | -                | 최대 탑승 인원                     |
+| max_weight_kg          | Decimal      | -                | 최대이륙중량 (kg)                 |
+| empty_weight_kg        | Decimal      | -                | 자체 중량 (kg)                     |
+| fuel_capacity_liter    | Decimal      | -                | 연료 용량 (L)                      |
+| cruise_speed_kt        | Int          | -                | 순항 속도 (knots)                  |
+| range_nm               | Int          | -                | 최대 항속 거리 (nm)                |
+| empty_weight_cg        | Decimal      | -                | 자체 중량 CG (m)                   |
+| cg_forward_limit       | Decimal      | -                | CG 전방 한계 (m)                   |
+| cg_aft_limit           | Decimal      | -                | CG 후방 한계 (m)                   |
+| max_zero_fuel_weight   | Decimal      | -                | 최대 무연료 중량 (kg)              |
+| max_landing_weight     | Decimal      | -                | 최대 착륙 중량 (kg)                |
+| registration_expiry    | Date         | -                | 등록 유효기간 만료일                |
+| insurance_expiry       | Date         | -                | 보험 만료일                        |
+| airworthiness_expiry   | Date         | -                | 감항성 증명 만료일                 |
+| inspection_expiry      | Date         | -                | 정기 점검 만료일                   |
+| aoc_no                 | String       | -                | AOC 번호                           |
+| status                 | String(Enum) | NOT NULL         | 상태 (AVAILABLE, IN_FLIGHT, MAINTENANCE, GROUNDED) |
+| total_flight_hours     | Decimal      | -                | 누적 비행 시간                     |
+| memo                   | String       | -                | 비고                               |
+| created_at             | DateTime     | NOT NULL         | 생성 일시                          |
+| updated_at             | DateTime     | NOT NULL         | 수정 일시                          |
 
-기체 정보.
-
-| 필드명                     | 타입         | 제약조건           | 설명                                                          |
-| -------------------------- | ------------ | ------------------ | ------------------------------------------------------------- |
-| id                         | UUID         | PK                 | 기체 고유 ID                                                  |
-| registration_mark          | String       | UNIQUE, NOT NULL   | 등록부호 (HL####)                                             |
-| aircraft_type              | String(Enum) | NOT NULL           | 기종 (AW139, H160 등)                                         |
-| manufacturer               | String       | -                  | 제조사                                                        |
-| year_of_manufacture        | Int          | -                  | 제조년도                                                      |
-| max_passengers             | Int          | -                  | 최대 탑승 인원                                                |
-| max_takeoff_weight         | Decimal      | -                  | 최대이륙중량 (kg)                                             |
-| home_base_heliport_id      | String       | FK → heliport_info | 정박지 헬리포트 코드                                          |
-| status                     | String(Enum) | NOT NULL           | 상태 (AVAILABLE, IN_FLIGHT, MAINTENANCE, GROUNDED)            |
-| fuel_type                  | String       | -                  | 연료 종류 (Jet-A1 등)                                         |
-| fuel_capacity              | Decimal      | -                  | 연료 용량 (L)                                                 |
-| last_maintenance_date      | DateTime     | -                  | 마지막 정비일                                                 |
-| next_maintenance_date      | DateTime     | -                  | 다음 정비 예정일                                              |
-| notes                      | String       | -                  | 비고                                                          |
-| profile_photo              | Bytea        | -                  | 기단 사진 binary (image/jpeg·png·webp, ≤5MB). 2026-05-13 신설 |
-| profile_photo_content_type | String       | -                  | 사진 MIME type. 2026-05-13 신설                               |
-| profile_photo_updated_at   | DateTime     | -                  | 사진 최종 갱신 시각 (cache busting 키). 2026-05-13 신설       |
-| created_at                 | DateTime     | NOT NULL           | 생성 일시                                                     |
-| updated_at                 | DateTime     | NOT NULL           | 수정 일시                                                     |
-
-### 3.7 crew_member (승무원)
+### 3.6 crew_member (승무원)
 
 승무원 정보 (기장, 부기장, 기술진).
 
-| 필드명                     | 타입         | 제약조건         | 설명                                                          |
-| -------------------------- | ------------ | ---------------- | ------------------------------------------------------------- |
-| id                         | UUID         | PK               | 승무원 고유 ID                                                |
-| employee_number            | String       | UNIQUE, NOT NULL | 사원번호                                                      |
-| name                       | String       | NOT NULL         | 성명                                                          |
-| date_of_birth              | String       | -                | 생년월일                                                      |
-| phone                      | String       | -                | 연락처                                                        |
-| email                      | String       | -                | 이메일                                                        |
-| address                    | String       | -                | 주소                                                          |
-| license_type               | String(Enum) | NOT NULL         | 면허 종류 (ATPL, CPL, PPL 등)                                 |
-| license_number             | String       | NOT NULL         | 면허 번호                                                     |
-| license_expiry_date        | Date         | NOT NULL         | 면허 만료일                                                   |
-| status                     | String(Enum) | NOT NULL         | 상태 (ACTIVE, ON_LEAVE, RETIRED)                              |
-| total_flight_hours         | Int          | -                | 누적 비행 시간                                                |
-| profile_photo              | Bytea        | -                | 얼굴 사진 binary (image/jpeg·png·webp, ≤5MB). 2026-05-13 신설 |
-| profile_photo_content_type | String       | -                | 사진 MIME type. 2026-05-13 신설                               |
-| profile_photo_updated_at   | DateTime     | -                | 사진 최종 갱신 시각 (cache busting 키). 2026-05-13 신설       |
-| created_at                 | DateTime     | NOT NULL         | 생성 일시                                                     |
-| updated_at                 | DateTime     | NOT NULL         | 수정 일시                                                     |
+| 필드명           | 타입         | 제약조건         | 설명                                 |
+| ---------------- | ------------ | ---------------- | ------------------------------------ |
+| employee_no     | String       | PK, UNIQUE       | 사원번호 (자연키)                    |
+| id              | String       | -                | 호환 shim (= employee_no)            |
+| crew_name       | String       | NOT NULL         | 성명                                 |
+| name_en         | String       | -                | 영문명                               |
+| crew_role       | String       | -                | 직급                                 |
+| license_type    | String(Enum) | NOT NULL         | 면허 종류 (ATPL, CPL, PPL 등)       |
+| license_no      | String       | NOT NULL         | 면허 번호                            |
+| license_expiry  | Date         | NOT NULL         | 면허 만료일                          |
+| medical_expiry  | Date         | -                | 신체검사 만료일                      |
+| phone           | String       | -                | 연락처                               |
+| email           | String       | -                | 이메일                               |
+| birth_date      | Date         | -                | 생년월일                             |
+| total_flight_hours | Decimal   | -                | 누적 비행 시간                       |
+| status          | String(Enum) | NOT NULL         | 상태 (ACTIVE, ON_LEAVE, RETIRED)     |
+| user_id         | String       | FK               | 시스템 사용자 ID (nullable, 미연계 시 null) |
+| hire_date       | Date         | -                | 입사일                               |
+| deleted_at      | DateTime     | -                | 소프트 삭제 시각                     |
+| deactivate_reason | String     | -                | 비활성화 사유                        |
+| activate_reason | String       | -                | 활성화 사유                          |
+| weight_kg       | Int          | -                | 체중 (kg) — W&B 계산용              |
+| member_type     | String(Enum) | -                | 소속 구분 (INTERNAL, EXTERNAL)       |
+| company         | String       | -                | 소속 회사명                          |
+| created_at      | DateTime     | NOT NULL         | 생성 일시                            |
+| updated_at      | DateTime     | NOT NULL         | 수정 일시                            |
 
-### 3.8 crew_experience (승무원 기종별 경력)
+### 3.7 crew_experience (승무원 기종별 경력)
 
 승무원 기종별 비행 경력 (자격 검증에 사용).
 
-| 필드명               | 타입         | 제약조건                   | 설명                                      |
-| -------------------- | ------------ | -------------------------- | ----------------------------------------- |
-| id                   | UUID         | PK                         | 경력 레코드 ID                            |
-| crew_member_id       | UUID         | FK → crew_member, NOT NULL | 승무원 ID                                 |
-| aircraft_type        | String(Enum) | NOT NULL                   | 기종 (AW139, H160 등)                     |
-| total_hours          | Int          | -                          | 해당 기종 누적 시간                       |
-| total_landings       | Int          | -                          | 해당 기종 누적 착륙 회수                  |
-| last_flight_date     | Date         | -                          | 마지막 운항 날짜                          |
-| qualification_status | String(Enum) | NOT NULL                   | 자격 상태 (QUALIFIED, EXPIRED, SUSPENDED) |
-| created_at           | DateTime     | NOT NULL                   | 생성 일시                                 |
-| updated_at           | DateTime     | NOT NULL                   | 수정 일시                                 |
+| 필드명             | 타입         | 제약조건                   | 설명                                |
+| ------------------ | ------------ | -------------------------- | ----------------------------------- |
+| id                 | UUID         | PK                         | 경력 레코드 ID                      |
+| crew_member_id    | String       | FK → crew_member, NOT NULL | 승무원 자연키 (employee_no)         |
+| aircraft_type      | String(Enum) | NOT NULL                   | 기종 (AW139, H160 등)               |
+| experience_type    | String       | -                          | 경력 유형 (자유 입력)               |
+| organization       | String       | -                          | 조직/회사                           |
+| start_date         | Date         | -                          | 시작일                              |
+| end_date           | Date         | -                          | 종료일                              |
+| flight_hours       | Decimal      | -                          | 비행 시간                           |
+| description        | String       | -                          | 설명                                |
+| verified           | Boolean      | -                          | 검증 여부                           |
+| landing_count      | Int          | -                          | 착륙 회수                           |
+| mission_flight_hours | String     | -                          | 특수임무 비행시간                   |
+| status             | String       | -                          | 상태 (QUALIFIED, EXPIRED, SUSPENDED) |
+| created_at         | DateTime     | NOT NULL                   | 생성 일시                           |
+| updated_at         | DateTime     | NOT NULL                   | 수정 일시                           |
 
-### 3.9 heliport_info (헬리포트)
+### 3.8 heliport_info (헬리포트)
 
 헬리포트 (이·착륙장) 정보.
 
-| 필드명          | 타입         | 제약조건         | 설명                                         |
-| --------------- | ------------ | ---------------- | -------------------------------------------- |
-| id              | String       | PK               | 헬리포트 코드 (UK)                           |
-| heliport_code   | String       | UNIQUE, NOT NULL | 헬리포트 코드 (IATA 또는 자체)               |
-| heliport_name   | String       | NOT NULL         | 헬리포트명                                   |
-| heliport_type   | String(Enum) | NOT NULL         | 유형 (heliport, hospital, private, offshore) |
-| status          | String(Enum) | NOT NULL         | 상태 (ACTIVE, INACTIVE)                      |
-| address         | String       | -                | 주소                                         |
-| latitude        | Decimal      | -                | 위도 (GPS)                                   |
-| longitude       | Decimal      | -                | 경도 (GPS)                                   |
-| elevation       | Decimal      | -                | 고도 (m)                                     |
-| operating_hours | String       | -                | 운영 시간                                    |
-| contact_phone   | String       | -                | 연락처 (전화)                                |
-| contact_email   | String       | -                | 연락처 (이메일)                              |
-| remarks         | String       | -                | 비고                                         |
-| created_at      | DateTime     | NOT NULL         | 생성 일시                                    |
-| updated_at      | DateTime     | NOT NULL         | 수정 일시                                    |
+| 필드명          | 타입         | 제약조건         | 설명                                     |
+| --------------- | ------------ | ---------------- | ---------------------------------------- |
+| heliport_code   | String       | PK, UNIQUE       | 헬리포트 코드 (자연키, ICAO/IATA/내부)   |
+| id              | String       | -                | 호환 shim (= heliport_code)              |
+| heliport_name   | String       | NOT NULL         | 헬리포트명                               |
+| heliport_type   | String(Enum) | -                | 유형 (PUBLIC, PRIVATE, HOSPITAL, MILITARY 등) |
+| region          | String       | -                | 지역                                     |
+| address         | String       | -                | 주소                                     |
+| latitude        | Decimal      | -                | 위도 (GPS)                               |
+| longitude       | Decimal      | -                | 경도 (GPS)                               |
+| elevation_ft    | Decimal      | -                | 표고 (ft)                                |
+| contact_phone   | String       | -                | 연락처 (전화)                            |
+| operating_hours | String       | -                | 운영 시간                                |
+| status          | String(Enum) | NOT NULL         | 상태 (ACTIVE, INACTIVE)                  |
+| radius_nm       | Decimal      | -                | 운항 반경 (nm)                           |
+| surface_type    | String       | -                | 이착륙면 표면 유형                       |
+| max_weight_ton  | Decimal      | -                | 최대 허용 중량 (톤)                      |
+| fuel_available  | Boolean      | -                | 연료 공급 가능 여부                      |
+| night_ops       | Boolean      | -                | 야간 운항 가능 여부                      |
+| obstacle_free   | Boolean      | -                | 장애물 회피 보장 여부                    |
+| memo            | String       | -                | 비고                                     |
+| created_at      | DateTime     | NOT NULL         | 생성 일시                                |
+| updated_at      | DateTime     | NOT NULL         | 수정 일시                                |
 
-### 3.10 heliport_clearance (헬리포트 인가)
+### 3.9 clearance (이착륙 허가)
 
 헬리포트 이·착륙 허가 이력.
 
-| 필드명                    | 타입         | 제약조건                     | 설명                                   |
-| ------------------------- | ------------ | ---------------------------- | -------------------------------------- |
-| id                        | UUID         | PK                           | 인가 레코드 ID                         |
-| heliport_info_id          | String       | FK → heliport_info, NOT NULL | 헬리포트 코드                          |
-| clearance_date            | Date         | NOT NULL                     | 인가 날짜                              |
-| clearance_type            | String(Enum) | NOT NULL                     | 인가 유형 (takeoff, landing, both)     |
-| authorized_aircraft_types | String       | -                            | 허가 기종 (쉼표 구분)                  |
-| valid_from                | DateTime     | NOT NULL                     | 유효 시작일시                          |
-| valid_until               | DateTime     | NOT NULL                     | 유효 종료일시                          |
-| clearance_status          | String(Enum) | NOT NULL                     | 인가 상태 (ACTIVE, EXPIRED, SUSPENDED) |
-| issued_by                 | String       | -                            | 발급 기관                              |
-| remarks                   | String       | -                            | 비고                                   |
-| created_at                | DateTime     | NOT NULL                     | 생성 일시                              |
-| updated_at                | DateTime     | NOT NULL                     | 수정 일시                              |
+| 필드명         | 타입         | 제약조건                     | 설명                                   |
+| -------------- | ------------ | ---------------------------- | -------------------------------------- |
+| id             | UUID         | PK                           | 인가 레코드 ID                         |
+| heliport_id    | String       | FK → heliport_info, NOT NULL | 헬리포트 코드                          |
+| sequence_no    | Int          | -                            | 순번 (heliport별 자동채번)            |
+| clearance_type | String(Enum) | NOT NULL                     | 인가 유형 (LANDING, OVERNIGHT 등)     |
+| clearance_no   | String       | -                            | 인가 번호                              |
+| issuer_company | String       | -                            | 발급 기관                              |
+| valid_from     | Date         | NOT NULL                     | 유효 시작일                            |
+| valid_to       | Date         | NOT NULL                     | 유효 종료일                            |
+| status         | String(Enum) | NOT NULL                     | 인가 상태 (ACTIVE, EXPIRED, SUSPENDED) |
+| document_path  | String       | -                            | 허가서 문서 경로                       |
+| memo           | String       | -                            | 비고                                   |
+| created_by     | String       | -                            | 생성자                                 |
+| aircraft_type  | String       | -                            | 항공기 기종                            |
+| created_at     | DateTime     | NOT NULL                     | 생성 일시                              |
+| updated_at     | DateTime     | NOT NULL                     | 수정 일시                              |
 
-### 3.11 operation_schedule (운항 스케줄)
+### 3.10 operational_schedule (운항 스케줄)
 
-실제 운항 스케줄 (계약에서 확정되어 배차된 편). v2.2.0 부터 승무원 배정과 탑승객 명단을 임베디드 리스트로 보유.
+실제 운항 스케줄 (계약에서 확정되어 배차된 편). v2.5.0 부터 승무원 배정과 탑승객 명단을 JSONB 임베디드 리스트로 보유.
 
-| 필드명                  | 타입         | 제약조건                     | 설명                                                                                                                                           |
-| ----------------------- | ------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| id                      | UUID         | PK                           | 운항 스케줄 고유 ID                                                                                                                            |
-| reservation_contract_id | UUID         | FK → reservation_contract    | 예약 계약 ID (nullable, B-007 독립 생성 허용)                                                                                                  |
-| aircraft_info_id        | UUID         | FK → aircraft_info, NOT NULL | 기체 ID                                                                                                                                        |
-| origin_heliport_id      | String       | FK → heliport_info, NOT NULL | 출발지 헬리포트 코드                                                                                                                           |
-| destination_heliport_id | String       | FK → heliport_info, NOT NULL | 목적지 헬리포트 코드                                                                                                                           |
-| estimated_departure     | DateTime     | NOT NULL                     | 예정 출발 시각                                                                                                                                 |
-| estimated_arrival       | DateTime     | NOT NULL                     | 예정 도착 시각                                                                                                                                 |
-| estimated_flight_time   | Int          | -                            | 예정 비행 시간 (분)                                                                                                                            |
-| actual_departure        | DateTime     | -                            | 실제 출발 시각 (ATD)                                                                                                                           |
-| actual_arrival          | DateTime     | -                            | 실제 도착 시각 (ATA)                                                                                                                           |
-| status                  | String(Enum) | NOT NULL                     | 운항 상태 (PENDING, PLANNED, CONFIRMED, IN_FLIGHT, FINISHED, CANCELED)                                                                         |
-| fuel_departure          | Decimal      | -                            | 출발 시 연료량 (L)                                                                                                                             |
-| fuel_arrival            | Decimal      | -                            | 도착 시 연료량 (L)                                                                                                                             |
-| fuel_consumption        | Decimal      | -                            | 연료 소비량 (L)                                                                                                                                |
-| delay_reason            | String       | -                            | 지연 사유                                                                                                                                      |
-| passenger_count         | Int          | -                            | 탑승 인원                                                                                                                                      |
-| notes                   | String       | -                            | 운항 기록 메모                                                                                                                                 |
-| crew_assignments        | JSON Array   | -                            | 임베디드 승무원 배정 리스트. 항목: `{ crew_member_id (FK), role (pic/sic/crew), duty_notes }`. PIC 1건 필수(B-003), SIC 0~1건.                 |
-| passengers              | JSON Array   | -                            | 임베디드 탑승객 스냅샷 리스트. 항목: `{ customer_passenger_id (FK), name_snapshot, contact_snapshot, seat_number, notes }`. B-016 스냅샷 보존. |
-| created_at              | DateTime     | NOT NULL                     | 생성 일시                                                                                                                                      |
-| updated_at              | DateTime     | NOT NULL                     | 수정 일시                                                                                                                                      |
+| 필드명                  | 타입         | 제약조건                     | 설명                                                                                                               |
+| ----------------------- | ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| id                      | UUID         | PK                           | 운항 스케줄 고유 ID                                                                                                |
+| schedule_no            | String       | -                            | 스케줄 번호                                                                                                        |
+| aircraft_id            | String       | FK → aircraft_info, NOT NULL | 기체 자연키 (registration_no)                                                                                     |
+| departure_heliport_id  | String       | FK → heliport_info, NOT NULL | 출발지 헬리포트 코드                                                                                               |
+| arrival_heliport_id    | String       | FK → heliport_info, NOT NULL | 목적지 헬리포트 코드                                                                                               |
+| reservation_contract_id | String       | FK → reservation_contract    | 예약 계약 자연키 (contract_no, nullable, B-007 독립 생성 허용)                                                    |
+| flight_date            | Date         | NOT NULL                     | 비행 일자                                                                                                          |
+| etd                    | LocalTime    | NOT NULL                     | 예정 출발 시각                                                                                                     |
+| eta                    | LocalTime    | NOT NULL                     | 예정 도착 시각                                                                                                     |
+| atd                    | LocalTime    | -                            | 실제 출발 시각 (ATD)                                                                                               |
+| ata                    | LocalTime    | -                            | 실제 도착 시각 (ATA)                                                                                               |
+| flight_time_minutes    | Int          | -                            | 예정 비행 시간 (분)                                                                                                |
+| status                 | String(Enum) | NOT NULL                     | 운항 상태 (PENDING, PLANNED, CONFIRMED, IN_FLIGHT, FINISHED, CANCELED)                                            |
+| cancel_reason          | String       | -                            | 취소 사유                                                                                                          |
+| departure_fuel         | Decimal      | -                            | 출발 시 연료량 (L)                                                                                                 |
+| arrival_fuel           | Decimal      | -                            | 도착 시 연료량 (L)                                                                                                 |
+| fuel_consumed          | Decimal      | -                            | 연료 소비량 (L)                                                                                                    |
+| delay_yn               | Boolean      | -                            | 지연 여부                                                                                                          |
+| delay_reason           | String       | -                            | 지연 사유                                                                                                          |
+| diverted_yn            | Boolean      | -                            | 회항 여부 (신규 v2.6.0)                                                                                            |
+| divert_reason          | String       | -                            | 회항 사유 (신규 v2.6.0)                                                                                            |
+| passenger_count        | Int          | -                            | 탑승 인원                                                                                                          |
+| callsign               | String       | -                            | 콜사인                                                                                                             |
+| route_description      | String       | -                            | 경로 설명                                                                                                          |
+| memo                   | String       | -                            | 운항 기록 메모                                                                                                     |
+| crew_list              | JSONB Array  | -                            | 임베디드 승무원 배정 리스트. 항목: CrewResponse (crewId/role/assignedAt/assignedBy). PIC 1건 필수(B-003), SIC 0~1건. |
+| passenger_list         | JSONB Array  | -                            | 임베디드 탑승객 리스트. 항목: SchedulePassengerEntry (passengerId/passengerName/passengerWeight/baggageWeight/seatNo/boardingStatus). B-016 스냅샷 보존. |
+| created_by             | String       | -                            | 최초 등록자                                                                                                        |
+| version_no             | Int          | -                            | 낙관적 락 버전 (PUT 수정 시 동봉하여 충돌 감지)                                                                     |
+| created_at             | DateTime     | NOT NULL                     | 생성 일시                                                                                                          |
+| updated_at             | DateTime     | NOT NULL                     | 수정 일시                                                                                                          |
 
-### 3.12 operation_crew (운항 승무원 배정) — ⚠️ **DEPRECATED (2026-04-28)**
+**응답 합성 필드** (DB 컬럼 없음):
+- `fplId` (UUID): flightplan 최신 version row 의 id (1:N + version 이력)
+- `wbId` (UUID): weight_balance 최신 version row 의 id (1:N + version 이력)
+- `briefingSheetId` (UUID): briefing_sheet 최신 version row 의 id (1:N + version 이력)
+- `crew` (CrewResponse[]): crew_list JSONB 합성 응답
+- `passengers` (SchedulePassengerEntry[]): passenger_list JSONB 합성 응답
 
-> **이 테이블은 제거되었습니다 (v2.2.0).** `operation_schedule.crew_assignments[]` 임베디드 리스트로 통합되었습니다.
-> 각 항목 구조: `{ crew_member_id, role (pic/sic/crew), duty_notes }`.
-> 비즈니스 규칙(B-001 ~ B-003): PIC 1건 필수, SIC 0~1건, 동일 시간대 중복 금지, 기종 한정자격(`crew_experience.qualification_status='QUALIFIED'`) 보유 필수.
+**비고 (v2.6.0)**:
+- `diverted_yn` / `divert_reason` 는 회항(목적지 변경) 정보. PATCH `/operational-schedules/{id}/divert` endpoint 로만 갱신. delayReason endpoint 와 동일 패턴으로 상태 무관 (어느 상태에서든 허용).
 
-### 3.13 operation_flightplan (비행 계획서)
+### 3.11 flightplan (비행 계획서)
 
-비행 계획서 (FPL — 국제 양식 기반).
+비행 계획서 (FPL — 국제 양식 기반, 1:N + version 이력).
 
-| 필드명                  | 타입         | 제약조건                          | 설명                                          |
-| ----------------------- | ------------ | --------------------------------- | --------------------------------------------- |
-| id                      | UUID         | PK                                | 비행계획 고유 ID                              |
-| operation_schedule_id   | UUID         | FK → operation_schedule, NOT NULL | 운항 스케줄 ID                                |
-| file_metadata_id        | UUID         | FK → file_metadata                | 파일 메타데이터 ID                            |
-| fpl_identifier          | String       | -                                 | FPL 식별자                                    |
-| departure_airfield      | String       | -                                 | 출발 비행장 (ICAO 코드)                       |
-| destination_airfield    | String       | -                                 | 목적지 비행장 (ICAO 코드)                     |
-| aircraft_type           | String(Enum) | NOT NULL                          | 기종                                          |
-| proposed_departure_time | String       | -                                 | 제안 출발 시각 (UTC)                          |
-| proposed_cruise_level   | String       | -                                 | 제안 순항 고도 (FL)                           |
-| route                   | String       | -                                 | 비행 경로                                     |
-| endurance_time          | Int          | -                                 | 내구 시간 (분)                                |
-| alternate_airfield      | String       | -                                 | 대체 비행장                                   |
-| remarks                 | String       | -                                 | 특수 비고                                     |
-| status                  | String(Enum) | NOT NULL                          | 상태 (DRAFT, FILED, APPROVED, ACTIVE, CLOSED) |
-| created_at              | DateTime     | NOT NULL                          | 생성 일시                                     |
-| updated_at              | DateTime     | NOT NULL                          | 수정 일시                                     |
+| 필드명                  | 타입         | 제약조건                          | 설명                          |
+| ----------------------- | ------------ | --------------------------------- | ----------------------------- |
+| id                      | UUID         | PK                                | 비행계획 고유 ID              |
+| schedule_id            | UUID         | FK → operational_schedule, NOT NULL | 운항 스케줄 ID                |
+| version                | Int          | -                                 | 버전 (1부터 시작)             |
+| flight_rules           | String       | -                                 | 비행 규칙 (I/V/Y/Z)           |
+| flight_type            | String       | -                                 | 비행 유형 (S/N/G/M/X)         |
+| departure_aerodrome    | String       | -                                 | 출발 비행장 (ICAO 4자)        |
+| departure_time         | LocalTime    | -                                 | 출발 시각                     |
+| departure_alternate    | String       | -                                 | 출발 대체 비행장              |
+| cruising_speed         | String       | -                                 | 순항 속도 (N0165 등)          |
+| cruising_level         | String       | -                                 | 순항 고도 (A025/FL100 등)     |
+| route                  | String       | -                                 | 비행 경로 (DCT 등)            |
+| destination_aerodrome  | String       | -                                 | 도착 비행장 (ICAO 4자)        |
+| total_eet              | String       | -                                 | 총 비행시간 (HHmm)            |
+| alternate_aerodrome    | String       | -                                 | 대체 비행장 1                 |
+| second_alternate       | String       | -                                 | 제2 대체 비행장               |
+| dof                    | Date         | -                                 | 비행 일자 (DOF)               |
+| operator               | String       | -                                 | 운항사 코드                   |
+| reg_mark               | String       | -                                 | 항공기 등록부호               |
+| selcal_code            | String       | -                                 | SELCAL 코드                   |
+| other_info             | String       | -                                 | 기타 정보                     |
+| endurance              | String       | -                                 | 내구 시간                     |
+| persons_on_board       | Int          | -                                 | 탑승객 수                     |
+| emergency_equipment    | String       | -                                 | 비상 장비                     |
+| pilot_in_command       | String       | -                                 | PIC 명                        |
+| sar_time               | String       | -                                 | SAR 시간                      |
+| remarks                | String       | -                                 | 특수 비고                     |
+| supplementary_info     | String       | -                                 | 보조 정보 (Item 18)           |
+| takeoff_fuel           | Int          | -                                 | 출발 연료 (분)                |
+| enroute_fuel           | Int          | -                                 | 경로 상 연료 (분)             |
+| reserve_fuel           | Int          | -                                 | 예비 연료 (분)                |
+| final_reserve_fuel     | Int          | -                                 | 최종 예비 연료 (분)           |
+| diversion_fuel         | Int          | -                                 | 회항 연료 (분)                |
+| created_at             | DateTime     | NOT NULL                          | 생성 일시                     |
+| updated_at             | DateTime     | NOT NULL                          | 수정 일시                     |
 
-### 3.14 briefing_sheet (운항 브리핑 자료)
+### 3.12 briefing_sheet (운항 브리핑 자료)
 
-운항 브리핑 자료 (기상/NOTAM/지도 요약).
+운항 브리핑 자료 (기상/NOTAM/지도 요약, 1:N + version 이력).
 
-| 필드명                | 타입     | 제약조건                          | 설명                  |
-| --------------------- | -------- | --------------------------------- | --------------------- |
-| id                    | UUID     | PK                                | 브리핑 고유 ID        |
-| operation_schedule_id | UUID     | FK → operation_schedule, NOT NULL | 운항 스케줄 ID        |
-| weather_cache_id      | UUID     | FK → weather_cache                | 기상 캐시 ID          |
-| file_metadata_id      | UUID     | FK → file_metadata                | 파일 메타데이터 ID    |
-| weather_summary       | String   | -                                 | 기상 요약             |
-| notam_summary         | String   | -                                 | NOTAM 요약            |
-| route_summary         | String   | -                                 | 경로 요약 및 안내     |
-| hazards_and_notes     | String   | -                                 | 위험 요소 및 주의사항 |
-| created_at            | DateTime | NOT NULL                          | 생성 일시             |
-| updated_at            | DateTime | NOT NULL                          | 수정 일시             |
+| 필드명                    | 타입         | 제약조건                          | 설명                  |
+| ------------------------- | ------------ | --------------------------------- | --------------------- |
+| id                        | UUID         | PK                                | 브리핑 고유 ID        |
+| schedule_id              | UUID         | FK → operational_schedule, NOT NULL | 운항 스케줄 ID        |
+| version                  | Int          | -                                 | 버전 (1부터 시작)     |
+| briefing_no              | String       | -                                 | 브리핑 번호           |
+| weather_info             | String       | -                                 | 기상 정보             |
+| notam_info               | String       | -                                 | NOTAM 정보            |
+| route_info               | String       | -                                 | 경로 정보             |
+| risk_assessment          | String       | -                                 | 위험도 평가           |
+| crew_briefing            | String       | -                                 | 승무원 브리핑         |
+| passenger_briefing       | String       | -                                 | 탑승객 브리핑         |
+| special_instructions     | String       | -                                 | 특별 지시사항         |
+| risk_level               | String(Enum) | -                                 | 위험 등급 (LOW/MEDIUM/HIGH) |
+| document_paths           | String       | -                                 | 문서 경로             |
+| briefed_by               | String       | -                                 | 브리핑자              |
+| briefed_at               | DateTime     | -                                 | 브리핑 시각           |
+| approved_by              | String       | -                                 | 승인자                |
+| heliport_status_snapshot | String       | -                                 | 헬리포트 상태 스냅샷  |
+| fuel_availability        | Boolean      | -                                 | 연료 가용성           |
+| aircraft_status          | String       | -                                 | 항공기 상태           |
+| pic_id                   | String       | -                                 | PIC ID                |
+| pic_confirmed            | Boolean      | -                                 | PIC 확인 여부         |
+| weather_cache_id         | UUID         | FK → weather_cache                | 기상 캐시 ID          |
+| created_at               | DateTime     | NOT NULL                          | 생성 일시             |
+| updated_at               | DateTime     | NOT NULL                          | 수정 일시             |
 
-### 3.15 weight_balance (중량 및 평형)
+### 3.13 weight_balance (중량 및 평형)
 
-중량 및 평형 (W&B) — 이륙 안전 계산 (문서 형태).
+중량 및 평형 (W&B) — 이륙 안전 계산 (1:N + version 이력).
 
-| 필드명                | 타입         | 제약조건                          | 설명                                         |
-| --------------------- | ------------ | --------------------------------- | -------------------------------------------- |
-| id                    | UUID         | PK                                | W&B 고유 ID                                  |
-| operation_schedule_id | UUID         | FK → operation_schedule, NOT NULL | 운항 스케줄 ID                               |
-| file_metadata_id      | UUID         | FK → file_metadata                | 파일 메타데이터 ID                           |
-| wb_document_number    | String       | -                                 | W&B 문서 번호                                |
-| total_weight          | Decimal      | -                                 | 총 중량 (kg)                                 |
-| center_of_gravity     | Decimal      | -                                 | 무게 중심 위치 (cm)                          |
-| max_allowable_weight  | Decimal      | -                                 | 최대 허용 중량 (kg)                          |
-| max_forward_cg        | Decimal      | -                                 | 최대 전방 CG (cm)                            |
-| max_aft_cg            | Decimal      | -                                 | 최대 후방 CG (cm)                            |
-| status                | String(Enum) | NOT NULL                          | 상태 (DRAFT, CALCULATED, APPROVED, EXECUTED) |
-| calculated_at         | DateTime     | -                                 | 계산 일시                                    |
-| created_at            | DateTime     | NOT NULL                          | 생성 일시                                    |
-| updated_at            | DateTime     | NOT NULL                          | 수정 일시                                    |
+| 필드명                | 타입         | 제약조건                          | 설명                                  |
+| --------------------- | ------------ | --------------------------------- | ------------------------------------- |
+| id                    | UUID         | PK                                | W&B 고유 ID                           |
+| schedule_id          | UUID         | FK → operational_schedule, NOT NULL | 운항 스케줄 ID                        |
+| version              | Int          | -                                 | 버전 (1부터 시작)                     |
+| aircraft_type        | String       | -                                 | 항공기 타입                           |
+| reg_no               | String       | -                                 | 등록번호                              |
+| seat_config          | String       | -                                 | 좌석 구성                             |
+| max_gross_weight_kg  | Int          | -                                 | 최대 총 중량 (kg)                     |
+| max_gross_weight_lb  | Int          | -                                 | 최대 총 중량 (lb)                     |
+| load                 | JSONB        | -                                 | 적재 정보 (paxZones/baggageKg/fuelKg) |
+| snapshot             | JSONB        | -                                 | 계산 기준 (season/paxStdWeight/cockpitWeight/bew/seatZones/arms/limits/envelope) |
+| result               | JSONB        | -                                 | 계산 결과 (합성)                      |
+| calculated_by        | String       | -                                 | 계산자                                |
+| wb_status            | String(Enum) | -                                 | 상태 (DRAFT, CALCULATED, APPROVED, EXECUTED) |
+| created_at           | DateTime     | NOT NULL                          | 생성 일시                             |
+| updated_at           | DateTime     | NOT NULL                          | 수정 일시                             |
 
-### 3.16 daily_operation_log (일일 운항 로그)
+### 3.14 daily_operation_log (일일 운항 로그)
 
-일일 운항 로그 (하루 운항 실적 요약).
+일일 운항 로그 (하루 운항 실적 요약, 날짜 단위).
 
 | 필드명               | 타입     | 제약조건           | 설명               |
 | -------------------- | -------- | ------------------ | ------------------ |
 | id                   | UUID     | PK                 | 로그 고유 ID       |
-| operation_date       | Date     | UNIQUE, NOT NULL   | 기준 운항 날짜     |
-| file_metadata_id     | UUID     | FK → file_metadata | 파일 메타데이터 ID |
-| morning_duty_summary | String   | -                  | 아침 근무 요약     |
-| day_duty_summary     | String   | -                  | 낮 근무 요약       |
-| evening_duty_summary | String   | -                  | 저녁 근무 요약     |
-| night_duty_summary   | String   | -                  | 야간 근무 요약     |
-| weather_observations | String   | -                  | 기상 관찰사항      |
-| notam_observations   | String   | -                  | NOTAM 관찰사항     |
-| performance_notes    | String   | -                  | 운항 성과 기록     |
+| log_date             | Date     | UNIQUE, NOT NULL   | 기준 운항 날짜     |
+| schedule_id          | UUID     | FK                 | 운항 스케줄 ID (nullable) |
+| version              | Int      | -                  | 버전 (1부터 시작)  |
+| total_flights        | Int      | -                  | 총 운항 편수       |
+| completed_flights    | Int      | -                  | 완료 편수          |
+| cancelled_flights    | Int      | -                  | 취소 편수          |
+| delayed_flights      | Int      | -                  | 지연 편수          |
+| total_flight_time    | Decimal  | -                  | 총 비행 시간 (h)   |
+| total_passengers     | Int      | -                  | 총 탑승객 수       |
+| total_fuel_consumed  | Decimal  | -                  | 총 연료 소모량 (L) |
+| weather_summary      | String   | -                  | 기상 요약          |
+| issues               | String   | -                  | 발생 이슈          |
+| remarks              | String   | -                  | 비고               |
+| duty_dispatcher      | String   | -                  | 근무 디스패처      |
+| duty_manager         | String   | -                  | 근무 매니저        |
+| standby_crew         | String   | -                  | 대기 승무원 (JSON) |
+| notam_info           | String   | -                  | NOTAM 정보 요약    |
+| handover_notes       | String   | -                  | 인수인계 메모      |
+| created_by           | String   | -                  | 작성자             |
+| updated_by           | String   | -                  | 수정자             |
 | created_at           | DateTime | NOT NULL           | 생성 일시          |
 | updated_at           | DateTime | NOT NULL           | 수정 일시          |
 
-### 3.17 weather_cache (기상 API 캐시)
+### 3.15 military_permit (군 허가)
+
+군 운항 허가 (경로 웨이포인트 포함, 신규 v2.5.0).
+
+| 필드명                 | 타입         | 제약조건                    | 설명                                  |
+| ---------------------- | ------------ | --------------------------- | ------------------------------------- |
+| permit_no             | String       | PK, UNIQUE, NOT NULL        | 군허가 번호 (자연키)                  |
+| departure_heliport_id | String       | FK → heliport_info          | 출발 헬리포트 코드                    |
+| arrival_heliport_id   | String       | FK → heliport_info          | 도착 헬리포트 코드                    |
+| waypoint_sequence     | JSON Array   | -                           | 경유 웨이포인트 코드 배열             |
+| issuing_authority     | String       | -                           | 발급 부대 (군 협조처)                 |
+| valid_from            | Date         | -                           | 유효 시작일                           |
+| valid_to              | Date         | -                           | 유효 종료일                           |
+| status                | String(Enum) | -                           | 상태 (ACTIVE, EXPIRED, SUSPENDED)     |
+| document_path         | String       | -                           | 허가서 PDF 경로                       |
+| created_at            | DateTime     | NOT NULL                    | 생성 일시                             |
+| updated_at            | DateTime     | NOT NULL                    | 수정 일시                             |
+
+### 3.16 waypoint (웨이포인트)
+
+경로 웨이포인트 정의 (신규 v2.5.0).
+
+| 필드명        | 타입     | 제약조건         | 설명                       |
+| ------------- | -------- | ---------------- | -------------------------- |
+| waypoint_code | String   | PK, UNIQUE       | 웨이포인트 코드 (자연키)   |
+| waypoint_name | String   | NOT NULL         | 웨이포인트 명              |
+| latitude      | Decimal  | -                | 위도                       |
+| longitude     | Decimal  | -                | 경도                       |
+| created_at    | DateTime | NOT NULL         | 생성 일시                  |
+| updated_at    | DateTime | NOT NULL         | 수정 일시                  |
+
+### 3.17 ops_clearance (운항 허가)
+
+운항 허가 (신규 v2.5.0).
+
+| 필드명       | 타입         | 제약조건                    | 설명                           |
+| ------------ | ------------ | --------------------------- | ------------------------------ |
+| clearance_no | String       | PK, UNIQUE, NOT NULL        | 운항허가 번호 (자연키)         |
+| schedule_id  | UUID         | FK → operational_schedule   | 운항 스케줄 ID (선택)          |
+| approver     | String       | -                           | 승인자 명                      |
+| valid_from   | Date         | -                           | 유효 시작일                    |
+| valid_to     | Date         | -                           | 유효 종료일                    |
+| status       | String       | -                           | 상태 (BE swagger free-string, 관측 예시 `APPROVED` — enum 미확정, ⚠️ BE 협의 필요) |
+| memo         | String       | -                           | 메모                           |
+| created_at   | DateTime     | NOT NULL                    | 생성 일시                      |
+| updated_at   | DateTime     | NOT NULL                    | 수정 일시                      |
+
+### 3.18 weather_cache (기상 API 캐시)
 
 외부 기상 API 응답 캐시.
 
-| 필드명        | 타입     | 제약조건 | 설명                          |
-| ------------- | -------- | -------- | ----------------------------- |
-| id            | UUID     | PK       | 캐시 레코드 ID                |
-| location_code | String   | NOT NULL | 위치 코드 (헬리포트 코드 등)  |
-| request_time  | DateTime | NOT NULL | 요청 시각                     |
-| weather_json  | Text     | NOT NULL | API 응답 JSON                 |
-| data_source   | String   | -        | 데이터 출처 (기상청, AVWX 등) |
-| valid_until   | DateTime | NOT NULL | 캐시 유효 기간                |
-| created_at    | DateTime | NOT NULL | 생성 일시                     |
-
-### 3.18 file_metadata (파일 메타데이터)
-
-파일 메타데이터 (업로드 문서 정보).
-
-| 필드명              | 타입         | 제약조건                             | 설명                                     |
-| ------------------- | ------------ | ------------------------------------ | ---------------------------------------- |
-| id                  | UUID         | PK                                   | 메타데이터 고유 ID                       |
-| file_name           | String       | NOT NULL                             | 파일명                                   |
-| file_path           | String       | NOT NULL                             | 저장 경로                                |
-| file_type           | String       | NOT NULL                             | 파일 타입 (pdf, docx 등)                 |
-| file_size           | BigInt       | NOT NULL                             | 파일 크기 (bytes)                        |
-| content_hash        | String       | -                                    | 파일 해시값 (중복 방지)                  |
-| upload_status       | String(Enum) | NOT NULL                             | 업로드 상태 (PENDING, COMPLETED, FAILED) |
-| document_type       | String(Enum) | NOT NULL                             | 문서 종류 (briefing, fpl, wb, log)       |
-| uploaded_by_user_id | UUID         | FK → (User 테이블, 인증 시스템 외부) | 업로드자 ID                              |
-| uploaded_at         | DateTime     | NOT NULL                             | 업로드 일시                              |
-| created_at          | DateTime     | NOT NULL                             | 생성 일시                                |
-| updated_at          | DateTime     | NOT NULL                             | 수정 일시                                |
+| 필드명      | 타입     | 제약조건 | 설명                                    |
+| ----------- | -------- | -------- | --------------------------------------- |
+| id          | UUID     | PK       | 캐시 레코드 ID                          |
+| icao_code   | String   | NOT NULL | ICAO 코드 (위치)                        |
+| data_type   | String   | -        | 데이터 유형 (METAR/TAF/NOTAM/SIGMET)   |
+| raw_text    | String   | -        | 원본 텍스트                             |
+| observed_at | DateTime | -        | 관측 시각                               |
+| fetched_at  | DateTime | -        | 조회 시각                               |
+| expires_at  | DateTime | -        | 유효 기간                               |
+| is_deleted  | Boolean  | -        | 소프트 삭제 플래그                      |
+| deleted_at  | DateTime | -        | 삭제 시각                               |
+| deleted_by  | String   | -        | 삭제자                                  |
+| created_at  | DateTime | NOT NULL | 생성 일시                               |
+| updated_at  | DateTime | NOT NULL | 수정 일시                               |
 
 ### 3.19 app_setting (시스템 설정)
 
@@ -746,14 +1019,12 @@ erDiagram
 
 감사 로그(audit) + 알림(notification) 통합 wide schema (관계 없음).
 
-> BE swagger `SystemEventLog` (`src/types/api.ts:5074`) 기준. 2026-04-23 BE 가 audit-only 에서 알림 기능(`severity`, `is_read`, `read_at`, `target_users`)을 통합한 wide schema 로 확장. 본 표는 2026-05-21 BE 정합 갱신본.
-
 | 필드명         | 타입     | 제약조건 | 설명                                                                                             |
 | -------------- | -------- | -------- | ------------------------------------------------------------------------------------------------ |
 | id             | UUID     | PK       | 로그 고유 ID                                                                                     |
 | event_category | String   | -        | 이벤트 분류 (BE free-string. 예: SCHEDULE_STATUS_CHANGE / FLIGHT_HOURS_ACCRUED 등 — 미확정 enum) |
 | severity       | String   | -        | 심각도 (INFO / WARN / ERROR / CRITICAL / DEBUG — `lib/status.ts:EVENT_SEVERITY` 매핑)            |
-| source_table   | String   | -        | 변경된 entity 의 테이블명 (예: `operation_schedule`)                                             |
+| source_table   | String   | -        | 변경된 entity 의 테이블명 (예: `operational_schedule`)                                           |
 | source_id      | UUID     | -        | 변경된 entity 의 ID (FK 제약 없음 — soft 참조)                                                   |
 | title          | String   | -        | 이벤트 요약 제목                                                                                 |
 | description    | String   | -        | 이벤트 상세 설명                                                                                 |
@@ -776,7 +1047,7 @@ erDiagram
 
 ### 3.21 transaction_log (트랜잭션 로그)
 
-HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 없음). system_event_log 가 의미 단위의 비즈니스 이벤트(event_category — 스케줄 상태 변경·비행시간 누적/감산·만료 경고 등) + 사용자 알림(severity/is_read/target_users) 까지 통합한 wide schema 인 반면, transaction_log 는 변경 endpoint 호출 자체를 raw 하게 적재하여 row 단위 변경 이력(history) 조회와 endpoint/action distinct 메타 조회를 지원한다.
+HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 없음).
 
 | 필드명    | 타입         | 제약조건 | 설명                                          |
 | --------- | ------------ | -------- | --------------------------------------------- |
@@ -788,13 +1059,6 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 | time      | DateTime     | NOT NULL | 호출 시각                                     |
 | context   | JSON         | -        | 추가 컨텍스트 (자유 key/value)                |
 
-**제공 endpoint**:
-
-- `GET /api/v1/system/transaction-logs` — userId / endpoint prefix / action / time range 필터 검색
-- `GET /api/v1/system/transaction-logs/history` — endpoint + targetId 기반 row 변경 이력 (action/userId 선택)
-- `GET /api/v1/system/transaction-logs/endpoints` — 누적된 endpoint distinct 목록
-- `GET /api/v1/system/transaction-logs/actions` — 사용 가능한 action enum 목록
-
 ---
 
 ## 4. 관계 명세
@@ -802,25 +1066,22 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 | 관계명                                               | 카디널리티   | 설명                                                                                                                          |
 | ---------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | customer_company → reservation_contract              | 1 : \*       | 거래처는 여러 계약을 체결                                                                                                     |
-| reservation_contract → operation_schedule            | 1 : \*       | **v2.2.0**: 계약 1건이 여러 운항편을 직접 보유 (`operation_schedule.reservation_contract_id`, nullable, B-007 독립 생성 허용) |
-| ~~reservation_contract → reservation_schedule~~      | ~~1 : \*~~   | ⚠️ **제거됨 (v2.2.0)** — reservation_schedule 테이블 drop                                                                     |
-| ~~reservation_schedule → operation_schedule~~        | ~~1 : 0..1~~ | ⚠️ **제거됨 (v2.2.0)** — 동일                                                                                                 |
-| customer_passenger ↘ operation_schedule.passengers[] | _ : _        | **v2.2.0**: 임베디드 리스트 참조. 운항 시점 스냅샷 (name_snapshot/contact_snapshot 복사)                                      |
-| ~~customer_passenger ↔ flight_passenger_manifest~~   | ~~_ : _~~    | ⚠️ **제거됨 (v2.2.0)** — 임베디드 통합                                                                                        |
-| crew_member ↘ operation_schedule.crew_assignments[]  | _ : _        | **v2.2.0**: 임베디드 리스트 참조. 동일 시간대 중복 금지(B-002)                                                                |
-| ~~operation_schedule → operation_crew~~              | ~~1 : \*~~   | ⚠️ **제거됨 (v2.2.0)** — 임베디드 통합                                                                                        |
-| ~~crew_member → operation_crew~~                     | ~~1 : \*~~   | ⚠️ **제거됨 (v2.2.0)** — 임베디드 통합                                                                                        |
-| operation_schedule → operation_flightplan            | 1 : 1        | 운항은 정확히 1개의 비행계획서 보유                                                                                           |
-| operation_schedule → weight_balance                  | 1 : \*       | 운항은 여러 W&B 이력을 가질 수 있음                                                                                           |
-| operation_schedule → briefing_sheet                 | 1 : 1        | 운항은 정확히 1개의 브리핑 자료 보유                                                                                          |
-| operation_schedule → daily_operation_log             | \* : 1       | 여러 운항이 1일 로그에 속함                                                                                                   |
-| aircraft_info → operation_schedule                   | 1 : \*       | 기체는 여러 운항에 배정                                                                                                       |
+| reservation_contract → operational_schedule          | 1 : \*       | **v2.5.0**: 계약 1건이 여러 운항편을 직접 보유 (`operational_schedule.reservation_contract_id`, nullable, B-007 독립 생성 허용) |
+| customer_passenger ↘ operational_schedule.passenger_list | _ : _    | **v2.5.0**: JSONB 임베디드 리스트 (SchedulePassengerEntry). 운항 시점 스냅샷 보존                                              |
+| crew_member ↘ operational_schedule.crew_list         | _ : _        | **v2.5.0**: JSONB 임베디드 리스트 (CrewResponse). 동일 시간대 중복 금지(B-002)                                                |
+| operational_schedule → flightplan                    | 1 : \*       | **v2.5.0**: 1:N + version 이력. 응답은 최신 fplId 합성 필드로 제공                                                            |
+| operational_schedule → weight_balance                | 1 : \*       | **v2.5.0**: 1:N + version 이력. 응답은 최신 wbId 합성 필드로 제공                                                             |
+| operational_schedule → briefing_sheet                | 1 : \*       | **v2.5.0**: 1:N + version 이력. 응답은 최신 briefingSheetId 합성 필드로 제공                                                  |
+| operational_schedule → daily_operation_log           | \* : 1       | 여러 운항이 1일 로그에 속함                                                                                                   |
+| operational_schedule → ops_clearance                 | 1 : \*       | 운항이 여러 운항허가를 가질 수 있음 (신규 v2.5.0)                                                                             |
+| aircraft_info → operational_schedule                 | 1 : \*       | 기체는 여러 운항에 배정                                                                                                       |
 | crew_member → crew_experience                        | 1 : \*       | 승무원은 여러 기종별 경력 보유                                                                                                |
-| heliport_info → heliport_clearance                   | 1 : \*       | 헬리포트는 여러 인가 이력 보유                                                                                                |
-| heliport_info → operation_schedule (origin)          | 1 : \*       | 헬리포트는 여러 운항의 출발지                                                                                                 |
-| heliport_info → operation_schedule (destination)     | 1 : \*       | 헬리포트는 여러 운항의 목적지                                                                                                 |
-| weather_cache → briefing_sheet                      | \* : 0..1    | 기상 캐시는 브리핑에 참조될 수 있음                                                                                           |
-| file_metadata ↔ 문서 엔티티                          | 1 : 1        | 각 문서(briefing_sheet, operation_flightplan, weight_balance, daily_operation_log)는 파일 메타데이터 1개 소유                |
+| heliport_info → clearance                            | 1 : \*       | 헬리포트는 여러 인가 이력 보유                                                                                                |
+| heliport_info → operational_schedule (origin)        | 1 : \*       | 헬리포트는 여러 운항의 출발지                                                                                                 |
+| heliport_info → operational_schedule (destination)   | 1 : \*       | 헬리포트는 여러 운항의 목적지                                                                                                 |
+| heliport_info → military_permit                      | 1 : \*       | 헬리포트는 여러 군허가를 가질 수 있음 (신규 v2.5.0)                                                                           |
+| waypoint ↔ military_permit.waypoint_sequence         | _ : _        | 군허가 경로의 웨이포인트 시퀀스 참조 (신규 v2.5.0)                                                                            |
+| weather_cache → briefing_sheet                       | \* : 0..1    | 기상 캐시는 브리핑에 참조될 수 있음                                                                                           |
 
 ---
 
@@ -830,54 +1091,55 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 
 **규칙 B-001**: 기종 한정자격 보유 필수
 
-- operation_schedule.crew_assignments[] 에 crew_member 를 추가할 때, 해당 crew_member 는 operation_schedule 의 기체 기종에 대한 crew_experience 레코드를 반드시 보유해야 함
+- operational_schedule.crew_list 에 crew_member 를 추가할 때, 해당 crew_member 는 operational_schedule 의 기체 기종에 대한 crew_experience 레코드를 반드시 보유해야 함
 - qualification_status 가 QUALIFIED 인 경우만 추가 가능
 
 **규칙 B-002**: 시간대별 중복 배정 금지
 
-- 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 crew_member 가 여러 operation_schedule 의 crew_assignments[] 에 동시 등장할 수 없음
+- 동일 시간대(겹치는 flight_date/etd ~ ata)에 한 crew_member 가 여러 operational_schedule 의 crew_list 에 동시 등장할 수 없음
 
 **규칙 B-003**: PIC 필수, SIC 선택
 
-- operation_schedule.crew_assignments[].role 이 'pic' 인 항목은 운항마다 정확히 1건 필수
-- operation_schedule.crew_assignments[].role 이 'sic' 인 항목은 선택 (0~1건)
+- operational_schedule.crew_list[].role 이 'PIC' 인 항목은 운항마다 정확히 1건 필수
+- operational_schedule.crew_list[].role 이 'SIC' 인 항목은 선택 (0~1건)
+- 역할은 대문자 (PIC / SIC / MECHANIC)
 
 ### 5.2 항공기 배정 규칙
 
 **규칙 B-004**: 상태 기반 배정 가능성
 
-- aircraft_info.status가 AVAILABLE인 경우에만 operation_schedule 배정 가능
+- aircraft_info.status가 AVAILABLE인 경우에만 operational_schedule 배정 가능
 - MAINTENANCE, GROUNDED 상태의 항공기는 배정 불가
 
 **규칙 B-005**: 시간대별 중복 배정 금지
 
-- 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 aircraft_info를 여러 operation_schedule에 배정할 수 없음
+- 동일 시간대(겹치는 flight_date/etd ~ ata)에 한 aircraft_info를 여러 operational_schedule에 배정할 수 없음
 
 ### 5.3 예약 → 스케줄 전환 규칙
 
 **규칙 B-006**: Confirmed 상태에서만 스케줄 생성
 
-- reservation_contract.status 가 CONFIRMED 일 때, 디스패처가 해당 계약에 연결된 operation_schedule 을 생성 가능
-- operation_schedule.reservation_contract_id 로 계약-운항 관계 추적
+- reservation_contract.status 가 CONFIRMED 일 때, 디스패처가 해당 계약에 연결된 operational_schedule 을 생성 가능
+- operational_schedule.reservation_contract_id 로 계약-운항 관계 추적
 
 **규칙 B-007**: 스케줄 독립 생성 허용
 
-- operation_schedule 을 계약 없이 직접 생성할 수 있음 (reservation_contract_id = NULL)
+- operational_schedule 을 계약 없이 직접 생성할 수 있음 (reservation_contract_id = NULL)
 
 **규칙 B-008**: 예약 취소 시 스케줄 상태 변경
 
-- reservation_contract.status 가 CANCELED 로 전환되면, 연관된 모든 operation_schedule 은 CANCELED 상태로 변경
+- reservation_contract.status 가 CANCELED 로 전환되면, 연관된 모든 operational_schedule 은 CANCELED 상태로 변경
 
 **규칙 B-009**: 모든 스케줄 완료 시 계약 자동 완료
 
-- reservation_contract 에 연결된 모든 operation_schedule 이 FINISHED 가 되면, reservation_contract.status 는 자동으로 COMPLETED 로 전환 가능
+- reservation_contract 에 연결된 모든 operational_schedule 이 FINISHED 가 되면, reservation_contract.status 는 자동으로 COMPLETED 로 전환 가능
 
 ### 5.4 운항 상태 전환 규칙
 
 **규칙 B-010**: PENDING → PLANNED 자동 전환
 
-- operation_schedule 생성 직후 상태는 PENDING
-- aircraft_info_id 와 PIC(`crew_assignments[].role='pic'` 항목 1건) 가 모두 배정되면 자동으로 PLANNED 로 전환
+- operational_schedule 생성 직후 상태는 PENDING
+- aircraft_id 와 PIC(`crew_list[].role='PIC'` 항목 1건) 가 모두 배정되면 자동으로 PLANNED 로 전환
 
 **규칙 B-011**: PLANNED → CONFIRMED 조건부 전환
 
@@ -885,60 +1147,59 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 
 **규칙 B-012**: ATD 기록 시 IN_FLIGHT 전환
 
-- operation_schedule.actual_departure (ATD)가 기록되면 status는 자동으로 IN_FLIGHT로 전환
+- operational_schedule.atd (실제 출발 시각)가 기록되면 status는 자동으로 IN_FLIGHT로 전환
 
 **규칙 B-013**: ATA 기록 시 FINISHED 전환
 
-- operation_schedule.actual_arrival (ATA) 가 기록되면 status 는 자동으로 FINISHED 로 전환
-- 이때 crew_assignments[] 의 PIC 및 SIC crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
+- operational_schedule.ata (실제 도착 시각) 가 기록되면 status 는 자동으로 FINISHED 로 전환
+- 이때 crew_list[] 의 PIC 및 SIC crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
 
 **규칙 B-014**: 취소 상태 전환
 
-- operation_schedule은 IN_FLIGHT 상태를 제외한 모든 상태에서 CANCELED로 전환 가능
+- operational_schedule은 IN_FLIGHT 상태를 제외한 모든 상태에서 CANCELED로 전환 가능
 
 ### 5.5 탑승객 정보 관리 규칙
 
 **규칙 B-015**: 탑승객 마스터는 원본 데이터 보유
 
 - customer_passenger는 개인 정보의 원본
-- soft delete 적용: deleted_at 필드로 논리적 삭제
 
 **규칙 B-016**: 운항 탑승객 명단은 스냅샷 (임베디드)
 
-- operation_schedule 생성/탑승 확정 시, 해당 운항의 탑승객을 operation_schedule.passengers[] 에 임베디드 항목으로 기록
-- 각 항목은 customer_passenger_id 외에도 name_snapshot, contact_snapshot 을 함께 복사 보존
-- 이후 customer_passenger 원본이 변경/삭제되어도 과거 운항 기록의 passengers[] 는 변경되지 않음 (규제 제출용 증거 자료)
+- operational_schedule 생성/탑승 확정 시, 해당 운항의 탑승객을 operational_schedule.passenger_list 에 임베디드 항목(SchedulePassengerEntry)으로 기록
+- 각 항목은 passengerId (customer_passenger.email 자연키) 외에도 passengerName, passengerWeight, baggageWeight, seatNo, boardingStatus 를 함께 보존
+- 이후 customer_passenger 원본이 변경/삭제되어도 과거 운항 기록의 passenger_list 는 변경되지 않음 (규제 제출용 증거 자료)
 
 **규칙 B-017**: 탑승객 정보 일관성
 
-- operation_schedule.passengers[] 의 탑승객 목록은 운항 확정 시점에 reservation_contract 합의된 탑승객 리스트와 일치해야 함
+- operational_schedule.passenger_list 의 탑승객 목록은 운항 확정 시점에 reservation_contract 합의된 탑승객 리스트와 일치해야 함
 
 ### 5.6 헬리포트 운영 규칙
 
 **규칙 B-018**: 비활성 헬리포트 차단
 
-- heliport_info.status가 INACTIVE인 경우, 해당 헬리포트를 origin 또는 destination으로 사용하는 신규 예약/스케줄 생성 불가
+- heliport_info.status가 INACTIVE인 경우, 해당 헬리포트를 departure 또는 arrival 으로 사용하는 신규 예약/스케줄 생성 불가
 - 기존 스케줄은 영향받지 않음
 
 **규칙 B-019**: 인가 이력 검증
 
-- operation_schedule 생성 시, origin과 destination의 heliport_clearance가 현재 유효한지 검증
-- clearance_status=ACTIVE이고 valid_from ≤ now ≤ valid_until인 레코드 필수
+- operational_schedule 생성 시, origin과 destination의 clearance가 현재 유효한지 검증
+- status=ACTIVE이고 valid_from ≤ now ≤ valid_to인 레코드 필수
 
 ### 5.7 데이터 무결성 규칙
 
 **규칙 B-020**: 비행시간 자동 갱신
 
-- operation_schedule.status 가 FINISHED 가 되면, crew_assignments[] 에 포함된 PIC 및 SIC 의 crew_member.total_flight_hours 에 실제 비행시간(actual_arrival - actual_departure) 을 추가
+- operational_schedule.status 가 FINISHED 가 되면, crew_list[] 에 포함된 PIC 및 SIC 의 crew_member.total_flight_hours 에 실제 비행시간(ata - atd) 을 추가
 
 **규칙 B-021**: 일일 운항 로그 중복 방지
 
-- daily_operation_log는 operation_date 필드가 UNIQUE
+- daily_operation_log는 log_date 필드가 UNIQUE
 - 동일 날짜에 여러 로그 생성 불가 (수정만 가능)
 
 **규칙 B-022**: 탑승객 데이터 만료
 
-- customer_passenger.data_expiry_date가 경과하면, 자동 삭제 처리 또는 별도 아카이빙 가능
+- customer_passenger.privacy_expiry_date가 경과하면, 자동 삭제 처리 또는 별도 아카이빙 가능
 
 ---
 
@@ -950,13 +1211,14 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 
 - AW139: 어그스타웨스트랜드 AW139
 - H160: 에어버스 H160
+- 429-GX: Bell 429-GX
 - (조직에서 정의한 다른 기종 추가)
 
-**crew_role** (operation_schedule.crew_assignments[].role)
+**crew_role** (operational_schedule.crew_list[].role) — v2.5.0 대문자 정규화
 
-- pic: Pilot in Command (기장)
-- sic: Second in Command (부기장)
-- crew: 일반 승무원/기술진
+- PIC: Pilot in Command (기장)
+- SIC: Second in Command (부기장)
+- MECHANIC: 정비사/기술진
 
 **license_type** (crew_member.license_type)
 
@@ -964,7 +1226,7 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - CPL: Commercial Pilot
 - PPL: Private Pilot
 
-**operation_status** (operation_schedule.status)
+**operation_status** (operational_schedule.status)
 
 - PENDING: 생성 직후, 기본 상태
 - PLANNED: 기장, 항공기 배정 완료
@@ -975,10 +1237,8 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 
 **reservation_contract_type**
 
-- single_trip: 편도 운항
-- package: 패키지 (여러 운항)
-- monthly: 월별 구독형
-- custom: 사용자 정의
+- CHARTER: 전세 운항
+- (자유 입력 가능)
 
 **reservation_contract_status**
 
@@ -990,15 +1250,29 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 
 **heliport_type**
 
-- heliport: 공식 헬기장 (공항, 항공사 시설)
-- hospital: 의료 시설 헬기장 (병원, 응급의료센터)
-- private: 민간 시설 헬기장 (기업, 호텔)
-- offshore: 해상 플랫폼 헬기장 (석유, 가스 시설)
+- PUBLIC: 공식 헬기장 (공항, 항공사 시설)
+- PRIVATE: 민간 시설 헬기장 (기업, 호텔)
+- HOSPITAL: 의료 시설 헬기장 (병원, 응급의료센터)
+- MILITARY: 군용 헬리포트
+- AIRPORT: 공항
+- (자유 분류 가능)
 
 **heliport_status**
 
 - ACTIVE: 운영 중
 - INACTIVE: 비활성
+
+**clearance_type**
+
+- LANDING: 착륙 허가
+- OVERNIGHT: 야박 허가
+- (자유 입력 가능)
+
+**clearance_status**
+
+- ACTIVE: 유효
+- EXPIRED: 만료
+- SUSPENDED: 정지
 
 **aircraft_status**
 
@@ -1019,12 +1293,12 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - EXPIRED: 자격 만료
 - SUSPENDED: 자격 정지
 
-**customer_group** (customer_passenger.group)
+**passenger_group** (customer_passenger 구분 필드)
 
-- internal: 내부 임직원
-- external: 외부 고객
+- INTERNAL: 내부 임직원
+- EXTERNAL: 외부 고객
 
-**consent_status**
+**privacy_consent**
 
 - AGREED: 동의함
 - PENDING: 대기 중
@@ -1036,22 +1310,32 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - SUSPENDED: 거래 중단
 - INACTIVE: 비활성
 
-**upload_status** (file_metadata.upload_status)
+**boarding_status** (SchedulePassengerEntry.boardingStatus)
 
-- PENDING: 업로드 진행 중
-- COMPLETED: 완료
-- FAILED: 실패
+- BOOKED: 예약됨
+- CHECKED_IN: 체크인
+- BOARDED: 탑승 완료
+- NO_SHOW: 미탑승
+- CANCELED: 취소
 
-**document_type** (file_metadata.document_type)
+**member_type** (crew_member.member_type)
 
-FE 사용 기준 10종. PK 분류 (sync-api 2026-05-27 BE v0.61.2 — LOGBOOK 의 PK 가 `employeeNo` → `registrationNo` 로 전환):
+- INTERNAL: 내부 승무원
+- EXTERNAL: 외부 계약 승무원
 
-- _scheduleId 키_: `FPL` / `WB` / `BRIEFING_SHEET` / `PASSENGER_MANIFEST` / `TAKEOFF_LANDING_PERMIT`
-- _date 키_: `DAILY_FLIGHT_LOG`
-- _employeeNo 키_: `FLIGHT_CAREER_CERTIFICATE` / `FLIGHT_EXPERIENCE_CERTIFICATE` / `FLIGHT_EXPERIENCE_RETENTION`
-- _registrationNo 키_: `LOGBOOK` — pilot 단위에서 기단(항공기) 단위로 전환. `DocumentResponse.registrationNo` 정식 필드로 aircraft join.
+**document_type** (DocumentResponse.type) — v2.6.0 통합 11종
 
-> BE swagger enum 에 `CREW_INFO` 잔존 (endpoint path 는 이미 제거됨). FE 는 사용 안 함. BE 정리 시점에 enum 도 함께 제거 예정.
+- FPL: 비행계획서
+- WB: 중량평형
+- BRIEFING_SHEET: 운항 브리핑
+- DAILY_FLIGHT_LOG: 일일 운항 로그
+- LOGBOOK: 파일럿 로그북 (기단 단위, v0.61.2)
+- TAKEOFF_LANDING_PERMIT: 이착륙 허가
+- FLIGHT_CAREER_CERTIFICATE: 비행경력증명서
+- FLIGHT_EXPERIENCE_CERTIFICATE: 비행경험증명서
+- FLIGHT_EXPERIENCE_RETENTION: 비행경험유지증명서
+- PASSENGER_MANIFEST: 탑승객 명단
+- AIRWORTHINESS_CERTIFICATE: 감항증명서 (신규 v2.6.0)
 
 **event_category** (system_event_log.event_category)
 
@@ -1066,7 +1350,26 @@ BE free-string. FE 는 `lib/status.ts` 에서 받은 문자열을 그대로 표�
 
 **severity** (system_event_log.severity)
 
-- INFO / WARN / ERROR / CRITICAL / DEBUG (FE `EVENT_SEVERITY` 매핑 — BE 도메인 확정 대기)
+- INFO
+- WARN
+- ERROR
+- CRITICAL
+- DEBUG
+
+**permit_status** (military_permit.status)
+
+- ACTIVE: 유효
+- EXPIRED: 만료
+- SUSPENDED: 정지
+
+> `ops_clearance.status` 는 별개 — BE swagger 상 free-string (관측 예시 `APPROVED`, `@enum` 없음). enum 미확정, ⚠️ BE 협의 필요.
+
+**weather_data_type** (weather_cache.data_type)
+
+- METAR: 메타 정보
+- TAF: 예보
+- NOTAM: NOTAM
+- SIGMET: 시그멧
 
 ---
 
@@ -1079,19 +1382,19 @@ customer_company (거래처)
     ↓ (계약 체결)
 reservation_contract (예약 계약, status: CONFIRMED)
     └─ → (디스패처가 계약 기반으로 운항편 직접 생성, B-006)
-        operation_schedule (운항 스케줄, 1:N)
-            ├─ origin/destination/estimated_departure/estimated_arrival (편 단위 정보)
-            ├─ aircraft_info (기체 배정)
-            ├─ crew_assignments[] (임베디드: PIC 필수, SIC/Crew 선택)
-            ├─ passengers[] (임베디드 스냅샷: name_snapshot/contact_snapshot 복사)
-            ├─ operation_flightplan (비행계획서)
-            ├─ briefing_sheet (브리핑 자료)
-            ├─ weight_balance (W&B 계산)
+        operational_schedule (운항 스케줄, 1:N)
+            ├─ flight_date/etd/eta/atd/ata (편 단위 정보)
+            ├─ aircraft_id (기체 배정)
+            ├─ crew_list[] JSONB (임베디드: CrewResponse — PIC 필수, SIC/MECHANIC 선택)
+            ├─ passenger_list[] JSONB (임베디드 스냅샷: SchedulePassengerEntry)
+            ├─ flightplan (1:N + version, fplId 합성)
+            ├─ briefing_sheet (1:N + version, briefingSheetId 합성)
+            ├─ weight_balance (1:N + version, wbId 합성)
             │
             └─ → (실제 운항)
-                actual_departure 기록 → status: IN_FLIGHT
-                actual_arrival 기록 → status: FINISHED
-                    └─ crew_assignments[] PIC/SIC 의 crew_member.total_flight_hours 자동 갱신
+                atd 기록 → status: IN_FLIGHT
+                ata 기록 → status: FINISHED
+                    └─ crew_list[] PIC/SIC 의 crew_member.total_flight_hours 자동 갱신
                     └─ reservation_contract.status: COMPLETED (계약 내 모든 편 FINISHED 시)
 ```
 
@@ -1099,62 +1402,98 @@ reservation_contract (예약 계약, status: CONFIRMED)
 
 ```
 crew_member (승무원)
-    ├─ employee_number, name, license_type
+    ├─ employee_no (자연키), name, license_type
     ├─ total_flight_hours (누적 시간)
     │
     ├─ crew_experience[] (기종별 경력)
     │   ├─ aircraft_type (자격 보유 기종)
-    │   ├─ total_hours (기종별 누적 시간)
-    │   └─ qualification_status (QUALIFIED 필수)
+    │   ├─ flight_hours (기종별 누적 시간)
+    │   └─ status (QUALIFIED 필수)
     │
-    ├─ operation_schedule.crew_assignments[] 임베디드 항목으로 배정
-    │   └─ { crew_member_id, role (PIC/SIC/CREW), duty_notes }
+    ├─ operational_schedule.crew_list[] 임베디드 항목(CrewResponse)으로 배정
+    │   └─ { crewId(employeeNo), role(PIC/SIC/MECHANIC), assignedAt, assignedBy }
     │
-    └─ operation_schedule.status=FINISHED 시
+    └─ operational_schedule.status=FINISHED 시
         └─ total_flight_hours 자동 갱신
 ```
 
-### 7.3 헬리포트 및 항공기 관점
+### 7.3 문서 엔티티 버전 관리 (1:N + version)
 
 ```
-heliport_info (헬리포트)
-    ├─ heliport_code, heliport_name
-    ├─ status (ACTIVE/INACTIVE)
+operational_schedule (1건)
+    ├─ flightplan (1:N + version 이력)
+    │   ├─ id=uuid-v1, version=1, ...
+    │   ├─ id=uuid-v2, version=2, ... (최신)
+    │   └─ id=uuid-v3, version=3, ... (최신)
     │
-    ├─ heliport_clearance[] (이·착륙 인가 이력)
-    │   ├─ clearance_type (TAKEOFF, LANDING, BOTH)
-    │   ├─ valid_from, valid_until
-    │   └─ clearance_status (ACTIVE 필수)
+    ├─ briefing_sheet (1:N + version 이력)
+    │   ├─ id=uuid-b1, version=1, ...
+    │   └─ id=uuid-b2, version=2, ... (최신)
     │
-    ├─ operation_schedule의 origin
-    └─ operation_schedule의 destination
+    └─ weight_balance (1:N + version 이력)
+        ├─ id=uuid-w1, version=1, ...
+        └─ id=uuid-w2, version=2, ... (최신)
 
-aircraft_info (기체)
-    ├─ registration_mark, aircraft_type
-    ├─ home_base_heliport_id
-    ├─ status (AVAILABLE 필수)
-    │
-    └─ operation_schedule에 배정
-        ├─ 동일 시간대 중복 배정 금지
-        └─ status변경에 따라 availability 제어
+→ ScheduleResponse.fplId/briefingSheetId/wbId 는 "최신 version row 의 id" 합성 필드
+  (DB 컬럼 없음, API 응답 시 조회해서 채움)
 ```
 
 ### 7.4 탑승객 관리 데이터 흐름
 
 ```
 customer_passenger (탑승객 마스터, 원본 데이터)
-    ├─ name, contact, group
-    ├─ consent_status (AGREED/PENDING/WITHDRAWN)
-    ├─ data_expiry_date
-    └─ deleted_at (soft delete)
+    ├─ email (자연키)
+    ├─ passenger_name, phone, weight_kg
+    ├─ privacy_consent (AGREED/PENDING/WITHDRAWN)
+    ├─ privacy_expiry_date
+    └─ (soft delete 지원)
 
     ↓ (운항 시점에 임베디드 스냅샷 생성)
 
-operation_schedule.passengers[] (운항 탑승객 명단, 임베디드 리스트)
-    ├─ customer_passenger_id (원본 참조)
-    ├─ name_snapshot, contact_snapshot (운항 당시 값 복사 보존)
-    ├─ seat_number, notes
+operational_schedule.passenger_list[] (운항 탑승객 명단, JSONB 임베디드)
+    ├─ passengerId (customer_passenger.email 자연키 참조)
+    ├─ passengerName (탑승객 이름 snapshot)
+    ├─ passengerWeight (체중 snapshot)
+    ├─ baggageWeight (수하물 snapshot)
+    ├─ seatNo (좌석 snapshot)
+    ├─ boardingStatus (BOOKED/CHECKED_IN/BOARDED/NO_SHOW/CANCELED)
     └─ (스냅샷이므로 이후 원본 변경/삭제와 무관)
+```
+
+### 7.5 일일 운항 로그 (Daily Operation Log)
+
+```
+daily_operation_log (log_date UNIQUE, 날짜 단위 운영 요약)
+    ├─ log_date (자연키 + UNIQUE)
+    ├─ schedule_id (FK, nullable — 독립 로그 이벤트 시)
+    ├─ version (1부터 시작)
+    │
+    ├─ 편수 지표:
+    │  ├─ total_flights
+    │  ├─ completed_flights
+    │  ├─ cancelled_flights
+    │  └─ delayed_flights
+    │
+    ├─ 시간/인원/연료:
+    │  ├─ total_flight_time (decimal h)
+    │  ├─ total_passengers (int)
+    │  └─ total_fuel_consumed (decimal L)
+    │
+    ├─ 기상/NOTAM:
+    │  ├─ weather_summary (text)
+    │  └─ notam_info (text)
+    │
+    ├─ 당직 정보:
+    │  ├─ duty_dispatcher (string)
+    │  ├─ duty_manager (string)
+    │  └─ standby_crew (JSONB)
+    │
+    └─ 기타:
+       ├─ issues (발생 이슈)
+       ├─ remarks (비고)
+       └─ handover_notes (인수인계 메모)
+
+→ v2.5.0: morning/day/evening/night_duty_summary (폐기) → 통합 single row
 ```
 
 ---
@@ -1163,51 +1502,61 @@ operation_schedule.passengers[] (운항 탑승객 명단, 임베디드 리스트
 
 ### 8.1 Unique Constraints
 
-| 필드                         | 테이블               | 설명                |
-| ---------------------------- | -------------------- | ------------------- |
-| registration_mark            | aircraft_info        | 항공기 등록부호     |
-| employee_number              | crew_member          | 승무원 사원번호     |
-| heliport_code                | heliport_info        | 헬리포트 코드       |
-| company_name                 | customer_company     | 거래처명            |
-| business_registration_number | customer_company     | 사업자 등록번호     |
-| contract_number              | reservation_contract | 계약 번호           |
-| operation_date               | daily_operation_log  | 일일 로그 기준 날짜 |
-| setting_key                  | app_setting          | 시스템 설정 키      |
+| 필드                    | 테이블               | 설명                      |
+| ----------------------- | -------------------- | ------------------------- |
+| registration_no         | aircraft_info        | 항공기 등록번호           |
+| employee_no             | crew_member          | 승무원 사원번호           |
+| heliport_code           | heliport_info        | 헬리포트 코드             |
+| business_no             | customer_company     | 사업자 등록번호           |
+| email                   | customer_passenger   | 탑승객 이메일 (자연키)    |
+| contract_no             | reservation_contract | 계약 번호                 |
+| permit_no               | military_permit      | 군허가 번호               |
+| clearance_no            | ops_clearance        | 운항허가 번호             |
+| waypointCode            | waypoint             | 웨이포인트 코드           |
+| log_date                | daily_operation_log  | 일일 로그 기준 날짜       |
+| setting_key             | app_setting          | 시스템 설정 키            |
 
 ### 8.2 Foreign Key Constraints
 
-| 관계                                      | ON DELETE | 설명                                                                |
-| ----------------------------------------- | --------- | ------------------------------------------------------------------- |
-| reservation_contract → customer_company   | RESTRICT  | 고객사 삭제 시 계약 삭제 불가                                       |
-| operation_schedule → reservation_contract | SET NULL  | **v2.2.0**: 계약 삭제 시 운항의 계약 참조만 제거 (운항 자체는 보존) |
-| operation_flightplan → operation_schedule | CASCADE   | 운항 삭제 시 비행계획서 자동 삭제                                   |
-| briefing_sheet → operation_schedule      | CASCADE   | 운항 삭제 시 브리핑 자동 삭제                                       |
-| weight_balance → operation_schedule       | CASCADE   | 운항 삭제 시 W&B 자동 삭제                                          |
-| daily_operation_log → operation_date      | -         | 날짜는 유니크하며 단일 레코드                                       |
-| crew_experience → crew_member             | CASCADE   | 승무원 삭제 시 기종별 경력 자동 삭제                                |
-| heliport_clearance → heliport_info        | CASCADE   | 헬리포트 삭제 시 인가 이력 자동 삭제                                |
+| 관계                                      | ON DELETE | 설명                                                                  |
+| ----------------------------------------- | --------- | --------------------------------------------------------------------- |
+| reservation_contract → customer_company   | RESTRICT  | 고객사 삭제 시 계약 삭제 불가                                         |
+| operational_schedule → reservation_contract | SET NULL  | **v2.5.0**: 계약 삭제 시 운항의 계약 참조만 제거 (운항 자체는 보존)  |
+| flightplan → operational_schedule         | CASCADE   | 운항 삭제 시 비행계획서 자동 삭제                                     |
+| briefing_sheet → operational_schedule     | CASCADE   | 운항 삭제 시 브리핑 자동 삭제                                         |
+| weight_balance → operational_schedule     | CASCADE   | 운항 삭제 시 W&B 자동 삭제                                            |
+| daily_operation_log → (날짜)              | -         | 날짜는 유니크하며 단일 레코드                                         |
+| crew_experience → crew_member             | CASCADE   | 승무원 삭제 시 기종별 경력 자동 삭제                                  |
+| clearance → heliport_info                 | CASCADE   | 헬리포트 삭제 시 인가 이력 자동 삭제                                  |
+| military_permit → heliport_info (departure/arrival) | RESTRICT | 헬리포트 삭제 시 군허가 삭제 불가 |
+| ops_clearance → operational_schedule      | SET NULL  | 운항 삭제 시 운항허가 참조만 제거                                     |
 
-> **v2.2.0 임베디드 리스트 무결성**: `operation_schedule.crew_assignments[].crew_member_id` / `operation_schedule.passengers[].customer_passenger_id` 는 임베디드 참조이므로 별도 FK 가 아니나, 애플리케이션 레이어에서 유효성 검증(존재·자격·중복) 필수. customer_passenger 는 soft delete 이므로 마스터가 삭제되어도 임베디드 스냅샷은 그대로 보존됨.
+> **v2.5.0 임베디드 JSONB 무결성**: `operational_schedule.crew_list[].crewId` / `passenger_list[].passengerId` 는 임베디드 참조이므로 별도 FK 가 아니나, 애플리케이션 레이어에서 유효성 검증(존재·자격·중복) 필수. customer_passenger 는 soft delete (privacy_expiry) 지원이므로 마스터가 만료되어도 임베디드 스냅샷은 그대로 보존됨.
 
 ### 8.3 인덱스 전략
 
 **성능 인덱스** (조회 최적화):
 
-- aircraft_info.registration_mark (항공기 검색)
+- aircraft_info.registration_no (항공기 검색)
 - aircraft_info.status (상태별 조회)
-- crew_member.employee_number (승무원 검색)
+- crew_member.employee_no (승무원 검색)
+- crew_member.status (상태별 조회)
 - heliport_info.heliport_code (헬리포트 검색)
-- customer_company.company_name (고객사 검색)
-- reservation_contract.contract_number (계약 검색)
-- reservation_contract.customer_company_id (고객별 계약 조회)
-- operation_schedule.status (상태별 집계)
-- operation_schedule.estimated_departure (시간 범위 조회)
-- operation_schedule.aircraft_info_id (항공기별 스케줄)
-- operation_schedule.origin_heliport_id, destination_heliport_id (노선별 조회)
-- operation_schedule.reservation_contract_id (계약별 운항 조회)
-- daily_operation_log.operation_date (날짜별 조회)
+- customer_company.business_no (고객사 검색)
+- customer_passenger.email (탑승객 검색)
+- reservation_contract.contract_no (계약 검색)
+- reservation_contract.company_id (고객별 계약 조회)
+- operational_schedule.status (상태별 집계)
+- operational_schedule.flight_date (날짜 범위 조회)
+- operational_schedule.etd / eta (시간 범위 조회)
+- operational_schedule.aircraft_id (항공기별 스케줄)
+- operational_schedule.departure_heliport_id / arrival_heliport_id (노선별 조회)
+- operational_schedule.reservation_contract_id (계약별 운항 조회)
+- daily_operation_log.log_date (날짜별 조회)
+- military_permit.permit_no (군허가 검색)
+- waypoint.waypoint_code (웨이포인트 검색)
 
-> **v2.2.0 임베디드 리스트 인덱스**: `operation_schedule.crew_assignments[].crew_member_id` / `operation_schedule.passengers[].customer_passenger_id` 는 임베디드 항목이므로 BE 가 사용하는 DB 엔진에 따라 별도 GIN/JSON 경로 인덱스 또는 보조 매핑 테이블 운영이 필요할 수 있음 — 승무원별/탑승객별 운항 이력 조회 성능 검증 후 결정.
+> **v2.5.0 JSONB 임베디드 리스트 인덱스**: `operational_schedule.crew_list[].crewId` / `passenger_list[].passengerId` 는 임베디드 항목이므로 BE 가 사용하는 DB 엔진에 따라 GIN 인덱스 (PostgreSQL) 또는 보조 매핑 테이블 운영이 필요할 수 있음 — 승무원별/탑승객별 운항 이력 조회 성능 검증 후 결정.
 
 ---
 
@@ -1222,7 +1571,7 @@ operation_schedule.passengers[] (운항 탑승객 명단, 임베디드 리스트
 ```
 aircraft_maintenance {
     id (PK, UUID)
-    aircraft_info_id (FK)
+    aircraft_info_id (FK, registration_no)
     maintenance_type (routine, repair, inspection)
     maintenance_date (Date)
     description (String)
@@ -1253,23 +1602,27 @@ flight_cost {
 ### 10.1 스키마 버전 관리
 
 1. **초기 데이터 로드**: aircraft_info, heliport_info, crew_member, customer_company 등 마스터 데이터 먼저 로드
-2. **운영 데이터 이행**: 기존 시스템의 예약/운항 데이터를 새 구조로 변환 — reservation_schedule 데이터는 operation_schedule 로 1:1 이행, flight_passenger_manifest 데이터는 operation_schedule.passengers[] 임베디드로 이행 (이행 시점에 customer_passenger 로부터 name/contact 를 snapshot 으로 복사), operation_crew 데이터는 operation_schedule.crew_assignments[] 로 이행
-3. **임베디드 스냅샷 보존**: passengers[].name_snapshot/contact_snapshot 이 이행 시점 마스터 값을 정확히 복사했는지 검증
+2. **운영 데이터 이행**: 기존 시스템의 예약/운항 데이터를 새 구조로 변환
+   - reservation_schedule 데이터 → operational_schedule 로 1:1 이행
+   - flight_passenger_manifest 데이터 → operational_schedule.passenger_list[] 임베디드로 이행 (이행 시점에 customer_passenger 로부터 snapshot 복사)
+   - operation_crew 데이터 → operational_schedule.crew_list[] 임베디드로 이행
+3. **임베디드 스냅샷 보존**: passenger_list[].passengerName/passengerWeight/baggageWeight 이 이행 시점 마스터 값을 정확히 복사했는지 검증
 4. **관계 검증**: 모든 FK 관계 및 제약조건 검증
 
 ### 10.2 배포 순서
 
 1. **스키마 생성**: 모든 테이블 및 인덱스 생성 (롤백 계획 수립)
-2. **마스터 데이터**: aircraft_info, heliport_info, crew_member, customer_company 로드
-3. **운영 데이터**: reservation_contract, operation_schedule (crew_assignments[]/passengers[] 임베디드 포함) 이행
-4. **문서 데이터**: operation_flightplan, briefing_sheet, weight_balance, daily_operation_log 이행
-5. **검증 및 테스트**: FK, UNIQUE 제약 검증 및 비즈니스 규칙 테스트, 임베디드 스냅샷 무결성 검증
+2. **마스터 데이터**: aircraft_info, heliport_info, crew_member, customer_company, waypoint 로드
+3. **운영 데이터**: reservation_contract, operational_schedule (crew_list/passenger_list 임베디드 포함) 이행
+4. **문서 데이터**: flightplan, briefing_sheet, weight_balance, daily_operation_log 이행
+5. **부가 데이터**: military_permit, clearance, ops_clearance 로드
+6. **검증 및 테스트**: FK, UNIQUE 제약 검증 및 비즈니스 규칙 테스트, 임베디드 스냅샷 무결성 검증
 
 ### 10.3 검증 체크리스트
 
-- [ ] v2.2.0 기준 17개 테이블 생성 완료 (reservation_schedule / flight_passenger_manifest / operation_crew 제외)
-- [ ] PK, UK, FK 모두 정의 완료
-- [ ] operation_schedule.crew_assignments / passengers JSON 컬럼 정의 및 검증 로직 구현
+- [ ] v2.5.0 기준 21개 테이블 생성 완료 (deprecated 3종 제외)
+- [ ] PK(자연키), UK, FK 모두 정의 완료
+- [ ] operational_schedule.crew_list / passenger_list JSONB 컬럼 정의 및 검증 로직 구현
 - [ ] NOT NULL 제약 정확함
 - [ ] ON DELETE 정책 설정 완료
 - [ ] 모든 인덱스 생성 완료
@@ -1278,15 +1631,33 @@ flight_cost {
 - [ ] 이력 데이터 마이그레이션 완료
 - [ ] 기존 시스템과의 데이터 매핑 검증
 - [ ] 백업 및 롤백 계획 수립
+- [ ] flightplan/briefing_sheet/weight_balance 버전 이력 검증 (1:N 구조)
+- [ ] daily_operation_log 날짜 UNIQUE 제약 검증
 
 ---
 
-## 11. 참고 자료
+## 11. v2.5.0 주요 변경 사항 요약
+
+| 항목 | 변경 전 | 변경 후 | 설명 |
+| ---- | ------- | ------- | ---- |
+| **PK 스킴** | UUID 자동생성 | 비즈니스 자연키 | aircraft_info.registrationNo / crew_member.employeeNo / customer_company.businessNo / customer_passenger.email / heliport_info.heliportCode / reservation_contract.contractNo / military_permit.permitNo / ops_clearance.clearanceNo / waypoint.waypointCode 모두 자연키로 전환. id 필드는 호환 shim만 유지 |
+| **테이블명** | operation_schedule | operational_schedule | 명확성 강화 |
+| **승무원 배정** | operation_crew (별도 테이블, N:M) | operational_schedule.crew_list JSONB | CrewResponse[] 임베디드 리스트. role enum 대문자화 (pic/sic/crew → PIC/SIC/MECHANIC) |
+| **탑승객 명단** | flight_passenger_manifest (별도 테이블, N:M) | operational_schedule.passenger_list JSONB | SchedulePassengerEntry[] 임베디드 스냅샷. 필드 확장 (passengerWeight/baggageWeight/boardingStatus 신설) |
+| **문서 엔티티** | 1:1 (flightplan/briefing_sheet/weight_balance) | 1:N + version 이력 | 각 운항별 버전 이력 추적. DB 컬럼 제거, 응답은 fplId/wbId/briefingSheetId 합성 필드로 제공 |
+| **daily_operation_log** | morning/day/evening/night_duty_summary 분리 | 통합 single-row + 필드 확장 | totalFlights/completedFlights/cancelledFlights/delayedFlights/totalFlightTime/totalPassengers/totalFuelConsumed/weatherSummary/issues/remarks/dutyDispatcher/dutyManager/standbyCrew/notamInfo/handoverNotes 신설. 날짜 단위 운영 요약 집계. |
+| **신규 엔티티** | - | military_permit + waypoint | 군 운항 허가 및 경로 웨이포인트 관리 (신규 v2.5.0) |
+| **신규 엔티티** | - | ops_clearance | 운항 허가 추적 (신규 v2.5.0) |
+| **스냅샷 기획** | name_snapshot/contact_snapshot | passengerName/passengerWeight/baggageWeight/boardingStatus | SchedulePassengerEntry JSONB 필드 확장으로 W&B 계산 및 탑승 상태 추적 강화 |
+
+---
+
+## 참고 자료
 
 - [도메인 정의서](./1-domain-definition.md) — 엔티티 상세 정의 및 비즈니스 규칙
 - [PRD](./2-prd.md) — 제품 요구사항 및 기술 스택
 - [프로젝트 구조](./4-project-structure.md) — 코드 구조 및 구현 원칙
-- [실행계획](./7-execution-plan.md) — Phase 별 백엔드 API 연동 체크리스트 및 진행 상황 (구 `100-backend-sync.md` 통합)
+- [실행계획](./7-execution-plan.md) — Phase 별 백엔드 API 연동 체크리스트 및 진행 상황
 - [도메인 관계 가이드 (FE 상세 폼 참조)](./10-domain-relations.md) — 본 ERD를 바탕으로 예약/운항/자원 관계·상태 전환·UX 체크포인트를 추린 FE 개발 참조 요약본
 
 ---
@@ -1295,7 +1666,7 @@ flight_cost {
 
 | 항목             | 내용                |
 | ---------------- | ------------------- |
-| 최종 검토일      | 2026-04-28          |
+| 최종 검토일      | 2026-06-11          |
 | 다음 검토 예정일 | 백엔드 구현 완료 후 |
 | 담당자           | junghoon            |
 | 승인 상태        | 진행 중             |

@@ -1557,6 +1557,20 @@ export function FleetScheduleTimelineView({
                                     </TooltipContent>
                                   </Tooltip>
                                 )}
+                                {/* 회항 표식 — divertedYn=true 일 때 바 우측 바깥에 세로 막대 배지(가로 축소). 색은 §3 시맨틱 warning 토큰. */}
+                                {schedule.divertedYn === true && (
+                                  <div
+                                    className="absolute h-6 w-3 rounded-r-md shadow-sm flex items-center justify-center z-[9] pointer-events-none bg-warning text-warning-foreground"
+                                    style={{
+                                      left: `${((startMinutes + durationMinutes) / 1440) * 100}%`,
+                                      top: "50%",
+                                      transform: "translate(0, -50%)",
+                                    }}
+                                    aria-label="회항"
+                                  >
+                                    <span className="font-bold text-sm leading-none">!</span>
+                                  </div>
+                                )}
                                 {/* ① ATD 마커 — 블럭 위 ▼. 늦음=red, 빠름=blue. 호버 시 시간 차이 툴팁 */}
                                 {showAtdMarker && (
                                   <Tooltip>

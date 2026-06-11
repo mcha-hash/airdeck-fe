@@ -25,6 +25,7 @@ import {
   Plane,
   ExternalLink,
   EyeOff,
+  ChevronLeft,
   ChevronRight,
   ArrowRight,
 } from "lucide-react";
@@ -255,6 +256,24 @@ function enumerateRecurringDates(
   }
   return out;
 }
+
+// Schedules 탭 컴팩트 테이블용 정규화 행 — draft(생성)·schedule(수정) 양 모드를 단일 구조로.
+type ScheduleRow = {
+  key: string;
+  flightDate?: string;
+  label: string;
+  depCode: string;
+  arrCode: string;
+  etdText?: string;
+  etaText?: string;
+  duration: { hours: number; minutes: number } | null;
+  aircraftReg?: string;
+  aircraftModel?: string;
+  status: string;
+  past: boolean;
+  scheduleId?: string;
+  draftIndex?: number;
+};
 
 export function ReservationDetailPanel({
   reservationId,
@@ -725,6 +744,8 @@ export function ReservationDetailPanel({
 
   // 지난 스케줄 표시 토글. 기본 OFF — 화면을 깔끔하게 유지.
   const [showPast, setShowPast] = React.useState(false);
+  // 스케줄 테이블 페이지네이션 — 15개 단위.
+  const [schedulePage, setSchedulePage] = React.useState(1);
   // "운항 스케줄 추가" 카드 본문 접기/펴기. 기본 펼침 (기존 동작 유지).
   const [isAddFormOpen, setIsAddFormOpen] = React.useState(false);
 
@@ -755,6 +776,84 @@ export function ReservationDetailPanel({
     0,
   );
   const pastCount = isCreating ? inDraftsPast : inSchedulesPast;
+
+  // 카드 → 컴팩트 테이블: 두 모드 데이터를 ScheduleRow[] 로 정규화 (행 밀도 ↑, 스크롤 ↓).
+  const scheduleRows: ScheduleRow[] = isCreating
+    ? visibleSortedDraftViews.map(({ draft, originalIndex }, i) => {
+        const aircraft = aircrafts.find(
+          (a) => a.registrationNo === draft.aircraftId,
+        );
+        const etdText = draft.etd ? formatLocalTime(draft.etd) : undefined;
+        const etaText = draft.eta ? formatLocalTime(draft.eta) : undefined;
+        return {
+          key: `draft-${originalIndex}`,
+          flightDate: draft.flightDate,
+          label: `Schedule ${i + 1}`,
+          depCode: draft.departureHeliportId ?? "-",
+          arrCode: draft.arrivalHeliportId ?? "-",
+          etdText,
+          etaText,
+          duration: computeFlightDuration(etdText, etaText),
+          aircraftReg: aircraft?.registrationNo ?? draft.aircraftId,
+          aircraftModel: aircraft?.aircraftModel,
+          status: "PENDING",
+          past: isSchedulePast(draft.flightDate, draft.eta, draft.etd, now),
+          draftIndex: originalIndex,
+        };
+      })
+    : visibleSortedSchedules.map((s, i) => {
+        const etdText = s.etd ? formatLocalTime(s.etd) : undefined;
+        const etaText = s.eta ? formatLocalTime(s.eta) : undefined;
+        return {
+          key: s.id ?? `sch-${i}`,
+          flightDate: s.flightDate,
+          label: s.scheduleNo ?? `Schedule ${i + 1}`,
+          depCode: s.departureHeliportId ?? "-",
+          arrCode: s.arrivalHeliportId ?? "-",
+          etdText,
+          etaText,
+          duration: computeFlightDuration(etdText, etaText),
+          aircraftReg: s.aircraftId,
+          aircraftModel: aircrafts.find(
+            (a) => a.registrationNo === s.aircraftId,
+          )?.aircraftModel,
+          status: s.status ?? "PENDING",
+          past: isSchedulePast(s.flightDate, s.eta, s.etd, now),
+          scheduleId: s.id,
+        };
+      });
+
+  // 빈 상태 메시지 — 모드별·전부 지난편 케이스 구분 (기존 카드 빈상태 문구 유지).
+  const schedulesEmptyMessage = isCreating
+    ? draftSchedules.length === 0
+      ? t({ ko: "아직 추가된 스케줄이 없습니다", en: "No schedules added yet" })
+      : t({
+          ko: `모두 지난 스케줄입니다. '표시' 를 눌러 ${pastCount}건을 확인하세요.`,
+          en: `All ${pastCount} schedule${pastCount === 1 ? " is" : "s are"} in the past. Click 'Show' to view them.`,
+        })
+    : sortedSchedules.length === 0
+      ? t({
+          ko: "해당 예약 기간에 스케줄이 없습니다",
+          en: "No schedules in this reservation period",
+        })
+      : t({
+          ko: `모두 지난 스케줄입니다. '표시' 를 눌러 ${pastCount}건을 확인하세요.`,
+          en: `All ${pastCount} schedule${pastCount === 1 ? " is" : "s are"} in the past. Click 'Show' to view them.`,
+        });
+
+  // 15개 단위 페이지 슬라이스. 행 수가 줄어 현재 페이지가 범위를 벗어나면 보정.
+  const SCHEDULE_PAGE_SIZE = 15;
+  const scheduleTotalPages = Math.max(
+    1,
+    Math.ceil(scheduleRows.length / SCHEDULE_PAGE_SIZE),
+  );
+  React.useEffect(() => {
+    if (schedulePage > scheduleTotalPages) setSchedulePage(scheduleTotalPages);
+  }, [schedulePage, scheduleTotalPages]);
+  const pagedScheduleRows = scheduleRows.slice(
+    (schedulePage - 1) * SCHEDULE_PAGE_SIZE,
+    schedulePage * SCHEDULE_PAGE_SIZE,
+  );
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -1548,415 +1647,239 @@ export function ReservationDetailPanel({
                     )
                   ) : null}
 
-                  {/* 생성 모드: draft 스케줄 목록 */}
-                  {isCreating && visibleSortedDraftViews.length === 0 ? (
+                  {/* 스케줄 목록 — 컴팩트 테이블 (카드 대비 행 밀도 ↑, 스크롤 ↓) */}
+                  {scheduleRows.length === 0 ? (
                     <div
                       className="rounded-lg border border-dashed p-8 text-center"
                       data-testid="schedules-empty"
                     >
                       <p className="text-sm text-muted-foreground">
-                        {draftSchedules.length === 0
-                          ? t({
-                              ko: "아직 추가된 스케줄이 없습니다",
-                              en: "No schedules added yet",
-                            })
-                          : t({
-                              ko: `모두 지난 스케줄입니다. '표시' 를 눌러 ${pastCount}건을 확인하세요.`,
-                              en: `All ${pastCount} schedule${pastCount === 1 ? " is" : "s are"} in the past. Click 'Show' to view them.`,
-                            })}
+                        {schedulesEmptyMessage}
                       </p>
                     </div>
-                  ) : null}
-                  {isCreating
-                    ? visibleSortedDraftViews.map(
-                        ({ draft, originalIndex }, displayIndex) => {
-                          const depHeliport = heliports.find(
-                            (h) => h.heliportCode === draft.departureHeliportId,
-                          );
-                          const arrHeliport = heliports.find(
-                            (h) => h.heliportCode === draft.arrivalHeliportId,
-                          );
-                          const aircraft = aircrafts.find(
-                            (a) => a.registrationNo === draft.aircraftId,
-                          );
-                          const depCode =
-                            depHeliport?.heliportCode ??
-                            draft.departureHeliportId ??
-                            "-";
-                          const arrCode =
-                            arrHeliport?.heliportCode ??
-                            draft.arrivalHeliportId ??
-                            "-";
-                          const past = isSchedulePast(
-                            draft.flightDate,
-                            draft.eta,
-                            draft.etd,
-                            now,
-                          );
-                          return (
-                            <div
-                              key={originalIndex}
-                              className={cn(
-                                "rounded-lg border p-3 space-y-2",
-                                past ? "bg-muted/30 opacity-70" : "bg-card",
-                              )}
-                              data-testid={`draft-schedule-row-${originalIndex}`}
-                            >
-                              {/* 헤더: 식별자 + 상태 + 삭제 */}
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <Badge
-                                    variant="outline"
-                                    className="text-xs font-medium shrink-0"
-                                  >
-                                    Schedule {displayIndex + 1}
-                                  </Badge>
-                                  <StatusBadge
-                                    config={SCHEDULE_STATUS}
-                                    value="PENDING"
-                                  />
-                                  {past && (
-                                    <Badge
-                                      variant="outline"
-                                      className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-xs shrink-0"
-                                    >
-                                      {t({ ko: "지남", en: "Past" })}
-                                    </Badge>
-                                  )}
-                                  {draft.flightDate && (
-                                    <span className="text-xs text-muted-foreground">
-                                      {draft.flightDate}
+                  ) : (
+                    <div className="border border-border rounded-lg overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="bg-muted/50 border-b border-border">
+                            <tr>
+                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                                {t({ ko: "운항일", en: "Date" })}
+                              </th>
+                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                                {t({ ko: "노선", en: "Route" })}
+                              </th>
+                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                                {t({ ko: "기체", en: "Aircraft" })}
+                              </th>
+                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                                {t({ ko: "상태", en: "Status" })}
+                              </th>
+                              <th className="px-3 py-2 text-right font-semibold text-muted-foreground whitespace-nowrap">
+                                {t({ ko: "액션", en: "Actions" })}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pagedScheduleRows.map((row) => (
+                              <tr
+                                key={row.key}
+                                role={row.scheduleId ? "button" : undefined}
+                                tabIndex={row.scheduleId ? 0 : undefined}
+                                className={cn(
+                                  "border-b border-border transition-colors",
+                                  row.scheduleId &&
+                                    "cursor-pointer hover:bg-muted/50",
+                                  row.past && "opacity-70 hover:opacity-100",
+                                )}
+                                onClick={
+                                  row.scheduleId
+                                    ? () => setEditScheduleId(row.scheduleId!)
+                                    : undefined
+                                }
+                                onKeyDown={
+                                  row.scheduleId
+                                    ? (e) => {
+                                        if (
+                                          e.key === "Enter" ||
+                                          e.key === " "
+                                        ) {
+                                          e.preventDefault();
+                                          setEditScheduleId(row.scheduleId!);
+                                        }
+                                      }
+                                    : undefined
+                                }
+                                data-testid={
+                                  row.scheduleId
+                                    ? `schedule-row-${row.scheduleId}`
+                                    : `draft-schedule-row-${row.draftIndex}`
+                                }
+                              >
+                                {/* 운항일 + 식별자 */}
+                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                  <div className="flex flex-col leading-tight">
+                                    <span className="text-foreground">
+                                      {row.flightDate ?? "-"}
                                     </span>
-                                  )}
-                                </div>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 shrink-0"
-                                  onClick={() =>
-                                    setDraftSchedules((prev) =>
-                                      prev.filter(
-                                        (_, i) => i !== originalIndex,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                              {/* 본문: Journey + 기체 */}
-                              <div className="space-y-1.5">
-                                {/* Journey Line */}
-                                <div className="flex items-center gap-1.5">
-                                  {/* 출발 */}
-                                  <div className="flex flex-col items-center min-w-13 rounded-md border bg-muted/40 px-2 py-1">
-                                    <span className="font-mono font-semibold text-sm text-foreground leading-tight">
-                                      {depCode}
-                                    </span>
-                                    <span className="font-mono text-xs text-foreground leading-tight">
-                                      {draft.etd
-                                        ? formatLocalTime(draft.etd)
-                                        : "-"}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground uppercase leading-tight">
-                                      ETD
+                                    <span className="text-[11px] font-mono text-muted-foreground">
+                                      {row.label}
                                     </span>
                                   </div>
-                                  {/* 연결선 + 중앙 아이콘 + 비행시간 */}
-                                  {(() => {
-                                    const duration = computeFlightDuration(
-                                      draft.etd
-                                        ? formatLocalTime(draft.etd)
-                                        : undefined,
-                                      draft.eta
-                                        ? formatLocalTime(draft.eta)
-                                        : undefined,
-                                    );
-                                    return (
-                                      <div className="flex-1 flex flex-col items-center justify-center gap-1">
-                                        <div className="w-full flex items-center">
-                                          <div className="flex-1 border-t border-dashed border-border" />
-                                          <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
-                                          <div className="flex-1 border-t border-dashed border-border" />
-                                        </div>
-                                        {duration ? (
-                                          <span className="rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs font-mono leading-none text-foreground">
-                                            {t(durationLangMap(duration))}
-                                          </span>
-                                        ) : null}
-                                      </div>
-                                    );
-                                  })()}
-                                  {/* 도착 */}
-                                  <div className="flex flex-col items-center min-w-13 rounded-md border bg-muted/40 px-2 py-1">
-                                    <span className="font-mono font-semibold text-sm text-foreground leading-tight">
-                                      {arrCode}
+                                </td>
+                                {/* 노선: DEP etd → ARR eta · 소요 */}
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5 font-mono text-xs">
+                                    <span className="font-semibold text-foreground">
+                                      {row.depCode}
                                     </span>
-                                    <span className="font-mono text-xs text-foreground leading-tight">
-                                      {draft.eta
-                                        ? formatLocalTime(draft.eta)
-                                        : "-"}
+                                    <span className="text-muted-foreground">
+                                      {row.etdText ?? "-"}
                                     </span>
-                                    <span className="text-xs text-muted-foreground uppercase leading-tight">
-                                      ETA
+                                    <Plane className="h-3 w-3 text-primary shrink-0 rotate-45" />
+                                    <span className="font-semibold text-foreground">
+                                      {row.arrCode}
                                     </span>
-                                  </div>
-                                </div>
-                                {/* 기체 정보 */}
-                                {(aircraft?.registrationNo ??
-                                  draft.aircraftId) && (
-                                  <div className="flex items-center gap-1.5">
-                                    <Plane className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                    <span className="font-mono text-xs text-foreground">
-                                      {aircraft?.registrationNo ??
-                                        draft.aircraftId}
+                                    <span className="text-muted-foreground">
+                                      {row.etaText ?? "-"}
                                     </span>
-                                    {aircraft?.aircraftModel && (
-                                      <span className="text-xs text-muted-foreground">
-                                        · {aircraft.aircraftModel}
+                                    {row.duration ? (
+                                      <span className="text-muted-foreground">
+                                        · {t(durationLangMap(row.duration))}
                                       </span>
-                                    )}
+                                    ) : null}
                                   </div>
-                                )}
-                              </div>
-                              {/* 하단: callsign */}
-                              {draft.callsign && (
-                                <div className="pt-1 border-t border-border">
-                                  <span className="text-xs text-muted-foreground">
-                                    Callsign:{" "}
-                                    <span className="font-mono text-foreground">
-                                      {draft.callsign}
-                                    </span>
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        },
-                      )
-                    : null}
-
-                  {/* 수정 모드: 기존 스케줄 목록 */}
-                  {!isCreating && visibleSortedSchedules.length === 0 ? (
-                    <div
-                      className="rounded-lg border border-dashed p-8 text-center"
-                      data-testid="schedules-empty"
-                    >
-                      <p className="text-sm text-muted-foreground">
-                        {sortedSchedules.length === 0
-                          ? t({
-                              ko: "해당 예약 기간에 스케줄이 없습니다",
-                              en: "No schedules in this reservation period",
-                            })
-                          : t({
-                              ko: `모두 지난 스케줄입니다. '표시' 를 눌러 ${pastCount}건을 확인하세요.`,
-                              en: `All ${pastCount} schedule${pastCount === 1 ? " is" : "s are"} in the past. Click 'Show' to view them.`,
-                            })}
-                      </p>
-                    </div>
-                  ) : null}
-                  {!isCreating
-                    ? visibleSortedSchedules.map((schedule, index) => {
-                        const aircraftReg = schedule.aircraftId;
-                        const aircraftModel = aircrafts.find(
-                          (a) => a.registrationNo === schedule.aircraftId,
-                        )?.aircraftModel;
-                        const depCode = schedule.departureHeliportId ?? "-";
-                        const arrCode = schedule.arrivalHeliportId ?? "-";
-                        const past = isSchedulePast(
-                          schedule.flightDate,
-                          schedule.eta,
-                          schedule.etd,
-                          now,
-                        );
-                        return (
-                          <div
-                            key={schedule.id}
-                            role="button"
-                            tabIndex={0}
-                            className={cn(
-                              "rounded-lg border p-3 cursor-pointer transition-all hover:border-primary/50 hover:shadow-sm space-y-2",
-                              past
-                                ? "bg-muted/30 opacity-70 hover:opacity-100"
-                                : "bg-card",
-                            )}
-                            data-testid={`schedule-row-${schedule.id}`}
-                            onClick={() =>
-                              schedule.id && setEditScheduleId(schedule.id)
-                            }
-                            onKeyDown={(e) => {
-                              if (
-                                schedule.id &&
-                                (e.key === "Enter" || e.key === " ")
-                              ) {
-                                e.preventDefault();
-                                setEditScheduleId(schedule.id);
-                              }
-                            }}
-                          >
-                            {/* 헤더: 식별자 + 상태 + 삭제 */}
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Badge
-                                  variant="outline"
-                                  className="text-xs font-medium shrink-0"
-                                >
-                                  {schedule.scheduleNo ??
-                                    `Schedule ${index + 1}`}
-                                </Badge>
-                                <StatusBadge
-                                  config={SCHEDULE_STATUS}
-                                  value={schedule.status}
-                                />
-                                {past && (
-                                  <Badge
-                                    variant="outline"
-                                    className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-xs shrink-0"
-                                  >
-                                    {t({ ko: "지남", en: "Past" })}
-                                  </Badge>
-                                )}
-                                {schedule.flightDate && (
-                                  <span className="text-xs text-muted-foreground">
-                                    {schedule.flightDate}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (schedule.id) {
-                                      window.open(
-                                        `/schedule?id=${encodeURIComponent(schedule.id)}`,
-                                        "_blank",
-                                        "noopener,noreferrer",
-                                      );
-                                    }
-                                  }}
-                                  aria-label="Open in Schedule page"
-                                  data-testid={`schedule-row-open-${schedule.id}`}
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (schedule.id) {
-                                      setDeleteScheduleId(schedule.id);
-                                    }
-                                  }}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            </div>
-                            {/* 본문: Journey + 기체 */}
-                            <div className="space-y-1.5">
-                              {/* Journey Line */}
-                              <div className="flex items-center gap-1.5">
-                                {/* 출발 */}
-                                <div className="flex flex-col items-center min-w-13 rounded-md border bg-muted/40 px-2 py-1">
-                                  <span className="font-mono font-semibold text-sm text-foreground leading-tight">
-                                    {depCode}
-                                  </span>
-                                  <span className="font-mono text-xs text-foreground leading-tight">
-                                    {schedule.etd
-                                      ? formatLocalTime(schedule.etd)
-                                      : "-"}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground uppercase leading-tight">
-                                    ETD
-                                  </span>
-                                </div>
-                                {/* 연결선 + 중앙 아이콘 + 비행시간 */}
-                                {(() => {
-                                  const duration = computeFlightDuration(
-                                    schedule.etd
-                                      ? formatLocalTime(schedule.etd)
-                                      : undefined,
-                                    schedule.eta
-                                      ? formatLocalTime(schedule.eta)
-                                      : undefined,
-                                  );
-                                  return (
-                                    <div className="flex-1 flex flex-col items-center justify-center gap-1">
-                                      <div className="w-full flex items-center">
-                                        <div className="flex-1 border-t border-dashed border-border" />
-                                        <Plane className="h-4 w-4 text-primary shrink-0 mx-1 rotate-45" />
-                                        <div className="flex-1 border-t border-dashed border-border" />
-                                      </div>
-                                      {duration ? (
-                                        <span className="rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs font-mono leading-none text-foreground">
-                                          {t(durationLangMap(duration))}
+                                </td>
+                                {/* 기체 */}
+                                <td className="px-3 py-2 align-top">
+                                  {row.aircraftReg ? (
+                                    <div className="flex flex-col leading-tight">
+                                      <span className="font-mono text-xs text-foreground">
+                                        {row.aircraftReg}
+                                      </span>
+                                      {row.aircraftModel ? (
+                                        <span className="text-[11px] text-muted-foreground">
+                                          {row.aircraftModel}
                                         </span>
                                       ) : null}
                                     </div>
-                                  );
-                                })()}
-                                {/* 도착 */}
-                                <div className="flex flex-col items-center min-w-13 rounded-md border bg-muted/40 px-2 py-1">
-                                  <span className="font-mono font-semibold text-sm text-foreground leading-tight">
-                                    {arrCode}
-                                  </span>
-                                  <span className="font-mono text-xs text-foreground leading-tight">
-                                    {schedule.eta
-                                      ? formatLocalTime(schedule.eta)
-                                      : "-"}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground uppercase leading-tight">
-                                    ETA
-                                  </span>
-                                </div>
-                              </div>
-                              {/* 기체 정보 */}
-                              {aircraftReg && (
-                                <div className="flex items-center gap-1.5">
-                                  <Plane className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                  <span className="font-mono text-xs text-foreground">
-                                    {aircraftReg}
-                                  </span>
-                                  {aircraftModel && (
-                                    <span className="text-xs text-muted-foreground">
-                                      · {aircraftModel}
+                                  ) : (
+                                    <span className="text-muted-foreground">
+                                      -
                                     </span>
                                   )}
-                                </div>
-                              )}
-                            </div>
-                            {/* 하단: callsign + 시스템 ID(메타) */}
-                            {(schedule.callsign || schedule.id) && (
-                              <div className="pt-1 border-t border-border flex items-center justify-between gap-2">
-                                {schedule.callsign ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    Callsign:{" "}
-                                    <span className="font-mono text-foreground">
-                                      {schedule.callsign}
-                                    </span>
-                                  </span>
-                                ) : (
-                                  <span />
-                                )}
-                                {schedule.id && (
-                                  <span className="text-xs font-mono text-muted-foreground/60 truncate">
-                                    {schedule.id}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })
-                    : null}
+                                </td>
+                                {/* 상태 */}
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5">
+                                    <StatusBadge
+                                      config={SCHEDULE_STATUS}
+                                      value={row.status}
+                                    />
+                                    {row.past ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-[10px] shrink-0"
+                                      >
+                                        {t({ ko: "지남", en: "Past" })}
+                                      </Badge>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                {/* 액션 */}
+                                <td className="px-3 py-2 whitespace-nowrap text-right">
+                                  <div className="flex items-center justify-end gap-1">
+                                    {row.scheduleId ? (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          window.open(
+                                            `/schedule?id=${encodeURIComponent(row.scheduleId!)}`,
+                                            "_blank",
+                                            "noopener,noreferrer",
+                                          );
+                                        }}
+                                        aria-label="Open in Schedule page"
+                                        data-testid={`schedule-row-open-${row.scheduleId}`}
+                                      >
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                      </Button>
+                                    ) : null}
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (row.scheduleId) {
+                                          setDeleteScheduleId(row.scheduleId);
+                                        } else if (
+                                          row.draftIndex !== undefined
+                                        ) {
+                                          setDraftSchedules((prev) =>
+                                            prev.filter(
+                                              (_, i) => i !== row.draftIndex,
+                                            ),
+                                          );
+                                        }
+                                      }}
+                                      aria-label={t({ ko: "삭제", en: "Delete" })}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {scheduleTotalPages > 1 ? (
+                        <div
+                          className="flex items-center justify-center gap-2 border-t border-border p-2"
+                          data-testid="schedules-pager"
+                        >
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={schedulePage === 1}
+                            onClick={() =>
+                              setSchedulePage((p) => Math.max(1, p - 1))
+                            }
+                            data-testid="schedules-prev"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </Button>
+                          <span
+                            className="text-xs text-muted-foreground min-w-[60px] text-center"
+                            data-testid="schedules-pager-status"
+                          >
+                            {schedulePage} / {scheduleTotalPages}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={schedulePage === scheduleTotalPages}
+                            onClick={() =>
+                              setSchedulePage((p) =>
+                                Math.min(scheduleTotalPages, p + 1),
+                              )
+                            }
+                            data-testid="schedules-next"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
                 </TabsContent>
 
                 {/* ─── System 탭 ─── */}

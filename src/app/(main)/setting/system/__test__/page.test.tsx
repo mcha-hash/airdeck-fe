@@ -18,6 +18,10 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
+// SETTING_META 등록 키를 사용. resolveLabel 은 getSettingMeta(settingKey).label 을 우선 사용.
+// companyName → "Company Name" (General), defaultPageSize → "Default Page Size" (General)
+// maintenanceMode → "Maintenance Mode" (Operations / BOOLEAN)
+
 describe("SystemPage", () => {
   beforeEach(() => {
     getMock.mockReset();
@@ -27,28 +31,24 @@ describe("SystemPage", () => {
   test("카테고리 목록과 초기 선택 그룹의 설정이 렌더된다", async () => {
     getMock.mockResolvedValue([
       {
-        settingKey: "site.title",
-        settingValue: "AirDeck",
+        settingKey: "companyName",
+        settingValue: "AirDeck Corp",
         settingType: "STRING",
         category: "General",
-        label: "Site Title",
-        description: "사이트 제목",
         sortOrder: 1,
       },
       {
-        settingKey: "feature.enabled",
-        settingValue: "true",
+        settingKey: "maintenanceMode",
+        settingValue: "false",
         settingType: "BOOLEAN",
-        category: "Features",
-        label: "Feature Toggle",
+        category: "Operations",
         sortOrder: 1,
       },
       {
-        settingKey: "max.connections",
-        settingValue: "10",
+        settingKey: "defaultPageSize",
+        settingValue: "20",
         settingType: "INTEGER",
         category: "General",
-        label: "Max Connections",
         sortOrder: 2,
       },
     ]);
@@ -62,30 +62,28 @@ describe("SystemPage", () => {
       ).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("button", { name: /Features/ })
+      screen.getByRole("button", { name: /Operations/ })
     ).toBeInTheDocument();
 
-    // 초기 선택 그룹은 SETTING_CATEGORY_ORDER 기준 (General 이 Features 보다 앞)
-    expect(screen.getByText("Site Title")).toBeInTheDocument();
-    expect(screen.getByText("Max Connections")).toBeInTheDocument();
+    // 초기 선택 그룹은 SETTING_CATEGORY_ORDER 기준 (General 이 Operations 보다 앞)
+    expect(screen.getByText("Company Name")).toBeInTheDocument();
+    expect(screen.getByText("Default Page Size")).toBeInTheDocument();
   });
 
   test("다른 카테고리 버튼 클릭 시 해당 그룹 설정만 표시된다", async () => {
     getMock.mockResolvedValue([
       {
-        settingKey: "site.title",
-        settingValue: "AirDeck",
+        settingKey: "companyName",
+        settingValue: "AirDeck Corp",
         settingType: "STRING",
         category: "General",
-        label: "Site Title",
         sortOrder: 1,
       },
       {
-        settingKey: "feature.enabled",
-        settingValue: "true",
+        settingKey: "maintenanceMode",
+        settingValue: "false",
         settingType: "BOOLEAN",
-        category: "Features",
-        label: "Feature Toggle",
+        category: "Operations",
         sortOrder: 1,
       },
     ]);
@@ -98,13 +96,13 @@ describe("SystemPage", () => {
       ).toBeInTheDocument();
     });
 
-    // 기본: General 선택됨 (SETTING_CATEGORY_ORDER 기준) → Site Title 보임
-    expect(screen.getByText("Site Title")).toBeInTheDocument();
+    // 기본: General 선택됨 (SETTING_CATEGORY_ORDER 기준) → Company Name 보임
+    expect(screen.getByText("Company Name")).toBeInTheDocument();
 
-    // Features 클릭 → Feature Toggle 보임
-    fireEvent.click(screen.getByRole("button", { name: /Features/ }));
+    // Operations 클릭 → Maintenance Mode 보임
+    fireEvent.click(screen.getByRole("button", { name: /Operations/ }));
     await waitFor(() => {
-      expect(screen.getByText("Feature Toggle")).toBeInTheDocument();
+      expect(screen.getByText("Maintenance Mode")).toBeInTheDocument();
     });
   });
 
@@ -131,35 +129,34 @@ describe("SystemPage", () => {
   test("값 변경 후 Save 클릭 시 PUT이 호출된다", async () => {
     getMock.mockResolvedValue([
       {
-        settingKey: "site.title",
-        settingValue: "AirDeck",
+        settingKey: "companyName",
+        settingValue: "AirDeck Corp",
         settingType: "STRING",
         category: "General",
-        label: "Site Title",
         sortOrder: 1,
       },
     ]);
     putMock.mockResolvedValue({
-      settingKey: "site.title",
-      settingValue: "NewTitle",
+      settingKey: "companyName",
+      settingValue: "NewCorp",
     });
 
     renderWithProviders(<SystemPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("Site Title")).toBeInTheDocument();
+      expect(screen.getByText("Company Name")).toBeInTheDocument();
     });
 
-    const input = screen.getByRole("textbox", { name: /Site Title/ });
-    fireEvent.change(input, { target: { value: "NewTitle" } });
+    const input = screen.getByRole("textbox", { name: /Company Name/ });
+    fireEvent.change(input, { target: { value: "NewCorp" } });
 
     const saveButton = screen.getByRole("button", { name: "Save Changes" });
     fireEvent.click(saveButton);
 
+    // 기본 scope 는 SERVER → /api/v1/server-settings/{key}. body 는 { settingValue } 만 전달.
     await waitFor(() => {
-      expect(putMock).toHaveBeenCalledWith("/api/v1/frontend-settings/site.title", {
-        settingKey: "site.title",
-        settingValue: "NewTitle",
+      expect(putMock).toHaveBeenCalledWith("/api/v1/server-settings/companyName", {
+        settingValue: "NewCorp",
       });
     });
   });

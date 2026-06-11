@@ -7,7 +7,7 @@ export type Document = components["schemas"]["DocumentResponse"];
 // 운항 문서 타입 — `/api/v1/documents/{type}/...` path 의 type 부분.
 // PK 별 분류 (sync-api 2026-05-27 BE v0.61.2 — logbook PK 가 employeeNo → registrationNo 로 전환):
 //   - date key:            daily-flight-log
-//   - registrationNo key:  logbook (기단/항공기 단위 — 종전 pilot 단위에서 변경)
+//   - registrationNo key:  logbook, airworthiness-certificate (기단/항공기 단위)
 //   - employeeNo key:      flight-experience-retention, flight-experience-certificate, flight-career-certificate
 //   - scheduleId key:      나머지 전부
 // DocumentResponse 는 employeeNo (FCC/FEC/FER 전용) 와 registrationNo (LOGBOOK 전용) 별도 필드.
@@ -17,6 +17,7 @@ export type DocumentType =
   | "briefing-sheet"
   | "daily-flight-log"
   | "logbook"
+  | "airworthiness-certificate"
   | "passenger-manifest"
   | "takeoff-landing-permit"
   | "flight-experience-certificate"
@@ -31,7 +32,10 @@ const EMPLOYEE_NO_TYPES: ReadonlySet<DocumentType> = new Set([
 ]);
 
 // aircraft(기단) 단위 도큐먼트 — BE upload query key="registrationNo".
-const REGISTRATION_NO_TYPES: ReadonlySet<DocumentType> = new Set(["logbook"]);
+const REGISTRATION_NO_TYPES: ReadonlySet<DocumentType> = new Set([
+  "logbook",
+  "airworthiness-certificate",
+]);
 
 export function getDocumentKeyField(
   type: DocumentType
@@ -155,7 +159,7 @@ export function useDocumentGlobalList(type: DocumentType) {
  * - PK 는 query parameter 로 전달 — BE 가 @RequestParam 으로 받음 (file-metadata 패턴과 동일).
  *   key field 명 (getDocumentKeyField 가 type 별로 매핑):
  *     - "date":            daily-flight-log
- *     - "registrationNo":  logbook (기단/항공기 단위, BE v0.61.2 부터)
+ *     - "registrationNo":  logbook, airworthiness-certificate (기단/항공기 단위)
  *     - "employeeNo":      flight-career-certificate / flight-experience-certificate / flight-experience-retention
  *     - "scheduleId":      나머지 전부 (fpl / wb / briefing-sheet / passenger-manifest / takeoff-landing-permit)
  * BE 가 swagger 주석상 "multipart body (scheduleId + file)" 라고 표기하지만 실제 controller 는
@@ -197,8 +201,8 @@ export function useUploadDocument(type: DocumentType) {
  *
  * passenger-manifest 도 같은 path 형태 (`/{scheduleId}`) 라 동작은 하지만,
  * passenger-manifest 는 (scheduleId + passengerId) 복합 PK 라 단건 delete 가 의미 없음 →
- * 호출부에서 type 분기 필요. 일반 6종 (logbook/fpl/wb/briefing-sheet/daily-flight-log/
- * takeoff-landing-permit/career/experience/retention) 은 이 함수로 충분.
+ * 호출부에서 type 분기 필요. 일반 7종 (logbook/airworthiness-certificate/fpl/wb/briefing-sheet/
+ * daily-flight-log/takeoff-landing-permit/career/experience/retention) 은 이 함수로 충분.
  */
 export async function deleteDocument(
   type: DocumentType,

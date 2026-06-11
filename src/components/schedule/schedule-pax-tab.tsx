@@ -70,6 +70,8 @@ import { mapPaxPrintRows } from "./schedule-pax-print-view";
 import { generatePaxManifestPdfBlob } from "@/lib/pax-manifest-pdf";
 import { safePdfFilename, downloadBlob } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { useVipTypeList, type VipTypeResponse } from "@/services/vip-type";
 
 interface SchedulePaxTabProps {
   isCreating: boolean;
@@ -129,6 +131,11 @@ export function SchedulePaxTab({
   const [newPassengerEmail, setNewPassengerEmail] = React.useState("");
   const [newPassengerPhone, setNewPassengerPhone] = React.useState("");
   const [newPassengerPosition, setNewPassengerPosition] = React.useState("");
+  const [newPassengerVipType, setNewPassengerVipType] = React.useState("");
+
+  // VIP 유형 마스터 목록
+  const vipTypeListQuery = useVipTypeList();
+  const vipTypes: VipTypeResponse[] = vipTypeListQuery.data ?? [];
   const createPassengerMutation = useCreatePassenger();
 
   // 메일 발송 다이얼로그 state
@@ -232,6 +239,7 @@ export function SchedulePaxTab({
           email,
           phone: newPassengerPhone.trim() || undefined,
           position: newPassengerPosition.trim() || undefined,
+          vipType: newPassengerVipType.trim() || undefined,
         });
         // PassengerResponse.id 는 PK(email) 와 동일한 shim
         passengerId = created.id;
@@ -262,6 +270,7 @@ export function SchedulePaxTab({
     setNewPassengerEmail("");
     setNewPassengerPhone("");
     setNewPassengerPosition("");
+    setNewPassengerVipType("");
     toast.success(
       t({ ko: "탑승객이 추가되었습니다.", en: "Passenger added." }),
     );
@@ -754,6 +763,30 @@ export function SchedulePaxTab({
                     />
                   </div>
                 </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">
+                    {t({ ko: "VIP 유형", en: "VIP Type" })}
+                  </Label>
+                  <SearchableCombobox
+                    items={vipTypes}
+                    value={newPassengerVipType}
+                    onChange={(key) => setNewPassengerVipType(key)}
+                    getKey={(vt) => vt.code}
+                    getSearchText={(vt) => `${vt.code} ${vt.name ?? ""}`}
+                    renderItem={(vt) => (
+                      <span className="flex items-center gap-2">
+                        <span className="font-mono text-xs">{vt.code}</span>
+                        {vt.name && (
+                          <span className="text-muted-foreground truncate">{vt.name}</span>
+                        )}
+                      </span>
+                    )}
+                    placeholder={t({ ko: "일반 승객 (선택 없음)", en: "Standard (no VIP)" })}
+                    searchPlaceholder={t({ ko: "코드·이름 검색", en: "Search code/name" })}
+                    emptyMessage={t({ ko: "VIP 유형 없음", en: "No VIP types" })}
+                    disabled={vipTypeListQuery.isPending}
+                    data-testid="new-passenger-vip-type-input"
+                  /></div>
               </div>
             )}
 
@@ -947,6 +980,13 @@ export function SchedulePaxTab({
                       }
                     : null;
 
+              // VIP 유형 — master 의 vipType code 로 표시명 조회
+              const vipTypeCode = master?.vipType;
+              const vipTypeMaster = vipTypeCode
+                ? vipTypes.find((vt) => vt.code === vipTypeCode)
+                : undefined;
+              const vipBadgeLabel = vipTypeMaster?.name ?? vipTypeCode;
+
               return (
                 <div
                   key={rowKey}
@@ -963,6 +1003,14 @@ export function SchedulePaxTab({
                         <span className="text-xs text-muted-foreground">
                           ({nameEn})
                         </span>
+                      )}
+                      {vipBadgeLabel && (
+                        <Badge
+                          variant="outline"
+                          className="text-xs h-5 px-1.5 bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                        >
+                          {vipBadgeLabel}
+                        </Badge>
                       )}
                       {intExtBadge && (
                         <Badge

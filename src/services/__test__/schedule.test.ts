@@ -15,6 +15,7 @@ import {
   fetchSchedulePassengers,
   addSchedulePassenger,
   removeSchedulePassenger,
+  divertSchedule,
   formatLocalTime,
   parseLocalTime,
   fetchBriefingById,
@@ -208,6 +209,26 @@ describe("schedule services", () => {
     });
   });
 
+  test("회항 PATCH: PATCH /operational-schedules/{id}/divert", async () => {
+    patchMock.mockResolvedValue({
+      id: "s1",
+      divertedYn: true,
+      divertReason: "도착지 기상 악화 (시정 미달)",
+      arrivalHeliportId: "RKPK",
+    });
+    await divertSchedule("s1", {
+      arrivalHeliportId: "RKPK",
+      divertReason: "도착지 기상 악화 (시정 미달)",
+    });
+    expect(patchMock).toHaveBeenCalledWith(
+      "/api/v1/operational-schedules/s1/divert",
+      {
+        arrivalHeliportId: "RKPK",
+        divertReason: "도착지 기상 악화 (시정 미달)",
+      }
+    );
+  });
+
   test("캘린더/타임라인 조회", async () => {
     getMock.mockResolvedValue([{ date: "2026-04-20", count: 2, schedules: [] }]);
     await fetchCalendar({ year: 2026, month: 4 });
@@ -232,7 +253,7 @@ describe("schedule services", () => {
     expect(postMock).toHaveBeenCalledWith("/api/v1/operational-schedules/s1/crew", {
       crewId: "c1",
       role: "PIC",
-    });
+    }, { skipErrorToast: undefined });
 
     deleteApiMock.mockResolvedValue(undefined);
     await removeCrew("s1", "c1");

@@ -613,19 +613,34 @@ export function RouteMap({
     const map = mapRef.current;
     if (!map || styleNonce === 0) return;
 
-    // 3D 빌딩 (heliports 지도와 동일) — composite/building 이 있는 스타일에서만.
-    if (map.getSource("composite") && !map.getLayer("3d-buildings")) {
+    // 3D 빌딩: streets-v12 등은 내장 "building-extrusion" 레이어(zoom 15 + extrude=true 만)가
+    // 실제로 보이는 건물이라, 커스텀 레이어만 손대면 효과가 없다. 내장 레이어가 있으면
+    // 직접 zoom 하한을 13 으로 낮추고 filter 를 풀어 height 없는 footprint 도 추정 높이로 돌출.
+    // 내장이 없는 스타일(light/dark 등)은 composite 로 커스텀 레이어를 추가한다.
+    if (map.getLayer("building-extrusion")) {
+      map.setLayerZoomRange("building-extrusion", 13, 24);
+      map.setFilter("building-extrusion", null);
+      map.setPaintProperty("building-extrusion", "fill-extrusion-height", [
+        "coalesce",
+        ["get", "height"],
+        8,
+      ]);
+      map.setPaintProperty("building-extrusion", "fill-extrusion-base", [
+        "coalesce",
+        ["get", "min_height"],
+        0,
+      ]);
+    } else if (map.getSource("composite") && !map.getLayer("3d-buildings")) {
       map.addLayer({
         id: "3d-buildings",
         source: "composite",
         "source-layer": "building",
-        filter: ["==", "extrude", "true"],
         type: "fill-extrusion",
-        minzoom: 15,
+        minzoom: 13,
         paint: {
           "fill-extrusion-color": "#aaa",
-          "fill-extrusion-height": ["get", "height"],
-          "fill-extrusion-base": ["get", "min_height"],
+          "fill-extrusion-height": ["coalesce", ["get", "height"], 8],
+          "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
           "fill-extrusion-opacity": 0.6,
         },
       });

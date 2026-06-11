@@ -46,6 +46,8 @@ export type DelayReasonRequest = components["schemas"]["DelayReasonRequest"];
 // PATCH /operational-schedules/{id}/fuel — 연료 전용 endpoint.
 // body 3 필드 모두 nullable, null 미변경 (partial update). IN_FLIGHT/FINISHED/CANCELED 에서도 동작.
 export type FuelRequest = components["schemas"]["FuelRequest"];
+// PATCH /operational-schedules/{id}/divert — 회항 전용 endpoint. arrivalHeliportId + divertReason 필수. 상태 제한 없음.
+export type DivertRequest = components["schemas"]["DivertRequest"];
 export type TimelineResponse = Omit<
   components["schemas"]["TimelineResponse"],
   "etd" | "eta" | "atd" | "ata"
@@ -204,6 +206,13 @@ export async function updateDelayReason(
   return apiClient.patch<Schedule>(`${BASE}/${id}/delayreason`, body);
 }
 
+export async function divertSchedule(
+  id: string,
+  body: DivertRequest
+): Promise<Schedule> {
+  return apiClient.patch<Schedule>(`${BASE}/${id}/divert`, body);
+}
+
 export async function updateFuel(
   id: string,
   body: FuelRequest
@@ -356,6 +365,18 @@ export function useUpdateDelayReason() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: DelayReasonRequest }) =>
       updateDelayReason(id, body),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+    },
+  });
+}
+
+export function useDivertSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: DivertRequest }) =>
+      divertSchedule(id, body),
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });

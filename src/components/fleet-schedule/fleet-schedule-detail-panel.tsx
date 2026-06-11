@@ -244,6 +244,8 @@ function flightDateLabel(
 // logbook 은 BE v0.61.2 부터 기단(registrationNo) 단위. documents.ts EMPLOYEE_NO_TYPES 에서 분리되어
 // REGISTRATION_NO_TYPES 에 포함됨 → upload query key="registrationNo" 자동 매핑.
 const LOGBOOK_DOC_TYPE = "logbook" as const;
+// 감항증명서도 logbook 과 동일하게 기단(registrationNo) 단위.
+const AIRWORTHINESS_DOC_TYPE = "airworthiness-certificate" as const;
 
 export function FleetScheduleDetailPanel({
   aircraft,
@@ -261,6 +263,13 @@ export function FleetScheduleDetailPanel({
 
   // 자동 PDF 미리보기 다이얼로그 — open 만 추적, 나머지는 PdfPreviewDialog 내부.
   const [logbookPreviewOpen, setLogbookPreviewOpen] = React.useState(false);
+
+  // ─── 감항증명서 PDF 첨부 (registrationNo 단위 — logbook 과 동일 패턴) ────────
+  const airworthinessFilesQuery = useDocumentList(AIRWORTHINESS_DOC_TYPE, regNo);
+  const airworthinessUploadMutation = useUploadDocument(AIRWORTHINESS_DOC_TYPE);
+  const airworthinessFiles = airworthinessFilesQuery.data ?? [];
+  const [airworthinessUploadPending, setAirworthinessUploadPending] =
+    React.useState(false);
 
   // 스케줄 탭 — 다가오는/지난 운항 섹션 접힘 상태. 기본 모두 펼침(Set 에 있으면 접힘).
   const [collapsedSchedSections, setCollapsedSchedSections] = React.useState<
@@ -683,7 +692,7 @@ export function FleetScheduleDetailPanel({
       {/* 탭 */}
       <Tabs defaultValue="info" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="info">{t({ ko: "기체 정보", en: "Aircraft Info" })}</TabsTrigger>
             <TabsTrigger value="schedules">
               {t({ ko: "스케줄", en: "Schedules" })}
@@ -698,6 +707,14 @@ export function FleetScheduleDetailPanel({
               {logbookFiles.length > 0 && (
                 <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
                   {logbookFiles.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="documents">
+              {t({ ko: "서류", en: "Documents" })}
+              {airworthinessFiles.length > 0 && (
+                <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
+                  {airworthinessFiles.length}
                 </Badge>
               )}
             </TabsTrigger>
@@ -1325,6 +1342,124 @@ export function FleetScheduleDetailPanel({
               })}
               testIdPrefix="fleet-logbook-preview"
             />
+
+          </TabsContent>
+
+          {/* Tab: 서류 — registrationNo 단위 외부 서류 PDF 보관. 현재: 감항증명서. 향후 다른 서류 추가 가능. */}
+          <TabsContent value="documents" className="p-4 mt-0 space-y-3">
+            {/* 감항증명서 첨부 섹션 */}
+            <SectionCard
+              title={t({ ko: "첨부된 감항증명서 PDF", en: "Attached Airworthiness Cert. PDFs" })}
+              icon={<ShieldCheck className="h-4 w-4 text-primary" />}
+            >
+              {/* 외부 파일 업로드 버튼 */}
+              <div className="flex justify-end mb-2">
+                <label className="cursor-pointer">
+                  <input
+                    type="file"
+                    accept="application/pdf"
+                    className="sr-only"
+                    disabled={!regNo || airworthinessUploadPending}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file || !regNo) return;
+                      setAirworthinessUploadPending(true);
+                      try {
+                        await airworthinessUploadMutation.mutateAsync({
+                          key: regNo,
+                          file,
+                        });
+                        toast.success(
+                          t({
+                            ko: `${file.name} 업로드 완료`,
+                            en: `Uploaded ${file.name}`,
+                          }),
+                        );
+                      } catch (err) {
+                        toast.error(
+                          t({
+                            ko: "감항증명서 업로드 실패",
+                            en: "Failed to upload airworthiness certificate",
+                          }),
+                        );
+                        console.error(err);
+                      } finally {
+                        setAirworthinessUploadPending(false);
+                        e.target.value = "";
+                      }
+                    }}
+                  />
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-medium border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors",
+                      (!regNo || airworthinessUploadPending) &&
+                        "opacity-50 cursor-not-allowed pointer-events-none",
+                    )}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    {airworthinessUploadPending
+                      ? t({ ko: "업로드 중...", en: "Uploading..." })
+                      : t({ ko: "PDF 업로드", en: "Upload PDF" })}
+                  </span>
+                </label>
+              </div>
+
+              {airworthinessFilesQuery.isPending ? (
+                <p className="text-xs text-muted-foreground py-2">
+                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                </p>
+              ) : airworthinessFiles.length === 0 ? (
+                <div className="rounded-lg border border-dashed p-6 text-center">
+                  <ShieldCheck className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                  <p className="text-sm text-muted-foreground">
+                    {t({
+                      ko: "첨부된 감항증명서 PDF가 없습니다.",
+                      en: "No airworthiness certificate PDFs attached.",
+                    })}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {t({
+                      ko: "위 [PDF 업로드] 버튼으로 파일을 추가하세요.",
+                      en: "Use the Upload PDF button above to add a file.",
+                    })}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {airworthinessFiles.map((f) => (
+                    <div
+                      key={`${f.id ?? f.originalFilename}-${f.version ?? 0}`}
+                      className="flex items-center justify-between gap-2 text-xs bg-muted/40 rounded border border-border/60 p-2"
+                      data-testid={`fleet-airworthiness-file-row-${f.id}`}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">
+                          {f.originalFilename ?? "-"}
+                        </p>
+                        <p className="text-muted-foreground font-mono text-xs">
+                          v{f.version ?? "-"}
+                          {f.createdAt ? ` · ${f.createdAt}` : ""}
+                        </p>
+                      </div>
+                      <a
+                        href={getDocumentFileUrl(
+                          AIRWORTHINESS_DOC_TYPE,
+                          regNo,
+                          f.version,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
+                        title={t({ ko: "다운로드", en: "Download" })}
+                        data-testid={`fleet-airworthiness-download-${f.id}`}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SectionCard>
           </TabsContent>
 
           {/* Tab: 시스템 */}

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/__test-utils__/render";
 import ReservationPage from "@/app/(main)/charter-reservation/page";
 
@@ -52,8 +52,8 @@ describe("ReservationPage", () => {
           companyId: "123-45-67890",
           status: "DRAFT",
           purpose: "VIP",
-          startDate: "2099-04-20",
-          endDate: "2099-04-21",
+          startDate: "2026-04-20",
+          endDate: "2026-04-21",
           passengerCount: 3,
         },
       ]);
@@ -61,12 +61,16 @@ describe("ReservationPage", () => {
 
     renderWithProviders(<ReservationPage />);
 
+    // 기본 viewMode 가 "timeline" 이므로 card 뷰로 전환하여 카드 testid 확인.
+    await waitFor(() => {
+      expect(screen.getByTestId("reservation-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("reservation-view-card"));
+
     await waitFor(() => {
       expect(screen.getByText("R-2026-001")).toBeInTheDocument();
     });
-    await waitFor(() => {
-      expect(screen.getByText("Samsung")).toBeInTheDocument();
-    });
+    expect(screen.getByText("Samsung")).toBeInTheDocument();
     expect(getMock).toHaveBeenCalledWith(
       "/api/v1/reservation-contracts",
       expect.objectContaining({ query: expect.any(Object) })
@@ -90,17 +94,23 @@ describe("ReservationPage", () => {
 
     renderWithProviders(<ReservationPage />);
 
+    // "All" 버튼 testid 는 소문자 "status-count-all" (소스 기준).
+    // count=0 인 status segment 는 렌더되지 않으므로 CANCELED(0건) 검사 제거.
     await waitFor(() => {
-      expect(screen.getByTestId("status-count-All")).toHaveTextContent("3");
+      expect(screen.getByTestId("status-count-all")).toHaveTextContent("3");
     });
     expect(screen.getByTestId("status-count-CONFIRMED")).toHaveTextContent("2");
     expect(screen.getByTestId("status-count-DRAFT")).toHaveTextContent("1");
-    expect(screen.getByTestId("status-count-CANCELED")).toHaveTextContent("0");
   });
 
   test("빈 목록이면 empty 상태 표시", async () => {
     getMock.mockResolvedValue([]);
     renderWithProviders(<ReservationPage />);
+    // 기본 viewMode 가 "timeline" 이므로 card 뷰로 전환해야 reservation-list-empty testid 가 렌더됨.
+    await waitFor(() => {
+      expect(screen.getByTestId("reservation-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("reservation-view-card"));
     await waitFor(() => {
       expect(screen.getByTestId("reservation-list-empty")).toBeInTheDocument();
     });
@@ -124,31 +134,25 @@ describe("ReservationPage", () => {
 
   test("segs 카운트와 next flight 가 reservationContractId 별로 집계되어 카드에 반영된다", async () => {
     const future = "2099-12-31";
-    getMock.mockImplementation((url: string) => {
+    getMock.mockImplementation((url: string, opts?: { query?: Record<string, unknown> }) => {
       if (url.startsWith("/api/v1/customer-companies")) {
         return Promise.resolve([]);
       }
       if (url.startsWith("/api/v1/operational-schedules")) {
-        return Promise.resolve([
-          {
-            id: "s1",
-            reservationContractId: "r1",
-            flightDate: future,
-            aircraftId: "B-HKC",
-          },
-          {
-            id: "s2",
-            reservationContractId: "r1",
-            flightDate: "2099-12-30",
-            aircraftId: "B-HPA",
-          },
-          {
-            id: "s3",
-            reservationContractId: "r2",
-            flightDate: future,
-            aircraftId: "B-HXZ",
-          },
-        ]);
+        // reservationContractId 쿼리 파라미터 별로 해당 스케줄만 반환하여 집계 정합 유지.
+        const rid = opts?.query?.reservationContractId;
+        if (rid === "r1") {
+          return Promise.resolve([
+            { id: "s1", reservationContractId: "r1", flightDate: future, aircraftId: "B-HKC" },
+            { id: "s2", reservationContractId: "r1", flightDate: "2099-12-30", aircraftId: "B-HPA" },
+          ]);
+        }
+        if (rid === "r2") {
+          return Promise.resolve([
+            { id: "s3", reservationContractId: "r2", flightDate: future, aircraftId: "B-HXZ" },
+          ]);
+        }
+        return Promise.resolve([]);
       }
       return Promise.resolve([
         {
@@ -167,6 +171,13 @@ describe("ReservationPage", () => {
     });
 
     renderWithProviders(<ReservationPage />);
+
+    // reservation-segs-*, reservation-aircrafts-* testid 는 ReservationCard(card 뷰)에만 존재.
+    // 기본 viewMode 가 "timeline" 이므로 card 뷰로 전환.
+    await waitFor(() => {
+      expect(screen.getByTestId("reservation-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("reservation-view-card"));
 
     await waitFor(() => {
       expect(screen.getByTestId("reservation-segs-r1")).toHaveTextContent("2");

@@ -32,6 +32,7 @@ import {
   Stamp,
   Activity,
   Award,
+  Crown,
 } from "lucide-react";
 import {
   Sidebar,
@@ -127,6 +128,11 @@ const navItems: NavItem[] = [
         title: { ko: "승객", en: "Passengers" },
         href: "/resource/passengers",
         icon: <Users className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "VIP 유형", en: "VIP Types" },
+        href: "/resource/vip-types",
+        icon: <Crown className="h-4 w-4" />,
       },
     ],
   },

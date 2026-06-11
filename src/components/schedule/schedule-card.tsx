@@ -15,6 +15,7 @@ import {
   Clock,
   AlertTriangle,
   FileText,
+  Navigation,
 } from "lucide-react";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { cn } from "@/lib/utils";
@@ -136,6 +137,23 @@ export function ScheduleCard({
               >
                 <AlertTriangle className="h-3 w-3 mr-1" />
                 {t({ ko: "지연", en: "Delayed" })}
+              </Badge>
+            )}
+            {schedule.divertedYn === true && (
+              <Badge
+                variant="outline"
+                className="bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
+                title={
+                  schedule.divertReason
+                    ? t({
+                        ko: `회항 사유: ${schedule.divertReason}`,
+                        en: `Divert reason: ${schedule.divertReason}`,
+                      })
+                    : t({ ko: "회항 처리됨", en: "Diverted" })
+                }
+              >
+                <Navigation className="h-3 w-3 mr-1" />
+                {t({ ko: "회항", en: "Diverted" })}
               </Badge>
             )}
             {status && (

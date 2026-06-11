@@ -22,6 +22,7 @@ import {
   FileText,
   BarChartHorizontal,
   AlertTriangle,
+  Navigation,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -42,6 +43,7 @@ import {
   useChangeScheduleStatus,
   useRecordActualTimes,
   useUpdateDelayReason,
+  useDivertSchedule,
   useUpdateFuel,
   useAssignCrew,
   useRemoveCrew,
@@ -118,6 +120,9 @@ type FormState = {
   departureFuel: number;
   arrivalFuel: number;
   fuelConsumed: number;
+  // 회항 — PATCH /schedules/{id}/divert. arrivalHeliportId + divertReason 모두 필수.
+  divertArrivalHeliportId: string;
+  divertReason: string;
 };
 
 const emptyForm: FormState = {
@@ -135,6 +140,8 @@ const emptyForm: FormState = {
   departureFuel: 0,
   arrivalFuel: 0,
   fuelConsumed: 0,
+  divertArrivalHeliportId: "",
+  divertReason: "",
 };
 
 export function ScheduleDetailPanel({
@@ -177,6 +184,7 @@ export function ScheduleDetailPanel({
   const statusMutation = useChangeScheduleStatus();
   const timesMutation = useRecordActualTimes();
   const delayReasonMutation = useUpdateDelayReason();
+  const divertMutation = useDivertSchedule();
   const fuelMutation = useUpdateFuel();
   const assignCrewMutation = useAssignCrew(scheduleId ?? "");
   const removeCrewMutation = useRemoveCrew(scheduleId ?? "");
@@ -237,6 +245,12 @@ export function ScheduleDetailPanel({
         departureFuel: schedule?.departureFuel ?? fb?.departureFuel ?? 0,
         arrivalFuel: schedule?.arrivalFuel ?? fb?.arrivalFuel ?? 0,
         fuelConsumed: schedule?.fuelConsumed ?? fb?.fuelConsumed ?? 0,
+        // 기존 회항 값으로 prefill — divertedYn=true 인 스케줄 재편집 시 기존 값을 기본으로.
+        divertArrivalHeliportId:
+          (schedule?.divertedYn ? schedule.arrivalHeliportId : "") ??
+          (fb?.divertedYn ? fb.arrivalHeliportId : "") ??
+          "",
+        divertReason: schedule?.divertReason ?? fb?.divertReason ?? "",
       });
       setAtd(formatLocalTime(schedule?.atd ?? fb?.atd));
       setAta(formatLocalTime(schedule?.ata ?? fb?.ata));
@@ -640,6 +654,41 @@ export function ScheduleDetailPanel({
     );
   };
 
+  // 회항 즉시 저장 — 전용 endpoint PATCH /schedules/{id}/divert. 상태 제한 없음.
+  // arrivalHeliportId + divertReason 모두 필수. 빈 값이면 toast.error 로 안내.
+  const handleSaveDivert = async () => {
+    if (!scheduleId) return;
+    if (!form.divertArrivalHeliportId || !form.divertReason.trim()) {
+      toast.error(
+        t({
+          ko: "변경 도착 헬리포트와 회항 사유를 모두 입력해 주세요.",
+          en: "Please enter both alternate heliport and divert reason.",
+        })
+      );
+      return;
+    }
+    await divertMutation.mutateAsync({
+      id: scheduleId,
+      body: {
+        arrivalHeliportId: form.divertArrivalHeliportId,
+        divertReason: form.divertReason,
+      },
+    });
+    toast.success(
+      t({ ko: "회항 정보가 저장되었습니다.", en: "Divert information saved." })
+    );
+  };
+
+  // 회항 dirty 추적 — BE 저장값과 다를 때만 인라인 "회항 저장" 버튼 활성화.
+  // divertedYn=true 인 경우 BE 도착 헬리포트가 이미 변경된 상태이므로, 현재 arrivalHeliportId 와 비교.
+  const savedDivertHeliportId = schedule?.divertedYn
+    ? schedule.arrivalHeliportId ?? ""
+    : "";
+  const savedDivertReason = schedule?.divertReason ?? "";
+  const divertChanged =
+    form.divertArrivalHeliportId !== savedDivertHeliportId ||
+    form.divertReason !== savedDivertReason;
+
   // 연료 dirty 추적 — BE 저장값과 다를 때만 인라인 "연료 저장" 버튼 활성화.
   const fuelChanged =
     form.departureFuel !== (schedule?.departureFuel ?? 0) ||
@@ -908,6 +957,24 @@ export function ScheduleDetailPanel({
                   {d.label}
                 </Badge>
               ))}
+              {schedule?.divertedYn === true && (
+                <Badge
+                  variant="outline"
+                  className="text-xs h-5 inline-flex items-center gap-1 bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
+                  data-testid="schedule-diverted-badge"
+                  title={
+                    schedule.divertReason
+                      ? t({
+                          ko: `회항 사유: ${schedule.divertReason}`,
+                          en: `Divert reason: ${schedule.divertReason}`,
+                        })
+                      : t({ ko: "회항 처리됨", en: "Diverted" })
+                  }
+                >
+                  <Navigation className="h-3 w-3" />
+                  {t({ ko: "회항", en: "Diverted" })}
+                </Badge>
+              )}
               {schedule?.reservationContractId ? (
                 <Link
                   href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
@@ -1184,6 +1251,17 @@ export function ScheduleDetailPanel({
                   fuelChanged={fuelChanged}
                   onSaveFuel={handleSaveFuel}
                   isFuelSaving={fuelMutation.isPending}
+                  divertArrivalHeliportId={form.divertArrivalHeliportId}
+                  onDivertArrivalHeliportIdChange={(v) =>
+                    update({ divertArrivalHeliportId: v })
+                  }
+                  divertReason={form.divertReason}
+                  onDivertReasonChange={(v) => update({ divertReason: v })}
+                  divertChanged={divertChanged}
+                  onSaveDivert={handleSaveDivert}
+                  isDivertSaving={divertMutation.isPending}
+                  heliports={heliports}
+                  isHeliportsPending={heliportsQuery.isPending}
                 />
 
                 <ScheduleCrewTab

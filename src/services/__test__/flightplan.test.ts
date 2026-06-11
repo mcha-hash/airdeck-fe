@@ -69,7 +69,7 @@ describe("flightplan services", () => {
         destinationAerodrome: "RKPC",
         personsOnBoard: 4,
       },
-      { query: { scheduleId: "s1" } }
+      { query: { scheduleId: "s1" }, skipErrorToast: true }
     );
   });
 

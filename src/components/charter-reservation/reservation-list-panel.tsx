@@ -159,6 +159,7 @@ export function ReservationListPanel({
               size="sm"
               className="h-7 px-2"
               onClick={() => onViewModeChange("card")}
+              data-testid="reservation-view-card"
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>

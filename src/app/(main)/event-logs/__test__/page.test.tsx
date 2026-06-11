@@ -52,6 +52,12 @@ describe("EventLogsPage", () => {
 
     renderWithProviders(<EventLogsPage />);
 
+    // 기본 viewMode 가 "grid" 이므로 card 뷰로 전환해야 event-log-card-* testid 가 렌더됨.
+    await waitFor(() => {
+      expect(screen.getByTestId("event-log-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("event-log-view-card"));
+
     await waitFor(() => {
       expect(screen.getByTestId("event-log-card-old")).toBeInTheDocument();
     });
@@ -84,6 +90,12 @@ describe("EventLogsPage", () => {
 
     renderWithProviders(<EventLogsPage />);
 
+    // 기본 viewMode 가 "grid" 이므로 card 뷰로 전환.
+    await waitFor(() => {
+      expect(screen.getByTestId("event-log-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("event-log-view-card"));
+
     await waitFor(() => {
       expect(screen.getByTestId("event-log-card-info-1")).toBeInTheDocument();
     });
@@ -115,6 +127,12 @@ describe("EventLogsPage", () => {
     ]);
 
     renderWithProviders(<EventLogsPage />);
+
+    // 기본 viewMode 가 "grid" 이므로 card 뷰로 전환.
+    await waitFor(() => {
+      expect(screen.getByTestId("event-log-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("event-log-view-card"));
 
     await waitFor(() => {
       expect(screen.getByTestId("event-log-card-l1")).toBeInTheDocument();

@@ -5,6 +5,7 @@
 | [1-domain-definition.md](./1-domain-definition.md) | 도메인 엔티티/상태/비즈니스 규칙 (B-001~022) | 신규 기능 설계, 상태 전환 로직, 도메인 용어 |
 | [2-prd.md](./2-prd.md) | 제품 요구사항·기술 스택·권한 매핑·우선순위(P0~P2) | 기능 우선순위 판단, 초기 설계 의도 확인 |
 | [4-project-structure.md](./4-project-structure.md) | 디렉토리/네이밍/테스트/환경변수/Status 배지 | 새 파일 생성, 컨벤션 확인, 테스트 작성 |
+| [5-user-scenario.md](./5-user-scenario.md) | 모듈별 사용자 시나리오(US-XXX) + 비즈니스 규칙 매핑 | 테스트 케이스 작성, 기능 동작 명세 확인 |
 | [6-erd.md](./6-erd.md) | DB 스키마 (BE 진실 원천) | 엔티티 필드·관계·PK/FK·CASCADE 정책 |
 | [7-execution-plan.md](./7-execution-plan.md) | Phase 0~7 진행 상황, BE 연동 체크리스트 | 무엇이 미구현인지, BE 의존 점검 |
 | [9-style-guide.md](./9-style-guide.md) | OKLCH 색상·컴포넌트 패턴·§7 구조화 입력 규칙·§7 PdfPreviewDialog (PDF 미리보기/다운로드/업로드 표준) | UI 작업 (특히 §7 폼 필드 컴포넌트 선택, 신규 문서 PDF 생성·업로드 구현) |
@@ -17,4 +18,4 @@
 
 ## 명명 규칙
 
-번호 prefix 는 등록 순서일 뿐 의미 있는 카테고리 분류 아님 (5/11 누락 — archive 또는 미배정).
+번호 prefix 는 등록 순서일 뿐 의미 있는 카테고리 분류 아님 (11 누락 — archive 또는 미배정).

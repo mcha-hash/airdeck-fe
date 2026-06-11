@@ -11,6 +11,7 @@ import {
   Navigation,
   Shield,
   Stamp,
+  Crown,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const tabs = [
   { name: { ko: "군 허가", en: "Military Permits" }, href: "/resource/military-permits", icon: Shield },
   { name: { ko: "운항 허가", en: "Ops Clearances" }, href: "/resource/ops-clearances", icon: Stamp },
   { name: { ko: "승객", en: "Passengers" }, href: "/resource/passengers", icon: Users },
+  { name: { ko: "VIP 유형", en: "VIP Types" }, href: "/resource/vip-types", icon: Crown },
 ];
 
 export function ResourceSubnav() {

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Clock, FileText, Pencil, User, UserPlus, Users } from "lucide-react";
+import { Clock, FileText, Navigation, Pencil, User, UserPlus, Users } from "lucide-react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {
   Popover,
@@ -382,6 +382,23 @@ export function FlightPopover({
               </div>
             )}
           </div>
+
+          {/* 회항 사유 */}
+          {schedule.divertedYn === true && (
+            <>
+              <div className="border-t border-border" />
+              <div className="space-y-0.5">
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                  <Navigation className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" />
+                  {t({ ko: "회항", en: "Diverted" })}
+                </span>
+                <p className="text-xs text-foreground leading-relaxed">
+                  {schedule.divertReason ||
+                    t({ ko: "회항 처리됨", en: "Diverted" })}
+                </p>
+              </div>
+            </>
+          )}
 
           {/* 지연 사유 */}
           {schedule.delayYn === true && schedule.delayReason && (

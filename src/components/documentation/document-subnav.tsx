@@ -14,6 +14,7 @@ import {
   Award,
   ScrollText,
   Briefcase,
+  ShieldCheck,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -37,6 +38,11 @@ const tabs = [
     name: { ko: "로그북", en: "Logbook" },
     href: "/documentation/logbook",
     icon: Notebook,
+  },
+  {
+    name: { ko: "감항증명서", en: "Airworthiness Cert." },
+    href: "/documentation/airworthiness-certificate",
+    icon: ShieldCheck,
   },
   {
     name: { ko: "탑승객 명단", en: "Passenger Manifest" },
