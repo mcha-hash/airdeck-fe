@@ -667,11 +667,26 @@ export function ScheduleDetailPanel({
       );
       return;
     }
+    // 원 도착지 보존(임시방편) — 첫 회항 시에만 현재(원) 도착지를 사유 앞에 자동 기록.
+    // 재편집(divertedYn=true)이면 arrivalHeliportId 가 이미 회항지라 prepend 하지 않는다(중복 가드).
+    // 정식 해법은 BE 의 originalArrivalHeliportId 컬럼 신설(추후 구조화 전환).
+    const userReason = form.divertReason.trim();
+    const original = schedule?.arrivalHeliportId ?? "";
+    const alreadyHasOrigin = ["원 도착지", "Original dest"].some((m) =>
+      userReason.includes(m),
+    );
+    const finalReason =
+      !schedule?.divertedYn && original && !alreadyHasOrigin
+        ? t({
+            ko: `원 도착지: ${original} → ${userReason}`,
+            en: `Original dest: ${original} → ${userReason}`,
+          })
+        : userReason;
     await divertMutation.mutateAsync({
       id: scheduleId,
       body: {
         arrivalHeliportId: form.divertArrivalHeliportId,
-        divertReason: form.divertReason,
+        divertReason: finalReason,
       },
     });
     toast.success(
