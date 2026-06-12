@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AirDeck 배포 환경 — Vercel(FE) + Cloudflare Tunnel(BE)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+  /* ── AirDeck 스타일 가이드 §2 OKLCH 토큰 (라이트) ── */
+  :root {
+    --background: oklch(0.99 0.005 240);
+    --foreground: oklch(0.15 0.01 240);
+    --card: oklch(1 0 0);
+    --muted: oklch(0.96 0.01 240);
+    --muted-foreground: oklch(0.5 0.01 240);
+    --primary: oklch(0.268 0.1265 270.34);
+    --primary-fg: oklch(0.99 0.005 240);
+    --accent: oklch(0.7643 0.0904 241.37);
+    --border: oklch(0.9 0.01 240);
+    --success: oklch(0.65 0.18 150);
+    --warning: oklch(0.75 0.15 65);
+    --destructive: oklch(0.55 0.22 25);
+    --radius: 0.5rem;
+    --shadow-sm: 0 1px 2px rgba(16, 18, 40, 0.06), 0 1px 3px rgba(16, 18, 40, 0.05);
+    --shadow-md: 0 4px 16px rgba(16, 18, 40, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: oklch(0.1 0.015 240);
+      --foreground: oklch(0.98 0.01 240);
+      --card: oklch(0.16 0.02 240);
+      --muted: oklch(0.22 0.02 240);
+      --muted-foreground: oklch(0.7 0.015 240);
+      --primary: oklch(0.58 0.11 240);
+      --border: oklch(0.25 0.02 240);
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
+      --shadow-md: 0 8px 30px rgba(0,0,0,0.5);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+    background: var(--background);
+    color: var(--foreground);
+    line-height: 1.6;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+
+  /* 헤더 */
+  .page-header {
+    border-radius: 12px;
+    padding: 28px 28px 24px;
+    background:
+      radial-gradient(1200px 200px at 0% 0%, color-mix(in oklab, var(--primary) 16%, transparent), transparent 60%),
+      linear-gradient(135deg, color-mix(in oklab, var(--primary) 10%, var(--card)), var(--card));
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 24px;
+  }
+  .page-header h1 { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+  .page-header p { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+  /* 배지 */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 500; line-height: 1;
+    padding: 5px 9px; border-radius: 6px; border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge .dot { width: 7px; height: 7px; border-radius: 999px; background: currentColor; }
+  .b-primary { color: var(--primary); background: color-mix(in oklab, var(--primary) 10%, transparent); border-color: color-mix(in oklab, var(--primary) 22%, transparent); }
+  .b-success { color: var(--success); background: color-mix(in oklab, var(--success) 12%, transparent); border-color: color-mix(in oklab, var(--success) 24%, transparent); }
+  .b-warning { color: var(--warning); background: color-mix(in oklab, var(--warning) 14%, transparent); border-color: color-mix(in oklab, var(--warning) 28%, transparent); }
+  .b-danger  { color: var(--destructive); background: color-mix(in oklab, var(--destructive) 12%, transparent); border-color: color-mix(in oklab, var(--destructive) 24%, transparent); }
+  .b-muted   { color: var(--muted-foreground); background: var(--muted); border-color: var(--border); }
+
+  /* 카드/섹션 */
+  section { margin-top: 28px; }
+  .sec-title { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 14px; }
+  .sec-title .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 7px; font-size: 13px; font-weight: 700;
+    background: var(--primary); color: var(--primary-fg); flex: none;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: var(--shadow-sm); padding: 20px 22px;
+  }
+  .card + .card { margin-top: 14px; }
+
+  /* 다이어그램 */
+  .diagram { padding: 8px; overflow-x: auto; }
+  .diagram svg { display: block; width: 100%; min-width: 720px; height: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-top: 10px; font-size: 12px; color: var(--muted-foreground); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 22px; height: 0; border-top: 2px solid var(--muted-foreground); display: inline-block; }
+  .legend i.dash { border-top-style: dashed; border-color: var(--accent); }
+  .legend i.solid { border-color: var(--primary); }
+
+  /* 표 */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; font-weight: 600; color: var(--muted-foreground); background: color-mix(in oklab, var(--muted) 60%, transparent); padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .tbl-wrap { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  td .k, .mono { font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  .mono-pill { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; }
+
+  /* 흐름 단계 */
+  ol.flow { counter-reset: step; list-style: none; padding: 0; margin: 0; }
+  ol.flow li { position: relative; padding: 4px 0 16px 40px; }
+  ol.flow li:last-child { padding-bottom: 0; }
+  ol.flow li::before {
+    counter-increment: step; content: counter(step);
+    position: absolute; left: 0; top: 2px; width: 26px; height: 26px;
+    display: flex; align-items: center; justify-content: center;
+    background: color-mix(in oklab, var(--primary) 12%, transparent); color: var(--primary);
+    border: 1px solid color-mix(in oklab, var(--primary) 25%, transparent);
+    border-radius: 7px; font-size: 12px; font-weight: 700;
+  }
+  ol.flow li::after { content: ""; position: absolute; left: 12.5px; top: 30px; bottom: 2px; width: 1px; background: var(--border); }
+  ol.flow li:last-child::after { display: none; }
+  ol.flow b { font-weight: 600; }
+
+  /* 콜아웃 */
+  .callout { border-radius: 10px; padding: 14px 16px; border: 1px solid; display: flex; gap: 11px; align-items: flex-start; }
+  .callout .ico { flex: none; font-size: 16px; line-height: 1.4; }
+  .callout.warn { background: color-mix(in oklab, var(--warning) 9%, var(--card)); border-color: color-mix(in oklab, var(--warning) 30%, transparent); }
+  .callout.danger { background: color-mix(in oklab, var(--destructive) 8%, var(--card)); border-color: color-mix(in oklab, var(--destructive) 26%, transparent); }
+  .callout.info { background: color-mix(in oklab, var(--primary) 7%, var(--card)); border-color: color-mix(in oklab, var(--primary) 22%, transparent); }
+  .callout p { margin: 0; font-size: 13px; }
+  .callout strong { font-weight: 700; }
+
+  /* 코드 블록 */
+  pre { margin: 12px 0 0; background: var(--foreground); color: var(--background); border-radius: 9px; padding: 13px 15px; overflow-x: auto; font-size: 12.5px; line-height: 1.65; }
+  @media (prefers-color-scheme: dark) { pre { background: oklch(0.06 0.012 240); color: oklch(0.92 0.01 240); border: 1px solid var(--border); } }
+  pre code { font-family: ui-monospace, Consolas, monospace; }
+  .cmt { color: color-mix(in oklab, currentColor 55%, transparent); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+  h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  ul.tight { margin: 0; padding-left: 18px; }
+  ul.tight li { margin: 3px 0; font-size: 13px; }
+  .foot { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 헤더 -->
+  <header class="page-header">
+    <h1>AirDeck 배포 환경 — Vercel(FE) + Cloudflare Tunnel(BE)</h1>
+    <p>프론트엔드는 Vercel에 배포하고, 백엔드는 로컬에 둔 채 Cloudflare named tunnel로 외부 노출하는 구성 기록.</p>
+    <div class="meta-row">
+      <span class="badge b-primary"><span class="dot"></span>구성 확정 · 2026-06-12</span>
+      <span class="badge b-success"><span class="dot"></span>전체 운영 중</span>
+      <span class="badge b-success"><span class="dot"></span>터널 서비스 영구화</span>
+      <span class="badge b-muted">POC</span>
+    </div>
+  </header>
+
+  <!-- 1. 한눈 요약 -->
+  <section>
+    <h2 class="sec-title"><span class="num">1</span>한눈 요약</h2>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <h4>왜 이 구성인가</h4>
+          <ul class="tight">
+            <li><b>FE = Vercel</b> — Next.js 네이티브 호스팅(Dockerfile 불필요, git push 배포). v0/Vercel 계정 활용.</li>
+            <li><b>BE = 로컬 유지</b> — DB·Redis·업로드 파일을 옮기지 않음(클라우드 이전 비용↓).</li>
+            <li><b>노출만 터널로</b> — 로컬 BE를 사설 IP 그대로 두고 공인 HTTPS 주소만 부여.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>핵심 제약</h4>
+          <ul class="tight">
+            <li><b>브라우저가 BE를 직접 호출</b> — <span class="mono-pill">NEXT_PUBLIC_API_BASE_URL</span>이 빌드타임에 번들에 박힘.</li>
+            <li>그래서 BE는 <b>공인 HTTPS + 고정 URL</b> 필요 → named tunnel(랜덤 URL 불가).</li>
+            <li>인터넷이 <b>아이폰 테더링(on-demand)</b> → 켤 때만 외부 접속 활성.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 아키텍처 -->
+  <section>
+    <h2 class="sec-title"><span class="num">2</span>아키텍처</h2>
+    <div class="card diagram">
+      <svg viewBox="0 0 940 470" role="img" aria-label="배포 아키텍처 다이어그램">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="oklch(0.268 0.1265 270.34)"></path>
+          </marker>
+          <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="oklch(0.7643 0.0904 241.37)"></path>
+          </marker>
+          <style>
+            .box { fill: var(--card); stroke: var(--border); stroke-width: 1.5; }
+            .box.cloud { fill: color-mix(in oklab, var(--primary) 6%, var(--card)); stroke: color-mix(in oklab, var(--primary) 30%, var(--border)); }
+            .box.local { fill: color-mix(in oklab, var(--accent) 7%, var(--card)); stroke: color-mix(in oklab, var(--accent) 35%, var(--border)); }
+            .t-title { font: 700 14px "Pretendard", sans-serif; fill: var(--foreground); }
+            .t-sub { font: 500 11.5px ui-monospace, Consolas, monospace; fill: var(--muted-foreground); }
+            .t-tag { font: 600 10.5px "Pretendard", sans-serif; }
+            .edge { stroke: oklch(0.268 0.1265 270.34); stroke-width: 2; fill: none; }
+            .edge.tunnel { stroke: oklch(0.7643 0.0904 241.37); stroke-width: 2; stroke-dasharray: 6 5; fill: none; }
+            .lane { font: 600 11px "Pretendard", sans-serif; fill: var(--muted-foreground); }
+            .zone { fill: none; stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; rx: 12; }
+            .zone-label { font: 600 11px "Pretendard", sans-serif; }
+          </style>
+        </defs>
+
+        <!-- 영역(zone) 라벨 -->
+        <text x="470" y="22" class="zone-label" fill="oklch(0.268 0.1265 270.34)">☁︎ 클라우드 / 공인 인터넷</text>
+        <rect x="300" y="32" width="630" height="190" class="zone"></rect>
+        <text x="612" y="262" class="zone-label" fill="oklch(0.7643 0.0904 241.37)">🏠 로컬망 (LAN 192.168.0.0/24) — 인터넷=아이폰 테더링</text>
+        <rect x="300" y="272" width="630" height="172" class="zone"></rect>
+
+        <!-- Browser -->
+        <rect x="28" y="178" width="172" height="104" rx="11" class="box"></rect>
+        <text x="114" y="222" text-anchor="middle" class="t-title">🌐 사용자 브라우저</text>
+        <text x="114" y="244" text-anchor="middle" class="t-sub">air-deck.vercel.app</text>
+
+        <!-- Vercel FE -->
+        <rect x="330" y="62" width="210" height="92" rx="11" class="box cloud"></rect>
+        <text x="435" y="98" text-anchor="middle" class="t-title">▲ Vercel (FE)</text>
+        <text x="435" y="119" text-anchor="middle" class="t-sub">Next.js 정적/SSR</text>
+        <text x="435" y="138" text-anchor="middle" class="t-sub">api 주소 빌드타임 주입</text>
+
+        <!-- Cloudflare edge -->
+        <rect x="330" y="300" width="210" height="92" rx="11" class="box cloud"></rect>
+        <text x="435" y="336" text-anchor="middle" class="t-title">Cloudflare 엣지</text>
+        <text x="435" y="357" text-anchor="middle" class="t-sub">api.pullsky.com</text>
+        <text x="435" y="376" text-anchor="middle" class="t-sub">TLS 종단 · proxied</text>
+
+        <!-- cloudflared on Dev PC -->
+        <rect x="610" y="300" width="220" height="92" rx="11" class="box local"></rect>
+        <text x="720" y="332" text-anchor="middle" class="t-title">cloudflared (개발 PC)</text>
+        <text x="720" y="353" text-anchor="middle" class="t-sub">192.168.0.7</text>
+        <text x="720" y="372" text-anchor="middle" class="t-sub">tunnel: airdeck-be</text>
+
+        <!-- BE server -->
+        <rect x="610" y="120" width="220" height="92" rx="11" class="box local"></rect>
+        <text x="720" y="152" text-anchor="middle" class="t-title">🖥 백엔드 (Spring)</text>
+        <text x="720" y="173" text-anchor="middle" class="t-sub">192.168.0.20:8093</text>
+        <text x="720" y="192" text-anchor="middle" class="t-sub">PostgreSQL · Redis</text>
+
+        <!-- Edges -->
+        <!-- ① browser -> vercel -->
+        <path class="edge" d="M180,196 C250,150 270,110 328,108" marker-end="url(#arrow)"></path>
+        <rect x="208" y="120" width="96" height="20" rx="5" fill="color-mix(in oklab, var(--primary) 12%, var(--card))"></rect>
+        <text x="256" y="134" text-anchor="middle" class="t-tag" fill="oklch(0.268 0.1265 270.34)">① FE 로드 HTTPS</text>
+
+        <!-- ② browser -> cloudflare -->
+        <path class="edge" d="M180,262 C250,310 270,344 328,346" marker-end="url(#arrow)"></path>
+        <rect x="204" y="332" width="104" height="20" rx="5" fill="color-mix(in oklab, var(--primary) 12%, var(--card))"></rect>
+        <text x="256" y="346" text-anchor="middle" class="t-tag" fill="oklch(0.268 0.1265 270.34)">② API 호출 HTTPS</text>
+
+        <!-- ③ cloudflare <-> cloudflared (tunnel) -->
+        <path class="edge tunnel" d="M540,346 L606,346" marker-end="url(#arrowAccent)"></path>
+        <text x="573" y="338" text-anchor="middle" class="t-tag" fill="oklch(0.7643 0.0904 241.37)">③ 터널</text>
+
+        <!-- cloudflared outbound (역방향 연결 표시) -->
+        <path class="edge tunnel" d="M606,366 L540,366" marker-end="url(#arrowAccent)"></path>
+        <text x="573" y="392" text-anchor="middle" class="t-sub" fill="var(--muted-foreground)">QUIC 아웃바운드</text>
+
+        <!-- ④ cloudflared -> BE (LAN) -->
+        <path class="edge" d="M720,298 L720,214" marker-end="url(#arrow)"></path>
+        <rect x="724" y="246" width="150" height="20" rx="5" fill="color-mix(in oklab, var(--accent) 12%, var(--card))"></rect>
+        <text x="799" y="260" text-anchor="middle" class="t-tag" fill="oklch(0.45 0.09 241)">④ LAN https (self-signed)</text>
+      </svg>
+
+      <div class="legend">
+        <span><i class="solid"></i> 일반 HTTPS 요청</span>
+        <span><i class="dash"></i> Cloudflare Argo 터널 (암호화 QUIC)</span>
+        <span>☁︎ 공인 인터넷 영역</span>
+        <span>🏠 로컬망(LAN)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <ol class="flow">
+        <li><b>FE 로드</b> — 브라우저가 <span class="mono-pill">air-deck.vercel.app</span>에서 Next.js 정적/SSR 자산을 받음.</li>
+        <li><b>API 호출</b> — FE 번들에 박힌 <span class="mono-pill">api.pullsky.com</span>으로 브라우저가 <b>직접</b> 요청(서버 경유 아님).</li>
+        <li><b>터널 통과</b> — Cloudflare 엣지가 TLS 종단 후, 개발 PC의 <span class="k">cloudflared</span>가 미리 맺어둔 아웃바운드 터널로 전달.</li>
+        <li><b>BE 도달</b> — cloudflared가 같은 LAN의 BE <span class="mono-pill">192.168.0.20:8093</span>로 프록시(self-signed라 <span class="k">noTLSVerify</span>).</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 3. 구성 요소 -->
+  <section>
+    <h2 class="sec-title"><span class="num">3</span>구성 요소</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:170px">항목</th><th>값 / 위치</th><th style="width:150px">비고</th></tr></thead>
+        <tbody>
+          <tr><td><b>도메인</b></td><td class="mono">pullsky.com</td><td>가비아 등록</td></tr>
+          <tr><td><b>네임서버</b></td><td class="mono">betty.ns.cloudflare.com · bowen.ns.cloudflare.com</td><td>Cloudflare Free로 이전</td></tr>
+          <tr><td><b>공개 BE 주소</b></td><td class="mono">https://api.pullsky.com</td><td>proxied CNAME</td></tr>
+          <tr><td><b>터널</b></td><td class="mono">airdeck-be<br>f47ea080-bcd0-4d12-974b-560b8dec3471</td><td>named tunnel</td></tr>
+          <tr><td><b>cloudflared 실행</b></td><td>개발 PC <span class="mono">192.168.0.7</span> (LAN 접근 + 테더링 아웃바운드)</td><td>v2026.5.2</td></tr>
+          <tr><td><b>설정 파일</b></td><td class="mono">C:\Users\story\.cloudflared\config.yml<br>+ &lt;uuid&gt;.json · cert.pem</td><td>locally-managed</td></tr>
+          <tr><td><b>백엔드</b></td><td class="mono">https://192.168.0.20:8093</td><td>Spring · PostgreSQL · Redis · 로컬 업로드</td></tr>
+          <tr><td><b>프론트엔드</b></td><td class="mono">https://air-deck.vercel.app</td><td>Vercel (상업용은 Pro)</td></tr>
+          <tr><td><b>Vercel 환경변수</b></td><td class="mono">NEXT_PUBLIC_API_BASE_URL = https://api.pullsky.com<br>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN = pk.…</td><td>빌드타임 · 변경 시 redeploy</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 4. config.yml -->
+  <section>
+    <h2 class="sec-title"><span class="num">4</span>터널 설정 (config.yml)</h2>
+    <div class="card">
+<pre><code>tunnel: f47ea080-bcd0-4d12-974b-560b8dec3471
+credentials-file: C:\Users\story\.cloudflared\f47ea080-bcd0-4d12-974b-560b8dec3471.json
+
+ingress:
+  <span class="cmt"># AirDeck BE — 로컬 LAN 서버(self-signed HTTPS)로 프록시</span>
+  - hostname: api.pullsky.com
+    service: https://192.168.0.20:8093
+    originRequest:
+      noTLSVerify: true
+  <span class="cmt"># 그 외 호스트는 404</span>
+  - service: http_status:404</code></pre>
+    </div>
+  </section>
+
+  <!-- 5. 셋업 절차 -->
+  <section>
+    <h2 class="sec-title"><span class="num">5</span>셋업 절차 (재현용)</h2>
+    <div class="card">
+      <ol class="flow">
+        <li><b>도메인 → Cloudflare</b> · pullsky.com을 Cloudflare Free에 추가 → 가비아 네임서버를 betty/bowen으로 교체 → <span class="badge b-success" style="padding:2px 7px">Active</span> 대기.</li>
+        <li><b>cloudflared 설치</b> · <span class="k">winget install --id Cloudflare.cloudflared</span></li>
+        <li><b>로그인</b> · <span class="k">cloudflared tunnel login</span> → 브라우저에서 pullsky.com 인가 → <span class="k">cert.pem</span> 저장.</li>
+        <li><b>터널 생성</b> · <span class="k">cloudflared tunnel create airdeck-be</span> → UUID + 자격증명 json 생성.</li>
+        <li><b>DNS 라우팅</b> · <span class="k">cloudflared tunnel route dns airdeck-be api.pullsky.com</span></li>
+        <li><b>config.yml 작성</b> · 위 §4 내용으로 <span class="k">~/.cloudflared/config.yml</span> 저장 후 <span class="k">cloudflared tunnel ingress validate</span>.</li>
+        <li><b>서비스 등록(영구화)</b> · 관리자 PowerShell —<br>
+          <span class="mono" style="display:inline-block;margin-top:4px">cloudflared --config "C:\Users\story\.cloudflared\config.yml" service install</span><br>
+          → 재부팅·세션 종료에도 유지, 테더링 복귀 시 자동 재연결.</li>
+        <li><b>Vercel 연결</b> · 환경변수 <span class="mono-pill">NEXT_PUBLIC_API_BASE_URL=https://api.pullsky.com</span> 설정 → Redeploy.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 6. 현재 상태 -->
+  <section>
+    <h2 class="sec-title"><span class="num">6</span>현재 상태 &amp; 남은 일</h2>
+    <div class="tbl-wrap" style="margin-bottom:14px">
+      <table>
+        <thead><tr><th style="width:230px">항목</th><th style="width:120px">상태</th><th>메모</th></tr></thead>
+        <tbody>
+          <tr><td>도메인 NS 이전</td><td><span class="badge b-success"><span class="dot"></span>완료</span></td><td>registry 위임 Cloudflare 확정</td></tr>
+          <tr><td>터널 생성·DNS·동작</td><td><span class="badge b-success"><span class="dot"></span>완료</span></td><td><span class="mono">GET /api-docs</span> → 200 OK 확인</td></tr>
+          <tr><td>FE Vercel 배포</td><td><span class="badge b-success"><span class="dot"></span>완료</span></td><td>air-deck.vercel.app</td></tr>
+          <tr><td>BE CORS (Vercel origin)</td><td><span class="badge b-success"><span class="dot"></span>완료</span></td><td>Vercel origin 허용 후 접속 정상</td></tr>
+          <tr><td>터널 Windows 서비스 등록</td><td><span class="badge b-success"><span class="dot"></span>완료</span></td><td>서비스 Cloudflared · Automatic · 4 connections</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout info">
+      <span class="ico">✅</span>
+      <p><strong>BE CORS (해결됨, 기록):</strong> 당초 배포된 BE가 <span class="mono-pill">localhost:3000</span> · <span class="mono-pill">192.168.0.20:3000</span> origin만 허용해 Vercel 도메인 preflight(OPTIONS)를 <strong>403</strong>으로 거부했음.
+      배포 BE의 <span class="k">CorsConfiguration</span>에 <span class="mono-pill">https://air-deck.vercel.app</span>(+ <span class="mono-pill">https://*.vercel.app</span>)을 <span class="k">setAllowedOriginPatterns</span>로 추가 후 <strong>리빌드·재시작</strong> 필요.
+      ※ 개발 PC의 BE 소스는 실제 배포 빌드와 달라(거긴 <span class="k">"*"</span> 허용) 그 복사본 리빌드는 금지 — 실제 배포 소스에 적용할 것.</p>
+    </div>
+  </section>
+
+  <!-- 7. 운영 주의 -->
+  <section>
+    <h2 class="sec-title"><span class="num">7</span>운영 시 주의</h2>
+    <div class="grid2">
+      <div class="card">
+        <div class="callout warn" style="border:0;padding:0;background:none">
+          <span class="ico">📶</span>
+          <p><strong>테더링 의존:</strong> 외부 접속은 개발 PC가 켜져 있고 <strong>아이폰 테더링이 연결된 동안</strong>만 활성. 끊으면 LAN-only로 회귀(서비스가 자동 재연결 대기).</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="callout info" style="border:0;padding:0;background:none">
+          <span class="ico">🔧</span>
+          <p><strong>BE 주소 변경 시:</strong> <span class="mono-pill">NEXT_PUBLIC_*</span>는 빌드타임 값이라 Vercel 환경변수 수정 후 <strong>반드시 Redeploy</strong> 해야 반영됨.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="callout info" style="border:0;padding:0;background:none">
+          <span class="ico">🔐</span>
+          <p><strong>비밀 파일:</strong> <span class="k">~/.cloudflared/&lt;uuid&gt;.json</span> · <span class="k">cert.pem</span>은 터널 자격증명. 외부 공유 금지(유출 시 터널 삭제로 폐기).</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="callout info" style="border:0;padding:0;background:none">
+          <span class="ico">💳</span>
+          <p><strong>라이선스:</strong> Vercel Hobby는 비상업용. AirDeck은 상업 프로젝트라 정식 운영은 <strong>Vercel Pro</strong> 필요.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. 트러블슈팅 -->
+  <section>
+    <h2 class="sec-title"><span class="num">8</span>트러블슈팅</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:280px">증상</th><th>원인 / 조치</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="mono">CORS policy: No 'Access-Control-Allow-Origin'<br>(preflight 403)</td>
+            <td>BE 허용 origin에 Vercel 도메인 누락. <span class="k">OPTIONS</span> 직접 테스트로 확인:<br>
+              <span class="mono" style="font-size:11.5px">curl -i -X OPTIONS https://api.pullsky.com/api/v1/auth/login -H "Origin: https://air-deck.vercel.app" -H "Access-Control-Request-Method: POST"</span><br>
+              → 403이면 BE CORS에 origin 추가.</td>
+          </tr>
+          <tr>
+            <td class="mono">api.pullsky.com 접속 안 됨 / 502·530</td>
+            <td>터널 미실행 또는 테더링 끊김. <span class="k">cloudflared tunnel info airdeck-be</span>로 connection 확인, 테더링 연결 후 자동 재연결 대기.</td>
+          </tr>
+          <tr>
+            <td class="mono">ERR_NAME_NOT_RESOLVED (open-meteo 등)</td>
+            <td>아이폰 테더링 DNS 프록시 장애(별도 이슈). 폰 재부팅 또는 PC DNS를 8.8.8.8/1.1.1.1로 고정.</td>
+          </tr>
+          <tr>
+            <td class="mono">cloudflared: command not found</td>
+            <td>설치 후 PATH 미반영. 새 터미널 또는 전체 경로 <span class="mono" style="font-size:11.5px">"C:\Program Files (x86)\cloudflared\cloudflared.exe"</span> 사용.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="foot">
+    AirDeck 내부 인프라 기록 · 디자인 토큰: <span class="mono">docs/9-style-guide.md</span> §2 OKLCH 팔레트 / Pretendard 기준 · 최종 갱신 2026-06-12
+  </div>
+
+</div>
+</body>
+</html>
