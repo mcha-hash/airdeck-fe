@@ -26,7 +26,9 @@ import {
   Download,
   FileText,
   ChevronRight,
+  ChevronLeft,
   ExternalLink,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -220,70 +222,23 @@ function EmptyState({ message }: { message: string }) {
 }
 
 // 스케줄 탭 접이식 섹션 헤더 — chevron + 라벨 + 건수 배지. 클릭 시 펼침/접힘.
-function ScheduleSectionHeader({
-  label,
-  count,
-  open,
-  onToggle,
-}: {
-  label: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left transition-colors hover:bg-muted/50"
-    >
-      <ChevronRight
-        className={cn(
-          "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
-          open && "rotate-90",
-        )}
-      />
-      <span className="text-xs font-semibold text-foreground">{label}</span>
-      <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0">
-        {count}
-      </Badge>
-    </button>
-  );
-}
-
-// 접이식 섹션 본문 래퍼 — grid-rows 0fr↔1fr 트릭으로 부드럽게 펼침/접힘.
-function CollapsibleBody({
-  open,
-  children,
-}: {
-  open: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "grid transition-[grid-template-rows] duration-200 ease-out",
-        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-      )}
-    >
-      <div className="overflow-hidden">{children}</div>
-    </div>
-  );
-}
-
-/** 스케줄 날짜 기준 "오늘/내일/D-N" 라벨 */
-function flightDateLabel(
-  dateStr: string | undefined,
-  t: (m: { ko: string; en: string }) => string,
+// 노선 셀 소요시간 — ETD/ETA(HH:mm) 차이를 "1h 20m" 형태로. 자정 wrap 보정.
+function formatScheduleDuration(
+  etd: string | undefined,
+  eta: string | undefined,
 ): string | null {
-  if (!dateStr) return null;
-  const days = daysUntil(dateStr);
-  if (days === null || days < 0) return null;
-  if (days === 0) return t({ ko: "오늘", en: "Today" });
-  if (days === 1) return t({ ko: "내일", en: "Tomorrow" });
-  if (days <= 14) return `D-${days}`;
-  return null;
+  if (!etd || !eta) return null;
+  const [eh, em] = etd.split(":").map(Number);
+  const [ah, am] = eta.split(":").map(Number);
+  if ([eh, em, ah, am].some(Number.isNaN)) return null;
+  let m = ah * 60 + am - (eh * 60 + em);
+  if (m < 0) m += 24 * 60;
+  if (m <= 0) return null;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  if (h > 0 && mm > 0) return `${h}h ${mm}m`;
+  if (h > 0) return `${h}h`;
+  return `${mm}m`;
 }
 
 export function CrewScheduleDetailPanel({
@@ -296,17 +251,10 @@ export function CrewScheduleDetailPanel({
   const { t } = useLanguage();
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
-  // 스케줄 탭 — 다가오는/지난 운항 섹션 접힘 상태. 기본 모두 펼침(Set 에 있으면 접힘).
-  const [collapsedSchedSections, setCollapsedSchedSections] = React.useState<
-    Set<string>
-  >(() => new Set());
-  const toggleSchedSection = (key: string) =>
-    setCollapsedSchedSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  // 스케줄 탭 — 지난 운항 표시 토글. 기본 OFF(다가오는 운항만 노출, 화면 정돈).
+  const [showPast, setShowPast] = React.useState(false);
+  // 스케줄 테이블 페이지네이션 — 15개 단위 (reservation Schedules 탭과 동일).
+  const [schedulePage, setSchedulePage] = React.useState(1);
 
   // crewMember(list 캐시) + detail(상세 캐시) 병합 — detail 오면 덮어쓰기
   const data = detailQuery.data ?? crewMember;
@@ -525,36 +473,45 @@ export function CrewScheduleDetailPanel({
     }
   };
 
-  // 스케줄 통계
+  // 스케줄 분류 기준일(오늘 0시). past = flightDate 가 오늘 이전(날짜 단위).
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const upcomingSchedules = assignedSchedules.filter((s) => {
-    if (!s.flightDate) return true;
-    const d = new Date(s.flightDate);
-    d.setHours(0, 0, 0, 0);
-    return d >= today;
-  });
-  const pastSchedules = assignedSchedules.filter((s) => {
+  const isPastSchedule = (s: Schedule): boolean => {
     if (!s.flightDate) return false;
     const d = new Date(s.flightDate);
     d.setHours(0, 0, 0, 0);
     return d < today;
-  });
+  };
 
-  // 다가오는 스케줄: flightDate ASC, etd ASC 정렬
-  const sortedUpcoming = [...upcomingSchedules].sort((a, b) => {
+  // Schedules 탭 컴팩트 테이블 행 — 전체를 flightDate asc → etd asc 로 단일 정렬.
+  // (reservation-detail-panel 의 Schedules 탭 컨벤션과 동일.)
+  const sortedAssigned = [...assignedSchedules].sort((a, b) => {
     const dateA = a.flightDate ?? "";
     const dateB = b.flightDate ?? "";
     if (dateA !== dateB) return dateA.localeCompare(dateB);
-    const etdA = a.etd ?? "";
-    const etdB = b.etd ?? "";
-    return etdA.localeCompare(etdB);
+    return (a.etd ?? "").toString().localeCompare((b.etd ?? "").toString());
   });
-  const sortedPast = [...pastSchedules].sort((a, b) => {
-    const dateA = a.flightDate ?? "";
-    const dateB = b.flightDate ?? "";
-    return dateB.localeCompare(dateA); // 최신순
-  });
+  const pastCount = sortedAssigned.reduce(
+    (n, s) => n + (isPastSchedule(s) ? 1 : 0),
+    0,
+  );
+  const visibleSchedules = showPast
+    ? sortedAssigned
+    : sortedAssigned.filter((s) => !isPastSchedule(s));
+
+  // 15개 단위 페이지 슬라이스. 토글로 행 수가 줄어 현재 페이지가 범위를 벗어나면 보정.
+  const SCHEDULE_PAGE_SIZE = 15;
+  const scheduleTotalPages = Math.max(
+    1,
+    Math.ceil(visibleSchedules.length / SCHEDULE_PAGE_SIZE),
+  );
+  React.useEffect(() => {
+    if (schedulePage > scheduleTotalPages) setSchedulePage(scheduleTotalPages);
+  }, [schedulePage, scheduleTotalPages]);
+  const pagedSchedules = visibleSchedules.slice(
+    (schedulePage - 1) * SCHEDULE_PAGE_SIZE,
+    schedulePage * SCHEDULE_PAGE_SIZE,
+  );
 
   // 스케줄 상태 카운트
   const statusCount = {
@@ -1520,130 +1477,242 @@ export function CrewScheduleDetailPanel({
                   );
                 })()}
 
-                {/* 다가오는 운항 */}
-                {sortedUpcoming.length > 0 && (
-                  <div>
-                    <ScheduleSectionHeader
-                      label={t({ ko: "다가오는 운항", en: "Upcoming" })}
-                      count={sortedUpcoming.length}
-                      open={!collapsedSchedSections.has("upcoming")}
-                      onToggle={() => toggleSchedSection("upcoming")}
-                    />
-                    <CollapsibleBody
-                      open={!collapsedSchedSections.has("upcoming")}
-                    >
-                      <div className="space-y-2 pt-2">
-                        {sortedUpcoming.map((s) => {
-                      const dayLabel = flightDateLabel(s.flightDate, t);
-                      return (
-                        <div
-                          key={s.id ?? s.scheduleNo}
-                          className="rounded-lg border p-3 bg-card space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-foreground">
-                              {s.scheduleNo ?? s.id ?? "-"}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              {dayLabel && (
-                                <Badge
-                                  variant="outline"
-                                  className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/20"
-                                >
-                                  {dayLabel}
-                                </Badge>
-                              )}
-                              <StatusBadge
-                                config={SCHEDULE_STATUS}
-                                value={s.status}
-                              />
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-sm text-foreground">
-                            <span>{s.departureHeliportId ?? "-"}</span>
-                            <span className="text-muted-foreground">→</span>
-                            <span>{s.arrivalHeliportId ?? "-"}</span>
-                          </div>
-                          <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              {s.flightDate ?? "-"}
-                            </span>
-                            {(s.etd || s.eta) && (
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                {formatLocalTime(s.etd)} –{" "}
-                                {formatLocalTime(s.eta)}
-                              </span>
-                            )}
-                            {s.aircraftId && (
-                              <span className="flex items-center gap-1">
-                                <Plane className="h-3 w-3" />
-                                {s.aircraftId}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
+                {/* 지난 스케줄 표시 토글 — 지난 항목이 1건 이상일 때만 노출 (reservation 컨벤션) */}
+                {pastCount > 0 &&
+                  (showPast ? (
+                    <div className="flex items-center justify-end gap-2 px-0.5">
+                      <span className="text-xs text-muted-foreground">
+                        {t({
+                          ko: `지난 스케줄 ${pastCount}건 표시 중`,
+                          en: `Showing ${pastCount} past schedule${pastCount === 1 ? "" : "s"}`,
                         })}
-                      </div>
-                    </CollapsibleBody>
-                  </div>
-                )}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => setShowPast((v) => !v)}
+                        aria-pressed={showPast}
+                      >
+                        <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                        {t({ ko: "숨기기", en: "Hide" })}
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowPast((v) => !v)}
+                      aria-pressed={showPast}
+                      className="w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15 dark:bg-amber-500/20 dark:border-amber-500/30"
+                    >
+                      <EyeOff className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span className="flex-1 text-xs font-medium text-amber-700 dark:text-amber-500">
+                        {t({
+                          ko: `지난 스케줄 ${pastCount}건이 숨겨져 있습니다`,
+                          en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"} hidden`,
+                        })}
+                      </span>
+                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-500 shrink-0 underline underline-offset-2">
+                        {t({ ko: "모두 보기", en: "Show all" })}
+                      </span>
+                    </button>
+                  ))}
 
-                {/* 지난 운항 */}
-                {sortedPast.length > 0 && (
-                  <div>
-                    <ScheduleSectionHeader
-                      label={t({ ko: "지난 운항", en: "Past" })}
-                      count={sortedPast.length}
-                      open={!collapsedSchedSections.has("past")}
-                      onToggle={() => toggleSchedSection("past")}
-                    />
-                    <CollapsibleBody open={!collapsedSchedSections.has("past")}>
-                      <div className="space-y-2 pt-2">
-                        {sortedPast.map((s) => (
-                        <div
-                          key={s.id ?? s.scheduleNo}
-                          className="rounded-lg border p-3 bg-card space-y-1.5 opacity-70"
+                {/* 스케줄 목록 — 컴팩트 테이블 (reservation Schedules 탭 컨벤션) */}
+                {visibleSchedules.length === 0 ? (
+                  <EmptyState
+                    message={t({
+                      ko: `모두 지난 스케줄입니다. '모두 보기' 로 ${pastCount}건을 확인하세요.`,
+                      en: `All schedules are in the past. Click 'Show all' to view ${pastCount}.`,
+                    })}
+                  />
+                ) : (
+                  <div className="border border-border rounded-lg overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted/50 border-b border-border">
+                          <tr>
+                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              {t({ ko: "운항일", en: "Date" })}
+                            </th>
+                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              {t({ ko: "노선", en: "Route" })}
+                            </th>
+                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              {t({ ko: "기체", en: "Aircraft" })}
+                            </th>
+                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              {t({ ko: "상태", en: "Status" })}
+                            </th>
+                            <th className="px-3 py-2 text-right font-semibold text-muted-foreground whitespace-nowrap">
+                              {t({ ko: "액션", en: "Actions" })}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pagedSchedules.map((s, i) => {
+                            const past = isPastSchedule(s);
+                            const etdText = formatLocalTime(s.etd);
+                            const etaText = formatLocalTime(s.eta);
+                            const dur = formatScheduleDuration(etdText, etaText);
+                            // 새 탭의 /schedule 리스트가 이 스케줄과 동일하게 보이도록
+                            // 해당 운항일(flightDate)로 필터링(date 쿼리 → dateRange from=to).
+                            const openInSchedule = () =>
+                              window.open(
+                                `/schedule?id=${encodeURIComponent(s.id ?? "")}${
+                                  s.flightDate
+                                    ? `&date=${encodeURIComponent(s.flightDate)}`
+                                    : ""
+                                }`,
+                                "_blank",
+                                "noopener,noreferrer",
+                              );
+                            return (
+                              <tr
+                                key={s.id ?? s.scheduleNo ?? `sch-${i}`}
+                                role={s.id ? "button" : undefined}
+                                tabIndex={s.id ? 0 : undefined}
+                                className={cn(
+                                  "border-b border-border last:border-b-0 transition-colors",
+                                  s.id && "cursor-pointer hover:bg-muted/50",
+                                  past && "opacity-70 hover:opacity-100",
+                                )}
+                                onClick={s.id ? openInSchedule : undefined}
+                                onKeyDown={
+                                  s.id
+                                    ? (e) => {
+                                        if (e.key === "Enter" || e.key === " ") {
+                                          e.preventDefault();
+                                          openInSchedule();
+                                        }
+                                      }
+                                    : undefined
+                                }
+                                data-testid={`crew-schedule-row-${s.id ?? i}`}
+                              >
+                                {/* 운항일 + 식별자 */}
+                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                  <div className="flex flex-col leading-tight">
+                                    <span className="text-foreground">
+                                      {s.flightDate ?? "-"}
+                                    </span>
+                                    <span className="text-[11px] font-mono text-muted-foreground">
+                                      {s.scheduleNo ?? s.id ?? "-"}
+                                    </span>
+                                  </div>
+                                </td>
+                                {/* 노선: DEP etd ✈ ARR eta · 소요 */}
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5 font-mono text-xs">
+                                    <span className="font-semibold text-foreground">
+                                      {s.departureHeliportId ?? "-"}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                      {etdText || "-"}
+                                    </span>
+                                    <Plane className="h-3 w-3 text-primary shrink-0 rotate-45" />
+                                    <span className="font-semibold text-foreground">
+                                      {s.arrivalHeliportId ?? "-"}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                      {etaText || "-"}
+                                    </span>
+                                    {dur ? (
+                                      <span className="text-muted-foreground">
+                                        · {dur}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                {/* 기체 */}
+                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                  {s.aircraftId ? (
+                                    <span className="font-mono text-xs text-foreground">
+                                      {s.aircraftId}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">
+                                      -
+                                    </span>
+                                  )}
+                                </td>
+                                {/* 상태 */}
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5">
+                                    <StatusBadge
+                                      config={SCHEDULE_STATUS}
+                                      value={s.status}
+                                    />
+                                    {past ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-[10px] shrink-0"
+                                      >
+                                        {t({ ko: "지남", en: "Past" })}
+                                      </Badge>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                {/* 액션 — /schedule 새 탭 열기 */}
+                                <td className="px-3 py-2 whitespace-nowrap text-right">
+                                  {s.id ? (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openInSchedule();
+                                      }}
+                                      aria-label={t({
+                                        ko: "스케줄 페이지에서 열기",
+                                        en: "Open in Schedule page",
+                                      })}
+                                      data-testid={`crew-schedule-row-open-${s.id}`}
+                                    >
+                                      <ExternalLink className="h-3.5 w-3.5" />
+                                    </Button>
+                                  ) : null}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    {scheduleTotalPages > 1 ? (
+                      <div className="flex items-center justify-center gap-2 border-t border-border p-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={schedulePage === 1}
+                          onClick={() =>
+                            setSchedulePage((p) => Math.max(1, p - 1))
+                          }
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-foreground">
-                              {s.scheduleNo ?? s.id ?? "-"}
-                            </span>
-                            <StatusBadge
-                              config={SCHEDULE_STATUS}
-                              value={s.status}
-                            />
-                          </div>
-                          <div className="flex items-center gap-1.5 text-sm text-foreground">
-                            <span>{s.departureHeliportId ?? "-"}</span>
-                            <span className="text-muted-foreground">→</span>
-                            <span>{s.arrivalHeliportId ?? "-"}</span>
-                          </div>
-                          <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              {s.flightDate ?? "-"}
-                            </span>
-                            {(s.etd || s.eta) && (
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                {formatLocalTime(s.etd)} –{" "}
-                                {formatLocalTime(s.eta)}
-                              </span>
-                            )}
-                            {s.aircraftId && (
-                              <span className="flex items-center gap-1">
-                                <Plane className="h-3 w-3" />
-                                {s.aircraftId}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        ))}
+                          <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <span className="text-xs text-muted-foreground min-w-[60px] text-center">
+                          {schedulePage} / {scheduleTotalPages}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={schedulePage === scheduleTotalPages}
+                          onClick={() =>
+                            setSchedulePage((p) =>
+                              Math.min(scheduleTotalPages, p + 1),
+                            )
+                          }
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
                       </div>
-                    </CollapsibleBody>
+                    ) : null}
                   </div>
                 )}
               </div>

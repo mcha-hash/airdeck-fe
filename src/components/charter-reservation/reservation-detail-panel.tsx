@@ -53,12 +53,14 @@ import {
   scheduleKeys,
   formatLocalTime,
   parseLocalTime,
+  type Schedule,
   type ScheduleRequest,
 } from "@/services/schedule";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
 import { useHeliportList } from "@/services/heliport";
 import { useAircraftList } from "@/services/aircraft";
+import { useCrewList } from "@/services/crew";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 import { RESERVATION_STATUS, SCHEDULE_STATUS } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -269,6 +271,8 @@ type ScheduleRow = {
   duration: { hours: number; minutes: number } | null;
   aircraftReg?: string;
   aircraftModel?: string;
+  pic?: string;
+  sic?: string;
   status: string;
   past: boolean;
   scheduleId?: string;
@@ -312,6 +316,25 @@ export function ReservationDetailPanel({
     (a): a is NonNullable<typeof a> & { registrationNo: string } =>
       typeof a.registrationNo === "string" && a.registrationNo.length > 0,
   );
+
+  // PIC/SIC 이름 lookup 용 crew master (employeeNo → crewName). react-query 캐시 공유.
+  const crewListQuery = useCrewList({});
+  const crewById = new Map<string, string>();
+  for (const c of crewListQuery.data ?? []) {
+    if (c.employeeNo && c.crewName) crewById.set(c.employeeNo, c.crewName);
+  }
+  // 스케줄 crew 배열에서 역할별 이름 추출 — 이름 없으면 crewId(직원번호) fallback.
+  const findCrewName = (
+    crew: Schedule["crew"],
+    role: "PIC" | "SIC",
+  ): string => {
+    const member = (crew ?? []).find(
+      (c) => (c.role ?? "").toUpperCase() === role,
+    );
+    if (!member?.crewId) return "";
+    return crewById.get(member.crewId) ?? member.crewId;
+  };
+
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [scheduleForm, setScheduleForm] =
     React.useState<ScheduleFormState>(emptyScheduleForm);
@@ -796,6 +819,9 @@ export function ReservationDetailPanel({
           duration: computeFlightDuration(etdText, etaText),
           aircraftReg: aircraft?.registrationNo ?? draft.aircraftId,
           aircraftModel: aircraft?.aircraftModel,
+          // draft(생성 중) 는 crew 미배정이 일반적 — PIC/SIC 표시는 저장된 스케줄 대상.
+          pic: "",
+          sic: "",
           status: "PENDING",
           past: isSchedulePast(draft.flightDate, draft.eta, draft.etd, now),
           draftIndex: originalIndex,
@@ -817,6 +843,8 @@ export function ReservationDetailPanel({
           aircraftModel: aircrafts.find(
             (a) => a.registrationNo === s.aircraftId,
           )?.aircraftModel,
+          pic: findCrewName(s.crew, "PIC"),
+          sic: findCrewName(s.crew, "SIC"),
           status: s.status ?? "PENDING",
           past: isSchedulePast(s.flightDate, s.eta, s.etd, now),
           scheduleId: s.id,
@@ -1673,6 +1701,12 @@ export function ReservationDetailPanel({
                                 {t({ ko: "기체", en: "Aircraft" })}
                               </th>
                               <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                                {t({ ko: "기장", en: "PIC" })}
+                              </th>
+                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                                {t({ ko: "부기장", en: "SIC" })}
+                              </th>
+                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "상태", en: "Status" })}
                               </th>
                               <th className="px-3 py-2 text-right font-semibold text-muted-foreground whitespace-nowrap">
@@ -1763,6 +1797,30 @@ export function ReservationDetailPanel({
                                         </span>
                                       ) : null}
                                     </div>
+                                  ) : (
+                                    <span className="text-muted-foreground">
+                                      -
+                                    </span>
+                                  )}
+                                </td>
+                                {/* 기장(PIC) */}
+                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                  {row.pic ? (
+                                    <span className="text-xs text-foreground">
+                                      {row.pic}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">
+                                      -
+                                    </span>
+                                  )}
+                                </td>
+                                {/* 부기장(SIC) */}
+                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                  {row.sic ? (
+                                    <span className="text-xs text-foreground">
+                                      {row.sic}
+                                    </span>
                                   ) : (
                                     <span className="text-muted-foreground">
                                       -
