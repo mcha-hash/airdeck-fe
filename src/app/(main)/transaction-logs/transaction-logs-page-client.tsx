@@ -20,18 +20,31 @@ import { useLanguage } from "@/components/layout/language-provider";
 // date-range 는 일(day) 단위 선택이므로 쿼리 윈도우를 그날 경계로 정규화한다.
 // (BE 는 ISO 시각으로 필터 — from 을 00:00, to 를 23:59:59.999 로 확장해야
 //  "today" 프리셋 {now,now} 가 오늘 하루 전체 로그를 포함한다.)
+//
+// ⚠️ 타임존: BE 는 from/to 의 오프셋을 버리고 wall-clock 자릿수를 (KST) 로컬 기준으로 비교한다.
+// 따라서 toISOString() 의 UTC 변환을 쓰면 KST 하루가 9시간 앞으로 밀려 저녁 로그가 잘린다.
+// → 로컬 연/월/일/시/분/초 자릿수를 그대로 담은 문자열을 보낸다(포맷 호환 위해 Z 접미 유지).
+function toLocalWallClockIso(d: Date): string {
+  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+    `.${pad(d.getMilliseconds(), 3)}Z`
+  );
+}
+
 function startOfDayIso(d: Date | undefined): string | undefined {
   if (!d) return undefined;
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
-  return x.toISOString();
+  return toLocalWallClockIso(x);
 }
 
 function endOfDayIso(d: Date | undefined): string | undefined {
   if (!d) return undefined;
   const x = new Date(d);
   x.setHours(23, 59, 59, 999);
-  return x.toISOString();
+  return toLocalWallClockIso(x);
 }
 
 const TRANSACTION_ACTIONS: TransactionAction[] = [
