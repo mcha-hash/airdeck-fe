@@ -43,7 +43,11 @@ import type {
 } from "@/services/weather";
 import type { WindColorBand } from "@/lib/wind-particles";
 import type { PrecipBand } from "@/lib/precip";
-import { windComponents, windOpacity } from "@/lib/weather-format";
+import {
+  windComponents,
+  windOpacity,
+  WIND_GUST_DELTA_KT,
+} from "@/lib/weather-format";
 import {
   windSpeedLevel,
   gustLevel,
@@ -76,6 +80,13 @@ export function PointKindIcon({
 }
 
 // ── 지도 마커 위에 떠 있는 기상 정보 카드 ───────────────────────────────────
+// 돌풍 스프레드(gust−mean)가 노이즈 임계(WIND_GUST_DELTA_KT) 이상이면 " (+N)" 으로 병기.
+// 절대 gust 값만으로는 변동폭을 못 잡으므로 평균 풍속 대비 차이를 함께 노출한다.
+function gustSpreadSuffix(gust: number, windSpeed: number): string {
+  const spread = Math.round(gust - windSpeed);
+  return spread >= WIND_GUST_DELTA_KT ? ` (+${spread})` : "";
+}
+
 // 헤더(라벨 + 기준 시각) + 바람(방향·풍속·돌풍) + 기온·강수 + 측풍/정풍.
 // 기준 시각 = 해당 데이터의 정시(wx.hour) — ETD/ETA 에 가장 가까운 시간.
 export function RouteWeatherChip({
@@ -129,8 +140,8 @@ export function RouteWeatherChip({
     },
     {
       name: t({ ko: "돌풍", en: "Gust" }),
-      value: `G${Math.round(wx.windGust)}`,
-      level: gustLevel(wx.windGust),
+      value: `G${Math.round(wx.windGust)}${gustSpreadSuffix(wx.windGust, wx.windSpeed)}`,
+      level: gustLevel(wx.windGust, wx.windSpeed),
     },
     ...(comp
       ? [
@@ -626,8 +637,8 @@ export function RouteImpactMatrix({
         };
       case "gust":
         return {
-          value: `${Math.round(wx.windGust)}`,
-          level: gustLevel(wx.windGust),
+          value: `${Math.round(wx.windGust)}${gustSpreadSuffix(wx.windGust, wx.windSpeed)}`,
+          level: gustLevel(wx.windGust, wx.windSpeed),
         };
       case "crosswind": {
         const c = crosswindOf(wx);

@@ -48,17 +48,17 @@ export const IMPACT_CRITERIA: ImpactCriterion[] = [
       en: "Operator manual · reference standard — Operator OM · UK CAA CAP 437",
     },
   },
-  // 돌풍: 난류 근사(운영자 OM). 엄밀히는 gust−mean 스프레드가 더 적절.
+  // 돌풍: 절대값(난류 근사, 운영자 OM) + gust−mean 스프레드(Δ, 풍전단 근사) 중 나쁜 등급.
   {
     key: "gust",
     label: { ko: "돌풍", en: "Gust" },
     unit: "kt",
-    ok: "<30",
-    caution: "30–40",
-    warn: "≥40",
+    ok: "<30 (Δ<10)",
+    caution: "30–40 (Δ10–15)",
+    warn: "≥40 (Δ≥15)",
     source: {
-      ko: "회사 운영교범 — 운영자 OM (난류 근사)",
-      en: "Operator manual — Operator OM (turbulence proxy)",
+      ko: "회사 운영교범 — 운영자 OM (난류 근사) · 스프레드 Δ(gust−mean) 10/15kt 등급 상향",
+      en: "Operator manual — Operator OM (turbulence proxy) · spread Δ(gust−mean) 10/15kt escalation",
     },
   },
   // 측풍: FAA 14 CFR §27.143/§29.143 demonstrated 17 kt 에 주의 시작점 정렬.
@@ -108,8 +108,22 @@ const band = (v: number, caution: number, warn: number): ImpactLevel =>
 
 // 풍속: 운영자 OM / CAP 437 참고(규정 단일 한계 없음).
 export const windSpeedLevel = (kt: number): ImpactLevel => band(kt, 25, 35);
-// 돌풍: 난류 근사(절대값). 엄밀히는 gust−mean 스프레드 권장.
-export const gustLevel = (kt: number): ImpactLevel => band(kt, 30, 40);
+
+// 돌풍 스프레드(gust−mean) 임계(kt) — 난류·풍전단 위험 근사.
+// 절대 gust 값만으로는 변동폭을 못 잡으므로(예: 23kt/G25 안정 vs 10kt/G25 위험)
+// gust−mean 차이를 별도 축으로 함께 판정한다.
+export const GUST_SPREAD_CAUTION_KT = 10;
+export const GUST_SPREAD_WARN_KT = 15;
+export const gustSpreadLevel = (spread: number): ImpactLevel =>
+  band(spread, GUST_SPREAD_CAUTION_KT, GUST_SPREAD_WARN_KT);
+
+// 돌풍: 절대값(난류 근사) + gust−mean 스프레드(풍전단 근사) 중 나쁜 등급.
+// windSpeed 미지정 시 절대값만 판정(하위호환).
+export function gustLevel(gust: number, windSpeed?: number): ImpactLevel {
+  const absLevel = band(gust, 30, 40);
+  if (windSpeed == null) return absLevel;
+  return worstLevel([absLevel, gustSpreadLevel(Math.max(0, gust - windSpeed))]);
+}
 // 측풍: FAA 14 CFR §27.143/§29.143 demonstrated 17 kt 기준.
 export const crosswindLevel = (kt: number): ImpactLevel => band(kt, 17, 25);
 // 강수: WMO/NWS 강우강도 — moderate(2.5)/heavy(7.5) mm/h 경계.
@@ -146,7 +160,7 @@ export function assessPoint(p: {
 }): PointImpact {
   const rows: { key: ImpactKey; level: ImpactLevel }[] = [
     { key: "windSpeed", level: windSpeedLevel(p.windSpeed) },
-    { key: "gust", level: gustLevel(p.windGust) },
+    { key: "gust", level: gustLevel(p.windGust, p.windSpeed) },
     ...(p.crosswind != null
       ? [{ key: "crosswind" as ImpactKey, level: crosswindLevel(p.crosswind) }]
       : []),
