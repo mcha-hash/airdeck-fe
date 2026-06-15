@@ -161,7 +161,7 @@ export function FleetScheduleTimelineView({
   const [durationDays, setDurationDays] = React.useState<number>(7);
   // 운항 보유 기체만 필터 — 현재 보고 있는 기간 안에 1건이라도 스케줄이 있는 기체로 한정
   const [showOnlyWithSchedules, setShowOnlyWithSchedules] =
-    React.useState<boolean>(false);
+    React.useState<boolean>(true);
   // 기종 그룹 collapse 상태 — aircraftType 키. Set 에 있으면 해당 그룹의 기체 행을 숨김
   const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
     () => new Set(),

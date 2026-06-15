@@ -22,7 +22,12 @@ import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
-import { computeDelay, ON_TIME_THRESHOLD_MIN } from "@/lib/schedule-delay";
+import {
+  computeDelay,
+  isConfirmationOverdue,
+  ON_TIME_THRESHOLD_MIN,
+} from "@/lib/schedule-delay";
+import { useNow } from "@/hooks/use-now";
 
 // 두 "HH:mm" 문자열 사이의 경과 시간을 "(hh:mm)" 으로 반환. 익일 처리 포함.
 function computeDurationHHMM(startStr: string, endStr: string): string {
@@ -58,6 +63,7 @@ export function ScheduleCard({
   onSelect,
 }: ScheduleCardProps) {
   const { t } = useLanguage();
+  const now = useNow(60_000);
   const status = schedule.status ?? "";
   const etd = formatLocalTime(schedule.etd);
   const eta = formatLocalTime(schedule.eta);
@@ -74,6 +80,8 @@ export function ScheduleCard({
   const hasAnyDelay =
     (depDelay !== null && depDelay > ON_TIME_THRESHOLD_MIN) ||
     (arrDelay !== null && arrDelay > ON_TIME_THRESHOLD_MIN);
+  // PLANNED 인데 출발이 48h 이내로 임박 = 확정 누락 위험
+  const unconfirmedSoon = isConfirmationOverdue(schedule, now);
 
   const depId = schedule.departureHeliportId ?? "-";
   const arrId = schedule.arrivalHeliportId ?? "-";
@@ -137,6 +145,19 @@ export function ScheduleCard({
               >
                 <AlertTriangle className="h-3 w-3 mr-1" />
                 {t({ ko: "지연", en: "Delayed" })}
+              </Badge>
+            )}
+            {unconfirmedSoon && (
+              <Badge
+                variant="outline"
+                className="bg-destructive/10 text-destructive border-destructive/20"
+                title={t({
+                  ko: "출발이 임박했지만 아직 확정되지 않았습니다.",
+                  en: "Departure is approaching but not yet confirmed.",
+                })}
+              >
+                <AlertTriangle className="h-3 w-3 mr-1" />
+                {t({ ko: "미확정", en: "Unconfirmed" })}
               </Badge>
             )}
             {schedule.divertedYn === true && (

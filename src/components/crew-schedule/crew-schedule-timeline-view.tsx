@@ -160,7 +160,7 @@ export function CrewScheduleTimelineView({
   );
   // 운항 보유 크루만 필터 — 현재 보고 있는 기간 안에 1건이라도 배정된 크루로 한정
   const [showOnlyWithFlights, setShowOnlyWithFlights] =
-    React.useState<boolean>(false);
+    React.useState<boolean>(true);
   // Role 그룹 collapse 상태 — sortBy === "group" 일 때만 의미. Set 에 있으면 해당 role 그룹의 크루 행 숨김
   const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
     () => new Set(),

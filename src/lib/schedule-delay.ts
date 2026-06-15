@@ -65,6 +65,36 @@ export function isArrivalOverdue(
   if (Number.isNaN(etaDt.getTime())) return false;
   return now.getTime() > etaDt.getTime() + graceMin * 60_000;
 }
+// PLANNED 인데 출발일이 leadDays(기본 2일) 이내로 임박했는데도 아직 확정(CONFIRMED)되지
+// 않은 "확정 누락" 위험 판정.
+// - PLANNED 는 계획만 잡힌 미확정 상태라, 운항하려면 CONFIRMED 로 전이되어야 한다.
+//   출발이 임박했는데도 PLANNED 에 머물면 PIC·FPL·W&B·브리핑 준비가 진행 안 됐을 가능성이 높다.
+// - 롤링 시간(48h)이 아니라 "오늘 날짜 기준 D-leadDays" 달력 기준으로 판정한다.
+//   flightDate("YYYY-MM-DD") 가 오늘 ~ 오늘+leadDays 사이(과거 포함)면 경고.
+// - 이미 출발일이 지난 PLANNED 도 포함(D-day 인데 미확정 = 더 위험).
+export function isConfirmationOverdue(
+  schedule: {
+    status?: string;
+    flightDate?: string | null;
+  },
+  now: Date = new Date(),
+  leadDays: number = 2
+): boolean {
+  const status = (schedule.status ?? "").toUpperCase().replace(/-/g, "_");
+  if (status !== "PLANNED") return false;
+  if (!schedule.flightDate) return false;
+  // now(로컬) 기준 오늘부터 leadDays 일 뒤까지의 날짜(YYYY-MM-DD)를 상한으로,
+  // flightDate 가 그 이하면(= 오늘~D+leadDays, 과거 포함) 미확정 경고. day 오버플로는 Date 가 정규화.
+  const limit = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + leadDays
+  );
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const limitStr = `${limit.getFullYear()}-${pad(limit.getMonth() + 1)}-${pad(limit.getDate())}`;
+  return schedule.flightDate <= limitStr;
+}
+
 export function computeDelay(
   planned: string | undefined | null,
   actual: string | undefined | null

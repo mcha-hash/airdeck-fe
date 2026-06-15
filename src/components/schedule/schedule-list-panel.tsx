@@ -63,6 +63,7 @@ import {
   isOnTime,
   isDepartureOverdue,
   isArrivalOverdue,
+  isConfirmationOverdue,
 } from "@/lib/schedule-delay";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
@@ -368,6 +369,7 @@ export function ScheduleListPanel({
         const depOverdue = isDepartureOverdue(schedule, now);
         const arrOverdue = isArrivalOverdue(schedule, now);
         const overdue = depOverdue || arrOverdue;
+        const unconfirmedSoon = isConfirmationOverdue(schedule, now);
         return (
           <span className="inline-flex items-center gap-1">
             {overdue && (
@@ -398,6 +400,32 @@ export function ScheduleListPanel({
                             ko: "ETA가 지났지만 ATA가 입력되지 않았습니다.",
                             en: "ETA has passed but ATA is not entered.",
                           })}
+                    </p>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+            )}
+            {unconfirmedSoon && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  hideArrow
+                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                >
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {t({ ko: "미확정", en: "Unconfirmed" })}
+                    </p>
+                    <p className="text-xs opacity-80">
+                      {t({
+                        ko: "출발이 임박했지만 아직 확정되지 않았습니다.",
+                        en: "Departure is approaching but not yet confirmed.",
+                      })}
                     </p>
                   </div>
                 </TooltipContent>
@@ -632,19 +660,64 @@ export function ScheduleListPanel({
       cell: (schedule) => {
         if (!schedule.status) return null;
         const current = schedule.status.toUpperCase().replace(/-/g, "_");
+        const unconfirmedSoon = isConfirmationOverdue(schedule, now);
+        // 트리거 버튼 — 미확정이면 Tooltip 으로 한 번 더 감싼다(아래).
+        const trigger = (
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              onClick={(e) => e.stopPropagation()}
+              aria-label={t({ ko: "상태 변경", en: "Change status" })}
+              className="group relative inline-flex cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:ring-offset-0"
+              data-testid="schedule-status-trigger"
+            >
+              {/* 호버 시 ring+shadow 로 "클릭 가능한 컨트롤"임을 시각화.
+                  ring-current = 배지 텍스트 색(=status 의미색)을 그대로 반영해 status 별로 ring 색이 달라진다. */}
+              <StatusBadge
+                config={SCHEDULE_STATUS}
+                value={schedule.status}
+                className="transition-all group-hover:ring-1 group-hover:ring-inset group-hover:ring-current group-hover:shadow-sm"
+              />
+              {/* 미확정(PLANNED + 출발 임박) — 배지 우상단 빨간 ! 표식. 설명은 Tooltip 으로(아래). */}
+              {unconfirmedSoon && (
+                <span
+                  className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-destructive text-[9px] font-bold leading-none text-destructive-foreground shadow-sm ring-1 ring-background"
+                  aria-hidden
+                >
+                  !
+                </span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+        );
         return (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                onClick={(e) => e.stopPropagation()}
-                aria-label={t({ ko: "상태 변경", en: "Change status" })}
-                className="inline-flex cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:ring-offset-0"
-                data-testid="schedule-status-trigger"
-              >
-                <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
-              </button>
-            </DropdownMenuTrigger>
+            {unconfirmedSoon ? (
+              // title 속성(스타일가이드 §Tooltip 안티패턴) 대신 호버 Tooltip 으로 미확정 사유 노출.
+              // DropdownMenuTrigger 와 TooltipTrigger 를 같은 button 에 asChild 합성 → 중첩 button 회피.
+              <Tooltip>
+                <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  hideArrow
+                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                >
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      {t({ ko: "미확정", en: "Unconfirmed" })}
+                    </p>
+                    <p className="text-xs opacity-80">
+                      {t({
+                        ko: "출발이 임박했지만 아직 확정되지 않았습니다.",
+                        en: "Departure is approaching but not yet confirmed.",
+                      })}
+                    </p>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              trigger
+            )}
             <DropdownMenuContent
               align="start"
               onClick={(e) => e.stopPropagation()}

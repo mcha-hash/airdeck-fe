@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
 import { FLEET_STATUS } from "@/lib/status";
 import { getBarColor } from "@/components/common/timeline-primitives";
+import { isConfirmationOverdue } from "@/lib/schedule-delay";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatLocalTime, type Schedule } from "@/services/schedule";
 import type { Aircraft } from "@/services/aircraft";
@@ -460,6 +461,8 @@ function FlightBarView({
 }) {
   const { schedule, leftPct, widthPct, clippedLeft, clippedRight } = bar;
   const { bg, border } = getBarColor(schedule.status);
+  // PLANNED 인데 출발 임박(오늘 막대이므로 D-0) = 미확정 위험 → 막대 우상단 빨간 ! 표식.
+  const unconfirmed = isConfirmationOverdue(schedule);
   // 날짜 변경으로 새 데이터가 mount 될 때 위→아래로 살짝 채워지는 stagger.
   // 막대 key=schedule.id 라 새 데이터 도착 시점에만 1회 재생(자동 새로고침엔 안 튐).
   const enterDelayMs = Math.min(rowIndex, 8) * 35;
@@ -505,6 +508,15 @@ function FlightBarView({
       <span className="truncate">
         {schedule.callsign ?? schedule.scheduleNo ?? "—"}
       </span>
+      {/* Link 에 overflow-hidden 이 걸려 있어 막대 밖으로 못 빼므로 안쪽 우상단에 배치. */}
+      {unconfirmed && (
+        <span
+          className="absolute top-0 right-0.5 text-[10px] font-bold leading-none text-destructive"
+          aria-hidden
+        >
+          !
+        </span>
+      )}
     </Link>
   );
 }

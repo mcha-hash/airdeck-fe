@@ -17,7 +17,12 @@ import { useScheduleList } from "@/services/schedule";
 import { useAircraftList } from "@/services/aircraft";
 import { useCrewList } from "@/services/crew";
 import { useAllClearances } from "@/services/heliport";
-import { isDepartureOverdue, isArrivalOverdue } from "@/lib/schedule-delay";
+import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import {
+  isDepartureOverdue,
+  isArrivalOverdue,
+  isConfirmationOverdue,
+} from "@/lib/schedule-delay";
 import {
   EXPIRY_CRITICAL_DAYS,
   findExpiringAircraft,
@@ -69,16 +74,22 @@ export function ActionRequiredPanel() {
   const today = todayInTz();
   const now = useNow(60_000);
 
-  const scheduleQuery = useScheduleList({ startDate: today, endDate: today });
+  // 미확정 임박 경고는 D-2(48h) 까지 미리 잡아야 하므로 조회 범위를 오늘+2일로 넓힌다.
+  const endDate = format(addDays(parseISO(today), 2), "yyyy-MM-dd");
+  const scheduleQuery = useScheduleList({ startDate: today, endDate });
   const aircraftQuery = useAircraftList({});
   const crewQuery = useCrewList({});
   const clearancesQuery = useAllClearances();
 
   const schedules = scheduleQuery.data ?? [];
+  // 출발/도착 미기록·준비 미비 경고는 기존대로 "오늘" 스케줄만 대상으로 한다.
+  const todaySchedules = schedules.filter(
+    (s) => (s.flightDate ?? today) === today
+  );
   const items: ActionItem[] = [];
 
   // ── 출발 미기록 (critical) ──────────────────────────────────────────────
-  for (const s of schedules) {
+  for (const s of todaySchedules) {
     if (!isDepartureOverdue(s, now)) continue;
     items.push({
       id: `dep-overdue-${s.id ?? s.scheduleNo}`,
@@ -92,7 +103,7 @@ export function ActionRequiredPanel() {
   }
 
   // ── 도착 미기록 (critical) ──────────────────────────────────────────────
-  for (const s of schedules) {
+  for (const s of todaySchedules) {
     if (!isArrivalOverdue(s, now)) continue;
     items.push({
       id: `arr-overdue-${s.id ?? s.scheduleNo}`,
@@ -106,7 +117,7 @@ export function ActionRequiredPanel() {
   }
 
   // ── 확정 준비 미비 (warn) ──────────────────────────────────────────────
-  for (const s of schedules) {
+  for (const s of todaySchedules) {
     if ((s.status ?? "").toUpperCase() !== "CONFIRMED") continue;
     const missing = missingItems(s);
     if (missing.length === 0) continue;
@@ -119,6 +130,27 @@ export function ActionRequiredPanel() {
         ko: `준비 미비(${chipKo}) · ${s.scheduleNo ?? "—"}`,
         en: `Not ready(${chipEn}) · ${s.scheduleNo ?? "—"}`,
       },
+      href: `/schedule?id=${s.id}&date=${s.flightDate ?? today}`,
+    });
+  }
+
+  // ── 미확정 임박 (D-0 critical / D-1·D-2 warn) ─────────────────────────────
+  for (const s of schedules) {
+    if (!isConfirmationOverdue(s, now)) continue;
+    const dDays = s.flightDate
+      ? Math.max(
+          0,
+          differenceInCalendarDays(parseISO(s.flightDate), parseISO(today))
+        )
+      : 0;
+    items.push({
+      id: `unconfirmed-${s.id ?? s.scheduleNo}`,
+      severity: dDays === 0 ? "critical" : "warn",
+      label: {
+        ko: `미확정 임박 · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
+        en: `Not confirmed · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
+      },
+      chips: [{ ko: `D-${dDays}`, en: `D-${dDays}` }],
       href: `/schedule?id=${s.id}&date=${s.flightDate ?? today}`,
     });
   }
