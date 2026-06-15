@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
 import type { Crew } from "@/services/crew";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface FlightExperienceCertificateCardProps {
   doc: Document;
@@ -23,6 +24,7 @@ export function FlightExperienceCertificateCard({
   onDelete,
 }: FlightExperienceCertificateCardProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   return (
     <Card
       onClick={onClick}
@@ -50,6 +52,7 @@ export function FlightExperienceCertificateCard({
               variant="ghost"
               size="icon"
               className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              disabled={!canWrite("documentation")}
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();

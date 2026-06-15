@@ -244,17 +244,19 @@ export function AppLNB() {
 
   const visibleNavItems = navItems
     .map((item) => {
+      // 자식이 있는 메뉴: 보이는 자식 기준으로 게이팅. 부모 모듈로 하드 숨김하지 않고
+      // (예: 설정 메뉴의 개인 설정은 전 역할 노출되어야 함) 부모 링크는 첫 visible 자식으로 보정.
+      if (item.children) {
+        const visibleChildren = item.children.filter((child) => {
+          const childModule = resolveModuleFromHref(child.href);
+          return !childModule || canRead(childModule);
+        });
+        if (visibleChildren.length === 0) return null;
+        return { ...item, href: visibleChildren[0].href, children: visibleChildren };
+      }
       const itemModule = resolveModuleFromHref(item.href);
       if (itemModule && !canRead(itemModule)) return null;
-      if (!item.children) return item;
-      const visibleChildren = item.children.filter((child) => {
-        const childModule = resolveModuleFromHref(child.href);
-        return !childModule || canRead(childModule);
-      });
-      if (visibleChildren.length === 0 && itemModule && !canRead(itemModule)) {
-        return null;
-      }
-      return { ...item, children: visibleChildren };
+      return item;
     })
     .filter((item): item is NavItem => item !== null);
 

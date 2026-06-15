@@ -28,6 +28,7 @@ import {
 import { StatusBadge } from "@/components/common/status-badge";
 import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 
 interface ReservationListPanelProps {
@@ -78,6 +79,7 @@ export function ReservationListPanel({
   onStatusClick,
 }: ReservationListPanelProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   const columns: ColumnDef<Reservation>[] = [
     {
@@ -160,6 +162,7 @@ export function ReservationListPanel({
               className="h-7 px-2"
               onClick={() => onViewModeChange("card")}
               data-testid="reservation-view-card"
+              aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -168,6 +171,7 @@ export function ReservationListPanel({
               size="sm"
               className="h-7 px-2"
               onClick={() => onViewModeChange("grid")}
+              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -176,15 +180,18 @@ export function ReservationListPanel({
               size="sm"
               className="h-7 px-2"
               onClick={() => onViewModeChange("timeline")}
+              aria-label={t({ ko: "타임라인 보기", en: "Timeline view" })}
             >
               <GanttChartSquare className="h-3.5 w-3.5" />
             </Button>
           </div>
 
-          <Button size="sm" onClick={onCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t({ ko: "새 예약", en: "New Reservation" })}
-          </Button>
+          {canWrite("reservation") && (
+            <Button size="sm" onClick={onCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t({ ko: "새 예약", en: "New Reservation" })}
+            </Button>
+          )}
         </div>
       </div>
 

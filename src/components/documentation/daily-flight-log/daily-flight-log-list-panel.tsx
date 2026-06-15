@@ -25,6 +25,7 @@ import {
 } from "@/services/documents";
 import { useDocumentationStore } from "@/store/use-documentation-store";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { DailyFlightLogDetailPanel } from "./daily-flight-log-detail-panel";
 import { DailyFlightLogFilters } from "./daily-flight-log-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
@@ -97,6 +98,7 @@ const buildColumns = (
 
 export function DailyFlightLogListPanel() {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const { setRightPanel } = useDocumentationStore();
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
@@ -193,6 +195,7 @@ export function DailyFlightLogListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
+              aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -201,6 +204,7 @@ export function DailyFlightLogListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
+              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -330,6 +334,7 @@ export function DailyFlightLogListPanel() {
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                    disabled={!canWrite("documentation")}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       requestDelete(doc);
@@ -405,6 +410,7 @@ function DflCard({
   onDelete?: () => void;
 }) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const downloadUrl =
     doc.docDate
       ? getDocumentFileUrl("daily-flight-log", doc.docDate, doc.version)
@@ -479,6 +485,7 @@ function DflCard({
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              disabled={!canWrite("documentation")}
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();

@@ -81,6 +81,7 @@ import { useWeightBalanceVersions } from "@/services/weight-balance";
 import { useFileMetadataByEntity } from "@/services/file-metadata";
 import { useDocumentList } from "@/services/documents";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   computeDelay,
   isOnTime,
@@ -196,6 +197,7 @@ export function ScheduleDetailPanel({
   const [form, setForm] = React.useState<FormState>(emptyForm);
   const [atd, setAtd] = React.useState("");
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const [ata, setAta] = React.useState("");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
@@ -894,10 +896,10 @@ export function ScheduleDetailPanel({
         onConfirm={handleConfirmStatusTransition}
       />
 
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
-        <div>
+      <div className="flex-none flex flex-wrap items-start justify-between gap-2 border-b border-border p-4">
+        <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Plane className="h-5 w-5 text-primary" />
+            <Plane className="h-5 w-5 text-primary flex-none" />
             {isCreating
               ? t({ ko: "신규 스케줄", en: "New Schedule" })
               : t({ ko: "스케줄 수정", en: "Edit Schedule" })}
@@ -1018,7 +1020,7 @@ export function ScheduleDetailPanel({
             </div>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {/* 상태 변경 — Ops 탭에서 헤더로 이동. 현재 상태 → Select → (CANCELED 시 사유) → 적용 버튼. */}
           {!isCreating && scheduleId && (
             <div className="flex items-center gap-2 min-w-0">
@@ -1085,7 +1087,7 @@ export function ScheduleDetailPanel({
               size="sm"
               onClick={handleDelete}
               data-testid="schedule-delete-button"
-              disabled={deleteMutation.isPending}
+              disabled={deleteMutation.isPending || !canWrite("schedule")}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -1105,7 +1107,7 @@ export function ScheduleDetailPanel({
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
           <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="grid w-full grid-cols-7">
+            <TabsList className="flex w-full flex-wrap h-auto gap-1 p-1 [&>button]:flex-1 [&>button]:min-w-fit">
               <TabsTrigger value="basic">
                 {t({ ko: "기본", en: "Basic" })}
               </TabsTrigger>
@@ -1407,7 +1409,7 @@ export function ScheduleDetailPanel({
             </Button>
             <Button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || !canWrite("schedule")}
               data-testid="schedule-save-button"
             >
               {isSaving ? (

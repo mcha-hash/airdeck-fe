@@ -45,6 +45,7 @@ import { CrewExperienceSection } from "@/components/resource/crew/crew-experienc
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { CREW_ROLE, statusLabel } from "@/lib/status";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -109,6 +110,7 @@ export function CrewDetailPanel({
   );
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
   const [activateOpen, setActivateOpen] = React.useState(false);
@@ -325,7 +327,7 @@ export function CrewDetailPanel({
                 type="button"
                 variant="destructive"
                 size="sm"
-                disabled={isBusy || hasFlightHistory}
+                disabled={isBusy || hasFlightHistory || !canWrite("resource")}
                 onClick={() => setDeleteOpen(true)}
                 title={
                   hasFlightHistory
@@ -776,7 +778,7 @@ export function CrewDetailPanel({
           >
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

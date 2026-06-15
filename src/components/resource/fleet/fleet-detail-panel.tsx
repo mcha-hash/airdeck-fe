@@ -30,6 +30,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
@@ -100,6 +101,7 @@ export function FleetDetailPanel({
   >({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   React.useEffect(() => {
     setFormData(toRequest(aircraft));
@@ -216,7 +218,7 @@ export function FleetDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={isBusy}
+              disabled={isBusy || !canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
@@ -756,7 +758,7 @@ export function FleetDetailPanel({
           >
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

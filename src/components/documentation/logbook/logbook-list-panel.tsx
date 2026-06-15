@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
 
 // DataTable 컬럼 타입 — { id: string } 제약을 만족시키는 wrapper 타입
@@ -123,6 +124,7 @@ const buildColumns = (
 
 export function LogbookListPanel() {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const { selectedDoc, setSelectedDoc } = useLogbookStore();
   // 기본 grid 뷰 — aircraft 단위 grouping 에서 컬럼 표가 더 효율적 (WB 컨벤션 동일)
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
@@ -242,6 +244,7 @@ export function LogbookListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
+              aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -250,6 +253,7 @@ export function LogbookListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
+              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -406,6 +410,7 @@ export function LogbookListPanel() {
                                       variant="ghost"
                                       size="icon"
                                       className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                      disabled={!canWrite("documentation")}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         requestDelete(doc);

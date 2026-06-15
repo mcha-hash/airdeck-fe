@@ -20,6 +20,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useTheme } from "@/components/layout/theme-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import type { Waypoint, WaypointRequest } from "@/services/waypoint";
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
@@ -105,6 +106,7 @@ export function WaypointsDetailPanel({
   isDeleting = false,
 }: WaypointsDetailPanelProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const { theme } = useTheme();
   const [formData, setFormData] = React.useState<WaypointRequest>(() =>
     toRequest(waypoint)
@@ -389,7 +391,7 @@ export function WaypointsDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={isBusy}
+              disabled={isBusy || !canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
@@ -746,7 +748,7 @@ export function WaypointsDetailPanel({
           >
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

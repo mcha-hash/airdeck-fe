@@ -49,6 +49,7 @@ import { ScheduleCard } from "./schedule-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { useRouter } from "next/navigation";
 import { useCrewList } from "@/services/crew";
 import { useDocumentGlobalList } from "@/services/documents";
@@ -193,6 +194,7 @@ export function ScheduleListPanel({
   filterOverrides,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   // 실제 시간 기준 "출발 미기록(ETD 경과)" 경고를 자동 반영하기 위한 60초 tick.
   const now = useNow();
   // 오늘 날짜(로컬, YYYY-MM-DD) — date 뷰 그룹 키(flightDate)와 비교해 TODAY 배지 표시. 자정 넘으면 tick 으로 롤오버.
@@ -1145,10 +1147,12 @@ export function ScheduleListPanel({
               </TooltipContent>
             </Tooltip>
           </div>
-          <Button size="sm" onClick={onCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t({ ko: "새 스케줄", en: "New Schedule" })}
-          </Button>
+          {canWrite("schedule") && (
+            <Button size="sm" onClick={onCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t({ ko: "새 스케줄", en: "New Schedule" })}
+            </Button>
+          )}
         </div>
       </div>
       {/* grid/date 모드: ScrollArea 는 카드/타임라인과 동일 패턴(pr-3, border 없음 → thumb 은 grid 바깥).

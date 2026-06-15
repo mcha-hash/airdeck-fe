@@ -55,6 +55,7 @@ import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useTheme } from "@/components/layout/theme-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 const CLEARANCE_STATUS_OPTIONS = [
   "ACTIVE",
@@ -203,6 +204,7 @@ export function HeliportsDetailPanel({
     Partial<Record<keyof HeliportRequest, string>>
   >({});
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const { theme } = useTheme();
   const [mapError, setMapError] = React.useState<string | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(
@@ -667,7 +669,7 @@ export function HeliportsDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={isBusy}
+              disabled={isBusy || !canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
@@ -1689,7 +1691,7 @@ export function HeliportsDetailPanel({
           >
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

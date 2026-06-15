@@ -87,6 +87,7 @@ export function UserListPanel({
               size="sm"
               className="h-7 px-2"
               onClick={() => onViewModeChange("card")}
+              aria-label="Card view"
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -95,6 +96,7 @@ export function UserListPanel({
               size="sm"
               className="h-7 px-2"
               onClick={() => onViewModeChange("grid")}
+              aria-label="Grid view"
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>

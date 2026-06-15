@@ -27,6 +27,7 @@ import { PassengerCard } from "./passenger-card";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 import { NationalityFlag } from "@/components/common/nationality-flag";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface PassengersListPanelProps {
   passengers: Passenger[];
@@ -60,6 +61,7 @@ export function PassengersListPanel({
   onRetry,
 }: PassengersListPanelProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   // VIP 타입 마스터 — code → 타입명 역색인 (카드/리스트 표시용). react-query 캐시 공유.
   const vipTypesQuery = useVipTypeList();
@@ -126,6 +128,7 @@ export function PassengersListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("card")}
+                aria-label={t({ ko: "카드 보기", en: "Card view" })}
               >
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
@@ -134,14 +137,17 @@ export function PassengersListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("grid")}
+                aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
               >
                 <TableOfContents className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <Button size="sm" onClick={onCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t({ ko: "새 탑승객", en: "New Passenger" })}
-            </Button>
+            {canWrite("resource") && (
+              <Button size="sm" onClick={onCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                {t({ ko: "새 탑승객", en: "New Passenger" })}
+              </Button>
+            )}
           </div>
         </div>
       </div>

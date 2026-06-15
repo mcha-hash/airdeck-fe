@@ -7,6 +7,7 @@ import type { Document } from "@/services/documents";
 import type { Schedule } from "@/services/schedule";
 import { getDocumentFileUrl } from "@/services/documents";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface TakeoffLandingPermitCardProps {
   doc: Document;
@@ -24,6 +25,7 @@ export function TakeoffLandingPermitCard({
   onDelete,
 }: TakeoffLandingPermitCardProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const downloadUrl =
     doc.scheduleId &&
     getDocumentFileUrl("takeoff-landing-permit", doc.scheduleId, doc.version);
@@ -67,6 +69,7 @@ export function TakeoffLandingPermitCard({
               variant="ghost"
               size="icon"
               className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              disabled={!canWrite("documentation")}
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();

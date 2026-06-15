@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,6 +24,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 export function AppHeader() {
   const router = useRouter();
   const { user, logout } = useAuth();
+  const { canRead } = usePermissions();
   const { lang, t } = useLanguage();
   // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
   const displayName = user?.fullName || user?.loginId || "User";
@@ -38,6 +40,10 @@ export function AppHeader() {
 
   const handleSystem = () => {
     router.push("/setting/system");
+  };
+
+  const handleUserSettings = () => {
+    router.push("/setting/user-settings");
   };
 
   return (
@@ -74,13 +80,18 @@ export function AppHeader() {
 
           <LanguageToggle />
 
-          <EventLogsPopover />
+          {canRead("logs") && <EventLogsPopover />}
 
           <ToastHistoryPopover />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="rounded-full">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full"
+                aria-label={t({ ko: "사용자 메뉴", en: "User menu" })}
+              >
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
                   {initials}
                 </div>
@@ -89,12 +100,20 @@ export function AppHeader() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleProfile}>
-                {t({ ko: "프로필", en: "Profile" })}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleSystem}>
-                {t({ ko: "시스템", en: "System" })}
-              </DropdownMenuItem>
+              {canRead("setting") ? (
+                <>
+                  <DropdownMenuItem onClick={handleProfile}>
+                    {t({ ko: "프로필", en: "Profile" })}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleSystem}>
+                    {t({ ko: "시스템", en: "System" })}
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <DropdownMenuItem onClick={handleUserSettings}>
+                  {t({ ko: "사용자 설정", en: "User Settings" })}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => logout()}>
                 {t({ ko: "로그아웃", en: "Logout" })}

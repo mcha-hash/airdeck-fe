@@ -22,6 +22,7 @@ import type { Company, CompanyRequest } from "@/services/company";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { COMPANY_CATEGORY, COMPANY_STATUS, statusLabel } from "@/lib/status";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface ClientsDetailPanelProps {
   client: Company | null;
@@ -75,6 +76,7 @@ export function ClientsDetailPanel({
   const isBusy = isSaving || isDeleting;
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,7 +128,7 @@ export function ClientsDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={isBusy}
+              disabled={isBusy || !canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
@@ -347,7 +349,7 @@ export function ClientsDetailPanel({
           >
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

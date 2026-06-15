@@ -1,6 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/__test-utils__/render";
 import RolesPage from "@/app/(main)/setting/roles/page";
+// RolesPage 는 RequirePermission(module="setting") 가드로 감싸여 있으나,
+// renderWithProviders 가 기본 ADMIN AuthContext 를 제공하므로 가드를 통과한다.
 
 const getMock = jest.fn();
 const postMock = jest.fn();

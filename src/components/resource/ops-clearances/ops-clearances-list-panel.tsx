@@ -24,6 +24,7 @@ import { OpsClearanceCard } from "./ops-clearance-card";
 import { useLanguage } from "@/components/layout/language-provider";
 import { StatusBadge } from "@/components/common/status-badge";
 import { OPS_CLEARANCE_STATUS } from "@/lib/status";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface OpsClearancesListPanelProps {
   clearances: OpsClearance[];
@@ -53,6 +54,7 @@ export function OpsClearancesListPanel({
   onRetry,
 }: OpsClearancesListPanelProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   const columns = React.useMemo<ColumnDef<OpsClearance & { id: string }>[]>(
     () => [
@@ -126,6 +128,7 @@ export function OpsClearancesListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("card")}
+                aria-label={t({ ko: "카드 보기", en: "Card view" })}
               >
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
@@ -134,14 +137,17 @@ export function OpsClearancesListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("grid")}
+                aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
               >
                 <TableOfContents className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <Button size="sm" onClick={onCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t({ ko: "새 운항 허가", en: "New Clearance" })}
-            </Button>
+            {canWrite("resource") && (
+              <Button size="sm" onClick={onCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                {t({ ko: "새 운항 허가", en: "New Clearance" })}
+              </Button>
+            )}
           </div>
         </div>
       </div>

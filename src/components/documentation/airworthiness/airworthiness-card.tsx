@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
 import type { Aircraft } from "@/services/aircraft";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface AirworthinessCardProps {
   doc: Document;
@@ -25,6 +26,7 @@ export function AirworthinessCard({
   onDelete,
 }: AirworthinessCardProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   return (
     <Card
       onClick={onClick}
@@ -52,6 +54,7 @@ export function AirworthinessCard({
               variant="ghost"
               size="icon"
               className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              disabled={!canWrite("documentation")}
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();

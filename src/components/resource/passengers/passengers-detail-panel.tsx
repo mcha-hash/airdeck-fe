@@ -33,6 +33,7 @@ import { passengerSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   PASSENGER_GENDER,
   PASSENGER_INTERNAL_EXTERNAL,
@@ -112,6 +113,7 @@ export function PassengersDetailPanel({
   >({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   const companiesQuery = useCompanyList({});
   const companies = (companiesQuery.data ?? []).filter(
@@ -238,7 +240,7 @@ export function PassengersDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={isBusy}
+              disabled={isBusy || !canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
@@ -760,7 +762,7 @@ export function PassengersDetailPanel({
           >
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

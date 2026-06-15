@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/tooltip";
 
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
 
 import {
@@ -98,6 +99,7 @@ export function WbManifestCalculator({
   onPreviewDataChange,
 }: WbManifestCalculatorProps = {}) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const today = new Date().toISOString().slice(0, 10);
 
   // ─── 기체 선택 ────────────────────────────────────────────────────────────
@@ -384,7 +386,12 @@ export function WbManifestCalculator({
               <span>
                 <Button
                   onClick={handleSave}
-                  disabled={!scheduleId || !result || isSaving}
+                  disabled={
+                    !scheduleId ||
+                    !result ||
+                    isSaving ||
+                    !canWrite("documentation")
+                  }
                   size="sm"
                   className="gap-1.5"
                 >

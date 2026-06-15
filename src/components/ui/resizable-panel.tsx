@@ -11,6 +11,8 @@ interface ResizablePanelProps {
   onResize?: (width: number) => void;
   minWidth?: number;
   maxWidth?: number;
+  /** 우측 패널이 더는 줄어들지 않는 픽셀 최소폭. 좁은 뷰포트에서 우측 콘텐츠 깨짐 방지. */
+  rightMinWidthPx?: number;
   className?: string;
 }
 
@@ -21,6 +23,7 @@ export function ResizablePanel({
   onResize,
   minWidth = 30,
   maxWidth = 70,
+  rightMinWidthPx,
   className,
 }: ResizablePanelProps) {
   const [internalWidth, setInternalWidth] = React.useState(
@@ -108,7 +111,10 @@ export function ResizablePanel({
       </div>
 
       {/* Right Panel */}
-      <div style={{ width: `${100 - leftWidth}%` }} className="overflow-hidden">
+      <div
+        style={{ width: `${100 - leftWidth}%`, minWidth: rightMinWidthPx }}
+        className="overflow-hidden"
+      >
         {rightPanel}
       </div>
     </div>

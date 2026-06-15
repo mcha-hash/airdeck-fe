@@ -68,6 +68,7 @@ import { PromptDialog } from "@/components/common/prompt-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleEditDialog } from "./schedule-edit-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface ReservationDetailPanelProps {
   reservationId: string | null;
@@ -339,6 +340,7 @@ export function ReservationDetailPanel({
   const [scheduleForm, setScheduleForm] =
     React.useState<ScheduleFormState>(emptyScheduleForm);
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const [recurWeekdays, setRecurWeekdays] = React.useState<number[]>([]);
   const [draftSchedules, setDraftSchedules] = React.useState<ScheduleRequest[]>(
     [],
@@ -1015,7 +1017,7 @@ export function ReservationDetailPanel({
                 variant="destructive"
                 size="sm"
                 onClick={handleDelete}
-                disabled={deleteMutation.isPending}
+                disabled={deleteMutation.isPending || !canWrite("reservation")}
                 data-testid="reservation-delete-button"
               >
                 <Trash2 className="h-4 w-4" />
@@ -2004,7 +2006,7 @@ export function ReservationDetailPanel({
           </Button>
           <Button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || !canWrite("reservation")}
             data-testid="reservation-save-button"
           >
             {isSaving ? (

@@ -26,6 +26,7 @@ import {
 import { type ColumnDef } from "@/components/common/data-table";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { isWithinInterval, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -138,6 +139,7 @@ const buildColumns = (
 
 export function PassengerManifestListPanel() {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const { selectedDoc, setSelectedDoc } = usePassengerManifestStore();
   // 기본 grid 뷰 — 운항 list 컨텍스트에서 컬럼 표가 더 효율적
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
@@ -263,6 +265,7 @@ export function PassengerManifestListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
+              aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -271,6 +274,7 @@ export function PassengerManifestListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
+              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -412,6 +416,7 @@ export function PassengerManifestListPanel() {
                                     <Button
                                       variant="ghost"
                                       size="icon"
+                                      disabled={!canWrite("documentation")}
                                       className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                                       onClick={(e) => {
                                         e.stopPropagation();

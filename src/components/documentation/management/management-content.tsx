@@ -36,17 +36,11 @@ import {
 
 type LangMap = { ko: string; en: string };
 
-// Admin role check — Trash/Archive 는 destructive ops 다수 포함, ADMINISTRATOR 만 접근.
-function useIsAdmin() {
-  const { roles } = usePermissions();
-  return roles.some((r) =>
-    r.toUpperCase().replace(/[\s-]+/g, "_") === "ADMINISTRATOR"
-  );
-}
-
 export function ManagementContent() {
   const { t } = useLanguage();
-  const isAdmin = useIsAdmin();
+  // Trash/Archive 는 destructive ops 다수 포함 — management 모듈(ADMIN 전용) 권한으로 게이팅.
+  const { canRead } = usePermissions();
+  const isAdmin = canRead("management");
   // Phase C-1: file-metadata 폐기 → documents 단일 리소스. resource state 고정.
   const resource: LifecycleResource = "documents";
 
@@ -60,8 +54,8 @@ export function ManagementContent() {
           </h2>
           <p className="text-xs text-muted-foreground">
             {t({
-              ko: "휴지통·아카이브는 관리자(ADMINISTRATOR) 권한이 필요합니다.",
-              en: "Trash & Archive require ADMINISTRATOR role.",
+              ko: "휴지통·아카이브는 관리자(ADMIN) 권한이 필요합니다.",
+              en: "Trash & Archive require ADMIN role.",
             })}
           </p>
         </Card>

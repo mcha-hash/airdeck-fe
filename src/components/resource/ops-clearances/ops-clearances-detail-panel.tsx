@@ -22,6 +22,7 @@ import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { type Schedule, formatScheduleLabel } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { opsClearanceSchema, flattenIssues } from "@/lib/form-validation";
 import type { OpsClearance, OpsClearanceRequest } from "@/services/ops-clearance";
 import { OPS_CLEARANCE_STATUS, statusLabel } from "@/lib/status";
@@ -84,6 +85,7 @@ export function OpsClearancesDetailPanel({
   schedulesLoading = false,
 }: OpsClearancesDetailPanelProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const [form, setForm] = React.useState<FormState>(() => toFormState(clearance));
   const [deleteOpen, setDeleteOpen] = React.useState(false);
 
@@ -173,7 +175,7 @@ export function OpsClearancesDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={isBusy}
+              disabled={isBusy || !canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
               {isDeleting ? (
@@ -435,7 +437,7 @@ export function OpsClearancesDetailPanel({
           >
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isBusy}>
+          <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

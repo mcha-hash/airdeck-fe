@@ -14,6 +14,7 @@ interface BriefingCardProps {
   isSelected: boolean;
   onClick: () => void;
   onDelete?: () => void;
+  canDelete?: boolean;
 }
 
 export function BriefingCard({
@@ -22,6 +23,7 @@ export function BriefingCard({
   isSelected,
   onClick,
   onDelete,
+  canDelete = true,
 }: BriefingCardProps) {
   const { t } = useLanguage();
   const downloadUrl =
@@ -67,6 +69,7 @@ export function BriefingCard({
               variant="ghost"
               size="icon"
               className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              disabled={!canDelete}
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();

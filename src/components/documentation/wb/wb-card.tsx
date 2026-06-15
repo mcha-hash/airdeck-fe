@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { Document } from "@/services/documents";
 import type { Schedule } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface WbCardProps {
   doc: Document;
@@ -23,6 +24,7 @@ export function WbCard({
   onDelete,
 }: WbCardProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   return (
     <Card
       onClick={onClick}
@@ -50,6 +52,7 @@ export function WbCard({
               variant="ghost"
               size="icon"
               className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              disabled={!canWrite("documentation")}
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();

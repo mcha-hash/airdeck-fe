@@ -24,6 +24,7 @@ import { ClientCard } from "./client-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import { COMPANY_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface ClientsListPanelProps {
   clients: Company[];
@@ -51,6 +52,7 @@ export function ClientsListPanel({
   onRetry,
 }: ClientsListPanelProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   const columns = React.useMemo<ColumnDef<Company & { id: string }>[]>(
     () => [
@@ -105,6 +107,7 @@ export function ClientsListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("card")}
+                aria-label={t({ ko: "카드 보기", en: "Card view" })}
               >
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
@@ -113,14 +116,17 @@ export function ClientsListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("grid")}
+                aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
               >
                 <TableOfContents className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <Button size="sm" onClick={onCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t({ ko: "새 거래처", en: "New Client" })}
-            </Button>
+            {canWrite("resource") && (
+              <Button size="sm" onClick={onCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                {t({ ko: "새 거래처", en: "New Client" })}
+              </Button>
+            )}
           </div>
         </div>
       </div>

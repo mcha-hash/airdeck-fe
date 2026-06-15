@@ -15,8 +15,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { Plus, ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
+import { RequirePermission } from "@/components/common/require-permission";
 
 export default function RolesPage() {
+  // 가드가 막으면 RolesPageInner 가 마운트되지 않아 useRoleList 호출도 발생하지 않는다.
+  return (
+    <RequirePermission module="setting">
+      <RolesPageInner />
+    </RequirePermission>
+  );
+}
+
+function RolesPageInner() {
   const { t } = useLanguage();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<RoleResponse | null>(null);

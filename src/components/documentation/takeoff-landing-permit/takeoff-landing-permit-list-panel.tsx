@@ -18,6 +18,7 @@ import { Stamp, LayoutList, TableOfContents, Trash2 } from "lucide-react";
 import { DataTable, type ColumnDef } from "@/components/common/data-table";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import type { Document } from "@/services/documents";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { isWithinInterval, parseISO } from "date-fns";
@@ -73,6 +74,7 @@ const isDateRangeObj = (v: unknown): v is { from?: Date; to?: Date } =>
 
 export function TakeoffLandingPermitListPanel() {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const { selectedDoc, setSelectedDoc } = useTakeoffLandingPermitStore();
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
   const [filters, setFilters] = useState<FilterRecord>({});
@@ -124,6 +126,7 @@ export function TakeoffLandingPermitListPanel() {
             variant="ghost"
             size="icon"
             className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            disabled={!canWrite("documentation")}
             onClick={(e) => {
               e.stopPropagation();
               requestDelete(doc);
@@ -200,6 +203,7 @@ export function TakeoffLandingPermitListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
+              aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -208,6 +212,7 @@ export function TakeoffLandingPermitListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
+              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>

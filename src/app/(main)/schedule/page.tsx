@@ -9,6 +9,7 @@ import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
 import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   type FilterRecord,
   getPresetRange,
@@ -33,6 +34,7 @@ function toYmd(date: Date | undefined): string | undefined {
 
 function SchedulePageInner() {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -198,6 +200,7 @@ function SchedulePageInner() {
           onResize={setLeftPanelWidth}
           minWidth={30}
           maxWidth={70}
+          rightMinWidthPx={400}
           leftPanel={
             <ScheduleListPanel
               schedules={schedules}
@@ -239,10 +242,12 @@ function SchedulePageInner() {
                       en: "Select a schedule from the list to view details",
                     })}
                   </p>
-                  <Button onClick={handleCreate} variant="outline" size="sm">
-                    <Plus className="mr-2 h-4 w-4" />
-                    {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
-                  </Button>
+                  {canWrite("schedule") && (
+                    <Button onClick={handleCreate} variant="outline" size="sm">
+                      <Plus className="mr-2 h-4 w-4" />
+                      {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
+                    </Button>
+                  )}
                 </div>
               </div>
             )

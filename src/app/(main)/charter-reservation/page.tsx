@@ -20,6 +20,7 @@ import {
   scheduleKeys,
 } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   getPresetRange,
   type FilterRecord,
@@ -42,6 +43,7 @@ function toYmd(date: Date | undefined): string | undefined {
 
 function ReservationPageInner() {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "timeline">("timeline");
@@ -359,10 +361,12 @@ function ReservationPageInner() {
                       en: "Select a reservation from the list to view details",
                     })}
                   </p>
-                  <Button onClick={handleCreate} variant="outline" size="sm">
-                    <Plus className="mr-2 h-4 w-4" />
-                    {t({ ko: "새 예약 생성", en: "Create New Reservation" })}
-                  </Button>
+                  {canWrite("reservation") && (
+                    <Button onClick={handleCreate} variant="outline" size="sm">
+                      <Plus className="mr-2 h-4 w-4" />
+                      {t({ ko: "새 예약 생성", en: "Create New Reservation" })}
+                    </Button>
+                  )}
                 </div>
               </div>
             )

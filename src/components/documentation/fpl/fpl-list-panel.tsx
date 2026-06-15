@@ -28,6 +28,7 @@ import {
 } from "@/services/documents";
 import { useDocumentationStore } from "@/store/use-documentation-store";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { FplDetailPanel } from "./fpl-detail-panel";
 import { FplFilters } from "./fpl-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
@@ -159,6 +160,7 @@ const buildColumns = (
 
 export function FplListPanel() {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const { setRightPanel } = useDocumentationStore();
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
   // 기본 grid 뷰 — 운항 list 컨텍스트에서 컬럼 표가 더 효율적 (사용자 요청)
@@ -302,6 +304,7 @@ export function FplListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
+              aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -310,6 +313,7 @@ export function FplListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
+              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -448,6 +452,7 @@ export function FplListPanel() {
                                     variant="ghost"
                                     size="icon"
                                     className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                    disabled={!canWrite("documentation")}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       requestDelete(doc);
@@ -527,6 +532,7 @@ function FplCard({
   onDelete?: () => void;
 }) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const downloadUrl =
     doc.scheduleId && getDocumentFileUrl("fpl", doc.scheduleId, doc.version);
 
@@ -618,6 +624,7 @@ function FplCard({
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              disabled={!canWrite("documentation")}
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();

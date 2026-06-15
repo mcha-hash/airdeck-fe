@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { VipTypeResponse, VipTypeRequest } from "@/services/vip-type";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface VipTypeDetailPanelProps {
@@ -30,6 +31,7 @@ export function VipTypeDetailPanel({
 }: VipTypeDetailPanelProps) {
   const isCreating = vipType === null;
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
 
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [code, setCode] = React.useState("");
@@ -113,6 +115,7 @@ export function VipTypeDetailPanel({
               type="button"
               variant="destructive"
               size="sm"
+              disabled={!canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
               <Trash2 className="h-4 w-4" />
@@ -267,7 +270,7 @@ export function VipTypeDetailPanel({
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
             {t({ ko: "취소", en: "Cancel" })}
           </Button>
-          <Button type="submit" disabled={isSaving}>
+          <Button type="submit" disabled={isSaving || !canWrite("resource")}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
             {t({ ko: "저장", en: "Save" })}
           </Button>

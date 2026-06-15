@@ -7,6 +7,7 @@ import type { Document } from "@/services/documents";
 import type { Schedule } from "@/services/schedule";
 import { getDocumentFileUrl } from "@/services/documents";
 import { useLanguage } from "@/components/layout/language-provider";
+import { usePermissions } from "@/hooks/use-permissions";
 
 interface PassengerManifestCardProps {
   doc: Document;
@@ -24,6 +25,7 @@ export function PassengerManifestCard({
   onDelete,
 }: PassengerManifestCardProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
   const downloadUrl =
     doc.scheduleId &&
     getDocumentFileUrl("passenger-manifest", doc.scheduleId, doc.version);
@@ -66,6 +68,7 @@ export function PassengerManifestCard({
             <Button
               variant="ghost"
               size="icon"
+              disabled={!canWrite("documentation")}
               className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
               onClick={(e) => {
                 e.stopPropagation();
