@@ -29,6 +29,7 @@ import {
 import {
   USER_SETTING_META,
   USER_SETTING_CATEGORY_ORDER,
+  USER_SETTING_CATEGORY_LABELS,
   groupFieldsByCategory,
   type UserSettingCategory,
   type UserSettingField,
@@ -142,7 +143,7 @@ export function UserSettingsForm() {
         <div className="flex-1 min-h-0 p-4">
           <Card className="p-8">
             <div className="text-center text-destructive">
-              <p>Failed to load user settings</p>
+              <p>{t({ ko: "사용자 설정을 불러오지 못했습니다", en: "Failed to load user settings" })}</p>
             </div>
           </Card>
         </div>
@@ -160,7 +161,7 @@ export function UserSettingsForm() {
       <div className="flex-none px-4 py-3 border-b border-border">
         <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
           <UserCog className="h-3.5 w-3.5" />
-          Categories
+          {t({ ko: "카테고리", en: "Categories" })}
         </h3>
       </div>
       <ScrollArea className="flex-1 min-h-0">
@@ -185,7 +186,9 @@ export function UserSettingsForm() {
                 data-testid={`user-settings-category-${name}`}
               >
                 <FolderOpen className="h-4 w-4 flex-none opacity-70" />
-                <span className="flex-1 truncate">{name}</span>
+                <span className="flex-1 truncate">
+                  {t(USER_SETTING_CATEGORY_LABELS[name])}
+                </span>
                 {changed > 0 && (
                   <Badge
                     variant="outline"
@@ -210,11 +213,19 @@ export function UserSettingsForm() {
       <div className="flex-none px-4 py-3 border-b border-border flex items-center justify-between">
         <div>
           <h2 className="text-base font-bold tracking-tight text-foreground">
-            {selectedGroup ?? "-"}
+            {selectedGroup ? t(USER_SETTING_CATEGORY_LABELS[selectedGroup]) : "-"}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {selectedFields.length}개 설정
-            {changedInSelected > 0 ? ` · ${changedInSelected}건 수정됨` : ""}
+            {t({
+              ko: `${selectedFields.length}개 설정`,
+              en: `${selectedFields.length} setting(s)`,
+            })}
+            {changedInSelected > 0
+              ? t({
+                  ko: ` · ${changedInSelected}건 수정됨`,
+                  en: ` · ${changedInSelected} changed`,
+                })
+              : ""}
           </p>
         </div>
       </div>
@@ -239,7 +250,7 @@ export function UserSettingsForm() {
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <Label htmlFor={field} className="text-sm font-medium">
-                        {meta.label}
+                        {t(meta.label)}
                       </Label>
                       <p className="text-xs text-muted-foreground font-mono mt-0.5">
                         {field}
@@ -257,7 +268,7 @@ export function UserSettingsForm() {
                   <div className="space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <Label htmlFor={field} className="text-sm font-medium">
-                        {meta.label}
+                        {t(meta.label)}
                       </Label>
                       <span className="text-xs text-muted-foreground font-mono">
                         {field}
@@ -283,7 +294,7 @@ export function UserSettingsForm() {
                   <div className="space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <Label htmlFor={field} className="text-sm font-medium">
-                        {meta.label}
+                        {t(meta.label)}
                         {meta.unit && (
                           <span className="ml-1 text-xs text-muted-foreground">
                             ({meta.unit})
@@ -321,7 +332,7 @@ export function UserSettingsForm() {
                   <div className="space-y-1.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <Label htmlFor={field} className="text-sm font-medium">
-                        {meta.label}
+                        {t(meta.label)}
                       </Label>
                       <span className="text-xs text-muted-foreground font-mono">
                         {field}
@@ -338,7 +349,7 @@ export function UserSettingsForm() {
                 )}
                 {meta.description && (
                   <p className="text-xs text-muted-foreground">
-                    {meta.description}
+                    {t(meta.description)}
                   </p>
                 )}
               </div>
@@ -348,14 +359,19 @@ export function UserSettingsForm() {
       </ScrollArea>
       <div className="flex-none border-t border-border bg-background p-4 flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
-          {isDirty ? `${changedFields.length}개 변경사항` : "변경사항 없음"}
+          {isDirty
+            ? t({
+                ko: `${changedFields.length}개 변경사항`,
+                en: `${changedFields.length} unsaved change(s)`,
+              })
+            : t({ ko: "변경사항 없음", en: "No changes" })}
         </p>
         <Button
           onClick={handleSave}
           disabled={!isDirty || updateMutation.isPending}
           data-testid="user-settings-save"
         >
-          Save Changes
+          {t({ ko: "변경사항 저장", en: "Save Changes" })}
         </Button>
       </div>
     </div>

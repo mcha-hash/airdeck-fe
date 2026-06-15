@@ -1,5 +1,8 @@
 // 사용자 설정(UserSetting) FE 측 카테고리·라벨·입력 타입 메타데이터.
 // BE 가 strongly-typed 스키마로 전환됨에 따라 필드별 UI 정의를 여기에 집중 관리한다.
+// 라벨·설명은 i18n 을 위해 { ko, en } 양방향으로 보관한다 (폼에서 useLanguage().t 로 렌더).
+
+export type LangText = { ko: string; en: string };
 
 export type UserSettingField =
   | "displayTheme"
@@ -31,24 +34,34 @@ export const USER_SETTING_CATEGORY_ORDER: UserSettingCategory[] = [
   "List",
 ];
 
+// 카테고리 표시 라벨 (좌측 패널·우측 헤더). 키(영어)는 testid/식별용으로 고정.
+export const USER_SETTING_CATEGORY_LABELS: Record<UserSettingCategory, LangText> =
+  {
+    Display: { ko: "화면", en: "Display" },
+    "Date & Time": { ko: "날짜·시간", en: "Date & Time" },
+    Notifications: { ko: "알림", en: "Notifications" },
+    Dashboard: { ko: "대시보드", en: "Dashboard" },
+    List: { ko: "리스트", en: "List" },
+  };
+
 export type FieldMeta =
   | {
       category: UserSettingCategory;
-      label: string;
-      description?: string;
+      label: LangText;
+      description?: LangText;
       type: "select";
       options: string[];
     }
   | {
       category: UserSettingCategory;
-      label: string;
-      description?: string;
+      label: LangText;
+      description?: LangText;
       type: "boolean";
     }
   | {
       category: UserSettingCategory;
-      label: string;
-      description?: string;
+      label: LangText;
+      description?: LangText;
       type: "number";
       min?: number;
       max?: number;
@@ -57,8 +70,8 @@ export type FieldMeta =
     }
   | {
       category: UserSettingCategory;
-      label: string;
-      description?: string;
+      label: LangText;
+      description?: LangText;
       type: "text";
     };
 
@@ -66,15 +79,21 @@ export const USER_SETTING_META: Record<UserSettingField, FieldMeta> = {
   // ===== Display =====
   displayTheme: {
     category: "Display",
-    label: "Theme",
-    description: "화면 테마 (다크·라이트·시스템 설정)",
+    label: { ko: "테마", en: "Theme" },
+    description: {
+      ko: "화면 테마 (다크·라이트·시스템 설정)",
+      en: "Screen theme (dark / light / system)",
+    },
     type: "select",
     options: ["system", "light", "dark"],
   },
   dashboardFontSizePx: {
     category: "Display",
-    label: "Dashboard Font Size",
-    description: "대시보드 기본 폰트 크기",
+    label: { ko: "대시보드 폰트 크기", en: "Dashboard Font Size" },
+    description: {
+      ko: "대시보드 기본 폰트 크기",
+      en: "Default dashboard font size",
+    },
     type: "number",
     min: 10,
     max: 24,
@@ -85,22 +104,25 @@ export const USER_SETTING_META: Record<UserSettingField, FieldMeta> = {
   // ===== Date & Time =====
   dateFormat: {
     category: "Date & Time",
-    label: "Date Format",
-    description: "날짜 표시 형식",
+    label: { ko: "날짜 형식", en: "Date Format" },
+    description: { ko: "날짜 표시 형식", en: "Date display format" },
     type: "select",
     options: ["YYYY-MM-DD", "YYYY.MM.DD", "DD/MM/YYYY", "MM/DD/YYYY"],
   },
   timeFormat: {
     category: "Date & Time",
-    label: "Time Format",
-    description: "시간 표시 형식 (24시간·12시간)",
+    label: { ko: "시간 형식", en: "Time Format" },
+    description: {
+      ko: "시간 표시 형식 (24시간·12시간)",
+      en: "Time display format (24h / 12h)",
+    },
     type: "select",
     options: ["HH:mm", "HH:mm:ss", "hh:mm a"],
   },
   timezone: {
     category: "Date & Time",
-    label: "Timezone",
-    description: "표시 타임존",
+    label: { ko: "타임존", en: "Timezone" },
+    description: { ko: "표시 타임존", en: "Display timezone" },
     type: "select",
     options: ["Asia/Seoul", "UTC", "Asia/Tokyo", "America/Los_Angeles"],
   },
@@ -108,35 +130,50 @@ export const USER_SETTING_META: Record<UserSettingField, FieldMeta> = {
   // ===== Notifications =====
   notificationsEmailEnabled: {
     category: "Notifications",
-    label: "Email Notifications",
-    description: "이메일 알림 전체 수신 여부",
+    label: { ko: "이메일 알림", en: "Email Notifications" },
+    description: {
+      ko: "이메일 알림 전체 수신 여부",
+      en: "Master toggle for email notifications",
+    },
     type: "boolean",
   },
   notificationsScheduleChanges: {
     category: "Notifications",
-    label: "Schedule Changes",
-    description: "운항 스케줄 변경 시 알림",
+    label: { ko: "스케줄 변경", en: "Schedule Changes" },
+    description: {
+      ko: "운항 스케줄 변경 시 알림",
+      en: "Notify on flight schedule changes",
+    },
     type: "boolean",
   },
   notificationsWeatherAlerts: {
     category: "Notifications",
-    label: "Weather Alerts",
-    description: "기상 경보·특보 알림",
+    label: { ko: "기상 경보", en: "Weather Alerts" },
+    description: {
+      ko: "기상 경보·특보 알림",
+      en: "Weather warnings & alerts",
+    },
     type: "boolean",
   },
 
   // ===== Dashboard =====
   dashboardDefaultFilter: {
     category: "Dashboard",
-    label: "Default Filter",
-    description: "대시보드 초기 필터 (예: all, today, week)",
+    label: { ko: "기본 필터", en: "Default Filter" },
+    description: {
+      ko: "대시보드 초기 필터 (예: all, today, week)",
+      en: "Initial dashboard filter (e.g. all, today, week)",
+    },
     type: "select",
     options: ["all", "today", "week", "month"],
   },
   dashboardLandingPage: {
     category: "Dashboard",
-    label: "Landing Page",
-    description: "로그인 후 이동할 기본 페이지",
+    label: { ko: "기본 페이지", en: "Landing Page" },
+    description: {
+      ko: "로그인 후 이동할 기본 페이지",
+      en: "Default page after login",
+    },
     type: "select",
     options: [
       "/dashboard",
@@ -147,8 +184,11 @@ export const USER_SETTING_META: Record<UserSettingField, FieldMeta> = {
   },
   dashboardRefreshIntervalSec: {
     category: "Dashboard",
-    label: "Refresh Interval",
-    description: "대시보드 자동 새로고침 간격",
+    label: { ko: "새로고침 간격", en: "Refresh Interval" },
+    description: {
+      ko: "대시보드 자동 새로고침 간격",
+      en: "Dashboard auto-refresh interval",
+    },
     type: "number",
     min: 0,
     max: 3600,
@@ -159,15 +199,15 @@ export const USER_SETTING_META: Record<UserSettingField, FieldMeta> = {
   // ===== List =====
   listDefaultView: {
     category: "List",
-    label: "Default List View",
-    description: "리스트 뷰 기본 모드",
+    label: { ko: "기본 리스트 뷰", en: "Default List View" },
+    description: { ko: "리스트 뷰 기본 모드", en: "Default list view mode" },
     type: "select",
     options: ["card", "grid"],
   },
   listPageSize: {
     category: "List",
-    label: "Page Size",
-    description: "리스트 페이지당 항목 수",
+    label: { ko: "페이지 크기", en: "Page Size" },
+    description: { ko: "리스트 페이지당 항목 수", en: "Items per list page" },
     type: "number",
     min: 5,
     max: 200,
