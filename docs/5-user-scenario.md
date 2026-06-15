@@ -370,7 +370,7 @@ US-<MODULE>-<NNN>
 ### US-SCH-004 — ATD/ATA 기록 및 자동 상태 전이
 
 - **액터**: Dispatcher, Pilot
-- **전제조건**: 스케줄이 PLANNED/CONFIRMED 상태
+- **전제조건**: ATD는 스케줄이 CONFIRMED 이상(CONFIRMED/IN_FLIGHT/FINISHED), ATA는 IN_FLIGHT 이상(IN_FLIGHT/FINISHED) 상태. PLANNED 등 미확정 상태에서는 입력 차단(운항 의미 없음). 단 이미 저장된 ATD/ATA 값이 있으면 상태와 무관하게 사후 보정 입력 허용.
 - **절차**: Ops 탭 → ATD/ATA(`TimePickerHybrid`) 입력 → "기록" 클릭
 - **기대결과**:
   - `PATCH /operation-schedules/{id}/actual-times`
