@@ -1486,7 +1486,7 @@ daily_operation_log (log_date UNIQUE, 날짜 단위 운영 요약)
     ├─ 당직 정보:
     │  ├─ duty_dispatcher (string)
     │  ├─ duty_manager (string)
-    │  └─ standby_crew (JSONB)
+    │  └─ standby_crew (TEXT — 자유 텍스트 또는 JSON 배열 문자열)
     │
     └─ 기타:
        ├─ issues (발생 이슈)
