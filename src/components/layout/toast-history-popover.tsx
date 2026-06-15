@@ -8,7 +8,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Bell, Trash2 } from "lucide-react";
+import { Bell, Trash2, Info } from "lucide-react";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
@@ -122,6 +127,39 @@ export function ToastHistoryPopover() {
             <h3 className="text-sm font-semibold">
               {t({ ko: "알림 기록", en: "Notifications" })}
             </h3>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  className="text-muted-foreground hover:text-foreground cursor-help"
+                  data-testid="toast-history-popover-info"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    {t({ ko: "알림 보관 정책", en: "Retention policy" })}
+                  </p>
+                  <p className="text-xs opacity-80">
+                    {t({
+                      ko: "사용자별 최근 50개까지 보관",
+                      en: "Keeps up to 50 recent entries per user",
+                    })}
+                  </p>
+                  <p className="text-xs opacity-70">
+                    {t({
+                      ko: "탭을 닫으면 모두 삭제됩니다",
+                      en: "Cleared when the tab is closed",
+                    })}
+                  </p>
+                </div>
+              </TooltipContent>
+            </Tooltip>
           </div>
           {total > 0 && (
             <Button

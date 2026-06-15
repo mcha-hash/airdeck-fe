@@ -1,6 +1,13 @@
 // AuthProvider 단위 테스트 — HttpOnly Cookie 기반 (fetchMe 호출 1번으로 세션 판정)
+import type { ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { AuthProvider, useAuth } from "@/components/providers/auth-provider";
+import { LanguageProvider } from "@/components/layout/language-provider";
+
+// AuthProvider 는 접속 토스트 i18n 을 위해 useLanguage 를 사용하므로 LanguageProvider 로 감싼다.
+function renderWithProviders(ui: ReactNode) {
+  return render(<LanguageProvider defaultLang="en">{ui}</LanguageProvider>);
+}
 
 // next/navigation mock
 const replaceMock = jest.fn();
@@ -47,7 +54,7 @@ describe("AuthProvider", () => {
       roles: ["ADMIN"],
     });
 
-    render(
+    renderWithProviders(
       <AuthProvider>
         <Consumer />
       </AuthProvider>
@@ -63,7 +70,7 @@ describe("AuthProvider", () => {
   test("/auth/me 401(세션 없음) → /login 으로 replace", async () => {
     fetchMeMock.mockRejectedValue(new Error("401"));
 
-    render(
+    renderWithProviders(
       <AuthProvider>
         <Consumer />
       </AuthProvider>
@@ -77,7 +84,7 @@ describe("AuthProvider", () => {
   test("/login 경로에서는 fetchMe 호출 자체를 스킵한다 (불필요한 401 노이즈 제거)", async () => {
     currentPathname = "/login";
 
-    render(
+    renderWithProviders(
       <AuthProvider>
         <Consumer />
       </AuthProvider>
