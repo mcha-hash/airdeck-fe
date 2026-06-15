@@ -3328,7 +3328,7 @@ export interface components {
              */
             dutyManager?: string;
             /**
-             * @description 대기 승무원 (JSONB 문자열)
+             * @description 대기 승무원 (TEXT — 자유 텍스트 또는 JSON 배열 문자열)
              * @example [{"role":"PIC","name":"이파일럿"}]
              */
             standbyCrew?: string;
@@ -3343,12 +3343,12 @@ export interface components {
              */
             handoverNotes?: string;
             /**
-             * @description 운항관리사 교대조 (JSON 배열 문자열) — {shift: A/L/P/D1, timeRange, name}
+             * @description 운항관리사 교대조 (TEXT — 자유 텍스트 또는 JSON 배열) — {shift: A/L/P/D1, timeRange, name}
              * @example [{"shift":"A","timeRange":"0730~1630","name":"정기종"},{"shift":"L","timeRange":"0730~1730","name":"이동윤"}]
              */
             dispatcherShifts?: string;
             /**
-             * @description 운항승무원 편조 (JSON 배열 문자열) — {category: MORNING/AFTERNOON/CHARTER/TRAINING, crew}
+             * @description 운항승무원 편조 (TEXT — 자유 텍스트 또는 JSON 배열) — {category: MORNING/AFTERNOON/CHARTER/TRAINING, crew}
              * @example [{"category":"MORNING","crew":"현형일/박경민"},{"category":"AFTERNOON","crew":"황광원/안진호"}]
              */
             flightCrewRoster?: string;
@@ -3851,13 +3851,11 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        /** @description 역할(Role) 부여/수정 요청 — userId(자연키) + displayName + description + permissionLevel */
+        /** @description 역할(Role) 부여/수정 요청 — userId(자연키) + displayName + description */
         RoleRequest: {
             userId: string;
             displayName?: string;
             description?: string;
-            /** Format: int32 */
-            permissionLevel?: number;
         };
         /** @description Role 응답 — UserRole 엔티티 1:1, PK userId (ADMIN/OPERATOR/VIEWER) + id 호환 shim */
         RoleResponse: {
@@ -3865,8 +3863,6 @@ export interface components {
             userId?: string;
             displayName?: string;
             description?: string;
-            /** Format: int32 */
-            permissionLevel?: number;
             builtIn?: boolean;
         };
         /** @description 예약 계약 요청 DTO — Create 시 companyId/startDate/endDate 필수, Update 는 모두 optional */
@@ -5858,10 +5854,10 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
-            last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
+            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SystemEventLog"][];
@@ -5871,12 +5867,12 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
-            /** Format: int32 */
-            pageNumber?: number;
             unpaged?: boolean;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];

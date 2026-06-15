@@ -36,9 +36,6 @@ export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
               <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{role.description}</p>
             </div>
           </div>
-          <Badge variant="outline" className="text-xs h-5">
-            Lv {role.permissionLevel ?? 0}
-          </Badge>
         </div>
       </CardContent>
     </Card>

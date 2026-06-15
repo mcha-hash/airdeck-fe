@@ -7,13 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Loader2,
   X,
   Trash2,
@@ -36,8 +29,6 @@ interface RoleDetailPanelProps {
   onDelete: (roleName: string) => void;
 }
 
-const PERMISSION_LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
 export function RoleDetailPanel({
   role,
   onClose,
@@ -53,7 +44,6 @@ export function RoleDetailPanel({
   const [userId, setUserId] = React.useState("");
   const [displayName, setDisplayName] = React.useState("");
   const [description, setDescription] = React.useState("");
-  const [permissionLevel, setPermissionLevel] = React.useState(0);
   const [userIdError, setUserIdError] = React.useState<string | undefined>();
 
   React.useEffect(() => {
@@ -61,12 +51,10 @@ export function RoleDetailPanel({
       setUserId(role.userId ?? "");
       setDisplayName(role.displayName ?? "");
       setDescription(role.description ?? "");
-      setPermissionLevel(role.permissionLevel ?? 0);
     } else {
       setUserId("");
       setDisplayName("");
       setDescription("");
-      setPermissionLevel(0);
     }
     setUserIdError(undefined);
   }, [role]);
@@ -86,7 +74,6 @@ export function RoleDetailPanel({
       userId,
       displayName,
       description,
-      permissionLevel,
     };
     onSave(body, isCreating);
     setIsLoading(false);
@@ -226,24 +213,6 @@ export function RoleDetailPanel({
                           className="resize-none text-sm"
                           rows={2}
                         />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="permLevel" className="text-sm">{t({ ko: "권한 레벨", en: "Permission Level" })}</Label>
-                        <Select
-                          value={String(permissionLevel)}
-                          onValueChange={(v) => setPermissionLevel(Number(v))}
-                        >
-                          <SelectTrigger id="permLevel" className="h-9 text-sm">
-                            <SelectValue placeholder="Select level" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {PERMISSION_LEVELS.map((lv) => (
-                              <SelectItem key={lv} value={String(lv)}>
-                                {lv} — Level {lv}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
                       </div>
                     </div>
                   </div>

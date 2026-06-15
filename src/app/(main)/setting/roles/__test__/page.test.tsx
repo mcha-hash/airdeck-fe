@@ -37,7 +37,6 @@ describe("RolesPage", () => {
         name: "admin",
         displayName: "Administrator",
         description: "Full access",
-        permissionLevel: 10,
         builtIn: true,
       },
     ]);

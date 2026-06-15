@@ -57,11 +57,10 @@ describe("role service functions", () => {
 
   test("createRole: POST 본문 전달", async () => {
     postMock.mockResolvedValue({ id: "new", userId: "u3" });
-    await createRole({ userId: "u3", displayName: "Pilot", permissionLevel: 3 });
+    await createRole({ userId: "u3", displayName: "Pilot" });
     expect(postMock).toHaveBeenCalledWith("/api/v1/user-roles", {
       userId: "u3",
       displayName: "Pilot",
-      permissionLevel: 3,
     });
   });
 
