@@ -9,7 +9,6 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  ResponsiveContainer,
   LabelList,
 } from "recharts";
 import { format } from "date-fns";
@@ -315,6 +314,29 @@ function CompactDatePicker({
   );
 }
 
+// 컨테이너 크기를 직접 측정해 ComposedChart 에 픽셀값으로 전달한다.
+// Recharts ResponsiveContainer 는 측정 전 첫 렌더에서 width/height 가 -1 이라 콘솔 경고를
+// 찍는데, ResponsiveContainer 를 쓰지 않고 측정된 nonzero 크기로만 차트를 마운트해 회피한다.
+function useMeasuredSize() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [size, setSize] = React.useState({ width: 0, height: 0 });
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () =>
+      setSize((prev) =>
+        prev.width === el.clientWidth && prev.height === el.clientHeight
+          ? prev
+          : { width: el.clientWidth, height: el.clientHeight }
+      );
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return { ref, ...size };
+}
+
 // ── 메인 컴포넌트 ─────────────────────────────────────────────────────────
 
 export function WeekdayFlightTimeChart({
@@ -375,6 +397,9 @@ export function WeekdayFlightTimeChart({
 
   // 차트 호버 시 전체 값 라벨 노출
   const [hovered, setHovered] = React.useState(false);
+  // 차트 영역 크기 측정 (ResponsiveContainer 0/-1 크기 경고 방지 — 측정 픽셀값을 직접 전달)
+  const { ref: chartRef, width: chartWidth, height: chartHeight } =
+    useMeasuredSize();
 
   const todayDisabled = isTodayInRange(anchor, period);
 
@@ -512,6 +537,7 @@ export function WeekdayFlightTimeChart({
 
       {/* ── 차트 영역 ── */}
       <div
+        ref={chartRef}
         className="w-full"
         style={{ height: 220 }}
         onMouseEnter={() => setHovered(true)}
@@ -523,9 +549,10 @@ export function WeekdayFlightTimeChart({
               {t({ ko: "데이터 없음", en: "No data" })}
             </span>
           </div>
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart
+        ) : chartWidth <= 0 || chartHeight <= 0 ? null : (
+          <ComposedChart
+              width={chartWidth}
+              height={chartHeight}
               data={bars}
               margin={{ top: 24, right: 8, left: 0, bottom: 0 }}
             >
@@ -629,7 +656,6 @@ export function WeekdayFlightTimeChart({
                 />
               </Line>
             </ComposedChart>
-          </ResponsiveContainer>
         )}
       </div>
       </CardContent>

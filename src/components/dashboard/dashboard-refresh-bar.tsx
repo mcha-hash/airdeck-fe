@@ -21,7 +21,9 @@ const AUTO_REFRESH_MS = 60_000;
 export function DashboardRefreshBar() {
   const { t } = useLanguage();
   const qc = useQueryClient();
-  const [lastRefreshed, setLastRefreshed] = React.useState(() => new Date());
+  // 초기값 null — SSR/첫 CSR 렌더에서 시각 텍스트를 출력하지 않아 hydration 불일치(React #418) 방지.
+  // 마운트 후 클라이언트 시각으로 채운다.
+  const [lastRefreshed, setLastRefreshed] = React.useState<Date | null>(null);
   // useNow 로 현재 시각 1초 tick — 표시 갱신용
   const now = useNow(1_000);
 
@@ -33,22 +35,30 @@ export function DashboardRefreshBar() {
     setLastRefreshed(new Date());
   }, [qc]);
 
+  // 마운트 시 클라이언트 시각으로 초기화
+  React.useEffect(() => {
+    setLastRefreshed(new Date());
+  }, []);
+
   // 60초 자동 무효화
   React.useEffect(() => {
     const id = window.setInterval(invalidate, AUTO_REFRESH_MS);
     return () => window.clearInterval(id);
   }, [invalidate]);
 
-  const hh = lastRefreshed.getHours().toString().padStart(2, "0");
-  const mm = lastRefreshed.getMinutes().toString().padStart(2, "0");
-  const ss = lastRefreshed.getSeconds().toString().padStart(2, "0");
+  const timeLabel = lastRefreshed
+    ? `${lastRefreshed.getHours().toString().padStart(2, "0")}:${lastRefreshed
+        .getMinutes()
+        .toString()
+        .padStart(2, "0")}:${lastRefreshed.getSeconds().toString().padStart(2, "0")}`
+    : "--:--:--";
   // now 를 읽어서 리렌더 트리거(표시는 lastRefreshed 기준)
   void now;
 
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <span>
-        {t(LABEL_UPDATED)} {hh}:{mm}:{ss}
+        {t(LABEL_UPDATED)} {timeLabel}
       </span>
       <Button
         size="sm"
