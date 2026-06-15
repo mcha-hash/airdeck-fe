@@ -5,6 +5,8 @@ import {
   createDailyFlightLog,
   updateDailyFlightLog,
   deleteDailyFlightLog,
+  serializeStandbyCrew,
+  parseStandbyCrew,
 } from "@/services/daily-flight-log";
 
 const getMock = jest.fn();
@@ -101,5 +103,41 @@ describe("daily-flight-log services", () => {
     deleteMock.mockResolvedValue(undefined);
     await deleteDailyFlightLog("log-1");
     expect(deleteMock).toHaveBeenCalledWith("/api/v1/daily-flight-logs/log-1");
+  });
+});
+
+describe("standbyCrew 직렬화/역직렬화 (JSONB 컬럼 대응)", () => {
+  test("빈 값/공백은 undefined (컬럼 null → 무결성 위반 회피)", () => {
+    expect(serializeStandbyCrew("")).toBeUndefined();
+    expect(serializeStandbyCrew("   ")).toBeUndefined();
+    expect(serializeStandbyCrew(undefined)).toBeUndefined();
+    expect(serializeStandbyCrew(null)).toBeUndefined();
+  });
+
+  test("평문은 valid JSON 문자열로 직렬화된다", () => {
+    expect(serializeStandbyCrew("홍길동")).toBe('"홍길동"');
+    // JSONB 컬럼 통과 조건: 직렬화 결과가 JSON.parse 가능해야 한다.
+    expect(() =>
+      JSON.parse(serializeStandbyCrew("홍길동\n김철수")!)
+    ).not.toThrow();
+  });
+
+  test("직렬화→역직렬화 round-trip 이 원문을 보존한다", () => {
+    const text = "홍길동\n김철수";
+    expect(parseStandbyCrew(serializeStandbyCrew(text))).toBe(text);
+  });
+
+  test("빈/누락 raw 는 빈 문자열로 역직렬화", () => {
+    expect(parseStandbyCrew("")).toBe("");
+    expect(parseStandbyCrew(undefined)).toBe("");
+    expect(parseStandbyCrew(null)).toBe("");
+  });
+
+  test("legacy 평문(비-JSON)은 그대로 반환(하위호환)", () => {
+    expect(parseStandbyCrew("홍길동")).toBe("홍길동");
+  });
+
+  test("배열 JSON 도 줄바꿈으로 복원", () => {
+    expect(parseStandbyCrew('["홍길동","김철수"]')).toBe("홍길동\n김철수");
   });
 });

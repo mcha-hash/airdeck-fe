@@ -9,7 +9,10 @@ import {
   StyleSheet,
   Font,
 } from "@react-pdf/renderer";
-import type { DailyFlightLog } from "@/services/daily-flight-log";
+import {
+  type DailyFlightLog,
+  parseStandbyCrew,
+} from "@/services/daily-flight-log";
 
 // 한글 폰트 등록 — aircraft-logbook-pdf-document 와 동일 Pretendard ttf 재사용.
 Font.register({
@@ -317,7 +320,9 @@ export function DailyFlightLogPdfDocument({
             </View>
             <View style={{ marginTop: 4 }}>
               <Text style={styles.fieldLabel}>대기 승무원 (Standby Crew)</Text>
-              <Text style={styles.fieldValue}>{val(log.standbyCrew)}</Text>
+              <Text style={styles.fieldValue}>
+                {val(parseStandbyCrew(log.standbyCrew))}
+              </Text>
             </View>
           </View>
         </View>

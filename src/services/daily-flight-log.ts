@@ -12,6 +12,31 @@ export type DailyFlightLogRequest =
 
 const BASE = "/api/v1/daily-flight-logs";
 
+// standby_crew 는 BE 의 JSONB 컬럼이라 평문을 그대로 보내면 invalid JSON 으로 거부된다
+// (DataIntegrityViolation → "데이터 무결성 위반" 토스트). FE 는 자유 텍스트(여러 명 줄바꿈)를
+// JSON 문자열로 직렬화해 저장하고, 읽을 때 역직렬화한다. JSON string 방식이라 BE 컬럼이
+// JSONB 든 일반 String 이든 양립하며, 과거 평문 데이터도 parse 측에서 하위호환 처리한다.
+export function serializeStandbyCrew(
+  text?: string | null
+): string | undefined {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed) return undefined;
+  return JSON.stringify(trimmed);
+}
+
+export function parseStandbyCrew(raw?: string | null): string {
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed === "string") return parsed;
+    // 혹시 BE 가 배열로 저장한 경우(JSON 배열 직렬화)도 줄바꿈으로 복원.
+    if (Array.isArray(parsed)) return parsed.filter(Boolean).join("\n");
+    return raw;
+  } catch {
+    return raw; // legacy 평문 — 하위호환
+  }
+}
+
 export const dailyFlightLogKeys = {
   all: ["daily-flight-log"] as const,
   lists: () => [...dailyFlightLogKeys.all, "list"] as const,

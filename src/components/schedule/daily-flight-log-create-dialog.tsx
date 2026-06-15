@@ -27,6 +27,7 @@ import {
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   useCreateDailyFlightLog,
+  serializeStandbyCrew,
   type DailyFlightLog,
   type DailyFlightLogRequest,
 } from "@/services/daily-flight-log";
@@ -130,7 +131,7 @@ export function DailyFlightLogCreateDialog({
       totalFuelConsumed: stats.fuel || undefined,
       dutyDispatcher: dutyDispatcher || undefined,
       dutyManager: dutyManager || undefined,
-      standbyCrew: standbyCrew || undefined,
+      standbyCrew: serializeStandbyCrew(standbyCrew),
       issues: issues || undefined,
       weatherSummary: weatherSummary || undefined,
       notamInfo: notamInfo || undefined,

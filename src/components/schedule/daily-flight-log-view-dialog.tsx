@@ -39,6 +39,8 @@ import {
   type DailyFlightLog,
   type DailyFlightLogRequest,
   useUpdateDailyFlightLog,
+  serializeStandbyCrew,
+  parseStandbyCrew,
 } from "@/services/daily-flight-log";
 import { toast } from "sonner";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
@@ -76,7 +78,8 @@ function toRequest(log: DailyFlightLog): DailyFlightLogRequest {
     remarks: log.remarks,
     dutyDispatcher: log.dutyDispatcher,
     dutyManager: log.dutyManager,
-    standbyCrew: log.standbyCrew,
+    // JSONB 직렬화 문자열 → 편집용 평문으로 역직렬화 (저장 시 다시 직렬화).
+    standbyCrew: parseStandbyCrew(log.standbyCrew),
     notamInfo: log.notamInfo,
     handoverNotes: log.handoverNotes,
   };
@@ -121,7 +124,11 @@ export function DailyFlightLogViewDialog({
 
   const handleSave = async () => {
     try {
-      await updateMutation.mutateAsync(editData);
+      // standbyCrew 는 편집 평문 → JSONB 직렬화 문자열로 변환해 전송.
+      await updateMutation.mutateAsync({
+        ...editData,
+        standbyCrew: serializeStandbyCrew(editData.standbyCrew),
+      });
       toast.success(
         t({ ko: "운항일지가 저장되었습니다.", en: "Daily flight log saved." })
       );
