@@ -359,6 +359,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/heliport-clearances/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 단건 */
+        get: operations["get_6"];
+        /**
+         * 인가 수정 (flat)
+         * @description 소속 heliport 는 기존 값 유지 (이전 불가).
+         */
+        put: operations["update_15"];
+        post?: never;
+        /** 인가 삭제 (flat, soft) */
+        delete: operations["delete_10"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/frontend-settings": {
         parameters: {
             query?: never;
@@ -419,10 +441,10 @@ export interface paths {
         /** FPL 단건 조회 — schedule.id 기반 (?version=N 옵션, default 최신) */
         get: operations["findOne_2"];
         /** FPL 수정 — schedule.id 기반. version 미지정 시 신규 version row +1 추가, 지정 시 in-place patch */
-        put: operations["update_15"];
+        put: operations["update_16"];
         post?: never;
         /** FPL 삭제 — schedule.id 기반. version 미지정 시 전체 version soft delete, 지정 시 1건만 */
-        delete: operations["delete_10"];
+        delete: operations["delete_11"];
         options?: never;
         head?: never;
         patch?: never;
@@ -553,10 +575,10 @@ export interface paths {
         /** Briefing Sheet 단건 조회 — schedule.id 기반 (?version=N 옵션, default 최신) */
         get: operations["findOne_3"];
         /** Briefing Sheet 수정 — schedule.id 기반. version 미지정 시 신규 version row +1 추가, 지정 시 in-place patch */
-        put: operations["update_16"];
+        put: operations["update_17"];
         post?: never;
         /** Briefing Sheet 삭제 — schedule.id 기반. version 미지정 시 전체 version soft delete, 지정 시 1건만 */
-        delete: operations["delete_11"];
+        delete: operations["delete_12"];
         options?: never;
         head?: never;
         patch?: never;
@@ -939,6 +961,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/heliport-clearances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 인가 이력 전체 */
+        get: operations["list_8"];
+        put?: never;
+        /**
+         * 인가 생성 (flat)
+         * @description body 의 heliportId(heliport_code) 필수. nested POST /heliports/{id}/clearances 와 동일 동작.
+         */
+        post: operations["create_8"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/frontend-settings/{key}/reset": {
         parameters: {
             query?: never;
@@ -1049,10 +1092,10 @@ export interface paths {
             cookie?: never;
         };
         /** FPL 목록 조회 (전체) */
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         /** FPL 생성 — scheduleId 쿼리 파라미터 */
-        post: operations["create_8"];
+        post: operations["create_9"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1274,10 +1317,10 @@ export interface paths {
             cookie?: never;
         };
         /** Daily Flight Log 목록 (옵션 필터: from/to 또는 scheduleId) */
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         /** Daily Flight Log 생성 */
-        post: operations["create_9"];
+        post: operations["create_10"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1349,7 +1392,7 @@ export interface paths {
         get: operations["listByCrew"];
         put?: never;
         /** 승무원 경력 추가 */
-        post: operations["create_10"];
+        post: operations["create_11"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1364,10 +1407,10 @@ export interface paths {
             cookie?: never;
         };
         /** Briefing Sheet 목록 조회 (전체) */
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         /** Briefing Sheet 생성 — scheduleId 쿼리 파라미터 */
-        post: operations["create_11"];
+        post: operations["create_12"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1451,7 +1494,7 @@ export interface paths {
             cookie?: never;
         };
         /** 단건 */
-        get: operations["get_6"];
+        get: operations["get_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1634,7 +1677,7 @@ export interface paths {
             cookie?: never;
         };
         /** 기상 캐시 전체 */
-        get: operations["list_11"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1651,7 +1694,7 @@ export interface paths {
             cookie?: never;
         };
         /** 단건 */
-        get: operations["get_7"];
+        get: operations["get_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1769,7 +1812,7 @@ export interface paths {
          *     - `GET /api/v1/system-event-logs?page=0&size=200` → 최근 200건
          *     - `GET /api/v1/system-event-logs?page=2&size=100&sort=actionAt,ASC` → 오래된 순 100건씩 3번째 페이지
          */
-        get: operations["list_12"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1923,40 +1966,6 @@ export interface paths {
         };
         /** 헬기장 검색 (자동완성) */
         get: operations["searchAutocomplete"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/heliport-clearances": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 인가 이력 전체 */
-        get: operations["list_13"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/heliport-clearances/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 단건 */
-        get: operations["get_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2153,7 +2162,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_12"];
+        delete: operations["delete_13"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2222,7 +2231,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_13"];
+        delete: operations["delete_14"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2297,7 +2306,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_14"];
+        delete: operations["delete_15"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2366,7 +2375,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_15"];
+        delete: operations["delete_16"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2441,7 +2450,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_16"];
+        delete: operations["delete_17"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2516,7 +2525,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_17"];
+        delete: operations["delete_18"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2591,7 +2600,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_18"];
+        delete: operations["delete_19"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2663,7 +2672,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_19"];
+        delete: operations["delete_20"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2735,7 +2744,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_20"];
+        delete: operations["delete_21"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2807,7 +2816,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_21"];
+        delete: operations["delete_22"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2930,7 +2939,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Delete — PK only = 전체 version soft delete / ?version=N = 단건. → trash 자동 */
-        delete: operations["delete_22"];
+        delete: operations["delete_23"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3161,10 +3170,10 @@ export interface components {
             roles?: string[];
             /** Format: int64 */
             createdTimestamp?: number;
-            /** @description 스펙 alias — userId 와 동일 값 */
-            readonly username?: string;
             /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
             readonly keycloakId?: string;
+            /** @description 스펙 alias — userId 와 동일 값 */
+            readonly username?: string;
         };
         /** @description 관리자 비밀번호 재설정 요청 — POST /users/{id}/password/reset (password + temporary 플래그) */
         PasswordResetRequest: {
@@ -4732,6 +4741,11 @@ export interface components {
         /** @description 이착륙 허가 생성·수정 요청 */
         ClearanceRequest: {
             /**
+             * @description 대상 헬리포트 PK (heliport_code). flat POST 시 필수, nested(/heliports/{id}/clearances)는 path 사용
+             * @example HP-GMP-01
+             */
+            heliportId?: string;
+            /**
              * @description 인가 유형 (LANDING/OVERNIGHT 등)
              * @example LANDING
              */
@@ -5857,19 +5871,19 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
-            paged?: boolean;
-            /** Format: int32 */
-            pageSize?: number;
             /** Format: int32 */
             pageNumber?: number;
             unpaged?: boolean;
+            paged?: boolean;
+            /** Format: int32 */
+            pageSize?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
         };
         SortObject: {
-            sorted?: boolean;
             unsorted?: boolean;
+            sorted?: boolean;
             empty?: boolean;
         };
         /** @description 운항 스케줄 목록 조회 요청 — GET /operational-schedules?startDate=...&status=... 필터 + page/size */
@@ -7546,6 +7560,78 @@ export interface operations {
             };
         };
     };
+    get_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 인가 이력 PK (UUID)
+                 * @example 01010101-aaaa-4000-a000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClearanceResponse"];
+                };
+            };
+        };
+    };
+    update_15: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearanceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClearanceResponse"];
+                };
+            };
+        };
+    };
+    delete_10: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getSettings: {
         parameters: {
             query?: {
@@ -7712,7 +7798,7 @@ export interface operations {
             };
         };
     };
-    update_15: {
+    update_16: {
         parameters: {
             query?: {
                 /** @description 수정할 특정 version (생략 시 신규 version row 추가) */
@@ -7742,7 +7828,7 @@ export interface operations {
             };
         };
     };
-    delete_10: {
+    delete_11: {
         parameters: {
             query?: {
                 /** @description 삭제할 특정 version (생략 시 전체) */
@@ -8222,7 +8308,7 @@ export interface operations {
             };
         };
     };
-    update_16: {
+    update_17: {
         parameters: {
             query?: {
                 /** @description 수정할 특정 version (생략 시 신규 version row 추가) */
@@ -8252,7 +8338,7 @@ export interface operations {
             };
         };
     };
-    delete_11: {
+    delete_12: {
         parameters: {
             query?: {
                 /** @description 삭제할 특정 version (생략 시 전체) */
@@ -9226,6 +9312,50 @@ export interface operations {
             };
         };
     };
+    list_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClearanceResponse"][];
+                };
+            };
+        };
+    };
+    create_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClearanceResponse"];
+                };
+            };
+        };
+    };
     resetSingleSetting: {
         parameters: {
             query?: never;
@@ -9370,7 +9500,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -9390,7 +9520,7 @@ export interface operations {
             };
         };
     };
-    create_8: {
+    create_9: {
         parameters: {
             query: {
                 /** @description 운항 스케줄 ID (operational_schedule.id) */
@@ -9773,7 +9903,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: {
                 /** @description 시작일 (yyyy-MM-dd) */
@@ -9800,7 +9930,7 @@ export interface operations {
             };
         };
     };
-    create_9: {
+    create_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -9987,7 +10117,7 @@ export interface operations {
             };
         };
     };
-    create_10: {
+    create_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -10013,7 +10143,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -10033,7 +10163,7 @@ export interface operations {
             };
         };
     };
-    create_11: {
+    create_12: {
         parameters: {
             query: {
                 /** @description 운항 스케줄 ID (operational_schedule.id) */
@@ -10176,7 +10306,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    get_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -10481,7 +10611,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -10501,7 +10631,7 @@ export interface operations {
             };
         };
     };
-    get_7: {
+    get_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -10639,7 +10769,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_13: {
         parameters: {
             query: {
                 pageable: components["schemas"]["Pageable"];
@@ -10868,52 +10998,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["HeliportResponse"][];
-                };
-            };
-        };
-    };
-    list_13: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClearanceResponse"][];
-                };
-            };
-        };
-    };
-    get_8: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description 인가 이력 PK (UUID)
-                 * @example 01010101-aaaa-4000-a000-000000000001
-                 */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ClearanceResponse"];
                 };
             };
         };
@@ -11163,7 +11247,7 @@ export interface operations {
             };
         };
     };
-    delete_12: {
+    delete_13: {
         parameters: {
             query?: {
                 version?: number;
@@ -11280,7 +11364,7 @@ export interface operations {
             };
         };
     };
-    delete_13: {
+    delete_14: {
         parameters: {
             query?: {
                 version?: number;
@@ -11396,7 +11480,7 @@ export interface operations {
             };
         };
     };
-    delete_14: {
+    delete_15: {
         parameters: {
             query?: {
                 version?: number;
@@ -11513,7 +11597,7 @@ export interface operations {
             };
         };
     };
-    delete_15: {
+    delete_16: {
         parameters: {
             query?: {
                 version?: number;
@@ -11630,7 +11714,7 @@ export interface operations {
             };
         };
     };
-    delete_16: {
+    delete_17: {
         parameters: {
             query?: {
                 version?: number;
@@ -11747,7 +11831,7 @@ export interface operations {
             };
         };
     };
-    delete_17: {
+    delete_18: {
         parameters: {
             query?: {
                 version?: number;
@@ -11864,7 +11948,7 @@ export interface operations {
             };
         };
     };
-    delete_18: {
+    delete_19: {
         parameters: {
             query?: {
                 version?: number;
@@ -11981,7 +12065,7 @@ export interface operations {
             };
         };
     };
-    delete_19: {
+    delete_20: {
         parameters: {
             query?: {
                 version?: number;
@@ -12098,7 +12182,7 @@ export interface operations {
             };
         };
     };
-    delete_20: {
+    delete_21: {
         parameters: {
             query?: {
                 version?: number;
@@ -12215,7 +12299,7 @@ export interface operations {
             };
         };
     };
-    delete_21: {
+    delete_22: {
         parameters: {
             query?: {
                 version?: number;
@@ -12397,7 +12481,7 @@ export interface operations {
             };
         };
     };
-    delete_22: {
+    delete_23: {
         parameters: {
             query?: {
                 version?: number;
