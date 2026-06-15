@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -11,7 +12,9 @@ import {
   LayoutList,
   TableOfContents,
   AlertTriangle,
+  Crown,
 } from "lucide-react";
+import { useVipTypeList } from "@/services/vip-type";
 import {
   PassengersFilters,
   type PassengerFilterValues,
@@ -58,6 +61,16 @@ export function PassengersListPanel({
 }: PassengersListPanelProps) {
   const { t } = useLanguage();
 
+  // VIP 타입 마스터 — code → 타입명 역색인 (카드/리스트 표시용). react-query 캐시 공유.
+  const vipTypesQuery = useVipTypeList();
+  const vipNameByCode = React.useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const v of vipTypesQuery.data ?? []) {
+      if (v.code) m[v.code] = v.name ?? v.code;
+    }
+    return m;
+  }, [vipTypesQuery.data]);
+
   const columns = React.useMemo<ColumnDef<Passenger & { id: string }>[]>(
     () => [
       { header: t({ ko: "이름", en: "Name" }), cell: (p) => p.passengerName ?? "-" },
@@ -68,6 +81,21 @@ export function PassengersListPanel({
         cell: (p) => (p.companyId ? companyMap[p.companyId] ?? p.companyId : "-"),
       },
       {
+        header: t({ ko: "VIP 유형", en: "VIP Type" }),
+        cell: (p) =>
+          p.vipType ? (
+            <Badge
+              variant="outline"
+              className="h-5 text-xs px-1.5 font-normal gap-1 bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+            >
+              <Crown className="h-3 w-3 shrink-0" />
+              {vipNameByCode[p.vipType] ?? p.vipType}
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          ),
+      },
+      {
         header: t({ ko: "국적", en: "Nationality" }),
         cell: (p) => <NationalityFlag nationality={p.nationality} />,
       },
@@ -76,7 +104,7 @@ export function PassengersListPanel({
         cell: (p) => <ExpiryCell date={p.privacyExpiryDate} variant="parens" />,
       },
     ],
-    [t, companyMap]
+    [t, companyMap, vipNameByCode]
   );
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
@@ -165,6 +193,9 @@ export function PassengersListPanel({
                   passenger={p}
                   companyName={
                     p.companyId ? companyMap[p.companyId] : undefined
+                  }
+                  vipTypeName={
+                    p.vipType ? vipNameByCode[p.vipType] : undefined
                   }
                   isSelected={selectedId === p.id}
                   onSelect={onSelect}

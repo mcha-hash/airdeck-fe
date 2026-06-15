@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Building2, UserCircle, Phone, Mail } from "lucide-react";
+import { Building2, UserCircle, Phone, Mail, Crown } from "lucide-react";
 import { usePassengerPhoto, type Passenger } from "@/services/passenger";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
@@ -15,6 +15,8 @@ interface PassengerCardProps {
   passenger: Passenger;
   /** 부모에서 companyId(businessNo)→companyName 으로 해석한 거래처명. 미해석 시 raw 표시. */
   companyName?: string;
+  /** 부모에서 vipType(code)→VIP 타입명으로 해석한 라벨. 미해석 시 code 표시. */
+  vipTypeName?: string;
   isSelected: boolean;
   onSelect: (passenger: Passenger) => void;
 }
@@ -22,6 +24,7 @@ interface PassengerCardProps {
 export function PassengerCard({
   passenger,
   companyName,
+  vipTypeName,
   isSelected,
   onSelect,
 }: PassengerCardProps) {
@@ -88,6 +91,15 @@ export function PassengerCard({
                     className={`h-5 text-xs px-1.5 font-normal shrink-0 ${intExtBadge.cls}`}
                   >
                     {intExtBadge.label}
+                  </Badge>
+                ) : null}
+                {passenger.vipType ? (
+                  <Badge
+                    variant="outline"
+                    className="h-5 text-xs px-1.5 font-normal shrink-0 gap-1 bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                  >
+                    <Crown className="h-3 w-3 shrink-0" />
+                    {vipTypeName ?? passenger.vipType}
                   </Badge>
                 ) : null}
               </div>

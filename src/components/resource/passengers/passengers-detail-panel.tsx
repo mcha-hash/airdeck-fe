@@ -28,6 +28,7 @@ import {
   type PassengerRequest,
 } from "@/services/passenger";
 import { useCompanyList } from "@/services/company";
+import { useVipTypeList } from "@/services/vip-type";
 import { passengerSchema, flattenIssues } from "@/lib/form-validation";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
@@ -70,6 +71,8 @@ function toRequest(p: Passenger | null): PassengerRequest {
     nationality: p.nationality ?? undefined,
     // 이전엔 undefined 로 하드코딩되어 회사 선택이 매번 비워졌음 — p.companyId 사용.
     companyId: p.companyId ?? undefined,
+    // vipType 은 vip_type.code FK (마스터 참조). enum 아니라 정규화 없이 코드 그대로.
+    vipType: p.vipType ?? undefined,
     internalExternal: normalizeEnum(p.internalExternal),
     position: p.position ?? undefined,
     weightKg: p.weightKg ?? undefined,
@@ -114,6 +117,15 @@ export function PassengersDetailPanel({
   const companies = (companiesQuery.data ?? []).filter(
     (c): c is NonNullable<typeof c> & { id: string } => typeof c.id === "string"
   );
+
+  // VIP 타입 마스터 — vip_type.code FK 참조. 소수 카테고리 + "해제(일반)" 선택 필요라 Select 사용.
+  const vipTypesQuery = useVipTypeList();
+  const vipTypes = (vipTypesQuery.data ?? []).filter(
+    (v): v is NonNullable<typeof v> & { code: string } =>
+      typeof v.code === "string" && v.code.length > 0
+  );
+  // shadcn Select 는 value="" 를 placeholder 로 취급하므로 "해제" 는 sentinel 로 구분.
+  const VIP_NONE = "__none__";
 
   React.useEffect(() => {
     setFormData(toRequest(passenger));
@@ -422,6 +434,42 @@ export function PassengersDetailPanel({
                           {Object.keys(PASSENGER_INTERNAL_EXTERNAL).map((k) => (
                             <SelectItem key={k} value={k}>
                               {statusLabel(t, PASSENGER_INTERNAL_EXTERNAL[k].label)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {/* vipType — vip_type.code FK (마스터 참조). "일반 승객" = 해제(""). */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="vipType"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        {t({ ko: "VIP 유형", en: "VIP Type" })}
+                      </Label>
+                      <Select
+                        value={formData.vipType ? formData.vipType : VIP_NONE}
+                        onValueChange={(v) =>
+                          update("vipType", v === VIP_NONE ? "" : v)
+                        }
+                        disabled={vipTypesQuery.isPending}
+                      >
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue
+                            placeholder={
+                              vipTypesQuery.isPending
+                                ? t({ ko: "불러오는 중…", en: "Loading…" })
+                                : t({ ko: "선택", en: "Select" })
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={VIP_NONE}>
+                            {t({ ko: "일반 승객", en: "None (Regular)" })}
+                          </SelectItem>
+                          {vipTypes.map((vt) => (
+                            <SelectItem key={vt.code} value={vt.code}>
+                              {vt.name ? `${vt.name} (${vt.code})` : vt.code}
                             </SelectItem>
                           ))}
                         </SelectContent>
