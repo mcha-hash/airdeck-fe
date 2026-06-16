@@ -222,12 +222,13 @@
   --sidebar-accent-foreground: oklch(0.268 0.1265 270.34);
   --sidebar-border: oklch(0.9 0.01 240);
   --sidebar-ring: oklch(0.7643 0.0904 241.37);
-  /* 로그인 브랜드 배경 — 테마 무관 고정 네이비 그라데이션 + 부제 텍스트.
-     기존 hex(#0a1628/#162447/#1f4068/blue-300) 를 OKLCH 로 변환해 토큰화. */
-  --login-bg-from: oklch(0.199 0.041 259);
-  --login-bg-via: oklch(0.269 0.068 265);
-  --login-bg-to: oklch(0.368 0.079 255);
-  --login-subtitle: oklch(0.809 0.095 251);
+  /* 로그인 브랜드 배경 — 브랜드 primary 에서 파생. 깊은 베이스(primary+black) 위에
+     카드 뒤 스포트라이트 글로우(to)·하단 보조 톤(via)을 얹는 애플식 절제 구성.
+     color-mix 로 var(--primary) 를 기준 삼아 primary 가 바뀌면 자동으로 따라간다. */
+  --login-bg-base: color-mix(in oklab, var(--primary) 48%, black);
+  --login-bg-via: color-mix(in oklab, var(--primary) 68%, black);
+  --login-bg-to: color-mix(in oklab, var(--primary) 88%, black);
+  --login-subtitle: color-mix(in oklab, var(--primary) 52%, white);
 }
 
 /* Dark Mode (Initial)*/
