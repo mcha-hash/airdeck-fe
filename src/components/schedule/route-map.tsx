@@ -664,6 +664,16 @@ export function RouteMap({
           rendererRef.current = renderer;
           if (groupRef.current) sceneRef.current.add(groupRef.current);
         },
+        // setStyle(테마/Layers 전환) 으로 레이어가 제거될 때 호출. onRemove 가 없으면
+        // 직후 재추가(onAdd)가 rendererRef 를 새 WebGLRenderer 로 덮어써 이전 renderer 가
+        // dispose 없이 누수된다(셰이더 프로그램·GPU 버퍼). 여기서 정리.
+        // groupRef 는 onAdd 가 새 scene 에 재투입하므로 건드리지 않는다.
+        onRemove() {
+          rendererRef.current?.dispose();
+          rendererRef.current = null;
+          sceneRef.current = null;
+          cameraRef.current = null;
+        },
         render(_gl, matrix) {
           const t = transformRef.current;
           const scene = sceneRef.current;
