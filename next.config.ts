@@ -11,7 +11,10 @@ const emptyStub = path.resolve(__dirname, "src/lib/empty-stub.js");
 const nextConfig: NextConfig = {
   /* config options here */
   output: "standalone",
-  reactCompiler: true,
+  // React Compiler 는 Babel 플러그인이라 Turbopack(Next 16 dev 기본)이 모든 파일을
+  // Babel 로 재변환 → dev 서버 메모리·CPU 폭증. dev 에선 끄고 prod build 에서만 켠다.
+  // (build = NODE_ENV=production, dev = development) 프로덕션 최적화는 그대로 유지.
+  reactCompiler: process.env.NODE_ENV === "production",
   allowedDevOrigins: ["192.168.0.7"],
   turbopack: {
     resolveAlias: {
