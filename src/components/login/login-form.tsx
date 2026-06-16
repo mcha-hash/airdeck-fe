@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,9 +60,7 @@ export function LoginForm() {
           router.replace("/dashboard");
         },
         onError: (err) => {
-          const message = getLoginErrorMessage(err);
-          setErrorMessage(message);
-          toast.error(message);
+          setErrorMessage(getLoginErrorMessage(err));
         },
       }
     );
@@ -81,39 +79,46 @@ export function LoginForm() {
             id="loginId"
             data-testid="login-loginId"
             type="text"
-            placeholder="ID"
+            placeholder={t({ ko: "아이디", en: "ID" })}
             autoComplete="username"
+            autoFocus
             value={loginId}
             onChange={(e) => setLoginId(e.target.value)}
             required
             disabled={isPending}
+            aria-invalid={!!errorMessage}
+            aria-describedby={errorMessage ? "login-error" : undefined}
             className="bg-background"
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">{t({ ko: "비밀번호", en: "User Password" })}</Label>
+          <Label htmlFor="password">{t({ ko: "비밀번호", en: "Password" })}</Label>
           <Input
             id="password"
             data-testid="login-password"
             type="password"
-            placeholder="password"
+            placeholder={t({ ko: "비밀번호", en: "Password" })}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             disabled={isPending}
+            aria-invalid={!!errorMessage}
+            aria-describedby={errorMessage ? "login-error" : undefined}
             className="bg-background"
           />
-          {errorMessage && (
-            <p
-              data-testid="login-error"
-              className="text-sm text-destructive"
-              role="alert"
-            >
-              {errorMessage}
-            </p>
-          )}
         </div>
+
+        {errorMessage && (
+          <p
+            id="login-error"
+            data-testid="login-error"
+            className="text-sm text-destructive"
+            role="alert"
+          >
+            {errorMessage}
+          </p>
+        )}
 
         <Button
           data-testid="login-submit"
@@ -121,7 +126,14 @@ export function LoginForm() {
           className="w-full"
           disabled={isPending}
         >
-          {isPending ? "Logging in..." : "Login"}
+          {isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t({ ko: "로그인 중...", en: "Logging in..." })}
+            </>
+          ) : (
+            t({ ko: "로그인", en: "Login" })
+          )}
         </Button>
       </form>
     </Card>
