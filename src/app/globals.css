@@ -183,6 +183,81 @@
   ); /* 사이드바 포커스 링 색상 -> ring-sidebar-ring */
 }
 
+/* --- 사용자 글자 크기 설정 ---
+   FontScaleApplier 가 사용자 설정(dashboardFontSizePx) 을 루트의 --font-scale(기본 1, 14px 기준)
+   로 주입한다. text-* 토큰만 비례 확대하므로 여백(spacing)·레이아웃은 그대로 유지된다.
+   line-height 토큰은 v4 기본값이 무단위 비율이라 font-size 에 따라 자동 비례 → 별도 스케일 불필요. */
+@theme {
+  --text-xs: calc(0.75rem * var(--font-scale, 1));
+  --text-sm: calc(0.875rem * var(--font-scale, 1));
+  --text-base: calc(1rem * var(--font-scale, 1));
+  --text-lg: calc(1.125rem * var(--font-scale, 1));
+  --text-xl: calc(1.25rem * var(--font-scale, 1));
+  --text-2xl: calc(1.5rem * var(--font-scale, 1));
+  --text-3xl: calc(1.875rem * var(--font-scale, 1));
+  --text-4xl: calc(2.25rem * var(--font-scale, 1));
+}
+
+/* --- 로그인 배경 빛 원(orb) 드리프트 ---
+   크기 제각각인 빛 원들이 서로 다른 경로(login-orb-a~d)로 느리게 떠다닌다.
+   transform(translate/scale)만 애니메이션 → GPU 합성, 매 프레임 리페인트 없음.
+   경로는 단순 왕복이 아니라 여러 waypoint 를 돌아 100% 에서 원점 복귀(끊김 없는 루프) →
+   서로 다른 주기·위상과 합쳐져 무작위처럼 보인다. translate % 는 각 orb 자기 크기 기준. */
+/* opacity 도 키프레임마다 다른 리듬으로 변해 좌우 밝기가 제각각으로 흔들린다. */
+@keyframes login-orb-a {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.55; }
+  25% { transform: translate3d(34%, -24%, 0) scale(1.1); opacity: 0.9; }
+  50% { transform: translate3d(-22%, 30%, 0) scale(0.9); opacity: 0.42; }
+  75% { transform: translate3d(26%, 16%, 0) scale(1.07); opacity: 0.78; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.55; }
+}
+@keyframes login-orb-b {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.5; }
+  30% { transform: translate3d(-32%, 22%, 0) scale(1.08); opacity: 0.85; }
+  60% { transform: translate3d(28%, -20%, 0) scale(0.92); opacity: 0.4; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.5; }
+}
+@keyframes login-orb-c {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.6; }
+  20% { transform: translate3d(24%, 26%, 0) scale(1.05); opacity: 0.95; }
+  45% { transform: translate3d(-30%, -16%, 0) scale(1.12); opacity: 0.5; }
+  70% { transform: translate3d(20%, -26%, 0) scale(0.94); opacity: 0.82; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.6; }
+}
+@keyframes login-orb-d {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.5; }
+  35% { transform: translate3d(28%, 20%, 0) scale(0.9); opacity: 0.4; }
+  65% { transform: translate3d(-26%, -30%, 0) scale(1.1); opacity: 0.92; }
+  100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.5; }
+}
+.login-orb {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+/* keyframe 이름은 CSS 안에서 참조해야 미니파이어가 @keyframes 를 제거하지 않는다.
+   주기(duration)·지연(delay)은 orb 별로 인라인 스타일에서 분산한다. */
+.login-orb-a {
+  animation-name: login-orb-a;
+}
+.login-orb-b {
+  animation-name: login-orb-b;
+}
+.login-orb-c {
+  animation-name: login-orb-c;
+}
+.login-orb-d {
+  animation-name: login-orb-d;
+}
+/* 모션 민감 사용자는 정지 */
+@media (prefers-reduced-motion: reduce) {
+  .login-orb {
+    animation: none !important;
+  }
+}
+
 /* Light Mode */
 :root {
   --background: oklch(0.99 0.005 240);
@@ -334,7 +409,6 @@
     @apply bg-background text-foreground;
   }
 }
-
 
 /*red
 orange

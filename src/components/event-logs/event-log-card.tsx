@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatDateTimeByLang } from "@/lib/tz";
 
 interface EventLogCardProps {
   log: SystemEventLog;
@@ -17,17 +18,8 @@ interface EventLogCardProps {
   onSelect: (log: SystemEventLog) => void;
 }
 
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return "-";
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
-}
-
 export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const isUnread = log.isRead === false;
   const markRead = useMarkEventLogRead();
 
@@ -92,7 +84,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
                 </p>
               )}
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="font-mono">{formatDateTime(log.actionAt)}</span>
+                <span className="font-mono">{formatDateTimeByLang(log.actionAt, lang)}</span>
                 {log.actionBy && <span>by {log.actionBy}</span>}
               </div>
             </div>

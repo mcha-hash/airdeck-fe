@@ -89,10 +89,10 @@ export const USER_SETTING_META: Record<UserSettingField, FieldMeta> = {
   },
   dashboardFontSizePx: {
     category: "Display",
-    label: { ko: "대시보드 폰트 크기", en: "Dashboard Font Size" },
+    label: { ko: "글자 크기", en: "Font Size" },
     description: {
-      ko: "대시보드 기본 폰트 크기",
-      en: "Default dashboard font size",
+      ko: "앱 전체 글자 크기 (여백·레이아웃은 그대로 유지)",
+      en: "App-wide text size (spacing & layout unchanged)",
     },
     type: "number",
     min: 10,
@@ -215,6 +215,15 @@ export const USER_SETTING_META: Record<UserSettingField, FieldMeta> = {
     unit: "rows",
   },
 };
+
+// 글자 크기(dashboardFontSizePx) 프리셋 — 자유 px 입력 대신 프리셋으로 노출한다.
+// px 값은 BE 가 그대로 저장하며, FontScaleApplier 가 14px 기준 비율(--font-scale)로 환산한다.
+export const FONT_SIZE_PRESETS: { px: number; label: LangText }[] = [
+  { px: 13, label: { ko: "작게", en: "Small" } },
+  { px: 14, label: { ko: "보통", en: "Normal" } },
+  { px: 16, label: { ko: "크게", en: "Large" } },
+  { px: 18, label: { ko: "아주 크게", en: "Extra Large" } },
+];
 
 // 타입 안전한 필드 목록
 export const USER_SETTING_FIELDS: UserSettingField[] = Object.keys(

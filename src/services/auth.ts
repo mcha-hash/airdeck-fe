@@ -80,10 +80,10 @@ export async function fetchMe(): Promise<AuthUser> {
 }
 
 /**
- * 비밀번호 변경 — PUT /api/v1/auth/password
+ * 비밀번호 변경 — PUT /api/v1/user-settings/password
  */
 export async function changePassword(body: PasswordChangeRequest): Promise<void> {
-  await apiClient.put<void>("/api/v1/auth/password", body);
+  await apiClient.put<void>("/api/v1/user-settings/password", body);
 }
 
 // ----- TanStack Query 훅 -----

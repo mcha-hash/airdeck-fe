@@ -14,9 +14,13 @@ import {
   AlertTriangle,
   ArrowRight,
   Calendar as CalendarIcon,
+  Check,
   ChevronLeft,
   ChevronRight,
   Filter,
+  GripVertical,
+  Loader2,
+  Undo2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -76,6 +80,17 @@ import {
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
 
+// 그룹(멀티선택) 이동 멤버 — 시각-only 동시 shift 대상. 각자 자기 행·날짜·허용범위 보유.
+interface GroupMember {
+  scheduleId: string;
+  origStartMin: number;
+  duration: number;
+  regNo: string;
+  dateStr: string;
+  minStart: number;
+  maxStart: number;
+}
+
 // 드래그 진행 상태 — 시각 조정 + 다른 기체 행으로 재배정 (aircraftId 변경)
 interface DragState {
   scheduleId: string;
@@ -89,6 +104,12 @@ interface DragState {
   moved: boolean;
   minStart: number;
   maxStart: number;
+  // 멀티선택 그룹 이동 — true 면 members 전체를 deltaMin 만큼 동시 이동.
+  isGroup: boolean;
+  members: GroupMember[];
+  // 선택 블록이 모두 같은 행이면 true → 다른 기체(행)로 동시 재배정 허용(날짜는 멤버별 유지).
+  groupSameRow: boolean;
+  groupTargetRegNo: string; // 그룹 이동 목표 행 (변경 없으면 origRegNo)
   hoverRegNo: string; // 현재 마우스가 위치한 기체 행 (행 이동 미발생 시 origRegNo)
   hoverDateStr: string; // 현재 마우스가 위치한 날짜 셀 (이동 미발생 시 dayDateStr)
   hoverInvalid: boolean; // 잘못된 드롭 (다른 일자 / 시간 충돌)
@@ -136,6 +157,32 @@ function findFreeStart(
   return null;
 }
 
+// 사각형 중심(cx,cy)에서 (fromX,fromY) 방향으로 사각형 경계와 만나는 점 — 화살촉이 바 모서리에 닿게.
+function rectEdgePoint(
+  cx: number,
+  cy: number,
+  hw: number,
+  hh: number,
+  fromX: number,
+  fromY: number,
+): { x: number; y: number } {
+  const dx = fromX - cx;
+  const dy = fromY - cy;
+  if (dx === 0 && dy === 0) return { x: cx, y: cy };
+  const scale =
+    1 / Math.max(hw ? Math.abs(dx) / hw : 0, hh ? Math.abs(dy) / hh : 0);
+  return { x: cx + dx * scale, y: cy + dy * scale };
+}
+
+// 하단 floating 바(선택/스테이징) 공용 frosted-glass 스타일 — FlightPopover 와 동일 계열(반투명+blur).
+// Tailwind bg 토큰과 specificity 충돌을 피해 inline style 로 지정.
+// popover 82% 불투명으로 FlightPopover(10%)보다 진하게 — floating UI 특성상 가시성 우선.
+const FLOATING_BAR_STYLE: React.CSSProperties = {
+  backgroundColor: "color-mix(in oklch, var(--popover) 82%, transparent)",
+  backdropFilter: "blur(16px) saturate(160%)",
+  WebkitBackdropFilter: "blur(16px) saturate(160%)",
+};
+
 export function FleetScheduleTimelineView({
   aircrafts,
   schedules,
@@ -175,6 +222,35 @@ export function FleetScheduleTimelineView({
     draggedId: string;
     targetId: string;
   } | null>(null);
+  // 스테이징(시뮬레이션) 오버레이 — 드래그 결과를 즉시 BE 반영하지 않고 여기 모았다가 [확정] 시 일괄 커밋.
+  // key=scheduleId, value=확정 전 새 시각/기체. effectiveSchedules 가 base 에 이 값을 덮어 렌더·검증한다.
+  const [pendingMoves, setPendingMoves] = React.useState<
+    Map<string, { etd: string; eta: string; aircraftId: string }>
+  >(() => new Map());
+  const [committing, setCommitting] = React.useState(false);
+  // Ctrl/⌘+클릭 멀티선택 — 선택된 블록들을 한 번에 시각 이동(그룹 드래그). drag 동안 변경되지 않음.
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(
+    () => new Set(),
+  );
+  // 하단 floating 바 위치 — null 이면 기본(하단 중앙), 사용자가 그립으로 옮기면 좌표(fixed) 고정.
+  const barRef = React.useRef<HTMLDivElement>(null);
+  const [barPos, setBarPos] = React.useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const [barDragging, setBarDragging] = React.useState(false);
+  const barDragRef = React.useRef<{
+    startX: number;
+    startY: number;
+    origLeft: number;
+    origTop: number;
+  } | null>(null);
+  // staging ghost → 새 위치 연결 화살표 — 그리드 위 SVG 오버레이에 DOM 측정 좌표로 렌더.
+  const gridRef = React.useRef<HTMLDivElement>(null);
+  const arrowSvgRef = React.useRef<SVGSVGElement>(null);
+  const [arrowLines, setArrowLines] = React.useState<
+    { id: string; gx: number; gy: number; ex: number; ey: number }[]
+  >([]);
   const suppressClickRef = React.useRef(false);
   const todayStr = format(new Date(), "yyyy-MM-dd");
 
@@ -226,6 +302,127 @@ export function FleetScheduleTimelineView({
   const safeAircrafts = React.useMemo(() => aircrafts || [], [aircrafts]);
   const safeSchedules = React.useMemo(() => schedules || [], [schedules]);
 
+  // base 스케줄에 pendingMoves 오버레이를 적용한 "시뮬레이션 보드".
+  // 렌더(schedulesByAircraft) 와 드래그 겹침 검증(evaluateHover) 은 이 값을 기준으로 동작 →
+  // 확정 전 변경이 화면·검증에 즉시 반영되되 BE 는 [확정] 시점에만 호출된다.
+  const effectiveSchedules = React.useMemo(() => {
+    if (pendingMoves.size === 0) return safeSchedules;
+    return safeSchedules.map((s) => {
+      const ov = s.id ? pendingMoves.get(s.id) : undefined;
+      if (!ov) return s;
+      return {
+        ...s,
+        etd: parseLocalTime(ov.etd),
+        eta: parseLocalTime(ov.eta),
+        aircraftId: ov.aircraftId,
+      };
+    });
+  }, [safeSchedules, pendingMoves]);
+
+  // 미확정 스테이징 변경이 있으면 새로고침/탭 닫기/하드 네비게이션 시 브라우저 경고.
+  // (App Router 는 SPA 내부 네비게이션 차단용 안정 API 가 없어 그 경우는 막지 않음 —
+  //  대신 상단 amber 액션 바가 미확정 변경을 상시 노출해 실수 이탈을 줄인다.)
+  React.useEffect(() => {
+    if (pendingMoves.size === 0) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [pendingMoves.size]);
+
+  // floating 바 그립 드래그 — 화면 안으로 8px 여백 클램프.
+  React.useEffect(() => {
+    if (!barDragging) return;
+    const onMove = (e: MouseEvent) => {
+      const d = barDragRef.current;
+      if (!d) return;
+      const el = barRef.current;
+      const w = el?.offsetWidth ?? 0;
+      const h = el?.offsetHeight ?? 0;
+      const left = Math.max(
+        8,
+        Math.min(window.innerWidth - w - 8, d.origLeft + (e.clientX - d.startX)),
+      );
+      const top = Math.max(
+        8,
+        Math.min(
+          window.innerHeight - h - 8,
+          d.origTop + (e.clientY - d.startY),
+        ),
+      );
+      setBarPos({ left, top });
+    };
+    const onUp = () => setBarDragging(false);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [barDragging]);
+
+  const startBarDrag = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    const el = barRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    barDragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+    };
+    // 기본 위치(translate 기반)에서 좌표 고정으로 전환 — 현재 rect 로 초기화해 튐 방지.
+    setBarPos({ left: rect.left, top: rect.top });
+    setBarDragging(true);
+    e.preventDefault();
+  };
+
+  // staging ghost → 새 위치 화살표 좌표 측정. ghost/새 바의 실제 DOM 위치를 SVG 좌표계로 환산.
+  // 셀을 가로지르는(행 변경) 이동도 그릴 수 있다. 레이아웃 변화 시 ResizeObserver 로 재측정.
+  React.useEffect(() => {
+    const svg = arrowSvgRef.current;
+    const grid = gridRef.current;
+    if (!svg || !grid || pendingMoves.size === 0) {
+      setArrowLines([]);
+      return;
+    }
+    const compute = () => {
+      const svgRect = svg.getBoundingClientRect();
+      const lines: typeof arrowLines = [];
+      for (const id of pendingMoves.keys()) {
+        const ghostEl = grid.querySelector(
+          `[data-staged-ghost="${CSS.escape(id)}"]`,
+        );
+        const barEl = grid.querySelector(
+          `[data-staged-bar="${CSS.escape(id)}"]`,
+        );
+        if (!ghostEl || !barEl) continue;
+        const gr = ghostEl.getBoundingClientRect();
+        const br = barEl.getBoundingClientRect();
+        const gx = gr.left - svgRect.left + gr.width / 2;
+        const gy = gr.top - svgRect.top + gr.height / 2;
+        const bcx = br.left - svgRect.left + br.width / 2;
+        const bcy = br.top - svgRect.top + br.height / 2;
+        const ep = rectEdgePoint(bcx, bcy, br.width / 2, br.height / 2, gx, gy);
+        lines.push({ id, gx, gy, ex: ep.x, ey: ep.y });
+      }
+      setArrowLines(lines);
+    };
+    compute();
+    const ro = new ResizeObserver(compute);
+    ro.observe(grid);
+    return () => ro.disconnect();
+  }, [
+    pendingMoves,
+    effectiveSchedules,
+    durationDays,
+    collapsedGroups,
+    showOnlyWithSchedules,
+  ]);
+
   // 현재 시각 — 1분마다 갱신
   const [now, setNow] = React.useState<Date>(() => new Date());
   React.useEffect(() => {
@@ -264,6 +461,23 @@ export function FleetScheduleTimelineView({
     if (e.button !== 0) return;
     if (isScheduleLocked(schedule, dayDateStr)) return;
     if (!schedule.id) return;
+    const sid = schedule.id;
+
+    // Ctrl/⌘+클릭 — 드래그/팝오버 대신 멀티선택 토글. 이어지는 click 은 suppressClickRef 로 억제.
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(sid)) next.delete(sid);
+        else next.add(sid);
+        return next;
+      });
+      // 이어지는 click 의 팝오버 오픈을 억제 — 해제는 onClickCapture(원샷)에서.
+      // (setTimeout(0) 으로 끄면 click 보다 먼저 실행돼 억제 실패하므로 사용하지 않음)
+      suppressClickRef.current = true;
+      return;
+    }
 
     const cell = (e.currentTarget as HTMLElement).parentElement;
     if (!cell) return;
@@ -277,9 +491,42 @@ export function FleetScheduleTimelineView({
     const maxStart = 1440 - durationMinutes;
     if (maxStart < minStart) return;
 
+    // 선택된 블록(2건 이상)을 잡으면 그룹 이동(시각-only). 그 외엔 단일 드래그 + 선택 해제.
+    const isGroupDrag = selectedIds.has(sid) && selectedIds.size > 1;
+    const members: GroupMember[] = [];
+    if (isGroupDrag) {
+      for (const id of selectedIds) {
+        const s = effectiveSchedules.find((x) => x.id === id);
+        if (!s) continue;
+        const mDate = s.flightDate ?? "";
+        if (isScheduleLocked(s, mDate)) continue; // 잠긴 멤버는 제외
+        const { startMinutes: ms, durationMinutes: dm } = getBarStyles(s);
+        const mToday = mDate === todayStr;
+        members.push({
+          scheduleId: id,
+          origStartMin: ms,
+          duration: dm,
+          regNo: s.aircraftId ?? "",
+          dateStr: mDate,
+          minStart: mToday
+            ? Math.ceil(currentMinutesOfDay() / SNAP_MIN) * SNAP_MIN
+            : 0,
+          maxStart: 1440 - dm,
+        });
+      }
+    } else if (!selectedIds.has(sid) && selectedIds.size > 0) {
+      setSelectedIds(new Set());
+    }
+
+    // 멤버가 모두 같은 행이면 그룹 전체를 다른 기체(행)로 이동 허용.
+    const groupSameRow =
+      isGroupDrag &&
+      members.length > 1 &&
+      members.every((m) => m.regNo === regNo);
+
     e.preventDefault();
     setDrag({
-      scheduleId: schedule.id,
+      scheduleId: sid,
       dayDateStr,
       origRegNo: regNo,
       startX: e.clientX,
@@ -290,6 +537,10 @@ export function FleetScheduleTimelineView({
       moved: false,
       minStart,
       maxStart,
+      isGroup: isGroupDrag && members.length > 1,
+      members: isGroupDrag ? members : [],
+      groupSameRow,
+      groupTargetRegNo: regNo,
       hoverRegNo: regNo,
       hoverDateStr: dayDateStr,
       hoverInvalid: false,
@@ -332,9 +583,9 @@ export function FleetScheduleTimelineView({
           swapTargetId: null,
         };
       }
-      // 시간 충돌 검사 — 대상 기체의 같은 날짜 다른 스케줄과 겹침
+      // 시간 충돌 검사 — 대상 기체의 같은 날짜 다른 스케줄과 겹침 (스테이징 반영된 effective 보드 기준)
       const overlapping: Schedule[] = [];
-      for (const s of safeSchedules) {
+      for (const s of effectiveSchedules) {
         if (s.id === drag.scheduleId) continue;
         if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
         if (s.aircraftId !== hoverRegNo) continue;
@@ -355,6 +606,17 @@ export function FleetScheduleTimelineView({
           reason: t({
             ko: "여러 운항과 겹쳐 교환할 수 없습니다.",
             en: "Cannot swap — overlaps multiple flights.",
+          }),
+          swapTargetId: null,
+        };
+      }
+      // 스테이징 중에는 swap(즉시 BE 반영)을 비활성 — 먼저 확정/취소가 필요.
+      if (pendingMoves.size > 0) {
+        return {
+          invalid: true,
+          reason: t({
+            ko: "대기 중인 변경을 확정/취소한 뒤 교환할 수 있습니다.",
+            en: "Confirm or discard pending changes before swapping.",
           }),
           swapTargetId: null,
         };
@@ -390,6 +652,81 @@ export function FleetScheduleTimelineView({
       const dx = e.clientX - drag.startX;
       const rawMin = (dx / drag.cellWidthPx) * 1440;
       const snapped = Math.round(rawMin / SNAP_MIN) * SNAP_MIN;
+
+      // ── 그룹(멀티선택) 이동: 동시 shift ──
+      // 공유 deltaMin 을 모든 멤버 허용범위의 교집합으로 클램프. groupSameRow 면 hover 행으로
+      // 기체 재배정 허용(날짜는 멤버별 유지). 각 멤버가 목표 행의 비선택 운항과 겹치는지 검사.
+      if (drag.isGroup) {
+        let lo = -Infinity;
+        let hi = Infinity;
+        for (const m of drag.members) {
+          lo = Math.max(lo, m.minStart - m.origStartMin);
+          hi = Math.min(hi, m.maxStart - m.origStartMin);
+        }
+        const groupDelta = Math.max(lo, Math.min(hi, snapped));
+        const moved = drag.moved || Math.abs(dx) > DRAG_THRESHOLD_PX;
+
+        // 같은 행 그룹이면 마우스가 가리키는 행으로 목표 변경(다른 기체로 재배정).
+        let targetRegNo = drag.origRegNo;
+        if (drag.groupSameRow) {
+          const el = document.elementFromPoint(e.clientX, e.clientY);
+          const cell = el?.closest(
+            "[data-aircraft-regno]",
+          ) as HTMLElement | null;
+          const hoverRegNo = cell?.getAttribute("data-aircraft-regno") ?? "";
+          if (hoverRegNo) targetRegNo = hoverRegNo;
+        }
+
+        const memberIds = new Set(drag.members.map((m) => m.scheduleId));
+        let invalid = false;
+        for (const m of drag.members) {
+          const ns = m.origStartMin + groupDelta;
+          const ne = ns + m.duration;
+          for (const s of effectiveSchedules) {
+            if (!s.id || memberIds.has(s.id)) continue;
+            if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+            if (s.aircraftId !== targetRegNo) continue; // 목표 행 기준
+            if (s.flightDate !== m.dateStr) continue;
+            const etd = timeToMinutes(formatLocalTime(s.etd));
+            const eta = timeToMinutes(formatLocalTime(s.eta));
+            if (overlaps(ns, ne, etd, eta)) {
+              invalid = true;
+              break;
+            }
+          }
+          if (invalid) break;
+        }
+        const reason = invalid
+          ? t({
+              ko: "다른 운항과 시간이 겹칩니다.",
+              en: "Overlaps another flight.",
+            })
+          : "";
+
+        if (
+          groupDelta === drag.deltaMin &&
+          moved === drag.moved &&
+          invalid === drag.hoverInvalid &&
+          targetRegNo === drag.groupTargetRegNo
+        ) {
+          return;
+        }
+        setDrag((prev) =>
+          prev
+            ? {
+                ...prev,
+                deltaMin: groupDelta,
+                moved,
+                previewStartMin: prev.origStartMin + groupDelta,
+                groupTargetRegNo: targetRegNo,
+                hoverInvalid: invalid,
+                hoverReason: reason,
+              }
+            : prev,
+        );
+        return;
+      }
+
       const candidateStart = drag.origStartMin + snapped;
       const clampedStart = Math.max(
         drag.minStart,
@@ -468,6 +805,44 @@ export function FleetScheduleTimelineView({
         setDrag(null);
         return;
       }
+
+      // ── 그룹 이동 확정: 멤버 전체를 deltaMin 만큼 시각 이동(+같은행이면 목표 기체로 재배정) 후 일괄 stage ──
+      if (drag.isGroup) {
+        const rowChanged =
+          drag.groupSameRow && drag.groupTargetRegNo !== drag.origRegNo;
+        if ((drag.deltaMin === 0 && !rowChanged) || drag.hoverInvalid) {
+          setDrag(null);
+          return;
+        }
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+        const targetRegNo = rowChanged ? drag.groupTargetRegNo : null;
+        setPendingMoves((prev) => {
+          const next = new Map(prev);
+          for (const m of drag.members) {
+            const ns = m.origStartMin + drag.deltaMin;
+            const ne = ns + m.duration;
+            const etd = minutesToTimeStr(ns);
+            const eta = minutesToTimeStr(ne);
+            const aircraftId = targetRegNo ?? m.regNo;
+            const base = safeSchedules.find((s) => s.id === m.scheduleId);
+            // 멤버가 커밋된 원위치로 돌아오면 pending 에서 제거.
+            const isOriginal =
+              !!base &&
+              etd === (formatLocalTime(base.etd) ?? "") &&
+              eta === (formatLocalTime(base.eta) ?? "") &&
+              aircraftId === (base.aircraftId ?? "");
+            if (isOriginal) next.delete(m.scheduleId);
+            else next.set(m.scheduleId, { etd, eta, aircraftId });
+          }
+          return next;
+        });
+        setDrag(null);
+        return;
+      }
+
       // 시각·기체 모두 변경 없음 → 무시
       const changedAircraft =
         drag.hoverRegNo !== drag.origRegNo && drag.hoverRegNo !== "";
@@ -503,66 +878,25 @@ export function FleetScheduleTimelineView({
       const newEtaStr = minutesToTimeStr(newEndMin);
       const newAircraftId = changedAircraft ? drag.hoverRegNo : undefined;
 
-      (async () => {
-        const sid = drag.scheduleId;
-        try {
-          const targetSchedule = safeSchedules.find((s) => s.id === sid);
-          if (!targetSchedule) {
-            throw new Error(`target schedule not found: ${sid}`);
-          }
-          const body: ScheduleRequest = {
-            aircraftId: newAircraftId ?? targetSchedule.aircraftId ?? "",
-            departureHeliportId: targetSchedule.departureHeliportId ?? "",
-            arrivalHeliportId: targetSchedule.arrivalHeliportId ?? "",
-            flightDate: targetSchedule.flightDate ?? "",
-            callsign: targetSchedule.callsign || undefined,
-            routeDescription: targetSchedule.routeDescription || undefined,
-            memo: targetSchedule.memo || undefined,
-            reservationContractId:
-              targetSchedule.reservationContractId ?? undefined,
-            etd: parseLocalTime(newEtdStr),
-            eta: parseLocalTime(newEtaStr),
-          };
-          console.info("[fleet-timeline updateSchedule] body", {
-            scheduleId: sid,
-            currentStatus: targetSchedule.status,
-            aircraftChanged: changedAircraft,
-            body,
-          });
-          await updateMutation.mutateAsync({ id: sid, body });
-          toast.success(
-            changedAircraft
-              ? t({
-                  ko: `${drag.origRegNo} → ${drag.hoverRegNo} 으로 재배정되었습니다. (${newEtdStr}–${newEtaStr})`,
-                  en: `Reassigned ${drag.origRegNo} → ${drag.hoverRegNo} (${newEtdStr}–${newEtaStr}).`,
-                })
-              : t({
-                  ko: `스케줄 시각이 ${newEtdStr}–${newEtaStr} 로 수정되었습니다.`,
-                  en: `Flight time updated to ${newEtdStr}–${newEtaStr}.`,
-                }),
-          );
-        } catch (err) {
-          console.error("[fleet-timeline drag mutation] failed", err);
-          if (err instanceof ApiError) {
-            console.error("[fleet-timeline drag mutation] BE response", {
-              status: err.status,
-              message: err.message,
-              body: err.body,
-            });
-          }
-          toast.error(
-            t({
-              ko: "스케줄 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
-              en: "Failed to update schedule. Please try again.",
-            }),
-          );
-        } finally {
-          qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
-          qc.invalidateQueries({
-            queryKey: scheduleKeys.detail(drag.scheduleId),
-          });
-        }
-      })();
+      // 즉시 BE 반영 대신 스테이징 오버레이에 기록 — 사용자가 [확정] 시 일괄 커밋.
+      // aircraftId fallback 은 drag.origRegNo(드래그 시작 행 = effective 행) — 이미 staged-재배정된
+      // 바를 같은 행에서 다시 드래그할 때 base.aircraftId(원본 행)로 되돌아가는 것을 방지.
+      const sid = drag.scheduleId;
+      const base = safeSchedules.find((s) => s.id === sid);
+      if (base) {
+        const aircraftId = newAircraftId ?? drag.origRegNo;
+        // 커밋된 원위치(base 와 시각·기체 동일)로 돌아오면 pending 에서 제거 — no-op 은 staging 안 함.
+        const isOriginal =
+          newEtdStr === (formatLocalTime(base.etd) ?? "") &&
+          newEtaStr === (formatLocalTime(base.eta) ?? "") &&
+          aircraftId === (base.aircraftId ?? "");
+        setPendingMoves((prev) => {
+          const next = new Map(prev);
+          if (isOriginal) next.delete(sid);
+          else next.set(sid, { etd: newEtdStr, eta: newEtaStr, aircraftId });
+          return next;
+        });
+      }
       setDrag(null);
     };
 
@@ -572,7 +906,15 @@ export function FleetScheduleTimelineView({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [drag, updateMutation, qc, safeSchedules, t, isScheduleLocked, setPendingSwap]);
+  }, [
+    drag,
+    safeSchedules,
+    effectiveSchedules,
+    pendingMoves,
+    t,
+    isScheduleLocked,
+    setPendingSwap,
+  ]);
 
   // 7일 모드는 월요일, 30일 모드는 1일을 기준으로
   const effectiveStart = React.useMemo(() => {
@@ -625,7 +967,7 @@ export function FleetScheduleTimelineView({
     });
   });
 
-  safeSchedules.forEach((s) => {
+  effectiveSchedules.forEach((s) => {
     const date = s.flightDate ?? "";
     if (!date) return;
     const regNo = s.aircraftId;
@@ -637,6 +979,20 @@ export function FleetScheduleTimelineView({
       schedulesByAircraft[regNo][date].push(s);
     }
   });
+
+  // 스테이징된 블록의 "원래 위치" — base(safeSchedules) 기준으로 셀에 인덱싱.
+  // 렌더 시 해당 원위치에 흐릿한 ghost 를 그려 어디서 왔는지 보여준다(같은 셀이면 화살표로 연결).
+  const stagedGhostsByCell: Record<string, Record<string, Schedule[]>> = {};
+  if (pendingMoves.size > 0) {
+    for (const s of safeSchedules) {
+      if (!s.id || !pendingMoves.has(s.id)) continue;
+      const regNo = s.aircraftId;
+      const date = s.flightDate ?? "";
+      if (!regNo || !schedulesByAircraft[regNo]?.[date]) continue;
+      (stagedGhostsByCell[regNo] ??= {})[date] ??= [];
+      stagedGhostsByCell[regNo][date].push(s);
+    }
+  }
 
   // 토글 ON 이면 visible date range 안에 1건이라도 스케줄이 있는 기체만 노출
   const visibleAircrafts = showOnlyWithSchedules
@@ -693,6 +1049,76 @@ export function FleetScheduleTimelineView({
     }
     return result;
   }, [safeAircrafts, safeSchedules, effectiveStart]);
+
+  // 스테이징된 변경을 모두 폐기 (시뮬레이션 취소)
+  const handleDiscardMoves = () => {
+    setPendingMoves(new Map());
+  };
+
+  // 스테이징된 변경을 일괄 커밋 — 건당 PUT, Promise.allSettled 로 부분 실패 허용.
+  // 성공 건은 오버레이에서 제거하고, 실패 건만 남겨 재시도 가능하게 한다.
+  const handleCommitMoves = async () => {
+    if (pendingMoves.size === 0 || committing) return;
+    const entries = [...pendingMoves.entries()];
+    setCommitting(true);
+    const results = await Promise.allSettled(
+      entries.map(([id, ov]) => {
+        const base = safeSchedules.find((s) => s.id === id);
+        if (!base) {
+          return Promise.reject(new Error(`schedule not found: ${id}`));
+        }
+        const body: ScheduleRequest = {
+          aircraftId: ov.aircraftId || base.aircraftId || "",
+          departureHeliportId: base.departureHeliportId ?? "",
+          arrivalHeliportId: base.arrivalHeliportId ?? "",
+          flightDate: base.flightDate ?? "",
+          callsign: base.callsign || undefined,
+          routeDescription: base.routeDescription || undefined,
+          memo: base.memo || undefined,
+          reservationContractId: base.reservationContractId ?? undefined,
+          etd: parseLocalTime(ov.etd),
+          eta: parseLocalTime(ov.eta),
+        };
+        return updateMutation.mutateAsync({ id, body });
+      }),
+    );
+
+    let ok = 0;
+    let fail = 0;
+    setPendingMoves((prev) => {
+      const next = new Map(prev);
+      results.forEach((r, i) => {
+        const id = entries[i]![0];
+        if (r.status === "fulfilled") {
+          next.delete(id);
+          ok++;
+        } else {
+          fail++;
+          console.error("[fleet-timeline commit] failed", id, r.reason);
+        }
+      });
+      return next;
+    });
+
+    qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+    setCommitting(false);
+
+    if (fail === 0) {
+      toast.success(
+        t({
+          ko: `${ok}건의 변경이 저장되었습니다.`,
+          en: `Saved ${ok} change${ok === 1 ? "" : "s"}.`,
+        }),
+      );
+    } else {
+      toast.error(
+        t({
+          ko: `${ok}건 저장, ${fail}건 실패. 실패 건은 남아 있습니다.`,
+          en: `${ok} saved, ${fail} failed. Failed changes remain staged.`,
+        }),
+      );
+    }
+  };
 
   // swap 실행 핸들러 — pendingSwap 승인 시 두 스케줄의 aircraftId 또는 etd/eta 를 교환
   const handleConfirmSwap = async () => {
@@ -909,6 +1335,16 @@ export function FleetScheduleTimelineView({
         }
         // Auto Assign 시 시간대 충돌 검사용 — 같은 날짜의 모든 schedule 의 PIC/SIC 배정 목록 lookup.
         allSchedules={safeSchedules}
+        // 담당기종 매칭 advisory 배지용 — assignTargetId 의 aircraftId → safeAircrafts 에서 aircraftType 조회.
+        aircraftType={
+          assignTargetId
+            ? safeAircrafts.find(
+                (a) =>
+                  a.registrationNo ===
+                  safeSchedules.find((s) => s.id === assignTargetId)?.aircraftId,
+              )?.aircraftType ?? undefined
+            : undefined
+        }
         onOpenChange={(open) => {
           if (!open) setAssignTargetId(null);
         }}
@@ -1149,6 +1585,114 @@ export function FleetScheduleTimelineView({
         </div>
       </div>
 
+      {/* 하단 floating 바 — 선택/스테이징. 기본은 화면 하단 중앙, 그립으로 자유 이동 가능.
+          팝오버와 동일한 반투명+blur 로 표시. 빈 영역은 pointer-events-none 로 타임라인 조작 통과. */}
+      {!readOnly && (selectedIds.size > 0 || pendingMoves.size > 0) && (
+        <div
+          ref={barRef}
+          className={cn(
+            "pointer-events-none fixed z-50 flex flex-col items-center gap-2",
+            barPos ? "" : "bottom-6 left-1/2 -translate-x-1/2",
+          )}
+          style={barPos ? { left: barPos.left, top: barPos.top } : undefined}
+        >
+          {selectedIds.size > 0 && (
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-primary/25 pl-1 pr-3 py-2 shadow-lg"
+              style={FLOATING_BAR_STYLE}
+              data-testid="fleet-timeline-selection-bar"
+            >
+              <span
+                onMouseDown={startBarDrag}
+                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                className={cn(
+                  "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
+                  barDragging ? "cursor-grabbing" : "cursor-grab",
+                )}
+              >
+                <GripVertical className="h-4 w-4" />
+              </span>
+              <span className="text-xs font-semibold text-primary whitespace-nowrap tabular-nums">
+                {t({
+                  ko: `${selectedIds.size}개 선택`,
+                  en: `${selectedIds.size} selected`,
+                })}
+              </span>
+              <span className="hidden sm:inline text-xs text-muted-foreground">
+                {t({
+                  ko: "드래그하면 함께 이동 (같은 행이면 다른 기체로도)",
+                  en: "Drag to move together (same row → other aircraft too)",
+                })}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs font-medium ml-0.5"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                {t({ ko: "선택 해제", en: "Clear" })}
+              </Button>
+            </div>
+          )}
+
+          {pendingMoves.size > 0 && (
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-warning/30 pl-1 pr-3 py-2 shadow-lg"
+              style={FLOATING_BAR_STYLE}
+              data-testid="fleet-timeline-staging-bar"
+            >
+              <span
+                onMouseDown={startBarDrag}
+                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                className={cn(
+                  "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
+                  barDragging ? "cursor-grabbing" : "cursor-grab",
+                )}
+              >
+                <GripVertical className="h-4 w-4" />
+              </span>
+              <span className="text-xs font-semibold text-warning-foreground bg-warning/90 rounded-md px-2 py-0.5 whitespace-nowrap tabular-nums">
+                {t({
+                  ko: `미확정 ${pendingMoves.size}건`,
+                  en: `${pendingMoves.size} pending`,
+                })}
+              </span>
+              <span className="hidden sm:inline text-xs text-muted-foreground">
+                {t({
+                  ko: "확정 전까지 저장되지 않습니다.",
+                  en: "Not saved until you confirm.",
+                })}
+              </span>
+              <div className="flex items-center gap-1.5 ml-0.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs font-medium"
+                  onClick={handleDiscardMoves}
+                  disabled={committing}
+                >
+                  <Undo2 className="mr-1.5 h-3.5 w-3.5" />
+                  {t({ ko: "취소", en: "Discard" })}
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs font-medium"
+                  onClick={handleCommitMoves}
+                  disabled={committing}
+                >
+                  {committing ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {t({ ko: "확정", en: "Confirm" })}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {safeAircrafts.length === 0 ? (
         <div
           className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
@@ -1176,12 +1720,51 @@ export function FleetScheduleTimelineView({
             className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]"
           >
             <div
-              className="grid transition-all duration-200"
+              ref={gridRef}
+              className="relative grid transition-all duration-200"
               style={{
                 gridTemplateColumns: `140px repeat(${days.length}, 1fr) 200px`,
                 minWidth: durationDays === 30 ? "2000px" : "1200px",
               }}
             >
+              {/* staging ghost → 새 위치 연결 화살표 오버레이 (그리드 전체 위, 바보다 위 z-30).
+                  SVG 자체는 pendingMoves 있으면 항상 렌더 — 측정 effect 가 ref 로 좌표를 잡아야 하므로. */}
+              {pendingMoves.size > 0 && (
+                <svg
+                  ref={arrowSvgRef}
+                  className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible"
+                  aria-hidden
+                >
+                  <defs>
+                    {/* warning 계열 화살촉 — ghost/staged 바와 동일 색상 언어(warning 토큰) */}
+                    <marker
+                      id="staged-arrowhead"
+                      markerWidth="8"
+                      markerHeight="8"
+                      refX="6"
+                      refY="3"
+                      orient="auto"
+                      markerUnits="userSpaceOnUse"
+                    >
+                      <path d="M0,0 L6,3 L0,6 Z" className="fill-warning" />
+                    </marker>
+                  </defs>
+                  {arrowLines.map((l) => (
+                    <line
+                      key={l.id}
+                      x1={l.gx}
+                      y1={l.gy}
+                      x2={l.ex}
+                      y2={l.ey}
+                      className="stroke-warning"
+                      strokeWidth={1.5}
+                      strokeDasharray="5 3"
+                      strokeOpacity={0.7}
+                      markerEnd="url(#staged-arrowhead)"
+                    />
+                  ))}
+                </svg>
+              )}
               {/* sticky left+top: 기체 라벨 헤더 */}
               <div className="sticky left-0 top-0 z-40 bg-muted font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
                 {t({ ko: "기체", en: "Aircraft" })}
@@ -1311,6 +1894,13 @@ export function FleetScheduleTimelineView({
                         drag.hoverDateStr === dateStr &&
                         (drag.origRegNo !== regNo ||
                           drag.dayDateStr !== dateStr);
+                      // 그룹 행이동 목표 행 — 해당 행 전체 셀을 하이라이트.
+                      const isGroupRowTarget =
+                        !!drag?.isGroup &&
+                        drag.groupSameRow &&
+                        drag.groupTargetRegNo === regNo &&
+                        drag.groupTargetRegNo !== drag.origRegNo;
+                      const highlightTarget = isDropTarget || isGroupRowTarget;
 
                       return (
                         <div
@@ -1319,9 +1909,9 @@ export function FleetScheduleTimelineView({
                           data-day-date={dateStr}
                           className={cn(
                             "relative border-r last:border-r-0 border-b h-20 transition-colors",
-                            isDropTarget && !drag?.hoverInvalid
+                            highlightTarget && !drag?.hoverInvalid
                               ? "bg-primary/10 ring-1 ring-primary/40 ring-inset"
-                              : isDropTarget && drag?.hoverInvalid
+                              : highlightTarget && drag?.hoverInvalid
                                 ? "bg-destructive/10 ring-1 ring-destructive/40 ring-inset"
                                 : "bg-muted/5 hover:bg-muted/10",
                           )}
@@ -1396,6 +1986,32 @@ export function FleetScheduleTimelineView({
                               );
                             })()}
 
+                          {/* 스테이징 원위치 ghost — base 위치에 흐릿하게. 새 위치로의 연결 화살표는
+                              그리드 상단 SVG 오버레이가 DOM 측정으로 그린다(셀 가로지름 지원). */}
+                          {(stagedGhostsByCell[regNo]?.[dateStr] ?? []).map(
+                            (g) => {
+                              const {
+                                durationMinutes: gDur,
+                                startMinutes: gStart,
+                              } = getBarStyles(g);
+                              return (
+                                <div
+                                  key={`ghost-${g.id}`}
+                                  data-staged-ghost={g.id}
+                                  className="absolute top-1/2 -translate-y-1/2 h-14 rounded-sm border border-dashed border-warning/50 bg-warning/8 pointer-events-none z-[6]"
+                                  style={{
+                                    left: `${(gStart / 1440) * 100}%`,
+                                    width: `${(gDur / 1440) * 100}%`,
+                                  }}
+                                  title={t({
+                                    ko: "원래 위치 (확정 전)",
+                                    en: "Original position (before confirm)",
+                                  })}
+                                />
+                              );
+                            },
+                          )}
+
                           {daySchedules.map((schedule) => {
                             const {
                               style: baseStyle,
@@ -1409,6 +2025,18 @@ export function FleetScheduleTimelineView({
                               schedule.status ?? "PLANNED"
                             ).toUpperCase();
                             const locked = isScheduleLocked(schedule, dateStr);
+                            // 스테이징(확정 대기) 상태 — amber ring 으로 변경됨을 표시.
+                            const isStaged =
+                              !!schedule.id && pendingMoves.has(schedule.id);
+                            // 멀티선택 상태 — sky ring. 그룹 드래그 중인 멤버는 함께 시각 이동.
+                            const isSelected =
+                              !!schedule.id && selectedIds.has(schedule.id);
+                            const isGroupMember =
+                              !!drag?.isGroup &&
+                              !!schedule.id &&
+                              drag.members.some(
+                                (m) => m.scheduleId === schedule.id,
+                              );
                             // 본체 바: origRegNo + origDateStr 셀에 그려진 것.
                             // 본체는 항상 원래 자리 유지 — hover 이동 시 ghost 가 별도로 미리보기 표시.
                             // 같은 셀 내부 시각 조정 (deltaMin 변경) 일 때만 본체가 따라 시프트.
@@ -1488,7 +2116,35 @@ export function FleetScheduleTimelineView({
                                 left: `${(drag.previewStartMin / 1440) * 100}%`,
                                 width: `${(drag.duration / 1440) * 100}%`,
                               };
+                            } else if (isGroupMember && drag) {
+                              // 그룹 비-anchor 멤버: 공유 deltaMin 만큼 시각 이동(미리보기).
+                              const gs = startMinutes + drag.deltaMin;
+                              previewStart = gs;
+                              previewEnd = gs + durationMinutes;
+                              style = {
+                                ...baseStyle,
+                                left: `${(gs / 1440) * 100}%`,
+                                width: `${(durationMinutes / 1440) * 100}%`,
+                              };
                             }
+
+                            // ring 우선순위: 드래그>그룹>선택>스테이징.
+                            // 드래그/그룹: primary(유효) / destructive(무효)
+                            // 선택: ring (=accent, §2 --ring 토큰) — sky 임의색 대신 시맨틱 토큰
+                            // 스테이징: warning 계열 — amber 임의색 대신 시맨틱 토큰
+                            const ringClass = locked
+                              ? ""
+                              : isDragging
+                                ? "ring-2 ring-primary"
+                                : isGroupMember
+                                  ? drag?.hoverInvalid
+                                    ? "ring-2 ring-destructive"
+                                    : "ring-2 ring-primary"
+                                  : isSelected
+                                    ? "ring-2 ring-ring"
+                                    : isStaged
+                                      ? "ring-2 ring-warning ring-offset-1 ring-offset-background"
+                                      : "";
 
                             return (
                               <React.Fragment
@@ -1726,6 +2382,9 @@ export function FleetScheduleTimelineView({
                                 >
                                   <div
                                     style={style}
+                                    data-staged-bar={
+                                      isStaged ? schedule.id : undefined
+                                    }
                                     ref={
                                       highlightedScheduleId === schedule.id
                                         ? (node) => {
@@ -1760,6 +2419,9 @@ export function FleetScheduleTimelineView({
                                       if (suppressClickRef.current) {
                                         e.preventDefault();
                                         e.stopPropagation();
+                                        // 원샷 — 이 click 만 억제하고 즉시 해제.
+                                        // (Ctrl+클릭은 mousedown 에서 플래그만 켜고 여기서 해제)
+                                        suppressClickRef.current = false;
                                       }
                                     }}
                                     title={
@@ -1779,8 +2441,13 @@ export function FleetScheduleTimelineView({
                                       locked
                                         ? "cursor-not-allowed opacity-70"
                                         : isDragging
-                                          ? "cursor-grabbing ring-2 ring-primary z-20 shadow-lg"
+                                          ? "cursor-grabbing z-20 shadow-lg"
                                           : "cursor-grab",
+                                      isGroupMember &&
+                                        drag &&
+                                        !isDragging &&
+                                        "z-20 shadow-lg",
+                                      ringClass,
                                     )}
                                   >
                                     {/* callsign 라벨 — BarCallsignLabel 단독으로 가로/세로/숨김 자동 결정.

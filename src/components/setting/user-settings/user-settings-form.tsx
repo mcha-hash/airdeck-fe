@@ -19,7 +19,8 @@ import {
 import { SkeletonCard } from "@/components/common/skeleton-card";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { cn } from "@/lib/utils";
-import { FolderOpen, UserCog } from "lucide-react";
+import { FolderOpen, UserCog, KeyRound } from "lucide-react";
+import { PasswordChangeSection } from "./password-change-section";
 import {
   useUserSetting,
   useUpdateUserSetting,
@@ -30,11 +31,19 @@ import {
   USER_SETTING_META,
   USER_SETTING_CATEGORY_ORDER,
   USER_SETTING_CATEGORY_LABELS,
+  FONT_SIZE_PRESETS,
   groupFieldsByCategory,
   type UserSettingCategory,
   type UserSettingField,
 } from "@/lib/user-settings-meta";
 import { useLanguage } from "@/components/layout/language-provider";
+
+// 비밀번호 변경은 설정 필드가 없는 특수 카테고리 — 좌측 네비에만 추가하고
+// 우측은 전용 PasswordChangeSection 으로 분기한다.
+const SECURITY = "Security" as const;
+const SECURITY_LABEL = { ko: "보안", en: "Security" };
+
+type SelectedGroup = UserSettingCategory | typeof SECURITY;
 
 // UserSettingResponse 에서 editable 필드만 추출 (userId/createdAt/updatedAt 제외)
 type EditableFields = Omit<
@@ -76,7 +85,7 @@ export function UserSettingsForm() {
   const [original, setOriginal] = React.useState<EditableFields>({});
   const [dirty, setDirty] = React.useState<EditableFields>({});
   const [selectedGroup, setSelectedGroup] =
-    React.useState<UserSettingCategory | null>(null);
+    React.useState<SelectedGroup | null>(null);
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(28);
 
   React.useEffect(() => {
@@ -151,7 +160,9 @@ export function UserSettingsForm() {
     );
   }
 
-  const selectedFields = selectedGroup ? groupedFields[selectedGroup] : [];
+  const isSecurity = selectedGroup === SECURITY;
+  const selectedFields =
+    selectedGroup && !isSecurity ? groupedFields[selectedGroup] : [];
   const changedInSelected = selectedFields.filter((f) =>
     changedFields.includes(f)
   ).length;
@@ -203,6 +214,20 @@ export function UserSettingsForm() {
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setSelectedGroup(SECURITY)}
+            className={cn(
+              "w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors text-left",
+              isSecurity
+                ? "bg-primary/10 text-primary font-semibold dark:bg-primary/30 dark:text-primary-foreground"
+                : "text-foreground hover:bg-accent/50"
+            )}
+            data-testid="user-settings-category-Security"
+          >
+            <KeyRound className="h-4 w-4 flex-none opacity-70" />
+            <span className="flex-1 truncate">{t(SECURITY_LABEL)}</span>
+          </button>
         </div>
       </ScrollArea>
     </div>
@@ -213,14 +238,20 @@ export function UserSettingsForm() {
       <div className="flex-none px-4 py-3 border-b border-border flex items-center justify-between">
         <div>
           <h2 className="text-base font-bold tracking-tight text-foreground">
-            {selectedGroup ? t(USER_SETTING_CATEGORY_LABELS[selectedGroup]) : "-"}
+            {isSecurity
+              ? t(SECURITY_LABEL)
+              : selectedGroup
+                ? t(USER_SETTING_CATEGORY_LABELS[selectedGroup])
+                : "-"}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {t({
-              ko: `${selectedFields.length}개 설정`,
-              en: `${selectedFields.length} setting(s)`,
-            })}
-            {changedInSelected > 0
+            {isSecurity
+              ? t({ ko: "비밀번호 변경", en: "Change password" })
+              : t({
+                  ko: `${selectedFields.length}개 설정`,
+                  en: `${selectedFields.length} setting(s)`,
+                })}
+            {!isSecurity && changedInSelected > 0
               ? t({
                   ko: ` · ${changedInSelected}건 수정됨`,
                   en: ` · ${changedInSelected} changed`,
@@ -229,6 +260,10 @@ export function UserSettingsForm() {
           </p>
         </div>
       </div>
+      {isSecurity ? (
+        <PasswordChangeSection />
+      ) : (
+        <>
       <ScrollArea className="flex-1 min-h-0">
         <div className="p-4 space-y-3">
           {selectedFields.map((field) => {
@@ -246,7 +281,39 @@ export function UserSettingsForm() {
                 )}
                 data-testid={`user-setting-row-${field}`}
               >
-                {meta.type === "boolean" ? (
+                {field === "dashboardFontSizePx" ? (
+                  <div className="space-y-1.5">
+                    <Label className="text-sm font-medium">
+                      {t(meta.label)}
+                    </Label>
+                    <div className="flex flex-wrap gap-2">
+                      {FONT_SIZE_PRESETS.map((preset) => {
+                        const isActive = current === preset.px;
+                        return (
+                          <button
+                            key={preset.px}
+                            type="button"
+                            onClick={() => handleChange(field, preset.px)}
+                            data-testid={`font-size-preset-${preset.px}`}
+                            className={cn(
+                              "flex-1 min-w-[5rem] rounded-md border px-3 py-2 transition-colors text-center",
+                              isActive
+                                ? "border-primary bg-primary/10 text-primary font-semibold dark:bg-primary/25 dark:text-primary-foreground"
+                                : "border-border text-foreground hover:bg-accent/50"
+                            )}
+                          >
+                            <span className="block" style={{ fontSize: preset.px }}>
+                              {t(preset.label)}
+                            </span>
+                            <span className="block text-xs text-muted-foreground mt-0.5">
+                              {preset.px}px
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : meta.type === "boolean" ? (
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <Label htmlFor={field} className="text-sm font-medium">
@@ -374,6 +441,8 @@ export function UserSettingsForm() {
           {t({ ko: "변경사항 저장", en: "Save Changes" })}
         </Button>
       </div>
+        </>
+      )}
     </div>
   );
 

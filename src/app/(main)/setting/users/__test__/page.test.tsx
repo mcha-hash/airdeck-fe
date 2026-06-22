@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/__test-utils__/render";
 import UsersPage from "@/app/(main)/setting/users/page";
 
@@ -81,6 +81,28 @@ describe("UsersPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Failed to load users")).toBeInTheDocument();
+    });
+  });
+
+  test("New User 클릭 시 user=null 상세 폼이 크래시 없이 렌더된다", async () => {
+    getMock.mockImplementation((url: string) => {
+      if (url === "/api/v1/roles") return Promise.resolve([]);
+      return Promise.resolve([]);
+    });
+
+    renderWithProviders(<UsersPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("No users found")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New User" }));
+
+    // user=null 경로에서 상세 폼(신규) 렌더 — userId/id 등 null 역참조 없이 표시
+    await waitFor(() => {
+      expect(
+        screen.getByText("Create a new system user account")
+      ).toBeInTheDocument();
     });
   });
 });

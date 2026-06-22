@@ -74,15 +74,15 @@ export function DashboardKpiCard({
   const showFooter = (hintText || badge) && !loading && !error;
 
   const body = (
-    <CardContent className="flex h-full flex-col gap-1 p-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="line-clamp-1 text-xs font-medium text-muted-foreground">
+    <CardContent className="flex h-full flex-col gap-0.5 p-2 sm:gap-1 sm:p-3">
+      <div className="flex items-start justify-between gap-1">
+        <span className="line-clamp-1 text-xs font-medium text-muted-foreground leading-tight">
           {t(label)}
         </span>
         {icon && (
           <div
             className={cn(
-              "flex h-5 w-5 shrink-0 items-center justify-center rounded-md",
+              "flex h-4 w-4 shrink-0 items-center justify-center rounded-md sm:h-5 sm:w-5",
               TINT_ICON[tint]
             )}
           >
@@ -92,21 +92,21 @@ export function DashboardKpiCard({
       </div>
 
       {loading ? (
-        <Skeleton className="h-6 w-16" />
+        <Skeleton className="h-5 w-12 sm:h-6 sm:w-16" />
       ) : error ? (
-        <span className="text-xl font-bold text-destructive leading-tight">
+        <span className="text-base font-bold text-destructive leading-tight sm:text-xl">
           —
         </span>
       ) : (
-        <span className="text-xl font-bold tabular-nums leading-tight">
+        <span className="text-base font-bold tabular-nums leading-tight sm:text-xl">
           {value}
         </span>
       )}
 
       {showFooter && (
-        <div className="mt-auto flex items-center justify-between gap-2">
+        <div className="mt-auto flex items-center justify-between gap-1">
           {hintText ? (
-            <span className="line-clamp-1 text-xs text-muted-foreground">
+            <span className="line-clamp-1 text-xs text-muted-foreground leading-tight">
               {hintText}
             </span>
           ) : (

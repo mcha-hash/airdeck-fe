@@ -44,11 +44,22 @@ const columns: ColumnDef<UserResponse>[] = [
   },
   {
     header: "Role",
-    cell: (user) => (
-      <Badge variant="outline" className="text-xs px-2 py-0 h-5 uppercase">
-        {(user.roles ?? [])[0] ?? "-"}
-      </Badge>
-    ),
+    cell: (user) =>
+      (user.roles ?? []).length > 0 ? (
+        <div className="flex flex-wrap gap-1">
+          {(user.roles ?? []).map((role) => (
+            <Badge
+              key={role}
+              variant="outline"
+              className="text-xs px-2 py-0 h-5 uppercase"
+            >
+              {role}
+            </Badge>
+          ))}
+        </div>
+      ) : (
+        "-"
+      ),
   },
   {
     header: "Organization",

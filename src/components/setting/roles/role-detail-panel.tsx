@@ -89,7 +89,7 @@ export function RoleDetailPanel({
         type="danger"
         confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={() => {
-          onDelete(role!.userId!);
+          if (role?.userId) onDelete(role.userId);
         }}
       />
       {/* 1. Header */}
@@ -104,7 +104,7 @@ export function RoleDetailPanel({
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
               ? t({ ko: "새 시스템 역할 정의", en: "Define a new system role" })
-              : `Role: ${role.userId}`}
+              : `Role: ${role?.userId ?? ""}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -227,7 +227,7 @@ export function RoleDetailPanel({
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">{t({ ko: "역할 ID", en: "Role ID" })}</dt>
-                        <dd className="font-mono break-all">{role.id ?? "-"}</dd>
+                        <dd className="font-mono break-all">{role?.id ?? "-"}</dd>
                         <dt className="text-muted-foreground">{t({ ko: "내장 여부", en: "Built-in" })}</dt>
                         <dd>
                           {isBuiltIn ? (

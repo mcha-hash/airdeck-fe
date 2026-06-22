@@ -116,34 +116,32 @@ export function FlightPopover({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       {/*
-       * Portal 비활성 — shadcn PopoverContent 는 PopoverPrimitive.Portal 로 body 에 mount 되어
-       * timeline stacking context 와 별개 평면이 된다. 이 컴포넌트는 timeline thead(sticky z-30)
-       * 아래에 깔려야 하므로 PopoverPrimitive.Content 를 직접 사용해 Portal 을 건너뜀.
-       * popover 가 timeline 의 stacking context 안에 위치하면 thead(z-30)가 자연스럽게 위에 올라온다.
+       * Portal 로 body 에 mount — timeline 의 ScrollArea viewport(overflow:hidden) 와
+       * wrapper(overflow-clip) 가 popover 를 잘라먹는 문제를 회피한다. (collisionBoundary 는
+       * 위치만 옮길 뿐 overflow 클리핑은 못 막으므로 Portal 이 유일한 해결책.)
+       * trade-off: timeline thead(sticky z-30) 위에 뜨지만, popover 가 통째로 안 보이는 것보다 낫다.
        *
        * frosted-glass: Tailwind bg-popover 와 specificity 충돌을 피해 inline style 로 직접 지정.
        */}
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        className="w-96 p-0 text-sm shadow-xl ring-1 ring-black/10 dark:ring-white/10 border border-border rounded-md bg-popover text-popover-foreground outline-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=right]:slide-in-from-left-2"
-        style={{
-          // Portal 없이 inline 렌더되므로 z-index 는 timeline stacking context 내에서만 적용.
-          // bar(z-10~z-20) 보다는 위, 날짜 헤더(sticky z-30) 보다는 아래로 유지.
-          zIndex: 15,
-          backgroundColor:
-            "color-mix(in oklch, var(--popover) 10%, transparent)",
-          backdropFilter: "blur(15px) saturate(150%)",
-          WebkitBackdropFilter: "blur(15px) saturate(150%)",
-        }}
-        side="right"
-        align="start"
-        sideOffset={5}
-        // timeline wrapper 의 overflow-clip 이 popover 를 잘라먹으므로
-        // collisionBoundary 에 wrapper element 를 전달해 마지막 행에서도 align=end 로 flip.
-        avoidCollisions
-        collisionPadding={8}
-        collisionBoundary={collisionBoundary ?? undefined}
-      >
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          data-slot="popover-content"
+          className="z-50 w-96 p-0 text-sm shadow-xl ring-1 ring-black/10 dark:ring-white/10 border border-border rounded-md bg-popover text-popover-foreground outline-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=right]:slide-in-from-left-2"
+          style={{
+            backgroundColor:
+              "color-mix(in oklch, var(--popover) 10%, transparent)",
+            backdropFilter: "blur(15px) saturate(150%)",
+            WebkitBackdropFilter: "blur(15px) saturate(150%)",
+          }}
+          side="right"
+          align="start"
+          sideOffset={5}
+          // collisionBoundary 로 가능한 한 timeline 가시 영역 안에 머물게 하고(마지막 행 flip 등),
+          // Portal 덕에 경계를 넘더라도 클리핑되지 않고 온전히 보인다.
+          avoidCollisions
+          collisionPadding={8}
+          collisionBoundary={collisionBoundary ?? undefined}
+        >
         <div className="p-4 space-y-3">
           {/* 헤더: 기체 + 노선 / 상태 배지 */}
           <div className="flex items-start justify-between gap-2">
@@ -451,7 +449,8 @@ export function FlightPopover({
             </>
           )}
         </div>
-      </PopoverPrimitive.Content>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
     </Popover>
   );
 }

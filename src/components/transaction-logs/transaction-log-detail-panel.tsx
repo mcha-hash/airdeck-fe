@@ -9,21 +9,13 @@ import { useTransactionLogHistory } from "@/services/transaction-logs";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TRANSACTION_ACTION } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatDateTimeByLang } from "@/lib/tz";
 import { cn } from "@/lib/utils";
 
 interface TransactionLogDetailPanelProps {
   log: TransactionLog;
   onClose: () => void;
   onSelectLog?: (log: TransactionLog) => void;
-}
-
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return "-";
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
 }
 
 function DetailField({
@@ -117,7 +109,7 @@ export function TransactionLogDetailPanel({
   onClose,
   onSelectLog,
 }: TransactionLogDetailPanelProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const historyParams =
     log.endpoint && log.targetId
       ? { endpoint: log.endpoint, targetId: log.targetId }
@@ -177,7 +169,7 @@ export function TransactionLogDetailPanel({
                 <span className="font-mono">{log.userId ?? "-"}</span>
               </DetailField>
               <DetailField label={t({ ko: "발생 시각", en: "Time" })}>
-                <span className="font-mono">{formatDateTime(log.time)}</span>
+                <span className="font-mono">{formatDateTimeByLang(log.time, lang)}</span>
               </DetailField>
             </dl>
           </div>
@@ -328,7 +320,7 @@ export function TransactionLogDetailPanel({
                           />
                         )}
                         <span className="font-mono text-muted-foreground">
-                          {formatDateTime(h.time)}
+                          {formatDateTimeByLang(h.time, lang)}
                         </span>
                         {h.userId && (
                           <span className="text-muted-foreground">

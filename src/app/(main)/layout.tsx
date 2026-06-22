@@ -1,6 +1,7 @@
 import { AppLNB } from "@/components/layout/app-lnb";
 import { AppHeader } from "@/components/layout/app-header";
 import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
+import { FontScaleApplier } from "@/components/layout/font-scale-applier";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 
 export default function MainLayout({
@@ -13,6 +14,8 @@ export default function MainLayout({
       {/* 글로벌 페이지 단축키 — ` 대시보드 / 1 예약 / 2 운항 / 3 기단 / 4 승무원.
           폼 입력 / modifier 동반 시 자동 보호. */}
       <KeyboardShortcuts />
+      {/* 사용자 글자 크기 설정을 앱 전역 텍스트 스케일로 적용 (인증 영역 한정) */}
+      <FontScaleApplier />
       <AppLNB />
       <SidebarInset className="flex flex-col h-full overflow-hidden">
         <AppHeader />

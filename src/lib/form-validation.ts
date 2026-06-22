@@ -60,10 +60,13 @@ export const scheduleSchema = z
       if (!/^\d{2}:\d{2}$/.test(v.etd) || !/^\d{2}:\d{2}$/.test(v.eta)) {
         return true;
       }
+      // 도착이 자정(00:00)이면 "하루 끝(24:00)" 으로 해석 — 밤 12시에 끝나는 운항 허용.
+      // (timeline-primitives 의 computeBarPosition 도 eta<etd 를 +24h wrap 으로 동일 처리)
+      if (v.eta === "00:00") return true;
       return compareHHmm(v.etd, v.eta) < 0;
     },
     {
-      message: "ETA 는 ETD 이후여야 합니다.",
+      message: "ETA 는 ETD 이후여야 합니다. (자정에 끝나는 운항은 00:00 으로 입력)",
       path: ["eta"],
     }
   );

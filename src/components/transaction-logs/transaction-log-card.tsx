@@ -7,6 +7,8 @@ import type { TransactionLog } from "@/services/transaction-logs";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TRANSACTION_ACTION } from "@/lib/status";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
+import { formatDateTimeByLang } from "@/lib/tz";
 
 interface TransactionLogCardProps {
   log: TransactionLog;
@@ -14,20 +16,12 @@ interface TransactionLogCardProps {
   onSelect: (log: TransactionLog) => void;
 }
 
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return "-";
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
-}
-
 export function TransactionLogCard({
   log,
   isSelected,
   onSelect,
 }: TransactionLogCardProps) {
+  const { lang } = useLanguage();
   return (
     <Card
       className={cn(
@@ -57,7 +51,7 @@ export function TransactionLogCard({
               </Badge>
             )}
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="font-mono">{formatDateTime(log.time)}</span>
+              <span className="font-mono">{formatDateTimeByLang(log.time, lang)}</span>
               {log.userId && <span>by {log.userId}</span>}
             </div>
           </div>

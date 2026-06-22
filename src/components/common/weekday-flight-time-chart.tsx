@@ -318,10 +318,19 @@ function CompactDatePicker({
 // Recharts ResponsiveContainer 는 측정 전 첫 렌더에서 width/height 가 -1 이라 콘솔 경고를
 // 찍는데, ResponsiveContainer 를 쓰지 않고 측정된 nonzero 크기로만 차트를 마운트해 회피한다.
 function useMeasuredSize() {
-  const ref = React.useRef<HTMLDivElement>(null);
   const [size, setSize] = React.useState({ width: 0, height: 0 });
-  React.useEffect(() => {
-    const el = ref.current;
+  const observed = React.useRef<{ el: HTMLElement; ro: ResizeObserver } | null>(
+    null
+  );
+
+  // 콜백 ref — 차트 div 가 실제로 DOM 에 붙는 시점에 측정/관찰을 건다.
+  // (과거 useEffect([]) 패턴은 최초 로딩 화면에서 차트 div 가 아직 렌더 전이라
+  //  ref 가 null 인 채 effect 가 1회 실행·종료되어, 로딩 종료 후 마운트된 div 를
+  //  영영 관찰하지 못해 width/height 가 0 으로 남고 플롯이 안 보이는 버그가 있었음.)
+  const ref = (el: HTMLDivElement | null) => {
+    if (observed.current?.el === el) return;
+    observed.current?.ro.disconnect();
+    observed.current = null;
     if (!el) return;
     const measure = () =>
       setSize((prev) =>
@@ -332,9 +341,10 @@ function useMeasuredSize() {
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return { ref, ...size };
+    observed.current = { el, ro };
+  };
+
+  return { ref, width: size.width, height: size.height };
 }
 
 // ── 메인 컴포넌트 ─────────────────────────────────────────────────────────
@@ -433,7 +443,7 @@ export function WeekdayFlightTimeChart({
   return (
     <Card>
       {/* ── 헤더 1줄: 제목(아이콘) + 기간/집계 토글 ── */}
-      <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
+      <CardHeader className="flex shrink-0 flex-row flex-wrap items-start justify-between gap-2">
         <CardTitle className="text-sm font-semibold">
           {t({ ko: "비행시간", en: "Flight Time" })}
         </CardTitle>
@@ -470,7 +480,8 @@ export function WeekdayFlightTimeChart({
       </CardHeader>
       <CardContent className="space-y-3 px-4 pb-4">
       {/* ── 서브헤더: 범례+합계 / 날짜 네비게이터 ── */}
-      <div className="flex items-center justify-between gap-2">
+      {/* 좁은 폭(~550px 이하)에서 두 그룹이 한 줄에 안 들어가면 줄바꿈(가로 넘침·잘림 방지). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         {/* 범례 + 합계 (계획/실적 색 도트 + 총합) */}
         <div className="flex items-center gap-3 text-xs">
           <span className="flex items-center gap-1.5">
@@ -495,7 +506,7 @@ export function WeekdayFlightTimeChart({
           </span>
         </div>
         {/* 날짜 네비게이터 */}
-        <div className="flex items-center gap-0.5">
+        <div className="flex flex-wrap items-center justify-end gap-0.5">
           <Button
             variant="ghost"
             size="icon"

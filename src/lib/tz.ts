@@ -19,6 +19,24 @@ export function todayInTz(): string {
 }
 
 /**
+ * ISO 문자열을 UI 언어(lang)에 맞는 로케일로 포맷. 타임존은 Asia/Seoul 고정.
+ * 인자 없는 toLocaleString() 이 OS 기본 로케일을 따르던 문제를 lang 연동으로 해결.
+ */
+export function formatDateTimeByLang(
+  iso: string | undefined,
+  lang: "ko" | "en"
+): string {
+  if (!iso) return "-";
+  try {
+    return new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", {
+      timeZone: TZ,
+    });
+  } catch {
+    return iso;
+  }
+}
+
+/**
  * "HH:mm:ss" 또는 "HH:mm" 문자열을 분 단위 정수로 변환. 잘못된 입력은 undefined.
  */
 export function localTimeToMinutes(time?: string): number | undefined {

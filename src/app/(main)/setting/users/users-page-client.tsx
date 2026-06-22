@@ -26,7 +26,7 @@ export default function UsersPageClient() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<UserResponse | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
-  const [viewMode, setViewMode] = React.useState<"card" | "grid">("card");
+  const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [filters, setFilters] = React.useState<FilterRecord>({});
 
   const { data: users = [], isLoading, isError } = useUserList();

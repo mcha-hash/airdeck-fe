@@ -309,229 +309,248 @@ export function KpiRow() {
 
   return (
     <div
-      className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
+      className="flex flex-col gap-2 lg:grid lg:grid-cols-7 lg:gap-3"
       data-testid="dashboard-kpi-row"
     >
-      <DashboardKpiCard
-        testId="kpi-today-progress"
-        icon={<CheckCircle2 className="h-3 w-3" />}
-        label={LABEL.todayProgress}
-        value={`${scheduleStats.processed}/${scheduleStats.total}`}
-        hint={{ ko: todayHint("ko"), en: todayHint("en") }}
-        tint={todayTint}
-        href="/schedule"
-        loading={scheduleQuery.isLoading}
-        error={scheduleQuery.isError}
-        tooltip={LABEL.todayTip}
-      />
+      {/*
+        모바일(~lg): 운영 KPI 4종(모바일 2×2 / sm↑ 4열) + 만료 KPI 3종(3열) 두 블록.
+        홀수 7개를 단일 2열 grid 로 쓰면 마지막 1개가 전체 폭을 차지해 어색하고,
+        그룹 간 시각 구분도 없어지는 문제를 해결한다.
+        lg(1024+): 부모가 7열 grid 로 전환되고 두 그룹 div 가 display:contents 로
+        자식 카드를 부모 grid 에 직접 참여시켜 단일 7열 한 행으로 표시한다.
+      */}
 
-      <DashboardKpiCard
-        testId="kpi-next-etd"
-        icon={<Clock className="h-3 w-3" />}
-        label={LABEL.nextEtd}
-        value={nextEtd ? nextEtd.etdLabel : "—"}
-        hint={{ ko: nextEtdHint("ko"), en: nextEtdHint("en") }}
-        tint={nextEtdTint}
-        badge={
-          nextEtd && nextEtdTint === "destructive" ? (
-            <Badge
-              variant="outline"
-              className="border-red-500/20 bg-red-500/10 text-xs text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-            >
-              SOON
-            </Badge>
-          ) : undefined
-        }
-        // nextEtd 가 없을 때(예정 운항 없음) 는 클릭 불가 — href·tooltip 모두 부여 안 함.
-        href={nextEtd?.schedule.id ? `/schedule?id=${nextEtd.schedule.id}` : undefined}
-        loading={scheduleQuery.isLoading}
-        error={scheduleQuery.isError}
-        tooltip={nextEtd ? LABEL.nextEtdTip : undefined}
-      />
-
-      <DashboardKpiCard
-        testId="kpi-fleet"
-        icon={<Plane className="h-3 w-3" />}
-        label={LABEL.fleet}
-        value={`${aircraftStats.available}/${aircraftStats.total}`}
-        hint={{ ko: fleetHint("ko"), en: fleetHint("en") }}
-        tint={fleetTint}
-        href="/resource/fleet"
-        loading={aircraftQuery.isLoading}
-        error={aircraftQuery.isError}
-        tooltip={LABEL.fleetTip}
-      />
-
-      <DashboardKpiCard
-        testId="kpi-reservations"
-        icon={<ClipboardList className="h-3 w-3" />}
-        label={LABEL.reservations}
-        value={reservationStats.active}
-        hint={{ ko: reservationHint("ko"), en: reservationHint("en") }}
-        href="/charter-reservation"
-        loading={reservationQuery.isLoading}
-        error={reservationQuery.isError}
-        tooltip={LABEL.reservationsTip}
-      />
-
-      {aircraftExpiry.total === 0 ? (
+      {/* 운영 KPI 4종 — 모바일은 2×2(라벨 폭 확보), sm↑ 4열 1행, lg 부모 7열 참여 */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 lg:contents">
         <DashboardKpiCard
-          testId="kpi-aircraft-expiry"
-          icon={<AlertTriangle className="h-3 w-3" />}
-          label={LABEL.aircraftExpiry}
-          value={aircraftExpiry.total}
-          hint={{ ko: aircraftExpiryHint("ko"), en: aircraftExpiryHint("en") }}
-          tint={aircraftExpiryTint}
+          testId="kpi-today-progress"
+          icon={<CheckCircle2 className="h-3 w-3" />}
+          label={LABEL.todayProgress}
+          value={`${scheduleStats.processed}/${scheduleStats.total}`}
+          hint={{ ko: todayHint("ko"), en: todayHint("en") }}
+          tint={todayTint}
+          href="/schedule"
+          loading={scheduleQuery.isLoading}
+          error={scheduleQuery.isError}
+          tooltip={LABEL.todayTip}
+        />
+
+        <DashboardKpiCard
+          testId="kpi-next-etd"
+          icon={<Clock className="h-3 w-3" />}
+          label={LABEL.nextEtd}
+          value={nextEtd ? nextEtd.etdLabel : "—"}
+          hint={{ ko: nextEtdHint("ko"), en: nextEtdHint("en") }}
+          tint={nextEtdTint}
+          badge={
+            nextEtd && nextEtdTint === "destructive" ? (
+              <Badge
+                variant="outline"
+                className="border-red-500/20 bg-red-500/10 text-xs text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+              >
+                SOON
+              </Badge>
+            ) : undefined
+          }
+          // nextEtd 가 없을 때(예정 운항 없음) 는 클릭 불가 — href·tooltip 모두 부여 안 함.
+          href={nextEtd?.schedule.id ? `/schedule?id=${nextEtd.schedule.id}` : undefined}
+          loading={scheduleQuery.isLoading}
+          error={scheduleQuery.isError}
+          tooltip={nextEtd ? LABEL.nextEtdTip : undefined}
+        />
+
+        <DashboardKpiCard
+          testId="kpi-fleet"
+          icon={<Plane className="h-3 w-3" />}
+          label={LABEL.fleet}
+          value={`${aircraftStats.available}/${aircraftStats.total}`}
+          hint={{ ko: fleetHint("ko"), en: fleetHint("en") }}
+          tint={fleetTint}
           href="/resource/fleet"
           loading={aircraftQuery.isLoading}
           error={aircraftQuery.isError}
           tooltip={LABEL.fleetTip}
         />
-      ) : (
-        <Popover>
-          <Tooltip>
-            <PopoverTrigger asChild>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="block h-full w-full text-left"
-                >
-                  <DashboardKpiCard
-                    testId="kpi-aircraft-expiry"
-                    icon={<AlertTriangle className="h-3 w-3" />}
-                    label={LABEL.aircraftExpiry}
-                    value={aircraftExpiry.total}
-                    hint={{
-                      ko: aircraftExpiryHint("ko"),
-                      en: aircraftExpiryHint("en"),
-                    }}
-                    tint={aircraftExpiryTint}
-                    interactive
-                    loading={aircraftQuery.isLoading}
-                    error={aircraftQuery.isError}
-                  />
-                </button>
-              </TooltipTrigger>
-            </PopoverTrigger>
-            <TooltipContent side="bottom" className="max-w-xs">
-              <p className="font-semibold">{t(LABEL.aircraftExpiryTip)}</p>
-            </TooltipContent>
-          </Tooltip>
-          <PopoverContent
-            align="start"
-            className="w-64 p-0 z-30 bg-background/90"
-            data-testid="kpi-aircraft-expiry-popover"
-          >
-            <AircraftExpiryList items={aircraftExpiry.items} />
-          </PopoverContent>
-        </Popover>
-      )}
 
-      {crewExpiry.total === 0 ? (
         <DashboardKpiCard
-          testId="kpi-crew-expiry"
-          icon={<BadgeCheck className="h-3 w-3" />}
-          label={LABEL.crewExpiry}
-          value={crewExpiry.total}
-          hint={{ ko: crewExpiryHint("ko"), en: crewExpiryHint("en") }}
-          tint={crewExpiryTint}
-          href="/resource/crew"
-          loading={crewQuery.isLoading}
-          error={crewQuery.isError}
-          tooltip={LABEL.crewTip}
+          testId="kpi-reservations"
+          icon={<ClipboardList className="h-3 w-3" />}
+          label={LABEL.reservations}
+          value={reservationStats.active}
+          hint={{ ko: reservationHint("ko"), en: reservationHint("en") }}
+          href="/charter-reservation"
+          loading={reservationQuery.isLoading}
+          error={reservationQuery.isError}
+          tooltip={LABEL.reservationsTip}
         />
-      ) : (
-        <Popover>
-          <Tooltip>
-            <PopoverTrigger asChild>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="block h-full w-full text-left"
-                >
-                  <DashboardKpiCard
-                    testId="kpi-crew-expiry"
-                    icon={<BadgeCheck className="h-3 w-3" />}
-                    label={LABEL.crewExpiry}
-                    value={crewExpiry.total}
-                    hint={{ ko: crewExpiryHint("ko"), en: crewExpiryHint("en") }}
-                    tint={crewExpiryTint}
-                    interactive
-                    loading={crewQuery.isLoading}
-                    error={crewQuery.isError}
-                  />
-                </button>
-              </TooltipTrigger>
-            </PopoverTrigger>
-            <TooltipContent side="bottom" className="max-w-xs">
-              <p className="font-semibold">{t(LABEL.crewExpiryTip)}</p>
-            </TooltipContent>
-          </Tooltip>
-          <PopoverContent
-            align="start"
-            className="w-64 p-0 z-30 bg-background/90"
-            data-testid="kpi-crew-expiry-popover"
-          >
-            <CrewExpiryList items={crewExpiry.items} />
-          </PopoverContent>
-        </Popover>
-      )}
+      </div>
 
-      {clearanceExpiry.total === 0 ? (
-        <DashboardKpiCard
-          testId="kpi-clearance-expiry"
-          icon={<FileCheck className="h-3 w-3" />}
-          label={LABEL.clearanceExpiry}
-          value={clearanceExpiry.total}
-          hint={{
-            ko: clearanceExpiryHint("ko"),
-            en: clearanceExpiryHint("en"),
-          }}
-          tint={clearanceExpiryTint}
-          href="/resource/heliports"
-          loading={clearancesQuery.isLoading}
-          error={clearancesQuery.isError}
-          tooltip={LABEL.clearanceTip}
-        />
-      ) : (
-        <Popover>
-          <Tooltip>
-            <PopoverTrigger asChild>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="block h-full w-full text-left"
-                >
-                  <DashboardKpiCard
-                    testId="kpi-clearance-expiry"
-                    icon={<FileCheck className="h-3 w-3" />}
-                    label={LABEL.clearanceExpiry}
-                    value={clearanceExpiry.total}
-                    hint={{
-                      ko: clearanceExpiryHint("ko"),
-                      en: clearanceExpiryHint("en"),
-                    }}
-                    tint={clearanceExpiryTint}
-                    interactive
-                    loading={clearancesQuery.isLoading}
-                    error={clearancesQuery.isError}
-                  />
-                </button>
-              </TooltipTrigger>
-            </PopoverTrigger>
-            <TooltipContent side="bottom" className="max-w-xs">
-              <p className="font-semibold">{t(LABEL.clearanceExpiryTip)}</p>
-            </TooltipContent>
-          </Tooltip>
-          <PopoverContent
-            align="start"
-            className="w-64 p-0 z-30 bg-background/90"
-            data-testid="kpi-clearance-expiry-popover"
-          >
-            <ClearanceExpiryList items={clearanceExpiry.items} />
-          </PopoverContent>
-        </Popover>
-      )}
+      {/* 만료 임박 KPI 3종 — 모바일 3열로 균형 있게 배치 */}
+      {/*
+        모바일에서 운영 그룹과 은은하게 구분: border-t + 약간의 pt.
+        lg(display:contents) 에서는 래퍼 박스가 사라지고 카드가 부모 7열 grid 에 직접 배치.
+        border-t / pt 는 lg 에서 무효화(lg:border-t-0 lg:pt-0).
+      */}
+      <div className="grid grid-cols-3 gap-2 border-t border-border/50 pt-2 sm:gap-3 lg:contents">
+        {aircraftExpiry.total === 0 ? (
+          <DashboardKpiCard
+            testId="kpi-aircraft-expiry"
+            icon={<AlertTriangle className="h-3 w-3" />}
+            label={LABEL.aircraftExpiry}
+            value={aircraftExpiry.total}
+            hint={{ ko: aircraftExpiryHint("ko"), en: aircraftExpiryHint("en") }}
+            tint={aircraftExpiryTint}
+            href="/resource/fleet"
+            loading={aircraftQuery.isLoading}
+            error={aircraftQuery.isError}
+            tooltip={LABEL.fleetTip}
+          />
+        ) : (
+          <Popover>
+            <Tooltip>
+              <PopoverTrigger asChild>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="block h-full w-full text-left"
+                  >
+                    <DashboardKpiCard
+                      testId="kpi-aircraft-expiry"
+                      icon={<AlertTriangle className="h-3 w-3" />}
+                      label={LABEL.aircraftExpiry}
+                      value={aircraftExpiry.total}
+                      hint={{
+                        ko: aircraftExpiryHint("ko"),
+                        en: aircraftExpiryHint("en"),
+                      }}
+                      tint={aircraftExpiryTint}
+                      interactive
+                      loading={aircraftQuery.isLoading}
+                      error={aircraftQuery.isError}
+                    />
+                  </button>
+                </TooltipTrigger>
+              </PopoverTrigger>
+              <TooltipContent side="bottom" className="max-w-xs">
+                <p className="font-semibold">{t(LABEL.aircraftExpiryTip)}</p>
+              </TooltipContent>
+            </Tooltip>
+            <PopoverContent
+              align="start"
+              className="w-64 p-0 z-30 bg-background/90"
+              data-testid="kpi-aircraft-expiry-popover"
+            >
+              <AircraftExpiryList items={aircraftExpiry.items} />
+            </PopoverContent>
+          </Popover>
+        )}
+
+        {crewExpiry.total === 0 ? (
+          <DashboardKpiCard
+            testId="kpi-crew-expiry"
+            icon={<BadgeCheck className="h-3 w-3" />}
+            label={LABEL.crewExpiry}
+            value={crewExpiry.total}
+            hint={{ ko: crewExpiryHint("ko"), en: crewExpiryHint("en") }}
+            tint={crewExpiryTint}
+            href="/resource/crew"
+            loading={crewQuery.isLoading}
+            error={crewQuery.isError}
+            tooltip={LABEL.crewTip}
+          />
+        ) : (
+          <Popover>
+            <Tooltip>
+              <PopoverTrigger asChild>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="block h-full w-full text-left"
+                  >
+                    <DashboardKpiCard
+                      testId="kpi-crew-expiry"
+                      icon={<BadgeCheck className="h-3 w-3" />}
+                      label={LABEL.crewExpiry}
+                      value={crewExpiry.total}
+                      hint={{ ko: crewExpiryHint("ko"), en: crewExpiryHint("en") }}
+                      tint={crewExpiryTint}
+                      interactive
+                      loading={crewQuery.isLoading}
+                      error={crewQuery.isError}
+                    />
+                  </button>
+                </TooltipTrigger>
+              </PopoverTrigger>
+              <TooltipContent side="bottom" className="max-w-xs">
+                <p className="font-semibold">{t(LABEL.crewExpiryTip)}</p>
+              </TooltipContent>
+            </Tooltip>
+            <PopoverContent
+              align="start"
+              className="w-64 p-0 z-30 bg-background/90"
+              data-testid="kpi-crew-expiry-popover"
+            >
+              <CrewExpiryList items={crewExpiry.items} />
+            </PopoverContent>
+          </Popover>
+        )}
+
+        {clearanceExpiry.total === 0 ? (
+          <DashboardKpiCard
+            testId="kpi-clearance-expiry"
+            icon={<FileCheck className="h-3 w-3" />}
+            label={LABEL.clearanceExpiry}
+            value={clearanceExpiry.total}
+            hint={{
+              ko: clearanceExpiryHint("ko"),
+              en: clearanceExpiryHint("en"),
+            }}
+            tint={clearanceExpiryTint}
+            href="/resource/heliports"
+            loading={clearancesQuery.isLoading}
+            error={clearancesQuery.isError}
+            tooltip={LABEL.clearanceTip}
+          />
+        ) : (
+          <Popover>
+            <Tooltip>
+              <PopoverTrigger asChild>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="block h-full w-full text-left"
+                  >
+                    <DashboardKpiCard
+                      testId="kpi-clearance-expiry"
+                      icon={<FileCheck className="h-3 w-3" />}
+                      label={LABEL.clearanceExpiry}
+                      value={clearanceExpiry.total}
+                      hint={{
+                        ko: clearanceExpiryHint("ko"),
+                        en: clearanceExpiryHint("en"),
+                      }}
+                      tint={clearanceExpiryTint}
+                      interactive
+                      loading={clearancesQuery.isLoading}
+                      error={clearancesQuery.isError}
+                    />
+                  </button>
+                </TooltipTrigger>
+              </PopoverTrigger>
+              <TooltipContent side="bottom" className="max-w-xs">
+                <p className="font-semibold">{t(LABEL.clearanceExpiryTip)}</p>
+              </TooltipContent>
+            </Tooltip>
+            <PopoverContent
+              align="start"
+              className="w-64 p-0 z-30 bg-background/90"
+              data-testid="kpi-clearance-expiry-popover"
+            >
+              <ClearanceExpiryList items={clearanceExpiry.items} />
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
     </div>
   );
 }

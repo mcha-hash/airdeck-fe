@@ -266,13 +266,15 @@ export function AppLNB() {
         <Link
           href="/dashboard"
           aria-label="Go to dashboard"
-          className="flex h-12 items-center gap-3 px-6 transition-opacity hover:opacity-80"
+          className="flex h-12 items-center gap-3 px-6 whitespace-nowrap transition-opacity hover:opacity-80"
         >
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
             <BringToFront className="w-5 h-5 text-primary-foreground" />
           </div>
-          <span className="text-base font-semibold">ACROSS</span>
-          <span className="text-base font-normal">AIRDECK</span>
+          {/* 브랜드 워드마크는 글자 크기 설정(--font-scale)에 비례 확대되면 고정폭 헤더에서
+              깨지므로, 스케일 토큰(text-base) 대신 고정 크기(text-[1rem])로 스케일에서 제외한다. */}
+          <span className="text-[1rem] font-semibold">ACROSS</span>
+          <span className="text-[1rem] font-normal">AIRDECK</span>
         </Link>
       </SidebarHeader>
       <SidebarContent className="p-4">

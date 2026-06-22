@@ -11,20 +11,12 @@ import { useEventLogDetail, useMarkEventLogRead } from "@/services/event-logs";
 import { StatusBadge } from "@/components/common/status-badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatDateTimeByLang } from "@/lib/tz";
 
 interface EventLogDetailPanelProps {
   logId: string | null;
   initialLog?: SystemEventLog | null;
   onClose: () => void;
-}
-
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return "-";
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
 }
 
 // JSON 문자열이면 pretty-print, 아니면 원문 그대로
@@ -63,7 +55,7 @@ export function EventLogDetailPanel({
   const detailQuery = useEventLogDetail(logId);
   const log = detailQuery.data ?? initialLog ?? null;
   const markRead = useMarkEventLogRead();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   function handleToggleRead() {
     if (!log?.id) return;
@@ -175,7 +167,7 @@ export function EventLogDetailPanel({
                   </DetailField>
                   <DetailField label={t({ ko: "수행일시", en: "Action At" })}>
                     <span className="font-mono">
-                      {formatDateTime(log.actionAt)}
+                      {formatDateTimeByLang(log.actionAt, lang)}
                     </span>
                   </DetailField>
                   <DetailField label={t({ ko: "IP 주소", en: "IP Address" })}>
@@ -198,7 +190,7 @@ export function EventLogDetailPanel({
                   {log.readAt && (
                     <DetailField label={t({ ko: "읽은 시각", en: "Read At" })}>
                       <span className="font-mono">
-                        {formatDateTime(log.readAt)}
+                        {formatDateTimeByLang(log.readAt, lang)}
                       </span>
                     </DetailField>
                   )}

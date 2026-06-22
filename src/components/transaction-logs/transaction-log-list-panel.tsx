@@ -24,6 +24,7 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TRANSACTION_ACTION } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatDateTimeByLang } from "@/lib/tz";
 
 interface TransactionLogListPanelProps {
   logs: TransactionLog[];
@@ -43,21 +44,15 @@ interface TransactionLogListPanelProps {
   refetchIntervalMs?: number;
 }
 
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return "-";
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
-}
-
-const columns: ColumnDef<TransactionLog & { id: string }>[] = [
+function buildColumns(
+  lang: "ko" | "en"
+): ColumnDef<TransactionLog & { id: string }>[] {
+  return [
   {
     header: "Time",
     cell: (log) => (
       <span className="font-mono text-xs whitespace-nowrap">
-        {formatDateTime(log.time)}
+        {formatDateTimeByLang(log.time, lang)}
       </span>
     ),
     cellClassName: "text-muted-foreground",
@@ -88,7 +83,8 @@ const columns: ColumnDef<TransactionLog & { id: string }>[] = [
     cell: (log) => log.userId ?? "-",
     cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
   },
-];
+  ];
+}
 
 export function TransactionLogListPanel({
   logs,
@@ -106,7 +102,8 @@ export function TransactionLogListPanel({
   isFetching,
   refetchIntervalMs,
 }: TransactionLogListPanelProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const columns = buildColumns(lang);
   const gridRows = logs.filter(
     (l): l is TransactionLog & { id: string } => Boolean(l.id),
   );

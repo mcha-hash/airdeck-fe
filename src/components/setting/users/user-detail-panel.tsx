@@ -23,7 +23,14 @@ import type { UserResponse, UserCreateRequest, UserUpdateRequest } from "@/servi
 import { useRoleList } from "@/services/role";
 import { useResetUserPassword } from "@/services/user";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
-import { PromptDialog } from "@/components/common/prompt-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 
 type UserFormField = "fullName" | "email" | "userId" | "password";
@@ -154,21 +161,20 @@ export function UserDetailPanel({
         type="danger"
         confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={() => {
-          onDelete(user!.id!);
+          if (user?.id) onDelete(user.id);
           onClose();
         }}
       />
-      <PromptDialog
+      <ResetPasswordDialog
         open={resetPasswordOpen}
         onOpenChange={setResetPasswordOpen}
-        title={t({ ko: "비밀번호 재설정", en: "Reset Password" })}
-        description={t({ ko: "새 비밀번호를 입력하세요.", en: "Enter a new password." })}
-        label={t({ ko: "새 비밀번호", en: "New Password" })}
-        inputType="password"
-        required={true}
-        confirmText={t({ ko: "재설정", en: "Reset" })}
-        onConfirm={(value) => {
-          resetPassword.mutate({ id: user!.id!, body: { password: value, temporary: false } });
+        userLabel={user?.fullName ?? user?.userId ?? ""}
+        onConfirm={async (newPassword) => {
+          if (!user?.id) return;
+          await resetPassword.mutateAsync({
+            id: user.id,
+            body: { password: newPassword, temporary: false },
+          });
         }}
       />
       {/* 1. Header */}
@@ -181,7 +187,7 @@ export function UserDetailPanel({
               : t({ ko: "사용자 프로필", en: "User Profile" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Create a new system user account" : `User ID: ${user.userId}`}
+            {isCreating ? "Create a new system user account" : `User ID: ${user?.userId ?? ""}`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -459,16 +465,16 @@ export function UserDetailPanel({
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">{t({ ko: "사용자 ID", en: "User ID" })}</dt>
-                        <dd className="font-mono break-all">{user.id ?? "-"}</dd>
+                        <dd className="font-mono break-all">{user?.id ?? "-"}</dd>
                         <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                         <dd className="font-mono">
-                          {user.createdTimestamp
-                            ? new Date(user.createdTimestamp).toLocaleString()
+                          {user?.createdTimestamp
+                            ? new Date(user?.createdTimestamp ?? 0).toLocaleString()
                             : "-"}
                         </dd>
                         <dt className="text-muted-foreground">{t({ ko: "이메일 인증", en: "Email Verified" })}</dt>
                         <dd>
-                          {user.emailVerified ? (
+                          {user?.emailVerified ? (
                             <Badge
                               variant="outline"
                               className="text-xs bg-success/10 text-success border-success/30"
@@ -516,5 +522,134 @@ export function UserDetailPanel({
         </div>
       </form>
     </div>
+  );
+}
+
+// 비밀번호 재설정 다이얼로그 — 신규 비밀번호 + 확인 2필드(일치 검증), 결과는 토스트로 안내.
+// (관리자 reset 엔드포인트는 기존 비밀번호를 받지 않으므로 신규/확인만 입력받는다.)
+function ResetPasswordDialog({
+  open,
+  onOpenChange,
+  userLabel,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  userLabel: string;
+  onConfirm: (newPassword: string) => Promise<void>;
+}) {
+  const { t } = useLanguage();
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [error, setError] = React.useState<string | undefined>();
+  const [pending, setPending] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setNewPassword("");
+      setConfirmPassword("");
+      setError(undefined);
+      setPending(false);
+    }
+  }, [open]);
+
+  const handleSubmit = async () => {
+    if (!newPassword.trim() || !confirmPassword.trim()) {
+      setError(t({ ko: "모든 항목을 입력해주세요.", en: "Please fill all fields." }));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError(t({ ko: "새 비밀번호가 일치하지 않습니다.", en: "Passwords do not match." }));
+      return;
+    }
+    setError(undefined);
+    setPending(true);
+    try {
+      await onConfirm(newPassword);
+      toast.success(
+        t({
+          ko: `${userLabel} 님의 비밀번호가 재설정되었습니다.`,
+          en: `Password reset for ${userLabel}.`,
+        })
+      );
+      onOpenChange(false);
+    } catch {
+      toast.error(
+        t({ ko: "비밀번호 재설정에 실패했습니다.", en: "Failed to reset password." })
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t({ ko: "비밀번호 재설정", en: "Reset Password" })}</DialogTitle>
+          <DialogDescription>
+            {t({
+              ko: "새 비밀번호를 입력하고 한 번 더 입력해 확인하세요.",
+              en: "Enter a new password and re-enter it to confirm.",
+            })}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSubmit();
+          }}
+          className="space-y-3"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="reset-new-password">
+              {t({ ko: "새 비밀번호", en: "New Password" })}
+            </Label>
+            <Input
+              id="reset-new-password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                if (error) setError(undefined);
+              }}
+              autoFocus
+              aria-invalid={!!error}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="reset-confirm-password">
+              {t({ ko: "새 비밀번호 확인", en: "Confirm New Password" })}
+            </Label>
+            <Input
+              id="reset-confirm-password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (error) setError(undefined);
+              }}
+              aria-invalid={!!error}
+              className={cn(error && "border-destructive focus-visible:ring-destructive/50")}
+            />
+            {error && <p className="text-destructive text-xs">{error}</p>}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={pending}
+            >
+              {t({ ko: "취소", en: "Cancel" })}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t({ ko: "재설정", en: "Reset" })}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

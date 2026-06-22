@@ -67,6 +67,13 @@ describe("scheduleSchema", () => {
     }
   });
 
+  test("자정(00:00) 도착은 하루 끝으로 간주해 통과", () => {
+    expect(
+      scheduleSchema.safeParse({ ...valid, etd: "16:00", eta: "00:00" })
+        .success,
+    ).toBe(true);
+  });
+
   test("missing arrivalHeliportId fails", () => {
     const result = scheduleSchema.safeParse({
       ...valid,

@@ -107,7 +107,7 @@ describe("UserSettingsPage", () => {
     });
   });
 
-  test("number 필드 변경 후 Save → partial update PUT 호출", async () => {
+  test("글자 크기 프리셋 선택 후 Save → partial update PUT 호출", async () => {
     getMock.mockResolvedValue({
       userId: "u1",
       dashboardFontSizePx: 14,
@@ -125,8 +125,8 @@ describe("UserSettingsPage", () => {
       ).toBeInTheDocument();
     });
 
-    const input = screen.getByLabelText(/Dashboard Font Size/);
-    fireEvent.change(input, { target: { value: "18" } });
+    // "아주 크게"(18px) 프리셋 선택
+    fireEvent.click(screen.getByTestId("font-size-preset-18"));
 
     fireEvent.click(screen.getByTestId("user-settings-save"));
 
@@ -134,6 +134,46 @@ describe("UserSettingsPage", () => {
       // partial update — 변경된 필드만 body 에 포함
       expect(putMock).toHaveBeenCalledWith("/api/v1/user-settings", {
         dashboardFontSizePx: 18,
+      });
+    });
+  });
+
+  test("보안 카테고리 → 비밀번호 변경 PUT /api/v1/user-settings/password 호출", async () => {
+    getMock.mockResolvedValue({ userId: "u1" });
+    putMock.mockResolvedValue(undefined);
+
+    renderWithProviders(<UserSettingsPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("user-settings-category-Security")
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("user-settings-category-Security"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("password-change-current")
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId("password-change-current"), {
+      target: { value: "oldpass1" },
+    });
+    fireEvent.change(screen.getByTestId("password-change-new"), {
+      target: { value: "newpass12" },
+    });
+    fireEvent.change(screen.getByTestId("password-change-confirm"), {
+      target: { value: "newpass12" },
+    });
+
+    fireEvent.click(screen.getByTestId("password-change-submit"));
+
+    await waitFor(() => {
+      expect(putMock).toHaveBeenCalledWith("/api/v1/user-settings/password", {
+        currentPassword: "oldpass1",
+        newPassword: "newpass12",
       });
     });
   });

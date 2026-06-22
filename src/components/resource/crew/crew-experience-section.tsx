@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import {
   Plus,
   Pencil,
@@ -134,7 +135,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Briefcase className="h-4 w-4 text-primary" />
-          Experience
+          {t({ ko: "경력", en: "Experience" })}
           {experiences.length > 0 ? (
             <span className="text-xs font-normal text-muted-foreground">
               ({experiences.length})
@@ -143,7 +144,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
         </h3>
         <Button type="button" size="sm" variant="outline" onClick={openAdd}>
           <Plus className="h-4 w-4 mr-1" />
-          Add
+          {t({ ko: "추가", en: "Add" })}
         </Button>
       </div>
 
@@ -239,7 +240,7 @@ function ExperienceRow({
                 className="text-xs gap-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
               >
                 <BadgeCheck className="h-3 w-3" />
-                Verified
+                {t({ ko: "검증됨", en: "Verified" })}
               </Badge>
             ) : null}
           </div>
@@ -251,15 +252,24 @@ function ExperienceRow({
               {range}
             </p>
           ) : null}
-          <div className="flex gap-3 text-xs font-mono text-muted-foreground">
+          <div className="flex gap-3 text-xs font-mono">
             {typeof exp.flightHours === "number" ? (
-              <span>Hours {exp.flightHours.toFixed(1)}h</span>
+              <span className="text-muted-foreground">
+                {t({ ko: "비행시간", en: "Hours" })}{" "}
+                <span className="text-foreground">{exp.flightHours.toFixed(1)}h</span>
+              </span>
             ) : null}
             {typeof exp.landingCount === "number" ? (
-              <span>Landings {exp.landingCount}</span>
+              <span className="text-muted-foreground">
+                {t({ ko: "착륙", en: "Landings" })}{" "}
+                <span className="text-foreground">{exp.landingCount}</span>
+              </span>
             ) : null}
             {exp.missionFlightHours ? (
-              <span>Mission {exp.missionFlightHours}</span>
+              <span className="text-muted-foreground">
+                {t({ ko: "임무", en: "Mission" })}{" "}
+                <span className="text-foreground">{exp.missionFlightHours}</span>
+              </span>
             ) : null}
           </div>
           {exp.description ? (
@@ -342,107 +352,130 @@ function ExperienceFormDialog({
           }}
           className="space-y-4"
         >
-          <div className="grid gap-3 grid-cols-2">
+          {/* 기종·유형 */}
+          <div className="rounded-lg border p-3 space-y-3 bg-card">
+            <h3 className="text-sm font-semibold">
+              {t({ ko: "기종·유형", en: "Aircraft & Type" })}
+            </h3>
+            <div className="grid gap-3 grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-aircraftType" className="text-xs font-medium text-muted-foreground">{t({ ko: "기종 (경력)", en: "Aircraft Type (Experience)" })}</Label>
+                <Input
+                  id="exp-aircraftType"
+                  value={form.aircraftType ?? ""}
+                  onChange={(e) => update("aircraftType", e.target.value)}
+                  className="h-9 text-sm"
+                  placeholder={t({ ko: "예: AW139, H225...", en: "e.g., AW139, H225..." })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-experienceType" className="text-xs font-medium text-muted-foreground">{t({ ko: "경력 유형", en: "Experience Type" })}</Label>
+                <Input
+                  id="exp-experienceType"
+                  value={form.experienceType ?? ""}
+                  onChange={(e) => update("experienceType", e.target.value)}
+                  className="h-9 text-sm"
+                  placeholder={t({ ko: "예: PIC, SIC, Training...", en: "e.g., PIC, SIC, Training..." })}
+                />
+              </div>
+              <div className="space-y-1.5 col-span-2">
+                <Label htmlFor="exp-organization" className="text-xs font-medium text-muted-foreground">{t({ ko: "소속", en: "Organization" })}</Label>
+                <Input
+                  id="exp-organization"
+                  value={form.organization ?? ""}
+                  onChange={(e) =>
+                    update("organization", e.target.value || undefined)
+                  }
+                  className="h-9 text-sm"
+                  placeholder={t({ ko: "이전 소속", en: "Previous organization" })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 기간 — §7 날짜 의무 컴포넌트 DatePickerHybrid */}
+          <div className="rounded-lg border p-3 space-y-3 bg-card">
+            <h3 className="text-sm font-semibold">
+              {t({ ko: "기간", en: "Period" })}
+            </h3>
+            <div className="grid gap-3 grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-startDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "시작일", en: "Start Date" })}</Label>
+                <DatePickerHybrid
+                  value={dateValue(form.startDate)}
+                  onChange={(v) => update("startDate", v || undefined)}
+                  className="h-9"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-endDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "종료일", en: "End Date" })}</Label>
+                <DatePickerHybrid
+                  value={dateValue(form.endDate)}
+                  onChange={(v) => update("endDate", v || undefined)}
+                  className="h-9"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 시간·실적 */}
+          <div className="rounded-lg border p-3 space-y-3 bg-card">
+            <h3 className="text-sm font-semibold">
+              {t({ ko: "시간·실적", en: "Hours & Records" })}
+            </h3>
+            <div className="grid gap-3 grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-flightHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "비행시간", en: "Flight Hours" })}</Label>
+                <Input
+                  id="exp-flightHours"
+                  type="number"
+                  min={0}
+                  step="0.1"
+                  value={form.flightHours ?? ""}
+                  onChange={(e) =>
+                    update("flightHours", numberValue(e.target.value))
+                  }
+                  className="h-9 text-sm font-mono"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-landingCount" className="text-xs font-medium text-muted-foreground">{t({ ko: "착륙 횟수", en: "Landing Count" })}</Label>
+                <Input
+                  id="exp-landingCount"
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={form.landingCount ?? ""}
+                  onChange={(e) =>
+                    update("landingCount", numberValue(e.target.value))
+                  }
+                  className="h-9 text-sm font-mono"
+                />
+              </div>
+              <div className="space-y-1.5 col-span-2">
+                <Label htmlFor="exp-missionFlightHours" className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "임무 비행시간", en: "Mission Flight Hours" })}
+                </Label>
+                <Input
+                  id="exp-missionFlightHours"
+                  value={form.missionFlightHours ?? ""}
+                  onChange={(e) =>
+                    update("missionFlightHours", e.target.value || undefined)
+                  }
+                  className="h-9 text-sm font-mono"
+                  placeholder={t({ ko: "예: 120:30", en: "e.g., 120:30" })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 메모·검증 */}
+          <div className="rounded-lg border p-3 space-y-3 bg-card">
+            <h3 className="text-sm font-semibold">
+              {t({ ko: "메모·검증", en: "Notes & Verification" })}
+            </h3>
             <div className="space-y-1.5">
-              <Label htmlFor="exp-aircraftType">{t({ ko: "기종 (경력)", en: "Aircraft Type (Experience)" })}</Label>
-              <Input
-                id="exp-aircraftType"
-                value={form.aircraftType ?? ""}
-                onChange={(e) => update("aircraftType", e.target.value)}
-                className="h-9 text-sm"
-                placeholder={t({ ko: "예: AW139, H225...", en: "e.g., AW139, H225..." })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="exp-experienceType">{t({ ko: "경력 유형", en: "Experience Type" })}</Label>
-              <Input
-                id="exp-experienceType"
-                value={form.experienceType ?? ""}
-                onChange={(e) => update("experienceType", e.target.value)}
-                className="h-9 text-sm"
-                placeholder={t({ ko: "예: PIC, SIC, Training...", en: "e.g., PIC, SIC, Training..." })}
-              />
-            </div>
-            <div className="space-y-1.5 col-span-2">
-              <Label htmlFor="exp-organization">{t({ ko: "소속", en: "Organization" })}</Label>
-              <Input
-                id="exp-organization"
-                value={form.organization ?? ""}
-                onChange={(e) =>
-                  update("organization", e.target.value || undefined)
-                }
-                className="h-9 text-sm"
-                placeholder={t({ ko: "이전 소속", en: "Previous organization" })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="exp-startDate">{t({ ko: "시작일", en: "Start Date" })}</Label>
-              <Input
-                id="exp-startDate"
-                type="date"
-                value={dateValue(form.startDate)}
-                onChange={(e) =>
-                  update("startDate", e.target.value || undefined)
-                }
-                className="h-9 text-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="exp-endDate">{t({ ko: "종료일", en: "End Date" })}</Label>
-              <Input
-                id="exp-endDate"
-                type="date"
-                value={dateValue(form.endDate)}
-                onChange={(e) =>
-                  update("endDate", e.target.value || undefined)
-                }
-                className="h-9 text-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="exp-flightHours">{t({ ko: "비행시간", en: "Flight Hours" })}</Label>
-              <Input
-                id="exp-flightHours"
-                type="number"
-                min={0}
-                step="0.1"
-                value={form.flightHours ?? ""}
-                onChange={(e) =>
-                  update("flightHours", numberValue(e.target.value))
-                }
-                className="h-9 text-sm font-mono"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="exp-landingCount">{t({ ko: "착륙 횟수", en: "Landing Count" })}</Label>
-              <Input
-                id="exp-landingCount"
-                type="number"
-                min={0}
-                step="1"
-                value={form.landingCount ?? ""}
-                onChange={(e) =>
-                  update("landingCount", numberValue(e.target.value))
-                }
-                className="h-9 text-sm font-mono"
-              />
-            </div>
-            <div className="space-y-1.5 col-span-2">
-              <Label htmlFor="exp-missionFlightHours">
-                {t({ ko: "임무 비행시간", en: "Mission Flight Hours" })}
-              </Label>
-              <Input
-                id="exp-missionFlightHours"
-                value={form.missionFlightHours ?? ""}
-                onChange={(e) =>
-                  update("missionFlightHours", e.target.value || undefined)
-                }
-                className="h-9 text-sm font-mono"
-                placeholder={t({ ko: "예: 120:30", en: "e.g., 120:30" })}
-              />
-            </div>
-            <div className="space-y-1.5 col-span-2">
-              <Label htmlFor="exp-description">{t({ ko: "설명", en: "Description" })}</Label>
+              <Label htmlFor="exp-description" className="text-xs font-medium text-muted-foreground">{t({ ko: "설명", en: "Description" })}</Label>
               <Textarea
                 id="exp-description"
                 value={form.description ?? ""}
@@ -454,7 +487,7 @@ function ExperienceFormDialog({
                 placeholder={t({ ko: "경력 상세 내용", en: "Experience details" })}
               />
             </div>
-            <div className="col-span-2 flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <Checkbox
                 id="exp-verified"
                 checked={form.verified ?? false}

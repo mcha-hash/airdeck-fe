@@ -61,6 +61,24 @@ export interface paths {
         patch: operations["update_3"];
         trace?: never;
     };
+    "/api/v1/user-settings/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 본인 비밀번호 변경 (현재 비밀번호 매칭 필수, PATCH 권장·PUT 호환) */
+        put: operations["changePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 본인 비밀번호 변경 (현재 비밀번호 매칭 필수, PATCH 권장·PUT 호환) */
+        patch: operations["changePassword_1"];
+        trace?: never;
+    };
     "/api/v1/server-settings/{key}": {
         parameters: {
             query?: never;
@@ -150,24 +168,6 @@ export interface paths {
         head?: never;
         /** 승무원 경력 수정 (partial — PATCH 권장, PUT 호환 유지) */
         patch: operations["update_7"];
-        trace?: never;
-    };
-    "/api/v1/auth/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 비밀번호 변경 (PATCH 권장, PUT 호환 유지) */
-        put: operations["changePassword"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** 비밀번호 변경 (PATCH 권장, PUT 호환 유지) */
-        patch: operations["changePassword_1"];
         trace?: never;
     };
     "/api/v1/weight-balances/{scheduleId}": {
@@ -3223,6 +3223,11 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        /** @description 비밀번호 변경 요청 — POST /auth/password/change (currentPassword 검증 + newPassword 8~64자) */
+        PasswordChangeRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
         /** @description 서버 설정 단건 업데이트 요청 — PATCH /server-settings/{key} body. settingValue 만 포함 */
         SettingsSingleUpdateRequest: {
             settingValue?: string;
@@ -3468,11 +3473,6 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-        };
-        /** @description 비밀번호 변경 요청 — POST /auth/password/change (currentPassword 검증 + newPassword 8~64자) */
-        PasswordChangeRequest: {
-            currentPassword: string;
-            newPassword: string;
         };
         /** @description 항공기 spec snapshot */
         AircraftSpec: {
@@ -5854,10 +5854,10 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
+            last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
-            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SystemEventLog"][];
@@ -5868,11 +5868,11 @@ export interface components {
         };
         PageableObject: {
             unpaged?: boolean;
+            /** Format: int32 */
+            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
-            /** Format: int32 */
-            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -6383,6 +6383,50 @@ export interface operations {
             };
         };
     };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changePassword_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getSingleSetting: {
         parameters: {
             query?: never;
@@ -6741,50 +6785,6 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["CrewExperienceResponse"];
                 };
-            };
-        };
-    };
-    changePassword: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordChangeRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    changePassword_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordChangeRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

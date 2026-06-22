@@ -29,6 +29,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatDateTimeByLang } from "@/lib/tz";
 
 interface EventLogListPanelProps {
   logs: SystemEventLog[];
@@ -43,21 +44,15 @@ interface EventLogListPanelProps {
   onRetry?: () => void;
 }
 
-function formatDateTime(iso: string | undefined): string {
-  if (!iso) return "-";
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
-}
-
-const columns: ColumnDef<SystemEventLog & { id: string }>[] = [
+function buildColumns(
+  lang: "ko" | "en"
+): ColumnDef<SystemEventLog & { id: string }>[] {
+  return [
   {
     header: "Time",
     cell: (log) => (
       <span className="font-mono text-xs whitespace-nowrap">
-        {formatDateTime(log.actionAt)}
+        {formatDateTimeByLang(log.actionAt, lang)}
       </span>
     ),
     cellClassName: "text-muted-foreground",
@@ -103,7 +98,8 @@ const columns: ColumnDef<SystemEventLog & { id: string }>[] = [
     cell: (log) => log.actionBy ?? "-",
     cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
   },
-];
+  ];
+}
 
 export function EventLogListPanel({
   logs,
@@ -117,7 +113,8 @@ export function EventLogListPanel({
   isError,
   onRetry,
 }: EventLogListPanelProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const columns = buildColumns(lang);
   const markAllRead = useMarkAllEventLogsRead();
   const unreadIds = logs
     .filter((l) => l.isRead === false && typeof l.id === "string")
