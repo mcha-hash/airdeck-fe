@@ -1331,7 +1331,11 @@ export function ScheduleDetailPanel({
 
                 <TabsContent value="wb" className="mt-0">
                   {scheduleId ? (
-                    <ScheduleWbTab scheduleId={scheduleId} />
+                    <ScheduleWbTab
+                      scheduleId={scheduleId}
+                      flightDate={form.flightDate || schedule?.flightDate || undefined}
+                      etd={formatLocalTime(schedule?.etd) || form.etd || undefined}
+                    />
                   ) : (
                     <p className="py-6 text-center text-sm text-muted-foreground">
                       {t({

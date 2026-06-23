@@ -387,13 +387,13 @@ export function FplListPanel() {
                         {columns.map((col) => (
                           <th
                             key={col.header}
-                            className="px-3 py-2 text-left font-semibold text-muted-foreground text-xs"
+                            className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs"
                           >
                             {col.header}
                           </th>
                         ))}
                         <th
-                          className="px-3 py-2 text-right font-semibold text-muted-foreground text-xs w-12"
+                          className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs w-12"
                           aria-label={t({ ko: "삭제", en: "Delete" })}
                         />
                       </tr>
@@ -440,14 +440,14 @@ export function FplListPanel() {
                                 {columns.map((col, idx) => (
                                   <td
                                     key={idx}
-                                    className={cn("px-3 py-2", col.cellClassName)}
+                                    className={cn("px-3 py-2 text-center", col.cellClassName)}
                                   >
                                     {col.cell
                                       ? col.cell(doc as DocRow)
                                       : "-"}
                                   </td>
                                 ))}
-                                <td className="px-3 py-2 text-right">
+                                <td className="px-3 py-2 text-center">
                                   <Button
                                     variant="ghost"
                                     size="icon"

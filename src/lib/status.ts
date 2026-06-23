@@ -1,5 +1,12 @@
 import type { ElementType } from "react";
-import { CheckCircle, Plane, Wrench, ShieldAlert, Ban } from "lucide-react";
+import {
+  CheckCircle,
+  Plane,
+  Wrench,
+  ShieldAlert,
+  Ban,
+  AlertTriangle,
+} from "lucide-react";
 
 // 한영 번역 맵 타입
 type LangMap = { ko: string; en: string };
@@ -401,6 +408,44 @@ export const OPS_CLEARANCE_STATUS: Record<string, StatusConfig> = {
   SUSPENDED: {
     label: { ko: "정지", en: "Suspended" },
     color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+  },
+};
+
+// Cabin zone(객실 존) — 승객 탑승 스테이션 FWD/MID/AFT. W&B CG 계산용. 분류성 항목이라 약한 톤.
+// 타입·집계는 src/lib/cabin-zone.ts. BE cabinZone 필드는 docs/wb-cabin-zone-be-fields.md (미반영).
+// 존 코드(FWD/MID/AFT)는 항공 표준 약어라 양 언어 동일 표기(PAX 약어와 같은 정책).
+export const CABIN_ZONE: Record<string, StatusConfig> = {
+  FWD: {
+    label: { ko: "FWD", en: "FWD" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  MID: {
+    label: { ko: "MID", en: "MID" },
+    color: "bg-teal-500/10 text-teal-600 border-teal-500/20 dark:bg-teal-500/20 dark:text-teal-400 dark:border-teal-500/30",
+  },
+  AFT: {
+    label: { ko: "AFT", en: "AFT" },
+    color: "bg-violet-500/10 text-violet-600 border-violet-500/20 dark:bg-violet-500/20 dark:text-violet-400 dark:border-violet-500/30",
+  },
+};
+
+// Crew currency(자격유지) 신호등 — FE 파생 상태(met·currentUntil 원자료 → VALID/WARNING/EXPIRED).
+// 면허·신검 만료 D-N 패턴과 동일 색계. 파생 로직은 src/lib/crew-currency.ts.
+export const CURRENCY_STATUS: Record<string, StatusConfig> = {
+  VALID: {
+    label: { ko: "정상", en: "Current" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+    icon: CheckCircle,
+  },
+  WARNING: {
+    label: { ko: "임박", en: "Expiring" },
+    color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
+    icon: AlertTriangle,
+  },
+  EXPIRED: {
+    label: { ko: "만료", en: "Expired" },
+    color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+    icon: ShieldAlert,
   },
 };
 

@@ -610,7 +610,7 @@ export function ScheduleListPanel({
           hasPdf: schedule.id ? pdfByLabel[d.label].has(schedule.id) : false,
         }));
         return (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center justify-center gap-1">
             {docs.map((d) => (
               <Tooltip key={d.label}>
                 <TooltipTrigger asChild>
@@ -845,7 +845,7 @@ export function ScheduleListPanel({
                     <th
                       key={col.header}
                       className={cn(
-                        "bg-muted px-3 py-2 text-left font-semibold text-muted-foreground text-xs border-b border-border",
+                        "bg-muted px-3 py-2 text-center font-semibold text-muted-foreground text-xs border-b border-border",
                         idx === columns.length - 1 && "pr-3",
                       )}
                     >
@@ -988,7 +988,7 @@ export function ScheduleListPanel({
                               <td
                                 key={idx}
                                 className={cn(
-                                  "px-3",
+                                  "px-3 text-center align-middle",
                                   isExpanded && "border-b border-border",
                                   isSelected &&
                                     isExpanded &&

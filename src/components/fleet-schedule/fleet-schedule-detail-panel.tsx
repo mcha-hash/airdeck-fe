@@ -39,6 +39,7 @@ import {
 } from "@/services/documents";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
+import { SpeedKt } from "@/components/common/dual-unit";
 import { useLanguage } from "@/components/layout/language-provider";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
@@ -519,7 +520,7 @@ export function FleetScheduleDetailPanel({
       aircraft.cruiseSpeedKt != null && {
         key: "spd",
         label: t({ ko: "순항 속도", en: "Cruise Spd" }),
-        value: `${aircraft.cruiseSpeedKt} kt`,
+        value: <SpeedKt value={aircraft.cruiseSpeedKt} mode="inline" />,
       },
       aircraft.rangeNm != null && {
         key: "rng",
@@ -958,22 +959,22 @@ export function FleetScheduleDetailPanel({
                       <table className="w-full text-sm">
                         <thead className="bg-muted/50 border-b border-border">
                           <tr>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "운항일", en: "Date" })}
                             </th>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "노선", en: "Route" })}
                             </th>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "기장", en: "PIC" })}
                             </th>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "부기장", en: "SIC" })}
                             </th>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "상태", en: "Status" })}
                             </th>
-                            <th className="px-3 py-2 text-right font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "액션", en: "Actions" })}
                             </th>
                           </tr>
@@ -1022,8 +1023,8 @@ export function FleetScheduleDetailPanel({
                                 data-testid={`fleet-schedule-row-${s.id ?? i}`}
                               >
                                 {/* 운항일 + 식별자 */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
-                                  <div className="flex flex-col leading-tight">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle">
+                                  <div className="flex flex-col items-center leading-tight">
                                     <span className="text-foreground">
                                       {s.flightDate ?? "-"}
                                     </span>
@@ -1034,7 +1035,7 @@ export function FleetScheduleDetailPanel({
                                 </td>
                                 {/* 노선: DEP etd ✈ ARR eta · 소요 */}
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5 font-mono text-xs">
+                                  <div className="flex items-center justify-center gap-1.5 font-mono text-xs">
                                     <span className="font-semibold text-foreground">
                                       {s.departureHeliportId ?? "-"}
                                     </span>
@@ -1056,7 +1057,7 @@ export function FleetScheduleDetailPanel({
                                   </div>
                                 </td>
                                 {/* 기장(PIC) */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {pic ? (
                                     <span className="text-xs text-foreground">
                                       {pic}
@@ -1068,7 +1069,7 @@ export function FleetScheduleDetailPanel({
                                   )}
                                 </td>
                                 {/* 부기장(SIC) */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {sic ? (
                                     <span className="text-xs text-foreground">
                                       {sic}
@@ -1081,7 +1082,7 @@ export function FleetScheduleDetailPanel({
                                 </td>
                                 {/* 상태 */}
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center justify-center gap-1.5">
                                     <StatusBadge
                                       config={SCHEDULE_STATUS}
                                       value={s.status}
@@ -1097,7 +1098,7 @@ export function FleetScheduleDetailPanel({
                                   </div>
                                 </td>
                                 {/* 액션 — /schedule 새 탭 열기 */}
-                                <td className="px-3 py-2 whitespace-nowrap text-right">
+                                <td className="px-3 py-2 whitespace-nowrap text-center">
                                   {s.id ? (
                                     <Button
                                       type="button"

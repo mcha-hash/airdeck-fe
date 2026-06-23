@@ -75,6 +75,7 @@ import { generateFlightplanPdfBlob } from "@/lib/flightplan-pdf";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { FLIGHTPLAN_DEFAULTS } from "@/lib/flightplan-defaults";
+import { fplUnitHint } from "@/lib/flightplan-icao";
 import {
   deriveFromSchedule,
   deriveFromAircraft,
@@ -146,6 +147,8 @@ const SECTIONS: Array<{
     time?: boolean;
     /** EET 등 HHmm duration 입력 — 스타일 가이드 표준 컴포넌트 없음, text Input 으로 유지하되 mono. */
     duration?: boolean;
+    /** ICAO 인코딩 값(N0165/A025) 디코딩 단위 힌트 — 입력 하단에 kt/ft + 변환값 표기. */
+    unitHint?: "speed" | "level";
   }>;
 }> = [
   {
@@ -198,12 +201,14 @@ const SECTIONS: Array<{
         label: { ko: "순항 속도", en: "Cruising Speed" },
         placeholder: "N0165",
         mono: true,
+        unitHint: "speed",
       },
       {
         key: "cruisingLevel",
         label: { ko: "순항 고도", en: "Cruising Level" },
         placeholder: "A025",
         mono: true,
+        unitHint: "level",
       },
       {
         key: "route",
@@ -1563,6 +1568,18 @@ export function ScheduleFplTab({
                               }
                             />
                           )}
+                          {field.unitHint &&
+                            (() => {
+                              const hint = fplUnitHint(
+                                form[field.key] as string | undefined,
+                                field.unitHint,
+                              );
+                              return hint ? (
+                                <p className="text-[11px] text-muted-foreground font-mono">
+                                  {hint}
+                                </p>
+                              ) : null;
+                            })()}
                         </div>
                       );
                     })}

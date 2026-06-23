@@ -191,10 +191,10 @@ export function SettingsImportDialog({ scope, open, onOpenChange }: Props) {
                   <tbody>
                     {previewEntries.slice(0, 30).map(([k, v]) => (
                       <tr key={k} className="border-b border-border/50 last:border-0">
-                        <td className="py-1 pr-3 text-foreground font-semibold align-top">
+                        <td className="py-1 pr-3 text-center text-foreground font-semibold align-middle">
                           {k}
                         </td>
-                        <td className="py-1 text-muted-foreground break-all">
+                        <td className="py-1 text-center text-muted-foreground break-all">
                           {v}
                         </td>
                       </tr>

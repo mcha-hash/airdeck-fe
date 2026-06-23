@@ -10,11 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Users,
   Trash2,
-  Phone,
-  Globe,
-  Briefcase,
-  Armchair,
-  Scale,
   Mail,
   Printer,
   X,
@@ -27,7 +22,8 @@ import {
 import { ComboboxHybrid } from "@/components/ui/custom/combobox-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
-import { PASSENGER_BOARDING_STATUS } from "@/lib/status";
+import { PASSENGER_BOARDING_STATUS, CABIN_ZONE, statusLabel } from "@/lib/status";
+import { CABIN_ZONES, type CabinZone } from "@/lib/cabin-zone";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import type {
@@ -120,8 +116,10 @@ export function SchedulePaxTab({
   // 탭 전용 state — 추가 폼 및 제거 확인 모달 대상
   // 폼 단계에서는 passengerId 가 picker 선택 전까지 비어있을 수 있어 Partial 로 운용,
   // 제출 시점에 passengerId 존재를 검증 (BE 는 passengerId required).
+  // cabinZone 은 BE 미반영(docs/wb-cabin-zone-be-fields.md) — FE 임시 필드로 도입.
+  // BE 머지 + gen:api 후 PassengerAddRequest 에 흡수되면 이 교차 타입을 제거한다.
   const [passengerForm, setPassengerForm] = React.useState<
-    Partial<PassengerAddRequest>
+    Partial<PassengerAddRequest> & { cabinZone?: CabinZone | null }
   >({ passengerName: "" });
   const [removeTarget, setRemoveTarget] = React.useState<string | null>(null);
 
@@ -259,13 +257,16 @@ export function SchedulePaxTab({
       );
       return;
     }
+    // cabinZone 은 BE 미반영이라 PassengerAddRequest 에 없음 — 임시로 동봉(BE 가 미지원 시 무시).
+    // BE 컬럼 추가되면 cast 제거. docs/wb-cabin-zone-be-fields.md.
     await onAdd({
       passengerId,
       passengerName: name,
       passengerWeight: passengerForm.passengerWeight,
       baggageWeight: passengerForm.baggageWeight,
       seatNo: passengerForm.seatNo,
-    });
+      ...(passengerForm.cabinZone ? { cabinZone: passengerForm.cabinZone } : {}),
+    } as PassengerAddRequest);
     setPassengerForm({ passengerName: "" });
     setNewPassengerEmail("");
     setNewPassengerPhone("");
@@ -649,51 +650,56 @@ export function SchedulePaxTab({
         </div>
       ) : (
         <>
+          {/* ── 탑승객 추가 폼 ── */}
           <div className="rounded-lg border p-3 space-y-3 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Users className="h-4 w-4 text-primary" />
               {t({ ko: "탑승객 추가", en: "Add Passenger" })}
             </h3>
+
+            {/* 1행: 탑승객 이름 (전체 너비) */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "탑승객 *", en: "Passenger *" })}
+              </Label>
+              <ComboboxHybrid
+                value={passengerForm.passengerName ?? ""}
+                onChange={(v) => {
+                  // 입력값이 마스터 이름과 정확히 일치하면 기존 passenger 선택 (id/weight 자동 enrich),
+                  // 일치하지 않으면 신규 모드 — passengerId 를 비워두고 이메일 row 노출.
+                  const trimmed = v.trim();
+                  const matched = trimmed
+                    ? passengerList.find(
+                        (p) => (p.passengerName ?? "").trim() === trimmed,
+                      )
+                    : undefined;
+                  setPassengerForm({
+                    ...passengerForm,
+                    passengerName: v,
+                    passengerId: matched?.id,
+                    passengerWeight: matched?.weightKg,
+                  });
+                  if (matched) {
+                    setNewPassengerEmail("");
+                    setNewPassengerPhone("");
+                    setNewPassengerPosition("");
+                  }
+                }}
+                options={passengerNameOptions}
+                placeholder={
+                  isPassengerListPending
+                    ? "Loading..."
+                    : "이름 입력 또는 선택"
+                }
+                disabled={isPassengerListPending}
+                data-testid="passenger-picker"
+              />
+            </div>
+
+            {/* 2행: 좌석 번호 + 객실 존 */}
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "탑승객 *", en: "Passenger *" })}
-                </Label>
-                <ComboboxHybrid
-                  value={passengerForm.passengerName ?? ""}
-                  onChange={(v) => {
-                    // 입력값이 마스터 이름과 정확히 일치하면 기존 passenger 선택 (id/weight 자동 enrich),
-                    // 일치하지 않으면 신규 모드 — passengerId 를 비워두고 이메일 row 노출.
-                    const trimmed = v.trim();
-                    const matched = trimmed
-                      ? passengerList.find(
-                          (p) => (p.passengerName ?? "").trim() === trimmed,
-                        )
-                      : undefined;
-                    setPassengerForm({
-                      ...passengerForm,
-                      passengerName: v,
-                      passengerId: matched?.id,
-                      passengerWeight: matched?.weightKg,
-                    });
-                    if (matched) {
-                      setNewPassengerEmail("");
-                      setNewPassengerPhone("");
-                      setNewPassengerPosition("");
-                    }
-                  }}
-                  options={passengerNameOptions}
-                  placeholder={
-                    isPassengerListPending
-                      ? "Loading..."
-                      : "이름 입력 또는 선택"
-                  }
-                  disabled={isPassengerListPending}
-                  data-testid="passenger-picker"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-sm">
+                <Label className="text-xs font-medium text-muted-foreground">
                   {t({ ko: "좌석 번호", en: "Seat No" })}
                 </Label>
                 <Input
@@ -707,16 +713,47 @@ export function SchedulePaxTab({
                   className="h-9 text-sm"
                 />
               </div>
+              {/* 객실 존 — W&B CG 계산용. BE cabinZone 미반영이라 저장은 BE 머지 후 영속화. */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "객실 존 (W&B)", en: "Cabin Zone (W&B)" })}
+                </Label>
+                <Select
+                  value={passengerForm.cabinZone ?? "__none__"}
+                  onValueChange={(v) =>
+                    setPassengerForm({
+                      ...passengerForm,
+                      cabinZone: v === "__none__" ? undefined : (v as CabinZone),
+                    })
+                  }
+                >
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue
+                      placeholder={t({ ko: "미지정", en: "Unassigned" })}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">
+                      {t({ ko: "미지정", en: "Unassigned" })}
+                    </SelectItem>
+                    {CABIN_ZONES.map((z) => (
+                      <SelectItem key={z} value={z}>
+                        {statusLabel(t, CABIN_ZONE[z].label)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             {/* 신규 탑승객 — 마스터에 자동 등록할 필드.
                 이메일은 PK(자연키)라 필수, 핸드폰/직책은 enrich 용 optional. */}
             {isNewPassenger && (
-              <div className="space-y-2.5 rounded-md border border-dashed border-primary/40 bg-primary/5 p-2.5">
+              <div className="rounded-md border border-dashed border-primary/40 bg-primary/5 p-3 space-y-3">
                 <div className="flex items-center gap-2">
-                  <Label className="text-sm font-medium">
+                  <span className="text-xs font-semibold text-primary">
                     {t({ ko: "신규 탑승객 정보", en: "New Passenger Info" })}
-                  </Label>
+                  </span>
                   <span className="text-xs text-muted-foreground">
                     {t({
                       ko: "마스터에 자동 등록됩니다",
@@ -725,7 +762,7 @@ export function SchedulePaxTab({
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     {t({ ko: "이메일 *", en: "Email *" })}
                   </Label>
                   <Input
@@ -739,7 +776,7 @@ export function SchedulePaxTab({
                 </div>
                 <div className="grid gap-3 grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label className="text-xs">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       {t({ ko: "핸드폰 번호", en: "Phone" })}
                     </Label>
                     <Input
@@ -752,7 +789,7 @@ export function SchedulePaxTab({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       {t({ ko: "직책", en: "Position" })}
                     </Label>
                     <Input
@@ -764,7 +801,7 @@ export function SchedulePaxTab({
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     {t({ ko: "VIP 유형", en: "VIP Type" })}
                   </Label>
                   <SearchableCombobox
@@ -786,7 +823,8 @@ export function SchedulePaxTab({
                     emptyMessage={t({ ko: "VIP 유형 없음", en: "No VIP types" })}
                     disabled={vipTypeListQuery.isPending}
                     data-testid="new-passenger-vip-type-input"
-                  /></div>
+                  />
+                </div>
               </div>
             )}
 
@@ -803,13 +841,13 @@ export function SchedulePaxTab({
             </Button>
           </div>
 
-          {/* 명단 상단 액션 행 — PDF 인쇄 + 메일 발송 */}
+          {/* ── 명단 상단 액션 행 — PDF 인쇄 + 메일 발송 ── */}
           {passengers.length > 0 && (
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 {t({
                   ko: `탑승객 ${passengers.length}명`,
-                  en: `${passengers.length} passengers`,
+                  en: `${passengers.length} passenger${passengers.length !== 1 ? "s" : ""}`,
                 })}
               </span>
               <div className="flex items-center gap-2">
@@ -933,173 +971,196 @@ export function SchedulePaxTab({
             </div>
           )}
 
+          {/* ── 탑승객 명단 ── */}
           {passengers.length === 0 ? (
             <div
-              className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
+              className="rounded-lg border border-dashed p-8 text-center text-muted-foreground"
               data-testid="passenger-empty"
             >
-              {t({ ko: "배정된 탑승객 없음", en: "No passengers" })}
+              <Users className="h-8 w-8 mx-auto mb-2 opacity-20" />
+              <p className="text-sm font-medium">
+                {t({ ko: "배정된 탑승객 없음", en: "No passengers assigned" })}
+              </p>
+              <p className="text-xs mt-0.5">
+                {t({
+                  ko: "위 폼에서 탑승객을 추가하세요.",
+                  en: "Add passengers using the form above.",
+                })}
+              </p>
             </div>
           ) : (
-            passengers.map((p, idx) => {
-              // BE schedule-passenger manifest 응답은 phone/nationality/
-              // position/nameEn/weightKg/internalExternal 등 customer
-              // registry 필드를 enrichment 해주지 않으므로 master 만 사용.
-              const masterKey = p.passengerId ?? "";
-              const master = masterKey
-                ? passengerByKey.get(masterKey)
-                : undefined;
-              // BE swagger 상 customer_passenger 의 PK 는 email = passengerId 자연키.
-              // DELETE /passengers/{passengerId} 도 email 받음. (entry UUID p.id 가 응답에 빠지는 케이스 있어 자연키 사용이 안정적)
-              const rowKey = p.passengerId
-                ? `pax-${p.passengerId}`
-                : `pax-idx-${idx}`;
-              const rowTestId = p.passengerId ?? `idx-${idx}`;
-              // 이름 우선순위: master 이름 → SchedulePassengerEntry.passengerName → "-"
-              const displayName =
-                master?.passengerName ?? p.passengerName ?? "-";
-              const phone = master?.phone;
-              const nationality = master?.nationality;
-              const position = master?.position;
-              const nameEn = master?.nameEn;
-              const weightKg =
-                typeof p.passengerWeight === "number"
-                  ? p.passengerWeight
-                  : master?.weightKg;
-              const intExt = master?.internalExternal?.toUpperCase();
-              const intExtBadge =
-                intExt === "INTERNAL"
-                  ? {
-                      label: "Internal",
-                      cls: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
-                    }
-                  : intExt === "EXTERNAL"
-                    ? {
-                        label: "External",
-                        cls: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
-                      }
-                    : null;
+            <div className="border border-border rounded-lg overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b border-border">
+                    <tr>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "탑승객", en: "Passenger" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "연락처", en: "Phone" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "좌석", en: "Seat" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "객실 존", en: "Cabin Zone" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "체중", en: "Weight" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "수하물", en: "Baggage" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "상태", en: "Status" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "액션", en: "Actions" })}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {passengers.map((p, idx) => {
+                      // BE schedule-passenger manifest 응답은 phone/nationality/
+                      // position/nameEn/weightKg/internalExternal 등 customer
+                      // registry 필드를 enrichment 해주지 않으므로 master 만 사용.
+                      const masterKey = p.passengerId ?? "";
+                      const master = masterKey
+                        ? passengerByKey.get(masterKey)
+                        : undefined;
+                      // BE swagger 상 customer_passenger 의 PK 는 email = passengerId 자연키.
+                      // DELETE /passengers/{passengerId} 도 email 받음. (entry UUID p.id 가 응답에 빠지는 케이스 있어 자연키 사용이 안정적)
+                      const rowKey = p.passengerId
+                        ? `pax-${p.passengerId}`
+                        : `pax-idx-${idx}`;
+                      const rowTestId = p.passengerId ?? `idx-${idx}`;
+                      // 이름 우선순위: master 이름 → SchedulePassengerEntry.passengerName → "-"
+                      const displayName =
+                        master?.passengerName ?? p.passengerName ?? "-";
+                      const phone = master?.phone;
+                      const weightKg =
+                        typeof p.passengerWeight === "number"
+                          ? p.passengerWeight
+                          : master?.weightKg;
 
-              // VIP 유형 — master 의 vipType code 로 표시명 조회
-              const vipTypeCode = master?.vipType;
-              const vipTypeMaster = vipTypeCode
-                ? vipTypes.find((vt) => vt.code === vipTypeCode)
-                : undefined;
-              const vipBadgeLabel = vipTypeMaster?.name ?? vipTypeCode;
+                      // VIP 유형 — master 의 vipType code 로 표시명 조회
+                      const vipTypeCode = master?.vipType;
+                      const vipTypeMaster = vipTypeCode
+                        ? vipTypes.find((vt) => vt.code === vipTypeCode)
+                        : undefined;
+                      const vipBadgeLabel = vipTypeMaster?.name ?? vipTypeCode;
 
-              return (
-                <div
-                  key={rowKey}
-                  className="rounded-lg border p-3 flex items-start justify-between bg-card"
-                  data-testid={`passenger-row-${rowTestId}`}
-                >
-                  <div className="flex-1 min-w-0 space-y-1">
-                    {/* 헤더 라인 */}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-sm text-foreground">
-                        {displayName}
-                      </span>
-                      {nameEn && (
-                        <span className="text-xs text-muted-foreground">
-                          ({nameEn})
-                        </span>
-                      )}
-                      {vipBadgeLabel && (
-                        <Badge
-                          variant="outline"
-                          className="text-xs h-5 px-1.5 bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                      const zone = (p as { cabinZone?: CabinZone | null }).cabinZone;
+
+                      return (
+                        <tr
+                          key={rowKey}
+                          className="border-b border-border transition-colors hover:bg-muted/50"
+                          data-testid={`passenger-row-${rowTestId}`}
                         >
-                          {vipBadgeLabel}
-                        </Badge>
-                      )}
-                      {intExtBadge && (
-                        <Badge
-                          variant="outline"
-                          className={cn("text-xs h-5 px-1.5", intExtBadge.cls)}
-                        >
-                          {intExtBadge.label}
-                        </Badge>
-                      )}
-                      {p.boardingStatus && (
-                        <StatusBadge
-                          config={PASSENGER_BOARDING_STATUS}
-                          value={p.boardingStatus}
-                        />
-                      )}
-                    </div>
-                    {/* 메타 라인 1 */}
-                    {(phone || nationality || position) && (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        {phone && (
-                          <span className="flex items-center gap-1">
-                            <Phone className="h-3 w-3 shrink-0" />
-                            <span className="font-mono">{phone}</span>
-                          </span>
-                        )}
-                        {nationality && (
-                          <span className="flex items-center gap-1">
-                            <Globe className="h-3 w-3 shrink-0" />
-                            {nationality}
-                          </span>
-                        )}
-                        {position && (
-                          <span className="flex items-center gap-1">
-                            <Briefcase className="h-3 w-3 shrink-0" />
-                            {position}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {/* 메타 라인 2 — 좌석/무게 칩 */}
-                    {(p.seatNo ||
-                      typeof weightKg === "number" ||
-                      typeof p.baggageWeight === "number") && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {p.seatNo && (
-                          <Badge
-                            variant="secondary"
-                            className="text-xs h-5 px-1.5 flex items-center gap-1"
-                          >
-                            <Armchair className="h-3 w-3 shrink-0" />
-                            {p.seatNo}
-                          </Badge>
-                        )}
-                        {typeof weightKg === "number" && (
-                          <Badge
-                            variant="secondary"
-                            className="text-xs h-5 px-1.5 flex items-center gap-1"
-                          >
-                            <Scale className="h-3 w-3 shrink-0" />
-                            {weightKg} kg
-                          </Badge>
-                        )}
-                        {typeof p.baggageWeight === "number" && (
-                          <Badge
-                            variant="secondary"
-                            className="text-xs h-5 px-1.5 flex items-center gap-1"
-                          >
-                            <Briefcase className="h-3 w-3 shrink-0" />
-                            {p.baggageWeight} kg bag
-                          </Badge>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 ml-2"
-                    onClick={() =>
-                      p.passengerId && setRemoveTarget(p.passengerId)
-                    }
-                    disabled={!p.passengerId}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              );
-            })
+                          {/* 탑승객: 이름 + VIP 배지 */}
+                          <td className="px-3 py-2 align-middle text-center">
+                            <div className="flex flex-col items-center gap-0.5 min-w-0">
+                              <span className="font-semibold text-sm text-foreground leading-none">
+                                {displayName}
+                              </span>
+                              {vipBadgeLabel && (
+                                <div className="flex flex-wrap gap-1 pt-0.5">
+                                  <Badge
+                                    variant="outline"
+                                    className="text-xs h-5 px-1.5 bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                                  >
+                                    {vipBadgeLabel}
+                                  </Badge>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          {/* 연락처 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            {phone ? (
+                              <span className="font-mono text-xs text-muted-foreground">
+                                {phone}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          {/* 좌석 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            {p.seatNo ? (
+                              <span className="font-mono text-xs text-foreground">
+                                {p.seatNo}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          {/* 객실 존 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            {zone ? (
+                              <StatusBadge
+                                config={CABIN_ZONE}
+                                value={zone}
+                              />
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          {/* 체중 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            {typeof weightKg === "number" ? (
+                              <span className="text-xs text-foreground">
+                                {weightKg} kg
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          {/* 수하물 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            {typeof p.baggageWeight === "number" ? (
+                              <span className="text-xs text-muted-foreground">
+                                {p.baggageWeight} kg
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          {/* 상태 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            {p.boardingStatus ? (
+                              <StatusBadge
+                                config={PASSENGER_BOARDING_STATUS}
+                                value={p.boardingStatus}
+                              />
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          {/* 액션 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                              onClick={() =>
+                                p.passengerId && setRemoveTarget(p.passengerId)
+                              }
+                              disabled={!p.passengerId}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </>
       )}

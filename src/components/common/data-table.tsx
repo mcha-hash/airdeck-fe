@@ -32,7 +32,7 @@ export function DataTable<T extends { id: string }>({
               {columns.map((col) => (
                 <th
                   key={col.header}
-                  className={`px-3 py-2 text-left font-semibold text-muted-foreground ${
+                  className={`px-3 py-2 text-center font-semibold text-muted-foreground ${
                     col.headerClassName || ""
                   }`}
                 >
@@ -55,7 +55,7 @@ export function DataTable<T extends { id: string }>({
                 {columns.map((col) => (
                   <td
                     key={`${item.id}-${col.header}`}
-                    className={`px-3 py-2 ${col.cellClassName || ""}`}
+                    className={`px-3 py-2 text-center align-middle ${col.cellClassName || ""}`}
                   >
                     {col.cell
                       ? col.cell(item)

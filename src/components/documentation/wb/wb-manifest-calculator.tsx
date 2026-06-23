@@ -669,22 +669,22 @@ export function WbManifestCalculator({
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
-                    <th className="px-2 py-1 text-left font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-center font-medium text-muted-foreground">
                       {t({ ko: "항목", en: "Items" })}
                     </th>
-                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-center font-medium text-muted-foreground">
                       {t({ ko: "수", en: "Count" })}
                     </th>
-                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-center font-medium text-muted-foreground">
                       {t({ ko: "중량 (KG)", en: "Wt (KG)" })}
                     </th>
-                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-center font-medium text-muted-foreground">
                       {t({ ko: "중량 (LB)", en: "Wt (LB)" })}
                     </th>
-                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-center font-medium text-muted-foreground">
                       {t({ ko: "모멘트암 (IN)", en: "Arm (IN)" })}
                     </th>
-                    <th className="px-2 py-1 text-right font-medium text-muted-foreground">
+                    <th className="px-2 py-1 text-center font-medium text-muted-foreground">
                       {t({ ko: "모멘트/100", en: "Moment/100" })}
                     </th>
                   </tr>
@@ -701,22 +701,22 @@ export function WbManifestCalculator({
                           "bg-muted/30 font-semibold border-b border-border"
                       )}
                     >
-                      <td className="px-2 py-1">
+                      <td className="px-2 py-1 text-center">
                         {t(row.label)}
                       </td>
-                      <td className="px-2 py-1 text-right font-mono tabular-nums text-muted-foreground">
+                      <td className="px-2 py-1 text-center font-mono tabular-nums text-muted-foreground">
                         {row.count != null ? row.count : "—"}
                       </td>
-                      <td className="px-2 py-1 text-right font-mono tabular-nums">
+                      <td className="px-2 py-1 text-center font-mono tabular-nums">
                         {row.weightKg.toFixed(1)}
                       </td>
-                      <td className="px-2 py-1 text-right font-mono tabular-nums text-muted-foreground">
+                      <td className="px-2 py-1 text-center font-mono tabular-nums text-muted-foreground">
                         {row.weightLb.toFixed(1)}
                       </td>
-                      <td className="px-2 py-1 text-right font-mono tabular-nums text-muted-foreground">
+                      <td className="px-2 py-1 text-center font-mono tabular-nums text-muted-foreground">
                         {row.armIn != null ? row.armIn.toFixed(1) : "—"}
                       </td>
-                      <td className="px-2 py-1 text-right font-mono tabular-nums">
+                      <td className="px-2 py-1 text-center font-mono tabular-nums">
                         {row.momentDiv100 != null
                           ? row.momentDiv100.toFixed(1)
                           : "—"}

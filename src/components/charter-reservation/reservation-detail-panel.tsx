@@ -1693,25 +1693,25 @@ export function ReservationDetailPanel({
                         <table className="w-full text-sm">
                           <thead className="bg-muted/50 border-b border-border">
                             <tr>
-                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "운항일", en: "Date" })}
                               </th>
-                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "노선", en: "Route" })}
                               </th>
-                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "기체", en: "Aircraft" })}
                               </th>
-                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "기장", en: "PIC" })}
                               </th>
-                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "부기장", en: "SIC" })}
                               </th>
-                              <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                              <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "상태", en: "Status" })}
                               </th>
-                              <th className="px-3 py-2 text-right font-semibold text-muted-foreground whitespace-nowrap">
+                              <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "액션", en: "Actions" })}
                               </th>
                             </tr>
@@ -1753,8 +1753,8 @@ export function ReservationDetailPanel({
                                 }
                               >
                                 {/* 운항일 + 식별자 */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
-                                  <div className="flex flex-col leading-tight">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle">
+                                  <div className="flex flex-col items-center leading-tight">
                                     <span className="text-foreground">
                                       {row.flightDate ?? "-"}
                                     </span>
@@ -1765,7 +1765,7 @@ export function ReservationDetailPanel({
                                 </td>
                                 {/* 노선: DEP etd → ARR eta · 소요 */}
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5 font-mono text-xs">
+                                  <div className="flex items-center justify-center gap-1.5 font-mono text-xs">
                                     <span className="font-semibold text-foreground">
                                       {row.depCode}
                                     </span>
@@ -1787,9 +1787,9 @@ export function ReservationDetailPanel({
                                   </div>
                                 </td>
                                 {/* 기체 */}
-                                <td className="px-3 py-2 align-top">
+                                <td className="px-3 py-2 align-middle">
                                   {row.aircraftReg ? (
-                                    <div className="flex flex-col leading-tight">
+                                    <div className="flex flex-col items-center leading-tight">
                                       <span className="font-mono text-xs text-foreground">
                                         {row.aircraftReg}
                                       </span>
@@ -1806,7 +1806,7 @@ export function ReservationDetailPanel({
                                   )}
                                 </td>
                                 {/* 기장(PIC) */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {row.pic ? (
                                     <span className="text-xs text-foreground">
                                       {row.pic}
@@ -1818,7 +1818,7 @@ export function ReservationDetailPanel({
                                   )}
                                 </td>
                                 {/* 부기장(SIC) */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {row.sic ? (
                                     <span className="text-xs text-foreground">
                                       {row.sic}
@@ -1831,7 +1831,7 @@ export function ReservationDetailPanel({
                                 </td>
                                 {/* 상태 */}
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center justify-center gap-1.5">
                                     <StatusBadge
                                       config={SCHEDULE_STATUS}
                                       value={row.status}
@@ -1847,8 +1847,8 @@ export function ReservationDetailPanel({
                                   </div>
                                 </td>
                                 {/* 액션 */}
-                                <td className="px-3 py-2 whitespace-nowrap text-right">
-                                  <div className="flex items-center justify-end gap-1">
+                                <td className="px-3 py-2 whitespace-nowrap text-center">
+                                  <div className="flex items-center justify-center gap-1">
                                     {row.scheduleId ? (
                                       <Button
                                         type="button"

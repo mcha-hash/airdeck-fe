@@ -5,6 +5,8 @@
 // (FlightplanResponse / AircraftResponse) 에 컬럼이 없어 생략된다. 항공기 마스터에
 // 해당 필드가 추가되면 input.wakeTurbulence / input.equipment 로 채워 출력 가능.
 
+import { formatSpeedKt, formatAltitudeFt, KT_TO_KMH, FT_TO_M } from "./units";
+
 export interface IcaoFplInput {
   callsign?: string | null; // Item 7
   flightRules?: string | null; // Item 8a (I/V/Y/Z)
@@ -36,6 +38,69 @@ export interface IcaoFplInput {
 
 /** ICAO 4-letter 미지정/좌표 운항 비행장 placeholder. */
 const ZZZZ = "ZZZZ";
+
+// ── ICAO Item 15 디코더 (온스크린 단위 힌트용) ──────────────────────────────
+// FPL 입력은 ICAO 인코딩 문자열(N0165 / A025) 이라 사용자가 단위를 직관하기 어렵다.
+// 표준 단위(kt/ft)와 변환 단위(km/h/m)를 풀어 힌트로 보여주기 위한 디코더.
+
+/** ICAO Item 15a 순항속도 디코드. N####=kt, K####=km/h, M###=Mach(0.XX). 미해석 시 null. */
+export function decodeIcaoSpeed(
+  raw: string | null | undefined,
+): { kt?: number; mach?: number } | null {
+  const s = (raw ?? "").trim().toUpperCase();
+  let m: RegExpMatchArray | null;
+  if ((m = s.match(/^N(\d{3,4})$/))) return { kt: Number.parseInt(m[1], 10) };
+  if ((m = s.match(/^K(\d{3,4})$/)))
+    return { kt: Math.round(Number.parseInt(m[1], 10) / KT_TO_KMH) };
+  if ((m = s.match(/^M(\d{2,3})$/)))
+    return { mach: Number.parseInt(m[1], 10) / 100 };
+  return null;
+}
+
+/** ICAO Item 15b 순항고도 디코드. A###/F###=백 ft, S####/M####=십 m, VFR 등은 null. */
+export function decodeIcaoLevel(
+  raw: string | null | undefined,
+): { ft?: number; fl?: number } | null {
+  const s = (raw ?? "").trim().toUpperCase();
+  let m: RegExpMatchArray | null;
+  if ((m = s.match(/^A(\d{2,3})$/)))
+    return { ft: Number.parseInt(m[1], 10) * 100 };
+  if ((m = s.match(/^F(\d{2,3})$/))) {
+    const fl = Number.parseInt(m[1], 10);
+    return { ft: fl * 100, fl };
+  }
+  if ((m = s.match(/^[SM](\d{2,4})$/)))
+    return { ft: Math.round((Number.parseInt(m[1], 10) * 10) / FT_TO_M) };
+  return null;
+}
+
+/**
+ * ICAO Item 15 값(순항속도/고도) → 온스크린 단위 힌트 문자열.
+ * 예: "N0165" → "165 kt (306 km/h)", "A025" → "2,500 ft (762 m)",
+ *     "F350" → "FL350 · 35,000 ft (10,668 m)", "M082" → "Mach 0.82".
+ * 해석 불가(VFR 등)면 null.
+ */
+export function fplUnitHint(
+  raw: string | null | undefined,
+  kind: "speed" | "level",
+): string | null {
+  if (kind === "speed") {
+    const d = decodeIcaoSpeed(raw);
+    if (!d) return null;
+    if (typeof d.kt === "number") {
+      const { primary, secondary } = formatSpeedKt(d.kt);
+      return `${primary} (${secondary})`;
+    }
+    if (typeof d.mach === "number") return `Mach ${d.mach.toFixed(2)}`;
+    return null;
+  }
+  const d = decodeIcaoLevel(raw);
+  if (!d || typeof d.ft !== "number") return null;
+  const { primary, secondary } = formatAltitudeFt(d.ft);
+  return typeof d.fl === "number"
+    ? `FL${String(d.fl).padStart(3, "0")} · ${primary} (${secondary})`
+    : `${primary} (${secondary})`;
+}
 
 /** "HH:mm[:ss]" → "HHmm" (Item 13b/16b). 콜론 제거 후 앞 4자리. */
 function toHHmm(time: string | null | undefined): string {

@@ -42,6 +42,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { CrewExperienceSection } from "@/components/resource/crew/crew-experience-section";
+import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { CREW_ROLE, statusLabel } from "@/lib/status";
@@ -659,6 +660,9 @@ export function CrewDetailPanel({
                     </div>
                   </div>
                 </div>
+
+                {/* Currency — 법정 자격유지 3요건. BE 산출 엔드포인트 미반영이라 현재 대기 상태. */}
+                {!isCreating && <CrewCurrencySection />}
 
                 {/* Stats */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">

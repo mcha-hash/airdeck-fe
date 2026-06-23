@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ktToKmh } from "@/lib/units";
 import { useLanguage } from "@/components/layout/language-provider";
 import type {
   HourlyWeatherPoint,
@@ -326,7 +327,7 @@ export function TodayWeatherStrip({
                 </span>
                 °C
               </span>
-              <span className="flex items-center gap-1 text-muted-foreground">
+              <span className="flex flex-wrap items-center gap-x-1 text-muted-foreground">
                 <ArrowUp
                   className="h-3 w-3 shrink-0"
                   style={{
@@ -350,6 +351,11 @@ export function TodayWeatherStrip({
                   {Math.round(hovered.windSpeed)}
                 </span>
                 kt
+                {/* km/h 병기 — 풍속값 바로 뒤에 두어 돌풍(G)과 혼동 방지.
+                    상세는 차트 호버 시에만 떠 툴팁 도달이 불가하므로 인라인 표기 */}
+                <span className="tabular-nums text-foreground/60">
+                  ({ktToKmh(hovered.windSpeed)} km/h)
+                </span>
                 {/* 돌풍이 평균보다 임계 이상 강할 때만 표기 (레인과 동일 기준) */}
                 {hovered.windGust >= hovered.windSpeed + WIND_GUST_DELTA_KT && (
                   <span className="tabular-nums text-amber-600 dark:text-amber-400">

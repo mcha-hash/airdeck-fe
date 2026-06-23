@@ -18,6 +18,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, X, Trash2, Save, Plane } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { ktToKmh } from "@/lib/units";
 import {
   useAircraftPhoto,
   useDeleteAircraftPhoto,
@@ -564,6 +565,12 @@ export function FleetDetailPanel({
                         }
                         className="h-9 text-sm font-mono"
                       />
+                      {typeof formData.cruiseSpeedKt === "number" &&
+                        formData.cruiseSpeedKt > 0 && (
+                          <p className="text-[11px] text-muted-foreground font-mono">
+                            ≈ {ktToKmh(formData.cruiseSpeedKt)} km/h
+                          </p>
+                        )}
                     </div>
 
                     {/* rangeNm */}

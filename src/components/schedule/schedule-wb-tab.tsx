@@ -14,6 +14,8 @@ import {
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { computeWbTiming, type WbTimingStatus } from "@/lib/wb-timing";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -56,9 +58,17 @@ interface Props {
   scheduleId: string;
   // 페이지 단독 사용 (documentation/wb) 시 readOnly. 기본은 schedule-detail-panel 안에서 편집 가능.
   readOnly?: boolean;
+  /** 작성 타이밍 advisory 용 — 예정 출발(yyyy-MM-dd + HH:mm). 없으면 배지 미표시. */
+  flightDate?: string;
+  etd?: string;
 }
 
-export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
+export function ScheduleWbTab({
+  scheduleId,
+  readOnly = false,
+  flightDate,
+  etd,
+}: Props) {
   const { t } = useLanguage();
 
   // 버전 콤보박스 표시값 — 사용자가 명시적으로 선택한 version
@@ -197,6 +207,8 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
       >
         {/* 좌측: 버전 Select + Save — 편집 흐름의 primary 액션을 좌측에 정렬 */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* 작성 타이밍 advisory — 예정 출발 2h~1.5h 전 권장 (차단 아님) */}
+          <WbTimingBadge flightDate={flightDate} etd={etd} />
           {/* W&B 버전 정보 표시 — useWeightBalanceVersions 결과 사용 */}
           <Select
             value={
@@ -522,5 +534,92 @@ export function ScheduleWbTab({ scheduleId, readOnly = false }: Props) {
         testIdPrefix="wb-preview"
       />
     </div>
+  );
+}
+
+// 작성 타이밍 advisory 배지 — 예정 출발 2h~1.5h 전 권장. 차단이 아니라 안내.
+const WB_TIMING_BADGE: Record<
+  Exclude<WbTimingStatus, "unknown">,
+  { color: string; label: { ko: string; en: string } }
+> = {
+  recommended: {
+    color:
+      "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+    label: { ko: "권장 작성 시점", en: "Recommended now" },
+  },
+  "too-early": {
+    color:
+      "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+    label: { ko: "이른 작성", en: "Early" },
+  },
+  "past-window": {
+    color:
+      "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+    label: { ko: "권장 시점 지남", en: "Past window" },
+  },
+  imminent: {
+    color:
+      "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+    label: { ko: "출발 임박", en: "Imminent" },
+  },
+  departed: {
+    color:
+      "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+    label: { ko: "출발 지남", en: "Departed" },
+  },
+};
+
+/** 남은 분 → "2h 5m" / "45m" / "지남". */
+function formatUntil(min: number): string {
+  if (min < 0) return "";
+  if (min < 60) return `${min}m`;
+  return `${Math.floor(min / 60)}h ${min % 60}m`;
+}
+
+function WbTimingBadge({
+  flightDate,
+  etd,
+}: {
+  flightDate?: string;
+  etd?: string;
+}) {
+  const { t } = useLanguage();
+  // 1분 주기 갱신 — 남은 시간/상태가 시간 경과로 바뀜.
+  const [now, setNow] = React.useState<Date>(() => new Date());
+  React.useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const { status, minutesUntil } = computeWbTiming(flightDate, etd, now);
+  if (status === "unknown") return null;
+
+  const cfg = WB_TIMING_BADGE[status];
+  const untilText =
+    minutesUntil != null && minutesUntil >= 0 ? formatUntil(minutesUntil) : "";
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge
+          variant="outline"
+          className={cn("gap-1 text-xs", cfg.color)}
+          data-testid="wb-timing-badge"
+        >
+          {t(cfg.label)}
+          {untilText && (
+            <span className="font-mono opacity-80">· {untilText}</span>
+          )}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-xs">
+        <p className="text-xs leading-relaxed">
+          {t({
+            ko: "W&B 는 예정 출발 2시간~1시간 30분 전 작성을 권장합니다. (안내일 뿐 작성은 항상 가능)",
+            en: "W&B is recommended 2h–1.5h before departure. (Advisory only — you can always edit.)",
+          })}
+        </p>
+      </TooltipContent>
+    </Tooltip>
   );
 }

@@ -48,6 +48,7 @@ import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
+import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -720,12 +721,15 @@ export function CrewScheduleDetailPanel({
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="profile">
               {t({ ko: "프로필", en: "Profile" })}
             </TabsTrigger>
             <TabsTrigger value="license">
               {t({ ko: "면허·신검", en: "License & Medical" })}
+            </TabsTrigger>
+            <TabsTrigger value="currency">
+              {t({ ko: "자격유지", en: "Currency" })}
             </TabsTrigger>
             <TabsTrigger value="schedules">
               {t({ ko: "스케줄", en: "Schedules" })}
@@ -1361,6 +1365,11 @@ export function CrewScheduleDetailPanel({
             </SectionCard>
           </TabsContent>
 
+          {/* Tab: Currency — 법정 자격유지 3요건. BE 산출 엔드포인트 미반영이라 현재 대기 상태. */}
+          <TabsContent value="currency" className="p-4 mt-0">
+            <CrewCurrencySection />
+          </TabsContent>
+
           {/* Tab: Schedules */}
           <TabsContent value="schedules" className="p-4 mt-0">
             {assignedSchedules.length === 0 ? (
@@ -1533,19 +1542,19 @@ export function CrewScheduleDetailPanel({
                       <table className="w-full text-sm">
                         <thead className="bg-muted/50 border-b border-border">
                           <tr>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "운항일", en: "Date" })}
                             </th>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "노선", en: "Route" })}
                             </th>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "기체", en: "Aircraft" })}
                             </th>
-                            <th className="px-3 py-2 text-left font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "상태", en: "Status" })}
                             </th>
-                            <th className="px-3 py-2 text-right font-semibold text-muted-foreground whitespace-nowrap">
+                            <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "액션", en: "Actions" })}
                             </th>
                           </tr>
@@ -1592,8 +1601,8 @@ export function CrewScheduleDetailPanel({
                                 data-testid={`crew-schedule-row-${s.id ?? i}`}
                               >
                                 {/* 운항일 + 식별자 */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
-                                  <div className="flex flex-col leading-tight">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle">
+                                  <div className="flex flex-col items-center leading-tight">
                                     <span className="text-foreground">
                                       {s.flightDate ?? "-"}
                                     </span>
@@ -1604,7 +1613,7 @@ export function CrewScheduleDetailPanel({
                                 </td>
                                 {/* 노선: DEP etd ✈ ARR eta · 소요 */}
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5 font-mono text-xs">
+                                  <div className="flex items-center justify-center gap-1.5 font-mono text-xs">
                                     <span className="font-semibold text-foreground">
                                       {s.departureHeliportId ?? "-"}
                                     </span>
@@ -1626,7 +1635,7 @@ export function CrewScheduleDetailPanel({
                                   </div>
                                 </td>
                                 {/* 기체 */}
-                                <td className="px-3 py-2 whitespace-nowrap align-top">
+                                <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {s.aircraftId ? (
                                     <span className="font-mono text-xs text-foreground">
                                       {s.aircraftId}
@@ -1639,7 +1648,7 @@ export function CrewScheduleDetailPanel({
                                 </td>
                                 {/* 상태 */}
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center justify-center gap-1.5">
                                     <StatusBadge
                                       config={SCHEDULE_STATUS}
                                       value={s.status}
@@ -1655,7 +1664,7 @@ export function CrewScheduleDetailPanel({
                                   </div>
                                 </td>
                                 {/* 액션 — /schedule 새 탭 열기 */}
-                                <td className="px-3 py-2 whitespace-nowrap text-right">
+                                <td className="px-3 py-2 whitespace-nowrap text-center">
                                   {s.id ? (
                                     <Button
                                       type="button"

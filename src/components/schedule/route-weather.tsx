@@ -36,6 +36,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useLanguage } from "@/components/layout/language-provider";
+import { ktToKmh } from "@/lib/units";
 import type {
   HourlyWeatherPoint,
   WindLevel,
@@ -133,21 +134,41 @@ export function RouteWeatherChip({
               opacity: windOpacity(wx.windSpeed),
             }}
           />
-          {Math.round(wx.windDirection)}° {Math.round(wx.windSpeed)}kt
+          {Math.round(wx.windDirection)}° {Math.round(wx.windSpeed)}kt{" "}
+          <span className="text-muted-foreground">
+            ({ktToKmh(wx.windSpeed)} km/h)
+          </span>
         </span>
       ),
       level: windSpeedLevel(wx.windSpeed),
     },
     {
       name: t({ ko: "돌풍", en: "Gust" }),
-      value: `G${Math.round(wx.windGust)}${gustSpreadSuffix(wx.windGust, wx.windSpeed)}`,
+      value: (
+        <span>
+          {/* km/h 를 돌풍값 바로 뒤에 두어 스프레드(+N)와 변환값 혼동 방지 */}
+          G{Math.round(wx.windGust)}{" "}
+          <span className="text-muted-foreground">
+            ({ktToKmh(wx.windGust)} km/h)
+          </span>
+          {gustSpreadSuffix(wx.windGust, wx.windSpeed)}
+        </span>
+      ),
       level: gustLevel(wx.windGust, wx.windSpeed),
     },
     ...(comp
       ? [
           {
             name: t({ ko: "측풍", en: "X-wind" }),
-            value: `${Math.round(comp.crosswind)}${comp.crossSide ?? ""}`,
+            value: (
+              <span>
+                {Math.round(comp.crosswind)}
+                {comp.crossSide ?? ""}kt{" "}
+                <span className="text-muted-foreground">
+                  ({ktToKmh(comp.crosswind)} km/h)
+                </span>
+              </span>
+            ),
             level: crosswindLevel(comp.crosswind),
           },
         ]
@@ -538,7 +559,7 @@ export function FlightImpactCriteria() {
         <table className="border-collapse">
           <thead>
             <tr className="text-muted-foreground">
-              <th className="pb-1 pr-2 text-left font-medium">
+              <th className="pb-1 pr-2 text-center font-medium">
                 {t({ ko: "항목", en: "Factor" })}
               </th>
               <th className="px-1.5 pb-1 font-medium">
@@ -555,7 +576,7 @@ export function FlightImpactCriteria() {
           <tbody className="font-mono tabular-nums">
             {IMPACT_CRITERIA.map((c) => (
               <tr key={c.key} className="border-t border-border/50">
-                <td className="py-0.5 pr-2 font-sans">
+                <td className="py-0.5 pr-2 text-center font-sans">
                   <span className="inline-flex items-center gap-1">
                     {t(c.label)}{" "}
                     <span className="text-muted-foreground">{c.unit}</span>
@@ -692,7 +713,7 @@ export function RouteImpactMatrix({
       <table className="border-collapse">
         <thead>
           <tr className="text-muted-foreground">
-            <th className="pr-2 text-left font-medium"> </th>
+            <th className="pr-2 text-center font-medium"> </th>
             {points.map((p) => (
               <th key={p.key} className="px-1.5 pb-0.5 font-medium">
                 <span className="inline-flex items-center gap-1">
@@ -710,7 +731,7 @@ export function RouteImpactMatrix({
         <tbody className="font-mono tabular-nums">
           {IMPACT_CRITERIA.map((cri) => (
             <tr key={cri.key}>
-              <td className="pr-2 font-sans text-muted-foreground">
+              <td className="pr-2 text-center font-sans text-muted-foreground">
                 {t(cri.label)}
               </td>
               {points.map((p) => {
@@ -730,7 +751,7 @@ export function RouteImpactMatrix({
             </tr>
           ))}
           <tr className="border-t border-border/50">
-            <td className="pr-2 font-sans font-medium">
+            <td className="pr-2 text-center font-sans font-medium">
               {t({ ko: "종합", en: "Overall" })}
             </td>
             {points.map((p) => {

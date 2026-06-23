@@ -39,6 +39,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ftToM } from "@/lib/units";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import {
@@ -909,6 +910,11 @@ export function HeliportsDetailPanel({
                         }
                         className="h-9 text-sm font-mono"
                       />
+                      {typeof formData.elevationFt === "number" && (
+                        <p className="text-[11px] text-muted-foreground font-mono">
+                          ≈ {ftToM(formData.elevationFt)} m
+                        </p>
+                      )}
                     </div>
                   </div>
 
