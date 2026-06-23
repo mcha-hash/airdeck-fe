@@ -27,6 +27,7 @@
 | 2.4.0 | 2026-05-21 | junghoon | `system_event_log` 정의를 BE swagger `SystemEventLog` (2026-04-23 wide schema 확장본) 기준으로 정합 갱신 — audit-only 9필드(event_type/entity_type/entity_id/action/changes/user_id/user_ip/event_time/created_at) → audit+notification 통합 17필드(event_category/severity/source_table/source_id/title/description/old_value/new_value/ip_address/user_agent/action_by/action_at/is_read/read_at/target_users/is_deleted). §3.20 표·메인 mermaid 블록·§6 enum 정의 동시 갱신. 알림(notification) 기능 통합 결정으로 severity/is_read/read_at/target_users 신규 — `event_category` enum 안정화·`target_users` 직렬화 형식 등 4항목은 BE 협의 미확정으로 todo.md 에 이관. |
 | 2.5.0 | 2026-06-11 | junghoon | **전면 갱신** — PK 비즈니스 키 완성(registration_no/employee_no/business_no/email/heliport_code/contract_no), operation_schedule → `operational_schedule` 테이블명, crew_assignments/passengers → JSONB embed (CrewResponse/SchedulePassengerEntry), crew role PIC/SIC/MECHANIC (소문자 폐기), 문서 엔티티 1:N+version 이력(fplId/wbId/briefingSheetId는 합성 필드), daily_operation_log 필드 전면 갱신(morning/day/evening/night_duty_summary 폐기, totalFlights/completedFlights/cancelledFlights/delayedFlights/totalFlightTime/totalPassengers/totalFuelConsumed/weatherSummary/issues/remarks/dutyDispatcher/dutyManager/standbyCrew/notamInfo/handoverNotes 신설). 신규 엔티티 추가: military_permit(permitNo PK)/waypoint(waypointCode PK)/ops_clearance(clearanceNo PK)/project_issue(UUID PK). SchedulePassengerEntry 필드 정합(passengerId/passengerName/passengerWeight/baggageWeight/seatNo/boardingStatus), CrewResponse 역할 enum 정합(PIC/SIC/MECHANIC). |
 | 2.6.0 | 2026-06-11 | junghoon | BE swagger sync (2026-06-11) — project_issue 엔티티 완전 제거, vip_type 신규 엔티티 추가(PK=code 자연키, customer_passenger FK), operational_schedule divert 필드 추가(divertedYn/divertReason, PATCH /operational-schedules/{id}/divert endpoint), customer_passenger vip_type FK 추가, document_type enum AIRWORTHINESS_CERTIFICATE 추가(감항증명서, 11종 합계). |
+| 2.7.0 | 2026-06-23 | junghoon | BE swagger sync (2026-06-23) — operational_schedule 에 `flight_rule`(I/V/Y/Z, ICAO FPL Field 8, flightplan.flight_rules 동기화 소유처)·`flight_type`(FERRY/NORMAL, W&B 수하물 기본값 기준) 신규, passenger_count 의미 명확화(passenger_list 자동 카운트 정본 + manual override). §3.10 표·mermaid 동시 갱신. 그 외(ERD 미모델링): enum 통합 카탈로그 endpoint(`/api/v1/enums`, 개별 flight-rules endpoint deprecated), crew duty-time/flight-duty-time/duty-limits(FDP) endpoint, route_segment_defaults 신규 엔티티(CRUD+lookup), heliports/types·crew-members/roles 옵션 endpoint — 후속 개정에서 §3.x 모델링 검토. tsc 0(non-breaking, 삭제 스키마 0). |
 
 ---
 
@@ -186,6 +187,8 @@ erDiagram
         string delay_reason
         boolean diverted_yn "회항 여부"
         string divert_reason "회항 사유"
+        string flight_rule "I/V/Y/Z"
+        string flight_type "FERRY/NORMAL"
         int passenger_count
         string callsign
         string route_description
@@ -783,6 +786,8 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | ata                    | LocalTime    | -                            | 실제 도착 시각 (ATA)                                                                                               |
 | flight_time_minutes    | Int          | -                            | 예정 비행 시간 (분)                                                                                                |
 | status                 | String(Enum) | NOT NULL                     | 운항 상태 (PENDING, PLANNED, CONFIRMED, IN_FLIGHT, FINISHED, CANCELED)                                            |
+| flight_rule            | String(Enum) | nullable                     | 비행 규칙 (I/V/Y/Z = IFR/VFR/IFR→VFR/VFR→IFR). ICAO FPL Field 8. flightplan.flight_rules 동기화 소유처 (신규 v2.7.0) |
+| flight_type            | String(Enum) | nullable / 미지정 시 NORMAL  | 운항 유형 (FERRY/NORMAL). W&B 수하물 기본값 자동 선택 기준 (신규 v2.7.0)                                          |
 | cancel_reason          | String       | -                            | 취소 사유                                                                                                          |
 | departure_fuel         | Decimal      | -                            | 출발 시 연료량 (L)                                                                                                 |
 | arrival_fuel           | Decimal      | -                            | 도착 시 연료량 (L)                                                                                                 |
@@ -791,7 +796,7 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | delay_reason           | String       | -                            | 지연 사유                                                                                                          |
 | diverted_yn            | Boolean      | -                            | 회항 여부 (신규 v2.6.0)                                                                                            |
 | divert_reason          | String       | -                            | 회항 사유 (신규 v2.6.0)                                                                                            |
-| passenger_count        | Int          | -                            | 탑승 인원                                                                                                          |
+| passenger_count        | Int          | -                            | 탑승 인원. 정본은 passenger_list 자동 카운트, 본 컬럼은 정정용 manual override                                     |
 | callsign               | String       | -                            | 콜사인                                                                                                             |
 | route_description      | String       | -                            | 경로 설명                                                                                                          |
 | memo                   | String       | -                            | 운항 기록 메모                                                                                                     |
