@@ -33,6 +33,7 @@ import {
   Activity,
   Award,
   Crown,
+  Fuel,
 } from "lucide-react";
 import {
   Sidebar,
@@ -133,6 +134,11 @@ const navItems: NavItem[] = [
         title: { ko: "VIP 유형", en: "VIP Types" },
         href: "/resource/vip-types",
         icon: <Crown className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "연료 기본값", en: "Fuel Defaults" },
+        href: "/resource/fuel-defaults",
+        icon: <Fuel className="h-4 w-4" />,
       },
     ],
   },

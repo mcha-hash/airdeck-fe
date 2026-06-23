@@ -22,6 +22,7 @@ import {
   FLIGHT_RULES_OPTIONS,
   FLIGHT_TYPE_OPTIONS,
 } from "@/lib/flightplan-options";
+import { findCrewBySeat } from "@/lib/crew-seat";
 
 interface Props {
   scheduleId: string;
@@ -341,14 +342,15 @@ export function FlightplanPrintView({
       heliportByCode.set(h.heliportCode, h.heliportName);
   }
 
-  // 승무원 role 별 이름 map
+  // 승무원 좌석별 이름 map (C/F 좌석 기준)
   const crewByRole: Record<string, string> = {};
   {
     const crews = (schedule?.crew ?? []) as ScheduleCrew[];
-    for (const c of crews) {
-      if (!c.role || !c.crewId) continue;
-      const master = crewMaster.find((m) => m.employeeNo === c.crewId);
-      crewByRole[c.role] = c.crewName ?? master?.crewName ?? c.crewId;
+    for (const seat of ["C", "F"] as const) {
+      const e = findCrewBySeat(crews, seat);
+      if (!e?.crewId) continue;
+      const master = crewMaster.find((m) => m.employeeNo === e.crewId);
+      crewByRole[seat] = e.crewName ?? master?.crewName ?? e.crewId;
     }
   }
 

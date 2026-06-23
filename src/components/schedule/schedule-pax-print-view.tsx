@@ -7,8 +7,10 @@ import type { Crew } from "@/services/crew";
 
 export interface PaxPrintCrew {
   empNo: string;
-  /** PIC / SIC / MECHANIC / … (대문자) */
+  /** 신분 코드 — C(기장)/F(부기장)/MECHANIC/… (대문자). 정렬·양식 표시는 신분 기준 유지 */
   role: string;
+  /** 좌석/임무 코드 — 이 운항에서 실제 탑승한 좌석(C/F/…). pilotName lookup 에 사용 */
+  mission?: string | null;
   name: string;
   birthDate?: string;
   /** 승무원 주소는 회사명으로 고정 — 양식 관행 */
@@ -25,7 +27,7 @@ export interface PaxPrintPassenger {
 
 /** 외부에서 쉽게 데이터 매핑할 수 있는 헬퍼 — Crew/Passenger master + schedule entry 를 PaxPrintCrew/Passenger 로 변환 */
 export function mapPaxPrintRows(args: {
-  crews: { crewId?: string; role?: string; crewName?: string }[];
+  crews: { crewId?: string; role?: string; mission?: string | null; crewName?: string }[];
   crewMaster: Map<string, Crew & { employeeNo: string }>;
   passengers: SchedulePassengerEntry[];
   passengerMaster: Map<string, Passenger & { id: string }>;
@@ -58,6 +60,7 @@ export function mapPaxPrintRows(args: {
       return {
         empNo: c.crewId ?? "",
         role: (c.role ?? "").toUpperCase(),
+        mission: c.mission ?? null,
         name: m?.crewName ?? c.crewName ?? c.crewId ?? "",
         birthDate: m?.birthDate,
         affiliation: operatorLabel,

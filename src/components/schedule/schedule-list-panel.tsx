@@ -67,17 +67,11 @@ import {
   isConfirmationOverdue,
 } from "@/lib/schedule-delay";
 import { useNow } from "@/hooks/use-now";
+import { findCrewBySeat } from "@/lib/crew-seat";
 import { cn } from "@/lib/utils";
 
 // 상태 전이 옵션 — 상세 패널과 동일하게 6개 모두 노출(FE 사전 가드 없음, 룰은 BE 강제).
-const SCHEDULE_STATUS_OPTIONS = [
-  "PENDING",
-  "PLANNED",
-  "CONFIRMED",
-  "IN_FLIGHT",
-  "FINISHED",
-  "CANCELED",
-] as const;
+const SCHEDULE_STATUS_OPTIONS = Object.keys(SCHEDULE_STATUS);
 
 type ScheduleGroup = {
   /** 그룹 안정 키 — contract 모드에서는 contractId/__orphan__, date 모드에서는 YYYY-MM-DD/__nodate__ */
@@ -245,9 +239,9 @@ export function ScheduleListPanel({
     if (c.employeeNo) crewById.set(c.employeeNo, { crewName: c.crewName });
   }
 
-  // PIC/SIC 등 역할별 승무원 이름 셀 — crew master 에서 이름 lookup (없으면 crewId mono).
-  const renderCrewByRole = (schedule: Schedule, role: string) => {
-    const member = schedule.crew?.find((c) => c.role === role);
+  // PIC/SIC 등 좌석별 승무원 이름 셀 — crew master 에서 이름 lookup (없으면 crewId mono).
+  const renderCrewByRole = (schedule: Schedule, role: "C" | "F") => {
+    const member = findCrewBySeat(schedule.crew, role);
     if (!member?.crewId) {
       return <span className="text-muted-foreground text-xs">-</span>;
     }

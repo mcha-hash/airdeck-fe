@@ -9,6 +9,7 @@ import {
 import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useReservationList } from "@/services/reservation";
+import { SCHEDULE_STATUS } from "@/lib/status";
 
 interface ScheduleFiltersProps {
   onFilter: (filters: FilterRecord) => void;
@@ -18,15 +19,7 @@ interface ScheduleFiltersProps {
 
 // BE/도메인 표준은 UPPERCASE_SNAKE (lib/status.ts SCHEDULE_STATUS, lib/validation.ts SCHEDULE_TRANSITIONS 와 동일).
 // 필터 값이 그대로 BE 쿼리 파라미터로 전송되므로 케이스 일치 필수.
-export const scheduleStatuses = [
-  "All",
-  "PENDING",
-  "PLANNED",
-  "CONFIRMED",
-  "IN_FLIGHT",
-  "FINISHED",
-  "CANCELED",
-];
+export const scheduleStatuses = ["All", ...Object.keys(SCHEDULE_STATUS)];
 
 export function ScheduleFilters({
   onFilter,

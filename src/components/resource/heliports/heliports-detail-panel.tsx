@@ -57,6 +57,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useTheme } from "@/components/layout/theme-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { HELIPORT_STATUS, OPS_CLEARANCE_STATUS, getStatusConfig } from "@/lib/status";
 
 const CLEARANCE_STATUS_OPTIONS = [
   "ACTIVE",
@@ -819,8 +820,9 @@ export function HeliportsDetailPanel({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                          <SelectItem value="INACTIVE">INACTIVE</SelectItem>
+                          {Object.keys(HELIPORT_STATUS).map((k) => (
+                            <SelectItem key={k} value={k}>{k}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -1205,7 +1207,7 @@ export function HeliportsDetailPanel({
                                       {c.status ? (
                                         <Badge
                                           variant="outline"
-                                          className="text-xs h-5 bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
+                                          className={cn("text-xs h-5", getStatusConfig(OPS_CLEARANCE_STATUS, c.status).color)}
                                         >
                                           {c.status}
                                         </Badge>

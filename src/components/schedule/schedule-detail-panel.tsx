@@ -78,6 +78,7 @@ import { useCrewList } from "@/services/crew";
 import { usePassengerList } from "@/services/passenger";
 import { useFlightplanVersions } from "@/services/flightplan";
 import { useWeightBalanceVersions } from "@/services/weight-balance";
+import { useRouteSegmentDefaultLookup } from "@/services/route-segment-default";
 import { useFileMetadataByEntity } from "@/services/file-metadata";
 import { useDocumentList } from "@/services/documents";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -195,6 +196,56 @@ export function ScheduleDetailPanel({
   );
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
+
+  // 노선 기본 연료 prefill — (출발, 도착) 페어당 1회만 적용하기 위한 ref.
+  // 값 형식: "${departureHeliportId}__${arrivalHeliportId}" (이미 적용된 페어 기록).
+  // scheduleId 가 바뀌면 null 로 리셋해 새 스케줄에서 다시 동작하게 한다.
+  const appliedRouteRef = React.useRef<string | null>(null);
+  const prevScheduleIdRef = React.useRef<string | null | undefined>(scheduleId);
+
+  // scheduleId 전환 감지 → ref 리셋 (새 스케줄 진입 시 재적용 허용)
+  if (prevScheduleIdRef.current !== scheduleId) {
+    prevScheduleIdRef.current = scheduleId;
+    appliedRouteRef.current = null;
+  }
+
+  // 노선 기본 연료 lookup — 출발·도착이 모두 채워졌을 때만 enabled (훅 내부 조건).
+  const routeDefaultQuery = useRouteSegmentDefaultLookup(
+    form.departureHeliportId,
+    form.arrivalHeliportId,
+  );
+
+  // 노선 기본 연료 auto-fill effect
+  // 가드:
+  //   1. defaultFuelKg 가 양수일 때만 적용 (0 이나 미정의는 무시)
+  //   2. form.departureFuel 이 0(미입력)일 때만 채움 — 이미 값이 있으면 절대 덮어쓰지 않음
+  //   3. 같은 (출발, 도착) 페어는 1회만 적용 — 사용자가 0으로 지워도 재채움하지 않음 (의도 존중)
+  //   4. 페어가 바뀌면 새로 적용 허용 (appliedRouteRef 키 불일치 → 재적용)
+  React.useEffect(() => {
+    const dep = form.departureHeliportId;
+    const arr = form.arrivalHeliportId;
+    const defaultFuel = routeDefaultQuery.data?.defaultFuelKg;
+
+    if (!dep || !arr) return;
+    if (typeof defaultFuel !== "number" || defaultFuel <= 0) return;
+
+    const pairKey = `${dep}__${arr}`;
+    if (appliedRouteRef.current === pairKey) return; // 이미 이 페어에 적용했음
+    if (form.departureFuel !== 0) {
+      // 값이 있는 경우: 적용 시도 자체를 기록해 이후 덮어쓰기 시도 차단
+      appliedRouteRef.current = pairKey;
+      return;
+    }
+
+    appliedRouteRef.current = pairKey;
+    setForm((prev) => ({ ...prev, departureFuel: defaultFuel }));
+  }, [
+    form.departureHeliportId,
+    form.arrivalHeliportId,
+    form.departureFuel,
+    routeDefaultQuery.data,
+  ]);
+
   const [atd, setAtd] = React.useState("");
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
@@ -441,14 +492,7 @@ export function ScheduleDetailPanel({
   };
 
   // FE 사전 가드 없음 — 모든 6개 status 옵션을 항상 표시. 상태 전이 룰은 BE 가 강제.
-  const allowedNextStatuses = [
-    "PENDING",
-    "PLANNED",
-    "CONFIRMED",
-    "IN_FLIGHT",
-    "FINISHED",
-    "CANCELED",
-  ];
+  const allowedNextStatuses = Object.keys(SCHEDULE_STATUS);
   const currentNormalizedStatus = schedule?.status
     ? schedule.status.toUpperCase().replace(/-/g, "_")
     : "PLANNED";

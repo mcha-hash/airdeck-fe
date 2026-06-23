@@ -63,6 +63,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { mapPaxPrintRows } from "./schedule-pax-print-view";
+import { findCrewBySeat } from "@/lib/crew-seat";
 import { generatePaxManifestPdfBlob } from "@/lib/pax-manifest-pdf";
 import { safePdfFilename, downloadBlob } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
@@ -609,10 +610,10 @@ export function SchedulePaxTab({
       passengerMaster: passengerMasterMap,
       companyMap,
     });
-  // 비행계획의 "조종사" 열 — PIC 우선, 없으면 SIC
+  // 비행계획의 "조종사" 열 — 기장석(C) 우선, 없으면 부기장석(F). 좌석(mission) 기준.
   const pilotName =
-    printCrewRows.find((c) => c.role === "C")?.name ??
-    printCrewRows.find((c) => c.role === "F")?.name ??
+    findCrewBySeat(printCrewRows, "C")?.name ??
+    findCrewBySeat(printCrewRows, "F")?.name ??
     "";
 
   return (
@@ -693,8 +694,8 @@ export function SchedulePaxTab({
               />
             </div>
 
-            {/* 2행: 좌석 번호 + 객실 존 */}
-            <div className="grid gap-3 grid-cols-2">
+            {/* 2행: 좌석 번호 + 객실 존 + 수하물 */}
+            <div className="grid gap-3 grid-cols-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
                   {t({ ko: "좌석 번호", en: "Seat No" })}
@@ -740,6 +741,27 @@ export function SchedulePaxTab({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "수하물 (kg)", en: "Baggage (kg)" })}
+                </Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={passengerForm.baggageWeight ?? ""}
+                  onChange={(e) =>
+                    setPassengerForm({
+                      ...passengerForm,
+                      baggageWeight:
+                        e.target.value === ""
+                          ? undefined
+                          : Number(e.target.value),
+                    })
+                  }
+                  className="h-9 text-sm"
+                  data-testid="new-passenger-baggage-input"
+                />
               </div>
             </div>
 

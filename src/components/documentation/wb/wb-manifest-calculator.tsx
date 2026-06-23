@@ -144,8 +144,18 @@ export function WbManifestCalculator({
 
   // PDF 미리보기·업로드는 부모(schedule-wb-tab) 가 통합 다이얼로그로 처리.
 
-  // variant 변경 시 PAX count 초기화 (새 variant 한계 초과 방지).
-  // prev ref 가드로 *실제로 variantId 가 바뀐 경우에만* reset — Strict Mode dual-run 호환.
+  // paxRef — effect 내부에서 최신 pax 값을 읽기 위한 ref.
+  // [variantId] 단독 deps 를 유지하면서 stale closure 없이 직전 값을 읽기 위해 필요.
+  // render 중 직접 mutate 하지 않고, 별도 effect 로 동기화.
+  const paxRef = React.useRef({ fwd: 0, mid: 0, aft: 0 });
+  React.useEffect(() => {
+    paxRef.current = { fwd: paxFwd, mid: paxMid, aft: paxAft };
+  });
+
+  // variant 변경 시 PAX count 를 새 좌석 한계로 clamp + FWD 초과분 MID 재배치.
+  // - 11석↔11석: clamp no-op → 값 그대로 보존.
+  // - 11석→6석 VIP(FWD 0석): FWD 인원을 MID 빈자리로만 이동. MID도 부족하면 버림. AFT로는 흘리지 않음.
+  // prev ref 가드: 첫 마운트 시 동작 안 함 + Strict Mode dual-run 호환.
   const prevVariantIdRef = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     if (prevVariantIdRef.current === undefined) {
@@ -154,9 +164,27 @@ export function WbManifestCalculator({
     }
     if (prevVariantIdRef.current === variantId) return;
     prevVariantIdRef.current = variantId;
-    setPaxFwd(0);
-    setPaxMid(0);
-    setPaxAft(0);
+
+    const newVariant = getVariant(variantId);
+    if (!newVariant) return;
+
+    const { fwd: prevFwd, mid: prevMid, aft: prevAft } = paxRef.current;
+    const { fwd: maxFwd, mid: maxMid, aft: maxAft } = newVariant.seats;
+
+    // 각 존을 새 한계로 clamp
+    const clampedFwd = Math.min(prevFwd, maxFwd);
+    const clampedMid = Math.min(prevMid, maxMid);
+    const clampedAft = Math.min(prevAft, maxAft);
+
+    // FWD 초과분(이전 값 중 새 한계를 넘는 인원)을 MID 빈자리로만 이동.
+    // MID 도 꽉 차면 넘치는 만큼 버림 (AFT 로 흘리지 않음).
+    const fwdOverflow = prevFwd - clampedFwd; // 새 FWD 한계를 초과한 인원
+    const midVacancy = maxMid - clampedMid;   // MID 에 남은 빈 자리
+    const movedToMid = Math.min(fwdOverflow, midVacancy);
+
+    setPaxFwd(clampedFwd);
+    setPaxMid(clampedMid + movedToMid);
+    setPaxAft(clampedAft);
   }, [variantId]);
 
   // 선택된 W&B 버전 hydrate — load.fuelKg / load.baggageKg + paxZones 적용.

@@ -9,6 +9,7 @@ import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { NationalityFlag } from "@/components/common/nationality-flag";
 import { useLanguage } from "@/components/layout/language-provider";
+import { getStatusConfig, PASSENGER_INTERNAL_EXTERNAL } from "@/lib/status";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
 
 interface PassengerCardProps {
@@ -30,12 +31,14 @@ export function PassengerCard({
 }: PassengerCardProps) {
   const { t } = useLanguage();
   const intExt = passenger.internalExternal?.toUpperCase();
-  const intExtBadge =
-    intExt === "INTERNAL"
-      ? { label: t({ ko: "내부", en: "Internal" }), cls: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30" }
-      : intExt === "EXTERNAL"
-        ? { label: t({ ko: "외부", en: "External" }), cls: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30" }
-        : null;
+  const intExtBadge = intExt
+    ? {
+        label: intExt === "INTERNAL"
+          ? t({ ko: "내부", en: "Internal" })
+          : t({ ko: "외부", en: "External" }),
+        cls: getStatusConfig(PASSENGER_INTERNAL_EXTERNAL, intExt).color,
+      }
+    : null;
   const { ref, visible } = useLazyVisible<HTMLDivElement>();
   const photoQuery = usePassengerPhoto(visible ? passenger.id : null);
   const [lightboxOpen, setLightboxOpen] = React.useState(false);

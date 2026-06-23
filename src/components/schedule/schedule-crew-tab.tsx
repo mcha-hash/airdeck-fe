@@ -14,6 +14,11 @@ import {
 import { TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
+import {
   Users,
   Trash2,
   Phone,
@@ -30,8 +35,9 @@ import type { ScheduleCrew, CrewAssignRequest } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
 import { CREW_ROLE, MISSION_TYPE, statusLabel, getStatusConfig } from "@/lib/status";
 
-// C/F 는 한 스케줄당 최대 1명만 배정. DISP 는 복수 허용.
-const SINGLETON_CREW_ROLES = new Set<string>(["C", "F"]);
+// 좌석(임무) C/F 는 한 스케줄당 최대 1명만 배정. 그 외(DISP·S·T·H·O·미지정)는 복수 허용.
+// 제한은 신분(crewRole)이 아니라 임무(좌석)에 건다 — C-rank 기장이 별도 F 임무로 탑승 가능해야 함.
+const SINGLETON_MISSIONS = new Set<string>(["C", "F"]);
 
 interface ScheduleCrewTabProps {
   isCreating: boolean;
@@ -75,9 +81,10 @@ export function ScheduleCrewTab({
   const { t } = useLanguage();
 
   // 탭 전용 state — 배정 폼 및 해제 확인 모달 대상
+  // role 은 선택된 승무원의 crewRole 로 자동 설정(별도 선택 UI 없음).
   const [crewForm, setCrewForm] = React.useState<CrewAssignRequest>({
     crewId: "",
-    role: "C",
+    role: "",
     mission: null,
   });
   const [unassignTarget, setUnassignTarget] = React.useState<string | null>(
@@ -88,18 +95,53 @@ export function ScheduleCrewTab({
   const crewByEmployeeNo = new Map<string, (typeof crewList)[number]>();
   for (const c of crewList) if (c.employeeNo) crewByEmployeeNo.set(c.employeeNo, c);
 
-  const assignedRoles = new Set<string>(
-    crews.map((c) => c.role ?? "").filter((r) => r.length > 0)
+  // 좌석(임무) 점유 현황 — C/F 는 1좌석뿐이라 중복 배정 차단.
+  const assignedMissions = new Set<string>(
+    crews.map((c) => c.mission ?? "").filter((m) => m.length > 0)
   );
-  const isRoleTaken = (role: string) =>
-    SINGLETON_CREW_ROLES.has(role) && assignedRoles.has(role);
-  const currentRoleTaken = isRoleTaken(crewForm.role);
+  const isMissionTaken = (mission: string | null | undefined) =>
+    !!mission && SINGLETON_MISSIONS.has(mission) && assignedMissions.has(mission);
+  const currentMissionTaken = isMissionTaken(crewForm.mission);
 
-  // 선택된 Role 에 자격이 있는 Crew 만 필터링 (대소문자 무시)
-  const normalizedRole = (crewForm.role ?? "").toUpperCase();
+  // 이미 배정된 crewId 집합
+  const assignedCrewIds = new Set<string>(
+    crews.map((c) => c.crewId ?? "").filter((id) => id.length > 0)
+  );
+
+  // 이미 배정된 크루들의 hatecrew 합집합 (역방향 판정용)
+  const assignedHatecrewUnion = new Set<string>();
+  for (const c of crews) {
+    const cid = c.crewId;
+    if (!cid) continue;
+    const master = crewByEmployeeNo.get(cid);
+    for (const hc of master?.hatecrew ?? []) {
+      assignedHatecrewUnion.add(hc);
+    }
+  }
+
+  /** 양방향 언매칭 충돌 여부: 후보 employeeNo 기준 */
+  const hasHatecrewConflict = (employeeNo: string): boolean => {
+    // 방향 A: 후보 자신의 hatecrew ∩ 이미 배정된 크루
+    const candidateMaster = crewByEmployeeNo.get(employeeNo);
+    if (candidateMaster?.hatecrew?.some((hc) => assignedCrewIds.has(hc))) return true;
+    // 방향 B: 이미 배정된 누군가의 hatecrew 에 후보가 포함
+    if (assignedHatecrewUnion.has(employeeNo)) return true;
+    return false;
+  };
+
+  const selectedCrewConflict =
+    crewForm.crewId ? hasHatecrewConflict(crewForm.crewId) : false;
+
+  // 선택된 임무를 수행 가능한(availableMission 포함) Crew 만 필터링. 미지정이면 전체.
+  const selectedMission = crewForm.mission;
   const filteredCrewList = React.useMemo(
-    () => crewList.filter((c) => (c.crewRole ?? "").toUpperCase() === normalizedRole),
-    [crewList, normalizedRole]
+    () =>
+      selectedMission
+        ? crewList.filter((c) =>
+            (c.availableMission ?? []).includes(selectedMission)
+          )
+        : crewList,
+    [crewList, selectedMission]
   );
 
   const handleAssign = async () => {
@@ -110,20 +152,21 @@ export function ScheduleCrewTab({
       return;
     }
     if (
-      SINGLETON_CREW_ROLES.has(crewForm.role) &&
-      crews.some((c) => c.role === crewForm.role)
+      crewForm.mission &&
+      SINGLETON_MISSIONS.has(crewForm.mission) &&
+      crews.some((c) => c.mission === crewForm.mission)
     ) {
       toast.error(
         t({
-          ko: `${crewForm.role} 은(는) 이미 배정되어 있습니다.`,
-          en: `${crewForm.role} is already assigned.`,
+          ko: `${crewForm.mission} 임무(좌석)는 이미 배정되어 있습니다.`,
+          en: `Mission ${crewForm.mission} (seat) is already assigned.`,
         })
       );
       return;
     }
     try {
       await onAssign(crewForm);
-      setCrewForm({ crewId: "", role: "C", mission: null });
+      setCrewForm({ crewId: "", role: "", mission: null });
       toast.success(
         t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." })
       );
@@ -175,28 +218,37 @@ export function ScheduleCrewTab({
               <Users className="h-4 w-4 text-primary" />
               {t({ ko: "승무원 배정", en: "Assign Crew" })}
             </h3>
-            <div className="grid gap-3 grid-cols-3">
+            <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-sm">
-                  {t({ ko: "역할 *", en: "Role *" })}
+                  {t({ ko: "임무", en: "Mission" })}
                 </Label>
                 <Select
-                  value={crewForm.role}
+                  value={crewForm.mission ?? "__none__"}
                   onValueChange={(v) =>
-                    setCrewForm({ role: v, crewId: "", mission: null })
+                    setCrewForm({
+                      crewId: "",
+                      role: "",
+                      mission: v === "__none__" ? null : v,
+                    })
                   }
                 >
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue
-                      placeholder={t({ ko: "Role 선택", en: "Select role" })}
+                      placeholder={t({ ko: "임무 선택", en: "Select mission" })}
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.keys(CREW_ROLE).map((r) => {
-                      const taken = isRoleTaken(r);
+                    <SelectItem value="__none__">
+                      <span className="text-muted-foreground">
+                        {t({ ko: "(미지정)", en: "(none)" })}
+                      </span>
+                    </SelectItem>
+                    {Object.keys(MISSION_TYPE).map((m) => {
+                      const taken = isMissionTaken(m);
                       return (
-                        <SelectItem key={r} value={r} disabled={taken}>
-                          {statusLabel(t, CREW_ROLE[r].label)}
+                        <SelectItem key={m} value={m} disabled={taken}>
+                          {statusLabel(t, MISSION_TYPE[m].label)}
                           {taken ? (
                             <span className="text-muted-foreground ml-2 text-xs">
                               {t({ ko: "(배정됨)", en: "(assigned)" })}
@@ -216,40 +268,55 @@ export function ScheduleCrewTab({
                   items={filteredCrewList}
                   value={crewForm.crewId}
                   onChange={(employeeNo) =>
-                    setCrewForm({ ...crewForm, crewId: employeeNo, mission: null })
+                    setCrewForm({
+                      ...crewForm,
+                      crewId: employeeNo,
+                      role: crewByEmployeeNo.get(employeeNo)?.crewRole ?? "",
+                    })
                   }
                   getKey={(c) => c.employeeNo}
                   getSearchText={(c) =>
                     `${c.crewName ?? ""} ${c.employeeNo}`
                   }
-                  renderItem={(c) => (
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="truncate font-medium">
-                        {c.crewName ?? "-"}
+                  renderItem={(c) => {
+                    const conflict = hasHatecrewConflict(c.employeeNo);
+                    return (
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="truncate font-medium">
+                          {c.crewName ?? "-"}
+                        </span>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          ({c.employeeNo})
+                        </span>
+                        {c.crewRole && (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-xs h-4 px-1 ml-auto",
+                              getStatusConfig(CREW_ROLE, c.crewRole).color
+                            )}
+                          >
+                            {c.crewRole}
+                          </Badge>
+                        )}
+                        {conflict && (
+                          <Badge
+                            variant="outline"
+                            className="text-xs h-4 px-1 shrink-0 bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-400 dark:border-rose-500/30"
+                          >
+                            {t({ ko: "동승금지", en: "Blocked" })}
+                          </Badge>
+                        )}
                       </span>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        ({c.employeeNo})
-                      </span>
-                      {c.crewRole && (
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-xs h-4 px-1 ml-auto",
-                            getStatusConfig(CREW_ROLE, c.crewRole).color
-                          )}
-                        >
-                          {c.crewRole}
-                        </Badge>
-                      )}
-                    </span>
-                  )}
+                    );
+                  }}
                   placeholder={
                     isCrewListPending
                       ? t({ ko: "로딩 중...", en: "Loading..." })
-                      : filteredCrewList.length === 0 && crewForm.role
+                      : filteredCrewList.length === 0 && crewForm.mission
                         ? t({
-                            ko: `${crewForm.role} 자격 승무원 없음`,
-                            en: `No ${crewForm.role} qualified crew`,
+                            ko: "이 임무 수행 가능 승무원 없음",
+                            en: "No crew can perform this mission",
                           })
                         : t({ ko: "승무원 선택", en: "Select crew" })
                   }
@@ -258,62 +325,35 @@ export function ScheduleCrewTab({
                   data-testid="crew-picker"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "임무", en: "Mission" })}
-                </Label>
-                {(() => {
-                  const selectedCrew = crewForm.crewId
-                    ? crewByEmployeeNo.get(crewForm.crewId)
-                    : undefined;
-                  const availMissions = (selectedCrew?.availableMission ?? []).filter(
-                    (m) => m in MISSION_TYPE
-                  );
-                  const disabled = !crewForm.crewId;
-                  return (
-                    <Select
-                      value={crewForm.mission ?? "__none__"}
-                      onValueChange={(v) =>
-                        setCrewForm({
-                          ...crewForm,
-                          mission: v === "__none__" ? null : v,
-                        })
-                      }
-                      disabled={disabled}
-                    >
-                      <SelectTrigger className="h-9 text-sm">
-                        <SelectValue
-                          placeholder={t({ ko: "임무 선택", en: "Select mission" })}
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">
-                          <span className="text-muted-foreground">
-                            {t({ ko: "(미지정)", en: "(none)" })}
-                          </span>
-                        </SelectItem>
-                        {availMissions.length === 0 && crewForm.crewId ? (
-                          <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                            {t({ ko: "선택 가능한 임무 없음", en: "No available missions" })}
-                          </div>
-                        ) : (
-                          availMissions.map((m) => (
-                            <SelectItem key={m} value={m}>
-                              {statusLabel(t, MISSION_TYPE[m].label)}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
-                  );
-                })()}
-              </div>
             </div>
+            {currentMissionTaken && (
+              <p className="text-xs text-destructive flex items-center gap-1">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                {t({
+                  ko: `이미 배정된 임무(좌석)입니다 (${crewForm.mission}) — 배정 불가`,
+                  en: `Mission seat already assigned (${crewForm.mission}) — cannot assign`,
+                })}
+              </p>
+            )}
+            {selectedCrewConflict && (
+              <p className="text-xs text-destructive flex items-center gap-1">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                {t({
+                  ko: "언매칭 승무원과 충돌 — 배정 불가",
+                  en: "Conflicts with an unmatched crew — cannot assign",
+                })}
+              </p>
+            )}
             <Button
               type="button"
               size="sm"
               onClick={handleAssign}
-              disabled={isAssignPending || currentRoleTaken}
+              disabled={
+                isAssignPending ||
+                !crewForm.crewId ||
+                currentMissionTaken ||
+                selectedCrewConflict
+              }
               data-testid="assign-crew-button"
             >
               {t({ ko: "승무원 배정", en: "Assign Crew" })}
@@ -373,8 +413,6 @@ export function ScheduleCrewTab({
               const licenseExpiry = master?.licenseExpiry;
               const medicalExpiry = master?.medicalExpiry;
 
-              const roleColorClass = getStatusConfig(CREW_ROLE, c.role).color;
-
               const licenseWarn = checkExpiry(licenseExpiry);
               const medicalWarn = checkExpiry(medicalExpiry);
 
@@ -395,24 +433,29 @@ export function ScheduleCrewTab({
                           ({nameEn})
                         </span>
                       )}
-                      {c.role && (
-                        <Badge
-                          variant="outline"
-                          className={cn("text-xs h-5 px-1.5", roleColorClass)}
-                        >
-                          {c.role}
-                        </Badge>
-                      )}
                       {c.mission && MISSION_TYPE[c.mission] && (
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-xs h-5 px-1.5",
-                            getStatusConfig(MISSION_TYPE, c.mission).color
-                          )}
-                        >
-                          {statusLabel(t, MISSION_TYPE[c.mission].label)}
-                        </Badge>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "text-xs h-5 px-1.5 font-mono",
+                                  getStatusConfig(MISSION_TYPE, c.mission).color
+                                )}
+                              >
+                                {c.mission}
+                              </Badge>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent
+                            side="top"
+                            hideArrow
+                            className="bg-popover text-popover-foreground border border-border shadow-md"
+                          >
+                            {statusLabel(t, MISSION_TYPE[c.mission].label)}
+                          </TooltipContent>
+                        </Tooltip>
                       )}
                     </div>
                     {/* 메타 라인 */}

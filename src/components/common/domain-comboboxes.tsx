@@ -202,8 +202,12 @@ export function AircraftCombobox({
 interface CrewComboboxProps extends BaseProps {
   /** 자격 필터 (e.g. C/F/DISP). 지정 시 crewRole 일치하는 인원만 노출 */
   roleFilter?: string;
+  /** 임무(좌석) 필터 (e.g. C/F/S/T/H/O/DISP). 지정 시 availableMission 에 해당 코드가 있는 인원만 노출 (신분 무관) */
+  missionFilter?: string;
   /** 이미 배정된 사번 (중복 제거) */
   excludeEmployeeNos?: string[];
+  /** 경고(동승금지 등) 표시 대상 사번 — 제외하지 않고 목록에 노출하되 배지로 경고 */
+  warnEmployeeNos?: string[];
 }
 export function CrewCombobox({
   value,
@@ -214,17 +218,26 @@ export function CrewCombobox({
   placeholder,
   "data-testid": testId,
   roleFilter,
+  missionFilter,
   excludeEmployeeNos,
+  warnEmployeeNos,
 }: CrewComboboxProps) {
   const { t } = useLanguage();
   const query = useCrewList({});
   const exclude = new Set(excludeEmployeeNos ?? []);
+  const warn = new Set(warnEmployeeNos ?? []);
+  const missionCode = (missionFilter ?? "").toUpperCase();
   const items = (query.data ?? []).filter(
     (c): c is Crew & { employeeNo: string } => {
       if (typeof c.employeeNo !== "string" || c.employeeNo.length === 0)
         return false;
       if (exclude.has(c.employeeNo)) return false;
       if (roleFilter && (c.crewRole ?? "") !== roleFilter) return false;
+      if (
+        missionCode &&
+        !(c.availableMission ?? []).map((m) => m.toUpperCase()).includes(missionCode)
+      )
+        return false;
       return true;
     },
   );
@@ -241,6 +254,11 @@ export function CrewCombobox({
           <span className="font-mono text-xs text-muted-foreground">
             ({c.employeeNo})
           </span>
+          {warn.has(c.employeeNo) && (
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-sm border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 text-xs font-medium text-red-600 dark:border-red-500/30 dark:text-red-400">
+              ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
+            </span>
+          )}
           {c.crewRole && (
             <span className="ml-auto text-xs text-muted-foreground">
               {c.crewRole}

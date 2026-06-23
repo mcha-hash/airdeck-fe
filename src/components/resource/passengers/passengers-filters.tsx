@@ -5,6 +5,7 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
+import { PASSENGER_STATUS } from "@/lib/status";
 
 export interface PassengerFilterValues {
   keyword?: string;
@@ -41,7 +42,7 @@ export function PassengersFilters({
         type: "select",
         name: "status",
         label: { ko: "상태", en: "Status" },
-        options: ["All", "ACTIVE", "INACTIVE"],
+        options: ["All", ...Object.keys(PASSENGER_STATUS)],
         minWidth: "120px",
       },
     ],

@@ -401,6 +401,120 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
   });
 });
 
+// ─── variant 전환 시 clamp + FWD→MID 재배치 ─────────────────────────────────
+// 기본 variant HL9609-11: seats = { fwd:4, mid:3, aft:4 }
+// 6석 VIP HL9487-6:      seats = { fwd:0, mid:2, aft:4 }
+describe("WbManifestCalculator — variant 전환 clamp + FWD→MID 재배치", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    postMock.mockReset();
+    putMock.mockReset();
+    setupDefaultMocks();
+  });
+
+  const findTrigger = (labelText: string) => {
+    const label = Array.from(document.querySelectorAll("label")).find((el) =>
+      el.textContent?.includes(labelText),
+    )!;
+    const container = label.closest("div") ?? label.parentElement!;
+    return within(container as HTMLElement).getByRole("spinbutton");
+  };
+
+  // HL9609(11석) → HL9610(11석): 좌석 동일, clamp no-op → 값 보존
+  test("11석→11석 전환 시 입력값이 그대로 보존된다", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD"),
+        ),
+      ).toBe(true),
+    );
+
+    // HL9609(11석) 에서 FWD=2, MID=1, AFT=3 입력
+    await selectPaxValue(user, "PAX FWD", "2");
+    await selectPaxValue(user, "PAX MID", "1");
+    await selectPaxValue(user, "PAX AFT", "3");
+
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(1));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(3));
+
+    // HL9610(11석) 탭으로 전환
+    const hl9610Tab = screen.getByRole("tab", { name: /HL9610/i });
+    await user.click(hl9610Tab);
+
+    // 11석→11석: 값 그대로 보존
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(1));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(3));
+  });
+
+  // HL9609(11석, FWD=2) → HL9487(6석 VIP, FWD 0석): FWD 2명 → MID 빈자리로 이동
+  test("11석→6석 VIP 전환 시 FWD 인원이 MID 빈자리로 이동된다", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD"),
+        ),
+      ).toBe(true),
+    );
+
+    // HL9609(11석): FWD=2, MID=1, AFT=3 입력
+    await selectPaxValue(user, "PAX FWD", "2");
+    await selectPaxValue(user, "PAX MID", "1");
+    await selectPaxValue(user, "PAX AFT", "3");
+
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(2));
+
+    // HL9487(6석 VIP, FWD=0, MID=2, AFT=4) 탭으로 전환
+    const hl9487Tab = screen.getByRole("tab", { name: /HL9487/i });
+    await user.click(hl9487Tab);
+
+    // 6석 VIP 는 PAX FWD 입력 필드가 숨겨지므로 MID/AFT 만 확인.
+    // FWD 2명 → MID 빈자리(2-1=1)로 1명 이동, 나머지 1명 버림.
+    // MID: clamp(1,2)=1, +1(이동) = 2
+    // AFT: clamp(3,4) = 3
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(3));
+  });
+
+  // FWD 초과분이 MID 용량을 넘을 때 — 넘치는 만큼만 버림
+  test("FWD 초과분이 MID 빈자리보다 많으면 넘치는 만큼 버린다 (AFT 로 흘리지 않음)", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD"),
+        ),
+      ).toBe(true),
+    );
+
+    // HL9609(11석): FWD=4(최대), MID=2, AFT=1 입력
+    // 6석 VIP 전환 후: FWD 4명 초과 → MID 빈자리(2-2=0) → 이동 0명, 전부 버림.
+    await selectPaxValue(user, "PAX FWD", "4");
+    await selectPaxValue(user, "PAX MID", "2");
+    await selectPaxValue(user, "PAX AFT", "1");
+
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(4));
+
+    const hl9487Tab = screen.getByRole("tab", { name: /HL9487/i });
+    await user.click(hl9487Tab);
+
+    // MID: clamp(2,2)=2, 빈자리 0 → FWD 초과분 전부 버림 → 여전히 2
+    // AFT: clamp(1,4) = 1
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(1));
+  });
+});
+
 // ─── PAX cabinZone 자동 분배 ────────────────────────────────────────────────
 // selectedWb 가 없을 때, scheduleId 의 승객 cabinZone(FWD/MID/AFT) 을 그대로 존에 반영하고
 // 미지정(cabinZone=null) 승객만 잔여 좌석에 fwd→mid→aft 순차 분배하는지 검증.

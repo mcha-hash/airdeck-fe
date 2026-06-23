@@ -76,6 +76,7 @@ import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { FLIGHTPLAN_DEFAULTS } from "@/lib/flightplan-defaults";
 import { fplUnitHint } from "@/lib/flightplan-icao";
+import { findCrewBySeat } from "@/lib/crew-seat";
 import {
   deriveFromSchedule,
   deriveFromAircraft,
@@ -866,15 +867,15 @@ export function ScheduleFplTab({
     const crewByRole: Record<string, string> = {};
     const scheduleCrews = (schedule?.crew ?? []) as Array<{
       role?: string;
+      mission?: string | null;
       crewId?: string;
       crewName?: string;
     }>;
-    for (const c of scheduleCrews) {
-      if (!c.role || !c.crewId) continue;
-      const master = (crewListQuery.data ?? []).find(
-        (m) => m.employeeNo === c.crewId,
-      );
-      crewByRole[c.role] = c.crewName ?? master?.crewName ?? c.crewId;
+    for (const seat of ["C", "F"] as const) {
+      const e = findCrewBySeat(scheduleCrews, seat);
+      if (!e?.crewId) continue;
+      const master = (crewListQuery.data ?? []).find((m) => m.employeeNo === e.crewId);
+      crewByRole[seat] = e.crewName ?? master?.crewName ?? e.crewId;
     }
 
     const flightRulesLabel = form.flightRules

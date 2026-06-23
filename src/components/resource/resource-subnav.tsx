@@ -12,6 +12,7 @@ import {
   Shield,
   Stamp,
   Crown,
+  Fuel,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ const tabs = [
   { name: { ko: "운항 허가", en: "Ops Clearances" }, href: "/resource/ops-clearances", icon: Stamp },
   { name: { ko: "승객", en: "Passengers" }, href: "/resource/passengers", icon: Users },
   { name: { ko: "VIP 유형", en: "VIP Types" }, href: "/resource/vip-types", icon: Crown },
+  { name: { ko: "연료 기본값", en: "Fuel Defaults" }, href: "/resource/fuel-defaults", icon: Fuel },
 ];
 
 export function ResourceSubnav() {

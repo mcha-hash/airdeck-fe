@@ -4,6 +4,7 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
+import { COMPANY_STATUS } from "@/lib/status";
 
 export interface ClientFilterValues {
   keyword?: string;
@@ -25,7 +26,7 @@ const config: FilterFieldConfig[] = [
     type: "select",
     name: "status",
     label: { ko: "상태", en: "Status" },
-    options: ["All", "ACTIVE", "INACTIVE"],
+    options: ["All", ...Object.keys(COMPANY_STATUS)],
     minWidth: "120px",
   },
 ];

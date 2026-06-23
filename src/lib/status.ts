@@ -318,7 +318,7 @@ export const PASSENGER_INTERNAL_EXTERNAL: Record<string, StatusConfig> = {
   },
   EXTERNAL: {
     label: { ko: "외부", en: "External" },
-    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+    color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
   },
 };
 

@@ -6,6 +6,7 @@ import {
   FilterRecord,
   getPresetRange,
 } from "@/components/common/dynamic-filters";
+import { RESERVATION_STATUS } from "@/lib/status";
 
 interface ReservationFiltersProps {
   onFilter: (filters: FilterRecord) => void;
@@ -13,16 +14,9 @@ interface ReservationFiltersProps {
   contractNoOptions?: readonly string[];
 }
 
-// BE/도메인 표준은 UPPERCASE_SNAKE (lib/status.ts RESERVATION_STATUS — ERD v2.0.0 5단계와 동일).
+// 중앙 상수 단일 출처 — RESERVATION_STATUS 키 순서(DRAFT→CONFIRMED→EXECUTING→COMPLETED→CANCELED)와 일치.
 // 필터 값이 그대로 BE 쿼리 파라미터로 전송되므로 케이스 일치 필수.
-export const reservationStatuses = [
-  "All",
-  "DRAFT",
-  "CONFIRMED",
-  "EXECUTING",
-  "COMPLETED",
-  "CANCELED",
-];
+export const reservationStatuses = ["All", ...Object.keys(RESERVATION_STATUS)];
 
 export function ReservationFilters({
   onFilter,

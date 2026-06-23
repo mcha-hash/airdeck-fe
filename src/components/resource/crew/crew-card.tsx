@@ -8,7 +8,7 @@ import { useCrewPhoto, type Crew } from "@/services/crew";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
-import { CREW_STATUS, CREW_ROLE, getStatusConfig } from "@/lib/status";
+import { CREW_STATUS, CREW_ROLE, MISSION_TYPE, getStatusConfig } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
@@ -190,6 +190,24 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                   </span>
                 ) : null}
               </div>
+
+              {/* 수행 가능 임무 배지 — 값 있는 경우만 렌더 */}
+              {crew.availableMission && crew.availableMission.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {crew.availableMission.map((code) => (
+                    <Badge
+                      key={code}
+                      variant="outline"
+                      className={cn(
+                        "px-1.5 font-mono text-xs",
+                        getStatusConfig(MISSION_TYPE, code).color
+                      )}
+                    >
+                      {code}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
         </CardContent>

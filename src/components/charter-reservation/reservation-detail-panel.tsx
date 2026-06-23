@@ -62,7 +62,8 @@ import { useHeliportList } from "@/services/heliport";
 import { useAircraftList } from "@/services/aircraft";
 import { useCrewList } from "@/services/crew";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
-import { RESERVATION_STATUS, SCHEDULE_STATUS } from "@/lib/status";
+import { findCrewBySeat } from "@/lib/crew-seat";
+import { RESERVATION_STATUS, RESERVATION_PURPOSE, SCHEDULE_STATUS, MISSION_TYPE, PASSENGER_INTERNAL_EXTERNAL, getStatusConfig } from "@/lib/status";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -78,15 +79,9 @@ interface ReservationDetailPanelProps {
   onDeleted: () => void;
 }
 
-const purposes = [
-  "VIP",
-  "Medical",
-  "Cargo",
-  "Survey",
-  "Training",
-  "Charter",
-  "Emergency",
-];
+// purpose 옵션은 RESERVATION_PURPOSE(표시 배지와 동일 출처)에서 파생 — 키는 UPPERCASE.
+// 로컬 TitleCase 배열을 두면 표시 상수와 드리프트/케이싱 불일치가 생겨 단일 출처로 통일.
+const purposes = Object.keys(RESERVATION_PURPOSE);
 const regions = [
   "Seoul Metropolitan",
   "Gyeonggi Province",
@@ -95,7 +90,8 @@ const regions = [
   "Offshore",
   "Other",
 ];
-const internalExternalOptions = ["INTERNAL", "EXTERNAL"];
+// 중앙 상수 단일 출처 — PASSENGER_INTERNAL_EXTERNAL 키(INTERNAL/EXTERNAL)와 동일.
+const internalExternalOptions = Object.keys(PASSENGER_INTERNAL_EXTERNAL);
 
 type FormState = {
   companyId: string;
@@ -273,7 +269,9 @@ type ScheduleRow = {
   aircraftReg?: string;
   aircraftModel?: string;
   pic?: string;
+  picMission?: string | null;
   sic?: string;
+  sicMission?: string | null;
   status: string;
   past: boolean;
   scheduleId?: string;
@@ -324,16 +322,22 @@ export function ReservationDetailPanel({
   for (const c of crewListQuery.data ?? []) {
     if (c.employeeNo && c.crewName) crewById.set(c.employeeNo, c.crewName);
   }
-  // 스케줄 crew 배열에서 역할별 이름 추출 — 이름 없으면 crewId(직원번호) fallback.
+  // 스케줄 crew 배열에서 좌석별 이름 추출 — 이름 없으면 crewId(직원번호) fallback.
   const findCrewName = (
     crew: Schedule["crew"],
     role: "C" | "F",
   ): string => {
-    const member = (crew ?? []).find(
-      (c) => (c.role ?? "").toUpperCase() === role,
-    );
+    const member = findCrewBySeat(crew, role);
     if (!member?.crewId) return "";
     return crewById.get(member.crewId) ?? member.crewId;
+  };
+  // 스케줄 crew 배열에서 좌석별 mission 추출.
+  const findCrewMission = (
+    crew: Schedule["crew"],
+    role: "C" | "F",
+  ): string | null => {
+    const member = findCrewBySeat(crew, role);
+    return member?.mission ?? null;
   };
 
   const [form, setForm] = React.useState<FormState>(emptyForm);
@@ -846,7 +850,9 @@ export function ReservationDetailPanel({
             (a) => a.registrationNo === s.aircraftId,
           )?.aircraftModel,
           pic: findCrewName(s.crew, "C"),
+          picMission: findCrewMission(s.crew, "C"),
           sic: findCrewName(s.crew, "F"),
+          sicMission: findCrewMission(s.crew, "F"),
           status: s.status ?? "PENDING",
           past: isSchedulePast(s.flightDate, s.eta, s.etd, now),
           scheduleId: s.id,
@@ -1808,8 +1814,19 @@ export function ReservationDetailPanel({
                                 {/* 기장(PIC) */}
                                 <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {row.pic ? (
-                                    <span className="text-xs text-foreground">
+                                    <span className="inline-flex items-center gap-1 text-xs text-foreground">
                                       {row.pic}
+                                      {row.picMission && (
+                                        <Badge
+                                          variant="outline"
+                                          className={cn(
+                                            "px-1.5 font-mono text-xs",
+                                            getStatusConfig(MISSION_TYPE, row.picMission).color,
+                                          )}
+                                        >
+                                          {row.picMission}
+                                        </Badge>
+                                      )}
                                     </span>
                                   ) : (
                                     <span className="text-muted-foreground">
@@ -1820,8 +1837,19 @@ export function ReservationDetailPanel({
                                 {/* 부기장(SIC) */}
                                 <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {row.sic ? (
-                                    <span className="text-xs text-foreground">
+                                    <span className="inline-flex items-center gap-1 text-xs text-foreground">
                                       {row.sic}
+                                      {row.sicMission && (
+                                        <Badge
+                                          variant="outline"
+                                          className={cn(
+                                            "px-1.5 font-mono text-xs",
+                                            getStatusConfig(MISSION_TYPE, row.sicMission).color,
+                                          )}
+                                        >
+                                          {row.sicMission}
+                                        </Badge>
+                                      )}
                                     </span>
                                   ) : (
                                     <span className="text-muted-foreground">

@@ -37,7 +37,7 @@ import {
   useUploadDocument,
   getDocumentFileUrl,
 } from "@/services/documents";
-import { SCHEDULE_STATUS } from "@/lib/status";
+import { SCHEDULE_STATUS, MISSION_TYPE, getStatusConfig } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SpeedKt } from "@/components/common/dual-unit";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -46,6 +46,7 @@ import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-
 import type { AircraftLogbookRow } from "@/components/fleet-schedule/aircraft-logbook-pdf-document";
 import { generateAircraftLogbookPdfBlob } from "@/lib/aircraft-logbook-pdf";
 import { safePdfFilename } from "@/lib/pdf-utils";
+import { findCrewBySeat } from "@/lib/crew-seat";
 
 interface FleetScheduleDetailPanelProps {
   aircraft: Aircraft;
@@ -242,16 +243,22 @@ export function FleetScheduleDetailPanel({
     return m;
   })();
 
-  // 스케줄 crew 배열에서 역할별 이름 — 이름 없으면 crewByEmpNo lookup, 그래도 없으면 crewId(직원번호).
+  // 스케줄 crew 배열에서 좌석별 이름 — 이름 없으면 crewByEmpNo lookup, 그래도 없으면 crewId(직원번호).
   const crewNameByRole = (
     crew: ScheduleCrew[] | undefined,
     role: "C" | "F",
   ): string => {
-    const entry = (crew ?? []).find(
-      (c) => (c.role ?? "").toUpperCase() === role,
-    );
+    const entry = findCrewBySeat(crew, role);
     if (!entry?.crewId) return "";
     return entry.crewName ?? crewByEmpNo.get(entry.crewId) ?? entry.crewId;
+  };
+  // 스케줄 crew 배열에서 좌석별 mission 추출.
+  const crewMissionByRole = (
+    crew: ScheduleCrew[] | undefined,
+    role: "C" | "F",
+  ): string | null => {
+    const entry = findCrewBySeat(crew, role);
+    return entry?.mission ?? null;
   };
 
   // 이 기체에 배정된 스케줄 필터 — aircraftId 로 직접 매칭 (1:1)
@@ -264,9 +271,7 @@ export function FleetScheduleDetailPanel({
       crew: ScheduleCrew[] | undefined,
       role: "C" | "F",
     ): string => {
-      const entry = (crew ?? []).find(
-        (c) => (c.role ?? "").toUpperCase() === role,
-      );
+      const entry = findCrewBySeat(crew, role);
       if (!entry?.crewId) return "";
       return entry.crewName ?? crewByEmpNo.get(entry.crewId) ?? entry.crewId;
     };
@@ -986,7 +991,9 @@ export function FleetScheduleDetailPanel({
                             const etaText = formatLocalTime(s.eta);
                             const dur = formatScheduleDuration(etdText, etaText);
                             const pic = crewNameByRole(s.crew, "C");
+                            const picMission = crewMissionByRole(s.crew, "C");
                             const sic = crewNameByRole(s.crew, "F");
+                            const sicMission = crewMissionByRole(s.crew, "F");
                             // 새 탭의 /schedule 리스트가 이 스케줄과 동일하게 보이도록
                             // 해당 운항일(flightDate)로 필터링(date 쿼리 → dateRange from=to).
                             const openInSchedule = () =>
@@ -1059,8 +1066,19 @@ export function FleetScheduleDetailPanel({
                                 {/* 기장(PIC) */}
                                 <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {pic ? (
-                                    <span className="text-xs text-foreground">
+                                    <span className="inline-flex items-center gap-1 text-xs text-foreground">
                                       {pic}
+                                      {picMission && (
+                                        <Badge
+                                          variant="outline"
+                                          className={cn(
+                                            "px-1.5 font-mono text-xs",
+                                            getStatusConfig(MISSION_TYPE, picMission).color,
+                                          )}
+                                        >
+                                          {picMission}
+                                        </Badge>
+                                      )}
                                     </span>
                                   ) : (
                                     <span className="text-muted-foreground">
@@ -1071,8 +1089,19 @@ export function FleetScheduleDetailPanel({
                                 {/* 부기장(SIC) */}
                                 <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
                                   {sic ? (
-                                    <span className="text-xs text-foreground">
+                                    <span className="inline-flex items-center gap-1 text-xs text-foreground">
                                       {sic}
+                                      {sicMission && (
+                                        <Badge
+                                          variant="outline"
+                                          className={cn(
+                                            "px-1.5 font-mono text-xs",
+                                            getStatusConfig(MISSION_TYPE, sicMission).color,
+                                          )}
+                                        >
+                                          {sicMission}
+                                        </Badge>
+                                      )}
                                     </span>
                                   ) : (
                                     <span className="text-muted-foreground">

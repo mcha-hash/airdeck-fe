@@ -11,7 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/status-badge";
-import { CREW_ROLE, SCHEDULE_STATUS } from "@/lib/status";
+import { CREW_ROLE, MISSION_TYPE, SCHEDULE_STATUS, getStatusConfig } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
@@ -320,6 +320,17 @@ export function FlightPopover({
                       >
                         {role || "—"}
                       </Badge>
+                      {c.mission && (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "px-1.5 py-0 h-5 font-mono text-xs shrink-0",
+                            getStatusConfig(MISSION_TYPE, c.mission).color,
+                          )}
+                        >
+                          {c.mission}
+                        </Badge>
+                      )}
                       <span className="text-xs text-foreground font-medium truncate">
                         {master?.crewName ?? (
                           <span className="font-mono text-muted-foreground">

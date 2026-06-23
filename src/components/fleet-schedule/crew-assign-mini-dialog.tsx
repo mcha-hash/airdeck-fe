@@ -23,7 +23,11 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CrewCombobox } from "@/components/common/domain-comboboxes";
-import { CREW_ROLE, statusLabel } from "@/lib/status";
+import {
+  MISSION_TYPE,
+  getStatusConfig,
+  statusLabel,
+} from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 import {
@@ -71,6 +75,8 @@ export interface CandidateInfo {
   name: string;
   recentHours: number;
   busy: boolean;
+  /** 해당 승무원의 crewRole — 배정 요청 시 role 필드로 전송 */
+  role: string;
 }
 
 export function computeCandidatesByRole(params: {
@@ -86,7 +92,7 @@ export function computeCandidatesByRole(params: {
   const myEta = toMinutes(formatLocalTime(schedule.eta));
   const scheduleId = schedule.id;
 
-  // 시간대 충돌 lookup
+  // 시간대 충돌 lookup — 겹치는 운항에 배정된 승무원은 좌석 무관 모두 busy
   const busyEmployeeNos = new Set<string>();
   if (flightDate && myEtd != null && myEta != null) {
     for (const other of allSchedules) {
@@ -98,10 +104,7 @@ export function computeCandidatesByRole(params: {
       if (oEtd == null || oEta == null) continue;
       if (!overlaps(myEtd, myEta, oEtd, oEta)) continue;
       for (const c of other.crew ?? []) {
-        const r = (c.role ?? "").toUpperCase();
-        if ((r === "C" || r === "F") && c.crewId) {
-          busyEmployeeNos.add(c.crewId);
-        }
+        if (c.crewId) busyEmployeeNos.add(c.crewId);
       }
     }
   }
@@ -110,6 +113,19 @@ export function computeCandidatesByRole(params: {
   const selfAssigned = new Set(
     (crews ?? []).map((c) => c.crewId).filter((k): k is string => !!k),
   );
+
+  // 이미 배정된 crew 들의 hatecrew 합집합 — 양방향 배제용
+  const crewMasterByEmpNo = new Map<string, Crew>();
+  for (const c of crewMaster) {
+    if (c.employeeNo) crewMasterByEmpNo.set(c.employeeNo, c);
+  }
+  const assignedHatecrewUnion = new Set<string>();
+  for (const empNo of selfAssigned) {
+    const master = crewMasterByEmpNo.get(empNo);
+    for (const hc of master?.hatecrew ?? []) {
+      assignedHatecrewUnion.add(hc);
+    }
+  }
 
   // 만료일 가드
   const expiryOk = (expiry: string | undefined | null): boolean => {
@@ -159,13 +175,24 @@ export function computeCandidatesByRole(params: {
   }
 
   for (const role of targetRoles) {
+    // role 은 이제 좌석 코드(C/F)로 취급 — availableMission 으로 자격 판정
+    const seat = role.toUpperCase();
     const eligible = crewMaster.filter((c) => {
       if (!c.employeeNo) return false;
       if (selfAssigned.has(c.employeeNo)) return false;
       if ((c.status ?? "").toUpperCase() !== "ACTIVE") return false;
-      if ((c.crewRole ?? "").toUpperCase() !== role) return false;
+      // 자격 필터: 해당 좌석을 수행할 수 있는 사람(crewRole 무관)
+      if (
+        !(c.availableMission ?? []).map((m) => m.toUpperCase()).includes(seat)
+      )
+        return false;
       if (!expiryOk(c.licenseExpiry)) return false;
       if (!expiryOk(c.medicalExpiry)) return false;
+      // hatecrew 양방향 배제
+      // 1) 후보 자신의 hatecrew 에 이미 배정된 사람 포함
+      if ((c.hatecrew ?? []).some((hc) => selfAssigned.has(hc))) return false;
+      // 2) 이미 배정된 누군가가 후보를 hate
+      if (assignedHatecrewUnion.has(c.employeeNo)) return false;
       return true;
     });
 
@@ -187,6 +214,7 @@ export function computeCandidatesByRole(params: {
       name: c.crewName ?? c.employeeNo!,
       recentHours: calcRecent30dHours(c.employeeNo!),
       busy: busyEmployeeNos.has(c.employeeNo!),
+      role: (c.crewRole ?? "").toUpperCase(),
     }));
   }
 
@@ -209,10 +237,9 @@ interface RecommendPanelProps {
   crews: Schedule["crew"];
   crewMaster: Crew[];
   flightDate: string | undefined;
-  aircraftType: string | undefined;
-  selectedC: string;
-  selectedF: string;
-  onSelect: (role: string, employeeNo: string) => void;
+  mission: string;
+  selected: string;
+  onSelect: (employeeNo: string) => void;
 }
 
 function RecommendPanel({
@@ -220,9 +247,8 @@ function RecommendPanel({
   crews,
   crewMaster,
   flightDate,
-  aircraftType,
-  selectedC,
-  selectedF,
+  mission,
+  selected,
   onSelect,
 }: RecommendPanelProps) {
   const { t } = useLanguage();
@@ -238,21 +264,28 @@ function RecommendPanel({
     if (c.employeeNo) crewMasterMap.set(c.employeeNo, c);
   }
 
-  const renderSection = (role: string) => {
-    const list = candidates[role] ?? [];
-    const isAlreadyAssigned = (crews ?? []).some(
-      (c) => (c.role ?? "").toUpperCase() === role,
-    );
-    const capped = list.slice(0, RECOMMEND_CAP);
-    const overflow = list.length - RECOMMEND_CAP;
+  const list = candidates[mission] ?? [];
+  // singleton(C/F)일 때만 "이미 배정됨" 차단 표시. S/T/H/O/DISP 는 복수 허용.
+  const isSingleton = SINGLETON_ROLES.has(mission);
+  const isAlreadyAssigned =
+    isSingleton &&
+    (crews ?? []).some((c) => (c.mission ?? "").toUpperCase() === mission);
+  const capped = list.slice(0, RECOMMEND_CAP);
+  const overflow = list.length - RECOMMEND_CAP;
 
-    return (
-      <div key={role} className="space-y-1.5">
-        {/* 섹션 헤더 */}
+  const missionLabel = MISSION_TYPE[mission]
+    ? statusLabel(t, MISSION_TYPE[mission].label)
+    : mission;
+
+  return (
+    <div className="space-y-3">
+      {/* 단일 섹션 (mission Select 는 ScrollArea 바깥 헤더에서 렌더 — 보더/링 클리핑 회피) */}
+      <div className="space-y-1.5 mx-1">
         <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {role === "C"
-            ? t({ ko: `기장(C) 후보 (${list.length})`, en: `Captain (C) Candidates (${list.length})` })
-            : t({ ko: `부기장(F) 후보 (${list.length})`, en: `First Officer (F) Candidates (${list.length})` })}
+          {t({
+            ko: `${missionLabel} 후보 (${list.length})`,
+            en: `${missionLabel} Candidates (${list.length})`,
+          })}
         </h4>
 
         {isAlreadyAssigned ? (
@@ -267,65 +300,17 @@ function RecommendPanel({
           <ul className="space-y-1">
             {capped.map((candidate, idx) => {
               const master = crewMasterMap.get(candidate.employeeNo);
-              const isSelected =
-                role === "C"
-                  ? selectedC === candidate.employeeNo
-                  : selectedF === candidate.employeeNo;
+              const isSelected = selected === candidate.employeeNo;
 
               // advisory 배지 계산
               const badges: React.ReactNode[] = [];
-
-              // 담당기종 칩 — 항상 노출
-              // 기종 목록이 있으면 칩으로 표시(매칭 기종 emerald ✓ / 그 외 neutral), 없으면 licenseType 중립 칩 fallback
-              if (master?.ratedAircraftTypes && master.ratedAircraftTypes.length > 0) {
-                const MAX_TYPES = 3;
-                const types = master.ratedAircraftTypes;
-                const shown = types.slice(0, MAX_TYPES);
-                const overflow = types.length - MAX_TYPES;
-                for (const typ of shown) {
-                  const isMatch = !!aircraftType && typ === aircraftType;
-                  badges.push(
-                    <span
-                      key={`type-${typ}`}
-                      className={cn(
-                        "inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium",
-                        isMatch
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {isMatch ? `${typ} ✓` : typ}
-                    </span>,
-                  );
-                }
-                if (overflow > 0) {
-                  badges.push(
-                    <span
-                      key="type-overflow"
-                      className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground"
-                    >
-                      +{overflow}
-                    </span>,
-                  );
-                }
-              } else if (master?.licenseType) {
-                // 기종 정보 없으면 면허 종류(ATPL/CPL 등) 중립 칩으로 fallback
-                badges.push(
-                  <span
-                    key="licenseType"
-                    className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground"
-                  >
-                    {master.licenseType}
-                  </span>,
-                );
-              }
 
               // 시간대 겹침
               if (candidate.busy) {
                 badges.push(
                   <span
                     key="busy"
-                    className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
                   >
                     ⚠ {t({ ko: "시간대 겹침", en: "Time conflict" })}
                   </span>,
@@ -339,7 +324,7 @@ function RecommendPanel({
                   badges.push(
                     <span
                       key="license"
-                      className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
                     >
                       ⚠ {t({ ko: "라이선스", en: "License" })} D-{diff}
                     </span>,
@@ -354,7 +339,7 @@ function RecommendPanel({
                   badges.push(
                     <span
                       key="medical"
-                      className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
                     >
                       ⚠ {t({ ko: "신검", en: "Medical" })} D-{diff}
                     </span>,
@@ -362,7 +347,7 @@ function RecommendPanel({
                 }
               }
 
-              // 동승금지: 이 크루의 hatecrew 배열 vs 현재 배정된 crewId 교집합
+              // 동승금지
               const hasPairingBlock =
                 master?.hatecrew &&
                 master.hatecrew.some((hc) => assignedCrewIds.has(hc));
@@ -370,7 +355,7 @@ function RecommendPanel({
                 badges.push(
                   <span
                     key="hatecrew"
-                    className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-red-500/10 text-red-600 border border-red-500/20 dark:text-red-400 dark:border-red-500/30"
                   >
                     ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
                   </span>,
@@ -381,18 +366,18 @@ function RecommendPanel({
                 <li key={candidate.employeeNo}>
                   <button
                     type="button"
-                    onClick={() => onSelect(role, candidate.employeeNo)}
+                    onClick={() => onSelect(candidate.employeeNo)}
                     className={cn(
-                      "w-full text-left rounded-lg border px-2.5 py-2 transition-colors",
-                      "hover:bg-accent hover:border-accent-foreground/20",
+                      "w-full text-left rounded-lg border px-2.5 py-2 transition-all",
+                      "hover:bg-accent hover:border-primary/30 hover:shadow-sm",
                       isSelected
-                        ? "bg-primary/10 border-primary/40 ring-1 ring-primary/30"
+                        ? "bg-primary/5 border-primary shadow-md"
                         : "bg-muted/20 border-border",
                     )}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       {/* 순위 번호 */}
-                      <span className="text-[10px] font-mono text-muted-foreground shrink-0 w-4 text-right">
+                      <span className="text-xs font-mono text-muted-foreground shrink-0 w-4 text-right">
                         {idx + 1}.
                       </span>
                       {/* 이름 */}
@@ -406,16 +391,31 @@ function RecommendPanel({
                       {/* 최근 30일 비행시간 배지 */}
                       <Badge
                         variant="secondary"
-                        className="text-[10px] h-4 px-1.5 shrink-0 font-mono"
+                        className="text-xs h-5 px-1.5 shrink-0 font-mono"
                       >
                         {candidate.recentHours.toFixed(1)}h
                       </Badge>
                     </div>
                     {/* 사번 */}
                     <div className="mt-0.5 pl-6 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] font-mono text-muted-foreground">
+                      <span className="text-xs font-mono text-muted-foreground">
                         {candidate.employeeNo}
                       </span>
+                      {master?.availableMission &&
+                      master.availableMission.length > 0
+                        ? master.availableMission.map((code) => (
+                            <Badge
+                              key={`mission-${code}`}
+                              variant="outline"
+                              className={cn(
+                                "px-1.5 font-mono text-xs",
+                                getStatusConfig(MISSION_TYPE, code).color,
+                              )}
+                            >
+                              {code}
+                            </Badge>
+                          ))
+                        : null}
                       {badges}
                     </div>
                   </button>
@@ -423,21 +423,13 @@ function RecommendPanel({
               );
             })}
             {overflow > 0 && (
-              <li className="px-1 text-[10px] text-muted-foreground">
+              <li className="px-1 text-xs text-muted-foreground">
                 {t({ ko: `+${overflow}명 더`, en: `+${overflow} more` })}
               </li>
             )}
           </ul>
         )}
       </div>
-    );
-  };
-
-  return (
-    <div className="space-y-4">
-      {renderSection("C")}
-      <Separator />
-      {renderSection("F")}
     </div>
   );
 }
@@ -445,7 +437,9 @@ function RecommendPanel({
 export function CrewAssignMiniDialog({
   schedule,
   allSchedules = [],
-  aircraftType,
+  // aircraftType prop은 외부 시그니처 유지 목적으로 선언되어 있으나 현재 UI에서 미사용.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  aircraftType: _aircraftType,
   onOpenChange,
 }: CrewAssignMiniDialogProps) {
   const { t } = useLanguage();
@@ -458,52 +452,79 @@ export function CrewAssignMiniDialog({
   const { data: crewMaster = [] } = useCrewList({});
   // Auto Assign 진행 표시 (silent retry 동안 버튼 spinner)
   const [autoAssigning, setAutoAssigning] = React.useState(false);
-  // 추천 패널 토글
+  // 추천 패널 토글 — 기본 닫힘
   const [showRecommend, setShowRecommend] = React.useState(false);
-  // 추천 패널 2-슬롯 선택 상태
-  const [selectedC, setSelectedC] = React.useState<string>("");
-  const [selectedF, setSelectedF] = React.useState<string>("");
+  // 추천 패널 — 선택된 mission(좌석) + 단일 선택 employeeNo
+  const [recommendMission, setRecommendMission] = React.useState<string>("C");
+  const [selectedRecommend, setSelectedRecommend] = React.useState<string>("");
   // 선택 확정 진행 표시
   const [confirmingRecommend, setConfirmingRecommend] = React.useState(false);
 
   // schedule.crew 사용 — invalidate 후 list 가 재fetch 되어 최신 반영
   const crews = schedule?.crew ?? [];
 
-  const [role, setRole] = React.useState<string>("C");
+  // 수동 추가 폼 — mission(좌석) 기반. role 은 선택된 승무원 crewRole 로 자동 전송.
+  const [mission, setMission] = React.useState<string>("C");
   const [crewId, setCrewId] = React.useState<string>("");
 
-  // schedule 변경 시 (Dialog 재오픈) 결손 role 자동 선택 + 입력 reset + 추천 패널 닫기
+  // schedule 변경 시 (Dialog 재오픈) 결손 좌석(mission) 자동 선택 + 입력 reset + 추천 패널 닫기
   React.useEffect(() => {
     if (!open) return;
     const currentCrews = schedule?.crew ?? [];
-    const nextRole = !currentCrews.some(
-      (c) => (c.role ?? "").toUpperCase() === "C",
+    const nextMission = !currentCrews.some(
+      (c) => (c.mission ?? "").toUpperCase() === "C",
     )
       ? "C"
-      : !currentCrews.some((c) => (c.role ?? "").toUpperCase() === "F")
+      : !currentCrews.some((c) => (c.mission ?? "").toUpperCase() === "F")
         ? "F"
-        : "DISP";
-    setRole(nextRole);
+        : "C";
+    setMission(nextMission);
     setCrewId("");
     setShowRecommend(false);
-    setSelectedC("");
-    setSelectedF("");
+    setRecommendMission(nextMission);
+    setSelectedRecommend("");
   }, [schedule, open]);
 
   // 사번 → 크루 마스터 lookup
-  const crewByEmployeeNo = new Map<string, { crewName?: string }>();
+  const crewByEmployeeNo = new Map<
+    string,
+    { crewName?: string; crewRole?: string }
+  >();
   for (const c of crewMaster) {
-    if (c.employeeNo) crewByEmployeeNo.set(c.employeeNo, { crewName: c.crewName });
+    if (c.employeeNo)
+      crewByEmployeeNo.set(c.employeeNo, {
+        crewName: c.crewName,
+        crewRole: c.crewRole,
+      });
   }
 
   const assignedKeys = crews
     .map((c) => c.crewId)
     .filter((k): k is string => typeof k === "string" && k.length > 0);
 
-  // 현재 role 이 singleton 인데 이미 차있으면 disable
-  const currentRoleTaken =
-    SINGLETON_ROLES.has(role) &&
-    crews.some((c) => (c.role ?? "").toUpperCase() === role);
+  // 수동 추가 콤보박스용 — 이미 배정된 crew 와 동승금지(hatecrew) 충돌하는 사번(양방향).
+  // 제외하지 않고 경고 배지로 표시(선택 시 BE 409 가 최종 차단).
+  const assignedKeySet = new Set(assignedKeys);
+  const assignedHatecrewUnionAdd = new Set<string>();
+  for (const c of crewMaster) {
+    if (c.employeeNo && assignedKeySet.has(c.employeeNo)) {
+      for (const hc of c.hatecrew ?? []) assignedHatecrewUnionAdd.add(hc);
+    }
+  }
+  const hatecrewWarnKeys = crewMaster
+    .filter(
+      (c) =>
+        c.employeeNo &&
+        !assignedKeySet.has(c.employeeNo) &&
+        ((c.hatecrew ?? []).some((hc) => assignedKeySet.has(hc)) ||
+          assignedHatecrewUnionAdd.has(c.employeeNo)),
+    )
+    .map((c) => c.employeeNo!);
+
+  // 현재 좌석(mission)이 singleton(C/F)인데 이미 차있으면 disable
+  const currentMissionTaken =
+    SINGLETON_ROLES.has(mission) &&
+    crews.some((c) => (c.mission ?? "").toUpperCase() === mission);
 
   // 추천 패널용 후보 계산 (showRecommend 일 때만 유효하게 사용)
   const recommendCandidates: Record<string, CandidateInfo[]> =
@@ -513,17 +534,17 @@ export function CrewAssignMiniDialog({
           crews,
           allSchedules,
           schedule,
-          targetRoles: ["C", "F"],
+          targetRoles: [recommendMission],
         })
-      : { C: [], F: [] };
+      : {};
 
   // ─── Auto Assign — v2 룰 ────────────────────────────────────────────────────
   const handleAutoAssign = async () => {
     if (!schedule || !scheduleId) return;
 
-    // 결손 role 식별 (C/F 중 빈 자리)
+    // 결손 좌석 식별 (C/F 중 빈 자리) — mission 기준
     const targetRoles = (["C", "F"] as const).filter(
-      (r) => !crews.some((c) => (c.role ?? "").toUpperCase() === r),
+      (r) => !crews.some((c) => (c.mission ?? "").toUpperCase() === r),
     );
     if (targetRoles.length === 0) {
       toast.info(
@@ -560,6 +581,7 @@ export function CrewAssignMiniDialog({
     const picked: {
       crewId: string;
       role: string;
+      seat: string;
       name: string;
       recentHours: number;
     }[] = [];
@@ -573,15 +595,38 @@ export function CrewAssignMiniDialog({
         let assigned = false;
         for (const candidate of sorted.slice(0, MAX_TRY_PER_ROLE)) {
           const empNo = candidate.employeeNo;
+
+          // in-loop hatecrew 가드: 이번 run 에서 이미 pick 된 crew 와 충돌 여부 확인
+          const pickedHatecrewUnion = new Set<string>();
+          for (const p of picked) {
+            const pMaster = crewMaster.find((cm) => cm.employeeNo === p.crewId);
+            for (const hc of pMaster?.hatecrew ?? []) {
+              pickedHatecrewUnion.add(hc);
+            }
+          }
+          // 후보가 pick 된 누군가를 hate 하거나, pick 된 누군가가 후보를 hate 하면 skip
+          const candidateMaster = crewMaster.find(
+            (cm) => cm.employeeNo === empNo,
+          );
+          const candidateHatespicked = (candidateMaster?.hatecrew ?? []).some(
+            (hc) => picked.some((p) => p.crewId === hc),
+          );
+          if (candidateHatespicked || pickedHatecrewUnion.has(empNo)) {
+            console.warn(`[auto-assign] hatecrew conflict skip ${r}=${empNo}`);
+            continue;
+          }
+
           try {
+            // mission=좌석(r), role=해당 승무원의 crewRole
             await assignCrew(
               scheduleId,
-              { crewId: empNo, role: r },
+              { crewId: empNo, role: candidate.role || r, mission: r },
               { skipErrorToast: true },
             );
             picked.push({
               crewId: empNo,
-              role: r,
+              role: candidate.role || r,
+              seat: r,
               name: candidate.name,
               recentHours: candidate.recentHours,
             });
@@ -618,7 +663,7 @@ export function CrewAssignMiniDialog({
       return;
     }
     const summary = picked
-      .map((p) => `${p.role}=${p.name}(30d ${p.recentHours.toFixed(1)}h)`)
+      .map((p) => `${p.seat}=${p.name}(30d ${p.recentHours.toFixed(1)}h)`)
       .join(", ");
     if (rejectedRoles.length > 0) {
       toast.warning(
@@ -638,25 +683,33 @@ export function CrewAssignMiniDialog({
   };
 
   const handleAdd = async () => {
-    if (!crewId || !role) {
+    if (!crewId || !mission) {
       toast.error(
         t({
-          ko: "역할과 승무원을 선택해주세요.",
-          en: "Please select role and crew.",
+          ko: "임무와 승무원을 선택해주세요.",
+          en: "Please select mission and crew.",
         }),
       );
       return;
     }
-    if (currentRoleTaken) {
+    if (currentMissionTaken) {
       toast.error(
         t({
-          ko: `${role} 는 이미 배정되어 있습니다.`,
-          en: `${role} is already assigned.`,
+          ko: `${mission} 좌석은 이미 배정되어 있습니다.`,
+          en: `Mission ${mission} (seat) is already assigned.`,
         }),
       );
       return;
     }
-    const body: CrewAssignRequest = { crewId, role };
+    // role = 선택된 승무원의 crewRole 자동, mission = 좌석.
+    const crewRole = (
+      crewByEmployeeNo.get(crewId)?.crewRole ?? ""
+    ).toUpperCase();
+    const body: CrewAssignRequest = {
+      crewId,
+      role: crewRole || mission,
+      mission,
+    };
     try {
       await assignMutation.mutateAsync(body);
       toast.success(
@@ -679,81 +732,52 @@ export function CrewAssignMiniDialog({
     }
   };
 
-  // 추천 카드 클릭 → 슬롯 토글 (하단 폼 무관)
-  const handleRecommendSelect = (role: string, empNo: string) => {
-    if (role === "C") {
-      setSelectedC((prev) => (prev === empNo ? "" : empNo));
-    } else {
-      setSelectedF((prev) => (prev === empNo ? "" : empNo));
-    }
+  // 추천 카드 클릭 → 단일 토글 (하단 폼 무관)
+  const handleRecommendSelect = (empNo: string) => {
+    setSelectedRecommend((prev) => (prev === empNo ? "" : empNo));
   };
 
-  // 선택 확정 — selectedC/F 를 한 번에 배정
+  // 선택 확정 — selectedRecommend 1명 배정
   const handleConfirmRecommend = async () => {
-    if (!scheduleId) return;
+    if (!scheduleId || !selectedRecommend) return;
 
-    // 배정 목록 구성: 선택됐고 해당 role 이 미배정인 경우만
-    const toAssign: { crewId: string; role: string }[] = [];
+    // singleton(C/F)인데 이미 좌석 차있으면 차단
     if (
-      selectedC &&
-      !crews.some((c) => (c.role ?? "").toUpperCase() === "C")
+      SINGLETON_ROLES.has(recommendMission) &&
+      crews.some((c) => (c.mission ?? "").toUpperCase() === recommendMission)
     ) {
-      toAssign.push({ crewId: selectedC, role: "C" });
+      toast.error(
+        t({
+          ko: `${recommendMission} 좌석은 이미 배정되어 있습니다.`,
+          en: `Mission ${recommendMission} is already assigned.`,
+        }),
+      );
+      return;
     }
-    if (
-      selectedF &&
-      !crews.some((c) => (c.role ?? "").toUpperCase() === "F")
-    ) {
-      toAssign.push({ crewId: selectedF, role: "F" });
-    }
-    if (toAssign.length === 0) return;
+
+    const crewRole = (
+      crewByEmployeeNo.get(selectedRecommend)?.crewRole ?? recommendMission
+    ).toUpperCase();
 
     setConfirmingRecommend(true);
-    const succeeded: string[] = [];
-    const failed: string[] = [];
     try {
-      for (const item of toAssign) {
-        try {
-          await assignCrew(scheduleId, { crewId: item.crewId, role: item.role });
-          succeeded.push(item.role);
-        } catch (err) {
-          console.error(`[confirm-recommend] failed ${item.role}=${item.crewId}`, err);
-          failed.push(item.role);
-        }
-      }
-    } finally {
-      setConfirmingRecommend(false);
+      await assignCrew(scheduleId, {
+        crewId: selectedRecommend,
+        role: crewRole,
+        mission: recommendMission,
+      });
+      setSelectedRecommend("");
       qc.invalidateQueries({ queryKey: scheduleKeys.crews(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
-    }
-
-    if (succeeded.length > 0) {
-      setSelectedC("");
-      setSelectedF("");
-    }
-
-    if (failed.length === 0) {
-      toast.success(
-        t({
-          ko: `배정 완료: ${succeeded.join(", ")}`,
-          en: `Assigned: ${succeeded.join(", ")}`,
-        }),
+      toast.success(t({ ko: "배정 완료", en: "Assigned" }));
+    } catch (err) {
+      console.error(
+        `[confirm-recommend] failed ${recommendMission}=${selectedRecommend}`,
+        err,
       );
-    } else if (succeeded.length > 0) {
-      toast.warning(
-        t({
-          ko: `일부 배정 완료: ${succeeded.join(", ")} / 실패: ${failed.join(", ")}`,
-          en: `Partially assigned: ${succeeded.join(", ")} / failed: ${failed.join(", ")}`,
-        }),
-      );
-    } else {
-      toast.error(
-        t({
-          ko: `배정 실패: ${failed.join(", ")}`,
-          en: `Assignment failed: ${failed.join(", ")}`,
-        }),
-      );
+    } finally {
+      setConfirmingRecommend(false);
     }
   };
 
@@ -761,8 +785,8 @@ export function CrewAssignMiniDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "sm:max-w-[420px] max-h-[85vh] grid-rows-[auto_minmax(0,1fr)_auto] transition-[max-width,transform] duration-200",
-          showRecommend && "sm:max-w-[776px] sm:translate-x-[calc(-50%+178px)]",
+          "sm:max-w-[420px] max-h-[85vh] grid-rows-[auto_minmax(0,1fr)_auto] transition-[max-width] duration-200",
+          showRecommend && "sm:max-w-[820px]",
         )}
       >
         <DialogHeader className="pb-1">
@@ -775,11 +799,13 @@ export function CrewAssignMiniDialog({
                 <span className="font-mono font-medium text-foreground">
                   {schedule?.scheduleNo ?? "-"}
                 </span>
-                {schedule?.departureHeliportId && schedule?.arrivalHeliportId && (
-                  <span className="font-mono ml-1.5">
-                    · {schedule.departureHeliportId} → {schedule.arrivalHeliportId}
-                  </span>
-                )}
+                {schedule?.departureHeliportId &&
+                  schedule?.arrivalHeliportId && (
+                    <span className="font-mono ml-1.5">
+                      · {schedule.departureHeliportId} →{" "}
+                      {schedule.arrivalHeliportId}
+                    </span>
+                  )}
                 {schedule?.flightDate && (
                   <span className="ml-1.5">· {schedule.flightDate}</span>
                 )}
@@ -792,7 +818,7 @@ export function CrewAssignMiniDialog({
         <div className="flex flex-col md:flex-row gap-4 min-h-0">
           {/* 좌측: 기존 섹션 전체 — 고정 폭(추천 펼침 시에도 Assigned 영역이 넓어지지 않도록 flex-1 대신 고정).
               px-1.5: overflow-y-auto 가 가로축까지 clip 하므로 콤보박스/셀렉트 포커스 링·보더가 잘리지 않게 좌우 여백 확보. */}
-          <div className="w-full md:w-[372px] md:flex-none min-w-0 min-h-0 overflow-y-auto px-1.5 space-y-0">
+          <div className="w-full md:flex-1 md:basis-0 min-w-0 min-h-0 overflow-y-auto px-1.5 space-y-0">
             {/* 현재 배정 리스트 */}
             <section className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -837,9 +863,8 @@ export function CrewAssignMiniDialog({
                     onClick={() => {
                       setShowRecommend((v) => {
                         if (v) {
-                          // 패널을 닫을 때 슬롯 초기화
-                          setSelectedC("");
-                          setSelectedF("");
+                          // 패널을 닫을 때 선택 초기화
+                          setSelectedRecommend("");
                         }
                         return !v;
                       });
@@ -867,8 +892,8 @@ export function CrewAssignMiniDialog({
                 <ul className="space-y-1.5">
                   {crews.map((c, idx) => {
                     const cid = c.crewId ?? `__idx_${idx}`;
-                    const r = (c.role ?? "").toUpperCase();
-                    const roleConfig = CREW_ROLE[r];
+                    const seat = (c.mission ?? "").toUpperCase();
+                    const missionConfig = MISSION_TYPE[seat];
                     const master = c.crewId
                       ? crewByEmployeeNo.get(c.crewId)
                       : undefined;
@@ -881,10 +906,10 @@ export function CrewAssignMiniDialog({
                           variant="outline"
                           className={cn(
                             "text-xs h-5 px-1.5 font-semibold uppercase shrink-0",
-                            roleConfig?.color,
+                            missionConfig?.color,
                           )}
                         >
-                          {r || "—"}
+                          {seat || "—"}
                         </Badge>
                         <span className="text-sm font-medium flex-1 min-w-0 truncate">
                           {master?.crewName ?? (
@@ -927,36 +952,71 @@ export function CrewAssignMiniDialog({
                 {t({ ko: "승무원 추가", en: "Add Crew" })}
               </h3>
               <div className="flex flex-col gap-2">
-                <Select value={role} onValueChange={setRole}>
+                <Select
+                  value={mission}
+                  onValueChange={(v) => {
+                    setMission(v);
+                    setCrewId("");
+                  }}
+                >
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.keys(CREW_ROLE).map((k) => (
-                      <SelectItem key={k} value={k}>
-                        {statusLabel(t, CREW_ROLE[k].label)}
-                      </SelectItem>
-                    ))}
+                    {Object.keys(MISSION_TYPE).map((k) => {
+                      const taken =
+                        SINGLETON_ROLES.has(k) &&
+                        crews.some(
+                          (c) => (c.mission ?? "").toUpperCase() === k,
+                        );
+                      return (
+                        <SelectItem key={k} value={k} disabled={taken}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "h-4 px-1 font-mono text-[10px] leading-none",
+                                getStatusConfig(MISSION_TYPE, k).color,
+                              )}
+                            >
+                              {k}
+                            </Badge>
+                            <span>{statusLabel(t, MISSION_TYPE[k].label)}</span>
+                            {taken ? (
+                              <span className="text-muted-foreground text-xs">
+                                {t({ ko: "(배정됨)", en: "(assigned)" })}
+                              </span>
+                            ) : null}
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
                 <CrewCombobox
                   value={crewId}
                   onChange={(v) => setCrewId(v ?? "")}
-                  roleFilter={role}
+                  missionFilter={mission}
                   excludeEmployeeNos={assignedKeys}
+                  warnEmployeeNos={hatecrewWarnKeys}
                   className="h-9"
-                  placeholder={t({ ko: "승무원 검색", en: "Search crew" })}
+                  placeholder={t({
+                    ko: "수행 가능 승무원 검색",
+                    en: "Search eligible crew",
+                  })}
                 />
               </div>
               <Button
                 onClick={handleAdd}
-                disabled={!crewId || currentRoleTaken || assignMutation.isPending}
+                disabled={
+                  !crewId || currentMissionTaken || assignMutation.isPending
+                }
                 className="w-full"
               >
-                {currentRoleTaken
+                {currentMissionTaken
                   ? t({
-                      ko: `${role} 는 이미 배정됨`,
-                      en: `${role} already assigned`,
+                      ko: `${mission} 좌석 이미 배정됨`,
+                      en: `Mission ${mission} already assigned`,
                     })
                   : t({ ko: "추가", en: "Add" })}
               </Button>
@@ -965,19 +1025,65 @@ export function CrewAssignMiniDialog({
 
           {/* 우측: 추천 패널 */}
           {showRecommend && (
-            <div className="md:border-l md:pl-4 md:w-[340px] shrink-0 flex flex-col min-h-0">
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">
+            <div className="md:border-l md:pl-4 md:flex-1 md:basis-0 min-w-0 shrink-0 flex flex-col min-h-0">
+              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
                 {t({ ko: "추천 후보", en: "Recommendations" })}
               </h3>
+              {/* mission Select — ScrollArea 바깥(고정 헤더)에 둬 보더/포커스 링 클리핑 회피 + 스크롤 시 고정 */}
+              <div className="flex items-center gap-2 mb-3 px-0.5">
+                <span className="text-xs text-muted-foreground shrink-0">
+                  {t({ ko: "좌석", en: "Mission" })}
+                </span>
+                <Select
+                  value={recommendMission}
+                  onValueChange={(v) => {
+                    setRecommendMission(v);
+                    setSelectedRecommend("");
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.keys(MISSION_TYPE).map((k) => {
+                      const taken =
+                        SINGLETON_ROLES.has(k) &&
+                        crews.some(
+                          (c) => (c.mission ?? "").toUpperCase() === k,
+                        );
+                      return (
+                        <SelectItem key={k} value={k} disabled={taken}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "h-4 px-1 font-mono text-[10px] leading-none",
+                                getStatusConfig(MISSION_TYPE, k).color,
+                              )}
+                            >
+                              {k}
+                            </Badge>
+                            <span>{statusLabel(t, MISSION_TYPE[k].label)}</span>
+                            {taken ? (
+                              <span className="text-muted-foreground text-xs">
+                                {t({ ko: "(배정됨)", en: "(assigned)" })}
+                              </span>
+                            ) : null}
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
               <ScrollArea className="flex-1 min-h-0 -mr-2 pr-2">
                 <RecommendPanel
                   candidates={recommendCandidates}
                   crews={crews}
                   crewMaster={crewMaster}
                   flightDate={schedule?.flightDate}
-                  aircraftType={aircraftType}
-                  selectedC={selectedC}
-                  selectedF={selectedF}
+                  mission={recommendMission}
+                  selected={selectedRecommend}
                   onSelect={handleRecommendSelect}
                 />
               </ScrollArea>
@@ -986,7 +1092,7 @@ export function CrewAssignMiniDialog({
                 <Button
                   className="w-full"
                   onClick={handleConfirmRecommend}
-                  disabled={(!selectedC && !selectedF) || confirmingRecommend}
+                  disabled={!selectedRecommend || confirmingRecommend}
                 >
                   {confirmingRecommend
                     ? t({ ko: "배정 중…", en: "Assigning…" })

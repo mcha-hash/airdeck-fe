@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -22,7 +23,8 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { CrewCard } from "./crew-card";
 import { StatusBadge } from "@/components/common/status-badge";
-import { CREW_STATUS, CREW_ROLE } from "@/lib/status";
+import { CREW_STATUS, CREW_ROLE, MISSION_TYPE, getStatusConfig } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -64,7 +66,42 @@ export function CrewListPanel({
       { header: t({ ko: "이름", en: "Name" }), cell: (c) => c.crewName ?? "-" },
       {
         header: t({ ko: "역할", en: "Role" }),
-        cell: (c) => <StatusBadge config={CREW_ROLE} value={c.crewRole} />,
+        cell: (c) =>
+          c.crewRole ? (
+            <Badge
+              variant="outline"
+              className={cn(
+                "px-1.5 font-mono text-xs",
+                getStatusConfig(CREW_ROLE, c.crewRole).color
+              )}
+            >
+              {c.crewRole}
+            </Badge>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          ),
+      },
+      {
+        header: t({ ko: "임무", en: "Missions" }),
+        cell: (c) =>
+          c.availableMission && c.availableMission.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              {c.availableMission.map((code) => (
+                <Badge
+                  key={code}
+                  variant="outline"
+                  className={cn(
+                    "px-1.5 font-mono text-xs",
+                    getStatusConfig(MISSION_TYPE, code).color
+                  )}
+                >
+                  {code}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          ),
       },
       {
         header: t({ ko: "상태", en: "Status" }),
