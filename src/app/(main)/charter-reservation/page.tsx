@@ -143,10 +143,10 @@ function ReservationPageInner() {
         // 편별 호버 툴팁용 상세 — 콜사인/노선/시각 + PIC·SIC 결손 단계화(취소편 제외)
         const crew = s.crew ?? [];
         const hasPic = crew.some(
-          (c) => (c.role ?? "").toUpperCase() === "PIC",
+          (c) => (c.role ?? "").toUpperCase() === "C",
         );
         const hasSic = crew.some(
-          (c) => (c.role ?? "").toUpperCase() === "SIC",
+          (c) => (c.role ?? "").toUpperCase() === "F",
         );
         const canceled = (s.status ?? "").toUpperCase() === "CANCELED";
         const flight: ScheduleFlightDetail = {

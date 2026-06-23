@@ -209,7 +209,7 @@ function DayFlightsTooltipContent({
                           ? "text-red-500 dark:text-red-400"
                           : "text-amber-500 dark:text-amber-400",
                       )}
-                      aria-label={f.missingPic ? "PIC 미배정" : "SIC 미배정"}
+                      aria-label={f.missingPic ? "기장 미배정" : "부기장 미배정"}
                     />
                   ) : (
                     <span

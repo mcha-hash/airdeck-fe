@@ -75,7 +75,7 @@ export function derivePilotInCommand(
   crewMaster: readonly Crew[] | undefined | null
 ): Partial<FlightplanRequest> {
   if (!scheduleCrew?.length) return {};
-  const pic = scheduleCrew.find((c) => c.role === "PIC");
+  const pic = scheduleCrew.find((c) => c.role === "C");
   if (!pic) return {};
   if (pic.crewName) return { pilotInCommand: pic.crewName };
   if (!pic.crewId || !crewMaster?.length) return {};
@@ -102,5 +102,5 @@ export function deriveFromWeightBalance(
 export function hasPicAssigned(
   scheduleCrew: readonly ScheduleCrew[] | undefined | null
 ): boolean {
-  return !!scheduleCrew?.some((c) => c.role === "PIC");
+  return !!scheduleCrew?.some((c) => c.role === "C");
 }

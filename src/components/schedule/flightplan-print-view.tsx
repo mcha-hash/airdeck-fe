@@ -240,8 +240,8 @@ function PrintBody({
       {/* §6 승무원·탑승객 */}
       <PrintSection title={t({ ko: "승무원 / 탑승객", en: "Crew / Persons" })}>
         <PrintGrid cols={4}>
-          <PrintField label={t({ ko: "기장 (PIC)", en: "PIC" })} value={fmtString(fpl.pilotInCommand ?? crewByRole.PIC)} />
-          <PrintField label="SIC" value={fmtString(crewByRole.SIC)} />
+          <PrintField label={t({ ko: "기장 (PIC)", en: "PIC" })} value={fmtString(fpl.pilotInCommand ?? crewByRole.C)} />
+          <PrintField label="SIC" value={fmtString(crewByRole.F)} />
           <PrintField label="Mechanic" value={fmtString(crewByRole.MECHANIC ?? crewByRole.Loadmaster)} />
           <PrintField label={t({ ko: "탑승 인원", en: "Persons on Board" })} value={personsOnBoard ? String(personsOnBoard) : "-"} mono />
         </PrintGrid>

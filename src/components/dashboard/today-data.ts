@@ -67,13 +67,13 @@ export interface CrewSummaryItem {
 }
 
 const ROLE_ORDER: Record<string, number> = {
-  PIC: 0,
-  SIC: 1,
-  CREW: 2,
+  C: 0,
+  F: 1,
+  DISP: 2,
 };
 
 /**
- * Schedule.crew[] 를 PIC → SIC → CREW 순으로 정렬해 표시 문자열을 생성.
+ * Schedule.crew[] 를 C(기장) → F(부기장) → DISP 순으로 정렬해 표시 문자열을 생성.
  * 마스터에서 crewName 을 찾으면 그 이름을, 없으면 employeeNo 를 그대로.
  */
 export function summarizeCrew(

@@ -66,16 +66,16 @@ export function FlightPopover({
       crewByEmployeeNo.set(c.employeeNo, { crewName: c.crewName });
   }
 
-  // 승무원 목록 — role 우선순위: PIC > SIC > 나머지
+  // 승무원 목록 — role 우선순위: C(기장) > F(부기장) > 나머지
   const crewList = schedule.crew ?? [];
   const picCrew = crewList.filter(
-    (c) => (c.role ?? "").toUpperCase() === "PIC",
+    (c) => (c.role ?? "").toUpperCase() === "C",
   );
   const sicCrew = crewList.filter(
-    (c) => (c.role ?? "").toUpperCase() === "SIC",
+    (c) => (c.role ?? "").toUpperCase() === "F",
   );
   const otherCrew = crewList.filter(
-    (c) => !["PIC", "SIC"].includes((c.role ?? "").toUpperCase()),
+    (c) => !["C", "F"].includes((c.role ?? "").toUpperCase()),
   );
   const orderedCrew = [...picCrew, ...sicCrew, ...otherCrew];
 

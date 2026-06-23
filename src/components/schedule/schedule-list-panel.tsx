@@ -589,12 +589,12 @@ export function ScheduleListPanel({
     },
     {
       header: t({ ko: "기장", en: "PIC" }),
-      cell: (schedule) => renderCrewByRole(schedule, "PIC"),
+      cell: (schedule) => renderCrewByRole(schedule, "C"),
       cellClassName: "whitespace-nowrap",
     },
     {
       header: t({ ko: "부기장", en: "SIC" }),
-      cell: (schedule) => renderCrewByRole(schedule, "SIC"),
+      cell: (schedule) => renderCrewByRole(schedule, "F"),
       cellClassName: "whitespace-nowrap",
     },
     {

@@ -558,11 +558,11 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
             <GridCell cols={4}>
               <Field
                 label={tr(lang, "pic")}
-                value={fmtString(fpl.pilotInCommand ?? crewByRole.PIC)}
+                value={fmtString(fpl.pilotInCommand ?? crewByRole.C)}
               />
             </GridCell>
             <GridCell cols={4}>
-              <Field label="SIC" value={fmtString(crewByRole.SIC)} />
+              <Field label="SIC" value={fmtString(crewByRole.F)} />
             </GridCell>
             <GridCell cols={4}>
               <Field

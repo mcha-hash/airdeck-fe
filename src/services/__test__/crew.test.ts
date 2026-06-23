@@ -59,9 +59,9 @@ describe("crew services", () => {
       kpi: { activeCount: 1, totalCount: 1, totalFlightHoursSum: 0 },
       content: [{ id: "c1", crewName: "Kim" }],
     });
-    const result = await fetchCrewList({ keyword: "Kim", crewRole: "PIC" });
+    const result = await fetchCrewList({ keyword: "Kim", crewRole: "C" });
     expect(getMock).toHaveBeenCalledWith("/api/v1/crew-members", {
-      query: { keyword: "Kim", crewRole: "PIC" },
+      query: { keyword: "Kim", crewRole: "C" },
     });
     expect(result).toHaveLength(1);
     expect(result[0].crewName).toBe("Kim");

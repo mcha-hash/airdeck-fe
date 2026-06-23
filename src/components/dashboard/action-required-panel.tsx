@@ -59,9 +59,9 @@ function missingItems(s: {
   const hasPic =
     Array.isArray(s.crew) &&
     s.crew.some(
-      (c) => (c.role ?? "").toUpperCase() === "PIC"
+      (c) => (c.role ?? "").toUpperCase() === "C"
     );
-  if (!hasPic) missing.push({ ko: "PIC", en: "PIC" });
+  if (!hasPic) missing.push({ ko: "기장", en: "PIC" });
   if (!s.fplId) missing.push({ ko: "FPL", en: "FPL" });
   if (!s.wbId) missing.push({ ko: "W&B", en: "W&B" });
   if (!s.briefingSheetId)

@@ -249,10 +249,10 @@ describe("schedule services", () => {
     expect(getMock).toHaveBeenCalledWith("/api/v1/operational-schedules/s1/crew");
 
     postMock.mockResolvedValue({ id: "ca1" });
-    await assignCrew("s1", { crewId: "c1", role: "PIC" });
+    await assignCrew("s1", { crewId: "c1", role: "C" });
     expect(postMock).toHaveBeenCalledWith("/api/v1/operational-schedules/s1/crew", {
       crewId: "c1",
-      role: "PIC",
+      role: "C",
     }, { skipErrorToast: undefined });
 
     deleteApiMock.mockResolvedValue(undefined);

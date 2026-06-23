@@ -42,9 +42,9 @@ export function mapPaxPrintRows(args: {
     operatorLabel,
   } = args;
 
-  // role 우선순위: PIC > SIC > 나머지
+  // role 우선순위: C(기장) > F(부기장) > DISP(운항관리사) > 나머지
   const roleOrder = (r: string) =>
-    r === "PIC" ? 0 : r === "SIC" ? 1 : r === "MECHANIC" ? 2 : 3;
+    r === "C" ? 0 : r === "F" ? 1 : r === "DISP" ? 2 : 3;
   const orderedCrews = [...crews].sort(
     (a, b) =>
       roleOrder((a.role ?? "").toUpperCase()) -

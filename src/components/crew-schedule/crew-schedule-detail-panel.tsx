@@ -42,7 +42,7 @@ import {
   getDocumentFileUrl,
 } from "@/services/documents";
 import { fdpSegments } from "@/lib/fdp-progress";
-import { CREW_STATUS, SCHEDULE_STATUS } from "@/lib/status";
+import { CREW_STATUS, SCHEDULE_STATUS, CREW_ROLE, getStatusConfig } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
@@ -88,23 +88,10 @@ const FDP_LIMITS = {
   yearly: 1000, // 시행규칙 — 365일 1000시간
 } as const;
 
-// CrewRole 색상 (style-guide §3)
-const CREW_ROLE_COLOR: Record<string, string> = {
-  PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
-  SIC: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-  LOADMASTER:
-    "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-  MAINTENANCE:
-    "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
-};
-
 function crewRoleColor(role: string | undefined): string {
-  if (!role)
-    return "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
-  return (
-    CREW_ROLE_COLOR[role.toUpperCase()] ??
-    "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30"
-  );
+  const fallback = "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
+  if (!role) return fallback;
+  return getStatusConfig(CREW_ROLE, role.toUpperCase())?.color ?? fallback;
 }
 
 function formatDate(val: string | undefined): string {

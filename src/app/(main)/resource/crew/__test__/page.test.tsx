@@ -41,7 +41,7 @@ describe("CrewPage", () => {
           id: "c1",
           employeeNo: "EMP001",
           crewName: "Kim",
-          crewRole: "PIC",
+          crewRole: "C",
           status: "ACTIVE",
         },
       ],

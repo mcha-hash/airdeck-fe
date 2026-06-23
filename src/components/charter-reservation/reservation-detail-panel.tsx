@@ -318,7 +318,7 @@ export function ReservationDetailPanel({
       typeof a.registrationNo === "string" && a.registrationNo.length > 0,
   );
 
-  // PIC/SIC 이름 lookup 용 crew master (employeeNo → crewName). react-query 캐시 공유.
+  // 기장/부기장 이름 lookup 용 crew master (employeeNo → crewName). react-query 캐시 공유.
   const crewListQuery = useCrewList({});
   const crewById = new Map<string, string>();
   for (const c of crewListQuery.data ?? []) {
@@ -327,7 +327,7 @@ export function ReservationDetailPanel({
   // 스케줄 crew 배열에서 역할별 이름 추출 — 이름 없으면 crewId(직원번호) fallback.
   const findCrewName = (
     crew: Schedule["crew"],
-    role: "PIC" | "SIC",
+    role: "C" | "F",
   ): string => {
     const member = (crew ?? []).find(
       (c) => (c.role ?? "").toUpperCase() === role,
@@ -845,8 +845,8 @@ export function ReservationDetailPanel({
           aircraftModel: aircrafts.find(
             (a) => a.registrationNo === s.aircraftId,
           )?.aircraftModel,
-          pic: findCrewName(s.crew, "PIC"),
-          sic: findCrewName(s.crew, "SIC"),
+          pic: findCrewName(s.crew, "C"),
+          sic: findCrewName(s.crew, "F"),
           status: s.status ?? "PENDING",
           past: isSchedulePast(s.flightDate, s.eta, s.etd, now),
           scheduleId: s.id,

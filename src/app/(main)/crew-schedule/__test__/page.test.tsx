@@ -61,7 +61,7 @@ describe("CrewSchedulePage", () => {
           {
             id: "s1",
             flightDate: TODAY,
-            crew: [{ crewId: "EMP001", role: "PIC" }],
+            crew: [{ crewId: "EMP001", role: "C" }],
             etd: "09:00:00",
             eta: "10:00:00",
             departureHeliportId: "GMP",

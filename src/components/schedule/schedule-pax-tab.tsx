@@ -611,8 +611,8 @@ export function SchedulePaxTab({
     });
   // 비행계획의 "조종사" 열 — PIC 우선, 없으면 SIC
   const pilotName =
-    printCrewRows.find((c) => c.role === "PIC")?.name ??
-    printCrewRows.find((c) => c.role === "SIC")?.name ??
+    printCrewRows.find((c) => c.role === "C")?.name ??
+    printCrewRows.find((c) => c.role === "F")?.name ??
     "";
 
   return (

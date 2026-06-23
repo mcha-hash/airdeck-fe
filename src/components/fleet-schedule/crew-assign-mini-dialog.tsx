@@ -38,8 +38,8 @@ import {
 import { useCrewList, type Crew } from "@/services/crew";
 import { useQueryClient } from "@tanstack/react-query";
 
-// PIC/SIC 는 한 스케줄당 최대 1명만 배정. MECHANIC 은 다수 허용.
-const SINGLETON_ROLES = new Set(["PIC", "SIC"]);
+// C/F 는 한 스케줄당 최대 1명만 배정. DISP 는 복수 허용.
+const SINGLETON_ROLES = new Set(["C", "F"]);
 
 interface CrewAssignMiniDialogProps {
   schedule: Schedule | null;
@@ -78,8 +78,8 @@ export function computeCandidatesByRole(params: {
   crews: Schedule["crew"];
   allSchedules: Schedule[];
   schedule: Schedule;
-  targetRoles: ("PIC" | "SIC")[];
-}): Record<"PIC" | "SIC", CandidateInfo[]> {
+  targetRoles: string[];
+}): Record<string, CandidateInfo[]> {
   const { crewMaster, crews, allSchedules, schedule, targetRoles } = params;
   const flightDate = schedule.flightDate;
   const myEtd = toMinutes(formatLocalTime(schedule.etd));
@@ -99,14 +99,14 @@ export function computeCandidatesByRole(params: {
       if (!overlaps(myEtd, myEta, oEtd, oEta)) continue;
       for (const c of other.crew ?? []) {
         const r = (c.role ?? "").toUpperCase();
-        if ((r === "PIC" || r === "SIC") && c.crewId) {
+        if ((r === "C" || r === "F") && c.crewId) {
           busyEmployeeNos.add(c.crewId);
         }
       }
     }
   }
 
-  // 이 schedule 에 이미 배정된 사람 제외 (한 명이 PIC + SIC 동시 불가)
+  // 이 schedule 에 이미 배정된 사람 제외
   const selfAssigned = new Set(
     (crews ?? []).map((c) => c.crewId).filter((k): k is string => !!k),
   );
@@ -153,7 +153,10 @@ export function computeCandidatesByRole(params: {
     return h;
   };
 
-  const result: Record<"PIC" | "SIC", CandidateInfo[]> = { PIC: [], SIC: [] };
+  const result: Record<string, CandidateInfo[]> = {};
+  for (const role of targetRoles) {
+    result[role] = [];
+  }
 
   for (const role of targetRoles) {
     const eligible = crewMaster.filter((c) => {
@@ -202,14 +205,14 @@ function daysDiff(from: string, to: string): number | null {
 const RECOMMEND_CAP = 8;
 
 interface RecommendPanelProps {
-  candidates: Record<"PIC" | "SIC", CandidateInfo[]>;
+  candidates: Record<string, CandidateInfo[]>;
   crews: Schedule["crew"];
   crewMaster: Crew[];
   flightDate: string | undefined;
   aircraftType: string | undefined;
-  selectedPic: string;
-  selectedSic: string;
-  onSelect: (role: "PIC" | "SIC", employeeNo: string) => void;
+  selectedC: string;
+  selectedF: string;
+  onSelect: (role: string, employeeNo: string) => void;
 }
 
 function RecommendPanel({
@@ -218,8 +221,8 @@ function RecommendPanel({
   crewMaster,
   flightDate,
   aircraftType,
-  selectedPic,
-  selectedSic,
+  selectedC,
+  selectedF,
   onSelect,
 }: RecommendPanelProps) {
   const { t } = useLanguage();
@@ -235,7 +238,7 @@ function RecommendPanel({
     if (c.employeeNo) crewMasterMap.set(c.employeeNo, c);
   }
 
-  const renderSection = (role: "PIC" | "SIC") => {
+  const renderSection = (role: string) => {
     const list = candidates[role] ?? [];
     const isAlreadyAssigned = (crews ?? []).some(
       (c) => (c.role ?? "").toUpperCase() === role,
@@ -247,9 +250,9 @@ function RecommendPanel({
       <div key={role} className="space-y-1.5">
         {/* 섹션 헤더 */}
         <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {role === "PIC"
-            ? t({ ko: `PIC 후보 (${list.length})`, en: `PIC Candidates (${list.length})` })
-            : t({ ko: `SIC 후보 (${list.length})`, en: `SIC Candidates (${list.length})` })}
+          {role === "C"
+            ? t({ ko: `기장(C) 후보 (${list.length})`, en: `Captain (C) Candidates (${list.length})` })
+            : t({ ko: `부기장(F) 후보 (${list.length})`, en: `First Officer (F) Candidates (${list.length})` })}
         </h4>
 
         {isAlreadyAssigned ? (
@@ -265,9 +268,9 @@ function RecommendPanel({
             {capped.map((candidate, idx) => {
               const master = crewMasterMap.get(candidate.employeeNo);
               const isSelected =
-                role === "PIC"
-                  ? selectedPic === candidate.employeeNo
-                  : selectedSic === candidate.employeeNo;
+                role === "C"
+                  ? selectedC === candidate.employeeNo
+                  : selectedF === candidate.employeeNo;
 
               // advisory 배지 계산
               const badges: React.ReactNode[] = [];
@@ -432,9 +435,9 @@ function RecommendPanel({
 
   return (
     <div className="space-y-4">
-      {renderSection("PIC")}
+      {renderSection("C")}
       <Separator />
-      {renderSection("SIC")}
+      {renderSection("F")}
     </div>
   );
 }
@@ -458,15 +461,15 @@ export function CrewAssignMiniDialog({
   // 추천 패널 토글
   const [showRecommend, setShowRecommend] = React.useState(false);
   // 추천 패널 2-슬롯 선택 상태
-  const [selectedPic, setSelectedPic] = React.useState<string>("");
-  const [selectedSic, setSelectedSic] = React.useState<string>("");
+  const [selectedC, setSelectedC] = React.useState<string>("");
+  const [selectedF, setSelectedF] = React.useState<string>("");
   // 선택 확정 진행 표시
   const [confirmingRecommend, setConfirmingRecommend] = React.useState(false);
 
   // schedule.crew 사용 — invalidate 후 list 가 재fetch 되어 최신 반영
   const crews = schedule?.crew ?? [];
 
-  const [role, setRole] = React.useState<string>("PIC");
+  const [role, setRole] = React.useState<string>("C");
   const [crewId, setCrewId] = React.useState<string>("");
 
   // schedule 변경 시 (Dialog 재오픈) 결손 role 자동 선택 + 입력 reset + 추천 패널 닫기
@@ -474,17 +477,17 @@ export function CrewAssignMiniDialog({
     if (!open) return;
     const currentCrews = schedule?.crew ?? [];
     const nextRole = !currentCrews.some(
-      (c) => (c.role ?? "").toUpperCase() === "PIC",
+      (c) => (c.role ?? "").toUpperCase() === "C",
     )
-      ? "PIC"
-      : !currentCrews.some((c) => (c.role ?? "").toUpperCase() === "SIC")
-        ? "SIC"
-        : "MECHANIC";
+      ? "C"
+      : !currentCrews.some((c) => (c.role ?? "").toUpperCase() === "F")
+        ? "F"
+        : "DISP";
     setRole(nextRole);
     setCrewId("");
     setShowRecommend(false);
-    setSelectedPic("");
-    setSelectedSic("");
+    setSelectedC("");
+    setSelectedF("");
   }, [schedule, open]);
 
   // 사번 → 크루 마스터 lookup
@@ -503,30 +506,30 @@ export function CrewAssignMiniDialog({
     crews.some((c) => (c.role ?? "").toUpperCase() === role);
 
   // 추천 패널용 후보 계산 (showRecommend 일 때만 유효하게 사용)
-  const recommendCandidates: Record<"PIC" | "SIC", CandidateInfo[]> =
+  const recommendCandidates: Record<string, CandidateInfo[]> =
     showRecommend && schedule
       ? computeCandidatesByRole({
           crewMaster,
           crews,
           allSchedules,
           schedule,
-          targetRoles: ["PIC", "SIC"],
+          targetRoles: ["C", "F"],
         })
-      : { PIC: [], SIC: [] };
+      : { C: [], F: [] };
 
   // ─── Auto Assign — v2 룰 ────────────────────────────────────────────────────
   const handleAutoAssign = async () => {
     if (!schedule || !scheduleId) return;
 
-    // 결손 role 식별 (PIC/SIC 중 빈 자리)
-    const targetRoles = (["PIC", "SIC"] as const).filter(
+    // 결손 role 식별 (C/F 중 빈 자리)
+    const targetRoles = (["C", "F"] as const).filter(
       (r) => !crews.some((c) => (c.role ?? "").toUpperCase() === r),
     );
     if (targetRoles.length === 0) {
       toast.info(
         t({
-          ko: "PIC/SIC 가 모두 배정되어 있습니다.",
-          en: "PIC and SIC are already assigned.",
+          ko: "기장(C)/부기장(F) 이 모두 배정되어 있습니다.",
+          en: "Captain (C) and First Officer (F) are already assigned.",
         }),
       );
       return;
@@ -556,7 +559,7 @@ export function CrewAssignMiniDialog({
     setAutoAssigning(true);
     const picked: {
       crewId: string;
-      role: "PIC" | "SIC";
+      role: string;
       name: string;
       recentHours: number;
     }[] = [];
@@ -677,31 +680,31 @@ export function CrewAssignMiniDialog({
   };
 
   // 추천 카드 클릭 → 슬롯 토글 (하단 폼 무관)
-  const handleRecommendSelect = (role: "PIC" | "SIC", empNo: string) => {
-    if (role === "PIC") {
-      setSelectedPic((prev) => (prev === empNo ? "" : empNo));
+  const handleRecommendSelect = (role: string, empNo: string) => {
+    if (role === "C") {
+      setSelectedC((prev) => (prev === empNo ? "" : empNo));
     } else {
-      setSelectedSic((prev) => (prev === empNo ? "" : empNo));
+      setSelectedF((prev) => (prev === empNo ? "" : empNo));
     }
   };
 
-  // 선택 확정 — selectedPic/SIC 를 한 번에 배정
+  // 선택 확정 — selectedC/F 를 한 번에 배정
   const handleConfirmRecommend = async () => {
     if (!scheduleId) return;
 
     // 배정 목록 구성: 선택됐고 해당 role 이 미배정인 경우만
-    const toAssign: { crewId: string; role: "PIC" | "SIC" }[] = [];
+    const toAssign: { crewId: string; role: string }[] = [];
     if (
-      selectedPic &&
-      !crews.some((c) => (c.role ?? "").toUpperCase() === "PIC")
+      selectedC &&
+      !crews.some((c) => (c.role ?? "").toUpperCase() === "C")
     ) {
-      toAssign.push({ crewId: selectedPic, role: "PIC" });
+      toAssign.push({ crewId: selectedC, role: "C" });
     }
     if (
-      selectedSic &&
-      !crews.some((c) => (c.role ?? "").toUpperCase() === "SIC")
+      selectedF &&
+      !crews.some((c) => (c.role ?? "").toUpperCase() === "F")
     ) {
-      toAssign.push({ crewId: selectedSic, role: "SIC" });
+      toAssign.push({ crewId: selectedF, role: "F" });
     }
     if (toAssign.length === 0) return;
 
@@ -726,8 +729,8 @@ export function CrewAssignMiniDialog({
     }
 
     if (succeeded.length > 0) {
-      setSelectedPic("");
-      setSelectedSic("");
+      setSelectedC("");
+      setSelectedF("");
     }
 
     if (failed.length === 0) {
@@ -811,8 +814,8 @@ export function CrewAssignMiniDialog({
                     onClick={handleAutoAssign}
                     disabled={autoAssigning || assignMutation.isPending}
                     title={t({
-                      ko: "PIC/SIC 빈 자리를 자동으로 채웁니다. BE 가 거부하면 다음 후보로 자동 재시도 (ACTIVE · 면허·신검 유효 · 시간대 비충돌 우선 · 최근 30일 비행시간 적은 순)",
-                      en: "Auto-fill empty PIC/SIC with silent retry on BE rejection (ACTIVE · license/medical valid · prefer no time conflict · sorted by recent 30d hours asc)",
+                      ko: "기장(C)/부기장(F) 빈 자리를 자동으로 채웁니다. BE 가 거부하면 다음 후보로 자동 재시도 (ACTIVE · 면허·신검 유효 · 시간대 비충돌 우선 · 최근 30일 비행시간 적은 순)",
+                      en: "Auto-fill empty Captain (C)/First Officer (F) with silent retry on BE rejection (ACTIVE · license/medical valid · prefer no time conflict · sorted by recent 30d hours asc)",
                     })}
                     data-testid="crew-auto-assign-button"
                   >
@@ -835,8 +838,8 @@ export function CrewAssignMiniDialog({
                       setShowRecommend((v) => {
                         if (v) {
                           // 패널을 닫을 때 슬롯 초기화
-                          setSelectedPic("");
-                          setSelectedSic("");
+                          setSelectedC("");
+                          setSelectedF("");
                         }
                         return !v;
                       });
@@ -973,8 +976,8 @@ export function CrewAssignMiniDialog({
                   crewMaster={crewMaster}
                   flightDate={schedule?.flightDate}
                   aircraftType={aircraftType}
-                  selectedPic={selectedPic}
-                  selectedSic={selectedSic}
+                  selectedC={selectedC}
+                  selectedF={selectedF}
                   onSelect={handleRecommendSelect}
                 />
               </ScrollArea>
@@ -983,7 +986,7 @@ export function CrewAssignMiniDialog({
                 <Button
                   className="w-full"
                   onClick={handleConfirmRecommend}
-                  disabled={(!selectedPic && !selectedSic) || confirmingRecommend}
+                  disabled={(!selectedC && !selectedF) || confirmingRecommend}
                 >
                   {confirmingRecommend
                     ? t({ ko: "배정 중…", en: "Assigning…" })

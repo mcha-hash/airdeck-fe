@@ -47,7 +47,7 @@ import {
   endOfMonth,
   addMonths,
 } from "date-fns";
-import { SCHEDULE_STATUS } from "@/lib/status";
+import { SCHEDULE_STATUS, CREW_ROLE, getStatusConfig } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -80,25 +80,13 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 
 // 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
 const CREW_ROLE_PRIORITY: Record<string, number> = {
-  PIC: 0,
-  SIC: 1,
-  MECHANIC: 2,
+  C: 0,
+  F: 1,
+  DISP: 2,
 };
 
 // FDP 비행시간 한도 (ICAO / EASA 참조)
 const FDP_LIMITS = { monthly: 100, yearly: 1000 } as const;
-
-// 크루 역할별 배지 색상 매핑 (crew-schedule-detail-panel.tsx 와 동일 기준)
-const CREW_ROLE_COLOR: Record<string, string> = {
-  PIC: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
-  SIC: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-  LOADMASTER:
-    "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-  MAINTENANCE:
-    "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
-  MECHANIC:
-    "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
-};
 
 interface CrewScheduleTimelineViewProps {
   crew: Crew[];
@@ -1522,13 +1510,13 @@ export function CrewScheduleTimelineView({
                       <span
                         className={cn(
                           "absolute top-1 left-1 h-2 w-2 rounded-full ring-2 ring-background",
-                          relatedRole === "PIC" &&
+                          relatedRole === "C" &&
                             "bg-blue-500 dark:bg-blue-400",
-                          relatedRole === "SIC" &&
+                          relatedRole === "F" &&
                             "bg-green-500 dark:bg-green-400",
-                          relatedRole === "MECHANIC" &&
-                            "bg-amber-500 dark:bg-amber-400",
-                          !["PIC", "SIC", "MECHANIC"].includes(relatedRole) &&
+                          relatedRole === "DISP" &&
+                            "bg-purple-500 dark:bg-purple-400",
+                          !["C", "F", "DISP"].includes(relatedRole) &&
                             "bg-gray-500 dark:bg-gray-400",
                         )}
                         aria-hidden
@@ -1559,7 +1547,7 @@ export function CrewScheduleTimelineView({
                         variant="outline"
                         className={cn(
                           "px-1.5 py-0 h-4 text-xs font-semibold uppercase tracking-wide border",
-                          CREW_ROLE_COLOR[member.crewRole ?? ""] ??
+                          getStatusConfig(CREW_ROLE, member.crewRole ?? "")?.color ??
                             "bg-gray-500/10 text-gray-600 border-gray-500/20",
                         )}
                       >

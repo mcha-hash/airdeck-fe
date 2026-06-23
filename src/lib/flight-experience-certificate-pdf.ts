@@ -51,13 +51,12 @@ function formatHmm(mins: number): string {
   return `${h}+${String(m).padStart(2, "0")}`;
 }
 
-/** PIC/SIC enum → 한글 직무명 매핑. 미매칭 시 원본 그대로. */
+/** crewRole enum(C/F/DISP) → 한글 직무명 매핑. 미매칭 시 원본 그대로. */
 function roleToKr(role: string | undefined): string {
   const u = (role ?? "").toUpperCase();
-  if (u === "PIC") return "기장";
-  if (u === "SIC") return "부기장";
-  if (u === "LOADMASTER") return "로드마스터";
-  if (u === "MAINTENANCE") return "정비사";
+  if (u === "C") return "기장";
+  if (u === "F") return "부기장";
+  if (u === "DISP") return "운항관리사";
   return role ?? "-";
 }
 

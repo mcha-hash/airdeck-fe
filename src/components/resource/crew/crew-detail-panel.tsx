@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   useActivateCrew,
+  useCrewList,
   useCrewPhoto,
   useDeactivateCrew,
   useDeleteCrewPhoto,
@@ -45,8 +46,9 @@ import { CrewExperienceSection } from "@/components/resource/crew/crew-experienc
 import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
-import { CREW_ROLE, statusLabel } from "@/lib/status";
+import { CREW_ROLE, MISSION_TYPE, statusLabel } from "@/lib/status";
 import { usePermissions } from "@/hooks/use-permissions";
+import { CrewCombobox } from "@/components/common/domain-comboboxes";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -66,6 +68,8 @@ function toRequest(c: Crew | null): CrewRequest {
     crewName: c.crewName ?? "",
     nameEn: c.nameEn,
     crewRole: c.crewRole,
+    availableMission: c.availableMission ?? [],
+    hatecrew: c.hatecrew ?? [],
     licenseType: c.licenseType,
     licenseNo: c.licenseNo,
     licenseExpiry: c.licenseExpiry,
@@ -110,15 +114,20 @@ export function CrewDetailPanel({
     toRequest(crewMember)
   );
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [hatecrewPicker, setHatecrewPicker] = React.useState("");
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
   const [activateOpen, setActivateOpen] = React.useState(false);
 
+  // hatecrew 이름 조회용 — 전체 목록 (필터 없음)
+  const crewListQuery = useCrewList({});
+
   React.useEffect(() => {
     setFormData(toRequest(crewMember));
     setErrors({});
+    setHatecrewPicker("");
   }, [crewMember]);
 
   const isCreating = crewMember === null;
@@ -659,6 +668,92 @@ export function CrewDetailPanel({
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Available Missions — 수행 가능 임무 토글 칩 */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "수행 가능 임무", en: "Available Missions" })}
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.keys(MISSION_TYPE).map((code) => {
+                      const selected = (formData.availableMission ?? []).includes(code);
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => {
+                            const current = formData.availableMission ?? [];
+                            update(
+                              "availableMission",
+                              selected
+                                ? current.filter((m) => m !== code)
+                                : [...current, code],
+                            );
+                          }}
+                          className={cn(
+                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+                            selected
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-muted/40 text-muted-foreground border-border hover:bg-muted",
+                          )}
+                        >
+                          {code} · {statusLabel(t, MISSION_TYPE[code].label)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Hatecrew — 언매칭 승무원 picker */}
+                <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  <h3 className="text-sm font-semibold">
+                    {t({ ko: "언매칭 승무원 (함께 배정 불가)", en: "Unmatched Crew (cannot be co-assigned)" })}
+                  </h3>
+                  <CrewCombobox
+                    value={hatecrewPicker}
+                    onChange={(empNo) => {
+                      if (!empNo) return;
+                      update("hatecrew", [...(formData.hatecrew ?? []), empNo]);
+                      setHatecrewPicker("");
+                    }}
+                    excludeEmployeeNos={[
+                      ...(formData.employeeNo ? [formData.employeeNo] : []),
+                      ...(formData.hatecrew ?? []),
+                    ]}
+                    placeholder={t({ ko: "승무원 추가", en: "Add crew member" })}
+                  />
+                  {(formData.hatecrew ?? []).length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {(formData.hatecrew ?? []).map((empNo) => {
+                        const found = (crewListQuery.data ?? []).find(
+                          (c) => c.employeeNo === empNo,
+                        );
+                        const label = found?.crewName ?? empNo;
+                        return (
+                          <span
+                            key={empNo}
+                            className="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2.5 py-0.5 text-xs text-foreground"
+                          >
+                            {label}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                update(
+                                  "hatecrew",
+                                  (formData.hatecrew ?? []).filter((e) => e !== empNo),
+                                )
+                              }
+                              className="ml-0.5 rounded-full text-muted-foreground hover:text-foreground"
+                              aria-label={t({ ko: "제거", en: "Remove" })}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Currency — 법정 자격유지 3요건. BE 산출 엔드포인트 미반영이라 현재 대기 상태. */}

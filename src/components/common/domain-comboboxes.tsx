@@ -200,7 +200,7 @@ export function AircraftCombobox({
 // Crew — PK: employeeNo (사번) / 표시: crewName + employeeNo
 // ─────────────────────────────────────────────────────────────
 interface CrewComboboxProps extends BaseProps {
-  /** 자격 필터 (e.g. PIC/SIC/MECHANIC). 지정 시 crewRole 일치하는 인원만 노출 */
+  /** 자격 필터 (e.g. C/F/DISP). 지정 시 crewRole 일치하는 인원만 노출 */
   roleFilter?: string;
   /** 이미 배정된 사번 (중복 제거) */
   excludeEmployeeNos?: string[];

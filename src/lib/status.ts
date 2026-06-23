@@ -342,19 +342,53 @@ export const PASSENGER_ID_TYPE: Record<string, StatusConfig> = {
   },
 };
 
-// CrewAssignRequest.role — BE 허용: PIC / SIC / MECHANIC (UPPERCASE only).
+// 승무원 역할 (crewRole / CrewAssignRequest.role) — C(기장)/F(부기장)/DISP(운항관리사).
+// v0.104: 이전 PIC/SIC/MECHANIC 폐기. role 은 이 3종만 운영 (S/T/H/O 는 역할이 아니라 MISSION_TYPE).
 export const CREW_ROLE: Record<string, StatusConfig> = {
-  PIC: {
-    label: { ko: "기장", en: "PIC" },
+  C: {
+    label: { ko: "기장", en: "Captain" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
-  SIC: {
-    label: { ko: "부기장", en: "SIC" },
+  F: {
+    label: { ko: "부기장", en: "First Officer" },
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
   },
-  MECHANIC: {
-    label: { ko: "정비사", en: "Mechanic" },
+  DISP: {
+    label: { ko: "운항관리사", en: "Dispatcher" },
+    color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
+  },
+};
+
+// 승무원 임무 (mission / ScheduleCrewEntry.mission) — 7종 전체.
+// crew_member.availableMission 은 이 코드들 중에서 선택, 배정 시 mission 은 해당 승무원 availableMission 으로 제한.
+export const MISSION_TYPE: Record<string, StatusConfig> = {
+  C: {
+    label: { ko: "기장", en: "Captain" },
+    color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
+  },
+  F: {
+    label: { ko: "부기장", en: "First Officer" },
+    color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+  },
+  S: {
+    label: { ko: "학생", en: "Student" },
     color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  },
+  T: {
+    label: { ko: "교관", en: "Instructor" },
+    color: "bg-violet-500/10 text-violet-600 border-violet-500/20 dark:bg-violet-500/20 dark:text-violet-400 dark:border-violet-500/30",
+  },
+  H: {
+    label: { ko: "심사관", en: "Examiner" },
+    color: "bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-400 dark:border-rose-500/30",
+  },
+  O: {
+    label: { ko: "관찰자", en: "Observer" },
+    color: "bg-slate-500/10 text-slate-600 border-slate-500/20 dark:bg-slate-500/20 dark:text-slate-400 dark:border-slate-500/30",
+  },
+  DISP: {
+    label: { ko: "운항관리사", en: "Dispatcher" },
+    color: "bg-cyan-500/10 text-cyan-600 border-cyan-500/20 dark:bg-cyan-500/20 dark:text-cyan-400 dark:border-cyan-500/30",
   },
 };
 

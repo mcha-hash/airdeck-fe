@@ -2053,10 +2053,10 @@ export function FleetScheduleTimelineView({
                             // ③ PIC/SIC 결손 배지 — 단계화: PIC 결손=빨강(위급) / PIC 있고 SIC 결손=주황(경고)
                             const crewList = schedule.crew ?? [];
                             const hasPic = crewList.some(
-                              (c) => (c.role ?? "").toUpperCase() === "PIC",
+                              (c) => (c.role ?? "").toUpperCase() === "C",
                             );
                             const hasSic = crewList.some(
-                              (c) => (c.role ?? "").toUpperCase() === "SIC",
+                              (c) => (c.role ?? "").toUpperCase() === "F",
                             );
                             const missingPic = !hasPic && status !== "CANCELED";
                             const missingSic =

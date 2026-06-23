@@ -8,7 +8,7 @@ import { useCrewPhoto, type Crew } from "@/services/crew";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
-import { CREW_STATUS } from "@/lib/status";
+import { CREW_STATUS, CREW_ROLE, getStatusConfig } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
@@ -60,20 +60,6 @@ function ExpiryBadge({
   return null;
 }
 
-/** crewRole 배지 색상 매핑 */
-function roleBadgeClass(role: string | undefined): string {
-  switch (role?.toUpperCase()) {
-    case "PIC":
-      return "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 dark:bg-blue-500/20 dark:border-blue-500/30";
-    case "SIC":
-      return "border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300 dark:bg-green-500/20 dark:border-green-500/30";
-    case "MAINTENANCE":
-    case "MECHANIC":
-      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 dark:bg-amber-500/20 dark:border-amber-500/30";
-    default:
-      return "border-gray-500/30 bg-gray-500/10 text-gray-600 dark:text-gray-400 dark:bg-gray-500/20 dark:border-gray-500/30";
-  }
-}
 
 export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
   const { t } = useLanguage();
@@ -141,7 +127,8 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                     variant="outline"
                     className={cn(
                       "text-xs px-1.5 h-5 shrink-0 font-normal uppercase",
-                      roleBadgeClass(crew.crewRole)
+                      getStatusConfig(CREW_ROLE, crew.crewRole)?.color ??
+                        "border-gray-500/30 bg-gray-500/10 text-gray-600 dark:text-gray-400 dark:bg-gray-500/20 dark:border-gray-500/30"
                     )}
                   >
                     {crew.crewRole}

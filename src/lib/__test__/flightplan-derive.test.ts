@@ -81,13 +81,13 @@ describe("deriveFromAircraft", () => {
 describe("derivePilotInCommand", () => {
   test("schedule.crew 에 crewName 이 이미 있으면 그대로 사용", () => {
     const crew = [
-      { crewId: "EMP-001", role: "PIC", crewName: "홍길동" },
+      { crewId: "EMP-001", role: "C", crewName: "홍길동" },
     ] as ScheduleCrew[];
     expect(derivePilotInCommand(crew, [])).toEqual({ pilotInCommand: "홍길동" });
   });
 
   test("schedule.crew 에 crewName 없으면 마스터에서 lookup", () => {
-    const crew = [{ crewId: "EMP-001", role: "PIC" }] as ScheduleCrew[];
+    const crew = [{ crewId: "EMP-001", role: "C" }] as ScheduleCrew[];
     const master = [
       { id: "EMP-001", employeeNo: "EMP-001", crewName: "김조종" } as Crew,
     ];
@@ -100,12 +100,12 @@ describe("derivePilotInCommand", () => {
     expect(derivePilotInCommand([], [])).toEqual({});
     expect(derivePilotInCommand(undefined, [])).toEqual({});
     expect(
-      derivePilotInCommand([{ role: "SIC", crewId: "EMP-002" }] as ScheduleCrew[], [])
+      derivePilotInCommand([{ role: "F", crewId: "EMP-002" }] as ScheduleCrew[], [])
     ).toEqual({});
     // 마스터에 없는 사번
     expect(
       derivePilotInCommand(
-        [{ role: "PIC", crewId: "EMP-X" }] as ScheduleCrew[],
+        [{ role: "C", crewId: "EMP-X" }] as ScheduleCrew[],
         [{ id: "EMP-001", employeeNo: "EMP-001", crewName: "김조종" } as Crew]
       )
     ).toEqual({});
@@ -130,10 +130,10 @@ describe("deriveFromWeightBalance", () => {
 describe("hasPicAssigned", () => {
   test("PIC role 보유 여부 판정", () => {
     expect(
-      hasPicAssigned([{ role: "PIC", crewId: "EMP-001" }] as ScheduleCrew[])
+      hasPicAssigned([{ role: "C", crewId: "EMP-001" }] as ScheduleCrew[])
     ).toBe(true);
     expect(
-      hasPicAssigned([{ role: "SIC", crewId: "EMP-001" }] as ScheduleCrew[])
+      hasPicAssigned([{ role: "F", crewId: "EMP-001" }] as ScheduleCrew[])
     ).toBe(false);
     expect(hasPicAssigned([])).toBe(false);
     expect(hasPicAssigned(undefined)).toBe(false);

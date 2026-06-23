@@ -245,7 +245,7 @@ export function FleetScheduleDetailPanel({
   // 스케줄 crew 배열에서 역할별 이름 — 이름 없으면 crewByEmpNo lookup, 그래도 없으면 crewId(직원번호).
   const crewNameByRole = (
     crew: ScheduleCrew[] | undefined,
-    role: "PIC" | "SIC",
+    role: "C" | "F",
   ): string => {
     const entry = (crew ?? []).find(
       (c) => (c.role ?? "").toUpperCase() === role,
@@ -262,7 +262,7 @@ export function FleetScheduleDetailPanel({
   const logbookRows: AircraftLogbookRow[] = (() => {
     const findCrewName = (
       crew: ScheduleCrew[] | undefined,
-      role: "PIC" | "SIC",
+      role: "C" | "F",
     ): string => {
       const entry = (crew ?? []).find(
         (c) => (c.role ?? "").toUpperCase() === role,
@@ -315,8 +315,8 @@ export function FleetScheduleDetailPanel({
           ifrTime: null,
           // 비행 조건 — BE 미지원. FPL.flightRules join 비용 큼 → "-"
           flightCondition: "",
-          pic: findCrewName(s.crew, "PIC"),
-          sic: findCrewName(s.crew, "SIC"),
+          pic: findCrewName(s.crew, "C"),
+          sic: findCrewName(s.crew, "F"),
           fuelDeparture:
             typeof s.departureFuel === "number" ? s.departureFuel : null,
           fuelArrival: typeof s.arrivalFuel === "number" ? s.arrivalFuel : null,
@@ -985,8 +985,8 @@ export function FleetScheduleDetailPanel({
                             const etdText = formatLocalTime(s.etd);
                             const etaText = formatLocalTime(s.eta);
                             const dur = formatScheduleDuration(etdText, etaText);
-                            const pic = crewNameByRole(s.crew, "PIC");
-                            const sic = crewNameByRole(s.crew, "SIC");
+                            const pic = crewNameByRole(s.crew, "C");
+                            const sic = crewNameByRole(s.crew, "F");
                             // 새 탭의 /schedule 리스트가 이 스케줄과 동일하게 보이도록
                             // 해당 운항일(flightDate)로 필터링(date 쿼리 → dateRange from=to).
                             const openInSchedule = () =>
