@@ -801,7 +801,7 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | route_description      | String       | -                            | 경로 설명                                                                                                          |
 | memo                   | String       | -                            | 운항 기록 메모                                                                                                     |
 | crew_list              | JSONB Array  | -                            | 임베디드 승무원 배정 리스트. 항목: CrewResponse (crewId/role/assignedAt/assignedBy). PIC 1건 필수(B-003), SIC 0~1건. |
-| passenger_list         | JSONB Array  | -                            | 임베디드 탑승객 리스트. 항목: SchedulePassengerEntry (passengerId/passengerName/passengerWeight/baggageWeight/seatNo/boardingStatus). B-016 스냅샷 보존. |
+| passenger_list         | JSONB Array  | -                            | 임베디드 탑승객 리스트. 항목: SchedulePassengerEntry (passengerId/passengerName/passengerWeight/baggageWeight/seatNo/cabinZone/boardingStatus). cabinZone: FWD\|MID\|AFT\|null (W&B 객실 구역). B-016 스냅샷 보존. |
 | created_by             | String       | -                            | 최초 등록자                                                                                                        |
 | version_no             | Int          | -                            | 낙관적 락 버전 (PUT 수정 시 동봉하여 충돌 감지)                                                                     |
 | created_at             | DateTime     | NOT NULL                     | 생성 일시                                                                                                          |
@@ -1172,7 +1172,7 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 **규칙 B-016**: 운항 탑승객 명단은 스냅샷 (임베디드)
 
 - operational_schedule 생성/탑승 확정 시, 해당 운항의 탑승객을 operational_schedule.passenger_list 에 임베디드 항목(SchedulePassengerEntry)으로 기록
-- 각 항목은 passengerId (customer_passenger.email 자연키) 외에도 passengerName, passengerWeight, baggageWeight, seatNo, boardingStatus 를 함께 보존
+- 각 항목은 passengerId (customer_passenger.email 자연키) 외에도 passengerName, passengerWeight, baggageWeight, seatNo, cabinZone(FWD|MID|AFT), boardingStatus 를 함께 보존
 - 이후 customer_passenger 원본이 변경/삭제되어도 과거 운항 기록의 passenger_list 는 변경되지 않음 (규제 제출용 증거 자료)
 
 **규칙 B-017**: 탑승객 정보 일관성

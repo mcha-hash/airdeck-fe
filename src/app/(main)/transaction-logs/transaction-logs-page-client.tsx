@@ -8,7 +8,6 @@ import type { TransactionLog } from "@/services/transaction-logs";
 import {
   useTransactionLogList,
   useTransactionLogEndpoints,
-  useTransactionLogActions,
   type TransactionLogSearchParams,
   type TransactionAction,
 } from "@/services/transaction-logs";
@@ -92,7 +91,9 @@ export default function TransactionLogsPageClient() {
     refetch,
   } = useTransactionLogList(queryParams);
   const { data: endpoints = [] } = useTransactionLogEndpoints();
-  const { data: actions = TRANSACTION_ACTIONS } = useTransactionLogActions();
+  // action enum(POST/PUT/PATCH/DELETE)은 정적값 — BE 가 /actions 옵션 endpoint 를
+  // /enums 정본으로 통합·폐기하여 상수를 직접 사용한다.
+  const actions = TRANSACTION_ACTIONS;
 
   // 키워드 필터 — BE 미지원, 클라이언트 사이드
   let filtered = [...logs];

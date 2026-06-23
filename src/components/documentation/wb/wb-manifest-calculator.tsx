@@ -47,6 +47,7 @@ import {
   type WbInputs,
   type WbResult,
 } from "@/lib/wb-calculator";
+import { aggregateCabinZones } from "@/lib/cabin-zone";
 
 import {
   useWeightBalance,
@@ -204,10 +205,11 @@ export function WbManifestCalculator({
     }
   }, [scheduleId, selectedWb?.id, selectedSchedule?.departureFuel, selectedWb]);
 
-  // SchedulePassengerEntry[] → fwd/mid/aft zone 자동 분배 + baggage 합산.
+  // SchedulePassengerEntry[] → fwd/mid/aft zone 집계 + baggage 합산.
   // - selectedWb 가 있으면 그쪽 paxZones 가 우선 (저장된 manifest 보존).
   // - boardingStatus NO_SHOW / CANCELED 제외한 유효 탑승객만 카운트.
-  // - fwd → mid → aft 순으로 variant.seats capacity 만큼 채워나감 (초과분은 무시 — 사용자가 수동 조정).
+  // - 승객별 cabinZone(FWD/MID/AFT)이 지정돼 있으면 그대로 존에 배치(aggregateCabinZones).
+  //   cabinZone 미지정(unassigned) 승객만 잔여 좌석에 fwd → mid → aft 순차 분배(capacity 한도).
   // - baggageWeight 합 > 0 일 때만 baggageKg 갱신 (사용자 수동 입력 보존).
   // hydratedPaxForScheduleRef 로 schedule 당 1회 — variant 자동 reset effect 와 충돌 없이 한 번만 적용.
   const hydratedPaxForScheduleRef = React.useRef<string | null>(null);
@@ -226,12 +228,20 @@ export function WbManifestCalculator({
     );
     if (activePax.length === 0) return;
 
-    let remaining = activePax.length;
-    const fwd = Math.min(remaining, variant.seats.fwd);
-    remaining -= fwd;
-    const mid = Math.min(remaining, variant.seats.mid);
-    remaining -= mid;
-    const aft = Math.min(remaining, variant.seats.aft);
+    // 지정 존은 그대로 반영, 미지정 인원은 잔여 좌석에 순차 분배.
+    const counts = aggregateCabinZones(activePax);
+    let fwd = counts.fwd;
+    let mid = counts.mid;
+    let aft = counts.aft;
+    let remaining = counts.unassigned;
+    const addFwd = Math.min(remaining, Math.max(0, variant.seats.fwd - fwd));
+    fwd += addFwd;
+    remaining -= addFwd;
+    const addMid = Math.min(remaining, Math.max(0, variant.seats.mid - mid));
+    mid += addMid;
+    remaining -= addMid;
+    const addAft = Math.min(remaining, Math.max(0, variant.seats.aft - aft));
+    aft += addAft;
     setPaxFwd(fwd);
     setPaxMid(mid);
     setPaxAft(aft);

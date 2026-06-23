@@ -1,7 +1,7 @@
 // 승객 객실 존(Cabin Zone) — FWD/MID/AFT. W&B(중량·평형) CG 계산용 스테이션 구분.
 //
-// BE `SchedulePassengerEntry.cabinZone` / `PassengerAddRequest.cabinZone` 는 아직 swagger
-// 미반영(docs/wb-cabin-zone-be-fields.md). BE 머지 후 gen:api 타입으로 아래 임시 타입을 교체한다.
+// BE `SchedulePassengerEntry.cabinZone` / `PassengerAddRequest.cabinZone` 에 반영됨
+// (enum "FWD"|"MID"|"AFT"|null). 아래 CabinZone 은 null 을 뺀 FE 도메인 별칭.
 
 export type CabinZone = "FWD" | "MID" | "AFT";
 

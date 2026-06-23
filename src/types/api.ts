@@ -1828,27 +1828,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system/transaction-logs/actions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * [deprecated → GET /api/v1/enums?names=transactionAction] 사용 가능한 action enum 목록
-         * @deprecated
-         * @description ⚠ DEPRECATED — enum 값은 통합 정본 **GET /api/v1/enums?names=transactionAction** 로 이전하세요. 사유: enum 노출이 /api/v1/enums 단일 정본으로 통합됨. 본 endpoint 는 호환 위해 유지(여전히 200 동작).
-         */
-        get: operations["getActions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/system-event-logs": {
         parameters: {
             query?: never;
@@ -1970,27 +1949,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operational-schedules/flight-rules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * [deprecated → GET /api/v1/enums?names=flightRule] 비행 규칙 옵션 조회
-         * @deprecated
-         * @description ⚠ DEPRECATED — enum 값은 통합 정본 **GET /api/v1/enums?names=flightRule** 로 이전하세요. 사유: enum 노출이 /api/v1/enums 단일 정본으로 통합됨. 본 endpoint 는 호환 위해 유지(여전히 200 동작). flightRule 셀렉트 구성용. FlightRule enum 정본(I/V/Y/Z + 한글 label) 반환. ICAO FPL Field 8. 운항스케줄이 비행 규칙 소유처이며, 연결 flightplan.flightRules 는 본 값에서 동기화됨.
-         */
-        get: operations["getFlightRuleOptions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/operational-schedules/calendar": {
         parameters: {
             query?: never;
@@ -2068,27 +2026,6 @@ export interface paths {
         };
         /** 운항이력 Excel 내보내기 (최대 180일) */
         get: operations["exportExcel"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/heliports/types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * [deprecated → GET /api/v1/enums?names=heliportPurpose,heliportForm] 헬리포트 분류 옵션 조회
-         * @deprecated
-         * @description ⚠ DEPRECATED — enum 값은 통합 정본 **GET /api/v1/enums?names=heliportPurpose,heliportForm** 로 이전하세요. 사유: enum 노출이 /api/v1/enums 단일 정본으로 통합됨. 본 endpoint 는 호환 위해 유지(여전히 200 동작). 필드1 운영목적(heliportType)·필드2 형태(heliportForm) 의 허용 code + 한글 label. 프론트 셀렉트 구성용.
-         */
-        get: operations["getTypeOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2299,7 +2236,7 @@ export interface paths {
         };
         /**
          * [enum] 전체 enum/코드 카탈로그 (통합 정본)
-         * @description 등록된 모든 enum 을 {enumName:{db, dto, options:[{code,label}...]}} 형태로 일괄 반환. db=저장 DB 위치(table.column), dto=사용 endpoint DTO, code=저장값, label=한글 표시명(없으면 code). names 파라미터로 일부만 선택 가능(예: ?names=flightRule,crewRole — 미등록 이름은 무시). 정적 값이라 부팅 시 1회 호출+캐시 권장.
+         * @description 등록된 모든 enum 을 {enumName:{dto, options:[code...]}} 형태로 일괄 반환. dto=사용 endpoint DTO(Request/Response.field), options=code 목록(저장·전송 값). 한글 label·DB 위치 미노출 — FE 는 code 로 접근. names 파라미터로 일부만 선택 가능(예: ?names=flightRule,crewRole — 미등록 이름은 무시). 정적 값이라 부팅 시 1회 호출+캐시 권장.
          */
         get: operations["getEnums"];
         put?: never;
@@ -2319,7 +2256,7 @@ export interface paths {
         };
         /**
          * [enum] 단일 enum/코드 조회
-         * @description 이름 1개의 {db, dto, options:[{code,label}...]}. db=저장 DB 위치, dto=사용 DTO. 미등록 이름은 400.
+         * @description 이름 1개의 {dto, options:[code...]}. dto=사용 DTO, options=code 목록. 미등록 이름은 400.
          */
         get: operations["getEnum"];
         put?: never;
@@ -3319,27 +3256,6 @@ export interface paths {
         };
         /** 승무원 가용성 확인 */
         get: operations["getCrewAvailability"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/crew-members/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * [deprecated → GET /api/v1/enums?names=crewRole] 승무원 역할 코드 옵션 조회
-         * @deprecated
-         * @description ⚠ DEPRECATED — enum 값은 통합 정본 **GET /api/v1/enums?names=crewRole** 로 이전하세요. 사유: enum 노출이 /api/v1/enums 단일 정본으로 통합됨. 본 endpoint 는 호환 위해 유지(여전히 200 동작). crewRole/배정 role 셀렉트 구성용. CrewRole enum 정본(C/F/S/T/H/O/DISP + 한글 label) 반환.
-         */
-        get: operations["getCrewRoleOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4552,6 +4468,12 @@ export interface components {
              * @example 1A
              */
             seatNo?: string | null;
+            /**
+             * @description 객실 구역 (FWD 전방 / MID 중앙 / AFT 후방). 미지정 허용
+             * @example FWD
+             * @enum {string|null}
+             */
+            cabinZone?: "FWD" | "MID" | "AFT" | null;
             /**
              * @description 탑승 상태 (BOOKED | CHECKED_IN | BOARDED | NO_SHOW | CANCELED)
              * @example BOOKED
@@ -6106,6 +6028,12 @@ export interface components {
              * @example 1A
              */
             seatNo?: string | null;
+            /**
+             * @description 객실 구역 (FWD 전방 / MID 중앙 / AFT 후방). 미지정 허용
+             * @example FWD
+             * @enum {string|null}
+             */
+            cabinZone?: "FWD" | "MID" | "AFT" | null;
         };
         /** @description 운항스케줄 승무원 배정 요청 — POST /operational-schedules/{id}/crew. crewId(사번) + role(C/F/S/T/H/O/DISP) + mission(선택) */
         CrewAssignRequest: {
@@ -6465,18 +6393,6 @@ export interface components {
             aircraftRegistration?: string;
             items?: components["schemas"]["TimelineItem"][];
         };
-        /** @description 비행 규칙 옵션 — flightRule 셀렉트 구성용 (code=저장값 I/V/Y/Z, label=한글 표시). ICAO FPL Field 8 */
-        FlightRuleOptionsResponse: {
-            /** @description 비행 규칙 옵션 (flightRule 에 넣을 code) */
-            flightRule?: components["schemas"]["Option"][];
-        };
-        /** @description 옵션 한 건 (code=저장값, label=한글 표시) */
-        Option: {
-            /** @example V */
-            code?: string;
-            /** @example VFR (시계비행) */
-            label?: string;
-        };
         CalendarItem: {
             /** Format: uuid */
             scheduleId?: string;
@@ -6562,13 +6478,6 @@ export interface components {
             passengerWeight?: number;
             seatNo?: string;
             boardingStatus?: string;
-        };
-        /** @description 헬리포트 분류 옵션 — 운영목적/형태 셀렉트 구성용 (code+한글 label) */
-        HeliportTypeOptionsResponse: {
-            /** @description 필드1 운영 목적 옵션 (heliportType 에 넣을 code) */
-            operationPurpose?: components["schemas"]["Option"][];
-            /** @description 필드2 형태 옵션 (heliportForm 에 넣을 code) */
-            form?: components["schemas"]["Option"][];
         };
         SettingEntry: {
             key?: string;
@@ -6657,26 +6566,23 @@ export interface components {
             /** @description 캐시 hit 여부 */
             cached?: boolean;
         };
-        /** @description enum 카탈로그 항목 — 저장 DB 위치(db) + 사용 endpoint DTO(dto) + 옵션(options) */
+        /** @description enum 카탈로그 항목 — 사용 endpoint DTO(dto) + code 목록(options) */
         EnumCatalogEntry: {
             /**
-             * @description 저장 DB 위치 (table.column). 미바인딩 시 '(미바인딩)'
-             * @example operational_schedule.flight_rule
-             */
-            db?: string;
-            /**
-             * @description 사용 endpoint DTO (Request/Response.field). 미사용 시 '(미사용)'
+             * @description 사용 endpoint DTO (Request/Response.field)
              * @example ScheduleRequest/Response.flightRule
              */
             dto?: string;
-            options?: components["schemas"]["EnumOption"][];
-        };
-        /** @description enum/코드 옵션 — code(저장·전송값) + label(표시명, 한글 라벨 없으면 code 와 동일) */
-        EnumOption: {
-            /** @example I */
-            code?: string;
-            /** @example IFR (계기비행) */
-            label?: string;
+            /**
+             * @description code 목록 (저장·전송 값)
+             * @example [
+             *       "I",
+             *       "V",
+             *       "Y",
+             *       "Z"
+             *     ]
+             */
+            options?: string[];
         };
         /** @description 영구보존 Archive 요약 — 총 건수/용량/가장 오래된 archived_at + 영구보존 정책 명시 */
         ArchiveSummaryResponse: {
@@ -6789,11 +6695,6 @@ export interface components {
              * @example 15
              */
             dutyHours?: number;
-        };
-        /** @description 승무원 역할 코드 옵션 — crewRole/배정 role 셀렉트 구성용 (code 저장값 + 한글 label) */
-        CrewRoleOptionsResponse: {
-            /** @description 역할 코드 옵션 (crewRole 에 넣을 code) */
-            role?: components["schemas"]["Option"][];
         };
         /** @description 사용자 정보 응답 — GET /auth/me 결과 (Keycloak ID + loginId + roles + JWT 클레임) */
         UserInfoResponse: {
@@ -11566,26 +11467,6 @@ export interface operations {
             };
         };
     };
-    getActions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": ("POST" | "PUT" | "PATCH" | "DELETE")[];
-                };
-            };
-        };
-    };
     list_14: {
         parameters: {
             query: {
@@ -11737,26 +11618,6 @@ export interface operations {
             };
         };
     };
-    getFlightRuleOptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["FlightRuleOptionsResponse"];
-                };
-            };
-        };
-    };
     getCalendar: {
         parameters: {
             query: {
@@ -11870,26 +11731,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
-                };
-            };
-        };
-    };
-    getTypeOptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["HeliportTypeOptionsResponse"];
                 };
             };
         };
@@ -13751,26 +13592,6 @@ export interface operations {
                     "*/*": {
                         [key: string]: Record<string, never>;
                     };
-                };
-            };
-        };
-    };
-    getCrewRoleOptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["CrewRoleOptionsResponse"];
                 };
             };
         };

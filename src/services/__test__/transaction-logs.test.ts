@@ -3,7 +3,6 @@ import {
   fetchTransactionLogList,
   fetchTransactionLogHistory,
   fetchTransactionLogEndpoints,
-  fetchTransactionLogActions,
 } from "@/services/transaction-logs";
 
 const getMock = jest.fn();
@@ -30,10 +29,6 @@ describe("transactionLogKeys (key factory)", () => {
     expect(transactionLogKeys.endpoints()).toEqual([
       "transaction-log",
       "endpoints",
-    ]);
-    expect(transactionLogKeys.actions()).toEqual([
-      "transaction-log",
-      "actions",
     ]);
   });
 });
@@ -107,16 +102,5 @@ describe("transaction-logs service functions", () => {
       "/api/v1/system/transaction-logs/endpoints",
     );
     expect(result).toEqual(["/api/v1/schedules", "/api/v1/passengers"]);
-  });
-
-  test("fetchTransactionLogActions: GET /api/v1/system/transaction-logs/actions", async () => {
-    getMock.mockResolvedValue(["POST", "PUT", "PATCH", "DELETE"]);
-
-    const result = await fetchTransactionLogActions();
-
-    expect(getMock).toHaveBeenCalledWith(
-      "/api/v1/system/transaction-logs/actions",
-    );
-    expect(result).toHaveLength(4);
   });
 });

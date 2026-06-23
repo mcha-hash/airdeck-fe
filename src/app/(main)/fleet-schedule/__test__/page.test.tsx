@@ -1,6 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
+import { format } from "date-fns";
 import { renderWithProviders } from "@/__test-utils__/render";
 import FleetSchedulePage from "@/app/(main)/fleet-schedule/page";
+
+// 타임라인은 기본적으로 "현재 윈도우 안에 스케줄이 있는" 기체만 표시(showOnlyWithSchedules=true).
+// 목업 스케줄을 오늘 날짜로 두어 윈도우 안에 들어오게 한다.
+const TODAY = format(new Date(), "yyyy-MM-dd");
 
 const getMock = jest.fn();
 
@@ -32,7 +37,7 @@ describe("FleetSchedulePage", () => {
   test("기체가 비어있으면 empty 메시지", async () => {
     getMock.mockImplementation((url: string) => {
       if (url === "/api/v1/aircrafts") return Promise.resolve([]);
-      if (url === "/api/v1/schedules") return Promise.resolve([]);
+      if (url === "/api/v1/operational-schedules") return Promise.resolve([]);
       return Promise.resolve([]);
     });
     renderWithProviders(<FleetSchedulePage />);
@@ -54,14 +59,14 @@ describe("FleetSchedulePage", () => {
           },
         ]);
       }
-      if (url === "/api/v1/schedules") {
+      if (url === "/api/v1/operational-schedules") {
         return Promise.resolve([
           {
             id: "s1",
-            flightDate: "2026-04-20",
+            flightDate: TODAY,
             aircraftId: "HL9999",
-            etd: { hour: 9, minute: 0 },
-            eta: { hour: 10, minute: 0 },
+            etd: "09:00:00",
+            eta: "10:00:00",
             departureHeliportId: "GMP",
             arrivalHeliportId: "PUS",
             status: "confirmed",

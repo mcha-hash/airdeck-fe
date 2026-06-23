@@ -400,3 +400,105 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
     });
   });
 });
+
+// ─── PAX cabinZone 자동 분배 ────────────────────────────────────────────────
+// selectedWb 가 없을 때, scheduleId 의 승객 cabinZone(FWD/MID/AFT) 을 그대로 존에 반영하고
+// 미지정(cabinZone=null) 승객만 잔여 좌석에 fwd→mid→aft 순차 분배하는지 검증.
+// 기본 variant(HL9609-11) seats = { fwd:4, mid:3, aft:4 }.
+describe("WbManifestCalculator — PAX cabinZone 존 자동 분배", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    postMock.mockReset();
+    putMock.mockReset();
+    postMock.mockResolvedValue({ id: "wb-1", version: 1, load: {} });
+    putMock.mockResolvedValue({ id: "wb-1", version: 1, load: {} });
+  });
+
+  function mockPassengers(
+    passengers: Array<{
+      passengerId: string;
+      cabinZone?: "FWD" | "MID" | "AFT" | null;
+      boardingStatus?: string;
+    }>,
+  ) {
+    getMock.mockImplementation((url: string) => {
+      if (url.includes("/passengers")) {
+        return Promise.resolve(
+          passengers.map((p, i) => ({
+            passengerName: `pax-${i}`,
+            baggageWeight: 0,
+            ...p,
+          })),
+        );
+      }
+      if (url.includes("/api/v1/weight-balances")) {
+        return Promise.reject(
+          Object.assign(new Error("Not Found"), { status: 404 }),
+        );
+      }
+      // operational-schedules 목록, documents 등
+      return Promise.resolve([]);
+    });
+  }
+
+  const findTrigger = (labelText: string) => {
+    const label = Array.from(document.querySelectorAll("label")).find((el) =>
+      el.textContent?.includes(labelText),
+    )!;
+    const container = label.closest("div") ?? label.parentElement!;
+    return within(container as HTMLElement).getByRole("spinbutton");
+  };
+
+  test("지정 존(FWD/AFT)은 그대로 반영되고 미지정 승객만 잔여 좌석에 순차 분배된다", async () => {
+    // 활성 4명: FWD×1, AFT×2, 미지정×1. + NO_SHOW(AFT)×1 은 제외.
+    // counts → fwd:1, aft:2, unassigned:1
+    // 미지정 1명은 fwd 잔여(4-1)에 채워져 → fwd:2, mid:0, aft:2
+    mockPassengers([
+      { passengerId: "p1", cabinZone: "FWD", boardingStatus: "BOARDED" },
+      { passengerId: "p2", cabinZone: "AFT", boardingStatus: "BOARDED" },
+      { passengerId: "p3", cabinZone: "AFT", boardingStatus: "BOARDED" },
+      { passengerId: "p4", cabinZone: null, boardingStatus: "BOARDED" },
+      { passengerId: "p5", cabinZone: "AFT", boardingStatus: "NO_SHOW" },
+    ]);
+
+    renderWithProviders(<WbManifestCalculator initialScheduleId="sch-1" />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD"),
+        ),
+      ).toBe(true),
+    );
+
+    // 지정 AFT 2명이 순차분배(전부 fwd)로 뭉개지지 않고 그대로 존중되어야 한다.
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(0));
+  });
+
+  test("승객 전원 cabinZone 미지정이면 fwd→mid→aft 순차 분배된다(하위 호환)", async () => {
+    // 활성 6명 전부 미지정 → 순차 분배: fwd:4, mid:2, aft:0
+    mockPassengers(
+      Array.from({ length: 6 }, (_, i) => ({
+        passengerId: `p${i}`,
+        cabinZone: null,
+        boardingStatus: "BOARDED",
+      })),
+    );
+
+    renderWithProviders(<WbManifestCalculator initialScheduleId="sch-2" />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD"),
+        ),
+      ).toBe(true),
+    );
+
+    await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(4));
+    await waitFor(() => expect(findTrigger("PAX MID")).toHaveValue(2));
+    await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(0));
+  });
+});

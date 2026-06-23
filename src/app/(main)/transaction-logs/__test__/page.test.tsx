@@ -18,24 +18,19 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
-// 페이지가 마운트되면 list / endpoints / actions 세 GET 이 동시에 발생.
+// 페이지가 마운트되면 list / endpoints 두 GET 이 동시에 발생.
+// (action enum 은 정적 상수라 더 이상 GET 하지 않음)
 // getMock 은 path 별로 분기 응답을 돌려준다.
 function setGetRouter(
   responses: Partial<{
     list: unknown;
     endpoints: unknown;
-    actions: unknown;
     history: unknown;
   }>,
 ) {
   getMock.mockImplementation((path: string) => {
     if (path === "/api/v1/system/transaction-logs/endpoints") {
       return Promise.resolve(responses.endpoints ?? []);
-    }
-    if (path === "/api/v1/system/transaction-logs/actions") {
-      return Promise.resolve(
-        responses.actions ?? ["POST", "PUT", "PATCH", "DELETE"],
-      );
     }
     if (path === "/api/v1/system/transaction-logs/history") {
       return Promise.resolve(responses.history ?? []);

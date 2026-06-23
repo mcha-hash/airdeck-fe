@@ -116,10 +116,9 @@ export function SchedulePaxTab({
   // 탭 전용 state — 추가 폼 및 제거 확인 모달 대상
   // 폼 단계에서는 passengerId 가 picker 선택 전까지 비어있을 수 있어 Partial 로 운용,
   // 제출 시점에 passengerId 존재를 검증 (BE 는 passengerId required).
-  // cabinZone 은 BE 미반영(docs/wb-cabin-zone-be-fields.md) — FE 임시 필드로 도입.
-  // BE 머지 + gen:api 후 PassengerAddRequest 에 흡수되면 이 교차 타입을 제거한다.
+  // cabinZone 은 PassengerAddRequest 에 포함됨(W&B CG 계산용 객실 존).
   const [passengerForm, setPassengerForm] = React.useState<
-    Partial<PassengerAddRequest> & { cabinZone?: CabinZone | null }
+    Partial<PassengerAddRequest>
   >({ passengerName: "" });
   const [removeTarget, setRemoveTarget] = React.useState<string | null>(null);
 
@@ -257,16 +256,14 @@ export function SchedulePaxTab({
       );
       return;
     }
-    // cabinZone 은 BE 미반영이라 PassengerAddRequest 에 없음 — 임시로 동봉(BE 가 미지원 시 무시).
-    // BE 컬럼 추가되면 cast 제거. docs/wb-cabin-zone-be-fields.md.
     await onAdd({
       passengerId,
       passengerName: name,
       passengerWeight: passengerForm.passengerWeight,
       baggageWeight: passengerForm.baggageWeight,
       seatNo: passengerForm.seatNo,
-      ...(passengerForm.cabinZone ? { cabinZone: passengerForm.cabinZone } : {}),
-    } as PassengerAddRequest);
+      cabinZone: passengerForm.cabinZone ?? null,
+    });
     setPassengerForm({ passengerName: "" });
     setNewPassengerEmail("");
     setNewPassengerPhone("");
@@ -1051,7 +1048,7 @@ export function SchedulePaxTab({
                         : undefined;
                       const vipBadgeLabel = vipTypeMaster?.name ?? vipTypeCode;
 
-                      const zone = (p as { cabinZone?: CabinZone | null }).cabinZone;
+                      const zone = p.cabinZone;
 
                       return (
                         <tr

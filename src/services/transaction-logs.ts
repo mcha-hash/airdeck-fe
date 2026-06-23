@@ -31,7 +31,6 @@ export const transactionLogKeys = {
   history: (params: TransactionLogHistoryParams) =>
     [...transactionLogKeys.histories(), params] as const,
   endpoints: () => [...transactionLogKeys.all, "endpoints"] as const,
-  actions: () => [...transactionLogKeys.all, "actions"] as const,
 };
 
 function compactQuery(
@@ -86,11 +85,6 @@ export async function fetchTransactionLogEndpoints(): Promise<string[]> {
   return Array.isArray(raw) ? (raw as string[]) : [];
 }
 
-export async function fetchTransactionLogActions(): Promise<TransactionAction[]> {
-  const raw = await apiClient.get<unknown>(`${BASE}/actions`);
-  return Array.isArray(raw) ? (raw as TransactionAction[]) : [];
-}
-
 export function useTransactionLogList(params: TransactionLogSearchParams) {
   return useQuery<TransactionLog[]>({
     queryKey: transactionLogKeys.list(params),
@@ -118,14 +112,6 @@ export function useTransactionLogEndpoints() {
   return useQuery<string[]>({
     queryKey: transactionLogKeys.endpoints(),
     queryFn: fetchTransactionLogEndpoints,
-    staleTime: 60_000,
-  });
-}
-
-export function useTransactionLogActions() {
-  return useQuery<TransactionAction[]>({
-    queryKey: transactionLogKeys.actions(),
-    queryFn: fetchTransactionLogActions,
     staleTime: 60_000,
   });
 }
