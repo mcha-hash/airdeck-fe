@@ -1,4 +1,4 @@
-# AirDeck FE — EC2 자동 배포 (Podman + 기존 nginx)
+# AirDeck FE — EC2 자동 배포 (self-hosted runner + Podman)
 
 `main` 에 push 하면 GitHub Actions 가 **빌드 → GHCR push → EC2 컨테이너 교체** 까지 자동 수행한다 (Vercel 스타일).
 
@@ -13,55 +13,61 @@
           └─ /  (그 외 전부) → 127.0.0.1:3000  (이 FE ← 우리가 배포)
 ```
 
-- FE 는 **80/443 을 건드리지 않는다.** rootless Podman 으로 `127.0.0.1:3000` 에만 뜨고, nginx 가 프록시한다.
-- FE 와 API 가 **같은 출처**(`https://<EC2-IP>/` 와 `https://<EC2-IP>/api`) → **CORS 불필요, Caddy/Cloudflare 터널 불필요.**
+- FE 와 API 가 **같은 출처**(`https://<EC2-IP>/` 와 `https://<EC2-IP>/api`) → CORS·Caddy·터널 불필요.
 
 ```
 git push (main)
-  └─ GitHub Actions (.github/workflows/deploy.yml)
-       ① docker build  (Dockerfile, --build-arg NEXT_PUBLIC_API_BASE_URL=https://<EC2-IP>)
-       ② GHCR push     (ghcr.io/jh2305/airdeck:latest)
-       ③ ssh → EC2 : podman pull && podman run --replace (127.0.0.1:3000)
+  └─ build  (GitHub 호스티드)  : docker build → GHCR push (ghcr.io/jh2305/airdeck)
+  └─ deploy (EC2 self-hosted runner) : podman pull → podman run --replace (127.0.0.1:3000)
 ```
+
+**self-hosted runner** 라 인바운드 SSH·SSH 키·보안그룹 22번 개방이 **전혀 필요 없다** (러너가 EC2 에서 아웃바운드로 작업을 받아 로컬에서 podman 실행).
 
 ---
 
 ## 1회 수동 절차
 
-### 1. EC2 사전 준비 (대부분 완료 상태)
+### 1. EC2 — self-hosted runner 설치
 
-- Podman 5.x (rootless), 사용자 `kim.jungh`, nginx 가 `airdeck_fe → 127.0.0.1:3000` 프록시 중.
-- ⚠️ rootless Podman uid/gid 매핑: 계정 기본 그룹과 세션 그룹이 일치해야 함 (`/etc/passwd` 기본 그룹 = `airdeck`). 불일치 시 `newuidmap` 에러 → `podman system migrate` 후 재시도.
-- **컨테이너 재부팅 생존** (1회만):
-  ```bash
-  loginctl enable-linger kim.jungh        # 로그아웃/재부팅 후에도 user 서비스 유지
-  systemctl --user enable podman-restart.service  # restart=always 컨테이너 부팅 시 복구
-  ```
-- GitHub Actions 접속용 SSH 키:
-  ```bash
-  ssh-keygen -t ed25519 -f ~/airdeck-deploy -N ""
-  cat ~/airdeck-deploy.pub >> ~/.ssh/authorized_keys
-  cat ~/airdeck-deploy        # ← 개인키, GitHub Secret EC2_SSH_KEY 로 등록
-  ```
+리포 → **Settings → Actions → Runners → New self-hosted runner → Linux / X64** 에 표시되는 명령을 **EC2 에서 `kim.jungh` 계정으로** 실행한다 (토큰 포함):
 
-### 2. GitHub Secrets 등록
+```bash
+mkdir -p ~/actions-runner && cd ~/actions-runner
+curl -o actions-runner.tar.gz -L <UI 에 표시된 다운로드 URL>
+tar xzf actions-runner.tar.gz
+./config.sh --url https://github.com/JH2305/AirDeck --token <UI 에 표시된 토큰>
+#   - runner 이름/그룹/레이블: 기본값 Enter (기본 레이블에 self-hosted 포함됨)
+```
+
+서비스로 등록(부팅 시 자동 시작, `kim.jungh` 로 실행):
+```bash
+sudo ./svc.sh install kim.jungh
+sudo ./svc.sh start
+sudo ./svc.sh status     # active(running) 확인
+```
+
+### 2. Podman 사전 조건 (이미 적용됨)
+
+- rootless Podman uid/gid 매핑 정상 (`/etc/passwd` 기본 그룹 = `airdeck`, `podman system migrate` 완료).
+- 재부팅 생존: `loginctl enable-linger kim.jungh` + `systemctl --user enable podman-restart.service`.
+  - linger 가 켜져 있어야 러너 서비스 컨텍스트에서 `/run/user/1002` 가 존재해 rootless podman 이 동작한다.
+
+### 3. GitHub Secrets (빌드용 2개만)
 
 리포 → Settings → Secrets and variables → Actions:
 
 | Secret | 값 |
 | --- | --- |
-| `EC2_HOST` | EC2 공인 IP |
-| `EC2_USER` | `kim.jungh` |
-| `EC2_SSH_KEY` | 위 개인키 전체 (`-----BEGIN ...`) |
 | `NEXT_PUBLIC_API_BASE_URL` | `https://<EC2-IP>` (포트 없음 — nginx 443 경유) |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public token |
 
-> `GITHUB_TOKEN` 은 자동 제공 — GHCR push/pull 에 사용. 별도 등록 불필요.
+> `GITHUB_TOKEN` 은 자동 제공 — GHCR push/pull 에 사용.
+> SSH 방식에서 쓰던 `EC2_HOST`/`EC2_USER`/`EC2_SSH_KEY` 는 **더 이상 불필요** (삭제 가능).
 
-### 3. 첫 배포
+### 4. 첫 배포
 
 `main` 에 push 하거나 Actions 탭에서 `Deploy FE to EC2` 수동 실행.
-완료 후 `https://<EC2-IP>/` 접속 확인 (self-signed 인증서라 브라우저 경고는 1회 수락).
+완료 후 `https://<EC2-IP>/` 접속 확인 (self-signed 라 브라우저 경고 1회 수락).
 
 EC2 에서 상태 확인:
 ```bash
@@ -73,7 +79,7 @@ podman logs -f airdeck-fe
 
 ## 비고
 
-- **GHCR 비공개**: 이미지는 비공개 push, EC2 는 배포 시 워크플로가 전달한 토큰으로 `podman login` 후 pull.
-- **IP 사용(일단)**: `NEXT_PUBLIC_API_BASE_URL` 은 빌드타임에 박히므로, IP 가 바뀌면 재빌드(재배포) 필요. 추후 도메인 전환 시 이 값과 `server_name` 만 바꾸면 됨.
-- **Vercel 과 병행**: 이 워크플로는 Vercel 자동배포와 독립. EC2 로 완전 이전하려면 Vercel GitHub 연동을 꺼서 중복 빌드 방지.
-- **롤백**: `:<commit-sha>` 태그도 함께 push 됨 → `podman run -d --replace --name airdeck-fe -p 127.0.0.1:3000:3000 --restart=always ghcr.io/jh2305/airdeck:<sha>` 로 즉시 롤백.
+- **IP 사용(일단)**: `NEXT_PUBLIC_API_BASE_URL` 은 빌드타임에 박힘 → IP 바뀌면 재빌드(재배포). 추후 도메인 전환 시 이 값 + nginx `server_name` 만 변경.
+- **Vercel 과 병행**: 이 워크플로는 Vercel 자동배포와 독립. 완전 이전 시 Vercel GitHub 연동을 꺼서 중복 빌드 방지.
+- **롤백**: `:<commit-sha>` 태그도 push 됨 → `podman run -d --replace --name airdeck-fe -p 127.0.0.1:3000:3000 --restart=always ghcr.io/jh2305/airdeck:<sha>`.
+- **러너 상태**: 리포 Settings → Actions → Runners 에서 Idle/Active 확인. 오프라인이면 `sudo ~/actions-runner/svc.sh status`.

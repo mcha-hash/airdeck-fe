@@ -1,44 +1,40 @@
 name: Deploy FE to EC2
 
-# main 에 push 되면 자동 빌드 → GHCR push → EC2 의 FE 컨테이너 교체 (Vercel 스타일 push-to-deploy)
-# EC2 구성: nginx(443, TLS) 가 / → 127.0.0.1:3000 (이 FE), /api → BE, /keycloak → Keycloak 프록시.
-# 따라서 FE 는 80/443 을 건드리지 않고 rootless Podman 으로 127.0.0.1:3000 에만 뜬다.
+# main push 시: 빌드(GitHub 호스티드)→GHCR push, 배포(EC2 self-hosted runner)→로컬 Podman 교체.
+# self-hosted runner 라 인바운드 SSH·키·포트22 불필요 (러너가 아웃바운드로 작업 수신).
+# EC2 구성: nginx(443,TLS) 가 / → 127.0.0.1:3000 (이 FE), /api → BE, /keycloak → Keycloak.
 on:
   push:
     branches: [main]
-  workflow_dispatch: {} # 수동 실행도 허용
+  workflow_dispatch: {}
 
 concurrency:
   group: deploy-ec2
-  cancel-in-progress: true # 연속 push 시 이전 배포 취소
+  cancel-in-progress: true
 
 env:
   IMAGE: ghcr.io/jh2305/airdeck:latest # GHCR 는 소문자만 허용 (repo: JH2305/AirDeck)
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write # GHCR push 권한 (GITHUB_TOKEN)
-
+      packages: write # GHCR push
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v3
 
-      - name: Login to GHCR
-        uses: docker/login-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # NEXT_PUBLIC_* 는 빌드타임에 번들에 박힘 → build-arg 로 주입.
-      # NEXT_PUBLIC_API_BASE_URL = https://<EC2-IP> (FE 와 API 가 같은 nginx/출처 → CORS 없음)
-      - name: Build & push image
-        uses: docker/build-push-action@v6
+      # NEXT_PUBLIC_* 는 빌드타임에 번들에 박힘 → build-arg 주입.
+      # NEXT_PUBLIC_API_BASE_URL = https://<EC2-IP> (FE·API 동일 출처 → CORS 없음)
+      - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
@@ -51,25 +47,21 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # EC2 (rootless Podman) 에서 새 이미지로 컨테이너 교체
-      - name: Deploy on EC2 (Podman)
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          envs: IMAGE,GHCR_USER,GHCR_TOKEN
-          script: |
-            set -e
-            export XDG_RUNTIME_DIR=/run/user/$(id -u)   # rootless Podman 런타임 경로 (비대화형 SSH 대비)
-            echo "$GHCR_TOKEN" | podman login ghcr.io -u "$GHCR_USER" --password-stdin
-            podman pull "$IMAGE"
-            podman run -d --replace --name airdeck-fe \
-              -p 127.0.0.1:3000:3000 \
-              --restart=always \
-              "$IMAGE"
-            podman image prune -f
-        env:
-          IMAGE: ${{ env.IMAGE }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  deploy:
+    needs: build
+    runs-on: self-hosted # EC2 에 설치된 러너에서 실행
+    permissions:
+      contents: read
+      packages: read # GHCR pull
+    steps:
+      - name: Deploy container (Podman)
+        run: |
+          set -e
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)   # rootless Podman 런타임 경로
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
+          podman pull "$IMAGE"
+          podman run -d --replace --name airdeck-fe \
+            -p 127.0.0.1:3000:3000 \
+            --restart=always \
+            "$IMAGE"
+          podman image prune -f
