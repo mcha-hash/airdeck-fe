@@ -23,10 +23,11 @@ async function pingBackend(): Promise<PingResult> {
   const base = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!base) return { ok: false, error: "NEXT_PUBLIC_API_BASE_URL 미설정" };
   try {
-    // 가벼운 live check — fetch 가 응답을 받았다 = BE 살아있음.
-    // status code 자체(200/401/404 등)는 무관하고, 5xx 만 "BE 죽음" 으로 간주.
-    // 네트워크/DNS/TLS 실패만 catch 로 빠져 offline.
-    const res = await fetch(`${base.replace(/\/$/, "")}/api-docs`, {
+    // 가벼운 live check — 인증 불필요 공개 메타 엔드포인트(systeminfo, 200) 를 핑.
+    // dev 프록시 모드(base=FE 출처)에서도 /api/* 프록시를 타고 실제 클라우드 BE 로 중계되며,
+    // 200 응답이라 브라우저 콘솔에 4xx/5xx 에러가 남지 않는다.
+    // status code 자체는 무관하고 5xx 만 "BE 죽음" 으로 간주, 네트워크/DNS/TLS 실패만 catch → offline.
+    const res = await fetch(`${base.replace(/\/$/, "")}/api/v1/systeminfo`, {
       method: "GET",
       cache: "no-store",
     });
