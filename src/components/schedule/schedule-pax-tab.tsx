@@ -177,25 +177,6 @@ export function SchedulePaxTab({
     (passengerForm.passengerName ?? "").trim().length > 0 &&
     !passengerForm.passengerId;
 
-  // ─── 디버그 로깅 — BE passenger entry 응답 구조 확인 ────────────────────
-  // BE 의 SchedulePassengerEntry 응답에 어떤 키가 들어오는지 콘솔에서 확인.
-  // swagger 의 id 필드 정책(자연키 vs UUID)이 실제 응답과 다른 경우 식별용.
-  // BE 가 mock 단계라 자주 바뀌므로 진단 후 제거 예정.
-  React.useEffect(() => {
-    if (passengers.length > 0) {
-      console.info("[schedule-pax-tab] BE passenger entries", {
-        count: passengers.length,
-        first: passengers[0],
-        keys: Object.keys(passengers[0]),
-        idValues: passengers.map((p) => ({
-          id: p.id,
-          passengerId: p.passengerId,
-          name: p.passengerName,
-        })),
-      });
-    }
-  }, [passengers]);
-
   const handleAdd = async () => {
     const name = (passengerForm.passengerName ?? "").trim();
     if (!name) {

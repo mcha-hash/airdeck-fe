@@ -130,7 +130,14 @@ export function DashboardKpiCard({
   );
 
   const rendered = href ? (
-    <Link href={href} data-testid={testId} className="block h-full">
+    // prefetch={false}: 대시보드 KPI 카드 19개가 각 라우트 CSS/JS 를 일괄 prefetch 하면
+    // "preloaded but not used" 콘솔 경고가 다수 발생 → 끔. 클릭 시 라우트 로딩(미세 지연) 감수.
+    <Link
+      href={href}
+      prefetch={false}
+      data-testid={testId}
+      className="block h-full"
+    >
       <Card className={cardClass}>{body}</Card>
     </Link>
   ) : (
