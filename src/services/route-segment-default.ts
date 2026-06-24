@@ -55,7 +55,8 @@ export async function deleteRouteSegmentDefault(id: string): Promise<void> {
   await apiClient.delete<void>(`${BASE}/${id}`);
 }
 
-// 출발→도착 구간 기본값 조회. 매칭 없으면 BE 가 404/null 반환 가능 → 호출부에서 graceful 처리.
+// 출발→도착 구간 기본값 조회. 매칭 없으면 BE 가 404/null 반환 가능 → graceful 처리.
+// 미등록 구간은 정상 흐름이므로 skipErrorToast 로 전역 에러 토스트를 억제한다.
 export async function lookupRouteSegmentDefault(
   departure: string,
   arrival: string,
@@ -64,6 +65,7 @@ export async function lookupRouteSegmentDefault(
     `${BASE}/lookup?departure=${encodeURIComponent(
       departure,
     )}&arrival=${encodeURIComponent(arrival)}`,
+    { skipErrorToast: true },
   );
 }
 

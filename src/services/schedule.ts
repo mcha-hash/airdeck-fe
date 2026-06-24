@@ -17,12 +17,15 @@ export type LocalTime = string;
 // crew/passengers 는 BE 가 ScheduleResponse 에 직접 내려주므로 별도 fetch 불필요.
 export type Schedule = Omit<
   components["schemas"]["ScheduleResponse"],
-  "etd" | "eta" | "atd" | "ata"
+  "etd" | "eta" | "atd" | "ata" | "engineOn" | "engineOff" | "dutyReportTime"
 > & {
   etd?: LocalTime;
   eta?: LocalTime;
   atd?: LocalTime;
   ata?: LocalTime;
+  engineOn?: LocalTime;
+  engineOff?: LocalTime;
+  dutyReportTime?: LocalTime;
 };
 // BE 가 ScheduleDetailResponse 를 ScheduleResponse 로 통합 (sync 2026-04-28).
 // 새 ScheduleResponse 가 fplId/wbId/briefingId/versionNo 등 detail 필드를 모두 포함.
@@ -48,6 +51,24 @@ export type DelayReasonRequest = components["schemas"]["DelayReasonRequest"];
 export type FuelRequest = components["schemas"]["FuelRequest"];
 // PATCH /operational-schedules/{id}/divert — 회항 전용 endpoint. arrivalHeliportId + divertReason 필수. 상태 제한 없음.
 export type DivertRequest = components["schemas"]["DivertRequest"];
+// PATCH /operational-schedules/{id}/engineTime — 엔진 On/Off 시각 기록.
+// 기록 시 BE 가 4종 시간(공중비행/승무/비행근무/근무 분)을 산출해 스케줄에 저장하고 FlightDurationResponse 로 반환.
+// (엔진시각이 없으면 ATD/ATA 로 fallback 산출 — swagger 설명 참조.)
+export type EngineTimeRequest = Omit<
+  components["schemas"]["EngineTimeRequest"],
+  "engineOn" | "engineOff"
+> & { engineOn?: LocalTime | null; engineOff?: LocalTime | null };
+export type FlightDurationResponse = Omit<
+  components["schemas"]["FlightDurationResponse"],
+  "atd" | "ata" | "engineOn" | "engineOff" | "dutyReportTime" | "briefingTime"
+> & {
+  atd?: LocalTime;
+  ata?: LocalTime;
+  engineOn?: LocalTime;
+  engineOff?: LocalTime;
+  dutyReportTime?: LocalTime;
+  briefingTime?: LocalTime;
+};
 export type TimelineResponse = Omit<
   components["schemas"]["TimelineResponse"],
   "etd" | "eta" | "atd" | "ata"
@@ -119,6 +140,8 @@ export const scheduleKeys = {
     [...scheduleKeys.detail(scheduleId), "briefing"] as const,
   briefingVersions: (scheduleId: string) =>
     [...scheduleKeys.detail(scheduleId), "briefing-versions"] as const,
+  durations: (scheduleId: string) =>
+    [...scheduleKeys.detail(scheduleId), "durations"] as const,
 };
 
 /** 스케줄 식별 레이블 생성 유틸 (ops-clearances 등 여러 도메인에서 공용) */
@@ -218,6 +241,23 @@ export async function updateFuel(
   body: FuelRequest
 ): Promise<Schedule> {
   return apiClient.patch<Schedule>(`${BASE}/${id}/fuel`, body);
+}
+
+export async function recordEngineTime(
+  id: string,
+  body: EngineTimeRequest
+): Promise<FlightDurationResponse> {
+  return apiClient.patch<FlightDurationResponse>(
+    `${BASE}/${id}/engineTime`,
+    body
+  );
+}
+
+// GET /operational-schedules/{id}/durations — 현재 산출된 4종 시간 조회 (엔진시각 미입력 시 ATD/ATA fallback).
+export async function fetchFlightDurations(
+  id: string
+): Promise<FlightDurationResponse> {
+  return apiClient.get<FlightDurationResponse>(`${BASE}/${id}/durations`);
 }
 
 export async function fetchTimeline(
@@ -393,6 +433,30 @@ export function useUpdateFuel() {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
     },
+  });
+}
+
+// 엔진 On/Off 기록 → BE 가 4종 시간 산출·저장. crew duty-limits 도 갱신되므로 crew 캐시도 무효화.
+export function useRecordEngineTime() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: EngineTimeRequest }) =>
+      recordEngineTime(id, body),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.durations(v.id) });
+      // 근무/승무 시간 누적이 바뀌므로 승무원 한도(duty-limits) 캐시 무효화.
+      qc.invalidateQueries({ queryKey: ["crew"] });
+    },
+  });
+}
+
+export function useFlightDurations(id: string | null | undefined) {
+  return useQuery<FlightDurationResponse>({
+    queryKey: scheduleKeys.durations(id ?? ""),
+    queryFn: () => fetchFlightDurations(id as string),
+    enabled: Boolean(id),
   });
 }
 

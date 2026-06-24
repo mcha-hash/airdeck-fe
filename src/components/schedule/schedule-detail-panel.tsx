@@ -45,6 +45,8 @@ import {
   useUpdateDelayReason,
   useDivertSchedule,
   useUpdateFuel,
+  useRecordEngineTime,
+  useFlightDurations,
   useAssignCrew,
   useRemoveCrew,
   useAddSchedulePassenger,
@@ -57,6 +59,7 @@ import {
   type ScheduleRequest,
   type CrewAssignRequest,
   type PassengerAddRequest,
+  type EngineTimeRequest,
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { ScheduleBriefingTab } from "./schedule-briefing-tab";
@@ -185,6 +188,8 @@ export function ScheduleDetailPanel({
   const deleteMutation = useDeleteSchedule();
   const statusMutation = useChangeScheduleStatus();
   const timesMutation = useRecordActualTimes();
+  const engineTimeMutation = useRecordEngineTime();
+  const durationsQuery = useFlightDurations(isCreating ? null : scheduleId);
   const delayReasonMutation = useUpdateDelayReason();
   const divertMutation = useDivertSchedule();
   const fuelMutation = useUpdateFuel();
@@ -250,6 +255,8 @@ export function ScheduleDetailPanel({
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
   const [ata, setAta] = React.useState("");
+  const [engineOn, setEngineOn] = React.useState("");
+  const [engineOff, setEngineOff] = React.useState("");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
@@ -272,6 +279,8 @@ export function ScheduleDetailPanel({
       setForm(emptyForm);
       setAtd("");
       setAta("");
+      setEngineOn("");
+      setEngineOff("");
       setNextStatus("PLANNED");
       setCancelReason("");
       return;
@@ -307,6 +316,8 @@ export function ScheduleDetailPanel({
       });
       setAtd(formatLocalTime(schedule?.atd ?? fb?.atd));
       setAta(formatLocalTime(schedule?.ata ?? fb?.ata));
+      setEngineOn(formatLocalTime(schedule?.engineOn ?? fb?.engineOn));
+      setEngineOff(formatLocalTime(schedule?.engineOff ?? fb?.engineOff));
       const status = schedule?.status ?? fb?.status;
       const normalizedCurrent = status
         ? status.toUpperCase().replace(/-/g, "_")
@@ -773,6 +784,33 @@ export function ScheduleDetailPanel({
       t({ ko: "연료량이 저장되었습니다.", en: "Fuel saved." })
     );
   };
+
+  const handleRecordEngineTime = async () => {
+    if (!scheduleId) return;
+
+    if (engineOn && engineOff && engineOff < engineOn) {
+      toast.error(
+        t({
+          ko: "엔진 정지 시각은 시동 시각보다 빠를 수 없습니다.",
+          en: "Engine Off cannot be earlier than Engine On.",
+        })
+      );
+      return;
+    }
+
+    const savedOn = formatLocalTime(schedule?.engineOn);
+    const savedOff = formatLocalTime(schedule?.engineOff);
+    const body: EngineTimeRequest = {};
+    if (engineOn !== savedOn) body.engineOn = engineOn ? parseLocalTime(engineOn) : null;
+    if (engineOff !== savedOff) body.engineOff = engineOff ? parseLocalTime(engineOff) : null;
+
+    await engineTimeMutation.mutateAsync({ id: scheduleId, body });
+    toast.success(t({ ko: "엔진 시각이 기록되었습니다.", en: "Engine times recorded." }));
+  };
+
+  const engineChanged =
+    engineOn !== formatLocalTime(schedule?.engineOn) ||
+    engineOff !== formatLocalTime(schedule?.engineOff);
 
   // 자동 status 전이 컨펌 — 사용자 OK 시 statusMutation 호출. BE 룰 위반 시 BE 토스트.
   const handleConfirmStatusTransition = async () => {
@@ -1323,6 +1361,25 @@ export function ScheduleDetailPanel({
                   isDivertSaving={divertMutation.isPending}
                   heliports={heliports}
                   isHeliportsPending={heliportsQuery.isPending}
+                  engineOn={engineOn}
+                  engineOff={engineOff}
+                  onEngineOnChange={setEngineOn}
+                  onEngineOffChange={setEngineOff}
+                  savedEngineOn={formatLocalTime(schedule?.engineOn)}
+                  savedEngineOff={formatLocalTime(schedule?.engineOff)}
+                  onRecordEngineTime={handleRecordEngineTime}
+                  isEnginePending={engineTimeMutation.isPending}
+                  engineChanged={engineChanged}
+                  durations={
+                    durationsQuery.data
+                      ? {
+                          flightDurationMin: durationsQuery.data.flightDurationMin,
+                          crewFlightDurationMin: durationsQuery.data.crewFlightDurationMin,
+                          flightDutyDurationMin: durationsQuery.data.flightDutyDurationMin,
+                          dutyDurationMin: durationsQuery.data.dutyDurationMin,
+                        }
+                      : undefined
+                  }
                 />
 
                 <ScheduleCrewTab

@@ -5,12 +5,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Fuel, X, AlertTriangle, Navigation } from "lucide-react";
+import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge, Timer } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 import type { Heliport } from "@/services/heliport";
+
+// 분(分) → "HH:mm" 표기. 미정의면 "—". (예: 470 → "07:50")
+function formatMinutesToHHMM(min: number | undefined | null): string {
+  if (min === undefined || min === null) return "—";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
 
 interface ScheduleOpsTabProps {
   isCreating: boolean;
@@ -70,6 +83,22 @@ interface ScheduleOpsTabProps {
   /** 헬리포트 마스터 목록 (SearchableCombobox 용) */
   heliports: (Heliport & { heliportCode: string })[];
   isHeliportsPending: boolean;
+  engineOn: string;
+  engineOff: string;
+  onEngineOnChange: (v: string) => void;
+  onEngineOffChange: (v: string) => void;
+  savedEngineOn: string;
+  savedEngineOff: string;
+  onRecordEngineTime: () => void;
+  isEnginePending: boolean;
+  engineChanged: boolean;
+  /** BE 산출 4종 시간(분) — 표시용. 없으면 undefined */
+  durations?: {
+    flightDurationMin?: number;
+    crewFlightDurationMin?: number;
+    flightDutyDurationMin?: number;
+    dutyDurationMin?: number;
+  };
 }
 
 export function ScheduleOpsTab({
@@ -113,6 +142,16 @@ export function ScheduleOpsTab({
   isDivertSaving,
   heliports,
   isHeliportsPending,
+  engineOn,
+  engineOff,
+  onEngineOnChange,
+  onEngineOffChange,
+  savedEngineOn,
+  savedEngineOff,
+  onRecordEngineTime,
+  isEnginePending,
+  engineChanged,
+  durations,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
 
@@ -153,6 +192,20 @@ export function ScheduleOpsTab({
   const ataDirty = ata !== savedAta;
   const hasTimesChange = atdDirty || ataDirty;
 
+  // 엔진 시각 — ATA 와 동일하게 IN_FLIGHT/FINISHED 에서만 신규 입력 허용.
+  // 이미 저장된 값이 있으면(수정 케이스) 허용.
+  const ENGINE_ALLOWED_STATES = ["IN_FLIGHT", "FINISHED"];
+  const isEngineDisabled =
+    !ENGINE_ALLOWED_STATES.includes(currentNormalizedStatus) &&
+    !savedEngineOn &&
+    !savedEngineOff;
+  const engineDisabledTitle = isEngineDisabled
+    ? t({
+        ko: "엔진 시각은 운항 중·완료 상태에서만 기록할 수 있습니다.",
+        en: "Engine times can be recorded only in IN_FLIGHT or FINISHED status.",
+      })
+    : undefined;
+
   return (
     <TabsContent value="ops" className="space-y-4 mt-0">
       {isCreating ? (
@@ -164,6 +217,112 @@ export function ScheduleOpsTab({
         </div>
       ) : (
         <>
+          {durations && (
+            <div
+              className="rounded-lg border p-3 space-y-3 bg-card"
+              data-testid="schedule-duration-summary"
+            >
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Timer className="h-4 w-4 text-primary" />
+                {t({ ko: "비행·근무 시간", en: "Flight & Duty Times" })}
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="space-y-0.5">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
+                        {t({ ko: "공중비행", en: "Flight" })}
+                      </p>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      hideArrow
+                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                    >
+                      <p className="text-xs">
+                        {t({ ko: "공중비행시간 = ATA − ATD", en: "Airborne = ATA − ATD" })}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
+                    {formatMinutesToHHMM(durations.flightDurationMin)}
+                  </p>
+                </div>
+                <div className="space-y-0.5">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
+                        {t({ ko: "승무", en: "Crew" })}
+                      </p>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      hideArrow
+                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                    >
+                      <p className="text-xs">
+                        {t({
+                          ko: "승무시간 = (엔진시동 또는 ATD) ~ (엔진정지 또는 ATA)",
+                          en: "Crew = (Engine On / ATD) ~ (Engine Off / ATA)",
+                        })}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
+                    {formatMinutesToHHMM(durations.crewFlightDurationMin)}
+                  </p>
+                </div>
+                <div className="space-y-0.5">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
+                        {t({ ko: "비행근무", en: "Flight Duty" })}
+                      </p>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      hideArrow
+                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                    >
+                      <p className="text-xs">
+                        {t({
+                          ko: "비행근무시간 = (출두·엔진시동·ATD) ~ (엔진정지·ATA)",
+                          en: "Flight Duty = (Report / Engine On / ATD) ~ (Engine Off / ATA)",
+                        })}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
+                    {formatMinutesToHHMM(durations.flightDutyDurationMin)}
+                  </p>
+                </div>
+                <div className="space-y-0.5">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
+                        {t({ ko: "근무", en: "Duty" })}
+                      </p>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      hideArrow
+                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                    >
+                      <p className="text-xs">
+                        {t({
+                          ko: "근무시간 = (출두·엔진시동·ATD) ~ (브리핑·엔진정지·ATA)",
+                          en: "Duty = (Report / Engine On / ATD) ~ (Briefing / Engine Off / ATA)",
+                        })}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
+                    {formatMinutesToHHMM(durations.dutyDurationMin)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="rounded-lg border p-3 space-y-3 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Clock className="h-4 w-4 text-primary" />
@@ -341,6 +500,61 @@ export function ScheduleOpsTab({
                 </div>
               </div>
             )}
+          </div>
+          {/* 엔진 시각 — PATCH /schedules/{id}/engineTime. BE 가 4종 시간 산출·저장. */}
+          <div
+            className="rounded-lg border p-3 space-y-3 bg-card"
+            data-testid="schedule-engine-time-section"
+          >
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Gauge className="h-4 w-4 text-primary" />
+              {t({ ko: "엔진 시각", en: "Engine Times" })}
+            </h3>
+            <div className="grid gap-3 grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-sm">
+                  {t({ ko: "엔진 시동 (Engine On)", en: "Engine On" })}
+                </Label>
+                <div title={engineDisabledTitle}>
+                  <TimePickerHybrid
+                    value={engineOn}
+                    onChange={onEngineOnChange}
+                    className="h-9 text-sm"
+                    disabled={isEngineDisabled}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm">
+                  {t({ ko: "엔진 정지 (Engine Off)", en: "Engine Off" })}
+                </Label>
+                <div title={engineDisabledTitle}>
+                  <TimePickerHybrid
+                    value={engineOff}
+                    onChange={onEngineOffChange}
+                    className="h-9 text-sm"
+                    disabled={isEngineDisabled}
+                  />
+                </div>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={onRecordEngineTime}
+              disabled={isEnginePending || !engineChanged}
+              data-testid="record-engine-time-button"
+              title={
+                !engineChanged
+                  ? t({
+                      ko: "변경된 엔진 시각이 없습니다.",
+                      en: "No engine time changes to record.",
+                    })
+                  : undefined
+              }
+            >
+              {t({ ko: "엔진시각 기록", en: "Record Engine Times" })}
+            </Button>
           </div>
           {/* 연료량 — W&B 계산기의 fuel weight default 로 departureFuel 이 전파됨 (selectedWb 미존재 시).
               저장은 PATCH /schedules/{id}/fuel 전용 endpoint 사용 (IN_FLIGHT/FINISHED/CANCELED 에서도 동작) — 메인 Save 버튼은 fuel 미커밋. */}

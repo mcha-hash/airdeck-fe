@@ -144,7 +144,11 @@ export function DashboardKpiCard({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{rendered}</TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-xs">
+      <TooltipContent
+        side="bottom"
+        hideArrow
+        className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+      >
         <p className="font-semibold">{t(tooltip)}</p>
       </TooltipContent>
     </Tooltip>

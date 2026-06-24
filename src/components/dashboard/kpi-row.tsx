@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   FileCheck,
+  Gauge,
   History,
   Plane,
 } from "lucide-react";
@@ -29,7 +30,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { useReservationList } from "@/services/reservation";
 import { useAircraftList } from "@/services/aircraft";
-import { useCrewList } from "@/services/crew";
+import { useCrewList, useCrewDutyLimitsSummary } from "@/services/crew";
 import { useAllClearances } from "@/services/heliport";
 import { DashboardKpiCard } from "./dashboard-kpi-card";
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
@@ -50,6 +51,12 @@ import {
   type CrewCurrencyAttentionItem,
   type CrewCurrencySummaryItem,
 } from "@/lib/crew-currency";
+import {
+  findDutyLimitAttention,
+  bucketDutyLimit,
+  DUTY_LIMIT_STATUS_LABEL,
+  type DutyLimitAttentionItem,
+} from "@/lib/crew-duty-limit";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CURRENCY_STATUS } from "@/lib/status";
 
@@ -79,6 +86,10 @@ const LABEL = {
     ko: "자격유지 주의",
     en: "Currency Attention",
   } satisfies LangMap,
+  dutyLimit: {
+    ko: "근무시간 한도",
+    en: "Duty Limits",
+  } satisfies LangMap,
   todayTip:           { ko: "오늘 운항 일정으로 이동", en: "Go to today's schedule" } satisfies LangMap,
   nextEtdTip:         { ko: "다음 출발 스케줄 열기",    en: "Open next departure" } satisfies LangMap,
   fleetTip:           { ko: "기체 관리로 이동",         en: "Go to fleet" } satisfies LangMap,
@@ -87,6 +98,7 @@ const LABEL = {
   crewExpiryTip:      { ko: "만료 임박 면허·신검 보기", en: "Show expiring crew certs" } satisfies LangMap,
   clearanceExpiryTip: { ko: "만료 임박 Clearance 보기", en: "Show expiring clearances" } satisfies LangMap,
   currencyAttentionTip: { ko: "자격유지 임박·만료 승무원 보기", en: "Show crew with currency issues" } satisfies LangMap,
+  dutyLimitTip:       { ko: "근무·승무 시간 한도 초과·임박 승무원 보기", en: "Show crew near/over duty limits" } satisfies LangMap,
   crewTip:            { ko: "승무원 관리로 이동",       en: "Go to crew" } satisfies LangMap,
   clearanceTip:       { ko: "헬리포트 관리로 이동",     en: "Go to heliports" } satisfies LangMap,
 };
@@ -212,6 +224,18 @@ export function KpiRow() {
   const _currencyItems = findCurrencyAttention(currencySummary);
   const currencyAttention = { items: _currencyItems, ...bucketCurrency(_currencyItems) };
 
+  // 근무시간 한도 — BE 일괄 summary 엔드포인트 부재로 employeeNo 별 fan-out (staleTime 캐시).
+  // 추후 /crew-members/duty-limits-summary 제공 시 단일 호출로 교체.
+  const dutyLimitEmployeeNos = (crewQuery.data ?? [])
+    .map((c) => c.employeeNo)
+    .filter((e): e is string => Boolean(e));
+  const dutyLimitsSummary = useCrewDutyLimitsSummary(dutyLimitEmployeeNos);
+  const _dutyLimitItems = findDutyLimitAttention(dutyLimitsSummary.data);
+  const dutyLimit = {
+    items: _dutyLimitItems,
+    ...bucketDutyLimit(_dutyLimitItems),
+  };
+
   // ─── Tint 결정 ───
   const todayTint =
     scheduleStats.total === 0
@@ -263,6 +287,16 @@ export function KpiRow() {
       : currencyAttention.warning > 0
       ? ("warning" as const)
       : currencySummary.length > 0
+      ? ("success" as const)
+      : ("default" as const);
+
+  // 근무시간 한도 tint — 초과 1+ → destructive, 임박 1+ → warning, 데이터 있는데 0 → success, 빈 소스 → default.
+  const dutyLimitTint =
+    dutyLimit.exceeded > 0
+      ? ("destructive" as const)
+      : dutyLimit.warning > 0
+      ? ("warning" as const)
+      : dutyLimitsSummary.data.length > 0
       ? ("success" as const)
       : ("default" as const);
 
@@ -348,20 +382,30 @@ export function KpiRow() {
       : `Expired ${currencyAttention.expired} · Soon ${currencyAttention.warning}`;
   };
 
+  const dutyLimitHint = (lang: "ko" | "en"): string => {
+    if (dutyLimitsSummary.data.length === 0)
+      return lang === "ko" ? "데이터 없음" : "No data";
+    if (dutyLimit.total === 0) {
+      return lang === "ko" ? "전원 한도 내" : "All within limits";
+    }
+    return lang === "ko"
+      ? `초과 ${dutyLimit.exceeded} · 임박 ${dutyLimit.warning}`
+      : `Over ${dutyLimit.exceeded} · Near ${dutyLimit.warning}`;
+  };
+
   return (
     <div
-      className="flex flex-col gap-2 lg:grid lg:grid-cols-8 lg:gap-3"
+      className="flex flex-col gap-2 lg:grid lg:grid-cols-9 lg:gap-3"
       data-testid="dashboard-kpi-row"
     >
       {/*
-        모바일(~lg): 운영 KPI 4종(모바일 2×2 / sm↑ 4열) + 만료 KPI 3종(3열) 두 블록.
-        홀수 7개를 단일 2열 grid 로 쓰면 마지막 1개가 전체 폭을 차지해 어색하고,
-        그룹 간 시각 구분도 없어지는 문제를 해결한다.
-        lg(1024+): 부모가 7열 grid 로 전환되고 두 그룹 div 가 display:contents 로
-        자식 카드를 부모 grid 에 직접 참여시켜 단일 7열 한 행으로 표시한다.
+        모바일(~lg): 운영 KPI 4종(모바일 2×2 / sm↑ 4열) + 주의 KPI 5종 두 블록.
+        두 블록을 단일 2열 grid 로 합치면 그룹 간 시각 구분이 없어지므로 분리한다.
+        lg(1024+): 부모가 9열 grid 로 전환되고 두 그룹 div 가 display:contents 로
+        자식 카드를 부모 grid 에 직접 참여시켜 단일 9열(4+5) 한 행으로 표시한다.
       */}
 
-      {/* 운영 KPI 4종 — 모바일은 2×2(라벨 폭 확보), sm↑ 4열 1행, lg 부모 7열 참여 */}
+      {/* 운영 KPI 4종 — 모바일은 2×2(라벨 폭 확보), sm↑ 4열 1행, lg 부모 9열 참여 */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 lg:contents">
         <DashboardKpiCard
           testId="kpi-today-progress"
@@ -472,7 +516,11 @@ export function KpiRow() {
                   </button>
                 </TooltipTrigger>
               </PopoverTrigger>
-              <TooltipContent side="bottom" className="max-w-xs">
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+              >
                 <p className="font-semibold">{t(LABEL.aircraftExpiryTip)}</p>
               </TooltipContent>
             </Tooltip>
@@ -522,7 +570,11 @@ export function KpiRow() {
                   </button>
                 </TooltipTrigger>
               </PopoverTrigger>
-              <TooltipContent side="bottom" className="max-w-xs">
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+              >
                 <p className="font-semibold">{t(LABEL.crewExpiryTip)}</p>
               </TooltipContent>
             </Tooltip>
@@ -578,7 +630,11 @@ export function KpiRow() {
                   </button>
                 </TooltipTrigger>
               </PopoverTrigger>
-              <TooltipContent side="bottom" className="max-w-xs">
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+              >
                 <p className="font-semibold">{t(LABEL.clearanceExpiryTip)}</p>
               </TooltipContent>
             </Tooltip>
@@ -631,7 +687,11 @@ export function KpiRow() {
                   </button>
                 </TooltipTrigger>
               </PopoverTrigger>
-              <TooltipContent side="bottom" className="max-w-xs">
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+              >
                 <p className="font-semibold">{t(LABEL.currencyAttentionTip)}</p>
               </TooltipContent>
             </Tooltip>
@@ -641,6 +701,62 @@ export function KpiRow() {
               data-testid="kpi-currency-attention-popover"
             >
               <CurrencyAttentionList items={currencyAttention.items} />
+            </PopoverContent>
+          </Popover>
+        )}
+
+        {/* 근무시간 한도 — employeeNo 별 fan-out 집계. 주의 0건이면 클릭 불가 default 카드. */}
+        {dutyLimit.total === 0 ? (
+          <DashboardKpiCard
+            testId="kpi-duty-limit"
+            icon={<Gauge className="h-3 w-3" />}
+            label={LABEL.dutyLimit}
+            value={dutyLimit.total}
+            hint={{ ko: dutyLimitHint("ko"), en: dutyLimitHint("en") }}
+            tint={dutyLimitTint}
+            href="/resource/crew"
+            loading={dutyLimitsSummary.isLoading}
+            error={dutyLimitsSummary.isError}
+            tooltip={LABEL.crewTip}
+          />
+        ) : (
+          <Popover>
+            <Tooltip>
+              <PopoverTrigger asChild>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="block h-full w-full text-left"
+                  >
+                    <DashboardKpiCard
+                      testId="kpi-duty-limit"
+                      icon={<Gauge className="h-3 w-3" />}
+                      label={LABEL.dutyLimit}
+                      value={dutyLimit.total}
+                      hint={{
+                        ko: dutyLimitHint("ko"),
+                        en: dutyLimitHint("en"),
+                      }}
+                      tint={dutyLimitTint}
+                      interactive
+                    />
+                  </button>
+                </TooltipTrigger>
+              </PopoverTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                <p className="font-semibold">{t(LABEL.dutyLimitTip)}</p>
+              </TooltipContent>
+            </Tooltip>
+            <PopoverContent
+              align="start"
+              className="w-64 p-0 z-30 bg-background/90"
+              data-testid="kpi-duty-limit-popover"
+            >
+              <DutyLimitAttentionList items={dutyLimit.items} />
             </PopoverContent>
           </Popover>
         )}
@@ -811,6 +927,62 @@ function CurrencyAttentionList({
                     className="h-5 px-1.5 py-0"
                   />
                 )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </ScrollArea>
+    </div>
+  );
+}
+
+function DutyLimitAttentionList({
+  items,
+}: {
+  items: DutyLimitAttentionItem[];
+}) {
+  const { t } = useLanguage();
+  if (items.length === 0) {
+    return (
+      <ExpiryListEmpty
+        message={t({ ko: "주의 대상 없음", en: "None needing attention" })}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center justify-between border-b px-4 py-3">
+        <span className="text-xs font-semibold">
+          {t({ ko: "근무시간 한도 주의", en: "Duty Limit Attention" })}
+        </span>
+        <span className="text-xs text-muted-foreground">{items.length}</span>
+      </div>
+      <ScrollArea className="max-h-72">
+        <ul className="divide-y">
+          {items.map((c) => (
+            <li key={`${c.employeeNo}-${c.reason}`}>
+              <Link
+                href={`/resource/crew?id=${encodeURIComponent(c.employeeNo)}`}
+                className="flex items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/60"
+                data-testid={`kpi-duty-limit-item-${c.employeeNo}`}
+              >
+                <span className="flex-1 truncate text-sm font-medium">
+                  {c.crewName}
+                </span>
+                <span className="text-xs text-muted-foreground truncate max-w-[110px]">
+                  {c.reason}
+                </span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "h-5 text-xs",
+                    c.status === "EXCEEDED"
+                      ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+                      : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
+                  )}
+                >
+                  {t(DUTY_LIMIT_STATUS_LABEL[c.status])}
+                </Badge>
               </Link>
             </li>
           ))}

@@ -33,7 +33,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Crew } from "@/services/crew";
-import { useCrewDetail, useCrewPhoto } from "@/services/crew";
+import { useCrewDetail, useCrewPhoto, useDutyLimits } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
 import {
@@ -49,6 +49,7 @@ import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
 import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
+import { CrewDutyLimitsSection } from "@/components/resource/crew/crew-duty-limits-section";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -341,6 +342,9 @@ export function CrewScheduleDetailPanel({
       month,
     };
   }, [assignedSchedules, referenceDate]);
+
+  // 법정 누적 한도 (FOM 2.8.1) — BE 권위값. FDP 클라이언트 추정과 별개의 실집계.
+  const dutyLimitsQuery = useDutyLimits(empNo);
 
   // 라벨 부제 (referenceDate 기준 실제 기간)
   const formatMD = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
@@ -838,8 +842,8 @@ export function CrewScheduleDetailPanel({
                 >
                   <p className="text-xs text-muted-foreground italic -mt-1">
                     {t({
-                      ko: "항공안전법 시행규칙 운송용 회전익 기준 잠정 적용 (월 100h · 연 1000h). 사내 운항규정에 따라 보정 필요.",
-                      en: "Provisional per KR Aviation Safety Act (Helicopter, 100h/month · 1000h/year). Adjust per company OM.",
+                      ko: "배정 스케줄 기반 추정(실적+예정). 법정 누적 한도는 아래 「법정 누적 한도」 참조.",
+                      en: "Projection from assigned schedules (actual + planned). See Duty/Flight Limits below for statutory limits.",
                     })}
                   </p>
                   <div className="space-y-2.5">
@@ -996,6 +1000,11 @@ export function CrewScheduleDetailPanel({
                 </SectionCard>
               );
             })()}
+
+            <CrewDutyLimitsSection
+              data={dutyLimitsQuery.data ?? undefined}
+              loading={dutyLimitsQuery.isLoading}
+            />
 
             <SectionCard
               title={t({ ko: "인적사항", en: "Personal Info" })}

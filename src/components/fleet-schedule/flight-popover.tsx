@@ -10,8 +10,19 @@ import {
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { StatusBadge } from "@/components/common/status-badge";
-import { CREW_ROLE, MISSION_TYPE, SCHEDULE_STATUS, getStatusConfig } from "@/lib/status";
+import {
+  CREW_ROLE,
+  MISSION_TYPE,
+  SCHEDULE_STATUS,
+  getStatusConfig,
+  statusLabel,
+} from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
@@ -305,31 +316,62 @@ export function FlightPopover({
                   const master = c.crewId
                     ? crewByEmployeeNo.get(c.crewId)
                     : undefined;
+                  const missionConfig = c.mission
+                    ? getStatusConfig(MISSION_TYPE, c.mission)
+                    : null;
                   return (
                     <div
                       key={c.crewId ?? idx}
                       className="flex items-center gap-2"
                     >
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "px-1.5 py-0 h-5 text-xs font-semibold uppercase tracking-wide shrink-0",
-                          roleConfig?.color ??
-                            "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-                        )}
-                      >
-                        {role || "—"}
-                      </Badge>
-                      {c.mission && (
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "px-1.5 py-0 h-5 font-mono text-xs shrink-0",
-                            getStatusConfig(MISSION_TYPE, c.mission).color,
-                          )}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "px-1.5 py-0 h-5 text-xs font-semibold uppercase tracking-wide shrink-0",
+                              roleConfig?.color ??
+                                "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+                            )}
+                          >
+                            {role || "—"}
+                          </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="top"
+                          hideArrow
+                          className="bg-popover text-popover-foreground border border-border shadow-md"
                         >
-                          {c.mission}
-                        </Badge>
+                          {t({ ko: "역할", en: "Role" })}:{" "}
+                          {roleConfig
+                            ? statusLabel(t, roleConfig.label)
+                            : role || "—"}
+                        </TooltipContent>
+                      </Tooltip>
+                      {c.mission && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "px-1.5 py-0 h-5 font-mono text-xs shrink-0",
+                                missionConfig?.color,
+                              )}
+                            >
+                              {c.mission}
+                            </Badge>
+                          </TooltipTrigger>
+                          <TooltipContent
+                            side="top"
+                            hideArrow
+                            className="bg-popover text-popover-foreground border border-border shadow-md"
+                          >
+                            {t({ ko: "임무", en: "Mission" })}:{" "}
+                            {missionConfig
+                              ? statusLabel(t, missionConfig.label)
+                              : c.mission}
+                          </TooltipContent>
+                        </Tooltip>
                       )}
                       <span className="text-xs text-foreground font-medium truncate">
                         {master?.crewName ?? (

@@ -11,7 +11,8 @@ import {
   removeCrew,
   scheduleKeys,
 } from "@/services/schedule";
-import type { Crew } from "@/services/crew";
+import type { Crew, DutyLimit } from "@/services/crew";
+import { useCrewDutyLimitsSummary } from "@/services/crew";
 import { Badge } from "@/components/ui/badge";
 import {
   ArrowRight,
@@ -81,8 +82,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { FlightPopover } from "@/components/fleet-schedule/flight-popover";
-import { fdpSegments } from "@/lib/fdp-progress";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import {
+  dutyItemTone,
+  DUTY_TONE_BAR,
+  dutyOnlyItems,
+} from "@/lib/crew-duty-limit";
 
 // 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
 const CREW_ROLE_PRIORITY: Record<string, number> = {
@@ -102,9 +107,6 @@ const MISSION_TAB_BG: Record<string, string> = {
   O: "!bg-slate-500/30 dark:!bg-slate-500/40",
   DISP: "!bg-cyan-500/30 dark:!bg-cyan-500/40",
 };
-
-// FDP 비행시간 한도 (ICAO / EASA 참조)
-const FDP_LIMITS = { monthly: 100, yearly: 1000 } as const;
 
 interface CrewScheduleTimelineViewProps {
   crew: Crew[];
@@ -1056,72 +1058,19 @@ export function CrewScheduleTimelineView({
     groupCounts[key] = (groupCounts[key] ?? 0) + 1;
   }
 
-  // 모든 크루의 월간·연간 비행시간 — completed (FINISHED) 와 planned (그 외 ex. CANCELED) 분리.
-  // FDP 진척바는 두 값을 각각 녹색·주황 segment 로 표시 (fdp-progress.ts 의 fdpSegments).
-  // effectiveStart 를 referenceDate 로 사용.
-  const crewFlightHours = React.useMemo(() => {
-    const ref = effectiveStart ? new Date(effectiveStart) : new Date();
-    ref.setHours(0, 0, 0, 0);
-    const year = ref.getFullYear();
-    const month = ref.getMonth();
-    const monthStart = new Date(year, month, 1);
-    const monthEnd = new Date(year, month + 1, 0);
-    const yearStart = new Date(year, 0, 1);
-    const yearEnd = new Date(year, 11, 31);
-
-    const result: Record<
-      string,
-      {
-        monthlyCompleted: number;
-        monthlyPlanned: number;
-        yearlyCompleted: number;
-        yearlyPlanned: number;
-      }
-    > = {};
-    for (const member of safeCrew) {
-      const empNo = member.employeeNo ?? "";
-      if (!empNo) continue;
-      let monthlyCompleted = 0;
-      let monthlyPlanned = 0;
-      let yearlyCompleted = 0;
-      let yearlyPlanned = 0;
-      for (const s of safeSchedules) {
-        const status = (s.status ?? "").toUpperCase();
-        if (status === "CANCELED") continue;
-        if (!s.flightDate) continue;
-        const isAssigned = (s.crew ?? []).some((c) => c.crewId === empNo);
-        if (!isAssigned) continue;
-        const d = new Date(s.flightDate);
-        d.setHours(0, 0, 0, 0);
-        const etd = formatLocalTime(s.etd);
-        const eta = formatLocalTime(s.eta);
-        if (!etd || !eta) continue;
-        const [eh, em] = etd.split(":").map(Number);
-        const [ah, am] = eta.split(":").map(Number);
-        if ([eh, em, ah, am].some(Number.isNaN)) continue;
-        let mins = ah * 60 + am - (eh * 60 + em);
-        if (mins < 0) mins += 24 * 60;
-        const hours = mins / 60;
-        const isCompleted = status === "FINISHED";
-        if (d >= monthStart && d <= monthEnd) {
-          if (isCompleted) monthlyCompleted += hours;
-          else monthlyPlanned += hours;
-        }
-        if (d >= yearStart && d <= yearEnd) {
-          if (isCompleted) yearlyCompleted += hours;
-          else yearlyPlanned += hours;
-        }
-      }
-      const r1 = (n: number) => Math.round(n * 10) / 10;
-      result[empNo] = {
-        monthlyCompleted: r1(monthlyCompleted),
-        monthlyPlanned: r1(monthlyPlanned),
-        yearlyCompleted: r1(yearlyCompleted),
-        yearlyPlanned: r1(yearlyPlanned),
-      };
+  // 모든 크루의 근무시간 법정 한도 — BE duty-limits (FOM 2.8.1) fan-out.
+  // 클라이언트 추정 폐기: 누적·한도·초과 모두 BE 권위값. employeeNo → DutyLimitResponse 매핑.
+  const dutyEmpNos = safeCrew
+    .map((m) => m.employeeNo)
+    .filter((e): e is string => Boolean(e));
+  const dutyLimitsSummary = useCrewDutyLimitsSummary(dutyEmpNos);
+  const dutyByEmp = React.useMemo(() => {
+    const m = new Map<string, DutyLimit>();
+    for (const d of dutyLimitsSummary.data) {
+      if (d?.crewMemberId) m.set(d.crewMemberId, d);
     }
-    return result;
-  }, [safeCrew, safeSchedules, effectiveStart]);
+    return m;
+  }, [dutyLimitsSummary.data]);
 
   // 확인 다이얼로그용 스케줄 정보 (pendingSwap 이 있을 때만 유효)
   const swapSchedA = pendingSwap
@@ -1484,7 +1433,7 @@ export function CrewScheduleTimelineView({
 
               {/* 비행시간 헤더 — sticky right + top. right-0 + top-0 양방향 sticky → z-40 최상위 */}
               <div className="sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
-                {t({ ko: "비행시간", en: "Duty Hours" })}
+                {t({ ko: "근무시간", en: "Duty Hours" })}
               </div>
 
               {/* 드래그 중인 schedule 의 동승 crew 맵 — key=empNo, value=role(uppercase)
@@ -2264,127 +2213,101 @@ export function CrewScheduleTimelineView({
                               </div>
                             );
                           })}
-                          {/* 비행시간 패널 — sticky right.
-                      녹색 segment = completed (FINISHED 운항, 로그북 기준).
-                      주황 segment = planned (FINISHED·CANCELED 제외 운항). 합이 한도 초과 시 destructive overflow. */}
+                          {/* 근무시간 패널 — sticky right.
+                      BE duty-limits (FOM 2.8.1) 의 근무시간 항목별 누적/한도 바.
+                      색: 정상=success, 잔여 임박=warning, 초과=red (dutyItemTone). */}
                           {(() => {
-                            const hours = crewFlightHours[empNo] ?? {
-                              monthlyCompleted: 0,
-                              monthlyPlanned: 0,
-                              yearlyCompleted: 0,
-                              yearlyPlanned: 0,
-                            };
-                            const monthlyTotal =
-                              hours.monthlyCompleted + hours.monthlyPlanned;
-                            const yearlyTotal =
-                              hours.yearlyCompleted + hours.yearlyPlanned;
-                            const monthlySegs = fdpSegments(
-                              hours.monthlyCompleted,
-                              hours.monthlyPlanned,
-                              FDP_LIMITS.monthly,
-                            );
-                            const yearlySegs = fdpSegments(
-                              hours.yearlyCompleted,
-                              hours.yearlyPlanned,
-                              FDP_LIMITS.yearly,
-                            );
+                            const duty = dutyByEmp.get(empNo);
+                            const items = dutyOnlyItems(duty?.items ?? []);
+                            const r1 = (n: number) => Math.round(n * 10) / 10;
                             return (
                               <div className="sticky right-0 z-20 bg-background border-l border-b px-3 py-2 flex items-center">
                                 <div className="space-y-1.5 w-full">
-                                  {/* 월간 — 진척바 hover 시 completed/planned 상세값 툴팁 */}
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center justify-between gap-1">
-                                      <span className="text-xs text-muted-foreground">
-                                        {t({ ko: "월", en: "Month" })}
-                                      </span>
-                                      <span className="font-mono text-xs text-foreground tabular-nums">
-                                        {Math.round(monthlyTotal * 10) / 10}/
-                                        {FDP_LIMITS.monthly}h
-                                      </span>
-                                    </div>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <div className="flex h-1.5 rounded-full bg-muted overflow-hidden cursor-help">
-                                          {monthlySegs.map((s) => (
-                                            <div
-                                              key={s.key}
-                                              className={s.color}
-                                              style={{ width: `${s.width}%` }}
-                                            />
-                                          ))}
-                                        </div>
-                                      </TooltipTrigger>
-                                      <TooltipContent
-                                        side="top"
-                                        hideArrow
-                                        className="bg-popover text-popover-foreground border border-border shadow-md"
-                                      >
-                                        <div className="space-y-0.5 text-xs tabular-nums">
-                                          <div className="flex items-center gap-1.5">
-                                            <span className="inline-block h-2 w-2 rounded-full bg-success" />
-                                            {t({ ko: "실제", en: "Actual" })}{" "}
-                                            <span className="font-medium">
-                                              {hours.monthlyCompleted}h
+                                  {items.length === 0 ? (
+                                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                                      {dutyLimitsSummary.isLoading ? "…" : "—"}
+                                    </span>
+                                  ) : (
+                                    items.map((item, idx) => {
+                                      const used = item.usedHours ?? 0;
+                                      const limit = item.limitHours ?? 0;
+                                      const remaining =
+                                        item.remainingHours ??
+                                        Math.max(limit - used, 0);
+                                      const tone = dutyItemTone(
+                                        used,
+                                        limit,
+                                        item.exceeded === true,
+                                      );
+                                      const width =
+                                        limit > 0
+                                          ? Math.min((used / limit) * 100, 100)
+                                          : 0;
+                                      return (
+                                        <div
+                                          key={`${item.category ?? ""}-${item.window ?? ""}-${idx}`}
+                                          className="space-y-0.5"
+                                        >
+                                          <div className="flex items-center justify-between gap-1">
+                                            <span className="text-xs text-muted-foreground truncate">
+                                              {item.window}
+                                            </span>
+                                            <span
+                                              className={cn(
+                                                "font-mono text-xs tabular-nums",
+                                                tone === "exceeded"
+                                                  ? "text-red-600 dark:text-red-400 font-semibold"
+                                                  : "text-foreground",
+                                              )}
+                                            >
+                                              {r1(used)}/{r1(limit)}h
                                             </span>
                                           </div>
-                                          <div className="flex items-center gap-1.5">
-                                            <span className="inline-block h-2 w-2 rounded-full bg-warning" />
-                                            {t({ ko: "예상", en: "Expected" })}{" "}
-                                            <span className="font-medium">
-                                              {hours.monthlyPlanned}h
-                                            </span>
-                                          </div>
+                                          <Tooltip>
+                                            <TooltipTrigger asChild>
+                                              <div className="flex h-1.5 rounded-full bg-muted overflow-hidden cursor-help">
+                                                <div
+                                                  className={DUTY_TONE_BAR[tone]}
+                                                  style={{ width: `${width}%` }}
+                                                />
+                                              </div>
+                                            </TooltipTrigger>
+                                            <TooltipContent
+                                              side="top"
+                                              hideArrow
+                                              className="bg-popover text-popover-foreground border border-border shadow-md"
+                                            >
+                                              <div className="space-y-0.5 text-xs tabular-nums">
+                                                <p className="font-medium">
+                                                  {item.category} · {item.window}
+                                                </p>
+                                                <p>
+                                                  {t({ ko: "누적", en: "Used" })}{" "}
+                                                  {r1(used)}h /{" "}
+                                                  {t({ ko: "한도", en: "Limit" })}{" "}
+                                                  {r1(limit)}h
+                                                </p>
+                                                <p
+                                                  className={
+                                                    tone === "exceeded"
+                                                      ? "text-red-600 dark:text-red-400 font-medium"
+                                                      : ""
+                                                  }
+                                                >
+                                                  {item.exceeded
+                                                    ? t({
+                                                        ko: "한도 초과",
+                                                        en: "Exceeded",
+                                                      })
+                                                    : `${t({ ko: "잔여", en: "Rem." })} ${r1(remaining)}h`}
+                                                </p>
+                                              </div>
+                                            </TooltipContent>
+                                          </Tooltip>
                                         </div>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  </div>
-                                  {/* 연간 — 진척바 hover 시 completed/planned 상세값 툴팁 */}
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center justify-between gap-1">
-                                      <span className="text-xs text-muted-foreground">
-                                        {t({ ko: "연", en: "Year" })}
-                                      </span>
-                                      <span className="font-mono text-xs text-foreground tabular-nums">
-                                        {Math.round(yearlyTotal * 10) / 10}/
-                                        {FDP_LIMITS.yearly}h
-                                      </span>
-                                    </div>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <div className="flex h-1.5 rounded-full bg-muted overflow-hidden cursor-help">
-                                          {yearlySegs.map((s) => (
-                                            <div
-                                              key={s.key}
-                                              className={s.color}
-                                              style={{ width: `${s.width}%` }}
-                                            />
-                                          ))}
-                                        </div>
-                                      </TooltipTrigger>
-                                      <TooltipContent
-                                        side="top"
-                                        hideArrow
-                                        className="bg-popover text-popover-foreground border border-border shadow-md"
-                                      >
-                                        <div className="space-y-0.5 text-xs tabular-nums">
-                                          <div className="flex items-center gap-1.5">
-                                            <span className="inline-block h-2 w-2 rounded-full bg-success" />
-                                            {t({ ko: "실제", en: "Actual" })}{" "}
-                                            <span className="font-medium">
-                                              {hours.yearlyCompleted}h
-                                            </span>
-                                          </div>
-                                          <div className="flex items-center gap-1.5">
-                                            <span className="inline-block h-2 w-2 rounded-full bg-warning" />
-                                            {t({ ko: "예상", en: "Expected" })}{" "}
-                                            <span className="font-medium">
-                                              {hours.yearlyPlanned}h
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  </div>
+                                      );
+                                    })
+                                  )}
                                 </div>
                               </div>
                             );

@@ -1,5 +1,6 @@
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import type { components } from "@/types/api";
 export type Crew = components["schemas"]["CrewMemberResponse"];
 export type CrewRequest = components["schemas"]["CrewMemberRequest"];
 export type FlightHours = components["schemas"]["FlightHoursResponse"];
+export type DutyLimit = components["schemas"]["DutyLimitResponse"];
 
 export interface CrewListParams {
   keyword?: string;
@@ -37,6 +39,7 @@ export const crewKeys = {
   detail: (id: string) => [...crewKeys.details(), id] as const,
   flightHours: (id: string, period?: string) =>
     [...crewKeys.detail(id), "flight-hours", period ?? "all"] as const,
+  dutyLimits: (id: string) => [...crewKeys.detail(id), "duty-limits"] as const,
   availability: (id: string, params: AvailabilityParams) =>
     [...crewKeys.detail(id), "availability", params] as const,
   photo: (id: string) => [...crewKeys.detail(id), "photo"] as const,
@@ -100,6 +103,12 @@ export async function fetchFlightHours(
   return apiClient.get<FlightHours>(`${BASE}/${id}/flight-hours`, {
     query: period ? { period } : undefined,
   });
+}
+
+// 근무/승무 시간 법정 한도 검증 (FOM 2.8.1). BE 가 referenceDate 기준 롤링 시간창으로
+// 카테고리×시간창별 누적·한도·초과를 산출해 반환. 한도값이 BE 권위 — FE 하드코딩 불필요.
+export async function fetchDutyLimits(id: string): Promise<DutyLimit> {
+  return apiClient.get<DutyLimit>(`${BASE}/${id}/duty-limits`);
 }
 
 export async function fetchAvailability(
@@ -186,6 +195,42 @@ export function useFlightHoursWindowed(id: string | null | undefined) {
     isLoading: weekly.isLoading || monthly.isLoading || yearly.isLoading,
     isFetching: weekly.isFetching || monthly.isFetching || yearly.isFetching,
     isError: weekly.isError || monthly.isError || yearly.isError,
+  };
+}
+
+// 단일 승무원 근무/승무 한도 (FOM 2.8.1). 상세 패널용.
+export function useDutyLimits(id: string | null | undefined) {
+  return useQuery<DutyLimit>({
+    queryKey: crewKeys.dutyLimits(id ?? ""),
+    queryFn: () => fetchDutyLimits(id as string),
+    enabled: Boolean(id),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * 대시보드 집계용 — 전 승무원 한도를 fan-out 조회.
+ * BE 에 일괄 summary 엔드포인트가 없어 employeeNo 별로 N콜 (staleTime 캐시로 재방문 비용 완화).
+ * 추후 BE 가 /crew-members/duty-limits-summary 를 제공하면 단일 호출로 교체 가능.
+ */
+export function useCrewDutyLimitsSummary(
+  ids: string[],
+  enabled = true,
+) {
+  const queries = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: crewKeys.dutyLimits(id),
+      queryFn: () => fetchDutyLimits(id),
+      enabled: enabled && Boolean(id),
+      staleTime: 5 * 60_000,
+    })),
+  });
+  return {
+    data: queries
+      .map((q) => q.data)
+      .filter((d): d is DutyLimit => Boolean(d)),
+    isLoading: queries.some((q) => q.isLoading),
+    isError: queries.some((q) => q.isError),
   };
 }
 
