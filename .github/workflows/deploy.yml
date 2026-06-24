@@ -60,8 +60,11 @@ jobs:
           export XDG_RUNTIME_DIR=/run/user/$(id -u)   # rootless Podman 런타임 경로
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
           podman pull "$IMAGE"
+          # rootless 포트포워더(rootlessport)가 CI 작업 종료와 함께 죽어 호스트:3000 이 끊기는 문제 →
+          # --network host + HOSTNAME=127.0.0.1 로 포워더 없이 loopback 직접 바인딩 (외부 비노출, nginx 만 접근)
           podman run -d --replace --name airdeck-fe \
-            -p 127.0.0.1:3000:3000 \
+            --network host \
+            -e HOSTNAME=127.0.0.1 \
             --restart=always \
             "$IMAGE"
           podman image prune -f

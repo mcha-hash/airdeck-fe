@@ -18,7 +18,7 @@
 ```
 git push (main)
   └─ build  (GitHub 호스티드)  : docker build → GHCR push (ghcr.io/jh2305/airdeck)
-  └─ deploy (EC2 self-hosted runner) : podman pull → podman run --replace (127.0.0.1:3000)
+  └─ deploy (EC2 self-hosted runner) : podman pull → podman run --replace (--network host, 127.0.0.1:3000)
 ```
 
 **self-hosted runner** 라 인바운드 SSH·SSH 키·보안그룹 22번 개방이 **전혀 필요 없다** (러너가 EC2 에서 아웃바운드로 작업을 받아 로컬에서 podman 실행).
@@ -81,5 +81,6 @@ podman logs -f airdeck-fe
 
 - **IP 사용(일단)**: `NEXT_PUBLIC_API_BASE_URL` 은 빌드타임에 박힘 → IP 바뀌면 재빌드(재배포). 추후 도메인 전환 시 이 값 + nginx `server_name` 만 변경.
 - **Vercel 과 병행**: 이 워크플로는 Vercel 자동배포와 독립. 완전 이전 시 Vercel GitHub 연동을 꺼서 중복 빌드 방지.
-- **롤백**: `:<commit-sha>` 태그도 push 됨 → `podman run -d --replace --name airdeck-fe -p 127.0.0.1:3000:3000 --restart=always ghcr.io/jh2305/airdeck:<sha>`.
+- **롤백**: `:<commit-sha>` 태그도 push 됨 → `podman run -d --replace --name airdeck-fe --network host -e HOSTNAME=127.0.0.1 --restart=always ghcr.io/jh2305/airdeck:<sha>`.
+- **포트 바인딩 주의**: rootless `-p` 호스트 포워더(rootlessport)는 CI 작업 종료와 함께 죽어 호스트:3000 이 끊긴다. 그래서 `--network host -e HOSTNAME=127.0.0.1` 로 loopback 직접 바인딩(외부 비노출, nginx 만 접근).
 - **러너 상태**: 리포 Settings → Actions → Runners 에서 Idle/Active 확인. 오프라인이면 `sudo ~/actions-runner/svc.sh status`.
