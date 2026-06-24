@@ -21,9 +21,6 @@ export const routeSegmentDefaultKeys = {
   list: () => [...routeSegmentDefaultKeys.lists()] as const,
   details: () => [...routeSegmentDefaultKeys.all, "detail"] as const,
   detail: (id: string) => [...routeSegmentDefaultKeys.details(), id] as const,
-  lookups: () => [...routeSegmentDefaultKeys.all, "lookup"] as const,
-  lookup: (departure: string, arrival: string) =>
-    [...routeSegmentDefaultKeys.lookups(), departure, arrival] as const,
 };
 
 export async function fetchRouteSegmentDefaultList(): Promise<
@@ -55,20 +52,6 @@ export async function deleteRouteSegmentDefault(id: string): Promise<void> {
   await apiClient.delete<void>(`${BASE}/${id}`);
 }
 
-// 출발→도착 구간 기본값 조회. 매칭 없으면 BE 가 404/null 반환 가능 → graceful 처리.
-// 미등록 구간은 정상 흐름이므로 skipErrorToast 로 전역 에러 토스트를 억제한다.
-export async function lookupRouteSegmentDefault(
-  departure: string,
-  arrival: string,
-): Promise<RouteSegmentDefaultResponse> {
-  return apiClient.get<RouteSegmentDefaultResponse>(
-    `${BASE}/lookup?departure=${encodeURIComponent(
-      departure,
-    )}&arrival=${encodeURIComponent(arrival)}`,
-    { skipErrorToast: true },
-  );
-}
-
 export function useRouteSegmentDefaultList() {
   return useQuery<RouteSegmentDefaultResponse[]>({
     queryKey: routeSegmentDefaultKeys.list(),
@@ -85,19 +68,24 @@ export function useRouteSegmentDefaultDetail(id: string | null | undefined) {
   });
 }
 
-// 출발·도착이 모두 채워졌을 때만 enabled. retry 0 — 미등록 구간(404)에서 재시도 불필요.
+// 출발·도착 페어 매칭 — 미등록 구간에서 404 를 내는 `/lookup` 엔드포인트 대신
+// 전체 목록(200·캐시 공유)을 받아 클라이언트에서 find. 404 네트워크 콘솔 로그를 원천 차단.
+// 훅 시그니처·반환(.data?.defaultFuelKg)은 기존과 동일 — 호출부 무변경.
 export function useRouteSegmentDefaultLookup(
   departure: string | null | undefined,
   arrival: string | null | undefined,
 ) {
   const dep = (departure ?? "").trim();
   const arr = (arrival ?? "").trim();
-  return useQuery<RouteSegmentDefaultResponse>({
-    queryKey: routeSegmentDefaultKeys.lookup(dep, arr),
-    queryFn: () => lookupRouteSegmentDefault(dep, arr),
-    enabled: dep.length > 0 && arr.length > 0,
-    retry: false,
-  });
+  const listQuery = useRouteSegmentDefaultList();
+  const data =
+    dep && arr
+      ? listQuery.data?.find(
+          (d) =>
+            d.departureHeliportCode === dep && d.arrivalHeliportCode === arr,
+        )
+      : undefined;
+  return { ...listQuery, data };
 }
 
 export function useCreateRouteSegmentDefault() {
@@ -107,7 +95,6 @@ export function useCreateRouteSegmentDefault() {
       createRouteSegmentDefault(body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: routeSegmentDefaultKeys.lists() });
-      qc.invalidateQueries({ queryKey: routeSegmentDefaultKeys.lookups() });
     },
   });
 }
@@ -127,7 +114,6 @@ export function useUpdateRouteSegmentDefault() {
       qc.invalidateQueries({
         queryKey: routeSegmentDefaultKeys.detail(variables.id),
       });
-      qc.invalidateQueries({ queryKey: routeSegmentDefaultKeys.lookups() });
     },
   });
 }
@@ -138,7 +124,6 @@ export function useDeleteRouteSegmentDefault() {
     mutationFn: (id: string) => deleteRouteSegmentDefault(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: routeSegmentDefaultKeys.lists() });
-      qc.invalidateQueries({ queryKey: routeSegmentDefaultKeys.lookups() });
     },
   });
 }

@@ -152,6 +152,13 @@
 <body>
 <div class="wrap">
 
+  <!-- ⚠️ 폐기 안내 (2026-06-24) -->
+  <div style="border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:12px;padding:16px 20px;margin-bottom:24px;font-weight:600;line-height:1.6;">
+    ⚠️ 이 문서는 <b>폐기됨 (2026-06-24)</b> — Vercel(FE) + Cloudflare Tunnel(BE) 구성은 더 이상 사용하지 않습니다.<br>
+    현재는 <b>AWS 클라우드</b>로 이전: FE <code>airdeck.pullsky.com</code> · BE <code>airdeck-be.pullsky.com</code> · Keycloak <code>keycloak.pullsky.com</code> (nginx same-origin 프록시, GitHub Actions→GHCR→Podman CI).<br>
+    최신 배포 절차는 <code>deploy/README.md</code> 및 PRD §2.4 를 참조하세요. 아래 내용은 역사적 기록입니다.
+  </div>
+
   <!-- 헤더 -->
   <header class="page-header">
     <h1>AirDeck 배포 환경 — Vercel(FE) + Cloudflare Tunnel(BE)</h1>

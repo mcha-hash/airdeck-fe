@@ -20,23 +20,9 @@ export const metadata: Metadata = {
   title: "ACROSS - AIRDECK",
   description: "Next-generation private aircraft operation management system",
   generator: "v0.app",
-  icons: {
-    icon: [
-      {
-        url: "/icon-light-32x32.png",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/icon-dark-32x32.png",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
-        url: "/icon.svg",
-        type: "image/svg+xml",
-      },
-    ],
-    apple: "/apple-icon.png",
-  },
+  // 아이콘은 src/app/favicon.ico 를 Next.js 가 자동 제공.
+  // 과거 metadata.icons 가 가리키던 /icon-light·dark-32x32.png · /icon.svg · /apple-icon.png 는
+  // public 에 존재하지 않아 404 를 유발해 제거. (실제 PNG/SVG 에셋 추가 시 다시 등록.)
 };
 
 export default function RootLayout({

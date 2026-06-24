@@ -77,6 +77,19 @@
 7. Refresh Token 만료 시 로그인 페이지로 리다이렉트
 ```
 
+### 2.4 배포 환경 (클라우드)
+
+2026-06-24 기준 FE·BE·Keycloak 모두 **AWS 클라우드**로 이전됨. (이전의 로컬 BE + Vercel/Cloudflare Tunnel 구성은 폐기.)
+
+| 구성 | 도메인 | 비고 |
+| ---- | ------ | ---- |
+| FE | `https://airdeck.pullsky.com` | nginx(443) 가 `/` → FE, `/api` → BE, `/keycloak` → Keycloak 로 프록시 |
+| BE (직접) | `https://airdeck-be.pullsky.com` | swagger·`gen:api`·로컬 dev 프록시 타깃용 |
+| Keycloak | `https://keycloak.pullsky.com` | BE 경유 인증이라 FE 코드는 직접 참조 안 함 |
+
+- **FE↔BE 는 same-origin**: 앱은 자기 도메인의 `/api` 를 호출하고 nginx 가 BE 로 프록시 → CORS 불필요. 따라서 `NEXT_PUBLIC_API_BASE_URL = https://airdeck.pullsky.com`.
+- **CI/CD**: GitHub Actions(build) → GHCR → self-hosted runner(deploy, Podman). 상세 절차는 `deploy/README.md` 참조.
+
 ---
 
 ## 3. 기능 요구사항

@@ -490,10 +490,12 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 7.6 배포 준비
 
-- [ ] `.env.production` 설정
-- [ ] `npm run build` 검증
-- [ ] https 엔드포인트·CORS·민감정보 환경변수 체크
-- [ ] CI/CD — GitHub Actions (테스트 → 빌드 → 배포)
+**2026-06-24: AWS 클라우드 배포 완료.** FE·BE·Keycloak 모두 AWS 로 이전, 도메인 `airdeck.pullsky.com`(FE)·`airdeck-be.pullsky.com`(BE)·`keycloak.pullsky.com`. 이전 Vercel + Cloudflare Tunnel 구성은 폐기. 상세는 `deploy/README.md` 및 PRD §2.4 참조.
+
+- [x] 빌드타임 환경변수 주입 (`NEXT_PUBLIC_API_BASE_URL=https://airdeck.pullsky.com`, GitHub Actions secret)
+- [x] `npm run build` (Docker `output: standalone`) 검증
+- [x] https 엔드포인트(nginx 443) — FE↔BE same-origin 이라 CORS 불필요
+- [x] CI/CD — GitHub Actions(build) → GHCR → self-hosted runner(Podman, `--network host`)
 - [ ] 버전 태그, CHANGELOG.md
 
 ### 7.7 문서화
