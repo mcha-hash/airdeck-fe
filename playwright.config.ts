@@ -10,7 +10,7 @@ loadEnv({ path: path.resolve(__dirname, ".env"), quiet: true });
 /**
  * AirDeck E2E 설정 (Playwright).
  *
- * 기본 baseURL 은 https://192.168.0.20 (nginx 진입점). nginx 가 FE(:3000) 로
+ * 기본 baseURL 은 https://airdeck.pullsky.com (nginx 진입점). nginx 가 FE(:3000) 로
  * 리버스 프록시하므로 외부에선 3000 포트로 직접 접근하지 않는다. BE 도 같은
  * 호스트라 same-site 컨텍스트라서 인증 쿠키도 정상 동작.
  *
@@ -45,7 +45,7 @@ export default defineConfig({
       ],
 
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "https://192.168.0.20",
+    baseURL: process.env.E2E_BASE_URL ?? "https://airdeck.pullsky.com",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

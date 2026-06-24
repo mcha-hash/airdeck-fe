@@ -1,6 +1,6 @@
 # 배포 Command
 
-AirDeck 프론트엔드를 192.168.0.20 서버에 배포한다.
+AirDeck 프론트엔드를 airdeck.pullsky.com (EC2) 서버에 배포한다.
 
 ### 작업 내용
 

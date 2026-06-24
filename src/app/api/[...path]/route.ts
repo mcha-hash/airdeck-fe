@@ -1,6 +1,6 @@
 // 로컬 dev 전용 API 프록시 (Route Handler).
 //
-// FE(192.168.0.7)·BE(192.168.0.20) 가 서로 다른 출처라 BE 의 SameSite=Lax·Secure 인증 쿠키가
+// FE(192.168.0.7)·BE(airdeck-be.pullsky.com) 가 서로 다른 출처라 BE 의 SameSite=Lax·Secure 인증 쿠키가
 // cross-site 로 차단된다. 브라우저가 FE 출처(/api/*)만 호출하게 하고 여기서 BE 로 중계하면
 // 쿠키가 FE 출처의 first-party 가 되어 정상 동작한다.
 //
@@ -18,7 +18,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const TARGET = new URL(
-  process.env.DEV_API_PROXY_TARGET ?? "https://192.168.0.20:8093",
+  process.env.DEV_API_PROXY_TARGET ?? "https://airdeck-be.pullsky.com",
 );
 
 // RFC 7230 hop-by-hop 헤더 — 프록시가 그대로 전달하면 안 됨.

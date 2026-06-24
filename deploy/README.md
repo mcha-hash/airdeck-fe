@@ -13,7 +13,7 @@
           └─ /  (그 외 전부) → 127.0.0.1:3000  (이 FE ← 우리가 배포)
 ```
 
-- FE 와 API 가 **같은 출처**(`https://<EC2-IP>/` 와 `https://<EC2-IP>/api`) → CORS·Caddy·터널 불필요.
+- FE 와 API 가 **같은 출처**(`https://airdeck.pullsky.com/` 와 `https://airdeck.pullsky.com/api`) → CORS·Caddy·터널 불필요.
 
 ```
 git push (main)
@@ -58,7 +58,7 @@ sudo ./svc.sh status     # active(running) 확인
 
 | Secret | 값 |
 | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | `https://<EC2-IP>` (포트 없음 — nginx 443 경유) |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://airdeck.pullsky.com` (포트 없음 — nginx 443 경유) |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public token |
 
 > `GITHUB_TOKEN` 은 자동 제공 — GHCR push/pull 에 사용.
@@ -67,7 +67,7 @@ sudo ./svc.sh status     # active(running) 확인
 ### 4. 첫 배포
 
 `main` 에 push 하거나 Actions 탭에서 `Deploy FE to EC2` 수동 실행.
-완료 후 `https://<EC2-IP>/` 접속 확인 (self-signed 라 브라우저 경고 1회 수락).
+완료 후 `https://airdeck.pullsky.com/` 접속 확인 (self-signed 라 브라우저 경고 1회 수락).
 
 EC2 에서 상태 확인:
 ```bash

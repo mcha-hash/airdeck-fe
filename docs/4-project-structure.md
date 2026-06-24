@@ -418,7 +418,7 @@ public/                             # Next.js 정적 파일 서빙
 
 | 키                                | 용도                                                                          | 예시 / 비고                                 |
 | --------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL                                                    | `http://192.168.0.20:8093`                  |
+| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL                                                    | `https://airdeck.pullsky.com`                  |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링)                               | Mapbox 계정에서 발급                        |
 
 > ※ v2.2.0 에서 `keycloak-js` 가 제거되고 BE 경유 인증으로 전환되면서 `NEXT_PUBLIC_AUTH_DISABLED` · `NEXT_PUBLIC_KEYCLOAK_*` 환경변수는 모두 삭제되었다. 토큰은 `src/lib/auth/token-storage.ts` 가 localStorage 로 관리한다.
@@ -705,7 +705,7 @@ import { COMPANY_CATEGORY } from "@/lib/status";
 | 파일 확장자 | `.spec.ts`                                                        |
 | 산출물     | 실패 시 `e2e/results/<카테고리>/`, HTML 리포트 `e2e/report/<카테고리>/` (모두 gitignored) |
 | 자격증명   | `.env.local` 의 `E2E_LOGIN_ID`, `E2E_LOGIN_PASSWORD` (Playwright config 가 dotenv 로 자동 로딩) |
-| 환경       | 실제 Chromium 브라우저 (nginx 진입점 `https://192.168.0.20`)     |
+| 환경       | 실제 Chromium 브라우저 (nginx 진입점 `https://airdeck.pullsky.com`)     |
 | 적합한 검증 | 쿠키 정책(SameSite/HttpOnly), CORS, 라우팅 가드, 토스트, 카운트다운 1초 갱신, 보안 회귀 |
 
 ### 14.3 npm scripts 매핑

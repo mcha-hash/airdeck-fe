@@ -54,8 +54,8 @@
 
 | 항목          | 내용                                                      |
 | ------------- | --------------------------------------------------------- |
-| 베이스 URL    | `http://192.168.0.20:8093/` (개발 환경, 환경 변수로 관리) |
-| API 스펙 문서 | `http://192.168.0.20:8093/swagger-ui/index.html`          |
+| 베이스 URL    | `https://airdeck.pullsky.com` (개발 환경, 환경 변수로 관리) |
+| API 스펙 문서 | `https://airdeck-be.pullsky.com/swagger-ui/index.html`          |
 | 인증 방식     | BE 토큰 기반 (`/api/v1/auth/*`)                           |
 | 응답 형식     | JSON (REST API)                                           |
 

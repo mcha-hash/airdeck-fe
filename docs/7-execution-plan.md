@@ -6,7 +6,7 @@
 | 작성일            | 2026-04-16                                                               |
 | 최종 수정일       | 2026-04-23                                                               |
 | 작성자            | junghoon                                                                 |
-| 백엔드 베이스 URL | `http://192.168.0.20:8093`                                               |
+| 백엔드 베이스 URL | `https://airdeck.pullsky.com`                                               |
 | Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                              |
 | 인증              | BE 경유 (POST /api/v1/auth/login), JWT access/refresh, localStorage 저장 |
 | 데이터 패칭       | TanStack Query                                                           |
@@ -38,7 +38,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 ### 1.1 프로젝트 현황 (2026-04-21 기준)
 
 - 프론트엔드 UI/UX 약 70~80% 완성 (shadcn/ui + Tailwind).
-- 백엔드 Swagger 제공됨, 베이스 URL `http://192.168.0.20:8093`.
+- 백엔드 Swagger 제공됨, 베이스 URL `https://airdeck.pullsky.com`.
 - **Phase 0 인프라 완료** · **Phase 1 자원 5종 완료** · **Phase 2 예약 완료** · **Phase 3 운항스케줄 완료** · **Phase 5 사용자/역할/시스템 설정 완료** (Phase 5.3 BE `app-setting-controller` 연동 완료, 2026-04-22).
 - 최신 회귀: **Jest 26 스위트 109 건 통과** (2026-04-21, 상태 배지 공통화 리팩토링 반영).
 
@@ -114,7 +114,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 0.3 OpenAPI 타입 자동 생성
 
-- [x] Impl: `package.json` scripts `"gen:api": "openapi-typescript http://192.168.0.20:8093/api-docs -o src/types/api.ts"`
+- [x] Impl: `package.json` scripts `"gen:api": "openapi-typescript https://airdeck-be.pullsky.com/api-docs -o src/types/api.ts"`
 - [x] Impl: `src/types/api.ts` 재생성 (2026-04-20, 6,323 라인 — BE 응답 래퍼 제거 반영)
 - [x] Impl: 응답 구조 단순화 반영 — `ApiResponse<T>`/`PageResponse<T>` 래퍼 제거, 목록 `T[]` 직접 반환. `src/lib/api/client.ts` 언래핑 제거, 서비스 list 시그니처 `Promise<T[]>` 통일
 - [x] Test: `npx tsc --noEmit` 통과
@@ -676,4 +676,4 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [PRD](./2-prd.md) — 기능 요구사항, 우선순위
 - [프로젝트 구조](./4-project-structure.md) — 디렉터리 구조, Status 배지(13), 토스트(12), 환경변수(9.1)
 - [ERD](./6-erd.md) — 데이터 모델
-- Backend Swagger: `http://192.168.0.20:8093/swagger-ui/index.html`
+- Backend Swagger: `https://airdeck-be.pullsky.com/swagger-ui/index.html`
