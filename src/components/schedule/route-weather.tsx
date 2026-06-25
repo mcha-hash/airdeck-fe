@@ -245,6 +245,8 @@ interface RouteForecastTimeBarProps {
   onLevelChange: (id: WindLevelId) => void;
   /** 고도 Select 드롭다운 Portal 대상 — 전체화면 시 맵 루트로 보내 화면에 보이게. */
   portalContainer?: HTMLElement | null;
+  /** 맵 타일 명도(밝은 basemap). Portal 콘텐츠 토큰을 맵 명도에 맞추는 데 사용. */
+  light?: boolean;
 }
 
 // 출발/도착 틱 색 — route-map DEP_COLOR/ARR_COLOR 와 동일값 유지.
@@ -375,6 +377,7 @@ export function RouteForecastTimeBar({
   level,
   onLevelChange,
   portalContainer,
+  light = false,
 }: RouteForecastTimeBarProps) {
   const { t } = useLanguage();
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -425,7 +428,8 @@ export function RouteForecastTimeBar({
               <SelectValue />
             </SelectTrigger>
             <SelectContent
-              className="min-w-0"
+              // Portal 콘텐츠라 맵 rootRef 스코프 밖 → 맵 명도 토큰을 직접 강제.
+              className={cn(light ? "map-overlay-light" : "dark", "min-w-0")}
               side="top"
               container={portalContainer}
             >
@@ -525,7 +529,12 @@ export function PrecipColorLegend({ bands }: { bands: PrecipBand[] }) {
 }
 
 // ── 운항 영향 판정 기준 표 (팝오버) ─────────────────────────────────────────
-export function FlightImpactCriteria() {
+export function FlightImpactCriteria({
+  light = false,
+}: {
+  /** 맵 타일 명도(밝은 basemap). Portal 팝오버 토큰을 맵 명도에 맞춤. */
+  light?: boolean;
+} = {}) {
   const { t } = useLanguage();
   const head = (level: ImpactLevel, dot: string) => (
     <span className="inline-flex items-center gap-1">
@@ -551,7 +560,11 @@ export function FlightImpactCriteria() {
         side="bottom"
         // 열릴 때 첫 포커스 요소(풍속 행 ⓘ)로 auto-focus 되며 툴팁이 저절로 뜨는 것 방지.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="w-auto bg-background/10 text-xs backdrop-blur-sm"
+        // Portal 콘텐츠라 맵 rootRef 스코프 밖 → 맵 명도 토큰을 직접 강제.
+        className={cn(
+          light ? "map-overlay-light" : "dark",
+          "w-auto bg-background/10 text-xs backdrop-blur-sm",
+        )}
       >
         <p className="mb-1.5 font-semibold">
           {t({ ko: "운항 영향 판정 기준", en: "Operational impact criteria" })}

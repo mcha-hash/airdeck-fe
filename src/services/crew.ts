@@ -16,6 +16,8 @@ export type Crew = components["schemas"]["CrewMemberResponse"];
 export type CrewRequest = components["schemas"]["CrewMemberRequest"];
 export type FlightHours = components["schemas"]["FlightHoursResponse"];
 export type DutyLimit = components["schemas"]["DutyLimitResponse"];
+export type CrewDutyTime = components["schemas"]["CrewDutyTimeResponse"];
+export type CrewTimeValue = components["schemas"]["CrewTimeValueResponse"];
 
 export interface CrewListParams {
   keyword?: string;
@@ -40,6 +42,9 @@ export const crewKeys = {
   flightHours: (id: string, period?: string) =>
     [...crewKeys.detail(id), "flight-hours", period ?? "all"] as const,
   dutyLimits: (id: string) => [...crewKeys.detail(id), "duty-limits"] as const,
+  dutyTime: (id: string) => [...crewKeys.detail(id), "duty-time"] as const,
+  airborneFlightTime: (id: string) =>
+    [...crewKeys.detail(id), "airborne-flight-time"] as const,
   availability: (id: string, params: AvailabilityParams) =>
     [...crewKeys.detail(id), "availability", params] as const,
   photo: (id: string) => [...crewKeys.detail(id), "photo"] as const,
@@ -109,6 +114,16 @@ export async function fetchFlightHours(
 // 카테고리×시간창별 누적·한도·초과를 산출해 반환. 한도값이 BE 권위 — FE 하드코딩 불필요.
 export async function fetchDutyLimits(id: string): Promise<DutyLimit> {
   return apiClient.get<DutyLimit>(`${BASE}/${id}/duty-limits`);
+}
+
+export async function fetchCrewDutyTime(id: string): Promise<CrewDutyTime> {
+  return apiClient.get<CrewDutyTime>(`${BASE}/${id}/duty-time`);
+}
+
+export async function fetchAirborneFlightTime(
+  id: string
+): Promise<CrewTimeValue> {
+  return apiClient.get<CrewTimeValue>(`${BASE}/${id}/airborne-flight-time`);
 }
 
 export async function fetchAvailability(
@@ -205,6 +220,24 @@ export function useDutyLimits(id: string | null | undefined) {
     queryFn: () => fetchDutyLimits(id as string),
     enabled: Boolean(id),
     staleTime: 5 * 60_000,
+  });
+}
+
+// 승무원 시간 집계 — 승무/비행근무/근무 (전체 누적, startDate/endDate 미전달).
+export function useCrewDutyTime(id: string | null | undefined) {
+  return useQuery<CrewDutyTime>({
+    queryKey: crewKeys.dutyTime(id ?? ""),
+    queryFn: () => fetchCrewDutyTime(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+// 공중비행시간 집계 (ATA−ATD, 전체 누적).
+export function useAirborneFlightTime(id: string | null | undefined) {
+  return useQuery<CrewTimeValue>({
+    queryKey: crewKeys.airborneFlightTime(id ?? ""),
+    queryFn: () => fetchAirborneFlightTime(id as string),
+    enabled: Boolean(id),
   });
 }
 

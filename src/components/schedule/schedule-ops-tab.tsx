@@ -5,25 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge, Timer } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
+import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 import type { Heliport } from "@/services/heliport";
 
-// 분(分) → "HH:mm" 표기. 미정의면 "—". (예: 470 → "07:50")
-function formatMinutesToHHMM(min: number | undefined | null): string {
-  if (min === undefined || min === null) return "—";
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
 
 interface ScheduleOpsTabProps {
   isCreating: boolean;
@@ -89,15 +78,26 @@ interface ScheduleOpsTabProps {
   onEngineOffChange: (v: string) => void;
   savedEngineOn: string;
   savedEngineOff: string;
+  dutyReportTime: string;
+  briefingTime: string;
+  onDutyReportTimeChange: (v: string) => void;
+  onBriefingTimeChange: (v: string) => void;
   onRecordEngineTime: () => void;
   isEnginePending: boolean;
   engineChanged: boolean;
-  /** BE 산출 4종 시간(분) — 표시용. 없으면 undefined */
+  /** BE 산출 4종 시간(분) + 간트 차트용 마일스톤 시각 ("HH:mm") — 표시용. 없으면 undefined */
   durations?: {
     flightDurationMin?: number;
     crewFlightDurationMin?: number;
     flightDutyDurationMin?: number;
     dutyDurationMin?: number;
+    // 간트 차트용 마일스톤 시각. FlightDurationResponse 출처.
+    dutyReportTime?: string;
+    engineOn?: string;
+    atd?: string;
+    ata?: string;
+    engineOff?: string;
+    briefingTime?: string;
   };
 }
 
@@ -148,6 +148,10 @@ export function ScheduleOpsTab({
   onEngineOffChange,
   savedEngineOn,
   savedEngineOff,
+  dutyReportTime,
+  briefingTime,
+  onDutyReportTimeChange,
+  onBriefingTimeChange,
   onRecordEngineTime,
   isEnginePending,
   engineChanged,
@@ -217,112 +221,7 @@ export function ScheduleOpsTab({
         </div>
       ) : (
         <>
-          {durations && (
-            <div
-              className="rounded-lg border p-3 space-y-3 bg-card"
-              data-testid="schedule-duration-summary"
-            >
-              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Timer className="h-4 w-4 text-primary" />
-                {t({ ko: "비행·근무 시간", en: "Flight & Duty Times" })}
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div className="space-y-0.5">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
-                        {t({ ko: "공중비행", en: "Flight" })}
-                      </p>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="top"
-                      hideArrow
-                      className="bg-popover text-popover-foreground border border-border shadow-md"
-                    >
-                      <p className="text-xs">
-                        {t({ ko: "공중비행시간 = ATA − ATD", en: "Airborne = ATA − ATD" })}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
-                    {formatMinutesToHHMM(durations.flightDurationMin)}
-                  </p>
-                </div>
-                <div className="space-y-0.5">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
-                        {t({ ko: "승무", en: "Crew" })}
-                      </p>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="top"
-                      hideArrow
-                      className="bg-popover text-popover-foreground border border-border shadow-md"
-                    >
-                      <p className="text-xs">
-                        {t({
-                          ko: "승무시간 = (엔진시동 또는 ATD) ~ (엔진정지 또는 ATA)",
-                          en: "Crew = (Engine On / ATD) ~ (Engine Off / ATA)",
-                        })}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
-                    {formatMinutesToHHMM(durations.crewFlightDurationMin)}
-                  </p>
-                </div>
-                <div className="space-y-0.5">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
-                        {t({ ko: "비행근무", en: "Flight Duty" })}
-                      </p>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="top"
-                      hideArrow
-                      className="bg-popover text-popover-foreground border border-border shadow-md"
-                    >
-                      <p className="text-xs">
-                        {t({
-                          ko: "비행근무시간 = (출두·엔진시동·ATD) ~ (엔진정지·ATA)",
-                          en: "Flight Duty = (Report / Engine On / ATD) ~ (Engine Off / ATA)",
-                        })}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
-                    {formatMinutesToHHMM(durations.flightDutyDurationMin)}
-                  </p>
-                </div>
-                <div className="space-y-0.5">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <p className="text-xs text-muted-foreground cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2">
-                        {t({ ko: "근무", en: "Duty" })}
-                      </p>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="top"
-                      hideArrow
-                      className="bg-popover text-popover-foreground border border-border shadow-md"
-                    >
-                      <p className="text-xs">
-                        {t({
-                          ko: "근무시간 = (출두·엔진시동·ATD) ~ (브리핑·엔진정지·ATA)",
-                          en: "Duty = (Report / Engine On / ATD) ~ (Briefing / Engine Off / ATA)",
-                        })}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <p className="font-mono tabular-nums text-base font-semibold text-foreground">
-                    {formatMinutesToHHMM(durations.dutyDurationMin)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+          {durations && <ScheduleOpsDurationGantt durations={durations} />}
           <div className="rounded-lg border p-3 space-y-3 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Clock className="h-4 w-4 text-primary" />
@@ -532,6 +431,40 @@ export function ScheduleOpsTab({
                   <TimePickerHybrid
                     value={engineOff}
                     onChange={onEngineOffChange}
+                    className="h-9 text-sm"
+                    disabled={isEngineDisabled}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="grid gap-3 grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-sm">
+                  {t({ ko: "출두 (Report)", en: "Duty Report" })}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t({ ko: "기본: 엔진시동 −1h", en: "Default: Engine On −1h" })}
+                </p>
+                <div title={engineDisabledTitle}>
+                  <TimePickerHybrid
+                    value={dutyReportTime}
+                    onChange={onDutyReportTimeChange}
+                    className="h-9 text-sm"
+                    disabled={isEngineDisabled}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm">
+                  {t({ ko: "브리핑 (Briefing)", en: "Briefing" })}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t({ ko: "기본: 엔진정지 +30m", en: "Default: Engine Off +30m" })}
+                </p>
+                <div title={engineDisabledTitle}>
+                  <TimePickerHybrid
+                    value={briefingTime}
+                    onChange={onBriefingTimeChange}
                     className="h-9 text-sm"
                     disabled={isEngineDisabled}
                   />

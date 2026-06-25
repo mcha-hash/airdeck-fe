@@ -105,7 +105,7 @@ export function CrewCurrencySection({ data, loading }: CrewCurrencySectionProps)
               <Info className="h-3.5 w-3.5" />
             </button>
           </TooltipTrigger>
-          <TooltipContent side="bottom" className="max-w-xs">
+          <TooltipContent side="bottom" hideArrow className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md">
             <p className="text-xs leading-relaxed">
               {t({
                 ko: "법정 최근비행경험·야간·계기 자격유지 현황. 야간·계기는 일출/일몰·계기실적이 필요해 서버가 산출합니다.",
@@ -131,7 +131,7 @@ export function CrewCurrencySection({ data, loading }: CrewCurrencySectionProps)
                     {t(r.label)}
                   </p>
                 </TooltipTrigger>
-                <TooltipContent side="bottom">
+                <TooltipContent side="bottom" hideArrow className="bg-popover text-popover-foreground border border-border shadow-md">
                   <p className="text-xs">{t(r.rule)}</p>
                 </TooltipContent>
               </Tooltip>

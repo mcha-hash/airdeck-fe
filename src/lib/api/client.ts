@@ -58,8 +58,33 @@ async function parseBody(response: Response): Promise<unknown> {
   return response.text();
 }
 
+/** 현재 UI 언어. client.ts 는 React 컨텍스트 밖이라 localStorage 직접 조회. SSR/미설정 시 "en". */
+function currentLang(): "ko" | "en" {
+  if (typeof localStorage === "undefined") return "en";
+  return localStorage.getItem("lang") === "ko" ? "ko" : "en";
+}
+
+/**
+ * 502/503/504: BE 가 아닌 앞단 프록시(Cloudflare 등)가 HTML 에러 페이지를 반환하는 게이트웨이 장애.
+ * raw HTML 을 toast 에 그대로 노출하지 않도록 친화 메시지로 대체한다.
+ */
+function isGatewayError(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+function gatewayErrorMessage(): string {
+  return currentLang() === "ko"
+    ? "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."
+    : "Unable to reach the server. Please try again shortly.";
+}
+
 function extractErrorMessage(parsed: unknown, status: number): string {
-  if (typeof parsed === "string" && parsed.length > 0) return parsed;
+  if (isGatewayError(status)) return gatewayErrorMessage();
+  if (typeof parsed === "string" && parsed.length > 0) {
+    // 비-JSON HTML 응답(프록시/서버 에러 페이지)은 마크업을 그대로 노출하지 않음.
+    if (parsed.trimStart().startsWith("<")) return `요청 실패 (${status})`;
+    return parsed;
+  }
   if (parsed && typeof parsed === "object") {
     const body = parsed as Record<string, unknown>;
     if (typeof body.message === "string") return body.message;
@@ -215,7 +240,9 @@ async function requestBlob(
   }
 
   if (!response.ok) {
-    const message = `HTTP ${response.status}`;
+    const message = isGatewayError(response.status)
+      ? gatewayErrorMessage()
+      : `HTTP ${response.status}`;
     if (!skipErrorToast) toast.error(message);
     throw new ApiError(response.status, message, null);
   }

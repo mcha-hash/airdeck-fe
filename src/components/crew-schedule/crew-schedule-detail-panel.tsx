@@ -33,7 +33,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Crew } from "@/services/crew";
-import { useCrewDetail, useCrewPhoto, useDutyLimits } from "@/services/crew";
+import { useCrewDetail, useCrewDutyTime, useCrewPhoto, useDutyLimits } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
 import {
@@ -345,6 +345,8 @@ export function CrewScheduleDetailPanel({
 
   // 법정 누적 한도 (FOM 2.8.1) — BE 권위값. FDP 클라이언트 추정과 별개의 실집계.
   const dutyLimitsQuery = useDutyLimits(empNo);
+  // 실적 집계 — 승무/비행근무/근무 시간 (전체 누적). CrewDutyLimitsSection 과 프로필 탭 공유.
+  const crewDutyTimeQuery = useCrewDutyTime(empNo);
 
   // 라벨 부제 (referenceDate 기준 실제 기간)
   const formatMD = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
@@ -1001,9 +1003,50 @@ export function CrewScheduleDetailPanel({
               );
             })()}
 
+            {/* 실적 집계 — duty-time 엔드포인트(승무/비행근무/근무, 전체 누적). (3b) */}
+            {crewDutyTimeQuery.data && (
+              <SectionCard
+                title={t({ ko: "시간 집계", en: "Time Summary" })}
+                icon={<Clock className="h-4 w-4 text-primary" />}
+              >
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    {
+                      labelKo: "승무",
+                      labelEn: "Crew",
+                      value: crewDutyTimeQuery.data.crewFlightHours,
+                    },
+                    {
+                      labelKo: "비행근무",
+                      labelEn: "Flight Duty",
+                      value: crewDutyTimeQuery.data.flightDutyHours,
+                    },
+                    {
+                      labelKo: "근무",
+                      labelEn: "Duty",
+                      value: crewDutyTimeQuery.data.dutyHours,
+                    },
+                  ].map(({ labelKo, labelEn, value }) => (
+                    <div
+                      key={labelKo}
+                      className="rounded-md border border-border/60 bg-muted/40 p-2 text-center"
+                    >
+                      <p className="text-xs text-muted-foreground">
+                        {t({ ko: labelKo, en: labelEn })}
+                      </p>
+                      <p className="text-sm font-semibold font-mono text-foreground">
+                        {value != null ? `${value.toFixed(1)}h` : "-"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </SectionCard>
+            )}
+
             <CrewDutyLimitsSection
               data={dutyLimitsQuery.data ?? undefined}
               loading={dutyLimitsQuery.isLoading}
+              dutyTime={crewDutyTimeQuery.data ?? undefined}
             />
 
             <SectionCard

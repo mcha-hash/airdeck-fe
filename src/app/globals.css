@@ -50,7 +50,11 @@
   white-space: nowrap;
 }
 
-@custom-variant dark (&:is(.dark *));
+/* dark: variant — 조상에 .dark 가 있을 때 활성.
+   단 .map-overlay-light 스코프(route-map 의 밝은 basemap 오버레이) 안에서는 비활성화한다.
+   시스템 다크(html.dark)여도 밝은 맵 오버레이는 라이트 토큰을 쓰는데, dark: variant 까지
+   활성되면 shadcn 컴포넌트(button/dropdown 등)의 dark: 스타일이 라이트 토큰을 덮어써 어긋난다. */
+@custom-variant dark (&:is(.dark *):not(.map-overlay-light, .map-overlay-light *));
 
 /* Controller (Connection) : 변수들을 이 클래스 이름으로 연결*/
 @theme inline {
@@ -259,7 +263,10 @@
 }
 
 /* Light Mode */
-:root {
+/* .map-overlay-light: route-map 오버레이를 맵 타일 명도(밝은 basemap)에 맞춰 강제 라이트 톤으로.
+   앱 다크 모드에서 밝은 맵(streets/light)을 골랐을 때 오버레이 토큰을 라이트로 되돌린다. */
+:root,
+.map-overlay-light {
   --background: oklch(0.99 0.005 240);
   --foreground: oklch(0.15 0.01 240);
   --card: oklch(1 0 0);

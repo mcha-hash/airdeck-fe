@@ -226,7 +226,7 @@ function buildSquareTubeGeometry(
 
 // 출발→도착 흐름 애니메이션용 텍스처 — 밝은 머리 → 투명 꼬리(혜성)가 반복.
 // repeat 만큼 길이방향으로 타일링하고, 매 프레임 offset 을 이동시켜 흐르게 한다.
-function createFlowTexture(repeat: number): THREE.CanvasTexture {
+function createFlowTexture(repeat: number, dark = false): THREE.CanvasTexture {
   const w = 128;
   const c = document.createElement("canvas");
   c.width = w;
@@ -234,15 +234,27 @@ function createFlowTexture(repeat: number): THREE.CanvasTexture {
   const ctx = c.getContext("2d");
   if (ctx) {
     const g = ctx.createLinearGradient(0, 0, w, 0);
-    // primary 인디고 계열 — 비비드 보라가 아니라 저채도 인디고(블루 레닝, hue≈267).
-    // 마커 인디고 팔레트(#4458a1 등)와 통일. 꼬리(1.0)=머리(0.0) 동일색으로 타일 seamless,
-    // 중간 골(0.6)로 "이어지는 빛 흐름 + 밝은 크레스트". 머리는 near-white(살짝 푸른) 코어.
-    g.addColorStop(0.0, "rgba(226,230,248,1)"); // 밝은 머리(코어) — near-white 인디고 틴트
-    g.addColorStop(0.06, "rgba(124,142,212,0.95)"); // 글로우 — oklch≈0.65 0.11 267
-    g.addColorStop(0.28, "rgba(74,92,165,0.55)"); // 본체 — 마커 DEP(#4458a1) 근처 인디고
-    g.addColorStop(0.6, "rgba(44,58,120,0.16)"); // 꼬리 골 — 진한 인디고 baseline
-    g.addColorStop(0.9, "rgba(104,122,190,0.6)"); // 꼬리가 다음 머리로 다시 차오름
-    g.addColorStop(1.0, "rgba(226,230,248,1)"); // = 0.0 머리, 타일 경계 seamless
+    if (dark) {
+      // 다크 basemap 용 저채도 slate(회색빛 블루) — 비비드 블루는 유치하므로, 채도를 낮춘
+      // 중성 slate 로 프로페셔널하게. 스타일가이드 다크 muted-foreground(oklch 0.7 0.015 240) 계열.
+      // 명도는 충분히 높여 다크 배경에서 가독 확보. seamless(0.0==1.0) 유지.
+      g.addColorStop(0.0, "rgba(232,236,243,1)"); // 밝은 머리(코어) — near-white slate
+      g.addColorStop(0.06, "rgba(198,206,219,0.92)"); // 글로우 — slate-300
+      g.addColorStop(0.28, "rgba(148,160,180,0.6)"); // 본체 — slate-400 회색빛 블루
+      g.addColorStop(0.6, "rgba(100,112,134,0.2)"); // 꼬리 골 — slate-500
+      g.addColorStop(0.9, "rgba(178,188,204,0.6)"); // 꼬리가 다음 머리로 차오름
+      g.addColorStop(1.0, "rgba(232,236,243,1)"); // = 0.0 머리, 타일 경계 seamless
+    } else {
+      // primary 인디고 계열 — 비비드 보라가 아니라 저채도 인디고(블루 레닝, hue≈267).
+      // 마커 인디고 팔레트(#4458a1 등)와 통일. 꼬리(1.0)=머리(0.0) 동일색으로 타일 seamless,
+      // 중간 골(0.6)로 "이어지는 빛 흐름 + 밝은 크레스트". 머리는 near-white(살짝 푸른) 코어.
+      g.addColorStop(0.0, "rgba(226,230,248,1)"); // 밝은 머리(코어) — near-white 인디고 틴트
+      g.addColorStop(0.06, "rgba(124,142,212,0.95)"); // 글로우 — oklch≈0.65 0.11 267
+      g.addColorStop(0.28, "rgba(74,92,165,0.55)"); // 본체 — 마커 DEP(#4458a1) 근처 인디고
+      g.addColorStop(0.6, "rgba(44,58,120,0.16)"); // 꼬리 골 — 진한 인디고 baseline
+      g.addColorStop(0.9, "rgba(104,122,190,0.6)"); // 꼬리가 다음 머리로 다시 차오름
+      g.addColorStop(1.0, "rgba(226,230,248,1)"); // = 0.0 머리, 타일 경계 seamless
+    }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, 1);
   }
@@ -258,6 +270,7 @@ function createFlowTexture(repeat: number): THREE.CanvasTexture {
 function buildTubeMesh(
   departure: RoutePoint,
   arrival: RoutePoint,
+  dark = false,
 ): {
   object: THREE.Group;
   transform: { x: number; y: number; z: number; scale: number };
@@ -308,7 +321,7 @@ function buildTubeMesh(
   const geometry = buildSquareTubeGeometry(samples, r);
   // 출발→도착 흐름 텍스처 — 거리에 비례한 수의 혜성이 길이방향으로 흐른다.
   const repeat = Math.min(Math.max(Math.round(dist / 3000), 5), 40);
-  const flowTexture = createFlowTexture(repeat);
+  const flowTexture = createFlowTexture(repeat, dark);
   const material = new THREE.MeshBasicMaterial({
     map: flowTexture,
     side: THREE.DoubleSide,
@@ -319,8 +332,8 @@ function buildTubeMesh(
   // 가장자리(사각 단면 모서리) 강조 — EdgesGeometry(코너만) + 밝은 라인.
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(geometry, 30),
-    // 연한 인디고 — oklch≈0.74 0.08 267 (저채도, 블루 레닝). flow 인디고와 통일.
-    new THREE.LineBasicMaterial({ color: 0x9fb0e0 }),
+    // 라이트: 연한 인디고(oklch≈0.74 0.08 267). 다크: 저채도 slate(회색빛, flow 본체와 통일).
+    new THREE.LineBasicMaterial({ color: dark ? 0xc4ccd8 : 0x9fb0e0 }),
   );
   const object = new THREE.Group();
   object.add(mesh);
@@ -698,7 +711,8 @@ export function RouteMap({
     // 바뀌는 경우엔 건너뛰어 사용자 인터랙션(팬/줌/틸트) 뷰가 리셋되지 않게 한다.
     const keyOf = (p: RoutePoint | null) =>
       p ? `${p.lon.toFixed(6)},${p.lat.toFixed(6)}` : "";
-    const routeKey = `${keyOf(departure)}|${keyOf(arrival)}`;
+    // 맵 명도(L/D)도 키에 포함 — 스타일 전환 시 corridor 색이 재빌드되도록.
+    const routeKey = `${keyOf(departure)}|${keyOf(arrival)}|${lightBasemap ? "L" : "D"}`;
     if (routeKey === routeKeyRef.current) return;
     routeKeyRef.current = routeKey;
 
@@ -718,6 +732,7 @@ export function RouteMap({
       const { object, transform, flowTexture } = buildTubeMesh(
         departure,
         arrival,
+        !lightBasemap,
       );
       transformRef.current = transform;
       groupRef.current = object;
@@ -797,7 +812,7 @@ export function RouteMap({
         pitch: DEFAULT_PITCH,
       });
     }
-  }, [departure, arrival, styleNonce]);
+  }, [departure, arrival, styleNonce, lightBasemap]);
 
   // ── 앱 테마 변경 시 라이트/다크 스타일로 전환 ─────────────────────────────
   React.useEffect(() => {
@@ -1140,6 +1155,9 @@ export function RouteMap({
       ref={rootRef}
       className={cn(
         "relative w-full overflow-hidden rounded-md border border-border bg-muted/20",
+        // 오버레이(버튼·글자·레전드)를 앱 테마가 아닌 선택된 맵 타일 명도에 맞춤.
+        // 밝은 맵(streets/light) → 라이트 토큰, 어두운 맵(satellite/dark) → 다크 토큰 강제.
+        lightBasemap ? "map-overlay-light" : "dark",
         className,
       )}
       style={{ height }}
@@ -1239,7 +1257,7 @@ export function RouteMap({
               </TooltipContent>
             </Tooltip>
             {/* 운항 영향 판정 기준 표 (Flight Weather 켜졌을 때) */}
-            {weatherOpen && <FlightImpactCriteria />}
+            {weatherOpen && <FlightImpactCriteria light={lightBasemap} />}
             {/* 강수 히트맵 (Open-Meteo 예보) 토글 */}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -1345,7 +1363,11 @@ export function RouteMap({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-auto min-w-0 bg-background/10 backdrop-blur-sm"
+                // Portal 콘텐츠라 맵 rootRef 스코프 밖 → 맵 명도 토큰을 직접 강제.
+                className={cn(
+                  lightBasemap ? "map-overlay-light" : "dark",
+                  "w-auto min-w-0 bg-background/10 backdrop-blur-sm",
+                )}
               >
                 {MAP_STYLES.map((style) => (
                   <DropdownMenuItem
@@ -1518,6 +1540,7 @@ export function RouteMap({
               level={windLevel}
               onLevelChange={setWindLevel}
               portalContainer={isFullscreen ? rootRef.current : undefined}
+              light={lightBasemap}
             />
           )}
         </>

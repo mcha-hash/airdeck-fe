@@ -88,7 +88,7 @@ export interface paths {
         };
         /**
          * 단일 설정 조회
-         * @description 권한: ADMIN/OPERATOR. 민감 키 의 settingValue 는 자동 마스킹.
+         * @description 권한: VIEWER 이상. 민감 키 의 settingValue 는 자동 마스킹.
          */
         get: operations["getSingleSetting"];
         /** 단일 설정 수정 (partial — PATCH 권장, PUT 호환 유지) */
@@ -114,7 +114,7 @@ export interface paths {
         };
         /**
          * 단일 설정 조회
-         * @description 권한: ADMIN/OPERATOR. 민감 키 의 settingValue 는 자동 마스킹.
+         * @description 권한: VIEWER 이상. 민감 키 의 settingValue 는 자동 마스킹.
          */
         get: operations["getSingleSetting_1"];
         /** 단일 설정 수정 (partial — PATCH 권장, PUT 호환 유지) */
@@ -409,7 +409,7 @@ export interface paths {
         };
         /**
          * 설정 목록 조회
-         * @description 권한: ADMIN/OPERATOR. 민감 키 (auth_/db_/api_key 류) 의 settingValue 는 SettingsService.withMaskedValue 가 자동 마스킹.
+         * @description 권한: VIEWER 이상. 민감 키 (auth_/db_/api_key 류) 의 settingValue 는 SettingsService.withMaskedValue 가 자동 마스킹.
          */
         get: operations["getSettings"];
         /** 설정 일괄 수정 */
@@ -434,7 +434,7 @@ export interface paths {
         };
         /**
          * 설정 목록 조회
-         * @description 권한: ADMIN/OPERATOR. 민감 키 (auth_/db_/api_key 류) 의 settingValue 는 SettingsService.withMaskedValue 가 자동 마스킹.
+         * @description 권한: VIEWER 이상. 민감 키 (auth_/db_/api_key 류) 의 settingValue 는 SettingsService.withMaskedValue 가 자동 마스킹.
          */
         get: operations["getSettings_1"];
         /** 설정 일괄 수정 */
@@ -1541,21 +1541,32 @@ export interface paths {
         patch: operations["patchIsRead"];
         trace?: never;
     };
-    "/api/v1/operational-schedules/{scheduleId}/times": {
+    "/api/v1/operational-schedules/{scheduleId}/times/{field}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * 운항 단일 시각 조회
+         * @description field = atd | ata | engineon | engineoff | startduty(출두) | briefingend(브리핑 종료)
+         */
+        get: operations["getTimeField"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * 운항 단일 시각 삭제 (클리어)
+         * @description 해당 시각을 null 로 클리어. field = atd|ata|engineon|engineoff|startduty|briefingend. 변경 후 4종 재산출 반환.
+         */
+        delete: operations["clearTimeField"];
         options?: never;
         head?: never;
-        /** 실제 운항시간 기록 (ATD/ATA) — scheduleId 기반 */
-        patch: operations["recordActualTimes"];
+        /**
+         * 운항 단일 시각 입력/수정 (PATCH)
+         * @description body { time }. null 명시 시 클리어. field = atd|ata|engineon|engineoff|startduty|briefingend. 변경 후 4종 재산출 반환.
+         */
+        patch: operations["recordTimeField"];
         trace?: never;
     };
     "/api/v1/operational-schedules/{scheduleId}/status": {
@@ -1576,6 +1587,26 @@ export interface paths {
          * @description 운항스케줄 6 status 상태 머신 (PENDING → PLANNED → CONFIRMED → IN_FLIGHT → FINISHED, 어디서든 CANCELED). <br/><b>전이 매트릭스</b>: 정방향만 허용 + CANCELED 만 진정 terminal (어디로도 차단). FINISHED 는 약 terminal — PENDING/PLANNED/CONFIRMED/IN_FLIGHT/CANCELED 어디든 revert 가능 (reverse 자동 감산).<br/><b>Precondition 가드</b>: <br/>· CONFIRMED 진입: aircraft + 출발/도착 heliport + etd + eta 모두 필수 (SCH_029)<br/>· IN_FLIGHT 진입: aircraft.status == AVAILABLE (SCH_025) + crew_list 의 PIC role 1+ (SCH_030)<br/>· FINISHED 진입: flight_time_minutes > 0 또는 atd+ata 모두 필수 (SCH_031)<br/>· CANCELED 진입: cancelReason 필수 (SCH_009)<br/><b>자동 누적/감산</b>: FINISHED 진입 시 aircraft.totalFlightHours / crew.totalFlightHours / passenger.accumulatedFlightHours += flight_time_minutes/60. flight_hours_accumulated flag 로 1회성 보장, accumulated_flight_minutes 로 freeze. FINISHED 이탈 시 정확히 동일 hours 감산 + flag 리셋 (재진입 시 재누적 가능).<br/><b>WARN 정책 (block 안 함)</b>: IN_FLIGHT 진입 시 PIC license_expiry/medical_expiry 만료 — log.warn + audit (dispatch 책임). <br/><b>time-based alert</b>: etd 가 현재 시각 - 1h 이전인데 PENDING/PLANNED/CONFIRMED 유지 시 30분 주기 WARN (운항통제 결정 필요).<br/><b>장표</b>: /api/v1/system/docs/schedule-status-robust
          */
         patch: operations["changeStatus"];
+        trace?: never;
+    };
+    "/api/v1/operational-schedules/{scheduleId}/report-briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 출두/브리핑 시각 기록 (dutyReportTime/briefingTime) → 4 비행 시간(분) 반환
+         * @description 출두·브리핑 직접 입력(merge-patch, null 명시 시 클리어) 후 비행근무/근무 재산출. 엔진시각 기반 자동 default(/engineTime) 와 별개 — 운영자 직접 기입·정정용.
+         */
+        patch: operations["recordReportBriefingTimes"];
         trace?: never;
     };
     "/api/v1/operational-schedules/{scheduleId}/fuel": {
@@ -1656,6 +1687,50 @@ export interface paths {
          * @description PATCH /operational-schedules/{id}/delayreason. body 둘 다 nullable, null 미변경. 정통 일관성: PUT 의 partial update 분기에서 delayYn/delayReason 제외 — 본 endpoint 만 사용.
          */
         patch: operations["updateDelayReason"];
+        trace?: never;
+    };
+    "/api/v1/operational-schedules/{scheduleId}/actual-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 실제 이착륙 시각 기록 (ATD/ATA) — scheduleId 기반
+         * @description atd(실제 출발)·ata(실제 도착) 입력(merge-patch). 정본 경로 /actual-times, 구 /times 호환 유지. 엔진시각(/engineTime)·출두브리핑(/report-briefing) 과 별개.
+         */
+        patch: operations["recordActualTimes"];
+        trace?: never;
+    };
+    "/api/v1/operational-schedules/{scheduleId}/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 운항 6 시각 + 4 산출 전체 조회
+         * @description atd/ata/engineOn/engineOff/출두(dutyReportTime)/브리핑(briefingTime) + 공중비행/승무/비행근무/근무(분)
+         */
+        get: operations["getTimes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 실제 이착륙 시각 기록 (ATD/ATA) — scheduleId 기반
+         * @description atd(실제 출발)·ata(실제 도착) 입력(merge-patch). 정본 경로 /actual-times, 구 /times 호환 유지. 엔진시각(/engineTime)·출두브리핑(/report-briefing) 과 별개.
+         */
+        patch: operations["recordActualTimes_1"];
         trace?: never;
     };
     "/api/v1/crew-members/{id}/deactivate": {
@@ -3256,6 +3331,23 @@ export interface paths {
         };
         /** 승무원 가용성 확인 */
         get: operations["getCrewAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crew-members/{id}/airborne-flight-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 승무원 공중비행시간 집계 (ATA−ATD) */
+        get: operations["getAirborneFlightTime"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6164,42 +6256,9 @@ export interface components {
             targetUsers?: string;
             isDeleted?: boolean;
         };
-        /** @description 운항 실 시각 기록 요청 — PATCH /operational-schedules/{id}/times. 본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경. */
-        ActualTimesRequest: {
-            atd?: components["schemas"]["LocalTime"];
-            ata?: components["schemas"]["LocalTime"];
-        };
-        /** @description 운항스케줄 상태 변경 요청 — PATCH /operational-schedules/{id}/status. CANCELED 시 cancelReason 권장 */
-        StatusChangeRequest: {
-            /**
-             * @description 변경 상태 (PENDING/PLANNED/CONFIRMED/IN_FLIGHT/FINISHED/CANCELED)
-             * @example CONFIRMED
-             */
-            status: string;
-            cancelReason?: string;
-        };
-        /** @description 운항스케줄 연료 요청 — PATCH /operational-schedules/{id}/fuel. 3 필드 모두 nullable, null 인 필드는 미변경 (partial update) */
-        FuelRequest: {
-            /**
-             * @description 출발 시 연료 (소수 2자리). null = 미변경
-             * @example 850
-             */
-            departureFuel?: number;
-            /**
-             * @description 도착 시 연료 (소수 2자리). null = 미변경
-             * @example 300
-             */
-            arrivalFuel?: number;
-            /**
-             * @description 소비 연료 (소수 2자리). null = 미변경
-             * @example 550
-             */
-            fuelConsumed?: number;
-        };
-        /** @description 엔진 시각 기록 요청 — PATCH /operational-schedules/{id}/engineTime. 본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경. engineOn/engineOff 입력 시 출두·승무·비행근무·근무·브리핑 시간 자동 파생. */
-        EngineTimeRequest: {
-            engineOn?: components["schemas"]["LocalTime"];
-            engineOff?: components["schemas"]["LocalTime"];
+        /** @description 단일 운항 시각 입력 — { time }. null 명시 시 해당 시각 클리어. 입력 후 4종(공중비행/승무/비행근무/근무) 재산출. */
+        SingleTimeRequest: {
+            time?: components["schemas"]["LocalTime"];
         };
         /** @description 4 비행 시간(분) — 공중비행/승무/비행근무/근무. ATD/ATA 앵커 fallback 산출 */
         FlightDurationResponse: {
@@ -6240,6 +6299,43 @@ export interface components {
              */
             dutyDurationMin?: number;
         };
+        /** @description 운항스케줄 상태 변경 요청 — PATCH /operational-schedules/{id}/status. CANCELED 시 cancelReason 권장 */
+        StatusChangeRequest: {
+            /**
+             * @description 변경 상태 (PENDING/PLANNED/CONFIRMED/IN_FLIGHT/FINISHED/CANCELED)
+             * @example CONFIRMED
+             */
+            status: string;
+            cancelReason?: string;
+        };
+        /** @description 출두/브리핑 시각 기록 요청 — PATCH /operational-schedules/{id}/report-briefing. 본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경. 입력 시 비행근무·근무 시간 재산출. */
+        ReportBriefingRequest: {
+            dutyReportTime?: components["schemas"]["LocalTime"];
+            briefingTime?: components["schemas"]["LocalTime"];
+        };
+        /** @description 운항스케줄 연료 요청 — PATCH /operational-schedules/{id}/fuel. 3 필드 모두 nullable, null 인 필드는 미변경 (partial update) */
+        FuelRequest: {
+            /**
+             * @description 출발 시 연료 (소수 2자리). null = 미변경
+             * @example 850
+             */
+            departureFuel?: number;
+            /**
+             * @description 도착 시 연료 (소수 2자리). null = 미변경
+             * @example 300
+             */
+            arrivalFuel?: number;
+            /**
+             * @description 소비 연료 (소수 2자리). null = 미변경
+             * @example 550
+             */
+            fuelConsumed?: number;
+        };
+        /** @description 엔진 시각 기록 요청 — PATCH /operational-schedules/{id}/engineTime. 본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경. engineOn/engineOff 입력 시 출두·승무·비행근무·근무·브리핑 시간 자동 파생. */
+        EngineTimeRequest: {
+            engineOn?: components["schemas"]["LocalTime"];
+            engineOff?: components["schemas"]["LocalTime"];
+        };
         /** @description 운항스케줄 회항 요청 — PATCH /operational-schedules/{id}/divert. 도착 헬리포트 변경 + 사유 기록 (상태 무관). */
         DivertRequest: {
             /**
@@ -6260,6 +6356,11 @@ export interface components {
              * @example 풍속 초과
              */
             delayReason?: string;
+        };
+        /** @description 운항 실 시각 기록 요청 — PATCH /operational-schedules/{id}/times. 본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경. */
+        ActualTimesRequest: {
+            atd?: components["schemas"]["LocalTime"];
+            ata?: components["schemas"]["LocalTime"];
         };
         WeatherCache: {
             /** Format: date-time */
@@ -6310,10 +6411,10 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
-            last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
+            last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SystemEventLog"][];
@@ -6324,11 +6425,11 @@ export interface components {
         };
         PageableObject: {
             unpaged?: boolean;
-            /** Format: int32 */
-            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -6695,6 +6796,17 @@ export interface components {
              * @example 15
              */
             dutyHours?: number;
+            /**
+             * Format: int32
+             * @description 공중비행시간 합(분, ATA−ATD)
+             * @example 480
+             */
+            flightMinutes?: number;
+            /**
+             * @description 공중비행시간 합(시간, 소수1)
+             * @example 8
+             */
+            flightHours?: number;
         };
         /** @description 사용자 정보 응답 — GET /auth/me 결과 (Keycloak ID + loginId + roles + JWT 클레임) */
         UserInfoResponse: {
@@ -11044,22 +11156,82 @@ export interface operations {
             };
         };
     };
-    recordActualTimes: {
+    getTimeField: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /**
-                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (operational_schedule.id, UUID)
-                 * @example 01010101-0000-4000-a000-000000000001
-                 */
+                /** @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (UUID) */
                 scheduleId: string;
+                /**
+                 * @description 시각 항목
+                 * @example atd
+                 */
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
+    clearTimeField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (UUID) */
+                scheduleId: string;
+                /**
+                 * @description 시각 항목
+                 * @example atd
+                 */
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightDurationResponse"];
+                };
+            };
+        };
+    };
+    recordTimeField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (UUID) */
+                scheduleId: string;
+                /**
+                 * @description 시각 항목
+                 * @example atd
+                 */
+                field: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ActualTimesRequest"];
+                "application/json": components["schemas"]["SingleTimeRequest"];
             };
         };
         responses: {
@@ -11069,7 +11241,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ScheduleResponse"];
+                    "*/*": components["schemas"]["FlightDurationResponse"];
                 };
             };
         };
@@ -11100,6 +11272,36 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    recordReportBriefingTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (operational_schedule.id, UUID)
+                 * @example 01010101-0000-4000-a000-000000000001
+                 */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportBriefingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightDurationResponse"];
                 };
             };
         };
@@ -11210,6 +11412,89 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DelayReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    recordActualTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (operational_schedule.id, UUID)
+                 * @example 01010101-0000-4000-a000-000000000001
+                 */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualTimesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    getTimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (UUID) */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlightDurationResponse"];
+                };
+            };
+        };
+    };
+    recordActualTimes_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (operational_schedule.id, UUID)
+                 * @example 01010101-0000-4000-a000-000000000001
+                 */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualTimesRequest"];
             };
         };
         responses: {
@@ -13592,6 +13877,35 @@ export interface operations {
                     "*/*": {
                         [key: string]: Record<string, never>;
                     };
+                };
+            };
+        };
+    };
+    getAirborneFlightTime: {
+        parameters: {
+            query?: {
+                startDate?: string;
+                endDate?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 자연키 — 사번
+                 * @example P001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CrewTimeValueResponse"];
                 };
             };
         };

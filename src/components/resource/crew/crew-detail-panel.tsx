@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   useActivateCrew,
+  useAirborneFlightTime,
   useCrewList,
   useCrewPhoto,
   useDeactivateCrew,
@@ -138,6 +139,7 @@ export function CrewDetailPanel({
 
   // 비행 이력 조회 — 이력이 있으면 삭제 불가
   const flightHoursQuery = useFlightHours(crewMember?.id);
+  const airborneQuery = useAirborneFlightTime(crewMember?.id);
   const loggedHours = flightHoursQuery.data?.totalHours ?? 0;
   const hasFlightHistory = loggedHours > 0;
 
@@ -408,12 +410,13 @@ export function CrewDetailPanel({
                       </p>
                     </div>
                   </div>
-                  {/* 3-grid 미니 카드 */}
-                  <div className="grid grid-cols-3 gap-2 mt-1">
+                  {/* 4-grid 미니 카드 */}
+                  <div className="grid grid-cols-4 gap-2 mt-1">
                     {[
                       { labelKo: "주간", labelEn: "Weekly", value: flightHoursQuery.data?.weeklyHours },
                       { labelKo: "월간", labelEn: "Monthly", value: flightHoursQuery.data?.monthlyHours },
                       { labelKo: "누적", labelEn: "Total", value: flightHoursQuery.data?.totalHours },
+                      { labelKo: "공중비행", labelEn: "Airborne", value: airborneQuery.data?.hours },
                     ].map(({ labelKo, labelEn, value }) => (
                       <div
                         key={labelKo}
@@ -768,13 +771,14 @@ export function CrewDetailPanel({
                       en: "Status transitions are performed only via the Ban / Activate buttons in the header.",
                     })}
                   </p>
-                  {/* BE FlightHoursResponse KPI 미니 카드 */}
+                  {/* BE FlightHoursResponse + 공중비행 KPI 미니 카드 */}
                   {!isCreating && flightHoursQuery.data && (
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-4 gap-2">
                       {[
                         { labelKo: "주간", labelEn: "Weekly", value: flightHoursQuery.data.weeklyHours },
                         { labelKo: "월간", labelEn: "Monthly", value: flightHoursQuery.data.monthlyHours },
                         { labelKo: "누적", labelEn: "Total", value: flightHoursQuery.data.totalHours },
+                        { labelKo: "공중비행", labelEn: "Airborne", value: airborneQuery.data?.hours },
                       ].map(({ labelKo, labelEn, value }) => (
                         <div key={labelKo} className="rounded-md border bg-muted/40 p-2 text-center">
                           <p className="text-xs text-muted-foreground">{t({ ko: labelKo, en: labelEn })}</p>

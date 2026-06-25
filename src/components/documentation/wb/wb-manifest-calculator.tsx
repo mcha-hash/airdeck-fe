@@ -441,7 +441,7 @@ export function WbManifestCalculator({
               </span>
             </TooltipTrigger>
             {!scheduleId && (
-              <TooltipContent>
+              <TooltipContent side="top" hideArrow className="bg-popover text-popover-foreground border border-border shadow-md">
                 <p className="text-xs">
                   {t({
                     ko: "스케줄을 선택해야 저장할 수 있습니다",
@@ -776,7 +776,7 @@ export function WbManifestCalculator({
                         <TooltipTrigger asChild>
                           <Info className="inline-block ml-1 h-3 w-3 cursor-help" />
                         </TooltipTrigger>
-                        <TooltipContent>
+                        <TooltipContent side="top" hideArrow className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md">
                           <p className="text-xs">
                             {t({
                               ko: "CG 엔벨로프 한계값은 placeholder (205~225 IN). 실운항 전 TCDS 확인 필요.",

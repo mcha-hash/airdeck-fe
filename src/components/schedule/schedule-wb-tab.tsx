@@ -314,7 +314,7 @@ export function ScheduleWbTab({
                 </span>
               </TooltipTrigger>
               {!wbActions.hasSchedule && (
-                <TooltipContent>
+                <TooltipContent side="top" hideArrow className="bg-popover text-popover-foreground border border-border shadow-md">
                   <p className="text-xs">
                     {t({
                       ko: "스케줄을 선택해야 저장할 수 있습니다",
@@ -612,7 +612,7 @@ function WbTimingBadge({
           )}
         </Badge>
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-xs">
+      <TooltipContent side="bottom" hideArrow className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md">
         <p className="text-xs leading-relaxed">
           {t({
             ko: "W&B 는 예정 출발 2시간~1시간 30분 전 작성을 권장합니다. (안내일 뿐 작성은 항상 가능)",

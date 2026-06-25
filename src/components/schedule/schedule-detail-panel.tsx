@@ -46,6 +46,7 @@ import {
   useDivertSchedule,
   useUpdateFuel,
   useRecordEngineTime,
+  useRecordReportBriefing,
   useFlightDurations,
   useAssignCrew,
   useRemoveCrew,
@@ -60,6 +61,7 @@ import {
   type CrewAssignRequest,
   type PassengerAddRequest,
   type EngineTimeRequest,
+  type ReportBriefingRequest,
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { ScheduleBriefingTab } from "./schedule-briefing-tab";
@@ -94,6 +96,10 @@ import {
   ON_TIME_THRESHOLD_MIN,
 } from "@/lib/schedule-delay";
 import { useNow } from "@/hooks/use-now";
+import {
+  timeToMinutes,
+  minutesToTimeStr,
+} from "@/components/common/timeline-primitives";
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;
@@ -189,6 +195,7 @@ export function ScheduleDetailPanel({
   const statusMutation = useChangeScheduleStatus();
   const timesMutation = useRecordActualTimes();
   const engineTimeMutation = useRecordEngineTime();
+  const reportBriefingMutation = useRecordReportBriefing();
   const durationsQuery = useFlightDurations(isCreating ? null : scheduleId);
   const delayReasonMutation = useUpdateDelayReason();
   const divertMutation = useDivertSchedule();
@@ -257,6 +264,10 @@ export function ScheduleDetailPanel({
   const [ata, setAta] = React.useState("");
   const [engineOn, setEngineOn] = React.useState("");
   const [engineOff, setEngineOff] = React.useState("");
+  const [dutyReportTime, setDutyReportTime] = React.useState("");
+  const [briefingTime, setBriefingTime] = React.useState("");
+  const dutyReportTouchedRef = React.useRef(false);
+  const briefingTouchedRef = React.useRef(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
@@ -281,6 +292,10 @@ export function ScheduleDetailPanel({
       setAta("");
       setEngineOn("");
       setEngineOff("");
+      setDutyReportTime("");
+      setBriefingTime("");
+      dutyReportTouchedRef.current = false;
+      briefingTouchedRef.current = false;
       setNextStatus("PLANNED");
       setCancelReason("");
       return;
@@ -318,6 +333,8 @@ export function ScheduleDetailPanel({
       setAta(formatLocalTime(schedule?.ata ?? fb?.ata));
       setEngineOn(formatLocalTime(schedule?.engineOn ?? fb?.engineOn));
       setEngineOff(formatLocalTime(schedule?.engineOff ?? fb?.engineOff));
+      dutyReportTouchedRef.current = false;
+      briefingTouchedRef.current = false;
       const status = schedule?.status ?? fb?.status;
       const normalizedCurrent = status
         ? status.toUpperCase().replace(/-/g, "_")
@@ -327,6 +344,14 @@ export function ScheduleDetailPanel({
       setCancelReason(schedule?.cancelReason ?? fb?.cancelReason ?? "");
     }
   }, [schedule, fallbackSchedule, isCreating]);
+
+  // durationsQuery 에서 출두/브리핑 hydrate — touched 이면 덮어쓰지 않음.
+  React.useEffect(() => {
+    if (!dutyReportTouchedRef.current)
+      setDutyReportTime(formatLocalTime(durationsQuery.data?.dutyReportTime));
+    if (!briefingTouchedRef.current)
+      setBriefingTime(formatLocalTime(durationsQuery.data?.briefingTime));
+  }, [durationsQuery.data?.dutyReportTime, durationsQuery.data?.briefingTime]);
 
   const update = (partial: Partial<FormState>) =>
     setForm((prev) => ({ ...prev, ...partial }));
@@ -785,6 +810,25 @@ export function ScheduleDetailPanel({
     );
   };
 
+  const handleEngineOnChange = (v: string) => {
+    setEngineOn(v);
+    if (!dutyReportTouchedRef.current)
+      setDutyReportTime(v ? minutesToTimeStr(timeToMinutes(v) - 60) : "");
+  };
+  const handleEngineOffChange = (v: string) => {
+    setEngineOff(v);
+    if (!briefingTouchedRef.current)
+      setBriefingTime(v ? minutesToTimeStr(timeToMinutes(v) + 30) : "");
+  };
+  const handleDutyReportTimeChange = (v: string) => {
+    dutyReportTouchedRef.current = true;
+    setDutyReportTime(v);
+  };
+  const handleBriefingTimeChange = (v: string) => {
+    briefingTouchedRef.current = true;
+    setBriefingTime(v);
+  };
+
   const handleRecordEngineTime = async () => {
     if (!scheduleId) return;
 
@@ -800,17 +844,42 @@ export function ScheduleDetailPanel({
 
     const savedOn = formatLocalTime(schedule?.engineOn);
     const savedOff = formatLocalTime(schedule?.engineOff);
-    const body: EngineTimeRequest = {};
-    if (engineOn !== savedOn) body.engineOn = engineOn ? parseLocalTime(engineOn) : null;
-    if (engineOff !== savedOff) body.engineOff = engineOff ? parseLocalTime(engineOff) : null;
+    const savedDuty = formatLocalTime(durationsQuery.data?.dutyReportTime);
+    const savedBrief = formatLocalTime(durationsQuery.data?.briefingTime);
 
-    await engineTimeMutation.mutateAsync({ id: scheduleId, body });
+    // 엔진시각(engineOn/engineOff)과 출두/브리핑은 BE 가 별도 endpoint 로 받는다.
+    // engineTime 입력 시 BE 가 출두·브리핑 자동 default 를 산출하므로, 운영자 override 가
+    // 자동값에 덮이지 않도록 engineTime 을 먼저 보낸 뒤 report-briefing 을 보낸다.
+    const engineBody: EngineTimeRequest = {};
+    if (engineOn !== savedOn) engineBody.engineOn = engineOn ? parseLocalTime(engineOn) : null;
+    if (engineOff !== savedOff) engineBody.engineOff = engineOff ? parseLocalTime(engineOff) : null;
+
+    const rbBody: ReportBriefingRequest = {};
+    if (dutyReportTime !== savedDuty)
+      rbBody.dutyReportTime = dutyReportTime ? parseLocalTime(dutyReportTime) : null;
+    if (briefingTime !== savedBrief)
+      rbBody.briefingTime = briefingTime ? parseLocalTime(briefingTime) : null;
+
+    const engineDirty =
+      engineBody.engineOn !== undefined || engineBody.engineOff !== undefined;
+    const rbDirty =
+      rbBody.dutyReportTime !== undefined || rbBody.briefingTime !== undefined;
+
+    if (engineDirty)
+      await engineTimeMutation.mutateAsync({ id: scheduleId, body: engineBody });
+    if (rbDirty)
+      await reportBriefingMutation.mutateAsync({ id: scheduleId, body: rbBody });
+
     toast.success(t({ ko: "엔진 시각이 기록되었습니다.", en: "Engine times recorded." }));
+    dutyReportTouchedRef.current = false;
+    briefingTouchedRef.current = false;
   };
 
   const engineChanged =
     engineOn !== formatLocalTime(schedule?.engineOn) ||
-    engineOff !== formatLocalTime(schedule?.engineOff);
+    engineOff !== formatLocalTime(schedule?.engineOff) ||
+    dutyReportTime !== formatLocalTime(durationsQuery.data?.dutyReportTime) ||
+    briefingTime !== formatLocalTime(durationsQuery.data?.briefingTime);
 
   // 자동 status 전이 컨펌 — 사용자 OK 시 statusMutation 호출. BE 룰 위반 시 BE 토스트.
   const handleConfirmStatusTransition = async () => {
@@ -1363,12 +1432,19 @@ export function ScheduleDetailPanel({
                   isHeliportsPending={heliportsQuery.isPending}
                   engineOn={engineOn}
                   engineOff={engineOff}
-                  onEngineOnChange={setEngineOn}
-                  onEngineOffChange={setEngineOff}
+                  onEngineOnChange={handleEngineOnChange}
+                  onEngineOffChange={handleEngineOffChange}
                   savedEngineOn={formatLocalTime(schedule?.engineOn)}
                   savedEngineOff={formatLocalTime(schedule?.engineOff)}
+                  dutyReportTime={dutyReportTime}
+                  briefingTime={briefingTime}
+                  onDutyReportTimeChange={handleDutyReportTimeChange}
+                  onBriefingTimeChange={handleBriefingTimeChange}
                   onRecordEngineTime={handleRecordEngineTime}
-                  isEnginePending={engineTimeMutation.isPending}
+                  isEnginePending={
+                    engineTimeMutation.isPending ||
+                    reportBriefingMutation.isPending
+                  }
                   engineChanged={engineChanged}
                   durations={
                     durationsQuery.data
@@ -1377,6 +1453,12 @@ export function ScheduleDetailPanel({
                           crewFlightDurationMin: durationsQuery.data.crewFlightDurationMin,
                           flightDutyDurationMin: durationsQuery.data.flightDutyDurationMin,
                           dutyDurationMin: durationsQuery.data.dutyDurationMin,
+                          dutyReportTime: formatLocalTime(durationsQuery.data.dutyReportTime),
+                          engineOn: formatLocalTime(durationsQuery.data.engineOn),
+                          atd: formatLocalTime(durationsQuery.data.atd),
+                          ata: formatLocalTime(durationsQuery.data.ata),
+                          engineOff: formatLocalTime(durationsQuery.data.engineOff),
+                          briefingTime: formatLocalTime(durationsQuery.data.briefingTime),
                         }
                       : undefined
                   }

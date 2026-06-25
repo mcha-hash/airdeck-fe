@@ -496,7 +496,7 @@ function ResetKeyButton({
           )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="top" hideArrow>
+      <TooltipContent side="top" hideArrow className="bg-popover text-popover-foreground border border-border shadow-md">
         {t({ ko: "기본값으로 복원", en: "Reset to default" })}
       </TooltipContent>
     </Tooltip>

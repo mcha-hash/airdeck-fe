@@ -37,7 +37,7 @@ export type ScheduleRequest = Omit<
 > & { etd?: LocalTime; eta?: LocalTime };
 export type StatusChangeRequest =
   components["schemas"]["StatusChangeRequest"];
-// PATCH /operational-schedules/{id}/times — swagger 정통 (sync 2026-05-28):
+// PATCH /operational-schedules/{id}/actual-times — 정본 경로 (구 /times 호환, sync 2026-06-25).
 // "본문에 키가 존재하면 (null 포함) 컬럼 갱신, 키 누락이면 미변경." atd/ata clear 시 명시적으로 null 전송.
 export type ActualTimesRequest = Omit<
   components["schemas"]["ActualTimesRequest"],
@@ -57,7 +57,20 @@ export type DivertRequest = components["schemas"]["DivertRequest"];
 export type EngineTimeRequest = Omit<
   components["schemas"]["EngineTimeRequest"],
   "engineOn" | "engineOff"
-> & { engineOn?: LocalTime | null; engineOff?: LocalTime | null };
+> & {
+  engineOn?: LocalTime | null;
+  engineOff?: LocalTime | null;
+};
+// PATCH /operational-schedules/{id}/report-briefing — 출두(dutyReportTime)·브리핑(briefingTime)
+// 직접 입력/정정용. merge-patch(키 존재 시 null 포함 갱신, 누락 시 미변경). 입력 후 비행근무·근무 재산출.
+// 엔진시각(/engineTime) 기반 자동 default 와 별개 — 운영자 override.
+export type ReportBriefingRequest = Omit<
+  components["schemas"]["ReportBriefingRequest"],
+  "dutyReportTime" | "briefingTime"
+> & {
+  dutyReportTime?: LocalTime | null;
+  briefingTime?: LocalTime | null;
+};
 export type FlightDurationResponse = Omit<
   components["schemas"]["FlightDurationResponse"],
   "atd" | "ata" | "engineOn" | "engineOff" | "dutyReportTime" | "briefingTime"
@@ -219,7 +232,8 @@ export async function recordActualTimes(
   id: string,
   body: ActualTimesRequest
 ): Promise<Schedule> {
-  return apiClient.patch<Schedule>(`${BASE}/${id}/times`, body);
+  // 정본 경로 /actual-times (구 /times 는 BE 호환 유지). atd/ata merge-patch.
+  return apiClient.patch<Schedule>(`${BASE}/${id}/actual-times`, body);
 }
 
 export async function updateDelayReason(
@@ -241,6 +255,16 @@ export async function updateFuel(
   body: FuelRequest
 ): Promise<Schedule> {
   return apiClient.patch<Schedule>(`${BASE}/${id}/fuel`, body);
+}
+
+export async function recordReportBriefing(
+  id: string,
+  body: ReportBriefingRequest
+): Promise<FlightDurationResponse> {
+  return apiClient.patch<FlightDurationResponse>(
+    `${BASE}/${id}/report-briefing`,
+    body
+  );
 }
 
 export async function recordEngineTime(
@@ -447,6 +471,21 @@ export function useRecordEngineTime() {
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
       qc.invalidateQueries({ queryKey: scheduleKeys.durations(v.id) });
       // 근무/승무 시간 누적이 바뀌므로 승무원 한도(duty-limits) 캐시 무효화.
+      qc.invalidateQueries({ queryKey: ["crew"] });
+    },
+  });
+}
+
+// 출두/브리핑 직접 기록 → BE 가 비행근무·근무 재산출. duty-limits 갱신되므로 crew 캐시도 무효화.
+export function useRecordReportBriefing() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: ReportBriefingRequest }) =>
+      recordReportBriefing(id, body),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.durations(v.id) });
       qc.invalidateQueries({ queryKey: ["crew"] });
     },
   });
