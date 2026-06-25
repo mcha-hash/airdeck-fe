@@ -205,24 +205,75 @@ export function buildTimelineRows(
 interface TodayTimelineViewProps {
   schedules: Schedule[];
   aircrafts: Aircraft[];
-  sunriseMinutes?: number | null;
-  sunsetMinutes?: number | null;
-  /**
-   * 시간축 헤더의 sticky top 위치(px). 정의되면 헤더가 sticky 로 동작.
-   * 부모(weather strip) 의 측정 높이를 ResizeObserver 로 받아 전달.
-   */
-  headerStickyTop?: number;
+  sunriseLeftPct: number | null;
+  sunsetLeftPct: number | null;
+  nowLeftPct: number | null;
+}
+
+export interface TimelineHeaderProps {
+  nowLeftPct: number | null;
+  nowLabel?: string;
+  sunriseLeftPct: number | null;
+  sunriseLabel: string | null;
+  sunsetLeftPct: number | null;
+  sunsetLabel: string | null;
+}
+
+/**
+ * 시간축 헤더(일출/일몰 라벨 + 06~22 마커 + 현재시각 라벨)를 반환한다.
+ * 위젯에서 ScrollArea 밖 고정 영역에 직접 렌더링하기 위해 export.
+ */
+export function TimelineHeaderBar({
+  nowLeftPct,
+  nowLabel,
+  sunriseLeftPct,
+  sunriseLabel,
+  sunsetLeftPct,
+  sunsetLabel,
+}: TimelineHeaderProps) {
+  return (
+    <TimelineHeader
+      nowLeftPct={nowLeftPct}
+      nowLabel={nowLabel}
+      sunriseLeftPct={sunriseLeftPct}
+      sunriseLabel={sunriseLabel}
+      sunsetLeftPct={sunsetLeftPct}
+      sunsetLabel={sunsetLabel}
+    />
+  );
+}
+
+/**
+ * 현재 시각 정보를 포함한 TimelineHeaderProps 를 계산해 반환한다.
+ * 위젯이 ScrollArea 밖 고정 헤더에서 useNowMinutesInRange 를 호출하기 위한 hook.
+ */
+export function useTimelineHeaderProps(
+  sunriseMinutes: number | null,
+  sunsetMinutes: number | null
+): TimelineHeaderProps {
+  const now = useNowMinutesInRange();
+  const nowLeftPct =
+    now === null
+      ? null
+      : ((now.minutes - TIMELINE_START_HOUR * 60) / (TIMELINE_HOURS * 60)) * 100;
+  return {
+    nowLeftPct,
+    nowLabel: now?.label,
+    sunriseLeftPct: minutesToLeftPct(sunriseMinutes),
+    sunriseLabel: minutesToClockLabel(sunriseMinutes),
+    sunsetLeftPct: minutesToLeftPct(sunsetMinutes),
+    sunsetLabel: minutesToClockLabel(sunsetMinutes),
+  };
 }
 
 export function TodayTimelineView({
   schedules,
   aircrafts,
-  sunriseMinutes = null,
-  sunsetMinutes = null,
-  headerStickyTop,
+  sunriseLeftPct,
+  sunsetLeftPct,
+  nowLeftPct,
 }: TodayTimelineViewProps) {
   const rows = buildTimelineRows(schedules, aircrafts);
-  const now = useNowMinutesInRange();
 
   // row 안 운항 정렬 (시각화는 left% 로 처리되므로 정렬 자체는 의미가 적지만,
   // 동일 시간대 겹침 시 z-index 자연 순서를 ETD 순으로 보장)
@@ -230,42 +281,20 @@ export function TodayTimelineView({
     row.flights.sort((a, b) => compareScheduleByEtd(a.schedule, b.schedule));
   }
 
-  const nowLeftPct =
-    now === null
-      ? null
-      : ((now.minutes - TIMELINE_START_HOUR * 60) / (TIMELINE_HOURS * 60)) *
-        100;
-
-  const sunriseLeftPct = minutesToLeftPct(sunriseMinutes);
-  const sunsetLeftPct = minutesToLeftPct(sunsetMinutes);
-  const sunriseLabel = minutesToClockLabel(sunriseMinutes);
-  const sunsetLabel = minutesToClockLabel(sunsetMinutes);
-
   return (
-    <div className="relative flex flex-col gap-1">
-      <TimelineHeader
-        nowLeftPct={nowLeftPct}
-        nowLabel={now?.label}
-        sunriseLeftPct={sunriseLeftPct}
-        sunriseLabel={sunriseLabel}
-        sunsetLeftPct={sunsetLeftPct}
-        sunsetLabel={sunsetLabel}
-        stickyTop={headerStickyTop}
-      />
-      <div className="relative">
-        {sunriseLeftPct !== null && (
-          <SunLine leftPct={sunriseLeftPct} color={SUNRISE_COLOR} />
-        )}
-        {sunsetLeftPct !== null && (
-          <SunLine leftPct={sunsetLeftPct} color={SUNSET_COLOR} />
-        )}
-        {nowLeftPct !== null && (
-          <NowLine leftPct={nowLeftPct} />
-        )}
-        {rows.map((row, i) => (
-          <TimelineRowView key={row.key} row={row} rowIndex={i} />
-        ))}
-      </div>
+    <div className="relative">
+      {sunriseLeftPct !== null && (
+        <SunLine leftPct={sunriseLeftPct} color={SUNRISE_COLOR} />
+      )}
+      {sunsetLeftPct !== null && (
+        <SunLine leftPct={sunsetLeftPct} color={SUNSET_COLOR} />
+      )}
+      {nowLeftPct !== null && (
+        <NowLine leftPct={nowLeftPct} />
+      )}
+      {rows.map((row, i) => (
+        <TimelineRowView key={row.key} row={row} rowIndex={i} />
+      ))}
     </div>
   );
 }
@@ -320,7 +349,6 @@ function TimelineHeader({
   sunriseLabel,
   sunsetLeftPct,
   sunsetLabel,
-  stickyTop,
 }: {
   nowLeftPct: number | null;
   nowLabel?: string;
@@ -328,21 +356,12 @@ function TimelineHeader({
   sunriseLabel: string | null;
   sunsetLeftPct: number | null;
   sunsetLabel: string | null;
-  stickyTop?: number;
 }) {
   // 위쪽 row(h-4): sunrise/sunset 라벨 — 시간 마커와 겹치지 않도록 분리.
   // 아래쪽 row(h-5): 시간 마커 06/08/.../22 + NowLabel(빨강).
-  // sticky wrapper 가 outer 에 있어야 카드 가로 끝까지 -mx-4 로 확장 가능.
-  // 내부 grid 의 컬럼 정렬은 rows 와 동일하게 유지하기 위해 px-4 로 다시 padding 부여.
-  const isSticky = stickyTop !== undefined;
+  // 부모(위젯)가 ScrollArea 밖 고정 영역에 렌더링하므로 이 컴포넌트는 sticky 를 담당하지 않는다.
   return (
-    <div
-      className={cn(
-        isSticky && "sticky z-[9] -mx-4 bg-card px-4 pt-1"
-      )}
-      style={isSticky ? { top: `${stickyTop}px` } : undefined}
-    >
-      <div className="grid grid-cols-[120px_1fr] gap-2 pb-1 border-b border-border">
+    <div className="grid grid-cols-[120px_1fr] gap-2 pb-1 border-b border-border">
       <div />
       <div className="relative h-9">
         {sunriseLeftPct !== null && sunriseLabel && (
@@ -388,7 +407,6 @@ function TimelineHeader({
             {nowLabel}
           </span>
         )}
-      </div>
       </div>
     </div>
   );

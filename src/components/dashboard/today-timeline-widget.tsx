@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { GanttChartSquare, TableOfContents } from "lucide-react";
 import {
@@ -26,7 +26,11 @@ import {
 } from "./_constants";
 import { useDashboardDateStore } from "@/store/use-dashboard-date-store";
 import { buildCompanyLookup, buildCrewLookup } from "./today-data";
-import { TodayTimelineView } from "./today-timeline-view";
+import {
+  TodayTimelineView,
+  TimelineHeaderBar,
+  useTimelineHeaderProps,
+} from "./today-timeline-view";
 import { TodayGridView } from "./today-grid-view";
 import {
   TodayWeatherStrip,
@@ -82,21 +86,6 @@ export function TodayTimelineWidget() {
   // airport 는 sunrise/sunset 마커를 timeline 에도 그려야 해서 widget 으로 lift-up.
   const [airport, setAirport] = useState<Airport>(AIRPORTS[0]);
 
-  // sticky 헤더 stack — weather strip sticky 바로 아래에 timeline 시간축 헤더가 따라붙도록
-  // weather strip 의 실측 높이를 ResizeObserver 로 받아 TodayTimelineView 에 전달.
-  const stickyStripRef = useRef<HTMLDivElement>(null);
-  const [stickyStripHeight, setStickyStripHeight] = useState(0);
-
-  useEffect(() => {
-    const el = stickyStripRef.current;
-    if (!el) return;
-    const measure = () => setStickyStripHeight(el.offsetHeight);
-    measure();
-    const obs = new ResizeObserver(measure);
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
   const scheduleQuery = useScheduleList({
     startDate: selectedDate,
     endDate: selectedDate,
@@ -109,6 +98,13 @@ export function TodayTimelineWidget() {
 
   const sunriseMinutes = localTimeToMinutes(weatherQuery.data?.sunrise ?? undefined);
   const sunsetMinutes = localTimeToMinutes(weatherQuery.data?.sunset ?? undefined);
+
+  // 시간축 헤더 props(현재시각·일출/일몰 위치 등) — 고정 헤더에서 사용.
+  // hook 이라 조건부 호출 불가이므로 타임라인 모드 여부와 무관하게 항상 호출한다.
+  const timelineHeaderProps = useTimelineHeaderProps(
+    sunriseMinutes ?? null,
+    sunsetMinutes ?? null
+  );
 
   const isLoading = scheduleQuery.isLoading || aircraftQuery.isLoading;
   const isError = scheduleQuery.isError || aircraftQuery.isError;
@@ -127,6 +123,17 @@ export function TodayTimelineWidget() {
   const crewLookup = buildCrewLookup(crewQuery.data ?? []);
 
   const total = schedules.length;
+
+  // 로딩/에러 placeholder — 두 모드 공통
+  const flightPlaceholder = isLoading ? (
+    <div className="flex flex-col gap-2 p-4">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} className="h-9 w-full" />
+      ))}
+    </div>
+  ) : isError ? (
+    <p className="py-6 text-center text-sm text-destructive">{t(ERROR)}</p>
+  ) : null;
 
   return (
     <Card className="flex h-full flex-col gap-0 overflow-hidden">
@@ -158,93 +165,70 @@ export function TodayTimelineWidget() {
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="min-h-0 flex-1 p-0">
-        {/*
-          Radix ScrollArea viewport 의 내부 wrapper 는 기본 `display: table` 이라
-          sticky 자식이 동작하지 않는다 — `!block` 으로 override (메모리 참조: Radix ScrollArea sticky 깨짐).
-        */}
-        <ScrollArea className="h-full [&>[data-slot=scroll-area-viewport]>div]:!block">
-          <div className="px-4 pt-2 pb-4">
-            {(() => {
-              // 로딩/에러일 때만 placeholder. 비행 0건은 timeline 모드에서
-              // 항공기 row 만 보이고 막대 비어있는 상태로 자연스레 표시한다.
-              const flightPlaceholder = isLoading ? (
-                <div className="flex flex-col gap-2 p-4">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="h-9 w-full" />
-                  ))}
-                </div>
-              ) : isError ? (
-                <p className="py-6 text-center text-sm text-destructive">
-                  {t(ERROR)}
-                </p>
-              ) : null;
-
-              if (viewMode === "timeline") {
-                return (
-                  <>
-                    {/*
-                      sticky wrapper — 스크롤 시 weather strip 이 카드 상단에 고정.
-                      `-mx-4 px-4` 로 부모 px-4 를 캔슬해 카드 가로 끝까지 채움(좌우 카드 배경 비치는 것 방지).
-                      `bg-card` 로 아래 timeline 콘텐츠가 비치는 것을 막고, `border-b` 로 경계 명확화.
-                      ref + ResizeObserver 로 측정한 높이를 timeline 헤더의 sticky top 으로 전달해
-                      두 sticky 가 겹치지 않고 stack 되도록.
-                    */}
-                    <div
-                      ref={stickyStripRef}
-                      className="sticky top-0 z-10 -mx-4 bg-card px-4 pb-1 border-b border-border"
+      <CardContent className="min-h-0 flex-1 flex flex-col p-0">
+        {viewMode === "timeline" && (
+          /*
+            날씨 strip + 시간축 헤더를 ScrollArea 밖 고정 영역에 배치한다.
+            - ScrollArea 내부에서 sticky 를 사용하면 Radix viewport의 containing block
+              문제로 고정이 보장되지 않는다.
+            - 여기서 렌더링하면 스크롤과 무관하게 카드 상단에 항상 고정된다.
+            - `-mx-0 px-4` 는 CardContent p-0 기준. 카드 가로 끝까지 채우기 위해
+              bg-card 로 배경 채우고 border-b 로 아래 ScrollArea 와 구분.
+          */
+          <div className="shrink-0 bg-card border-b border-border px-4 pt-2 pb-1">
+            <TodayWeatherStrip
+              date={selectedDate}
+              onDateChange={setSelectedDate}
+              airport={airport}
+              onAirportChange={setAirport}
+              weather={weatherQuery.data}
+              isLoading={weatherQuery.isLoading}
+              isError={weatherQuery.isError}
+            />
+            {/* 시간축 헤더(06~22 마커·현재시각·일출/일몰 라벨) — 기체 행과 grid 정렬 일치 */}
+            <div className="pt-1">
+              <TimelineHeaderBar {...timelineHeaderProps} />
+            </div>
+          </div>
+        )}
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="px-4 pt-0 pb-4">
+            {viewMode === "timeline" ? (
+              flightPlaceholder ?? (
+                <>
+                  <TodayTimelineView
+                    schedules={dayFlights}
+                    aircrafts={aircrafts}
+                    sunriseLeftPct={timelineHeaderProps.sunriseLeftPct}
+                    sunsetLeftPct={timelineHeaderProps.sunsetLeftPct}
+                    nowLeftPct={timelineHeaderProps.nowLeftPct}
+                  />
+                  {nightCount > 0 && (
+                    <Link
+                      href={`/schedule`}
+                      className="mt-2 block rounded-md border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60"
                     >
-                      <TodayWeatherStrip
-                        date={selectedDate}
-                        onDateChange={setSelectedDate}
-                        airport={airport}
-                        onAirportChange={setAirport}
-                        weather={weatherQuery.data}
-                        isLoading={weatherQuery.isLoading}
-                        isError={weatherQuery.isError}
-                      />
-                    </div>
-                    {flightPlaceholder ?? (
-                      <>
-                        <TodayTimelineView
-                          schedules={dayFlights}
-                          aircrafts={aircrafts}
-                          sunriseMinutes={sunriseMinutes ?? null}
-                          sunsetMinutes={sunsetMinutes ?? null}
-                          headerStickyTop={stickyStripHeight}
-                        />
-                        {nightCount > 0 && (
-                          <Link
-                            href={`/schedule`}
-                            className="mt-2 block rounded-md border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60"
-                          >
-                            {t(NIGHT_PREFIX)} {nightCount}
-                            {t(NIGHT_SUFFIX)}
-                          </Link>
-                        )}
-                      </>
-                    )}
-                  </>
-                );
-              }
-
-              // grid 모드는 schedule 기반 테이블이라 0건이면 빈 메시지가 자연스러움
-              if (flightPlaceholder) return flightPlaceholder;
-              if (total === 0) {
-                return (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
-                    {t(EMPTY)}
-                  </p>
-                );
-              }
-              return (
+                      {t(NIGHT_PREFIX)} {nightCount}
+                      {t(NIGHT_SUFFIX)}
+                    </Link>
+                  )}
+                </>
+              )
+            ) : (
+              // 그리드 모드 — 고정 헤더 없음
+              flightPlaceholder ??
+              (total === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  {t(EMPTY)}
+                </p>
+              ) : (
                 <TodayGridView
                   schedules={schedules}
                   companyLookup={companyLookup}
                   crewLookup={crewLookup}
                 />
-              );
-            })()}
+              ))
+            )}
           </div>
         </ScrollArea>
       </CardContent>
