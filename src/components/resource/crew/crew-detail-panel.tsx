@@ -582,7 +582,18 @@ export function CrewDetailPanel({
                         <SelectContent>
                           {Object.keys(CREW_ROLE).map((k) => (
                             <SelectItem key={k} value={k}>
-                              {statusLabel(t, CREW_ROLE[k].label)}
+                              <span className="flex items-center gap-2">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    "px-1.5 font-mono text-xs",
+                                    CREW_ROLE[k].color,
+                                  )}
+                                >
+                                  {k}
+                                </Badge>
+                                {statusLabel(t, CREW_ROLE[k].label)}
+                              </span>
                             </SelectItem>
                           ))}
                         </SelectContent>

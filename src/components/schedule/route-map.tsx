@@ -115,6 +115,18 @@ interface RouteMapProps {
   etd?: string;
   /** 도착 예정시각 "HH:mm" — 도착 지점 날씨를 이 시각으로 정렬. */
   eta?: string;
+  /**
+   * 경유 웨이포인트 순서 배열 — 지정 시 dep→wp1→…→arr 을 GeoJSON LineString 폴리라인으로
+   * 연결하고 각 웨이포인트에 소형 마커를 추가한다. 미지정 시 기존 동작(3D 아크만)과 동일.
+   */
+  waypoints?: RoutePoint[];
+  /**
+   * true 면 출발→도착 3D 아크(corridor)를 그리지 않고 모든 지점을 폴리라인으로만 연결한다.
+   * (waypoints 유무와 무관하게 dep→…→arr 직선 경로. 군 허가 노선 등 단순 경로 표시용)
+   */
+  lineOnly?: boolean;
+  /** 초기 지도 높이(px). 기본 452. 하단 핸들로 드래그 조절 가능. */
+  initialHeight?: number;
   className?: string;
 }
 
@@ -350,12 +362,32 @@ function buildTubeMesh(
  * heliports/waypoints 패널과 동일하게 mapbox-gl + NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 사용,
  * Layers 스타일 전환 컨트롤러·앱 테마 연동. Mapbox 로고는 .route-map-mapbox 스코프 CSS 로 숨김.
  */
+// 웨이포인트 폴리라인 색 — primary 인디고 계열 저채도(기존 DEP/ARR 색과 동일 팔레트).
+const WP_LINE_COLOR = "#6174b8"; // oklch≈0.55 0.11 267, DEP/ARR 중간 명도
+const WP_MARKER_COLOR = "#4458a1"; // DEP_COLOR 재사용
+
+// 웨이포인트 소형 마커 (번호 표시 원형).
+function createWaypointMarkerElement(seq: number): HTMLDivElement {
+  const el = document.createElement("div");
+  el.style.zIndex = "10";
+  el.innerHTML = `
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="12" r="10" fill="${WP_MARKER_COLOR}" stroke="white" stroke-width="2"/>
+      <text x="12" y="16" text-anchor="middle" font-size="10" font-family="monospace" font-weight="bold" fill="white">${seq}</text>
+    </svg>
+  `;
+  return el;
+}
+
 export function RouteMap({
   departure,
   arrival,
   flightDate,
   etd,
   eta,
+  waypoints,
+  lineOnly = false,
+  initialHeight = 452,
   className,
 }: RouteMapProps) {
   const { t } = useLanguage();
@@ -374,14 +406,16 @@ export function RouteMap({
   const mapRef = React.useRef<mapboxgl.Map | null>(null);
   const depMarkerRef = React.useRef<mapboxgl.Marker | null>(null);
   const arrMarkerRef = React.useRef<mapboxgl.Marker | null>(null);
+  // 웨이포인트 마커 배열 — waypoints prop 변경 시 이전 마커를 정리하고 재생성.
+  const wpMarkersRef = React.useRef<mapboxgl.Marker[]>([]);
   const [mapError, setMapError] = React.useState<string | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(
     theme === "dark" ? STYLE_DARK : STYLE_LIGHT,
   );
   // style.load 마다 증가 — setStyle 시 커스텀 레이어가 소실되므로 재적용 트리거.
   const [styleNonce, setStyleNonce] = React.useState(0);
-  // 사용자가 하단 핸들로 조절하는 지도 높이(px). 기본 452(=288×1.5 +20).
-  const [height, setHeight] = React.useState(452);
+  // 사용자가 하단 핸들로 조절하는 지도 높이(px). 기본값은 initialHeight prop.
+  const [height, setHeight] = React.useState(initialHeight);
   // 우측 하단 표시용 현재 카메라 zoom / pitch(각도).
   const [view, setView] = React.useState({ zoom: 5.5, pitch: DEFAULT_PITCH });
   // 날씨 오버레이(칩 + 하단 패널) 토글. 열기 전에는 Open-Meteo fetch 안 함.
@@ -602,6 +636,8 @@ export function RouteMap({
       arrMarkerRef.current?.remove();
       depMarkerRef.current = null;
       arrMarkerRef.current = null;
+      wpMarkersRef.current.forEach((m) => m.remove());
+      wpMarkersRef.current = [];
       if (rafRef.current != null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -707,12 +743,50 @@ export function RouteMap({
       map.triggerRepaint();
     }
 
+    // ── 웨이포인트/직선 폴리라인 (GeoJSON) ────────────────────────────────────
+    // setStyle(테마·Layers 전환) 시 source/layer 가 소실되므로 routeKey 가드보다 위에서
+    // styleNonce 마다 재적용한다(가드 아래면 좌표 동일 시 재추가 안 돼 선이 사라지는 버그).
+    if (map.getLayer("wp-line-layer")) map.removeLayer("wp-line-layer");
+    if (map.getSource("wp-line-source")) map.removeSource("wp-line-source");
+    {
+      const wpsLine = waypoints ?? [];
+      // lineOnly: waypoints 유무 무관 dep→arr 직선. 아니면 waypoints 있을 때만 dep→wp→arr.
+      if (departure && arrival && (lineOnly || wpsLine.length > 0)) {
+        const lineCoords: [number, number][] = [
+          [departure.lon, departure.lat],
+          ...wpsLine.map((w): [number, number] => [w.lon, w.lat]),
+          [arrival.lon, arrival.lat],
+        ];
+        map.addSource("wp-line-source", {
+          type: "geojson",
+          data: {
+            type: "Feature",
+            properties: {},
+            geometry: { type: "LineString", coordinates: lineCoords },
+          },
+        });
+        map.addLayer({
+          id: "wp-line-layer",
+          type: "line",
+          source: "wp-line-source",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": WP_LINE_COLOR,
+            "line-width": 2.5,
+            "line-dasharray": [3, 2],
+            "line-opacity": 0.85,
+          },
+        });
+      }
+    }
+
     // 실제 경로(좌표)가 바뀔 때만 메시·마커·뷰 갱신 — 부모 리렌더로 prop 참조만
     // 바뀌는 경우엔 건너뛰어 사용자 인터랙션(팬/줌/틸트) 뷰가 리셋되지 않게 한다.
     const keyOf = (p: RoutePoint | null) =>
       p ? `${p.lon.toFixed(6)},${p.lat.toFixed(6)}` : "";
+    const wpKey = (waypoints ?? []).map((w) => `${w.code}:${w.lon.toFixed(6)},${w.lat.toFixed(6)}`).join(";");
     // 맵 명도(L/D)도 키에 포함 — 스타일 전환 시 corridor 색이 재빌드되도록.
-    const routeKey = `${keyOf(departure)}|${keyOf(arrival)}|${lightBasemap ? "L" : "D"}`;
+    const routeKey = `${keyOf(departure)}|${keyOf(arrival)}|${wpKey}|${lightBasemap ? "L" : "D"}`;
     if (routeKey === routeKeyRef.current) return;
     routeKeyRef.current = routeKey;
 
@@ -728,7 +802,7 @@ export function RouteMap({
       disposeObject3D(groupRef.current);
       groupRef.current = null;
     }
-    if (departure && arrival) {
+    if (departure && arrival && !lineOnly) {
       const { object, transform, flowTexture } = buildTubeMesh(
         departure,
         arrival,
@@ -793,26 +867,48 @@ export function RouteMap({
     upsertMarker(depMarkerRef, departure, DEP_COLOR, "dep");
     upsertMarker(arrMarkerRef, arrival, ARR_COLOR, "arr");
 
-    // bounds.
+    // ── 웨이포인트 마커 (번호) ──────────────────────────────────────────────
+    // Marker(DOM 오버레이)는 setStyle 에도 유지되므로 좌표 변경 시(가드 통과)에만 재생성.
+    // 폴리라인 source/layer 는 위(가드 밖)에서 styleNonce 마다 재적용한다.
+    wpMarkersRef.current.forEach((m) => m.remove());
+    wpMarkersRef.current = [];
+    const wps = waypoints ?? [];
+    wps.forEach((wp, idx) => {
+      const popup = new mapboxgl.Popup({
+        offset: 14,
+        closeButton: false,
+        className: "route-popup",
+      }).setHTML(
+        `<span class="route-popup-code">${esc(wp.code)}</span>${wp.name ? `<span class="route-popup-name">${esc(wp.name)}</span>` : ""}`,
+      );
+      const marker = new mapboxgl.Marker({ element: createWaypointMarkerElement(idx + 1) })
+        .setLngLat([wp.lon, wp.lat])
+        .setPopup(popup)
+        .addTo(map);
+      wpMarkersRef.current.push(marker);
+    });
+
+    // bounds — dep/arr + waypoints 모두 포함.
     const pts = [departure, arrival].filter((p): p is RoutePoint => p !== null);
-    if (pts.length === 2) {
+    const allPts: RoutePoint[] = [...pts, ...wps];
+    if (allPts.length >= 2) {
       const bounds = new mapboxgl.LngLatBounds();
-      pts.forEach((p) => bounds.extend([p.lon, p.lat]));
+      allPts.forEach((p) => bounds.extend([p.lon, p.lat]));
       map.fitBounds(bounds, {
         padding: 64,
         maxZoom: 11,
         duration: 600,
         pitch: DEFAULT_PITCH, // fitBounds 기본값은 pitch 0 → 명시해 기울기 유지
       });
-    } else if (pts.length === 1) {
+    } else if (allPts.length === 1) {
       map.easeTo({
-        center: [pts[0].lon, pts[0].lat],
+        center: [allPts[0].lon, allPts[0].lat],
         zoom: 11,
         duration: 600,
         pitch: DEFAULT_PITCH,
       });
     }
-  }, [departure, arrival, styleNonce, lightBasemap]);
+  }, [departure, arrival, waypoints, lineOnly, styleNonce, lightBasemap]);
 
   // ── 앱 테마 변경 시 라이트/다크 스타일로 전환 ─────────────────────────────
   React.useEffect(() => {

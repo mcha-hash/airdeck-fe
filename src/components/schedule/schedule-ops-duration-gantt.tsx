@@ -236,9 +236,6 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
     },
   ].filter((m) => mono[m.key] !== undefined) as Milestone[];
 
-  // 마일스톤 시각 라벨 (HH:mm — 보정 분에서 역산. minutesToTimeStr 가 내부에서 1440 modulo 처리).
-  const milestoneTimeLabel = (min: number) => minutesToTimeStr(min);
-
   return (
     <div
       className="rounded-lg border p-3 space-y-3 bg-card"
@@ -258,42 +255,8 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
         </p>
       </div>
 
-      {/* 차트 영역 — 좌우 패딩으로 양끝 마일스톤 라벨(translateX -50%) 잘림 방지 */}
-      <div className="relative w-full px-8">
-        {/* 마일스톤 라벨 행 */}
-        <div className="relative h-8 mb-1">
-          {milestones.map((m) => {
-            const leftPct = pos(m.min);
-            return (
-              <div
-                key={m.key}
-                className="absolute top-0 flex flex-col items-center"
-                style={{
-                  left: `${leftPct}%`,
-                  transform: "translateX(-50%)",
-                }}
-              >
-                <span
-                  className={cn(
-                    "text-xs whitespace-nowrap leading-none font-medium",
-                    m.isPrimary ? "text-primary" : "text-muted-foreground",
-                  )}
-                >
-                  {t({ ko: m.labelKo, en: m.labelEn })}
-                </span>
-                <span
-                  className={cn(
-                    "text-xs whitespace-nowrap font-mono tabular-nums leading-none mt-0.5",
-                    m.isPrimary ? "text-primary" : "text-muted-foreground",
-                  )}
-                >
-                  {milestoneTimeLabel(m.min)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
+      {/* 차트 영역 — 마일스톤 시각은 각 막대 양 끝에 표시(상단 라벨 겹침 회피). */}
+      <div className="relative w-full px-1">
         {/* 막대 + 세로선 컨테이너 */}
         <div className="relative">
           {/* 세로선: 막대 행 전체 관통 */}
@@ -326,34 +289,39 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
                 <div key={bar.labelEn} className="relative h-7 w-full">
                   <div
                     className={cn(
-                      "absolute top-0 h-full rounded-sm flex items-center overflow-hidden px-1.5 gap-1",
+                      "absolute top-0 h-full rounded-sm flex items-center overflow-hidden px-2 gap-1.5",
                       bar.colorClass,
                     )}
                     style={{
                       left: `${startPct}%`,
                       width: `${widthPct}%`,
-                      minWidth: widthPct > 0 ? "2rem" : 0,
+                      minWidth: widthPct > 0 ? "3rem" : 0,
                     }}
                   >
-                    {/* 구간명 + 수식 */}
+                    {/* 시작 시각 (막대 왼쪽 끝 = 구간 시작 마일스톤) */}
                     <span
                       className={cn(
-                        "text-xs font-medium truncate shrink-0",
+                        "text-xs font-mono tabular-nums shrink-0 opacity-70",
                         bar.textClass,
                       )}
+                    >
+                      {minutesToTimeStr(range.start)}
+                    </span>
+                    {/* 구간명 + 수식 */}
+                    <span
+                      className={cn("text-xs font-medium shrink-0", bar.textClass)}
                     >
                       {t({ ko: bar.labelKo, en: bar.labelEn })}
                     </span>
                     <span
                       className={cn(
-                        "text-xs truncate shrink min-w-0",
+                        "text-xs truncate shrink min-w-0 opacity-60",
                         bar.textClass,
-                        "opacity-70",
                       )}
                     >
                       {t({ ko: bar.formulaKo, en: bar.formulaEn })}
                     </span>
-                    {/* 우측 HH:mm */}
+                    {/* 소요 시간 (HH:mm) */}
                     {range.durationMin !== undefined && (
                       <span
                         className={cn(
@@ -364,6 +332,16 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
                         {minutesToTimeStr(range.durationMin)}
                       </span>
                     )}
+                    {/* 끝 시각 (막대 오른쪽 끝 = 구간 종료 마일스톤) */}
+                    <span
+                      className={cn(
+                        "text-xs font-mono tabular-nums shrink-0 opacity-70",
+                        bar.textClass,
+                        range.durationMin === undefined && "ml-auto",
+                      )}
+                    >
+                      {minutesToTimeStr(range.end)}
+                    </span>
                   </div>
                 </div>
               );

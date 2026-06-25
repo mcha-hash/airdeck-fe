@@ -71,6 +71,8 @@ export default function TransactionLogsPageClient() {
       return { range: { from: now, to: now } };
     },
   );
+  // 활성 사용자 탭 상태 (null = 전체)
+  const [activeUser, setActiveUser] = React.useState<string | null>(null);
 
   const queryParams: TransactionLogSearchParams = {
     endpoint: filters.endpoint || undefined,
@@ -91,6 +93,30 @@ export default function TransactionLogsPageClient() {
   // /enums 정본으로 통합·폐기하여 상수를 직접 사용한다.
   const actions = TRANSACTION_ACTIONS;
 
+  // 기간 로그에서 활성 userId 집합 및 건수 집계 (건수 desc, 동률 userId asc)
+  const activeUserIdsSorted = Array.from(
+    new Set(logs.map((l) => l.userId).filter(Boolean) as string[]),
+  ).sort();
+  const activeUsers: { userId: string; count: number }[] = (() => {
+    const countMap = new Map<string, number>();
+    for (const log of logs) {
+      if (!log.userId) continue;
+      countMap.set(log.userId, (countMap.get(log.userId) ?? 0) + 1);
+    }
+    return Array.from(countMap.entries())
+      .map(([userId, count]) => ({ userId, count }))
+      .sort((a, b) => b.count - a.count || a.userId.localeCompare(b.userId));
+  })();
+
+  // 기간 변경으로 activeUser 가 활성 집합에서 사라지면 전체로 폴백.
+  // join 문자열로 참조를 안정화해 무한루프를 방지한다.
+  const activeUserIdsKey = activeUserIdsSorted.join(",");
+  React.useEffect(() => {
+    if (activeUser !== null && !activeUserIdsKey.split(",").includes(activeUser)) {
+      setActiveUser(null);
+    }
+  }, [activeUserIdsKey, activeUser]);
+
   // 키워드 필터 — BE 미지원, 클라이언트 사이드
   let filtered = [...logs];
   if (filters.keyword) {
@@ -102,6 +128,10 @@ export default function TransactionLogsPageClient() {
         (l.userId ?? "").toLowerCase().includes(q)
       );
     });
+  }
+  // 사용자 탭 필터
+  if (activeUser !== null) {
+    filtered = filtered.filter((l) => l.userId === activeUser);
   }
   // 최신순 정렬
   filtered.sort((a, b) => {
@@ -156,6 +186,10 @@ export default function TransactionLogsPageClient() {
               onRefresh={() => refetch()}
               isFetching={isFetching}
               refetchIntervalMs={30_000}
+              activeUser={activeUser}
+              activeUsers={activeUsers}
+              totalCount={logs.length}
+              onUserTabChange={setActiveUser}
             />
           }
           rightPanel={

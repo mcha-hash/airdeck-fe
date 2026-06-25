@@ -288,6 +288,7 @@ export function ScheduleDetailPanel({
   React.useEffect(() => {
     if (isCreating) {
       setForm(emptyForm);
+      setFormErrors({});
       setAtd("");
       setAta("");
       setEngineOn("");
@@ -303,6 +304,7 @@ export function ScheduleDetailPanel({
     // detail 또는 fallback 중 하나만 있어도 hydrate.
     const src = schedule ?? fallbackSchedule;
     if (src) {
+      setFormErrors({});
       const fb = fallbackSchedule;
       setForm({
         aircraftId: schedule?.aircraftId || fb?.aircraftId || "",
@@ -353,8 +355,20 @@ export function ScheduleDetailPanel({
       setBriefingTime(formatLocalTime(durationsQuery.data?.briefingTime));
   }, [durationsQuery.data?.dutyReportTime, durationsQuery.data?.briefingTime]);
 
-  const update = (partial: Partial<FormState>) =>
+  const [formErrors, setFormErrors] = React.useState<Record<string, string>>({});
+
+  const update = (partial: Partial<FormState>) => {
     setForm((prev) => ({ ...prev, ...partial }));
+    setFormErrors((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(partial)) {
+        delete next[key];
+        // etd 변경 시 eta 에러도 제거 (순서 검증)
+        if (key === "etd") delete next.eta;
+      }
+      return next;
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -403,22 +417,21 @@ export function ScheduleDetailPanel({
       departureHeliportId: form.departureHeliportId,
       arrivalHeliportId: form.arrivalHeliportId,
       aircraftId: form.aircraftId,
-      etd: form.etd,
-      eta: form.eta,
+      etd: form.etd || undefined,
+      eta: form.eta || undefined,
       callsign: form.callsign,
       routeDescription: form.routeDescription,
       memo: form.memo,
       passengerCount: form.passengerCount,
     });
     if (!parsed.success) {
-      const flat = flattenIssues(parsed.error.issues);
-      const firstKey = Object.keys(flat)[0];
+      setFormErrors(flattenIssues(parsed.error.issues));
       toast.error(
-        flat[firstKey] ??
-          t({ ko: "입력값을 확인해주세요.", en: "Please check your input." })
+        t({ ko: "입력값을 확인해주세요.", en: "Please check your input." })
       );
       return;
     }
+    setFormErrors({});
 
     try {
       if (isCreating) {
@@ -810,6 +823,8 @@ export function ScheduleDetailPanel({
     );
   };
 
+  // 엔진시동/정지 입력 시 출두(−1h)·브리핑(+30m) 미리보기 자동 채움 (사용자가 직접 만지지 않은 경우).
+  // 엔진시동/정지 자체의 기본값(ATD/ATA)은 TimePickerHybrid 의 baseValue 로 처리(schedule-ops-tab).
   const handleEngineOnChange = (v: string) => {
     setEngineOn(v);
     if (!dutyReportTouchedRef.current)
@@ -1360,6 +1375,7 @@ export function ScheduleDetailPanel({
                   heliports={heliports}
                   isAircraftsPending={aircraftsQuery.isPending}
                   isHeliportsPending={heliportsQuery.isPending}
+                  errors={formErrors}
                 />
 
                 <ScheduleOpsTab

@@ -321,4 +321,107 @@ describe("TransactionLogsPage", () => {
       expect(screen.getByTestId("transaction-log-history")).toBeInTheDocument();
     });
   });
+
+  test("사용자 탭 클릭 시 해당 사용자 로그만 표시된다", async () => {
+    setGetRouter({
+      list: [
+        {
+          id: "log-admin",
+          endpoint: "/api/v1/schedules",
+          action: "POST",
+          userId: "admin",
+          time: "2026-04-22T10:00:00Z",
+        },
+        {
+          id: "log-pilot",
+          endpoint: "/api/v1/flights",
+          action: "PATCH",
+          userId: "pilot01",
+          time: "2026-04-22T11:00:00Z",
+        },
+      ],
+    });
+
+    renderWithProviders(<TransactionLogsPage />);
+
+    // card view 로 전환
+    await waitFor(() => {
+      expect(screen.getByTestId("transaction-log-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("transaction-log-view-card"));
+
+    // 두 카드 모두 표시됨 확인
+    await waitFor(() => {
+      expect(screen.getByTestId("transaction-log-card-log-admin")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("transaction-log-card-log-pilot")).toBeInTheDocument();
+
+    // admin 탭 클릭
+    fireEvent.click(screen.getByTestId("user-tab-admin"));
+
+    // admin 로그만 표시, pilot01 로그 숨김
+    await waitFor(() => {
+      expect(screen.queryByTestId("transaction-log-card-log-pilot")).toBeNull();
+    });
+    expect(screen.getByTestId("transaction-log-card-log-admin")).toBeInTheDocument();
+
+    // 전체 탭 클릭 시 두 로그 모두 복원
+    fireEvent.click(screen.getByTestId("user-tab-all"));
+    await waitFor(() => {
+      expect(screen.getByTestId("transaction-log-card-log-pilot")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("transaction-log-card-log-admin")).toBeInTheDocument();
+  });
+
+  test("활성 사용자 9명 이상 시 9번째 사용자가 더보기 팝오버에 있고 선택 시 탭으로 승격된다", async () => {
+    // 9명의 사용자 로그 — 각 1건씩 (user01~user09)
+    // user01 건수=9, user02=8, ... user09=1 로 만들어 건수 순 정렬이 확실히 되도록 함
+    const list = Array.from({ length: 9 }, (_, i) => {
+      const userId = `user0${i + 1}`;
+      // i+1 번 반복해서 건수 차이
+      return Array.from({ length: 9 - i }, (__, j) => ({
+        id: `log-${userId}-${j}`,
+        endpoint: "/api/v1/test",
+        action: "POST",
+        userId,
+        time: `2026-04-22T${String(i).padStart(2, "0")}:0${j}:00Z`,
+      }));
+    }).flat();
+
+    setGetRouter({ list });
+
+    renderWithProviders(<TransactionLogsPage />);
+
+    // card view 로 전환
+    await waitFor(() => {
+      expect(screen.getByTestId("transaction-log-view-card")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId("transaction-log-view-card"));
+
+    // 더보기 버튼이 렌더되어야 함 (9명 → 상위 8 탭 + 1 오버플로우)
+    await waitFor(() => {
+      expect(screen.getByTestId("user-tab-overflow-trigger")).toBeInTheDocument();
+    });
+
+    // user09 는 오버플로우에 있어야 함 (탭으로 보이지 않음)
+    expect(screen.queryByTestId("user-tab-user09")).toBeNull();
+
+    // 더보기 팝오버 열기
+    fireEvent.click(screen.getByTestId("user-tab-overflow-trigger"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("user-overflow-item-user09")).toBeInTheDocument();
+    });
+
+    // 팝오버에서 user09 클릭 → 탭으로 승격
+    fireEvent.click(screen.getByTestId("user-overflow-item-user09"));
+
+    // 승격 후 user09 탭이 화면에 표시됨
+    await waitFor(() => {
+      expect(screen.getByTestId("user-tab-user09")).toBeInTheDocument();
+    });
+
+    // 더보기 팝오버는 닫혀야 함
+    expect(screen.queryByTestId("user-tab-overflow-popover")).toBeNull();
+  });
 });

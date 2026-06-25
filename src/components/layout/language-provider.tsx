@@ -28,6 +28,22 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
   undefined
 );
 
+// 쿠키: SSR(루트 레이아웃)이 첫 렌더부터 올바른 언어를 내려보내 FOUC 를 없애기 위한 출처.
+// localStorage 는 클라이언트 전용이라 SSR 이 못 읽음 → 쿠키를 병행 기록.
+const LANG_COOKIE = "lang";
+const LANG_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1년
+
+function readLangCookie(): Lang | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(/(?:^|;\s*)lang=(ko|en)(?:;|$)/);
+  return m ? (m[1] as Lang) : null;
+}
+
+function writeLangCookie(lang: Lang) {
+  if (typeof document === "undefined") return;
+  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=${LANG_COOKIE_MAX_AGE}; samesite=lax`;
+}
+
 export function LanguageProvider({
   children,
   defaultLang = "en",
@@ -36,17 +52,19 @@ export function LanguageProvider({
   // localStorage 동기화는 mount 후 useEffect 에서 처리 (Next.js 권장 패턴).
   const [lang, setLang] = useState<Lang>(defaultLang);
 
-  // mount 1회만: localStorage 의 저장 값으로 lang 보정. deps=[] 로 mount 만 실행.
-  // 과거 deps=[lang] 일 때 toggleLang 의 flushSync 직후 effect 가 동기 발화하는데
-  // localStorage.setItem 이 아직 실행 전이라 saved(stale) 가 newLang 과 달라 보여
-  // setLang(saved) 로 *방금 토글한 값을 이전 값으로 복원* 하는 race 가 있었음.
-  // → mount 1회로 제한해 race 원천 차단.
+  // mount 1회만 실행.
+  // 쿠키가 있으면 루트 레이아웃 SSR 이 이미 그 값을 defaultLang 으로 주입했으므로
+  // 서버·클라이언트 첫 렌더가 동일 → 보정도 깜빡임도 없음.
+  // 쿠키가 없는 레거시 사용자(localStorage 만 보유)만 여기서 보정하고 쿠키로 migrate →
+  // 다음 새로고침부터는 SSR 이 올바른 언어를 내려보내 깜빡임 제거.
   useEffect(() => {
+    if (readLangCookie()) return; // 쿠키 기반 SSR 값 신뢰
     const saved = localStorage.getItem("lang") as Lang | null;
-    if ((saved === "ko" || saved === "en") && saved !== lang) {
-      setLang(saved);
+    if (saved === "ko" || saved === "en") {
+      if (saved !== lang) setLang(saved);
+      writeLangCookie(saved);
     }
-    // mount 만 실행 — deps 의도적 누락 (saved 가 lang 과 다를 때만 setLang).
+    // mount 만 실행 — deps 의도적 누락.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -64,6 +82,7 @@ export function LanguageProvider({
         setLang(newLang);
       });
       localStorage.setItem("lang", newLang);
+      writeLangCookie(newLang);
       document.documentElement.setAttribute("lang", newLang);
     };
     if (typeof document !== "undefined" && "startViewTransition" in document) {

@@ -8,6 +8,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
+import { timeToMinutes, minutesToTimeStr } from "@/components/common/timeline-primitives";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
@@ -158,6 +159,17 @@ export function ScheduleOpsTab({
   durations,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
+
+  // 시각 입력 기본값(baseValue) — 비어있을 때 표시·편집 기준. 엔진시동=ATD, 엔진정지=ATA,
+  // 출두=(엔진시동‖ATD)−1h, 브리핑=(엔진정지‖ATA)+30m. 포커스 시 그 값이 실제로 커밋됨.
+  const dutyReportBase = (() => {
+    const src = engineOn || atd;
+    return src ? minutesToTimeStr(timeToMinutes(src) - 60) : "";
+  })();
+  const briefingBase = (() => {
+    const src = engineOff || ata;
+    return src ? minutesToTimeStr(timeToMinutes(src) + 30) : "";
+  })();
 
   // fuelConsumed 자동 계산 힌트 — departure - arrival. 사용자가 명시적으로 다른 값 입력 시 hint 와 차이 표시.
   const fuelConsumedAuto =
@@ -411,26 +423,62 @@ export function ScheduleOpsTab({
             </h3>
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "엔진 시동 (Engine On)", en: "Engine On" })}
-                </Label>
+                <div className="flex items-center justify-between min-h-5">
+                  <Label className="text-sm">
+                    {t({ ko: "엔진 시동 (Engine On)", en: "Engine On" })}
+                  </Label>
+                  {engineOn && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => onEngineOnChange("")}
+                      disabled={isEnginePending || isEngineDisabled}
+                      data-testid="clear-engine-on-button"
+                      title={t({ ko: "엔진 시동 삭제", en: "Clear Engine On" })}
+                    >
+                      <X className="h-3 w-3 mr-0.5" />
+                      {t({ ko: "지우기", en: "Clear" })}
+                    </Button>
+                  )}
+                </div>
                 <div title={engineDisabledTitle}>
                   <TimePickerHybrid
                     value={engineOn}
                     onChange={onEngineOnChange}
+                    baseValue={atd}
                     className="h-9 text-sm"
                     disabled={isEngineDisabled}
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "엔진 정지 (Engine Off)", en: "Engine Off" })}
-                </Label>
+                <div className="flex items-center justify-between min-h-5">
+                  <Label className="text-sm">
+                    {t({ ko: "엔진 정지 (Engine Off)", en: "Engine Off" })}
+                  </Label>
+                  {engineOff && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => onEngineOffChange("")}
+                      disabled={isEnginePending || isEngineDisabled}
+                      data-testid="clear-engine-off-button"
+                      title={t({ ko: "엔진 정지 삭제", en: "Clear Engine Off" })}
+                    >
+                      <X className="h-3 w-3 mr-0.5" />
+                      {t({ ko: "지우기", en: "Clear" })}
+                    </Button>
+                  )}
+                </div>
                 <div title={engineDisabledTitle}>
                   <TimePickerHybrid
                     value={engineOff}
                     onChange={onEngineOffChange}
+                    baseValue={ata}
                     className="h-9 text-sm"
                     disabled={isEngineDisabled}
                   />
@@ -439,9 +487,26 @@ export function ScheduleOpsTab({
             </div>
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "출두 (Report)", en: "Duty Report" })}
-                </Label>
+                <div className="flex items-center justify-between min-h-5">
+                  <Label className="text-sm">
+                    {t({ ko: "출두 (Report)", en: "Duty Report" })}
+                  </Label>
+                  {dutyReportTime && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => onDutyReportTimeChange("")}
+                      disabled={isEnginePending || isEngineDisabled}
+                      data-testid="clear-duty-report-button"
+                      title={t({ ko: "출두 삭제", en: "Clear Duty Report" })}
+                    >
+                      <X className="h-3 w-3 mr-0.5" />
+                      {t({ ko: "지우기", en: "Clear" })}
+                    </Button>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {t({ ko: "기본: 엔진시동 −1h", en: "Default: Engine On −1h" })}
                 </p>
@@ -449,15 +514,33 @@ export function ScheduleOpsTab({
                   <TimePickerHybrid
                     value={dutyReportTime}
                     onChange={onDutyReportTimeChange}
+                    baseValue={dutyReportBase}
                     className="h-9 text-sm"
                     disabled={isEngineDisabled}
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-sm">
-                  {t({ ko: "브리핑 (Briefing)", en: "Briefing" })}
-                </Label>
+                <div className="flex items-center justify-between min-h-5">
+                  <Label className="text-sm">
+                    {t({ ko: "브리핑 (Briefing)", en: "Briefing" })}
+                  </Label>
+                  {briefingTime && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => onBriefingTimeChange("")}
+                      disabled={isEnginePending || isEngineDisabled}
+                      data-testid="clear-briefing-button"
+                      title={t({ ko: "브리핑 삭제", en: "Clear Briefing" })}
+                    >
+                      <X className="h-3 w-3 mr-0.5" />
+                      {t({ ko: "지우기", en: "Clear" })}
+                    </Button>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {t({ ko: "기본: 엔진정지 +30m", en: "Default: Engine Off +30m" })}
                 </p>
@@ -465,6 +548,7 @@ export function ScheduleOpsTab({
                   <TimePickerHybrid
                     value={briefingTime}
                     onChange={onBriefingTimeChange}
+                    baseValue={briefingBase}
                     className="h-9 text-sm"
                     disabled={isEngineDisabled}
                   />

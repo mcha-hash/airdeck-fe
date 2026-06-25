@@ -15,10 +15,18 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
+import { CREW_ROLE, statusLabel } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import {
   Plus,
-  Pencil,
   Trash2,
   Loader2,
   BadgeCheck,
@@ -55,6 +63,17 @@ const EMPTY: CrewExperienceRequest = {
 function dateValue(v: string | null | undefined): string {
   if (!v) return "";
   return v.length >= 10 ? v.slice(0, 10) : v;
+}
+
+// 경력 유형: 역할 필드(CREW_ROLE)와 동일한 표준 코드(C/F/DISP)로 표시.
+// BE 가 자유 텍스트로 보관한 레거시 값(PIC/Training 등)은 코드 매칭 실패 시 원문 그대로 노출.
+function experienceTypeLabel(
+  t: (m: { ko: string; en: string }) => string,
+  value: string | null | undefined
+): string {
+  if (!value) return "";
+  const cfg = CREW_ROLE[value];
+  return cfg ? statusLabel(t, cfg.label) : value;
 }
 
 function numberValue(s: string): number | undefined {
@@ -157,15 +176,198 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
           {t({ ko: "등록된 경력이 없습니다.", en: "No experience registered." })}
         </div>
       ) : (
-        <div className="space-y-2">
-          {experiences.map((exp) => (
-            <ExperienceRow
-              key={exp.id}
-              exp={exp}
-              onEdit={() => openEdit(exp)}
-              onDelete={() => setDeleteTarget(exp)}
-            />
-          ))}
+        <div className="border border-border rounded-lg overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 border-b border-border">
+                <tr>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "기종", en: "Aircraft" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "유형", en: "Type" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "소속", en: "Organization" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "기간", en: "Period" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "비행시간", en: "Hours" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "착륙", en: "Landings" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "임무", en: "Mission" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "검증", en: "Verified" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "설명", en: "Description" })}
+                  </th>
+                  <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                    {t({ ko: "액션", en: "Actions" })}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {experiences.map((exp) => {
+                  const range =
+                    exp.startDate && exp.endDate
+                      ? `${exp.startDate} ~ ${exp.endDate}`
+                      : exp.startDate
+                        ? `${exp.startDate} ~`
+                        : exp.endDate
+                          ? `~ ${exp.endDate}`
+                          : null;
+                  return (
+                    <tr
+                      key={exp.id}
+                      role="button"
+                      tabIndex={0}
+                      className="border-b border-border last:border-b-0 transition-colors cursor-pointer hover:bg-muted/50"
+                      onClick={() => openEdit(exp)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openEdit(exp);
+                        }
+                      }}
+                      data-testid={`experience-row-${exp.id}`}
+                    >
+                      {/* 기종 */}
+                      <td className="px-3 py-2 text-center align-middle">
+                        <span className="font-medium text-foreground">
+                          {exp.aircraftType || "-"}
+                        </span>
+                      </td>
+                      {/* 유형 */}
+                      <td className="px-3 py-2 whitespace-nowrap text-center align-middle">
+                        {exp.experienceType ? (
+                          CREW_ROLE[exp.experienceType] ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "px-1.5 font-mono text-xs",
+                                  CREW_ROLE[exp.experienceType].color,
+                                )}
+                              >
+                                {exp.experienceType}
+                              </Badge>
+                              <span className="text-xs text-foreground">
+                                {experienceTypeLabel(t, exp.experienceType)}
+                              </span>
+                            </span>
+                          ) : (
+                            <Badge variant="outline" className="text-xs">
+                              {exp.experienceType}
+                            </Badge>
+                          )
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </td>
+                      {/* 소속 */}
+                      <td className="px-3 py-2 text-center align-middle">
+                        {exp.organization ? (
+                          <span className="text-xs text-foreground">
+                            {exp.organization}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </td>
+                      {/* 기간 */}
+                      <td className="px-3 py-2 whitespace-nowrap text-center align-middle">
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {range ?? "-"}
+                        </span>
+                      </td>
+                      {/* 비행시간 */}
+                      <td className="px-3 py-2 whitespace-nowrap text-center align-middle font-mono text-xs">
+                        {typeof exp.flightHours === "number" ? (
+                          <span className="text-foreground">
+                            {exp.flightHours.toFixed(1)}h
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </td>
+                      {/* 착륙 */}
+                      <td className="px-3 py-2 whitespace-nowrap text-center align-middle font-mono text-xs">
+                        {typeof exp.landingCount === "number" ? (
+                          <span className="text-foreground">
+                            {exp.landingCount}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </td>
+                      {/* 임무 */}
+                      <td className="px-3 py-2 whitespace-nowrap text-center align-middle font-mono text-xs">
+                        {exp.missionFlightHours ? (
+                          <span className="text-foreground">
+                            {exp.missionFlightHours}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </td>
+                      {/* 검증 */}
+                      <td className="px-3 py-2 whitespace-nowrap text-center align-middle">
+                        {exp.verified ? (
+                          <Badge
+                            variant="outline"
+                            className="text-xs gap-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          >
+                            <BadgeCheck className="h-3 w-3" />
+                            {t({ ko: "검증됨", en: "Verified" })}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-xs text-muted-foreground">
+                            {t({ ko: "미검증", en: "Unverified" })}
+                          </Badge>
+                        )}
+                      </td>
+                      {/* 설명 */}
+                      <td className="px-3 py-2 align-middle">
+                        {exp.description ? (
+                          <span
+                            className="block max-w-[240px] truncate text-xs text-muted-foreground"
+                            title={exp.description}
+                          >
+                            {exp.description}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </td>
+                      {/* 액션 */}
+                      <td className="px-3 py-2 whitespace-nowrap text-center align-middle">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:text-destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(exp);
+                          }}
+                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -198,109 +400,6 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
         confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={handleDelete}
       />
-    </div>
-  );
-}
-
-function ExperienceRow({
-  exp,
-  onEdit,
-  onDelete,
-}: {
-  exp: CrewExperience;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const { t } = useLanguage();
-  const range =
-    exp.startDate && exp.endDate
-      ? `${exp.startDate} ~ ${exp.endDate}`
-      : exp.startDate
-        ? `${exp.startDate} ~`
-        : exp.endDate
-          ? `~ ${exp.endDate}`
-          : null;
-
-  return (
-    <div className="rounded-md border border-border/60 p-3 space-y-1.5 bg-background/60 hover:bg-muted/30 transition-colors">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-medium text-sm">
-              {exp.aircraftType || "-"}
-            </span>
-            {exp.experienceType ? (
-              <Badge variant="outline" className="text-xs">
-                {exp.experienceType}
-              </Badge>
-            ) : null}
-            {exp.verified ? (
-              <Badge
-                variant="outline"
-                className="text-xs gap-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-              >
-                <BadgeCheck className="h-3 w-3" />
-                {t({ ko: "검증됨", en: "Verified" })}
-              </Badge>
-            ) : null}
-          </div>
-          {exp.organization ? (
-            <p className="text-xs text-muted-foreground">{exp.organization}</p>
-          ) : null}
-          {range ? (
-            <p className="text-xs font-mono text-muted-foreground">
-              {range}
-            </p>
-          ) : null}
-          <div className="flex gap-3 text-xs font-mono">
-            {typeof exp.flightHours === "number" ? (
-              <span className="text-muted-foreground">
-                {t({ ko: "비행시간", en: "Hours" })}{" "}
-                <span className="text-foreground">{exp.flightHours.toFixed(1)}h</span>
-              </span>
-            ) : null}
-            {typeof exp.landingCount === "number" ? (
-              <span className="text-muted-foreground">
-                {t({ ko: "착륙", en: "Landings" })}{" "}
-                <span className="text-foreground">{exp.landingCount}</span>
-              </span>
-            ) : null}
-            {exp.missionFlightHours ? (
-              <span className="text-muted-foreground">
-                {t({ ko: "임무", en: "Mission" })}{" "}
-                <span className="text-foreground">{exp.missionFlightHours}</span>
-              </span>
-            ) : null}
-          </div>
-          {exp.description ? (
-            <p className="text-xs text-muted-foreground whitespace-pre-wrap">
-              {exp.description}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex-none flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 w-7 p-0"
-            onClick={onEdit}
-            title={t({ ko: "수정", en: "Edit" })}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-            onClick={onDelete}
-            title={t({ ko: "삭제", en: "Delete" })}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -370,13 +469,38 @@ function ExperienceFormDialog({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="exp-experienceType" className="text-xs font-medium text-muted-foreground">{t({ ko: "경력 유형", en: "Experience Type" })}</Label>
-                <Input
-                  id="exp-experienceType"
+                <Select
                   value={form.experienceType ?? ""}
-                  onChange={(e) => update("experienceType", e.target.value)}
-                  className="h-9 text-sm"
-                  placeholder={t({ ko: "예: PIC, SIC, Training...", en: "e.g., PIC, SIC, Training..." })}
-                />
+                  onValueChange={(v) => update("experienceType", v)}
+                >
+                  <SelectTrigger id="exp-experienceType" className="h-9 text-sm">
+                    <SelectValue placeholder={t({ ko: "유형 선택", en: "Select type" })} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.keys(CREW_ROLE).map((k) => (
+                      <SelectItem key={k} value={k}>
+                        <span className="flex items-center gap-2">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "px-1.5 font-mono text-xs",
+                              CREW_ROLE[k].color,
+                            )}
+                          >
+                            {k}
+                          </Badge>
+                          {statusLabel(t, CREW_ROLE[k].label)}
+                        </span>
+                      </SelectItem>
+                    ))}
+                    {/* 레거시 자유 텍스트 값은 코드 목록에 없어도 표시·유지 */}
+                    {form.experienceType && !CREW_ROLE[form.experienceType] ? (
+                      <SelectItem value={form.experienceType}>
+                        {form.experienceType}
+                      </SelectItem>
+                    ) : null}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5 col-span-2">
                 <Label htmlFor="exp-organization" className="text-xs font-medium text-muted-foreground">{t({ ko: "소속", en: "Organization" })}</Label>

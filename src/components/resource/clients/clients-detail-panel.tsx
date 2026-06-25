@@ -83,12 +83,23 @@ export function ClientsDetailPanel({
 
     const nextErrors: typeof errors = {};
     if (!formData.companyName?.trim()) {
-      nextErrors.companyName = "필수 항목입니다.";
+      nextErrors.companyName = t({ ko: "필수 항목입니다.", en: "Required." });
+    }
+    if (!formData.businessNo?.trim()) {
+      nextErrors.businessNo = t({ ko: "필수 항목입니다.", en: "Required." });
+    }
+    // 이메일은 선택 항목이나 입력 시 형식 검증 (BE 400 대신 FE 에서 필드 단위로 안내).
+    const email = formData.email?.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.email = t({
+        ko: "올바른 이메일 형식이 아닙니다.",
+        en: "Invalid email format.",
+      });
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
 
@@ -195,13 +206,29 @@ export function ClientsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="businessNo" className="text-xs font-medium text-muted-foreground">{t({ ko: "사업자번호", en: "Business No" })}</Label>
+                      <Label
+                        htmlFor="businessNo"
+                        className={cn(
+                          "text-xs font-medium text-muted-foreground",
+                          errors.businessNo && "text-destructive"
+                        )}
+                      >
+                        {t({ ko: "사업자번호 *", en: "Business No *" })}
+                      </Label>
                       <Input
                         id="businessNo"
                         value={formData.businessNo ?? ""}
                         onChange={(e) => update("businessNo", e.target.value)}
-                        className="h-9 text-sm font-mono"
+                        aria-invalid={!!errors.businessNo}
+                        className={cn(
+                          "h-9 text-sm font-mono",
+                          errors.businessNo &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
                       />
+                      {errors.businessNo && (
+                        <p className="text-xs text-destructive">{errors.businessNo}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="ceoName" className="text-xs font-medium text-muted-foreground">{t({ ko: "대표자명", en: "CEO Name" })}</Label>
@@ -258,14 +285,30 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="email" className="text-xs font-medium text-muted-foreground">{t({ ko: "이메일", en: "Email" })}</Label>
+                      <Label
+                        htmlFor="email"
+                        className={cn(
+                          "text-xs font-medium text-muted-foreground",
+                          errors.email && "text-destructive"
+                        )}
+                      >
+                        {t({ ko: "이메일", en: "Email" })}
+                      </Label>
                       <Input
                         id="email"
                         type="email"
                         value={formData.email ?? ""}
                         onChange={(e) => update("email", e.target.value)}
-                        className="h-9 text-sm"
+                        aria-invalid={!!errors.email}
+                        className={cn(
+                          "h-9 text-sm",
+                          errors.email &&
+                            "border-destructive focus-visible:ring-destructive/50"
+                        )}
                       />
+                      {errors.email && (
+                        <p className="text-xs text-destructive">{errors.email}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="contactPerson" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당자", en: "Contact Person" })}</Label>

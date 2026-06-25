@@ -9,6 +9,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import { Plane, Info } from "lucide-react";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
+import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Aircraft } from "@/services/aircraft";
 import type { Heliport } from "@/services/heliport";
@@ -34,6 +35,7 @@ interface ScheduleBasicTabProps {
   heliports: (Heliport & { heliportCode: string })[];
   isAircraftsPending: boolean;
   isHeliportsPending: boolean;
+  errors?: Record<string, string>;
 }
 
 export function ScheduleBasicTab({
@@ -43,6 +45,7 @@ export function ScheduleBasicTab({
   heliports,
   isAircraftsPending,
   isHeliportsPending,
+  errors = {},
 }: ScheduleBasicTabProps) {
   const { t } = useLanguage();
 
@@ -71,7 +74,7 @@ export function ScheduleBasicTab({
         </h3>
         <div className="grid gap-3 grid-cols-2">
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">
+            <Label className={cn("text-xs font-medium text-muted-foreground", errors.aircraftId && "text-destructive")}>
               {t({ ko: "항공기 *", en: "Aircraft *" })}
             </Label>
             {/* 마스터 PK(registrationNo) 참조 — shadcn Select 는 hydration sync 실패
@@ -103,25 +106,31 @@ export function ScheduleBasicTab({
               })}
               emptyMessage={t({ ko: "일치하는 기체 없음", en: "No matches" })}
               disabled={isAircraftsPending}
-              className="h-9"
+              className={cn("h-9", errors.aircraftId && "border-destructive")}
               data-testid="schedule-aircraft-combobox"
             />
+            {errors.aircraftId && (
+              <p className="text-xs text-destructive">{errors.aircraftId}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label
               htmlFor="flightDate"
-              className="text-xs font-medium text-muted-foreground"
+              className={cn("text-xs font-medium text-muted-foreground", errors.flightDate && "text-destructive")}
             >
               {t({ ko: "운항일 *", en: "Flight Date *" })}
             </Label>
             <DatePickerHybrid
               value={form.flightDate}
               onChange={(v) => onUpdate({ flightDate: v })}
-              className="h-9 text-sm"
+              className={cn("h-9 text-sm", errors.flightDate && "border-destructive")}
             />
+            {errors.flightDate && (
+              <p className="text-xs text-destructive">{errors.flightDate}</p>
+            )}
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">
+            <Label className={cn("text-xs font-medium text-muted-foreground", errors.departureHeliportId && "text-destructive")}>
               {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
             </Label>
             {/* 마스터 PK(heliportCode) 참조 — Select hydration sync 회피용 Combobox. */}
@@ -149,12 +158,15 @@ export function ScheduleBasicTab({
               searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}
               emptyMessage={t({ ko: "일치하는 헬기장 없음", en: "No matches" })}
               disabled={isHeliportsPending}
-              className="h-9"
+              className={cn("h-9", errors.departureHeliportId && "border-destructive")}
               data-testid="schedule-departure-heliport-combobox"
             />
+            {errors.departureHeliportId && (
+              <p className="text-xs text-destructive">{errors.departureHeliportId}</p>
+            )}
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">
+            <Label className={cn("text-xs font-medium text-muted-foreground", errors.arrivalHeliportId && "text-destructive")}>
               {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
             </Label>
             {/* 마스터 PK(heliportCode) 참조 — Select hydration sync 회피용 Combobox. */}
@@ -182,9 +194,12 @@ export function ScheduleBasicTab({
               searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}
               emptyMessage={t({ ko: "일치하는 헬기장 없음", en: "No matches" })}
               disabled={isHeliportsPending}
-              className="h-9"
+              className={cn("h-9", errors.arrivalHeliportId && "border-destructive")}
               data-testid="schedule-arrival-heliport-combobox"
             />
+            {errors.arrivalHeliportId && (
+              <p className="text-xs text-destructive">{errors.arrivalHeliportId}</p>
+            )}
           </div>
           {/* 출발→도착 노선 미리보기 지도 (선택 좌표 기반) */}
           <div className="col-span-2 space-y-1.5">
@@ -210,14 +225,17 @@ export function ScheduleBasicTab({
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">
+            <Label className={cn("text-xs font-medium text-muted-foreground", errors.eta && "text-destructive")}>
               ETA
             </Label>
             <TimePickerHybrid
               value={form.eta}
               onChange={(v) => onUpdate({ eta: v })}
-              className="h-9 text-sm"
+              className={cn("h-9 text-sm", errors.eta && "border-destructive")}
             />
+            {errors.eta && (
+              <p className="text-xs text-destructive">{errors.eta}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">

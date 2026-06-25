@@ -36,6 +36,8 @@ import {
 import { useAircraftList } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useLanguage } from "@/components/layout/language-provider";
+import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
+import { cn } from "@/lib/utils";
 
 interface ScheduleEditDialogProps {
   scheduleId: string | null;
@@ -93,10 +95,12 @@ export function ScheduleEditDialog({
   // 평탄화되어 detail.schedule nested 필드 제거 — data 자체가 곧 Schedule.
   const schedule = detailQuery.data as Schedule | undefined;
   const [form, setForm] = React.useState<FormState>(emptyForm);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   React.useEffect(() => {
     if (!open) {
       setForm(emptyForm);
+      setErrors({});
       return;
     }
     if (schedule) {
@@ -116,26 +120,34 @@ export function ScheduleEditDialog({
   const handleSave = async () => {
     if (!scheduleId) return;
 
-    if (
-      !form.aircraftId ||
-      !form.departureHeliportId ||
-      !form.arrivalHeliportId
-    ) {
-      toast.error(t({ ko: "기체, 출발/도착 헬기장은 필수입니다.", en: "Aircraft and departure/arrival heliports are required." }));
+    const parsed = scheduleSchema.safeParse({
+      flightDate: form.flightDate,
+      departureHeliportId: form.departureHeliportId,
+      arrivalHeliportId: form.arrivalHeliportId,
+      aircraftId: form.aircraftId,
+      etd: form.etd || undefined,
+      eta: form.eta || undefined,
+      callsign: form.callsign || undefined,
+      memo: form.memo || undefined,
+    });
+    if (!parsed.success) {
+      setErrors(flattenIssues(parsed.error.issues));
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
-    if (!form.flightDate) {
-      toast.error(t({ ko: "운항일을 입력해 주세요.", en: "Please enter the flight date." }));
-      return;
-    }
+
     if (reservationRangeStart && form.flightDate < reservationRangeStart) {
-      toast.error(t({ ko: "운항일이 전세 운송 시작일 이전입니다.", en: "Flight date is before the charter start date." }));
+      setErrors({ flightDate: t({ ko: "운항일이 전세 운송 시작일 이전입니다.", en: "Flight date is before the charter start date." }) });
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
     if (reservationRangeEnd && form.flightDate > reservationRangeEnd) {
-      toast.error(t({ ko: "운항일이 전세 운송 종료일 이후입니다.", en: "Flight date is after the charter end date." }));
+      setErrors({ flightDate: t({ ko: "운항일이 전세 운송 종료일 이후입니다.", en: "Flight date is after the charter end date." }) });
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
+
+    setErrors({});
 
     const body: ScheduleRequest = {
       aircraftId: form.aircraftId,
@@ -150,6 +162,7 @@ export function ScheduleEditDialog({
 
     await updateMutation.mutateAsync({ id: scheduleId, body });
     toast.success(t({ ko: "운항 스케줄이 수정되었습니다.", en: "Flight schedule updated successfully." }));
+    setErrors({});
     onOpenChange(false);
   };
 
@@ -184,20 +197,23 @@ export function ScheduleEditDialog({
           <div className="rounded-lg border p-3 bg-card">
             <div className="grid gap-3 grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-sm">Aircraft *</Label>
+                <Label className={cn("text-sm", errors.aircraftId && "text-destructive")}>
+                  {t({ ko: "항공기 *", en: "Aircraft *" })}
+                </Label>
                 <Select
                   value={form.aircraftId}
-                  onValueChange={(v) =>
-                    setForm((f) => ({ ...f, aircraftId: v }))
-                  }
+                  onValueChange={(v) => {
+                    setForm((f) => ({ ...f, aircraftId: v }));
+                    setErrors((prev) => { const n = { ...prev }; delete n.aircraftId; return n; });
+                  }}
                   disabled={aircraftsQuery.isPending}
                 >
-                  <SelectTrigger className="h-9 text-sm">
+                  <SelectTrigger className={cn("h-9 text-sm", errors.aircraftId && "border-destructive")}>
                     <SelectValue
                       placeholder={
                         aircraftsQuery.isPending
-                          ? "Loading..."
-                          : "Select aircraft"
+                          ? t({ ko: "불러오는 중...", en: "Loading..." })
+                          : t({ ko: "기체 선택", en: "Select aircraft" })
                       }
                     />
                   </SelectTrigger>
@@ -217,37 +233,49 @@ export function ScheduleEditDialog({
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.aircraftId && (
+                  <p className="text-xs text-destructive">{errors.aircraftId}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-sm">Flight Date *</Label>
+                <Label className={cn("text-sm", errors.flightDate && "text-destructive")}>
+                  {t({ ko: "운항일 *", en: "Flight Date *" })}
+                </Label>
                 <DatePickerHybrid
                   value={form.flightDate}
-                  onChange={(v) =>
-                    setForm((f) => ({ ...f, flightDate: v }))
-                  }
-                  className="h-9"
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, flightDate: v }));
+                    setErrors((prev) => { const n = { ...prev }; delete n.flightDate; return n; });
+                  }}
+                  className={cn("h-9", errors.flightDate && "border-destructive")}
                   placeholder="YYYY-MM-DD"
                   minDate={reservationRangeStart}
                   maxDate={reservationRangeEnd}
                 />
+                {errors.flightDate && (
+                  <p className="text-xs text-destructive">{errors.flightDate}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-sm">Departure Heliport *</Label>
+                <Label className={cn("text-sm", errors.departureHeliportId && "text-destructive")}>
+                  {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
+                </Label>
                 <Select
                   value={form.departureHeliportId}
-                  onValueChange={(v) =>
-                    setForm((f) => ({ ...f, departureHeliportId: v }))
-                  }
+                  onValueChange={(v) => {
+                    setForm((f) => ({ ...f, departureHeliportId: v }));
+                    setErrors((prev) => { const n = { ...prev }; delete n.departureHeliportId; return n; });
+                  }}
                   disabled={heliportsQuery.isPending}
                 >
-                  <SelectTrigger className="h-9 text-sm">
+                  <SelectTrigger className={cn("h-9 text-sm", errors.departureHeliportId && "border-destructive")}>
                     <SelectValue
                       placeholder={
                         heliportsQuery.isPending
-                          ? "Loading..."
-                          : "Select heliport"
+                          ? t({ ko: "불러오는 중...", en: "Loading..." })
+                          : t({ ko: "헬기장 선택", en: "Select heliport" })
                       }
                     />
                   </SelectTrigger>
@@ -267,23 +295,29 @@ export function ScheduleEditDialog({
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.departureHeliportId && (
+                  <p className="text-xs text-destructive">{errors.departureHeliportId}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-sm">Arrival Heliport *</Label>
+                <Label className={cn("text-sm", errors.arrivalHeliportId && "text-destructive")}>
+                  {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
+                </Label>
                 <Select
                   value={form.arrivalHeliportId}
-                  onValueChange={(v) =>
-                    setForm((f) => ({ ...f, arrivalHeliportId: v }))
-                  }
+                  onValueChange={(v) => {
+                    setForm((f) => ({ ...f, arrivalHeliportId: v }));
+                    setErrors((prev) => { const n = { ...prev }; delete n.arrivalHeliportId; return n; });
+                  }}
                   disabled={heliportsQuery.isPending}
                 >
-                  <SelectTrigger className="h-9 text-sm">
+                  <SelectTrigger className={cn("h-9 text-sm", errors.arrivalHeliportId && "border-destructive")}>
                     <SelectValue
                       placeholder={
                         heliportsQuery.isPending
-                          ? "Loading..."
-                          : "Select heliport"
+                          ? t({ ko: "불러오는 중...", en: "Loading..." })
+                          : t({ ko: "헬기장 선택", en: "Select heliport" })
                       }
                     />
                   </SelectTrigger>
@@ -303,24 +337,40 @@ export function ScheduleEditDialog({
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.arrivalHeliportId && (
+                  <p className="text-xs text-destructive">{errors.arrivalHeliportId}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-sm">ETD</Label>
+                <Label className={cn("text-sm", errors.eta && "text-destructive")}>
+                  ETD
+                </Label>
                 <TimePickerHybrid
                   value={form.etd}
-                  onChange={(v) => setForm((f) => ({ ...f, etd: v }))}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, etd: v }));
+                    setErrors((prev) => { const n = { ...prev }; delete n.etd; delete n.eta; return n; });
+                  }}
                   className="h-9"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-sm">ETA</Label>
+                <Label className={cn("text-sm", errors.eta && "text-destructive")}>
+                  ETA
+                </Label>
                 <TimePickerHybrid
                   value={form.eta}
-                  onChange={(v) => setForm((f) => ({ ...f, eta: v }))}
-                  className="h-9"
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, eta: v }));
+                    setErrors((prev) => { const n = { ...prev }; delete n.eta; return n; });
+                  }}
+                  className={cn("h-9", errors.eta && "border-destructive")}
                 />
+                {errors.eta && (
+                  <p className="text-xs text-destructive">{errors.eta}</p>
+                )}
               </div>
 
               <div className="space-y-1.5 col-span-2">

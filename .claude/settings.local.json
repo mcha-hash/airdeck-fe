@@ -5,7 +5,7 @@
       "Bash(node *)",
       "Bash(xargs grep *)",
       "Bash(xargs cat *)",
-      "WebFetch(domain:192.168.0.20)",
+      "WebFetch(domain:airdeck-be.pullsky.com)",
       "Bash(curl *)",
       "Bash(git *)",
       "Bash(bash scripts/deploy.sh)",
@@ -17,7 +17,8 @@
       "Bash(ssh *)",
       "Bash(grep -E '^\\(test-results|playwright-report|blob-report|playwright|coverage\\)$')",
       "PowerShell(npm run *)",
-      "Bash(cross-env NODE_TLS_REJECT_UNAUTHORIZED=0 *)"
+      "Bash(cross-env NODE_TLS_REJECT_UNAUTHORIZED=0 *)",
+      "NODE_TLS_REJECT_UNAUTHORIZED=0 npm run gen:api"
     ]
   }
 }

@@ -20,6 +20,10 @@ import { cn } from "@/lib/utils";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { StatusBadge } from "@/components/common/status-badge";
+import { ExpiryCell } from "@/components/common/expiry-cell";
+import { RouteMap } from "@/components/schedule/route-map";
+import type { RoutePoint } from "@/components/schedule/route-map";
 import { useHeliportList } from "@/services/heliport";
 import { useWaypointList } from "@/services/waypoint";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -87,11 +91,13 @@ export function MilitaryPermitsDetailPanel({
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
   const [form, setForm] = React.useState<FormState>(() => toFormState(permit));
+  const [errors, setErrors] = React.useState<Partial<Record<string, string>>>({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [waypointPickValue, setWaypointPickValue] = React.useState("");
 
   React.useEffect(() => {
     setForm(toFormState(permit));
+    setErrors({});
     setWaypointPickValue("");
   }, [permit]);
 
@@ -110,8 +116,31 @@ export function MilitaryPermitsDetailPanel({
       typeof w.waypointCode === "string" && w.waypointCode.length > 0
   );
 
-  const update = <K extends keyof FormState>(field: K, value: FormState[K]) =>
+  // ── 노선 맵용 좌표 lookup (reactCompiler 메모이제이션 자동 처리) ────────────
+  const _depH = heliports.find((x) => x.heliportCode === form.departureHeliportId);
+  const mapDeparture: RoutePoint | null =
+    _depH && _depH.latitude != null && _depH.longitude != null
+      ? { code: _depH.heliportCode, name: _depH.heliportName ?? undefined, lat: _depH.latitude, lon: _depH.longitude }
+      : null;
+
+  const _arrH = heliports.find((x) => x.heliportCode === form.arrivalHeliportId);
+  const mapArrival: RoutePoint | null =
+    _arrH && _arrH.latitude != null && _arrH.longitude != null
+      ? { code: _arrH.heliportCode, name: _arrH.heliportName ?? undefined, lat: _arrH.latitude, lon: _arrH.longitude }
+      : null;
+
+  const mapWaypoints: RoutePoint[] = form.waypointSequence.flatMap((code) => {
+    const w = waypoints.find((x) => x.waypointCode === code);
+    if (!w || w.latitude == null || w.longitude == null) return [];
+    return [{ code: w.waypointCode, name: w.waypointName ?? undefined, lat: w.latitude, lon: w.longitude }];
+  });
+
+  const update = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    if (errors[field as string]) {
+      setErrors((prev) => ({ ...prev, [field as string]: undefined }));
+    }
+  };
 
   const handleAddWaypoint = () => {
     if (!waypointPickValue) return;
@@ -152,12 +181,12 @@ export function MilitaryPermitsDetailPanel({
 
     if (!parsed.success) {
       const flat = flattenIssues(parsed.error.issues);
-      const firstKey = Object.keys(flat)[0];
-      toast.error(
-        flat[firstKey] ?? t({ ko: "입력값을 확인해주세요.", en: "Please check your input." })
-      );
+      setErrors(flat);
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
+
+    setErrors({});
 
     const body: MilitaryPermitRequest = {
       permitNo: form.permitNo.trim(),
@@ -206,6 +235,12 @@ export function MilitaryPermitsDetailPanel({
               ? t({ ko: "군 허가 신규 등록", en: "Register new military permit" })
               : `Permit No: ${permit?.permitNo ?? "-"}`}
           </p>
+          {!isCreating && permit ? (
+            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+              <StatusBadge config={MILITARY_PERMIT_STATUS} value={permit.status} />
+              <ExpiryCell date={permit.validTo} warnDays={30} />
+            </div>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           {!isCreating && permit?.permitNo ? (
@@ -270,7 +305,7 @@ export function MilitaryPermitsDetailPanel({
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="permitNo"
-                      className="text-xs font-medium text-muted-foreground"
+                      className={cn("text-xs font-medium text-muted-foreground", errors.permitNo && "text-destructive")}
                     >
                       {t({ ko: "허가 번호 *", en: "Permit No *" })}
                     </Label>
@@ -280,12 +315,17 @@ export function MilitaryPermitsDetailPanel({
                       onChange={(e) => update("permitNo", e.target.value)}
                       disabled={!isCreating}
                       required
+                      aria-invalid={!!errors.permitNo}
                       className={cn(
                         "h-9 text-sm font-mono",
-                        !isCreating && "bg-muted text-muted-foreground cursor-not-allowed"
+                        !isCreating && "bg-muted text-muted-foreground cursor-not-allowed",
+                        errors.permitNo && "border-destructive focus-visible:ring-destructive/50"
                       )}
                       placeholder="e.g. MIL-2026-0001"
                     />
+                    {errors.permitNo && (
+                      <p className="text-xs text-destructive">{errors.permitNo}</p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label
@@ -473,6 +513,25 @@ export function MilitaryPermitsDetailPanel({
                       </div>
                     )}
                   </div>
+
+                  {/* 노선 맵 — 출발·도착 헬리포트 좌표가 모두 있을 때만 렌더 */}
+                  {mapDeparture && mapArrival ? (
+                    <RouteMap
+                      departure={mapDeparture}
+                      arrival={mapArrival}
+                      waypoints={mapWaypoints.length > 0 ? mapWaypoints : undefined}
+                      lineOnly
+                      initialHeight={260}
+                      className="mt-1"
+                    />
+                  ) : (
+                    <p className="text-xs text-muted-foreground pl-1 mt-1">
+                      {t({
+                        ko: "출발·도착 헬리포트를 선택하면 경로가 표시됩니다.",
+                        en: "Select departure & arrival heliport to preview the route.",
+                      })}
+                    </p>
+                  )}
                 </div>
 
                 {/* 유효기간 & 발급 정보 */}

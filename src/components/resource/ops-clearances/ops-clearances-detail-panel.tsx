@@ -87,10 +87,12 @@ export function OpsClearancesDetailPanel({
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
   const [form, setForm] = React.useState<FormState>(() => toFormState(clearance));
+  const [errors, setErrors] = React.useState<Partial<Record<string, string>>>({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
 
   React.useEffect(() => {
     setForm(toFormState(clearance));
+    setErrors({});
   }, [clearance]);
 
   const isCreating = clearance === null;
@@ -98,8 +100,12 @@ export function OpsClearancesDetailPanel({
 
   const schedules = schedulesProp;
 
-  const update = <K extends keyof FormState>(field: K, value: FormState[K]) =>
+  const update = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    if (errors[field as string]) {
+      setErrors((prev) => ({ ...prev, [field as string]: undefined }));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,12 +122,12 @@ export function OpsClearancesDetailPanel({
 
     if (!parsed.success) {
       const flat = flattenIssues(parsed.error.issues);
-      const firstKey = Object.keys(flat)[0];
-      toast.error(
-        flat[firstKey] ?? t({ ko: "입력값을 확인해주세요.", en: "Please check your input." })
-      );
+      setErrors(flat);
+      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
       return;
     }
+
+    setErrors({});
 
     const body: OpsClearanceRequest = {
       clearanceNo: form.clearanceNo.trim(),
@@ -232,7 +238,7 @@ export function OpsClearancesDetailPanel({
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="clearanceNo"
-                      className="text-xs font-medium text-muted-foreground"
+                      className={cn("text-xs font-medium text-muted-foreground", errors.clearanceNo && "text-destructive")}
                     >
                       {t({ ko: "허가 번호 *", en: "Clearance No *" })}
                     </Label>
@@ -242,12 +248,17 @@ export function OpsClearancesDetailPanel({
                       onChange={(e) => update("clearanceNo", e.target.value)}
                       disabled={!isCreating}
                       required
+                      aria-invalid={!!errors.clearanceNo}
                       className={cn(
                         "h-9 text-sm font-mono",
-                        !isCreating && "bg-muted text-muted-foreground cursor-not-allowed"
+                        !isCreating && "bg-muted text-muted-foreground cursor-not-allowed",
+                        errors.clearanceNo && "border-destructive focus-visible:ring-destructive/50"
                       )}
                       placeholder="e.g. OPS-2026-0001"
                     />
+                    {errors.clearanceNo && (
+                      <p className="text-xs text-destructive">{errors.clearanceNo}</p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label
