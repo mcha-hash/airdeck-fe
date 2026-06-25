@@ -516,13 +516,13 @@ export function ReservationTimelineView({
               setSortBy(v as "startDate" | "contractNo" | "company")
             }
             aria-label={t({
-              ko: "예약 정렬 기준",
-              en: "Sort reservations by",
+              ko: "전세 운송 정렬 기준",
+              en: "Sort charters by",
             })}
           >
             <SelectTrigger
               className="h-8 text-xs font-medium w-[140px]"
-              title={t({ ko: "예약 정렬 기준", en: "Sort reservations by" })}
+              title={t({ ko: "전세 운송 정렬 기준", en: "Sort charters by" })}
             >
               <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
               <SelectValue />
@@ -549,8 +549,8 @@ export function ReservationTimelineView({
             <GanttChartSquare className="h-12 w-12 mx-auto mb-3 opacity-20" />
             <p className="text-sm font-medium">
               {t({
-                ko: `${year}년에 표시할 예약이 없습니다`,
-                en: `No reservations to show for ${year}`,
+                ko: `${year}년에 표시할 전세 운송이 없습니다`,
+                en: `No charters to show for ${year}`,
               })}
             </p>
             <p className="text-xs">
@@ -575,7 +575,7 @@ export function ReservationTimelineView({
           {/* 헤더 행 */}
           <div className="bg-muted/50 border-b border-border sticky top-0 z-20 flex items-center px-3 py-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t({ ko: "예약", en: "Reservation" })}
+              {t({ ko: "전세 운송", en: "Charter" })}
             </span>
           </div>
           {months.map((monthDate) => {
@@ -707,7 +707,7 @@ export function ReservationTimelineView({
                         onClick={() => onSelect(r)}
                         onDoubleClick={() => setZoomTarget(isZoomed ? null : r)}
                         aria-label={
-                          r.contractNo ?? t({ ko: "예약", en: "Reservation" })
+                          r.contractNo ?? t({ ko: "전세 운송", en: "Charter" })
                         }
                       >
                         {barDays > 14 ? (
@@ -891,8 +891,8 @@ export function ReservationTimelineView({
                       data-testid="reservation-zoom-overlay"
                       role="region"
                       aria-label={t({
-                        ko: `${r.contractNo ?? "예약"} 확대 보기`,
-                        en: `${r.contractNo ?? "Reservation"} zoom view`,
+                        ko: `${r.contractNo ?? "전세 운송"} 확대 보기`,
+                        en: `${r.contractNo ?? "Charter"} zoom view`,
                       })}
                     >
                       {/* 헤더 1행 — 계약번호 + 회사 + 상태/목적 배지 */}

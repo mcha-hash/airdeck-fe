@@ -129,11 +129,11 @@ export function ScheduleEditDialog({
       return;
     }
     if (reservationRangeStart && form.flightDate < reservationRangeStart) {
-      toast.error(t({ ko: "운항일이 예약 시작일 이전입니다.", en: "Flight date is before the reservation start date." }));
+      toast.error(t({ ko: "운항일이 전세 운송 시작일 이전입니다.", en: "Flight date is before the charter start date." }));
       return;
     }
     if (reservationRangeEnd && form.flightDate > reservationRangeEnd) {
-      toast.error(t({ ko: "운항일이 예약 종료일 이후입니다.", en: "Flight date is after the reservation end date." }));
+      toast.error(t({ ko: "운항일이 전세 운송 종료일 이후입니다.", en: "Flight date is after the charter end date." }));
       return;
     }
 

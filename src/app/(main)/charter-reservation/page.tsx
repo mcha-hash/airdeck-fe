@@ -302,10 +302,10 @@ function ReservationPageInner() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "예약 관리", en: "Reservation" }}
+        title={{ ko: "전세 운송 관리", en: "Charter" }}
         description={{
-          ko: "예약 계약을 등록·확인·관리합니다",
-          en: "Register, review, and manage reservation contracts",
+          ko: "전세 운송 계약을 등록·확인·관리합니다",
+          en: "Register, review, and manage charters",
         }}
       />
       <div className="flex-1 overflow-hidden">
@@ -351,20 +351,20 @@ function ReservationPageInner() {
                 <div className="text-center text-muted-foreground">
                   <p className="text-sm font-medium mb-2">
                     {t({
-                      ko: "선택된 예약 없음",
-                      en: "No Reservation Selected",
+                      ko: "선택된 전세 운송 없음",
+                      en: "No Charter Selected",
                     })}
                   </p>
                   <p className="text-xs mb-4">
                     {t({
-                      ko: "목록에서 예약을 선택하여 상세를 확인하세요",
-                      en: "Select a reservation from the list to view details",
+                      ko: "목록에서 전세 운송을 선택하여 상세를 확인하세요",
+                      en: "Select a charter from the list to view details",
                     })}
                   </p>
                   {canWrite("reservation") && (
                     <Button onClick={handleCreate} variant="outline" size="sm">
                       <Plus className="mr-2 h-4 w-4" />
-                      {t({ ko: "새 예약 생성", en: "Create New Reservation" })}
+                      {t({ ko: "전세 운송 추가", en: "New Charter" })}
                     </Button>
                   )}
                 </div>

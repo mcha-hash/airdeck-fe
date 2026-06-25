@@ -57,7 +57,7 @@ export function ReservationStatusCards({
       <div className="flex-1 min-w-0 rounded-lg border border-border bg-card overflow-hidden flex">
         {total === 0 ? (
           <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
-            {t({ ko: "예약 없음", en: "No reservations" })}
+            {t({ ko: "전세 운송 없음", en: "No charters" })}
           </div>
         ) : (
           reservationStatuses

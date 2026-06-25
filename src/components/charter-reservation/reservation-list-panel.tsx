@@ -189,7 +189,7 @@ export function ReservationListPanel({
           {canWrite("reservation") && (
             <Button size="sm" onClick={onCreate}>
               <Plus className="mr-2 h-4 w-4" />
-              {t({ ko: "새 예약", en: "New Reservation" })}
+              {t({ ko: "새 전세 운송", en: "New Charter" })}
             </Button>
           )}
         </div>
@@ -211,8 +211,8 @@ export function ReservationListPanel({
                   <div className="text-center text-destructive">
                     <p className="text-sm">
                       {t({
-                        ko: "예약 목록을 불러오지 못했습니다",
-                        en: "Failed to load reservations",
+                        ko: "전세 운송 목록을 불러오지 못했습니다",
+                        en: "Failed to load charters",
                       })}
                     </p>
                   </div>
@@ -248,8 +248,8 @@ export function ReservationListPanel({
                 <div className="text-center text-destructive">
                   <p className="text-sm">
                     {t({
-                      ko: "예약 목록을 불러오지 못했습니다",
-                      en: "Failed to load reservations",
+                      ko: "전세 운송 목록을 불러오지 못했습니다",
+                      en: "Failed to load charters",
                     })}
                   </p>
                 </div>
@@ -259,7 +259,7 @@ export function ReservationListPanel({
                 <div className="text-center text-muted-foreground">
                   <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
                   <p className="text-sm">
-                    {t({ ko: "예약이 없습니다", en: "No reservations found" })}
+                    {t({ ko: "전세 운송이 없습니다", en: "No charters found" })}
                   </p>
                 </div>
               </Card>

@@ -458,30 +458,30 @@ export function ReservationDetailPanel({
           if (succeeded === total) {
             toast.success(
               t({
-                ko: `예약 및 스케줄 ${total}건이 생성되었습니다.`,
-                en: `Reservation and ${total} schedule(s) created.`,
+                ko: `전세 운송 및 스케줄 ${total}건이 생성되었습니다.`,
+                en: `Charter and ${total} schedule(s) created.`,
               }),
             );
           } else if (succeeded > 0) {
             toast.warning(
               t({
-                ko: `예약은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`,
-                en: `Reservation created, but only ${succeeded} of ${total} schedule(s) were created. Retry the rest in the detail panel.`,
+                ko: `전세 운송은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`,
+                en: `Charter created, but only ${succeeded} of ${total} schedule(s) were created. Retry the rest in the detail panel.`,
               }),
             );
           } else {
             toast.error(
               t({
-                ko: `예약은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`,
-                en: `Reservation created, but all ${total} schedule(s) failed. Please retry in the detail panel.`,
+                ko: `전세 운송은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`,
+                en: `Charter created, but all ${total} schedule(s) failed. Please retry in the detail panel.`,
               }),
             );
           }
         } else {
           toast.success(
             t({
-              ko: "예약이 생성되었습니다.",
-              en: "Reservation created successfully.",
+              ko: "전세 운송이 생성되었습니다.",
+              en: "Charter created successfully.",
             }),
           );
         }
@@ -504,8 +504,8 @@ export function ReservationDetailPanel({
       await updateMutation.mutateAsync({ id: reservationId, body });
       toast.success(
         t({
-          ko: "예약이 수정되었습니다.",
-          en: "Reservation updated successfully.",
+          ko: "전세 운송이 수정되었습니다.",
+          en: "Charter updated successfully.",
         }),
       );
       onSaved(reservationId);
@@ -541,8 +541,8 @@ export function ReservationDetailPanel({
     });
     toast.success(
       t({
-        ko: `예약 상태가 ${target} 로 변경되었습니다.`,
-        en: `Reservation status changed to ${target}.`,
+        ko: `전세 운송 상태가 ${target} 로 변경되었습니다.`,
+        en: `Charter status changed to ${target}.`,
       }),
     );
   };
@@ -556,7 +556,7 @@ export function ReservationDetailPanel({
       reason: trimmed.length > 0 ? trimmed : undefined,
     });
     toast.success(
-      t({ ko: "예약이 취소되었습니다.", en: "Reservation canceled." }),
+      t({ ko: "전세 운송이 취소되었습니다.", en: "Charter canceled." }),
     );
   };
 
@@ -596,8 +596,8 @@ export function ReservationDetailPanel({
       if (!rangeStart || !rangeEnd) {
         toast.error(
           t({
-            ko: "예약 기간(Start/End Date)을 먼저 설정해 주세요.",
-            en: "Please set the reservation period (Start/End Date) first.",
+            ko: "전세 운송 기간(Start/End Date)을 먼저 설정해 주세요.",
+            en: "Please set the charter period (Start/End Date) first.",
           }),
         );
         return;
@@ -610,8 +610,8 @@ export function ReservationDetailPanel({
       if (dates.length === 0) {
         toast.error(
           t({
-            ko: "선택한 요일에 해당하는 날짜가 예약 기간 내에 없습니다.",
-            en: "No dates matching the selected weekdays exist within the reservation period.",
+            ko: "선택한 요일에 해당하는 날짜가 전세 운송 기간 내에 없습니다.",
+            en: "No dates matching the selected weekdays exist within the charter period.",
           }),
         );
         return;
@@ -627,8 +627,8 @@ export function ReservationDetailPanel({
         setRecurWeekdays([]);
         toast.success(
           t({
-            ko: `스케줄 ${bodies.length}건이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.`,
-            en: `${bodies.length} schedule(s) staged. They will be created when the reservation is saved.`,
+            ko: `스케줄 ${bodies.length}건이 임시 저장되었습니다. 전세 운송 저장 시 함께 생성됩니다.`,
+            en: `${bodies.length} schedule(s) staged. They will be created when the charter is saved.`,
           }),
         );
         return;
@@ -717,8 +717,8 @@ export function ReservationDetailPanel({
     if (rangeStart && scheduleForm.flightDate < rangeStart) {
       toast.error(
         t({
-          ko: "운항일이 예약 시작일 이전입니다.",
-          en: "Flight date is before the reservation start date.",
+          ko: "운항일이 전세 운송 시작일 이전입니다.",
+          en: "Flight date is before the charter start date.",
         }),
       );
       return;
@@ -726,8 +726,8 @@ export function ReservationDetailPanel({
     if (rangeEnd && scheduleForm.flightDate > rangeEnd) {
       toast.error(
         t({
-          ko: "운항일이 예약 종료일 이후입니다.",
-          en: "Flight date is after the reservation end date.",
+          ko: "운항일이 전세 운송 종료일 이후입니다.",
+          en: "Flight date is after the charter end date.",
         }),
       );
       return;
@@ -743,8 +743,8 @@ export function ReservationDetailPanel({
       setScheduleForm(emptyScheduleForm);
       toast.success(
         t({
-          ko: "스케줄이 임시 저장되었습니다. 예약 저장 시 함께 생성됩니다.",
-          en: "Schedule staged. It will be created when the reservation is saved.",
+          ko: "스케줄이 임시 저장되었습니다. 전세 운송 저장 시 함께 생성됩니다.",
+          en: "Schedule staged. It will be created when the charter is saved.",
         }),
       );
       return;
@@ -869,8 +869,8 @@ export function ReservationDetailPanel({
         })
     : sortedSchedules.length === 0
       ? t({
-          ko: "해당 예약 기간에 스케줄이 없습니다",
-          en: "No schedules in this reservation period",
+          ko: "해당 전세 운송 기간에 스케줄이 없습니다",
+          en: "No schedules in this charter period",
         })
       : t({
           ko: `모두 지난 스케줄입니다. '표시' 를 눌러 ${pastCount}건을 확인하세요.`,
@@ -896,7 +896,7 @@ export function ReservationDetailPanel({
       <PromptDialog
         open={cancelReasonOpen}
         onOpenChange={setCancelReasonOpen}
-        title={t({ ko: "예약 취소", en: "Cancel Reservation" })}
+        title={t({ ko: "전세 운송 취소", en: "Cancel Charter" })}
         description={t({
           ko: "취소 사유는 메모에 누적됩니다. 비워두면 사유 없이 취소합니다.",
           en: "The reason is appended to the memo. Leave blank to cancel without a reason.",
@@ -906,17 +906,17 @@ export function ReservationDetailPanel({
           ko: "예) 고객 요청, 기체 정비, 기상 …",
           en: "e.g. customer request, maintenance, weather …",
         })}
-        confirmText={t({ ko: "예약 취소", en: "Cancel reservation" })}
+        confirmText={t({ ko: "전세 운송 취소", en: "Cancel charter" })}
         cancelText={t({ ko: "닫기", en: "Close" })}
         onConfirm={handleConfirmCancel}
       />
       <ConfirmationModal
         open={deleteReservationOpen}
         onOpenChange={setDeleteReservationOpen}
-        title={t({ ko: "예약 삭제", en: "Delete Reservation" })}
+        title={t({ ko: "전세 운송 삭제", en: "Delete Charter" })}
         description={t({
-          ko: "이 예약을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-          en: "Are you sure you want to delete this reservation? This action cannot be undone.",
+          ko: "이 전세 운송을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+          en: "Are you sure you want to delete this charter? This action cannot be undone.",
         })}
         type="danger"
         confirmText={t({ ko: "삭제", en: "Delete" })}
@@ -925,8 +925,8 @@ export function ReservationDetailPanel({
           await deleteMutation.mutateAsync(reservationId);
           toast.success(
             t({
-              ko: "예약이 삭제되었습니다.",
-              en: "Reservation deleted successfully.",
+              ko: "전세 운송이 삭제되었습니다.",
+              en: "Charter deleted successfully.",
             }),
           );
           onDeleted();
@@ -969,8 +969,8 @@ export function ReservationDetailPanel({
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 예약", en: "New Reservation" })
-              : t({ ko: "예약 수정", en: "Edit Reservation" })}
+              ? t({ ko: "신규 전세 운송", en: "New Charter" })
+              : t({ ko: "전세 운송 수정", en: "Edit Charter" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
@@ -1081,7 +1081,7 @@ export function ReservationDetailPanel({
                   {/* Reservation Details */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-sm font-semibold text-foreground">
-                      {t({ ko: "예약 정보", en: "Reservation Details" })}
+                      {t({ ko: "전세 운송 정보", en: "Charter Details" })}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
@@ -1335,15 +1335,15 @@ export function ReservationDetailPanel({
                         {isCreating ? (
                           <p className="text-xs text-muted-foreground mt-2">
                             {t({
-                              ko: "예약 저장 시 아래 임시 스케줄이 함께 생성됩니다.",
-                              en: "The draft schedules below will be created together when the reservation is saved.",
+                              ko: "전세 운송 저장 시 아래 임시 스케줄이 함께 생성됩니다.",
+                              en: "The draft schedules below will be created together when the charter is saved.",
                             })}
                           </p>
                         ) : (
                           <p className="text-xs text-muted-foreground mt-2">
                             {t({
-                              ko: `이 예약 계약에 연결된 운항 스케줄만 표시됩니다 (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} 범위).`,
-                              en: `Only flight schedules linked to this reservation are shown (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} range).`,
+                              ko: `이 전세 운송 계약에 연결된 운항 스케줄만 표시됩니다 (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} 범위).`,
+                              en: `Only flight schedules linked to this charter are shown (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} range).`,
                             })}
                           </p>
                         )}
@@ -1592,7 +1592,7 @@ export function ReservationDetailPanel({
                             {recurWeekdays.length > 0 ? (
                               <p className="text-xs text-muted-foreground">
                                 {t({
-                                  ko: `예약 기간 ${scheduleDateMin || "-"} ~ ${scheduleDateMax || "-"} 내 선택 요일의 모든 날짜에 스케줄이 생성됩니다.`,
+                                  ko: `전세 운송 기간 ${scheduleDateMin || "-"} ~ ${scheduleDateMax || "-"} 내 선택 요일의 모든 날짜에 스케줄이 생성됩니다.`,
                                   en: `Schedules will be created for all dates matching the selected weekdays within ${scheduleDateMin || "-"} ~ ${scheduleDateMax || "-"}.`,
                                 })}
                               </p>
@@ -2045,7 +2045,7 @@ export function ReservationDetailPanel({
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "예약 저장", en: "Save Reservation" })}
+                {t({ ko: "전세 운송 저장", en: "Save Charter" })}
               </>
             )}
           </Button>

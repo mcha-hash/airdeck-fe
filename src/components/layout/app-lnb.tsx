@@ -66,7 +66,7 @@ const navItems: NavItem[] = [
     icon: <LayoutDashboard className="w-5 h-5" />,
   },
   {
-    title: { ko: "예약", en: "Reservation" },
+    title: { ko: "전세 운송", en: "Charter" },
     href: "/charter-reservation",
     icon: <Calendar className="w-5 h-5" />,
   },
