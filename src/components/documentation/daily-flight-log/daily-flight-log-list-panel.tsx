@@ -149,6 +149,24 @@ export function DailyFlightLogListPanel() {
 
   const docs = docsQuery.data ?? [];
 
+  // 운항스케줄 오버레이의 "Documentation 이동"(?date=YYYY-MM-DD)으로 진입 시
+  // 해당 날짜의 최신 버전 문서를 자동 선택. 직접 선택했거나(selectedKey) 로딩 중이면 무시.
+  React.useEffect(() => {
+    if (selectedKey || docsQuery.isPending) return;
+    const dateParam = new URLSearchParams(window.location.search).get("date");
+    if (!dateParam) return;
+    const matches = (docsQuery.data ?? []).filter(
+      (d) => d.docDate === dateParam,
+    );
+    if (matches.length === 0) return;
+    const latest = matches.reduce((a, b) =>
+      (b.version ?? 0) > (a.version ?? 0) ? b : a,
+    );
+    const key = `${latest.docDate ?? latest.id ?? ""}-${latest.version ?? 0}`;
+    setSelectedKey(key);
+    setRightPanel(<DailyFlightLogDetailPanel doc={latest} />);
+  }, [docsQuery.data, docsQuery.isPending, selectedKey, setRightPanel]);
+
   // 클라이언트 사이드 필터링 — React Compiler 자동 메모이제이션 (useMemo 금지)
   const isDateRangeObj = (v: unknown): v is { from?: Date; to?: Date } =>
     typeof v === "object" && v !== null && !Array.isArray(v);

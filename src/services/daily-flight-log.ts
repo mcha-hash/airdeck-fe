@@ -2,6 +2,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  keepPreviousData,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
@@ -87,6 +88,9 @@ export function useDailyFlightLogList(params: DailyFlightLogListParams = {}) {
   return useQuery<DailyFlightLog[]>({
     queryKey: dailyFlightLogKeys.list(params),
     queryFn: () => fetchDailyFlightLogList(params),
+    // 생성/저장 invalidate 후 refetch 동안 직전 데이터를 유지 — 오버레이 닫기
+    // 애니메이션 중 좌측 리스트가 비었다 다시 차며 깜빡이는 현상 억제.
+    placeholderData: keepPreviousData,
   });
 }
 

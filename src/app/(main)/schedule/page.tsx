@@ -7,13 +7,17 @@ import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Plus } from "lucide-react";
 import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
 import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
+import { DailyFlightLogOverlay } from "@/components/schedule/daily-flight-log-overlay";
+import { DailyLogFlyGhost } from "@/components/schedule/daily-log-fly-ghost";
 import { useScheduleList, type Schedule } from "@/services/schedule";
+import { type DailyFlightLog } from "@/services/daily-flight-log";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   type FilterRecord,
   getPresetRange,
 } from "@/components/common/dynamic-filters";
+import { cn } from "@/lib/utils";
 
 interface ScheduleFilters {
   contractId?: string;
@@ -180,6 +184,72 @@ function SchedulePageInner() {
     setIsCreating(false);
   };
 
+  const [dailyLog, setDailyLog] = React.useState<
+    | { mode: "view"; log: DailyFlightLog }
+    | { mode: "create"; date: string; schedules: Schedule[] }
+    | null
+  >(null);
+  const [dflClosing, setDflClosing] = React.useState(false);
+  const rightRegionRef = React.useRef<HTMLDivElement>(null);
+  const [flyGhost, setFlyGhost] = React.useState<{
+    sourceRect: DOMRect;
+    targetRect: DOMRect;
+  } | null>(null);
+
+  // 좌측 리스트 Focus 디밍 대상 날짜 — dailyLog 파생이 아니라 별도 state.
+  // 닫기 시작(requestClose) 즉시 null 로 만들어, 디밍 해제 transition 이 오버레이
+  // 퇴장 애니메이션과 동시에 진행되도록 동기화(파생이면 언마운트 후에야 풀려 어색함).
+  const [activeDailyLogDate, setActiveDailyLogDate] = React.useState<
+    string | null
+  >(null);
+
+  function requestCloseDailyLog() {
+    setActiveDailyLogDate(null);
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      setDailyLog(null);
+      setDflClosing(false);
+    } else {
+      setDflClosing(true);
+    }
+  }
+
+  const handleViewDailyLog = (log: DailyFlightLog, sourceRect?: DOMRect) => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced && sourceRect) {
+      const targetRect = rightRegionRef.current?.getBoundingClientRect();
+      if (targetRect) {
+        setFlyGhost({ sourceRect, targetRect });
+      }
+    }
+    setActiveDailyLogDate(log.logDate ?? null);
+    setDailyLog({ mode: "view", log });
+    setDflClosing(false);
+  };
+
+  const handleCreateDailyLog = (
+    date: string,
+    schedules: Schedule[],
+    sourceRect?: DOMRect,
+  ) => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced && sourceRect) {
+      const targetRect = rightRegionRef.current?.getBoundingClientRect();
+      if (targetRect) {
+        setFlyGhost({ sourceRect, targetRect });
+      }
+    }
+    setActiveDailyLogDate(date);
+    setDailyLog({ mode: "create", date, schedules });
+    setDflClosing(false);
+  };
+
   const showDetail = selectedId !== null || isCreating;
 
   // detail 응답에 일부 필드(aircraftId/heliportId 등) 가 누락되어 와도 list 응답으로 보강하기 위함.
@@ -215,42 +285,85 @@ function SchedulePageInner() {
               filterOverrides={{ dateRange: filters.dateRange }}
               isLoading={listQuery.isLoading}
               isError={listQuery.isError}
+              onViewDailyLog={handleViewDailyLog}
+              onCreateDailyLog={handleCreateDailyLog}
+              activeDailyLogDate={activeDailyLogDate}
             />
           }
           rightPanel={
-            showDetail ? (
-              <ScheduleDetailPanel
-                scheduleId={selectedId}
-                fallbackSchedule={selectedSchedule}
-                isCreating={isCreating}
-                onSaved={handleSaved}
-                onClose={handleClose}
-                onDeleted={handleDeleted}
-              />
-            ) : (
-              <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
-                <div className="text-center text-muted-foreground">
-                  <p className="text-sm font-medium mb-2">
-                    {t({
-                      ko: "선택된 스케줄 없음",
-                      en: "No Schedule Selected",
-                    })}
-                  </p>
-                  <p className="text-xs mb-4">
-                    {t({
-                      ko: "목록에서 스케줄을 선택하여 상세를 확인하세요",
-                      en: "Select a schedule from the list to view details",
-                    })}
-                  </p>
-                  {canWrite("schedule") && (
-                    <Button onClick={handleCreate} variant="outline" size="sm">
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
-                    </Button>
-                  )}
+            <div ref={rightRegionRef} className="relative h-full min-h-0">
+              {showDetail ? (
+                <ScheduleDetailPanel
+                  scheduleId={selectedId}
+                  fallbackSchedule={selectedSchedule}
+                  isCreating={isCreating}
+                  onSaved={handleSaved}
+                  onClose={handleClose}
+                  onDeleted={handleDeleted}
+                />
+              ) : (
+                <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
+                  <div className="text-center text-muted-foreground">
+                    <p className="text-sm font-medium mb-2">
+                      {t({
+                        ko: "선택된 스케줄 없음",
+                        en: "No Schedule Selected",
+                      })}
+                    </p>
+                    <p className="text-xs mb-4">
+                      {t({
+                        ko: "목록에서 스케줄을 선택하여 상세를 확인하세요",
+                        en: "Select a schedule from the list to view details",
+                      })}
+                    </p>
+                    {canWrite("schedule") && (
+                      <Button onClick={handleCreate} variant="outline" size="sm">
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )
+              )}
+              {dailyLog && (
+                <div
+                  className={cn(
+                    "absolute inset-0 z-20 bg-background",
+                    dflClosing
+                      ? // fill-mode-forwards: 퇴장 애니메이션 종료 후 언마운트 전까지 최종
+                        // 상태(opacity 0)를 유지 — 한 프레임 opacity 1 로 되돌아가며 반짝이는 깜빡임 방지.
+                        "animate-out fade-out slide-out-to-left-8 duration-300 fill-mode-forwards motion-reduce:animate-none"
+                      : "animate-in fade-in slide-in-from-left-8 duration-300 motion-reduce:animate-none",
+                  )}
+                  onAnimationEnd={(e) => {
+                    // 자식(스피너·Popover·툴팁 등)의 animationend 버블링 무시 —
+                    // 컨테이너 자신의 퇴장 애니메이션 종료에만 언마운트.
+                    if (e.target !== e.currentTarget) return;
+                    if (dflClosing) {
+                      setDailyLog(null);
+                      setDflClosing(false);
+                    }
+                  }}
+                >
+                  <DailyFlightLogOverlay
+                    mode={dailyLog.mode}
+                    log={dailyLog.mode === "view" ? dailyLog.log : null}
+                    date={dailyLog.mode === "create" ? dailyLog.date : null}
+                    schedules={
+                      dailyLog.mode === "create" ? dailyLog.schedules : []
+                    }
+                    onClose={requestCloseDailyLog}
+                  />
+                </div>
+              )}
+              {flyGhost && (
+                <DailyLogFlyGhost
+                  sourceRect={flyGhost.sourceRect}
+                  targetRect={flyGhost.targetRect}
+                  onDone={() => setFlyGhost(null)}
+                />
+              )}
+            </div>
           }
         />
       </div>

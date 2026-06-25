@@ -50,15 +50,12 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
-import { useRouter } from "next/navigation";
 import { useCrewList } from "@/services/crew";
 import { useDocumentGlobalList } from "@/services/documents";
 import {
   useDailyFlightLogList,
   type DailyFlightLog,
 } from "@/services/daily-flight-log";
-import { DailyFlightLogCreateDialog } from "./daily-flight-log-create-dialog";
-import { DailyFlightLogViewDialog } from "./daily-flight-log-view-dialog";
 import {
   computeDelay,
   isOnTime,
@@ -171,6 +168,12 @@ interface ScheduleListPanelProps {
   onStatusClick?: (status: string | null) => void;
   /** URL ?date= 진입 시 필터 UI 동기화용 외부 주입 값. ScheduleFilters 로 전달. */
   filterOverrides?: FilterRecord;
+  /** 운항일지 보기 — 우측 패널 오버레이로 진입 */
+  onViewDailyLog?: (log: DailyFlightLog, sourceRect?: DOMRect) => void;
+  /** 운항일지 생성 — 우측 패널 오버레이로 진입 */
+  onCreateDailyLog?: (date: string, schedules: Schedule[], sourceRect?: DOMRect) => void;
+  /** 활성 운항일지 날짜 — 이 날짜 외 그룹을 dim 처리 */
+  activeDailyLogDate?: string | null;
 }
 
 export function ScheduleListPanel({
@@ -186,6 +189,9 @@ export function ScheduleListPanel({
   activeStatus,
   onStatusClick,
   filterOverrides,
+  onViewDailyLog,
+  onCreateDailyLog,
+  activeDailyLogDate,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
@@ -199,25 +205,10 @@ export function ScheduleListPanel({
   );
 
   // 일일 운항일지 — 날짜(logDate)별 기존 로그 맵. 있으면 헤더 버튼이 "보기", 없으면 "생성".
-  const router = useRouter();
   const dailyLogsQuery = useDailyFlightLogList();
   const dailyLogByDate = new Map<string, DailyFlightLog>();
   for (const log of dailyLogsQuery.data ?? [])
     if (log.logDate) dailyLogByDate.set(log.logDate, log);
-  // 생성 다이얼로그 대상 (날짜 + 해당 날짜 스케줄)
-  const [dflDialog, setDflDialog] = React.useState<{
-    date: string;
-    schedules: Schedule[];
-  } | null>(null);
-  // 보기 다이얼로그 대상 (기존 로그)
-  const [dflViewLog, setDflViewLog] = React.useState<DailyFlightLog | null>(
-    null,
-  );
-
-  // documentation 운항일지(PDF 아카이브) 페이지로 이동.
-  const openDailyLogFullPage = () => {
-    router.push("/documentation/daily-flight-log");
-  };
 
   function toggleGroup(contractId: string) {
     setCollapsedGroups((prev) => {
@@ -862,11 +853,41 @@ export function ScheduleListPanel({
                   const existingDailyLog = dailyLogTarget
                     ? dailyLogByDate.get(dailyLogTarget)
                     : undefined;
+                  const isDimmed =
+                    activeDailyLogDate != null &&
+                    viewMode === "date" &&
+                    group.groupKey !== activeDailyLogDate;
+
+                  /** 그룹의 모든 행 rect 를 union 해 하나의 DOMRect 반환 */
+                  function getGroupSourceRect(): DOMRect | undefined {
+                    const rows = document.querySelectorAll(
+                      `[data-dfl-group="${CSS.escape(group.groupKey)}"]`,
+                    );
+                    if (rows.length === 0) return undefined;
+                    let left = Infinity,
+                      top = Infinity,
+                      right = -Infinity,
+                      bottom = -Infinity;
+                    rows.forEach((row) => {
+                      const r = row.getBoundingClientRect();
+                      if (r.left < left) left = r.left;
+                      if (r.top < top) top = r.top;
+                      if (r.right > right) right = r.right;
+                      if (r.bottom > bottom) bottom = r.bottom;
+                    });
+                    return new DOMRect(left, top, right - left, bottom - top);
+                  }
+
                   return (
                     <React.Fragment key={group.groupKey}>
                       {/* 섹션 헤더 row */}
                       <tr
-                        className="bg-muted/40 border-t-2 border-primary/30 hover:bg-muted/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        data-dfl-group={group.groupKey}
+                        className={cn(
+                          "bg-muted/40 border-t-2 border-primary/30 hover:bg-muted/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                          isDimmed &&
+                            "opacity-40 motion-safe:transition-opacity motion-safe:duration-300",
+                        )}
                         role="button"
                         tabIndex={0}
                         aria-expanded={isExpanded}
@@ -925,7 +946,8 @@ export function ScheduleListPanel({
                                   data-testid="view-daily-flight-log-button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setDflViewLog(existingDailyLog);
+                                    const sourceRect = getGroupSourceRect();
+                                    onViewDailyLog?.(existingDailyLog, sourceRect);
                                   }}
                                 >
                                   <Eye className="h-3 w-3 shrink-0" />
@@ -941,10 +963,12 @@ export function ScheduleListPanel({
                                   data-testid="create-daily-flight-log-button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setDflDialog({
-                                      date: group.groupKey,
-                                      schedules: group.schedules,
-                                    });
+                                    const sourceRect = getGroupSourceRect();
+                                    onCreateDailyLog?.(
+                                      group.groupKey,
+                                      group.schedules,
+                                      sourceRect,
+                                    );
                                   }}
                                 >
                                   <ClipboardList className="h-3 w-3 shrink-0" />
@@ -965,6 +989,7 @@ export function ScheduleListPanel({
                         return (
                           <tr
                             key={schedule.id}
+                            data-dfl-group={group.groupKey}
                             className={cn(
                               "cursor-pointer transition-colors",
                               isSelected
@@ -972,6 +997,8 @@ export function ScheduleListPanel({
                                   // fill 을 낮추고 본문을 text-foreground 로 끌어올려 light/dark 모두 셀 내용 대비 확보.
                                   "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80"
                                 : "hover:bg-muted/50 dark:hover:bg-muted/70",
+                              isDimmed &&
+                                "opacity-40 motion-safe:transition-opacity motion-safe:duration-300",
                             )}
                             onClick={() => onSelect(schedule)}
                           >
@@ -1033,22 +1060,6 @@ export function ScheduleListPanel({
 
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden @container bg-card/30">
-      <DailyFlightLogCreateDialog
-        open={dflDialog !== null}
-        onOpenChange={(open) => {
-          if (!open) setDflDialog(null);
-        }}
-        date={dflDialog?.date ?? null}
-        schedules={dflDialog?.schedules ?? []}
-      />
-      <DailyFlightLogViewDialog
-        open={dflViewLog !== null}
-        onOpenChange={(open) => {
-          if (!open) setDflViewLog(null);
-        }}
-        log={dflViewLog}
-        onOpenFullPage={openDailyLogFullPage}
-      />
       {/* 상태 → CANCELED 전이 사유 입력 (상세 패널과 동일 흐름) */}
       <PromptDialog
         open={cancelTarget !== null}
