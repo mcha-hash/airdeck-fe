@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   UserCog,
+  MonitorDot,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ const tabs = [
   { name: { ko: "역할 및 권한", en: "Roles & Permissions" }, href: "/setting/roles", icon: ShieldCheck },
   { name: { ko: "시스템 설정", en: "System Settings" }, href: "/setting/system", icon: SlidersHorizontal },
   { name: { ko: "사용자 설정", en: "User Settings" }, href: "/setting/user-settings", icon: UserCog },
+  { name: { ko: "세션 모니터링", en: "Sessions" }, href: "/setting/sessions", icon: MonitorDot },
 ];
 
 export function SettingSubnav() {

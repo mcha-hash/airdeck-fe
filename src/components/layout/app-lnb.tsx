@@ -41,6 +41,7 @@ import {
   Fuel,
   PersonStanding,
   Users,
+  MonitorDot,
 } from "lucide-react";
 import {
   Sidebar,
@@ -246,6 +247,11 @@ const navItems: NavItem[] = [
         title: { ko: "사용자 설정", en: "User Settings" },
         href: "/setting/user-settings",
         icon: <UserCog className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "세션 모니터링", en: "Sessions" },
+        href: "/setting/sessions",
+        icon: <MonitorDot className="h-4 w-4" />,
       },
     ],
   },

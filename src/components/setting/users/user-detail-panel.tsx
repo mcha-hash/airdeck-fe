@@ -466,6 +466,8 @@ export function UserDetailPanel({
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">{t({ ko: "사용자 ID", en: "User ID" })}</dt>
                         <dd className="font-mono break-all">{user?.id ?? "-"}</dd>
+                        <dt className="text-muted-foreground">{t({ ko: "사번", en: "Emp. No." })}</dt>
+                        <dd className="font-mono">{user?.employeeNo ?? "-"}</dd>
                         <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
                         <dd className="font-mono">
                           {user?.createdTimestamp

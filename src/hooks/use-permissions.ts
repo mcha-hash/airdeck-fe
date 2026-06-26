@@ -13,6 +13,7 @@ export type AppModule =
   | "setting" // 사용자·역할·시스템 설정 — ADMIN 전용
   | "userSettings" // 개인 설정(테마·언어·내 프로필) — 전 역할 허용
   | "logs" // 이벤트/트랜잭션 로그 — ADMIN 전용
+  | "sessions" // 접속 세션 모니터링 — ADMIN 전용
   | "management"; // 문서 관리(휴지통·아카이브) — ADMIN 전용
 
 export type AccessLevel = "none" | "read" | "write";
@@ -36,6 +37,7 @@ export const PERMISSION_MATRIX: Record<
     setting: "write",
     userSettings: "write",
     logs: "write",
+    sessions: "read",
     management: "write",
   },
   OPERATOR: {
@@ -48,6 +50,7 @@ export const PERMISSION_MATRIX: Record<
     setting: "none",
     userSettings: "write",
     logs: "none",
+    sessions: "none",
     management: "none",
   },
   VIEWER: {
@@ -60,6 +63,7 @@ export const PERMISSION_MATRIX: Record<
     setting: "none",
     userSettings: "write",
     logs: "none",
+    sessions: "none",
     management: "none",
   },
 };
@@ -135,6 +139,7 @@ export function resolveModuleFromHref(href: string): AppModule | null {
   if (href.startsWith("/event-logs")) return "logs";
   if (href.startsWith("/transaction-logs")) return "logs";
   if (href.startsWith("/setting/user-settings")) return "userSettings";
+  if (href.startsWith("/setting/sessions")) return "sessions";
   if (href.startsWith("/setting")) return "setting";
   return null;
 }

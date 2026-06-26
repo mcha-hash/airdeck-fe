@@ -34,6 +34,11 @@ const columns: ColumnDef<UserResponse>[] = [
     cellClassName: "font-mono text-xs",
   },
   {
+    header: "사번",
+    accessorKey: "employeeNo",
+    cellClassName: "font-mono text-xs",
+  },
+  {
     header: "Name",
     accessorKey: "fullName",
     cellClassName: "font-semibold",
