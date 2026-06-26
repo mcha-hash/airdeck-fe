@@ -19,6 +19,10 @@ import {
 } from "@/services/aircraft";
 import { useLanguage } from "@/components/layout/language-provider";
 
+function normalizeSelect(value?: string) {
+  return !value || value === "All" ? undefined : value;
+}
+
 function FleetPageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
@@ -27,6 +31,8 @@ function FleetPageInner() {
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [keyword, setKeyword] = React.useState<string>("");
+  const [status, setStatus] = React.useState<string | undefined>(undefined);
+  const [aircraftType, setAircraftType] = React.useState<string | undefined>(undefined);
 
   const listQuery = useAircraftList({
     keyword: keyword || undefined,
@@ -57,10 +63,20 @@ function FleetPageInner() {
   const updateMutation = useUpdateAircraft();
   const deleteMutation = useDeleteAircraft();
 
-  const items = listQuery.data ?? [];
+  // AircraftListParams 는 keyword 만 BE 지원 — status/aircraftType 는 클라이언트 useMemo 필터링.
+  const items = React.useMemo(() => {
+    const raw = listQuery.data ?? [];
+    return raw.filter((a) => {
+      if (status && (a.status ?? "").toUpperCase() !== status) return false;
+      if (aircraftType && (a.aircraftType ?? "").toUpperCase() !== aircraftType) return false;
+      return true;
+    });
+  }, [listQuery.data, status, aircraftType]);
 
   const handleFilter = (filters: FleetFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
+    setStatus(normalizeSelect(filters.status));
+    setAircraftType(normalizeSelect(filters.aircraftType));
   };
 
   const handleSelectItem = (item: Aircraft) => {

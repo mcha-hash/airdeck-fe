@@ -6,7 +6,7 @@ import {
   FilterRecord,
   getPresetRange,
 } from "@/components/common/dynamic-filters";
-import { useAircraftList } from "@/services/aircraft";
+import { useAircraftList, excludeRetiredAircraft } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useReservationList } from "@/services/reservation";
 import { SCHEDULE_STATUS } from "@/lib/status";
@@ -29,7 +29,8 @@ export function ScheduleFilters({
   const heliportsQuery = useHeliportList({});
   const reservationsQuery = useReservationList({});
 
-  const aircraftOptions = (aircraftsQuery.data ?? [])
+  // 퇴역(RETIRED) 기체는 필터 옵션에서도 제외 — 운영 화면에선 resource/Fleet 외 노출 안 함.
+  const aircraftOptions = excludeRetiredAircraft(aircraftsQuery.data ?? [])
     .map((a) => a.registrationNo)
     .filter((v): v is string => typeof v === "string" && v.length > 0)
     .sort((a, b) => a.localeCompare(b));

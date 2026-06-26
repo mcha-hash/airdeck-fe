@@ -116,8 +116,8 @@ export default function LoginPage() {
         <LoginForm />
         <p className="mt-6 flex items-center justify-center gap-1.5 text-md text-white/40">
           <span>
-            <span className="font-semibold text-white/60">AIR</span>
-            <span className="font-light text-white/40">DECK</span>
+            <span className="font-semibold text-white">AIR</span>
+            <span className="font-light text-white/70">DECK</span>
           </span>
           <span>by</span>
           <Image
@@ -125,7 +125,9 @@ export default function LoginPage() {
             alt="ACROSS"
             width={789}
             height={167}
-            className="inline-block h-4 w-auto"
+            // 스워시 잉크의 세로 무게중심이 박스 중심보다 아래(0.575)라 items-center 만으로는
+            // 텍스트보다 살짝 처져 보임 → 1.5px 위로 보정해 "AIRDECK by" 와 광학적 중앙 정렬.
+            className="inline-block h-4 w-auto -translate-y-[1.5px]"
           />
         </p>
       </div>

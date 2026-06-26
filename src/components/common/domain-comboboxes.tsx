@@ -18,7 +18,11 @@ import { cn } from "@/lib/utils";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useCompanyList, type Company } from "@/services/company";
 import { useHeliportList, type Heliport } from "@/services/heliport";
-import { useAircraftList, type Aircraft } from "@/services/aircraft";
+import {
+  useAircraftList,
+  excludeRetiredAircraft,
+  type Aircraft,
+} from "@/services/aircraft";
 import { useCrewList, type Crew } from "@/services/crew";
 import { usePassengerList, type Passenger } from "@/services/passenger";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -153,9 +157,13 @@ export function AircraftCombobox({
 }: BaseProps) {
   const { t } = useLanguage();
   const query = useAircraftList({});
-  const items = (query.data ?? []).filter(
-    (a): a is Aircraft & { registrationNo: string } =>
-      typeof a.registrationNo === "string" && a.registrationNo.length > 0,
+  // 퇴역(RETIRED) 기체 제외. 단 이미 선택된 기체(value)는 유지(편집 호환).
+  const items = excludeRetiredAircraft(
+    (query.data ?? []).filter(
+      (a): a is Aircraft & { registrationNo: string } =>
+        typeof a.registrationNo === "string" && a.registrationNo.length > 0,
+    ),
+    value,
   );
   return (
     <SearchableCombobox

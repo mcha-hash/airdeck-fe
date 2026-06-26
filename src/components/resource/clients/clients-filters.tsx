@@ -4,11 +4,12 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
-import { COMPANY_STATUS } from "@/lib/status";
+import { COMPANY_CATEGORY, COMPANY_STATUS } from "@/lib/status";
 
 export interface ClientFilterValues {
   keyword?: string;
   status?: string;
+  category?: string;
 }
 
 interface ClientsFiltersProps {
@@ -21,6 +22,13 @@ const config: FilterFieldConfig[] = [
     name: "keyword",
     label: { ko: "키워드", en: "Keyword" },
     placeholder: { ko: "회사명 / 대표자 / 사업자번호", en: "Company / CEO / Biz No." },
+  },
+  {
+    type: "select",
+    name: "category",
+    label: { ko: "카테고리", en: "Category" },
+    options: ["All", ...Object.keys(COMPANY_CATEGORY)],
+    minWidth: "130px",
   },
   {
     type: "select",

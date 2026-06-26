@@ -5,10 +5,12 @@ import {
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
 import { HELIPORT_STATUS } from "@/lib/status";
+import { CATEGORY_META } from "./heliport-category-badge";
 
 export interface HeliportFilterValues {
   keyword?: string;
   status?: string;
+  category?: string;
 }
 
 interface HeliportsFiltersProps {
@@ -21,6 +23,13 @@ const config: FilterFieldConfig[] = [
     name: "keyword",
     label: { ko: "키워드", en: "Keyword" },
     placeholder: { ko: "코드 / 이름 / 지역", en: "Code / Name / Region" },
+  },
+  {
+    type: "select",
+    name: "category",
+    label: { ko: "분류", en: "Category" },
+    options: ["All", ...Object.keys(CATEGORY_META)],
+    minWidth: "130px",
   },
   {
     type: "select",

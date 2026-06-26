@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
@@ -19,8 +20,9 @@ import {
 import { useCompanyList } from "@/services/company";
 import { useLanguage } from "@/components/layout/language-provider";
 
-export default function PassengersPage() {
+function PassengersPageInner() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Passenger | null>(
     null
@@ -38,6 +40,25 @@ export default function PassengersPage() {
     status,
   });
   const companyQuery = useCompanyList({});
+
+  // 외부 진입 (?id=passengerId) 시 목록 로드 후 자동 선택. 동일 id 1회만 적용.
+  const appliedExternalIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const id = searchParams.get("id");
+    if (!id) {
+      appliedExternalIdRef.current = null;
+      return;
+    }
+    if (appliedExternalIdRef.current === id) return;
+    const data = listQuery.data;
+    if (!data) return;
+    const match = data.find((p) => p.id === id);
+    if (match) {
+      setSelectedItem(match);
+      setIsCreating(false);
+      appliedExternalIdRef.current = id;
+    }
+  }, [searchParams, listQuery.data]);
 
   // companyId(=businessNo) → companyName 역색인. card/list 에서 회사명 표시 + 필터 매칭에 재사용.
   const companyMap = React.useMemo(() => {
@@ -173,5 +194,14 @@ export default function PassengersPage() {
         }
       />
     </div>
+  );
+}
+
+// useSearchParams 가 prerender 시 CSR bailout — Suspense wrap 으로 정적 셸 분리.
+export default function PassengersPage() {
+  return (
+    <React.Suspense>
+      <PassengersPageInner />
+    </React.Suspense>
   );
 }

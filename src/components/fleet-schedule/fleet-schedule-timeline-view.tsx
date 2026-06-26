@@ -9,7 +9,7 @@ import {
   useUpdateSchedule,
   scheduleKeys,
 } from "@/services/schedule";
-import type { Aircraft } from "@/services/aircraft";
+import { excludeRetiredAircraft, type Aircraft } from "@/services/aircraft";
 import {
   AlertTriangle,
   ArrowRight,
@@ -131,6 +131,8 @@ interface FleetScheduleTimelineViewProps {
   initialStartDate?: Date;
   /** 외부에서 진입 시 포커스할 스케줄 id — 한 번 자동 scrollIntoView + FlightPopover 자동 오픈 (시각 강조는 없음). */
   highlightedScheduleId?: string | null;
+  /** 최초 데이터 로딩 중 — 빈 상태 문구 대신 스피너 노출 (props 데이터가 도착 전 빈 배열인 구간 구분용). */
+  isLoading?: boolean;
 }
 
 // Schedule 도메인 wrapper — formatLocalTime 적용 후 timeline-primitives 의 computeBarPosition 위임
@@ -192,6 +194,7 @@ export function FleetScheduleTimelineView({
   onStartDateChange,
   initialStartDate,
   highlightedScheduleId,
+  isLoading = false,
 }: FleetScheduleTimelineViewProps) {
   const { t } = useLanguage();
   const [startDate, setStartDate] = React.useState<Date | undefined>(
@@ -943,9 +946,9 @@ export function FleetScheduleTimelineView({
             : addDays(effectiveStart, durationDays - 1),
       });
 
-  // 기체 정렬 — aircraftType → registrationNo 알파벳
+  // 기체 정렬 — aircraftType → registrationNo 알파벳. 퇴역(RETIRED) 기체는 타임라인에서 제외.
   const sortedAircrafts = (() => {
-    const arr = [...safeAircrafts];
+    const arr = excludeRetiredAircraft([...safeAircrafts]);
     arr.sort((a, b) => {
       const typeA = a.aircraftType ?? "";
       const typeB = b.aircraftType ?? "";
@@ -1693,7 +1696,19 @@ export function FleetScheduleTimelineView({
         </div>
       )}
 
-      {safeAircrafts.length === 0 ? (
+      {isLoading ? (
+        <div
+          className="flex-1 flex items-center justify-center border rounded-xl text-muted-foreground"
+          data-testid="fleet-timeline-loading"
+        >
+          <div className="text-center">
+            <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
+            <p className="text-sm">
+              {t({ ko: "스케줄 불러오는 중…", en: "Loading schedule…" })}
+            </p>
+          </div>
+        </div>
+      ) : safeAircrafts.length === 0 ? (
         <div
           className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
           data-testid="fleet-timeline-empty"

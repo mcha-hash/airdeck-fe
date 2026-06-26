@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -23,8 +22,7 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { CrewCard } from "./crew-card";
 import { StatusBadge } from "@/components/common/status-badge";
-import { CREW_STATUS, CREW_ROLE, MISSION_TYPE, getStatusConfig } from "@/lib/status";
-import { cn } from "@/lib/utils";
+import { CREW_STATUS, CREW_ROLE, MISSION_TYPE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -68,15 +66,7 @@ export function CrewListPanel({
         header: t({ ko: "역할", en: "Role" }),
         cell: (c) =>
           c.crewRole ? (
-            <Badge
-              variant="outline"
-              className={cn(
-                "px-1.5 font-mono text-xs",
-                getStatusConfig(CREW_ROLE, c.crewRole).color
-              )}
-            >
-              {c.crewRole}
-            </Badge>
+            <StatusBadge config={CREW_ROLE} value={c.crewRole} label={c.crewRole} className="px-1.5 font-mono" />
           ) : (
             <span className="text-muted-foreground">-</span>
           ),
@@ -87,16 +77,7 @@ export function CrewListPanel({
           c.availableMission && c.availableMission.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {c.availableMission.map((code) => (
-                <Badge
-                  key={code}
-                  variant="outline"
-                  className={cn(
-                    "px-1.5 font-mono text-xs",
-                    getStatusConfig(MISSION_TYPE, code).color
-                  )}
-                >
-                  {code}
-                </Badge>
+                <StatusBadge key={code} config={MISSION_TYPE} value={code} label={code} className="px-1.5 font-mono" />
               ))}
             </div>
           ) : (

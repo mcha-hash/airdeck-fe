@@ -401,7 +401,10 @@ export function RouteMap({
     null,
   );
   // 전체화면 토글 대상(루트 컨테이너) + 현재 전체화면 여부.
+  // rootEl state — 렌더 중 ref.current 접근 금지(react-compiler 에러) 해소.
+  // ref callback 으로 DOM 노드를 state 에 동기화, ref 는 effect/핸들러 전용.
   const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const [rootEl, setRootEl] = React.useState<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const mapRef = React.useRef<mapboxgl.Map | null>(null);
   const depMarkerRef = React.useRef<mapboxgl.Marker | null>(null);
@@ -1248,7 +1251,10 @@ export function RouteMap({
 
   return (
     <div
-      ref={rootRef}
+      ref={(el) => {
+        rootRef.current = el;
+        setRootEl(el);
+      }}
       className={cn(
         "relative w-full overflow-hidden rounded-md border border-border bg-muted/20",
         // 오버레이(버튼·글자·레전드)를 앱 테마가 아닌 선택된 맵 타일 명도에 맞춤.
@@ -1635,7 +1641,7 @@ export function RouteMap({
               levels={WIND_LEVELS}
               level={windLevel}
               onLevelChange={setWindLevel}
-              portalContainer={isFullscreen ? rootRef.current : undefined}
+              portalContainer={isFullscreen ? rootEl : undefined}
               light={lightBasemap}
             />
           )}

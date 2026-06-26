@@ -1156,6 +1156,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/eip/weather/collect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 수동 수집 1회 (ADMIN)
+         * @description 좌표 보유 헬리포트 전체 즉시 수집
+         */
+        post: operations["collectNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/wb": {
         parameters: {
             query?: never;
@@ -1842,7 +1862,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Controller/ICD/DB 통합 메타 조회 (type 미지정 시 전체) — 제3 사이트 공개 소비 */
+        /** Controller/ICD/DB/Enum 통합 메타 조회 (type 미지정 시 전체) — 제3 사이트 공개 소비 */
         get: operations["systemInfo"];
         put?: never;
         post?: never;
@@ -2354,6 +2374,83 @@ export interface paths {
          * @description 통합 카탈로그가 제공하는 enum 이름(key) 목록.
          */
         get: operations["getNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eip/weather/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 수집된 지점 목록 */
+        get: operations["points"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eip/weather/hourly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지점 시간예보 (저장본, 없으면 on-demand 수집)
+         * @description 단일 좌표 24h. timezone Asia/Seoul, 풍속 kt. heliportCode 또는 lat/lon. date 미지정=오늘.
+         */
+        get: operations["hourly"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eip/weather/grid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 바람·강수 격자 (라이브, 지도 파티클)
+         * @description 콤마구분 다좌표. 풍속 m/s. level=10m|80m|120m|180m|850hPa|700hPa. Open-Meteo 응답 패스스루.
+         */
+        get: operations["grid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eip/weather/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지점 현재 기상 1건
+         * @description 기준시각 이하 가장 최근 수집값
+         */
+        get: operations["current"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5036,6 +5133,16 @@ export interface components {
              */
             heliportForm?: string;
             /**
+             * @description 분류 — REGISTERED(Type A·정규/ICAO code) / OFF_AIRPORT(Type B·장외)
+             * @example OFF_AIRPORT
+             */
+            category?: string;
+            /**
+             * @description ICAO 4-Letter Code (Type A 전용)
+             * @example RKSI
+             */
+            icaoCode?: string;
+            /**
              * @description 지역
              * @example 인천광역시
              */
@@ -5156,11 +5263,6 @@ export interface components {
              * @example 2026-12-31
              */
             validTo?: string;
-            /**
-             * @description 상태
-             * @example ACTIVE
-             */
-            status?: string;
             /** @description 허가서 문서 경로 */
             documentPath?: string;
             /** @description 메모 */
@@ -5192,6 +5294,8 @@ export interface components {
             heliportName?: string;
             heliportType?: string;
             heliportForm?: string;
+            category?: string;
+            icaoCode?: string;
             region?: string;
             address?: string;
             latitude?: number;
@@ -5247,12 +5351,6 @@ export interface components {
              * @example 2026-12-31
              */
             validTo?: string;
-            /**
-             * @description 상태
-             * @example ACTIVE
-             * @enum {string}
-             */
-            status?: "ACTIVE" | "EXPIRED" | "SUSPENDED";
             /** @description 허가서 문서 경로 */
             documentPath?: string;
             /** @description 메모 */
@@ -6010,7 +6108,7 @@ export interface components {
              */
             aocNo?: string;
             /**
-             * @description 운항 상태 (AVAILABLE/IN_FLIGHT/MAINTENANCE/GROUNDED)
+             * @description 운항 상태 (AVAILABLE/IN_FLIGHT/MAINTENANCE/GROUNDED/RETIRED)
              * @example AVAILABLE
              */
             status?: string;
@@ -6425,11 +6523,11 @@ export interface components {
         };
         PageableObject: {
             unpaged?: boolean;
+            /** Format: int32 */
+            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
-            /** Format: int32 */
-            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -6685,6 +6783,87 @@ export interface components {
              */
             options?: string[];
         };
+        /** @description 시간 단위 예보 1건 */
+        HourEntry: {
+            /**
+             * @description 로컬 시각 (ISO, 예 2026-06-25T09:00)
+             * @example 2026-06-25T09:00
+             */
+            time?: string;
+            /**
+             * Format: double
+             * @description 기온 °C (temperature_2m)
+             * @example 23.4
+             */
+            temperature?: number;
+            /**
+             * Format: double
+             * @description 강수 mm (precipitation)
+             * @example 0
+             */
+            precipitation?: number;
+            /**
+             * Format: double
+             * @description 풍속 kt (windspeed_10m)
+             * @example 8.5
+             */
+            windSpeed?: number;
+            /**
+             * Format: int32
+             * @description 풍향 deg — 기상학적·불어오는 방향 (winddirection_10m)
+             * @example 270
+             */
+            windDirection?: number;
+            /**
+             * Format: double
+             * @description 돌풍 kt (windgusts_10m)
+             * @example 14.2
+             */
+            windGusts?: number;
+        };
+        /** @description 지점별 시간 예보 — 단일 좌표·단일 날짜 24시간 (풍속 단위 kt) */
+        HourlyWeatherResponse: {
+            /**
+             * Format: double
+             * @description 위도
+             * @example 37.5665
+             */
+            latitude?: number;
+            /**
+             * Format: double
+             * @description 경도
+             * @example 126.978
+             */
+            longitude?: number;
+            /**
+             * @description 조회 날짜 (YYYY-MM-DD)
+             * @example 2026-06-25
+             */
+            date?: string;
+            /**
+             * @description 타임존 (고정 Asia/Seoul)
+             * @example Asia/Seoul
+             */
+            timezone?: string;
+            /**
+             * @description 풍속 단위
+             * @example kn
+             */
+            windSpeedUnit?: string;
+            /**
+             * @description 일출 (HH:mm, 로컬)
+             * @example 05:11
+             */
+            sunrise?: string;
+            /**
+             * @description 일몰 (HH:mm, 로컬)
+             * @example 19:56
+             */
+            sunset?: string;
+            /** @description 시간별 예보 (24개) */
+            hourly?: components["schemas"]["HourEntry"][];
+        };
+        JsonNode: Record<string, never>;
         /** @description 영구보존 Archive 요약 — 총 건수/용량/가장 오래된 archived_at + 영구보존 정책 명시 */
         ArchiveSummaryResponse: {
             /** Format: int64 */
@@ -10371,6 +10550,28 @@ export interface operations {
             };
         };
     };
+    collectNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: Record<string, never>;
+                    };
+                };
+            };
+        };
+    };
     upload: {
         parameters: {
             query: {
@@ -11659,7 +11860,7 @@ export interface operations {
     systemInfo: {
         parameters: {
             query?: {
-                /** @description 조회 대상 필터: controller | icd | db (미지정 시 전체) */
+                /** @description 조회 대상 필터: controller | icd | db | enum (미지정 시 전체) */
                 type?: string;
             };
             header?: never;
@@ -12324,6 +12525,120 @@ export interface operations {
                 };
                 content: {
                     "*/*": string[];
+                };
+            };
+        };
+    };
+    points: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string[];
+                };
+            };
+        };
+    };
+    hourly: {
+        parameters: {
+            query?: {
+                /** @description 헬리포트 코드(지점) */
+                heliportCode?: string;
+                /** @description 위도 */
+                latitude?: number;
+                /** @description 경도 */
+                longitude?: number;
+                /** @description 날짜 YYYY-MM-DD (미지정=오늘) */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HourlyWeatherResponse"];
+                };
+            };
+        };
+    };
+    grid: {
+        parameters: {
+            query: {
+                /**
+                 * @description 콤마구분 위도들
+                 * @example 37.5,37.6
+                 */
+                latitude: string;
+                /**
+                 * @description 콤마구분 경도들
+                 * @example 126.9,127.0
+                 */
+                longitude: string;
+                date?: string;
+                /**
+                 * @description 고도 레벨
+                 * @example 10m
+                 */
+                level?: string;
+                /** @description 바람 포함 */
+                wind?: boolean;
+                /** @description 강수 포함 */
+                precip?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JsonNode"];
+                };
+            };
+        };
+    };
+    current: {
+        parameters: {
+            query?: {
+                heliportCode?: string;
+                latitude?: number;
+                longitude?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HourEntry"];
                 };
             };
         };

@@ -54,6 +54,7 @@ export default function CrewSchedulePage() {
               selectedId={selectedItem?.id ?? null}
               onSelect={setSelectedItem}
               onStartDateChange={setTimelineStartDate}
+              isLoading={crewQuery.isPending || scheduleQuery.isPending}
             />
           )}
         </div>

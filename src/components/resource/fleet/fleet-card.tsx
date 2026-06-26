@@ -7,7 +7,7 @@ import { useAircraftPhoto, type Aircraft } from "@/services/aircraft";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
-import { FLEET_STATUS } from "@/lib/status";
+import { FLEET_STATUS, AIRCRAFT_TYPE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
 
@@ -19,14 +19,14 @@ interface FleetCardProps {
 
 export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
   const { t } = useLanguage();
-  const model = aircraft.aircraftModel ?? aircraft.aircraftType;
   const { ref, visible } = useLazyVisible<HTMLDivElement>();
   const photoQuery = useAircraftPhoto(
     visible ? aircraft.registrationNo : null
   );
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
-  const modelManufacturer = [model, aircraft.manufacturer].filter(Boolean).join(" · ");
+  // aircraftModel · manufacturer 결합 텍스트 (모델명 없으면 제조사만)
+  const modelText = [aircraft.aircraftModel, aircraft.manufacturer].filter(Boolean).join(" · ");
 
   return (
     <div ref={ref}>
@@ -68,9 +68,13 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
                 <span className="text-sm font-mono font-semibold truncate flex-1 min-w-0">
                   {aircraft.registrationNo ?? "-"}
                 </span>
-                {modelManufacturer ? (
+                {/* 기종 배지 + 모델·제조사 텍스트 분리 */}
+                {aircraft.aircraftType ? (
+                  <StatusBadge config={AIRCRAFT_TYPE} value={aircraft.aircraftType.toUpperCase()} />
+                ) : null}
+                {modelText ? (
                   <span className="text-xs text-muted-foreground shrink-0 truncate max-w-[120px]">
-                    {modelManufacturer}
+                    {modelText}
                   </span>
                 ) : null}
                 <StatusBadge

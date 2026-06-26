@@ -22,7 +22,7 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { FleetCard } from "./fleet-card";
 import { StatusBadge } from "@/components/common/status-badge";
-import { FLEET_STATUS } from "@/lib/status";
+import { FLEET_STATUS, AIRCRAFT_TYPE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -63,8 +63,22 @@ export function FleetListPanel({
         cellClassName: "font-medium",
       },
       {
-        header: t({ ko: "모델", en: "Model" }),
-        cell: (a) => a.aircraftModel ?? a.aircraftType ?? "-",
+        header: t({ ko: "기종/모델", en: "Type/Model" }),
+        cell: (a) => {
+          const hasType = !!a.aircraftType;
+          const hasModel = !!a.aircraftModel;
+          if (!hasType && !hasModel) return <span className="text-muted-foreground">-</span>;
+          return (
+            <div className="flex items-center gap-1.5">
+              {hasType && (
+                <StatusBadge config={AIRCRAFT_TYPE} value={a.aircraftType!.toUpperCase()} />
+              )}
+              {hasModel && (
+                <span className="text-xs text-muted-foreground">{a.aircraftModel}</span>
+              )}
+            </div>
+          );
+        },
       },
       {
         header: t({ ko: "상태", en: "Status" }),

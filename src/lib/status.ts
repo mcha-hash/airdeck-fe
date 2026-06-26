@@ -4,8 +4,8 @@ import {
   Plane,
   Wrench,
   ShieldAlert,
-  Ban,
   AlertTriangle,
+  Archive,
 } from "lucide-react";
 
 // 한영 번역 맵 타입
@@ -91,6 +91,11 @@ export const FLEET_STATUS: Record<string, StatusConfig> = {
     color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
     icon: ShieldAlert,
   },
+  RETIRED: {
+    label: { ko: "퇴역", en: "RETIRED" },
+    color: "bg-slate-500/10 text-slate-600 border-slate-500/20 dark:bg-slate-500/20 dark:text-slate-300 dark:border-slate-500/30",
+    icon: Archive,
+  },
 };
 
 // Reservation Status: UPPERCASE 키 — ERD v2.0.0 5단계 (style-guide §3 기준)
@@ -149,17 +154,15 @@ export const RESERVATION_PURPOSE: Record<string, StatusConfig> = {
   },
 };
 
-// Passenger: UPPERCASE + icon
+// Passenger: UPPERCASE (ACTIVE/INACTIVE 는 색만으로 구분 — 아이콘 없이 status 배지 톤 통일)
 export const PASSENGER_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
     label: { ko: "활성", en: "ACTIVE" },
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-    icon: CheckCircle,
   },
   INACTIVE: {
     label: { ko: "비활성", en: "INACTIVE" },
     color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-    icon: Ban,
   },
 };
 
@@ -200,17 +203,15 @@ export const HELIPORT_STATUS: Record<string, StatusConfig> = {
   },
 };
 
-// Crew: UPPERCASE + icon
+// Crew: UPPERCASE (ACTIVE/INACTIVE 는 색만으로 구분 — 아이콘 없이 status 배지 톤 통일)
 export const CREW_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
     label: { ko: "활성", en: "ACTIVE" },
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
-    icon: CheckCircle,
   },
   INACTIVE: {
     label: { ko: "비활성", en: "INACTIVE" },
     color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
-    icon: Ban,
   },
 };
 
@@ -412,18 +413,19 @@ export const RISK_LEVEL: Record<string, StatusConfig> = {
   },
 };
 
-// MilitaryPermit.status
+// MilitaryPermit.status — en 은 status 컨벤션(UPPERCASE), 만료=Warning 톤(amber, §3) 통일.
+// ko 는 허가 도메인 어휘(유효/만료/취소) 유지 — 엔티티 활성/비활성과 다른 세트.
 export const MILITARY_PERMIT_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "유효", en: "Active" },
+    label: { ko: "유효", en: "ACTIVE" },
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
   },
   EXPIRED: {
-    label: { ko: "만료", en: "Expired" },
-    color: "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+    label: { ko: "만료", en: "EXPIRED" },
+    color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
   },
   REVOKED: {
-    label: { ko: "취소", en: "Revoked" },
+    label: { ko: "취소", en: "REVOKED" },
     color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
   },
 };
@@ -432,15 +434,15 @@ export const MILITARY_PERMIT_STATUS: Record<string, StatusConfig> = {
 // OpsClearanceResponse.status 는 string 자유형식 (example: APPROVED). fallback 은 getStatusConfig 가 처리.
 export const OPS_CLEARANCE_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "유효", en: "Active" },
+    label: { ko: "유효", en: "ACTIVE" },
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
   },
   EXPIRED: {
-    label: { ko: "만료", en: "Expired" },
+    label: { ko: "만료", en: "EXPIRED" },
     color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
   },
   SUSPENDED: {
-    label: { ko: "정지", en: "Suspended" },
+    label: { ko: "정지", en: "SUSPENDED" },
     color: "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
   },
 };

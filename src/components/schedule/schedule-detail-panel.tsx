@@ -77,7 +77,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PromptDialog } from "@/components/common/prompt-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SCHEDULE_STATUS } from "@/lib/status";
-import { useAircraftList } from "@/services/aircraft";
+import { useAircraftList, excludeRetiredAircraft } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useCrewList } from "@/services/crew";
 import { usePassengerList } from "@/services/passenger";
@@ -615,9 +615,13 @@ export function ScheduleDetailPanel({
   };
 
   const aircraftsQuery = useAircraftList({});
-  const aircrafts = (aircraftsQuery.data ?? []).filter(
-    (a): a is NonNullable<typeof a> & { registrationNo: string } =>
-      typeof a.registrationNo === "string" && a.registrationNo.length > 0
+  // 퇴역(RETIRED) 기체는 신규 배정에서 제외. 단 이미 이 스케줄에 배정된 기체는 유지(편집 호환).
+  const aircrafts = excludeRetiredAircraft(
+    (aircraftsQuery.data ?? []).filter(
+      (a): a is NonNullable<typeof a> & { registrationNo: string } =>
+        typeof a.registrationNo === "string" && a.registrationNo.length > 0
+    ),
+    form.aircraftId
   );
   const heliportsQuery = useHeliportList({});
   const heliports = (heliportsQuery.data ?? []).filter(
@@ -940,6 +944,23 @@ export function ScheduleDetailPanel({
   const handleRemovePassenger = async (passengerId: string) => {
     await removePassengerMutation.mutateAsync(passengerId);
     toast.success(t({ ko: "탑승객이 제거되었습니다.", en: "Passenger removed." }));
+  };
+
+  const handleUpdatePassenger = async (body: PassengerAddRequest) => {
+    try {
+      await removePassengerMutation.mutateAsync(body.passengerId);
+      await addPassengerMutation.mutateAsync(body);
+      toast.success(
+        t({ ko: "탑승객 정보가 수정되었습니다.", en: "Passenger updated." }),
+      );
+    } catch {
+      toast.error(
+        t({
+          ko: "탑승객 수정에 실패했습니다.",
+          en: "Failed to update passenger.",
+        }),
+      );
+    }
   };
 
   return (
@@ -1501,6 +1522,11 @@ export function ScheduleDetailPanel({
                   onAdd={handleAddPassenger}
                   onRemove={handleRemovePassenger}
                   isAddPending={addPassengerMutation.isPending}
+                  onUpdate={handleUpdatePassenger}
+                  isUpdatePending={
+                    addPassengerMutation.isPending ||
+                    removePassengerMutation.isPending
+                  }
                   crews={crews}
                   crewList={crewList}
                   flightSummary={{

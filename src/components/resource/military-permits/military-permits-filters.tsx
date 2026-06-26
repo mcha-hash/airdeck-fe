@@ -4,9 +4,11 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
+import { MILITARY_PERMIT_STATUS } from "@/lib/status";
 
 export interface MilitaryPermitFilterValues {
   keyword?: string;
+  status?: string;
 }
 
 interface MilitaryPermitsFiltersProps {
@@ -19,6 +21,13 @@ const config: FilterFieldConfig[] = [
     name: "keyword",
     label: { ko: "키워드", en: "Keyword" },
     placeholder: { ko: "허가번호 / 발급부대", en: "Permit No / Authority" },
+  },
+  {
+    type: "select",
+    name: "status",
+    label: { ko: "상태", en: "Status" },
+    options: ["All", ...Object.keys(MILITARY_PERMIT_STATUS)],
+    minWidth: "120px",
   },
 ];
 

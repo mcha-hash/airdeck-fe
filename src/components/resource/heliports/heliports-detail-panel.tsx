@@ -57,23 +57,21 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useTheme } from "@/components/layout/theme-provider";
 import { usePermissions } from "@/hooks/use-permissions";
-import { HELIPORT_STATUS, OPS_CLEARANCE_STATUS, getStatusConfig } from "@/lib/status";
+import { HELIPORT_STATUS } from "@/lib/status";
+import { StatusBadge } from "@/components/common/status-badge";
+import { HeliportCategoryBadge } from "./heliport-category-badge";
+import { todayInTz } from "@/lib/tz";
 
-const CLEARANCE_STATUS_OPTIONS = [
-  "ACTIVE",
-  "PENDING",
-  "EXPIRED",
-  "SUSPENDED",
-] as const;
-
-// BE enum 확정 전 기본값
+// 운영 목적 (heliportType). OFFSHORE 는 형태(heliportForm) 값이라 제외.
 const HELIPORT_TYPE_OPTIONS = [
   "PUBLIC",
   "PRIVATE",
   "HOSPITAL",
-  "OFFSHORE",
   "MILITARY",
 ] as const;
+
+// 물리적 형태 (heliportForm).
+const HELIPORT_FORM_OPTIONS = ["SURFACE", "ROOFTOP", "OFFSHORE"] as const;
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
@@ -174,6 +172,7 @@ function toRequest(h: Heliport | null): HeliportRequest {
     heliportCode: h.heliportCode ?? "",
     heliportName: h.heliportName ?? "",
     heliportType: h.heliportType,
+    heliportForm: h.heliportForm,
     region: h.region,
     address: h.address,
     latitude: h.latitude ?? DEFAULT_LAT,
@@ -182,6 +181,8 @@ function toRequest(h: Heliport | null): HeliportRequest {
     contactPhone: h.contactPhone,
     operatingHours: h.operatingHours ?? undefined,
     status: h.status ?? "ACTIVE",
+    category: h.category,
+    icaoCode: h.icaoCode,
     radiusNm: h.radiusNm,
     maxWeightTon: h.maxWeightTon,
     fuelAvailable: h.fuelAvailable ?? false,
@@ -233,6 +234,10 @@ export function HeliportsDetailPanel({
 
   const isCreating = heliport === null;
   const isBusy = isSaving || isDeleting;
+
+  // category 파생 플래그
+  const isTypeB = formData.category === "OFF_AIRPORT";
+  const isTypeA = formData.category === "REGISTERED";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -541,6 +546,25 @@ export function HeliportsDetailPanel({
 
   // Clearances
   const clearancesQuery = useClearances(heliport?.id ?? null);
+
+  // Type B: 인가 유효기간으로 status 자동 도출 후 formData.status 동기화
+  React.useEffect(() => {
+    if (!isTypeB) return;
+    const today = todayInTz();
+    const hasActive = (clearancesQuery.data ?? []).some(
+      (c) =>
+        typeof c.validFrom === "string" &&
+        typeof c.validTo === "string" &&
+        c.validFrom <= today &&
+        today <= c.validTo
+    );
+    const derived = hasActive ? "ACTIVE" : "INACTIVE";
+    setFormData((prev) => {
+      if (prev.status === derived) return prev;
+      return { ...prev, status: derived };
+    });
+  }, [isTypeB, clearancesQuery.data]);
+
   const addClearance = useAddClearance(heliport?.id ?? "");
   const updateClearance = useUpdateClearance(heliport?.id ?? "");
   const deleteClearance = useDeleteClearance(heliport?.id ?? "");
@@ -563,7 +587,6 @@ export function HeliportsDetailPanel({
         issuerCompany: found.issuerCompany,
         validFrom: found.validFrom,
         validTo: found.validTo,
-        status: (found.status === "ACTIVE" || found.status === "EXPIRED") ? found.status : undefined,
         aircraftType: found.aircraftType,
         memo: found.memo,
       });
@@ -584,7 +607,6 @@ export function HeliportsDetailPanel({
         issuerCompany: newClearance.issuerCompany?.trim() || undefined,
         validFrom: newClearance.validFrom || undefined,
         validTo: newClearance.validTo || undefined,
-        status: (newClearance.status === "ACTIVE" || newClearance.status === "EXPIRED") ? newClearance.status : undefined,
         aircraftType: newClearance.aircraftType?.trim() || undefined,
         memo: newClearance.memo?.trim() || undefined,
       });
@@ -620,7 +642,6 @@ export function HeliportsDetailPanel({
           issuerCompany: editingClearance.issuerCompany?.trim() || undefined,
           validFrom: editingClearance.validFrom || undefined,
           validTo: editingClearance.validTo || undefined,
-          status: (editingClearance.status === "ACTIVE" || editingClearance.status === "EXPIRED") ? editingClearance.status : undefined,
           aircraftType: editingClearance.aircraftType?.trim() || undefined,
           memo: editingClearance.memo?.trim() || undefined,
         },
@@ -697,23 +718,29 @@ export function HeliportsDetailPanel({
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
           <div className="flex-none px-4 pt-3 pb-2">
-            <TabsList
-              className={cn("grid w-full", isCreating ? "grid-cols-3" : "grid-cols-5")}
-            >
-              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
-              <TabsTrigger value="geographic">{t({ ko: "위치", en: "Geographic" })}</TabsTrigger>
-              <TabsTrigger value="facilities">{t({ ko: "시설", en: "Facilities" })}</TabsTrigger>
-              {!isCreating ? (
-                <TabsTrigger value="clearances">
-                  {clearancesQuery.isPending
-                    ? t({ ko: "인가", en: "Clearances" })
-                    : `${t({ ko: "인가", en: "Clearances" })} (${clearancesQuery.data?.length ?? 0})`}
-                </TabsTrigger>
-              ) : null}
-              {!isCreating ? (
-                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
-              ) : null}
-            </TabsList>
+            {/* 탭 개수: 프로필+위치+시설(3) + 인가(조건부) + 시스템(조건부) */}
+            {(() => {
+              const showClearancesTab = !isCreating && !isTypeA;
+              const showSystemTab = !isCreating;
+              const colCount = 3 + (showClearancesTab ? 1 : 0) + (showSystemTab ? 1 : 0);
+              return (
+                <TabsList className={cn("grid w-full", `grid-cols-${colCount}`)}>
+                  <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+                  <TabsTrigger value="geographic">{t({ ko: "위치", en: "Geographic" })}</TabsTrigger>
+                  <TabsTrigger value="facilities">{t({ ko: "시설", en: "Facilities" })}</TabsTrigger>
+                  {showClearancesTab ? (
+                    <TabsTrigger value="clearances">
+                      {clearancesQuery.isPending
+                        ? t({ ko: "인가", en: "Clearances" })
+                        : `${t({ ko: "인가", en: "Clearances" })} (${clearancesQuery.data?.length ?? 0})`}
+                    </TabsTrigger>
+                  ) : null}
+                  {showSystemTab ? (
+                    <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                  ) : null}
+                </TabsList>
+              );
+            })()}
           </div>
 
           <ScrollArea className="flex-1 min-h-0">
@@ -801,6 +828,59 @@ export function HeliportsDetailPanel({
                         </SelectContent>
                       </Select>
                     </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="heliportForm" className="text-xs font-medium text-muted-foreground">{t({ ko: "형태", en: "Form" })}</Label>
+                      <Select
+                        value={formData.heliportForm ?? ""}
+                        onValueChange={(v) => update("heliportForm", v || undefined)}
+                      >
+                        <SelectTrigger id="heliportForm" className="h-9 text-sm">
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {HELIPORT_FORM_OPTIONS.map((f) => (
+                            <SelectItem key={f} value={f}>{f}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">{t({ ko: "분류", en: "Category" })}</Label>
+                      <Select
+                        value={formData.category ?? ""}
+                        onValueChange={(v) => update("category", v || undefined)}
+                      >
+                        <SelectTrigger id="category" className="h-9 text-sm">
+                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="REGISTERED">
+                            <span className="flex items-center gap-1.5">
+                              <HeliportCategoryBadge category="REGISTERED" />
+                              {t({ ko: "정규/ICAO", en: "Registered/ICAO" })}
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="OFF_AIRPORT">
+                            <span className="flex items-center gap-1.5">
+                              <HeliportCategoryBadge category="OFF_AIRPORT" />
+                              {t({ ko: "장외", en: "Off-Airport" })}
+                            </span>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {isTypeA ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="icaoCode" className="text-xs font-medium text-muted-foreground">{t({ ko: "ICAO 코드", en: "ICAO Code" })}</Label>
+                        <Input
+                          id="icaoCode"
+                          value={formData.icaoCode ?? ""}
+                          onChange={(e) => update("icaoCode", e.target.value || undefined)}
+                          placeholder="RKSI"
+                          className="h-9 text-sm font-mono"
+                        />
+                      </div>
+                    ) : null}
                     <div className="space-y-1.5 col-span-2">
                       <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t({ ko: "주소", en: "Address" })}</Label>
                       <Input
@@ -812,19 +892,25 @@ export function HeliportsDetailPanel({
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t({ ko: "상태", en: "Status" })}</Label>
-                      <Select
-                        value={formData.status ?? "ACTIVE"}
-                        onValueChange={(v) => update("status", v)}
-                      >
-                        <SelectTrigger className="h-9 text-sm">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.keys(HELIPORT_STATUS).map((k) => (
-                            <SelectItem key={k} value={k}>{k}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      {isTypeB ? (
+                        <div className="flex h-9 items-center">
+                          <StatusBadge config={HELIPORT_STATUS} value={formData.status ?? "INACTIVE"} />
+                        </div>
+                      ) : (
+                        <Select
+                          value={formData.status ?? "ACTIVE"}
+                          onValueChange={(v) => update("status", v)}
+                        >
+                          <SelectTrigger className="h-9 text-sm">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.keys(HELIPORT_STATUS).map((k) => (
+                              <SelectItem key={k} value={k}>{k}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당 전화", en: "Contact Phone" })}</Label>
@@ -1123,7 +1209,7 @@ export function HeliportsDetailPanel({
               </TabsContent>
 
               {/* ── Clearances 탭 ── */}
-              {!isCreating && heliport?.id ? (
+              {!isCreating && !isTypeA && heliport?.id ? (
                 <TabsContent value="clearances" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <div className="flex items-center justify-between gap-2">
@@ -1203,14 +1289,6 @@ export function HeliportsDetailPanel({
                                         <span className="text-xs font-mono text-muted-foreground">
                                           {c.clearanceNo}
                                         </span>
-                                      ) : null}
-                                      {c.status ? (
-                                        <Badge
-                                          variant="outline"
-                                          className={cn("text-xs h-5", getStatusConfig(OPS_CLEARANCE_STATUS, c.status).color)}
-                                        >
-                                          {c.status}
-                                        </Badge>
                                       ) : null}
                                       {c.aircraftType ? (
                                         <Badge
@@ -1350,28 +1428,6 @@ export function HeliportsDetailPanel({
                                           }
                                           className="h-9"
                                         />
-                                      </div>
-                                      <div className="space-y-1.5">
-                                        <Label className="text-xs font-medium text-muted-foreground">
-                                          {t({ ko: "상태", en: "Status" })}
-                                        </Label>
-                                        <Select
-                                          value={editingClearance.status ?? ""}
-                                          onValueChange={(v) =>
-                                            updateEditingClearance("status", (v === "ACTIVE" || v === "EXPIRED") ? v : undefined)
-                                          }
-                                        >
-                                          <SelectTrigger className="h-9 text-sm">
-                                            <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
-                                          </SelectTrigger>
-                                          <SelectContent>
-                                            {CLEARANCE_STATUS_OPTIONS.map((s) => (
-                                              <SelectItem key={s} value={s}>
-                                                {s}
-                                              </SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
                                       </div>
                                       <div className="space-y-1.5 col-span-2">
                                         <Label
@@ -1585,28 +1641,6 @@ export function HeliportsDetailPanel({
                               }
                               className="h-9"
                             />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-xs font-medium text-muted-foreground">
-                              {t({ ko: "상태", en: "Status" })}
-                            </Label>
-                            <Select
-                              value={newClearance.status ?? ""}
-                              onValueChange={(v) =>
-                                updateNewClearance("status", (v === "ACTIVE" || v === "EXPIRED") ? v : undefined)
-                              }
-                            >
-                              <SelectTrigger className="h-9 text-sm">
-                                <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {CLEARANCE_STATUS_OPTIONS.map((s) => (
-                                  <SelectItem key={s} value={s}>
-                                    {s}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
                           </div>
                           <div className="space-y-1.5 col-span-2">
                             <Label

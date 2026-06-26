@@ -1,11 +1,10 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Building2, User, Phone, Mail, MapPin, StickyNote } from "lucide-react";
 import type { Company } from "@/services/company";
 import { StatusBadge } from "@/components/common/status-badge";
-import { COMPANY_STATUS } from "@/lib/status";
+import { COMPANY_STATUS, COMPANY_CATEGORY } from "@/lib/status";
 
 interface ClientCardProps {
   client: Company;
@@ -38,9 +37,7 @@ export function ClientCard({ client, isSelected, onSelect }: ClientCardProps) {
           ) : null}
           <div className="flex items-center gap-1 shrink-0">
             {client.category ? (
-              <Badge variant="outline" className="font-normal h-5 text-xs px-1.5">
-                {client.category}
-              </Badge>
+              <StatusBadge config={COMPANY_CATEGORY} value={client.category.toUpperCase()} />
             ) : null}
             {client.status ? (
               <StatusBadge

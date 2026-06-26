@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Building2, UserCircle, Phone, Mail, Crown } from "lucide-react";
+import { Building2, UserCircle, Phone, Mail } from "lucide-react";
 import { usePassengerPhoto, type Passenger } from "@/services/passenger";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
@@ -11,6 +11,7 @@ import { NationalityFlag } from "@/components/common/nationality-flag";
 import { useLanguage } from "@/components/layout/language-provider";
 import { getStatusConfig, PASSENGER_INTERNAL_EXTERNAL } from "@/lib/status";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
+import { VipTypeBadge } from "./vip-type-badge";
 
 interface PassengerCardProps {
   passenger: Passenger;
@@ -96,15 +97,7 @@ export function PassengerCard({
                     {intExtBadge.label}
                   </Badge>
                 ) : null}
-                {passenger.vipType ? (
-                  <Badge
-                    variant="outline"
-                    className="h-5 text-xs px-1.5 font-normal shrink-0 gap-1 bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
-                  >
-                    <Crown className="h-3 w-3 shrink-0" />
-                    {vipTypeName ?? passenger.vipType}
-                  </Badge>
-                ) : null}
+                <VipTypeBadge code={passenger.vipType} name={vipTypeName} />
               </div>
 
               {/* 메타 행: 아이콘 prefix (기존 컴팩트 구조 유지) */}

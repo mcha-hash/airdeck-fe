@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Download,
   Loader2,
+  Pencil,
 } from "lucide-react";
 import { ComboboxHybrid } from "@/components/ui/custom/combobox-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -96,6 +97,9 @@ interface SchedulePaxTabProps {
     etd?: string;
     eta?: string;
   };
+  /** 탑승객 편집 핸들러 — remove+add 시퀀스. 미전달 시 편집 버튼 미노출(기존 호출처 호환). */
+  onUpdate?: (body: PassengerAddRequest) => Promise<void>;
+  isUpdatePending?: boolean;
 }
 
 export function SchedulePaxTab({
@@ -111,6 +115,8 @@ export function SchedulePaxTab({
   crews = [],
   crewList = [],
   flightSummary,
+  onUpdate,
+  isUpdatePending,
 }: SchedulePaxTabProps) {
   const { t } = useLanguage();
 
@@ -122,6 +128,13 @@ export function SchedulePaxTab({
     Partial<PassengerAddRequest>
   >({ passengerName: "" });
   const [removeTarget, setRemoveTarget] = React.useState<string | null>(null);
+
+  // 편집 다이얼로그 — 어떤 row 를 편집 중인지 + 4개 임시 필드
+  const [editTarget, setEditTarget] =
+    React.useState<SchedulePassengerEntry | null>(null);
+  const [editForm, setEditForm] = React.useState<Partial<PassengerAddRequest>>(
+    {},
+  );
 
   // 신규 탑승객 — 마스터 등록용 인라인 입력
   // 마스터에 없는 이름을 콤보박스에 자유 입력하면 노출. 이메일은 PK(자연키)라 필수,
@@ -256,6 +269,24 @@ export function SchedulePaxTab({
     );
   };
 
+  // ─── 탑승객 편집 저장 — remove+add 시퀀스는 부모(onUpdate)가 담당 ──────────
+  const handleEditSave = async () => {
+    if (!editTarget?.passengerId || !onUpdate) return;
+    try {
+      await onUpdate({
+        passengerId: editTarget.passengerId,
+        passengerName: editTarget.passengerName ?? "",
+        passengerWeight: editForm.passengerWeight,
+        baggageWeight: editForm.baggageWeight,
+        seatNo: editForm.seatNo,
+        cabinZone: editForm.cabinZone ?? null,
+      });
+      setEditTarget(null);
+    } catch {
+      // 에러 토스트는 onUpdate(부모)에서 처리 — 다이얼로그 유지
+    }
+  };
+
   // ─── 메일 발송 — 수신자 후보 + 본문 빌더 + 핸들러 ─────────────────────────
   // crew master employeeNo lookup — email/이름 enrich 에 사용
   const crewByEmpNo = new Map<string, (typeof crewList)[number]>();
@@ -280,11 +311,16 @@ export function SchedulePaxTab({
 
   // 다이얼로그 오픈 시 — email 있는 recipients 전원 초기 체크.
   // ref 가드로 dialog 가 열릴 때 한 번만 초기화 (사용자 토글 보존).
+  // recipientCandidatesRef 로 최신 목록 추적 — dep 은 mailDialogOpen 만 유지.
+  const recipientCandidatesRef = React.useRef(recipientCandidates);
+  React.useEffect(() => {
+    recipientCandidatesRef.current = recipientCandidates;
+  });
   const prevDialogOpenRef = React.useRef(false);
   React.useEffect(() => {
     if (mailDialogOpen && !prevDialogOpenRef.current) {
       const initial = new Set<string>();
-      for (const r of recipientCandidates) {
+      for (const r of recipientCandidatesRef.current) {
         if (r.email) initial.add(r.email);
       }
       setSelectedEmails(initial);
@@ -292,7 +328,6 @@ export function SchedulePaxTab({
       setExtraEmailInput("");
     }
     prevDialogOpenRef.current = mailDialogOpen;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mailDialogOpen]);
 
   const toggleRecipient = (email: string) => {
@@ -530,15 +565,19 @@ export function SchedulePaxTab({
     React.useState<PassengerManifestType>("REGULAR");
 
   // 다이얼로그 open 시 기본 탑승객/manifest type 세팅
+  // passengersRef 로 최신 passengers 추적 — dep 은 paxPreviewOpen 만 유지.
+  const passengersRef = React.useRef(passengers);
+  React.useEffect(() => {
+    passengersRef.current = passengers;
+  });
   React.useEffect(() => {
     if (!paxPreviewOpen) return;
-    const firstId = passengers.find(
+    const firstId = passengersRef.current.find(
       (p) => typeof p.passengerId === "string" && p.passengerId.length > 0,
     )?.passengerId;
     setPaxUploadPassengerId(firstId ?? "");
     setPaxUploadManifestType("REGULAR");
     // 다이얼로그 open/close 만 트리거. 데이터 변경 시 재생성하려면 사용자가 닫고 다시 열면 됨.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paxPreviewOpen]);
 
   // 메일 다이얼로그 "① PDF 다운로드" — 즉석 생성 후 다운로드 (미리보기 다이얼로그 외부 호출).
@@ -1141,18 +1180,52 @@ export function SchedulePaxTab({
                           </td>
                           {/* 액션 */}
                           <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                              onClick={() =>
-                                p.passengerId && setRemoveTarget(p.passengerId)
-                              }
-                              disabled={!p.passengerId}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <div className="flex items-center justify-center gap-1">
+                              {onUpdate && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted"
+                                  onClick={() => {
+                                    setEditTarget(p);
+                                    setEditForm({
+                                      seatNo: p.seatNo ?? "",
+                                      cabinZone: p.cabinZone ?? undefined,
+                                      passengerWeight:
+                                        typeof p.passengerWeight === "number"
+                                          ? p.passengerWeight
+                                          : undefined,
+                                      baggageWeight:
+                                        typeof p.baggageWeight === "number"
+                                          ? p.baggageWeight
+                                          : undefined,
+                                    });
+                                  }}
+                                  disabled={!p.passengerId}
+                                  data-testid={`edit-passenger-button-${rowTestId}`}
+                                  aria-label={t({
+                                    ko: "탑승객 편집",
+                                    en: "Edit passenger",
+                                  })}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                onClick={() =>
+                                  p.passengerId &&
+                                  setRemoveTarget(p.passengerId)
+                                }
+                                disabled={!p.passengerId}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1164,6 +1237,155 @@ export function SchedulePaxTab({
           )}
         </>
       )}
+
+      {/* 탑승객 편집 다이얼로그 — 좌석/객실존/체중/수하물 4필드 편집 (remove+add 방식) */}
+      <Dialog
+        open={!!editTarget}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null);
+        }}
+      >
+        <DialogContent
+          className="sm:max-w-sm"
+          data-testid="passenger-edit-dialog"
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-4 w-4 text-primary" />
+              {t({ ko: "탑승객 정보 편집", en: "Edit Passenger" })}
+            </DialogTitle>
+            <DialogDescription>
+              {editTarget?.passengerName ?? editTarget?.passengerId ?? "-"}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {/* boarding status 초기화 안내 */}
+            <div className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+              {t({
+                ko: "저장 시 탑승 상태(boarding status)가 초기화됩니다.",
+                en: "Boarding status will be reset on save.",
+              })}
+            </div>
+
+            {/* 좌석 번호 */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "좌석 번호", en: "Seat No" })}
+              </Label>
+              <Input
+                value={editForm.seatNo ?? ""}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, seatNo: e.target.value })
+                }
+                className="h-9 text-sm"
+                data-testid="passenger-edit-seat-no"
+              />
+            </div>
+
+            {/* 객실 존 */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "객실 존 (W&B)", en: "Cabin Zone (W&B)" })}
+              </Label>
+              <Select
+                value={editForm.cabinZone ?? "__none__"}
+                onValueChange={(v) =>
+                  setEditForm({
+                    ...editForm,
+                    cabinZone:
+                      v === "__none__" ? undefined : (v as CabinZone),
+                  })
+                }
+              >
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue
+                    placeholder={t({ ko: "미지정", en: "Unassigned" })}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">
+                    {t({ ko: "미지정", en: "Unassigned" })}
+                  </SelectItem>
+                  {CABIN_ZONES.map((z) => (
+                    <SelectItem key={z} value={z}>
+                      {statusLabel(t, CABIN_ZONE[z].label)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 체중 */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "체중 (kg)", en: "Weight (kg)" })}
+              </Label>
+              <Input
+                type="number"
+                min={0}
+                value={editForm.passengerWeight ?? ""}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    passengerWeight:
+                      e.target.value === ""
+                        ? undefined
+                        : Number(e.target.value),
+                  })
+                }
+                className="h-9 text-sm"
+                data-testid="passenger-edit-weight"
+              />
+            </div>
+
+            {/* 수하물 */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "수하물 (kg)", en: "Baggage (kg)" })}
+              </Label>
+              <Input
+                type="number"
+                min={0}
+                value={editForm.baggageWeight ?? ""}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    baggageWeight:
+                      e.target.value === ""
+                        ? undefined
+                        : Number(e.target.value),
+                  })
+                }
+                className="h-9 text-sm"
+                data-testid="passenger-edit-baggage"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditTarget(null)}
+              disabled={isUpdatePending}
+            >
+              {t({ ko: "취소", en: "Cancel" })}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleEditSave}
+              disabled={isUpdatePending}
+              data-testid="passenger-edit-save"
+            >
+              {isUpdatePending && (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              )}
+              {t({ ko: "저장", en: "Save" })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* PAX manifest 미리보기 다이얼로그 — 공용 PdfPreviewDialog + 우측 컨트롤(rightPanel) */}
       <PdfPreviewDialog

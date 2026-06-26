@@ -18,6 +18,22 @@ export interface AircraftListParams {
   keyword?: string;
 }
 
+/**
+ * 운영 선택 UI(스케줄·전세·문서 작성, Fleet 타임라인)에서 노출할 기체만 남긴다.
+ * RETIRED(퇴역) 기체는 제외하되, keepId(이미 배정된 기체의 registrationNo)는
+ * status 와 무관하게 유지해 기존 스케줄 편집 시 선택값이 사라지지 않게 한다.
+ * resource/fleet 관리 화면은 전체를 봐야 하므로 이 헬퍼를 쓰지 않는다.
+ */
+export function excludeRetiredAircraft<
+  T extends { status?: string; registrationNo?: string },
+>(list: T[], keepId?: string): T[] {
+  return list.filter(
+    (a) =>
+      (a.status ?? "").toUpperCase() !== "RETIRED" ||
+      (!!keepId && a.registrationNo === keepId)
+  );
+}
+
 const BASE = "/api/v1/aircrafts";
 
 export const aircraftKeys = {

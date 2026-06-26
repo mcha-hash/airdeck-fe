@@ -20,6 +20,10 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 describe("PassengersPage", () => {
   beforeEach(() => {
     getMock.mockReset();

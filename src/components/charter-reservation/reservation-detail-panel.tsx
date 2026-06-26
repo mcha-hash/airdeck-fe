@@ -59,7 +59,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
 import { useHeliportList } from "@/services/heliport";
-import { useAircraftList } from "@/services/aircraft";
+import { useAircraftList, excludeRetiredAircraft } from "@/services/aircraft";
 import { useCrewList } from "@/services/crew";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 import { findCrewBySeat } from "@/lib/crew-seat";
@@ -1372,7 +1372,11 @@ export function ReservationDetailPanel({
                                 />
                               </SelectTrigger>
                               <SelectContent>
-                                {aircrafts.map((a) => (
+                                {/* 퇴역(RETIRED) 기체 제외, 단 이미 배정된 기체는 유지(편집 호환) */}
+                                {excludeRetiredAircraft(
+                                  aircrafts,
+                                  scheduleForm.aircraftId,
+                                ).map((a) => (
                                   <SelectItem
                                     key={a.registrationNo}
                                     value={a.registrationNo}

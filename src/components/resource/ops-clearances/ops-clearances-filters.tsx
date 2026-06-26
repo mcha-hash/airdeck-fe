@@ -4,9 +4,11 @@ import {
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
+import { OPS_CLEARANCE_STATUS } from "@/lib/status";
 
 export interface OpsClearanceFilterValues {
   keyword?: string;
+  status?: string;
 }
 
 interface OpsClearancesFiltersProps {
@@ -19,6 +21,13 @@ const config: FilterFieldConfig[] = [
     name: "keyword",
     label: { ko: "키워드", en: "Keyword" },
     placeholder: { ko: "허가번호 / 승인자 / 스케줄", en: "Clearance No / Approver / Schedule" },
+  },
+  {
+    type: "select",
+    name: "status",
+    label: { ko: "상태", en: "Status" },
+    options: ["All", ...Object.keys(OPS_CLEARANCE_STATUS)],
+    minWidth: "120px",
   },
 ];
 

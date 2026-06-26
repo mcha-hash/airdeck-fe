@@ -69,8 +69,8 @@ const BARS: BarConfig[] = [
   {
     labelKo: "공중비행",
     labelEn: "Flight",
-    formulaKo: "= ATA − ATD",
-    formulaEn: "= ATA − ATD",
+    formulaKo: "ATA − ATD",
+    formulaEn: "ATA − ATD",
     colorClass:
       "bg-violet-500/15 dark:bg-violet-500/25 border border-violet-500/30",
     textClass: "text-violet-700 dark:text-violet-200",
@@ -78,8 +78,8 @@ const BARS: BarConfig[] = [
   {
     labelKo: "승무",
     labelEn: "Crew",
-    formulaKo: "= 엔진시동 ~ 엔진정지",
-    formulaEn: "= Engine On ~ Off",
+    formulaKo: "엔진시동 ~ 엔진정지",
+    formulaEn: "Engine On ~ Off",
     colorClass:
       "bg-emerald-500/15 dark:bg-emerald-500/25 border border-emerald-500/30",
     textClass: "text-emerald-700 dark:text-emerald-200",
@@ -87,16 +87,16 @@ const BARS: BarConfig[] = [
   {
     labelKo: "비행근무",
     labelEn: "Flight Duty",
-    formulaKo: "= 출두 ~ 엔진정지",
-    formulaEn: "= Report ~ Engine Off",
+    formulaKo: "출두 ~ 엔진정지",
+    formulaEn: "Report ~ Engine Off",
     colorClass: "bg-sky-500/15 dark:bg-sky-500/25 border border-sky-500/30",
     textClass: "text-sky-700 dark:text-sky-200",
   },
   {
     labelKo: "근무",
     labelEn: "Duty",
-    formulaKo: "= 출두 ~ 브리핑",
-    formulaEn: "= Report ~ Briefing",
+    formulaKo: "출두 ~ 브리핑",
+    formulaEn: "Report ~ Briefing",
     colorClass:
       "bg-amber-500/15 dark:bg-amber-500/25 border border-amber-500/30",
     textClass: "text-amber-700 dark:text-amber-200",
@@ -307,37 +307,40 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
                     >
                       {minutesToTimeStr(range.start)}
                     </span>
-                    {/* 구간명 + 수식 */}
-                    <span
-                      className={cn("text-xs font-medium shrink-0", bar.textClass)}
-                    >
-                      {t({ ko: bar.labelKo, en: bar.labelEn })}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-xs truncate shrink min-w-0 opacity-60",
-                        bar.textClass,
-                      )}
-                    >
-                      {t({ ko: bar.formulaKo, en: bar.formulaEn })}
-                    </span>
-                    {/* 소요 시간 (HH:mm) */}
-                    {range.durationMin !== undefined && (
+                    {/* 가운데 그룹 — 구간명 = 소요시간 (수식). 시작/끝 시각 사이를 채워 중앙 정렬. */}
+                    <span className="flex-1 min-w-0 flex items-center justify-center gap-1.5 overflow-hidden">
                       <span
                         className={cn(
-                          "text-xs font-mono tabular-nums font-semibold ml-auto shrink-0",
+                          "text-xs font-medium shrink-0",
                           bar.textClass,
                         )}
                       >
-                        {minutesToTimeStr(range.durationMin)}
+                        {t({ ko: bar.labelKo, en: bar.labelEn })}
                       </span>
-                    )}
+                      {range.durationMin !== undefined && (
+                        <span
+                          className={cn(
+                            "text-xs font-mono tabular-nums font-semibold shrink-0",
+                            bar.textClass,
+                          )}
+                        >
+                          = {minutesToTimeStr(range.durationMin)}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          "text-xs truncate min-w-0 opacity-60",
+                          bar.textClass,
+                        )}
+                      >
+                        ({t({ ko: bar.formulaKo, en: bar.formulaEn })})
+                      </span>
+                    </span>
                     {/* 끝 시각 (막대 오른쪽 끝 = 구간 종료 마일스톤) */}
                     <span
                       className={cn(
                         "text-xs font-mono tabular-nums shrink-0 opacity-70",
                         bar.textClass,
-                        range.durationMin === undefined && "ml-auto",
                       )}
                     >
                       {minutesToTimeStr(range.end)}
@@ -353,8 +356,8 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
       {/* 하단 캡션 */}
       <p className="text-xs text-muted-foreground">
         {t({
-          ko: "※ ATD/ATA 앵커 fallback: 엔진시각·출두·브리핑 결측 시 경계가 ATD/ATA로 수축합니다.",
-          en: "※ ATD/ATA anchor fallback: missing engine/report/briefing times collapse the boundary to ATD/ATA.",
+          ko: "※ 엔진·출두·브리핑 시각이 없으면 해당 구간은 ATD·ATA 기준으로 표시됩니다.",
+          en: "※ If engine, report, or briefing times are missing, those segments fall back to ATD/ATA.",
         })}
       </p>
     </div>

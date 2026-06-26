@@ -9,16 +9,22 @@ interface StatusBadgeProps {
   config: Record<string, StatusConfig>;
   value: string | undefined;
   className?: string;
+  /**
+   * 맵 label 대신 표시할 텍스트(코드 약어 등). 색상·아이콘은 config 기반 유지.
+   * 예: crew 역할/임무를 좁은 grid 에서 "C"/"F" 약어로 보여주되 색상은 맵에서 가져올 때.
+   */
+  label?: string;
 }
 
-export function StatusBadge({ config, value, className }: StatusBadgeProps) {
+export function StatusBadge({ config, value, className, label }: StatusBadgeProps) {
   const { t } = useLanguage();
   const resolved = getStatusConfig(config, value);
   const Icon = resolved.icon;
 
-  // label 이 string 이면 그대로, LangMap 이면 현재 언어로 해석
+  // label prop 이 있으면 우선(약어 등), 없으면 맵 label(string 그대로 / LangMap 은 현재 언어로 해석)
   const labelText =
-    typeof resolved.label === "string" ? resolved.label : t(resolved.label);
+    label ??
+    (typeof resolved.label === "string" ? resolved.label : t(resolved.label));
 
   return (
     <Badge

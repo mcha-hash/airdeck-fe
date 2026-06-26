@@ -195,11 +195,17 @@ export function WbManifestCalculator({
   // id 가 동일하면 effect 미실행 → 사용자 입력 자동 보존. id 가 변경(undefined→A 또는 A→B)될 때만
   // 한 번 hydrate. 이전 dedup ref 패턴은 Strict Mode dual mount + selectedWb reference instability
   // 와 결합해 race 가 발생했으므로 dep 자체로 dedup 책임을 옮긴다.
+  // selectedWbRef 로 최신 selectedWb 를 추적 — effect dep 은 .id 만 유지하면서 최신 데이터 접근.
+  const selectedWbRef = React.useRef(selectedWb);
   React.useEffect(() => {
-    if (!selectedWb) return;
-    setFuelKg(selectedWb.load?.fuelKg ?? 0);
-    setBaggageKg(selectedWb.load?.baggageKg ?? 0);
-    const rawZones = (selectedWb.load?.paxZones ?? []) as Array<{
+    selectedWbRef.current = selectedWb;
+  });
+  React.useEffect(() => {
+    const wb = selectedWbRef.current;
+    if (!wb) return;
+    setFuelKg(wb.load?.fuelKg ?? 0);
+    setBaggageKg(wb.load?.baggageKg ?? 0);
+    const rawZones = (wb.load?.paxZones ?? []) as Array<{
       zone?: string;
       count?: number;
     }>;
@@ -210,7 +216,6 @@ export function WbManifestCalculator({
       setPaxMid(zoneCount("mid"));
       setPaxAft(zoneCount("aft"));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedWb?.id]);
 
   // ScheduleResponse.departureFuel default hydrate — selectedWb 가 없을 때 (= 새 W&B 작성 모드)
@@ -367,20 +372,29 @@ export function WbManifestCalculator({
   // dep 에 그대로 두면 emit → 부모 setState → re-render → 새 객체 → 또 emit … 무한 루프.
   // 해결: input primitive(paxFwd/paxMid/paxAft/baggageKg/fuelKg/variant.id) 만 dep.
   // result 가 input 변경 없이 새 reference 만 만들어지는 경우는 무시한다 (값은 동일).
-  // 핸들러는 ref 로 최신 onPreviewDataChange 추적 — 부모가 다른 callback 을 넘기는 회귀에도 안전.
+  // 핸들러/객체는 ref 로 최신값 추적 — 부모가 다른 callback 을 넘기는 회귀에도 안전.
   const onPreviewDataChangeRef = React.useRef(onPreviewDataChange);
   React.useEffect(() => {
     onPreviewDataChangeRef.current = onPreviewDataChange;
   });
+  const variantRef = React.useRef(variant);
+  React.useEffect(() => {
+    variantRef.current = variant;
+  });
+  const resultRef = React.useRef(result);
+  React.useEffect(() => {
+    resultRef.current = result;
+  });
   React.useEffect(() => {
     const emit = onPreviewDataChangeRef.current;
     if (!emit) return;
-    if (!variant || !result) {
+    const v = variantRef.current;
+    const r = resultRef.current;
+    if (!v || !r) {
       emit(null);
       return;
     }
-    emit({ variant, result, flightDate, scheduleNo });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    emit({ variant: v, result: r, flightDate, scheduleNo });
   }, [
     variant?.id,
     paxFwd,

@@ -4,6 +4,7 @@ import * as React from "react";
 import type { ElementType } from "react";
 import Link from "next/link";
 import {
+  Archive,
   CheckCircle2,
   ChevronDown,
   Plane,
@@ -66,7 +67,12 @@ const DUE_TONE_CLASS: Record<DueTone, string> = {
   muted: "text-muted-foreground",
 };
 
-type GroupKey = "AVAILABLE" | "IN_FLIGHT" | "MAINTENANCE" | "GROUNDED";
+type GroupKey =
+  | "AVAILABLE"
+  | "IN_FLIGHT"
+  | "MAINTENANCE"
+  | "GROUNDED"
+  | "RETIRED";
 
 const GROUP_META: Record<
   GroupKey,
@@ -96,6 +102,11 @@ const GROUP_META: Record<
     icon: ShieldAlert,
     iconClass: "text-red-600 dark:text-red-400",
   },
+  RETIRED: {
+    label: { ko: "퇴역", en: "Retired" },
+    icon: Archive,
+    iconClass: "text-slate-500 dark:text-slate-400",
+  },
 };
 
 const GROUP_ORDER: GroupKey[] = [
@@ -103,6 +114,7 @@ const GROUP_ORDER: GroupKey[] = [
   "IN_FLIGHT",
   "MAINTENANCE",
   "GROUNDED",
+  "RETIRED",
 ];
 
 // ── 헬퍼 (모듈 스코프) ──────────────────────────────────────────────────────
@@ -112,6 +124,7 @@ function groupKeyOf(status: string | undefined): GroupKey {
   if (s === "AVAILABLE") return "AVAILABLE";
   if (s === "IN_FLIGHT") return "IN_FLIGHT";
   if (s === "MAINTENANCE") return "MAINTENANCE";
+  if (s === "RETIRED") return "RETIRED";
   return "GROUNDED";
 }
 
@@ -185,6 +198,7 @@ export function AircraftStatusPanel() {
     IN_FLIGHT: [],
     MAINTENANCE: [],
     GROUNDED: [],
+    RETIRED: [],
   };
   for (const ac of aircrafts ?? []) {
     grouped[groupKeyOf(ac.status)].push(ac);
@@ -214,6 +228,8 @@ export function AircraftStatusPanel() {
 
   const liveTextFor = (ac: Aircraft, schedules: Schedule[]): string => {
     const key = groupKeyOf(ac.status);
+    // 퇴역 기체는 운항·정비 정보가 무의미 — 라이브 텍스트 비움.
+    if (key === "RETIRED") return "—";
     // 정비·운항정지 기체는 운항 정보 대신 사유(memo)를 노출. 복구 예정일 필드는
     // BE 에 없어 표시 불가 — 사유 + 다음 점검·만료(우측 배지)로 대체한다.
     if (key === "MAINTENANCE" || key === "GROUNDED") {

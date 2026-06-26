@@ -21,6 +21,10 @@ import { useScheduleList, formatScheduleLabel } from "@/services/schedule";
 import { useLanguage } from "@/components/layout/language-provider";
 
 
+function normalizeSelect(value?: string) {
+  return !value || value === "All" ? undefined : value;
+}
+
 function OpsClearancesPageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
@@ -29,6 +33,7 @@ function OpsClearancesPageInner() {
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [keyword, setKeyword] = React.useState<string>("");
+  const [status, setStatus] = React.useState<string | undefined>(undefined);
 
   const listQuery = useOpsClearanceList({
     keyword: keyword || undefined,
@@ -68,10 +73,17 @@ function OpsClearancesPageInner() {
   const updateMutation = useUpdateOpsClearance();
   const deleteMutation = useDeleteOpsClearance();
 
-  const items = listQuery.data ?? [];
+  // status 는 BE ListParams 미지원 → 클라이언트 useMemo 필터로 처리.
+  // ?id= 자동선택은 listQuery.data(raw) 기준 유지.
+  const items = React.useMemo(() => {
+    const raw = listQuery.data ?? [];
+    if (!status) return raw;
+    return raw.filter((c) => (c.status ?? "").toUpperCase() === status);
+  }, [listQuery.data, status]);
 
   const handleFilter = (filters: OpsClearanceFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
+    setStatus(normalizeSelect(filters.status));
   };
 
   const handleSave = async (request: OpsClearanceRequest, clearanceNo?: string) => {

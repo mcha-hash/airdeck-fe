@@ -68,6 +68,7 @@ function FleetSchedulePageInner() {
               onStartDateChange={setTimelineStartDate}
               initialStartDate={initialStartDate}
               highlightedScheduleId={focusScheduleId}
+              isLoading={aircraftQuery.isPending || scheduleQuery.isPending}
             />
           )}
         </div>

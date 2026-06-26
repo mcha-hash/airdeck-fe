@@ -132,7 +132,7 @@ export function PdfPreviewDialog({
       setLoading(false);
     };
     // 의도적으로 open 만 dep — 호출부가 새 데이터로 미리보기 갱신하려면 다이얼로그 닫고 다시 열기.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // generateRef 는 stable ref — dep 불필요.
   }, [open]);
 
   const handleDownload = () => {

@@ -22,7 +22,7 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { ClientCard } from "./client-card";
 import { StatusBadge } from "@/components/common/status-badge";
-import { COMPANY_STATUS } from "@/lib/status";
+import { COMPANY_STATUS, COMPANY_CATEGORY } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 
@@ -76,7 +76,15 @@ export function ClientsListPanel({
         cell: (c) => c.phone ?? c.contactPhone ?? "-",
         cellClassName: "font-mono",
       },
-      { header: t({ ko: "카테고리", en: "Category" }), cell: (c) => c.category ?? "-" },
+      {
+        header: t({ ko: "카테고리", en: "Category" }),
+        cell: (c) =>
+          c.category ? (
+            <StatusBadge config={COMPANY_CATEGORY} value={c.category.toUpperCase()} />
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          ),
+      },
       {
         header: t({ ko: "상태", en: "Status" }),
         cell: (c) => (

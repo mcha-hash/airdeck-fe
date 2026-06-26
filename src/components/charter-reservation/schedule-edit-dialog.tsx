@@ -33,7 +33,7 @@ import {
   type Schedule,
   type ScheduleRequest,
 } from "@/services/schedule";
-import { useAircraftList } from "@/services/aircraft";
+import { useAircraftList, excludeRetiredAircraft } from "@/services/aircraft";
 import { useHeliportList } from "@/services/heliport";
 import { useLanguage } from "@/components/layout/language-provider";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
@@ -218,7 +218,8 @@ export function ScheduleEditDialog({
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {aircrafts.map((a) => (
+                    {/* 퇴역(RETIRED) 기체 제외, 단 이미 배정된 기체는 유지(편집 호환) */}
+                    {excludeRetiredAircraft(aircrafts, form.aircraftId).map((a) => (
                       <SelectItem
                         key={a.registrationNo}
                         value={a.registrationNo}

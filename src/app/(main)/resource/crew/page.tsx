@@ -33,6 +33,8 @@ function CrewPageInner() {
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
   const [crewRole, setCrewRole] = React.useState<string | undefined>(undefined);
+  // mission 은 BE 미지원 → 클라이언트 필터링
+  const [mission, setMission] = React.useState<string | undefined>(undefined);
 
   const listQuery = useCrewList({
     keyword: keyword || undefined,
@@ -63,12 +65,20 @@ function CrewPageInner() {
   const updateMutation = useUpdateCrew();
   const deleteMutation = useDeleteCrew();
 
-  const items = listQuery.data ?? [];
+  // mission 클라이언트 필터: availableMission(배열) 포함 여부로 매칭
+  const items = React.useMemo(() => {
+    const raw = listQuery.data ?? [];
+    if (!mission) return raw;
+    return raw.filter((c) =>
+      (c.availableMission ?? []).map((m) => m.toUpperCase()).includes(mission)
+    );
+  }, [listQuery.data, mission]);
 
   const handleFilter = (filters: CrewFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
     setStatus(normalizeSelect(filters.status));
     setCrewRole(normalizeSelect(filters.crewRole));
+    setMission(normalizeSelect(filters.mission));
   };
 
   const handleSave = async (request: CrewRequest, id?: string) => {

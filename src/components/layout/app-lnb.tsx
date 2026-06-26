@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
   Calendar,
-  Clock,
-  Users,
+  CalendarClock,
+  Kanban,
+  UserCheck,
   Package,
   FileText,
   Settings,
@@ -17,22 +18,29 @@ import {
   SquareChartGantt,
   Building2,
   MapPin,
-  Briefcase,
-  Shield,
+  IdCard,
+  ShieldCheck,
+  KeyRound,
   SlidersHorizontal,
   Helicopter,
-  Diameter,
+  Scale,
   ClipboardList,
+  ClipboardPen,
   Notebook,
   UsersRound,
   UserCog,
-  ScrollText,
-  Navigation,
-  Stamp,
+  History,
+  Waypoints,
+  FileCheck,
+  Ticket,
   Activity,
   Award,
+  Scroll,
+  BadgeCheck,
   Crown,
   Fuel,
+  PersonStanding,
+  Users,
 } from "lucide-react";
 import {
   Sidebar,
@@ -73,17 +81,17 @@ const navItems: NavItem[] = [
   {
     title: { ko: "운항 스케줄", en: "Operational Schedule" },
     href: "/schedule",
-    icon: <Clock className="w-5 h-5" />,
+    icon: <CalendarClock className="w-5 h-5" />,
   },
   {
     title: { ko: "기단 스케줄", en: "Fleet Schedule" },
     href: "/fleet-schedule",
-    icon: <Helicopter className="w-5 h-5" />,
+    icon: <Kanban className="w-5 h-5" />,
   },
   {
     title: { ko: "승무원 스케줄", en: "Crew Schedule" },
     href: "/crew-schedule",
-    icon: <Users className="w-5 h-5" />,
+    icon: <UserCheck className="w-5 h-5" />,
   },
   {
     title: { ko: "리소스", en: "Resource" },
@@ -98,7 +106,7 @@ const navItems: NavItem[] = [
       {
         title: { ko: "크루", en: "Crew" },
         href: "/resource/crew",
-        icon: <Briefcase className="h-4 w-4" />,
+        icon: <IdCard className="h-4 w-4" />,
       },
       {
         title: { ko: "기체", en: "Fleet" },
@@ -113,22 +121,22 @@ const navItems: NavItem[] = [
       {
         title: { ko: "웨이포인트", en: "Waypoints" },
         href: "/resource/waypoints",
-        icon: <Navigation className="h-4 w-4" />,
+        icon: <Waypoints className="h-4 w-4" />,
       },
       {
         title: { ko: "군 허가", en: "Military Permits" },
         href: "/resource/military-permits",
-        icon: <Shield className="h-4 w-4" />,
+        icon: <ShieldCheck className="h-4 w-4" />,
       },
       {
         title: { ko: "운항 허가", en: "Ops Clearances" },
         href: "/resource/ops-clearances",
-        icon: <Stamp className="h-4 w-4" />,
+        icon: <FileCheck className="h-4 w-4" />,
       },
       {
         title: { ko: "승객", en: "Passengers" },
         href: "/resource/passengers",
-        icon: <Users className="h-4 w-4" />,
+        icon: <PersonStanding className="h-4 w-4" />,
       },
       {
         title: { ko: "VIP 유형", en: "VIP Types" },
@@ -160,12 +168,12 @@ const navItems: NavItem[] = [
       {
         title: { ko: "중량/평형", en: "W&B" },
         href: "/documentation/wb",
-        icon: <Diameter className="h-4 w-4" />,
+        icon: <Scale className="h-4 w-4" />,
       },
       {
         title: { ko: "브리핑 시트", en: "Briefing Sheet" },
         href: "/documentation/briefing",
-        icon: <FileText className="h-4 w-4" />,
+        icon: <ClipboardPen className="h-4 w-4" />,
       },
       {
         title: { ko: "로그북", en: "Logbook" },
@@ -180,7 +188,7 @@ const navItems: NavItem[] = [
       {
         title: { ko: "이착륙 허가", en: "Takeoff/Landing Permit" },
         href: "/documentation/takeoff-landing-permit",
-        icon: <Stamp className="h-4 w-4" />,
+        icon: <Ticket className="h-4 w-4" />,
       },
       {
         title: { ko: "비행 경험 증명", en: "Flight Experience Cert." },
@@ -190,12 +198,12 @@ const navItems: NavItem[] = [
       {
         title: { ko: "비행 경력 증명", en: "Flight Career Cert." },
         href: "/documentation/flight-career-certificate",
-        icon: <ScrollText className="h-4 w-4" />,
+        icon: <Scroll className="h-4 w-4" />,
       },
       {
         title: { ko: "비행 경험 보유", en: "Flight Experience Retention" },
         href: "/documentation/flight-experience-retention",
-        icon: <Briefcase className="h-4 w-4" />,
+        icon: <BadgeCheck className="h-4 w-4" />,
       },
       {
         title: { ko: "관리", en: "Management" },
@@ -207,7 +215,7 @@ const navItems: NavItem[] = [
   {
     title: { ko: "이벤트 로그", en: "Event Logs" },
     href: "/event-logs",
-    icon: <ScrollText className="w-5 h-5" />,
+    icon: <History className="w-5 h-5" />,
   },
   {
     title: { ko: "트랜잭션 로그", en: "Transaction Logs" },
@@ -227,7 +235,7 @@ const navItems: NavItem[] = [
       {
         title: { ko: "역할 및 권한", en: "Roles & Permissions" },
         href: "/setting/roles",
-        icon: <Shield className="h-4 w-4" />,
+        icon: <KeyRound className="h-4 w-4" />,
       },
       {
         title: { ko: "시스템 설정", en: "System Settings" },
@@ -282,11 +290,14 @@ export function AppLNB() {
             <BrandMark className="w-5 h-5 text-primary-foreground" />
           </div>
           {/* 브랜드 워드마크는 글자 크기 설정(--font-scale)에 비례 확대되면 고정폭 헤더에서
-              깨지므로, 스케일 토큰(text-base) 대신 고정 크기(text-[1rem])로 스케일에서 제외한다. */}
-          <span className="text-[1rem] font-semibold">ACROSS</span>
-          <span className="text-[1rem]">
-            <span className="font-semibold">AIR</span>
-            <span className="font-medium text-muted-foreground">DECK</span>
+              깨지므로, 스케일 토큰(text-base) 대신 고정 크기(text-[1rem])로 스케일에서 제외한다.
+              두 단어를 wrapper 로 묶어 ACROSS↔AIRDECK 간격만 gap-1(4px)로 좁힌다. */}
+          <span className="flex items-baseline gap-1">
+            <span className="text-[1rem] font-semibold">ACROSS</span>
+            <span className="text-[1rem]">
+              <span className="font-semibold">AIR</span>
+              <span className="font-medium text-muted-foreground">DECK</span>
+            </span>
           </span>
         </Link>
       </SidebarHeader>

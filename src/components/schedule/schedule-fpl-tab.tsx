@@ -42,7 +42,7 @@ import {
   useFlightplanVersions,
 } from "@/services/flightplan";
 import { useHeliportList } from "@/services/heliport";
-import { useAircraftList } from "@/services/aircraft";
+import { useAircraftList, excludeRetiredAircraft } from "@/services/aircraft";
 import {
   formatLocalTime,
   parseLocalTime,
@@ -1386,7 +1386,10 @@ export function ScheduleFplTab({
                             />
                           ) : field.aircraft ? (
                             <SearchableCombobox
-                              items={aircrafts}
+                              items={excludeRetiredAircraft(
+                                aircrafts,
+                                form[field.key] as string | undefined,
+                              )}
                               value={(form[field.key] as string) ?? ""}
                               onChange={(reg) =>
                                 update(

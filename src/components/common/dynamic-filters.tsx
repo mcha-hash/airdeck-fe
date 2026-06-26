@@ -159,11 +159,18 @@ export function DynamicFilters({
   // 외부 주입 값 동기화 — 내용 기준 key 로 비교해 같은 값 재주입 시 무한 루프 방지.
   // (Date 는 JSON.stringify 가 ISO 문자열로 직렬화 → 내용 변화만 감지.)
   const overridesKey = valueOverrides ? JSON.stringify(valueOverrides) : "";
+  // valueOverrides 를 ref 로 추적 — effect dep 은 overridesKey(내용 기반 비교)만 유지하면서
+  // 최신 원본 값(Date 객체 포함)을 읽을 수 있다.
+  const valueOverridesRef = React.useRef(valueOverrides);
   React.useEffect(() => {
-    if (!valueOverrides) return;
-    setFilters((prev) => ({ ...prev, ...valueOverrides }));
+    valueOverridesRef.current = valueOverrides;
+  });
+  React.useEffect(() => {
+    if (!overridesKey) return;
+    const latest = valueOverridesRef.current;
+    if (!latest) return;
+    setFilters((prev) => ({ ...prev, ...latest }));
     // overridesKey 가 valueOverrides 내용 변화를 대표
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overridesKey]);
 
   const handleValueChange = (name: string, value: FilterValue) => {
@@ -239,6 +246,12 @@ export function DynamicFilters({
                   placeholder={placeholder}
                   value={typeof value === "string" ? value : ""}
                   onChange={(e) => handleValueChange(name, e.target.value)}
+                  onKeyDown={(e) => {
+                    // IME(한글) 조합 중 Enter 는 조합 확정용이므로 검색 트리거 제외.
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      handleSearch();
+                    }
+                  }}
                   className="h-8 text-sm"
                 />
               );

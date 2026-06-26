@@ -403,6 +403,8 @@ erDiagram
         string id "호환 shim (= heliport_code)"
         string heliport_name
         string heliport_type
+        string category
+        string icao_code
         string region
         string address
         decimal latitude
@@ -431,7 +433,6 @@ erDiagram
         string issuer_company
         date valid_from
         date valid_to
-        string status
         string document_path
         string memo
         string created_by
@@ -727,6 +728,8 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | id              | String       | -                | 호환 shim (= heliport_code)              |
 | heliport_name   | String       | NOT NULL         | 헬리포트명                               |
 | heliport_type   | String(Enum) | -                | 유형 (PUBLIC, PRIVATE, HOSPITAL, MILITARY 등) |
+| category        | String(Enum) | -                | 분류 (REGISTERED=Type A·정규/ICAO, OFF_AIRPORT=Type B·장외) |
+| icao_code       | String       | -                | ICAO 4-Letter Code (Type A 전용)        |
 | region          | String       | -                | 지역                                     |
 | address         | String       | -                | 주소                                     |
 | latitude        | Decimal      | -                | 위도 (GPS)                               |
@@ -759,7 +762,6 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | issuer_company | String       | -                            | 발급 기관                              |
 | valid_from     | Date         | NOT NULL                     | 유효 시작일                            |
 | valid_to       | Date         | NOT NULL                     | 유효 종료일                            |
-| status         | String(Enum) | NOT NULL                     | 인가 상태 (ACTIVE, EXPIRED, SUSPENDED) |
 | document_path  | String       | -                            | 허가서 문서 경로                       |
 | memo           | String       | -                            | 비고                                   |
 | created_by     | String       | -                            | 생성자                                 |
@@ -1273,18 +1275,13 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - OVERNIGHT: 야박 허가
 - (자유 입력 가능)
 
-**clearance_status**
-
-- ACTIVE: 유효
-- EXPIRED: 만료
-- SUSPENDED: 정지
-
 **aircraft_status**
 
 - AVAILABLE: 운항 가능
 - IN_FLIGHT: 운행 중
 - MAINTENANCE: 정기/비정기 정비 중
 - GROUNDED: 안전상 이유로 운항 금지
+- RETIRED: 퇴역
 
 **crew_status**
 

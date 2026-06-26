@@ -21,6 +21,8 @@ import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { HeliportCard } from "./heliport-card";
+import { HeliportCategoryBadge } from "./heliport-category-badge";
+import { HeliportFacilityBadges } from "./heliport-facility-badges";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HELIPORT_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -79,6 +81,11 @@ export function HeliportsListPanel({
           ),
       },
       {
+        header: t({ ko: "분류", en: "Category" }),
+        cell: (h) =>
+          h.category ? <HeliportCategoryBadge category={h.category} /> : "-",
+      },
+      {
         header: t({ ko: "상태", en: "Status" }),
         cell: (h) => (
           <StatusBadge
@@ -99,44 +106,16 @@ export function HeliportsListPanel({
       },
       {
         header: t({ ko: "시설", en: "Facilities" }),
-        cell: (h) => {
-          const chips: React.ReactNode[] = [];
-          if (h.fuelAvailable)
-            chips.push(
-              <Badge
-                key="fuel"
-                variant="outline"
-                className="text-xs h-5 px-1.5 bg-amber-500/10 text-amber-600 border-amber-500/20"
-              >
-                {t({ ko: "급유", en: "Fuel" })}
-              </Badge>
-            );
-          if (h.nightOps)
-            chips.push(
-              <Badge
-                key="night"
-                variant="outline"
-                className="text-xs h-5 px-1.5 bg-indigo-500/10 text-indigo-600 border-indigo-500/20"
-              >
-                {t({ ko: "야간", en: "Night" })}
-              </Badge>
-            );
-          if (h.obstacleFree)
-            chips.push(
-              <Badge
-                key="clear"
-                variant="outline"
-                className="text-xs h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20"
-              >
-                {t({ ko: "장애물無", en: "Clear" })}
-              </Badge>
-            );
-          return chips.length > 0 ? (
-            <div className="flex flex-wrap gap-1">{chips}</div>
+        cell: (h) =>
+          h.fuelAvailable || h.nightOps || h.obstacleFree ? (
+            <HeliportFacilityBadges
+              fuelAvailable={h.fuelAvailable}
+              nightOps={h.nightOps}
+              obstacleFree={h.obstacleFree}
+            />
           ) : (
             <span className="text-muted-foreground">-</span>
-          );
-        },
+          ),
       },
     ],
     [t]

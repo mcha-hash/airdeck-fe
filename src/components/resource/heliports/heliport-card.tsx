@@ -1,12 +1,12 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { MapPin, Clock, Layers, Scale } from "lucide-react";
 import type { Heliport } from "@/services/heliport";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HELIPORT_STATUS } from "@/lib/status";
-import { useLanguage } from "@/components/layout/language-provider";
+import { HeliportCategoryBadge } from "./heliport-category-badge";
+import { HeliportFacilityBadges } from "./heliport-facility-badges";
 
 interface HeliportCardProps {
   heliport: Heliport;
@@ -19,7 +19,6 @@ export function HeliportCard({
   isSelected,
   onSelect,
 }: HeliportCardProps) {
-  const { t } = useLanguage();
   const location = heliport.region ?? heliport.address;
 
   return (
@@ -44,30 +43,12 @@ export function HeliportCard({
             <span className="flex-1 min-w-0" />
           )}
           <div className="flex items-center gap-1 shrink-0">
-            {heliport.nightOps != null ? (
-              <Badge
-                variant="outline"
-                className={
-                  heliport.nightOps
-                    ? "h-5 text-xs px-1.5 font-normal border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300 dark:bg-blue-500/20 dark:border-blue-500/30"
-                    : "h-5 text-xs px-1.5 font-normal border-gray-400/30 bg-gray-500/10 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400"
-                }
-              >
-                {t({ ko: "야간", en: "Night" })} {heliport.nightOps ? "✓" : "✗"}
-              </Badge>
-            ) : null}
-            {heliport.fuelAvailable != null ? (
-              <Badge
-                variant="outline"
-                className={
-                  heliport.fuelAvailable
-                    ? "h-5 text-xs px-1.5 font-normal border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-300 dark:bg-green-500/20 dark:border-green-500/30"
-                    : "h-5 text-xs px-1.5 font-normal border-gray-400/30 bg-gray-500/10 text-gray-500 dark:bg-gray-500/20 dark:text-gray-400"
-                }
-              >
-                {t({ ko: "연료", en: "Fuel" })} {heliport.fuelAvailable ? "✓" : "✗"}
-              </Badge>
-            ) : null}
+            <HeliportFacilityBadges
+              fuelAvailable={heliport.fuelAvailable}
+              nightOps={heliport.nightOps}
+              obstacleFree={heliport.obstacleFree}
+            />
+            <HeliportCategoryBadge category={heliport.category} />
             <StatusBadge
               config={HELIPORT_STATUS}
               value={(heliport.status ?? "").toUpperCase()}

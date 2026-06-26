@@ -19,6 +19,10 @@ import {
 } from "@/services/military-permit";
 import { useLanguage } from "@/components/layout/language-provider";
 
+function normalizeSelect(value?: string) {
+  return !value || value === "All" ? undefined : value;
+}
+
 function MilitaryPermitsPageInner() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
@@ -27,6 +31,7 @@ function MilitaryPermitsPageInner() {
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [keyword, setKeyword] = React.useState<string>("");
+  const [status, setStatus] = React.useState<string | undefined>(undefined);
 
   const listQuery = useMilitaryPermitList({
     keyword: keyword || undefined,
@@ -55,10 +60,16 @@ function MilitaryPermitsPageInner() {
   const updateMutation = useUpdateMilitaryPermit();
   const deleteMutation = useDeleteMilitaryPermit();
 
-  const items = listQuery.data ?? [];
+  // status 는 BE params 미지원 → 클라이언트 필터링
+  const items = React.useMemo(() => {
+    const raw = listQuery.data ?? [];
+    if (!status) return raw;
+    return raw.filter((p) => (p.status ?? "").toUpperCase() === status);
+  }, [listQuery.data, status]);
 
   const handleFilter = (filters: MilitaryPermitFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
+    setStatus(normalizeSelect(filters.status));
   };
 
   const handleSave = async (request: MilitaryPermitRequest, permitNo?: string) => {

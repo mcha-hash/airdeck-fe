@@ -47,6 +47,7 @@ const aircraftStatuses = [
   "IN_FLIGHT",
   "MAINTENANCE",
   "GROUNDED",
+  "RETIRED",
 ] as const;
 
 function numberValue(s: string): number | undefined {

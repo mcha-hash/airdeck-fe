@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -12,7 +11,6 @@ import {
   LayoutList,
   TableOfContents,
   AlertTriangle,
-  Crown,
 } from "lucide-react";
 import { useVipTypeList } from "@/services/vip-type";
 import {
@@ -24,6 +22,7 @@ import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { PassengerCard } from "./passenger-card";
+import { VipTypeBadge } from "./vip-type-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 import { NationalityFlag } from "@/components/common/nationality-flag";
@@ -86,13 +85,7 @@ export function PassengersListPanel({
         header: t({ ko: "VIP 유형", en: "VIP Type" }),
         cell: (p) =>
           p.vipType ? (
-            <Badge
-              variant="outline"
-              className="h-5 text-xs px-1.5 font-normal gap-1 bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
-            >
-              <Crown className="h-3 w-3 shrink-0" />
-              {vipNameByCode[p.vipType] ?? p.vipType}
-            </Badge>
+            <VipTypeBadge code={p.vipType} name={vipNameByCode[p.vipType]} />
           ) : (
             <span className="text-muted-foreground">-</span>
           ),

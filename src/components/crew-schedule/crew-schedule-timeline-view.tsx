@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -116,6 +117,8 @@ interface CrewScheduleTimelineViewProps {
   readOnly?: boolean;
   /** 타임라인이 보고 있는 시작일이 바뀔 때 호출. 7일 모드는 Mon-snap 후 effectiveStart 를 통지. */
   onStartDateChange?: (date: Date | undefined) => void;
+  /** 최초 데이터 로딩 중 — 빈 상태 문구 대신 스피너 노출 (props 데이터가 도착 전 빈 배열인 구간 구분용). */
+  isLoading?: boolean;
 }
 
 // Schedule 도메인 wrapper — formatLocalTime 적용 후 timeline-primitives 의 computeBarPosition 위임
@@ -157,6 +160,7 @@ export function CrewScheduleTimelineView({
   onSelect,
   readOnly = false,
   onStartDateChange,
+  isLoading = false,
 }: CrewScheduleTimelineViewProps) {
   const { t } = useLanguage();
   const [startDate, setStartDate] = React.useState<Date | undefined>(
@@ -1362,7 +1366,19 @@ export function CrewScheduleTimelineView({
         </div>
       </div>
 
-      {crew.length === 0 ? (
+      {isLoading ? (
+        <div
+          className="flex-1 flex items-center justify-center border rounded-xl text-muted-foreground"
+          data-testid="crew-timeline-loading"
+        >
+          <div className="text-center">
+            <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
+            <p className="text-sm">
+              {t({ ko: "스케줄 불러오는 중…", en: "Loading schedule…" })}
+            </p>
+          </div>
+        </div>
+      ) : crew.length === 0 ? (
         <div
           className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
           data-testid="crew-timeline-empty"

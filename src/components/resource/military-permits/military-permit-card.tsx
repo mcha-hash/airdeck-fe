@@ -1,10 +1,11 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Shield, ArrowRight, Calendar, Building2, GitBranch } from "lucide-react";
 import type { MilitaryPermit } from "@/services/military-permit";
 import { useLanguage } from "@/components/layout/language-provider";
+import { StatusBadge } from "@/components/common/status-badge";
+import { MILITARY_PERMIT_STATUS } from "@/lib/status";
 
 interface MilitaryPermitCardProps {
   permit: MilitaryPermit;
@@ -38,14 +39,11 @@ export function MilitaryPermitCard({
           <span className="text-sm font-mono font-semibold truncate flex-1 min-w-0">
             {permit.permitNo ?? "-"}
           </span>
-          {permit.status ? (
-            <Badge
-              variant="outline"
-              className="h-5 text-xs px-1.5 font-normal shrink-0 bg-muted/50 text-foreground border-border"
-            >
-              {permit.status}
-            </Badge>
-          ) : null}
+          <StatusBadge
+            config={MILITARY_PERMIT_STATUS}
+            value={(permit.status ?? "").toUpperCase()}
+            className="h-5 px-1.5 font-normal shrink-0"
+          />
         </div>
 
         {/* 메타 행: 모든 메타를 한 flex wrap 영역으로 통합 */}

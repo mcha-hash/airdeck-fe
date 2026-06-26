@@ -8,7 +8,7 @@ import { useCrewPhoto, type Crew } from "@/services/crew";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
-import { CREW_STATUS, CREW_ROLE, MISSION_TYPE, getStatusConfig } from "@/lib/status";
+import { CREW_STATUS, CREW_ROLE, MISSION_TYPE } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
@@ -123,16 +123,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                   </span>
                 ) : null}
                 {crew.crewRole ? (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "text-xs px-1.5 h-5 shrink-0 font-normal uppercase",
-                      getStatusConfig(CREW_ROLE, crew.crewRole)?.color ??
-                        "border-gray-500/30 bg-gray-500/10 text-gray-600 dark:text-gray-400 dark:bg-gray-500/20 dark:border-gray-500/30"
-                    )}
-                  >
-                    {crew.crewRole}
-                  </Badge>
+                  <StatusBadge config={CREW_ROLE} value={crew.crewRole} label={crew.crewRole} className="px-1.5 h-5 shrink-0 font-mono" />
                 ) : null}
                 <div className="flex items-center gap-1 shrink-0">
                   {crew.status ? (
@@ -195,16 +186,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
               {crew.availableMission && crew.availableMission.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                   {crew.availableMission.map((code) => (
-                    <Badge
-                      key={code}
-                      variant="outline"
-                      className={cn(
-                        "px-1.5 font-mono text-xs",
-                        getStatusConfig(MISSION_TYPE, code).color
-                      )}
-                    >
-                      {code}
-                    </Badge>
+                    <StatusBadge key={code} config={MISSION_TYPE} value={code} label={code} className="px-1.5 font-mono" />
                   ))}
                 </div>
               ) : null}

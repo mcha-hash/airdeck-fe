@@ -23,6 +23,8 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { MilitaryPermitCard } from "./military-permit-card";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { StatusBadge } from "@/components/common/status-badge";
+import { MILITARY_PERMIT_STATUS } from "@/lib/status";
 
 interface MilitaryPermitsListPanelProps {
   permits: MilitaryPermit[];
@@ -77,7 +79,12 @@ export function MilitaryPermitsListPanel({
       },
       {
         header: t({ ko: "상태", en: "Status" }),
-        cell: (p) => p.status ?? "-",
+        cell: (p) => (
+          <StatusBadge
+            config={MILITARY_PERMIT_STATUS}
+            value={(p.status ?? "").toUpperCase()}
+          />
+        ),
       },
       {
         header: t({ ko: "발급 부대", en: "Issuing Authority" }),
