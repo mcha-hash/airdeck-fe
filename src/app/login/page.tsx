@@ -1,4 +1,5 @@
-import { BringToFront } from "lucide-react";
+import Image from "next/image";
+import { BrandMark } from "@/components/common/brand-mark";
 import { LoginForm } from "@/components/login/login-form";
 
 // 깊은 네이비 베이스(--login-bg-base) 위에 크기 제각각인 빛 원(orb) 여러 개가
@@ -15,17 +16,52 @@ const LOGIN_VIGNETTE =
 // 화면을 크게 덮는 부드러운 빛 덩어리 4개 — 형체보다 흐름이 보이도록 크게.
 // size: vmin, top/left: %(요소 좌상단), anim: @keyframes 이름, dur: 초, delay: 음수(위상 분산)
 const ORBS = [
-  { size: 124, top: -20, left: -16, core: CORE_A, anim: "login-orb-a", dur: 31, delay: -3 },
-  { size: 62, top: 4, left: 58, core: CORE_B, anim: "login-orb-c", dur: 24, delay: -12 },
-  { size: 108, top: 42, left: -12, core: CORE_A, anim: "login-orb-b", dur: 37, delay: -8 },
-  { size: 84, top: 54, left: 62, core: CORE_B, anim: "login-orb-d", dur: 26, delay: -17 },
+  {
+    size: 124,
+    top: -20,
+    left: -16,
+    core: CORE_A,
+    anim: "login-orb-a",
+    dur: 31,
+    delay: -3,
+  },
+  {
+    size: 62,
+    top: 4,
+    left: 58,
+    core: CORE_B,
+    anim: "login-orb-c",
+    dur: 24,
+    delay: -12,
+  },
+  {
+    size: 108,
+    top: 42,
+    left: -12,
+    core: CORE_A,
+    anim: "login-orb-b",
+    dur: 37,
+    delay: -8,
+  },
+  {
+    size: 84,
+    top: 54,
+    left: 62,
+    core: CORE_B,
+    anim: "login-orb-d",
+    dur: 26,
+    delay: -17,
+  },
 ];
 
 export default function LoginPage() {
   return (
     <div
       className="relative min-h-dvh flex items-center justify-center overflow-hidden px-4 py-8"
-      style={{ backgroundColor: "var(--login-bg-base)", backgroundImage: LOGIN_VIGNETTE }}
+      style={{
+        backgroundColor: "var(--login-bg-base)",
+        backgroundImage: LOGIN_VIGNETTE,
+      }}
     >
       {/* 크기 제각각인 빛 원들이 서로 다른 경로로 느리게 떠다님 (transform 만 → GPU 합성) */}
       {ORBS.map((o, i) => (
@@ -66,13 +102,32 @@ export default function LoginPage() {
         <div className="mb-8 text-center">
           <div className="inline-flex items-center gap-3 mb-2">
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
-              <BringToFront className="w-6 h-6 text-primary-foreground" />
+              <BrandMark className="w-6 h-6 text-primary-foreground" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white">ACROSS AIRDECK</h1>
+            <h1 className="text-2xl sm:text-3xl font-black text-white">
+              <span>AIR</span>
+              <span className="font-semibold text-white/70">DECK</span>
+            </h1>
           </div>
-          <p className="text-[var(--login-subtitle)] text-sm">K-Aviation Management System</p>
+          <p className="text-[var(--login-subtitle)] text-sm">
+            Flight Operation System
+          </p>
         </div>
         <LoginForm />
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-md text-white/40">
+          <span>
+            <span className="font-semibold text-white/60">AIR</span>
+            <span className="font-light text-white/40">DECK</span>
+          </span>
+          <span>by</span>
+          <Image
+            src="/across-logo.png"
+            alt="ACROSS"
+            width={789}
+            height={167}
+            className="inline-block h-4 w-auto"
+          />
+        </p>
       </div>
     </div>
   );

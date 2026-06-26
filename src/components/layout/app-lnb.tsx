@@ -20,7 +20,6 @@ import {
   Briefcase,
   Shield,
   SlidersHorizontal,
-  BringToFront,
   Helicopter,
   Diameter,
   ClipboardList,
@@ -42,6 +41,7 @@ import {
 } from "@/components/ui/sidebar";
 import { usePermissions, resolveModuleFromHref } from "@/hooks/use-permissions";
 import { useLanguage } from "@/components/layout/language-provider";
+import { BrandMark } from "@/components/common/brand-mark";
 
 // 한영 번역 맵 타입
 type LangMap = { ko: string; en: string };
@@ -258,7 +258,11 @@ export function AppLNB() {
           return !childModule || canRead(childModule);
         });
         if (visibleChildren.length === 0) return null;
-        return { ...item, href: visibleChildren[0].href, children: visibleChildren };
+        return {
+          ...item,
+          href: visibleChildren[0].href,
+          children: visibleChildren,
+        };
       }
       const itemModule = resolveModuleFromHref(item.href);
       if (itemModule && !canRead(itemModule)) return null;
@@ -275,12 +279,15 @@ export function AppLNB() {
           className="flex h-12 items-center gap-3 px-6 whitespace-nowrap transition-opacity hover:opacity-80"
         >
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-            <BringToFront className="w-5 h-5 text-primary-foreground" />
+            <BrandMark className="w-5 h-5 text-primary-foreground" />
           </div>
           {/* 브랜드 워드마크는 글자 크기 설정(--font-scale)에 비례 확대되면 고정폭 헤더에서
               깨지므로, 스케일 토큰(text-base) 대신 고정 크기(text-[1rem])로 스케일에서 제외한다. */}
           <span className="text-[1rem] font-semibold">ACROSS</span>
-          <span className="text-[1rem] font-normal">AIRDECK</span>
+          <span className="text-[1rem]">
+            <span className="font-semibold">AIR</span>
+            <span className="font-medium text-muted-foreground">DECK</span>
+          </span>
         </Link>
       </SidebarHeader>
       <SidebarContent className="p-4">
