@@ -678,58 +678,60 @@ export function ScheduleListPanel({
           </DropdownMenuTrigger>
         );
         return (
-          <DropdownMenu>
-            {unconfirmedSoon ? (
-              // title 속성(스타일가이드 §Tooltip 안티패턴) 대신 호버 Tooltip 으로 미확정 사유 노출.
-              // DropdownMenuTrigger 와 TooltipTrigger 를 같은 button 에 asChild 합성 → 중첩 button 회피.
-              <Tooltip>
-                <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-                <TooltipContent
-                  side="top"
-                  hideArrow
-                  className="bg-popover text-popover-foreground border border-border shadow-md"
-                >
-                  <div className="space-y-1">
-                    <p className="font-semibold">
-                      {t({ ko: "미확정", en: "Unconfirmed" })}
-                    </p>
-                    <p className="text-xs opacity-80">
-                      {t({
-                        ko: "출발이 임박했지만 아직 확정되지 않았습니다.",
-                        en: "Departure is approaching but not yet confirmed.",
-                      })}
-                    </p>
-                  </div>
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              trigger
-            )}
-            <DropdownMenuContent
-              align="start"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {SCHEDULE_STATUS_OPTIONS.map((s) => (
-                <DropdownMenuItem
-                  key={s}
-                  disabled={s === current || statusMutation.isPending}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    changeStatus(schedule, s);
-                  }}
-                  // hover/focus 기본 bg-accent(채도 있는 블루-그레이)가 배지의
-                  // 반투명 의미색(/10~20 알파)을 압도해 묻히는 문제 해결.
-                  // neutral muted 배경으로 대체하면 배지 색이 그 위에서 유지됨.
-                  className="gap-2 focus:bg-muted/60 dark:focus:bg-muted/80 focus:text-foreground"
-                >
-                  <StatusBadge config={SCHEDULE_STATUS} value={s} />
-                  {s === current && (
-                    <Check className="ml-auto h-3.5 w-3.5 text-primary" />
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <span className="inline-block pt-1.5 pr-1.5">
+            <DropdownMenu>
+              {unconfirmedSoon ? (
+                // title 속성(스타일가이드 §Tooltip 안티패턴) 대신 호버 Tooltip 으로 미확정 사유 노출.
+                // DropdownMenuTrigger 와 TooltipTrigger 를 같은 button 에 asChild 합성 → 중첩 button 회피.
+                <Tooltip>
+                  <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+                  <TooltipContent
+                    side="top"
+                    hideArrow
+                    className="bg-popover text-popover-foreground border border-border shadow-md"
+                  >
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        {t({ ko: "미확정", en: "Unconfirmed" })}
+                      </p>
+                      <p className="text-xs opacity-80">
+                        {t({
+                          ko: "출발이 임박했지만 아직 확정되지 않았습니다.",
+                          en: "Departure is approaching but not yet confirmed.",
+                        })}
+                      </p>
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                trigger
+              )}
+              <DropdownMenuContent
+                align="start"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {SCHEDULE_STATUS_OPTIONS.map((s) => (
+                  <DropdownMenuItem
+                    key={s}
+                    disabled={s === current || statusMutation.isPending}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      changeStatus(schedule, s);
+                    }}
+                    // hover/focus 기본 bg-accent(채도 있는 블루-그레이)가 배지의
+                    // 반투명 의미색(/10~20 알파)을 압도해 묻히는 문제 해결.
+                    // neutral muted 배경으로 대체하면 배지 색이 그 위에서 유지됨.
+                    className="gap-2 focus:bg-muted/60 dark:focus:bg-muted/80 focus:text-foreground"
+                  >
+                    <StatusBadge config={SCHEDULE_STATUS} value={s} />
+                    {s === current && (
+                      <Check className="ml-auto h-3.5 w-3.5 text-primary" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
         );
       },
     },

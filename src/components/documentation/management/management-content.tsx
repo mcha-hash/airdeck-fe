@@ -175,6 +175,8 @@ function TrashPanel({ resource }: { resource: LifecycleResource }) {
         {/* List */}
         <ItemList
           loading={listQuery.isLoading}
+          error={listQuery.isError}
+          onRetry={() => listQuery.refetch()}
           items={listQuery.data ?? []}
           emptyMessage={{ ko: "휴지통이 비어 있습니다.", en: "Trash is empty." }}
           renderActions={(item: Document) => (
@@ -323,6 +325,8 @@ function ArchivePanel({ resource }: { resource: LifecycleResource }) {
 
         <ItemList
           loading={listQuery.isLoading}
+          error={listQuery.isError}
+          onRetry={() => listQuery.refetch()}
           items={listQuery.data ?? []}
           emptyMessage={{
             ko: "아카이브가 비어 있습니다.",
@@ -382,11 +386,15 @@ function SummaryCard({
 
 function ItemList({
   loading,
+  error,
+  onRetry,
   items,
   emptyMessage,
   renderActions,
 }: {
   loading: boolean;
+  error?: boolean;
+  onRetry?: () => void;
   items: Document[];
   emptyMessage: LangMap;
   renderActions: (item: Document) => React.ReactNode;
@@ -398,6 +406,25 @@ function ItemList({
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-16 w-full" />
         ))}
+      </div>
+    );
+  }
+  // 에러(예: BE 미연동 404)를 빈 데이터와 구분해 안내 — "비어 있음" 오표시 방지.
+  if (error) {
+    return (
+      <div className="text-center py-8 space-y-3">
+        <ShieldAlert className="h-6 w-6 text-muted-foreground mx-auto" />
+        <p className="text-sm text-muted-foreground">
+          {t({
+            ko: "목록을 불러올 수 없습니다. 서버 연동을 준비 중일 수 있습니다.",
+            en: "Could not load the list. The server may not be connected yet.",
+          })}
+        </p>
+        {onRetry && (
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            {t({ ko: "다시 시도", en: "Retry" })}
+          </Button>
+        )}
       </div>
     );
   }

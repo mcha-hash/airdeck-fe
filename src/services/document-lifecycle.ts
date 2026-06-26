@@ -41,12 +41,16 @@ export const lifecycleKeys = {
 
 // ─── Trash ───────────────────────────────────────────────────────────────────
 
+// trash/archive 조회는 자동 토스트 억제 — BE 미연동(404) 시 토스트 스팸 대신
+// 패널 내 인라인 에러 안내(ItemList error)로 표시한다.
 async function fetchTrashList(): Promise<Document[]> {
-  return apiClient.get<Document[]>(`${BASE}/trash`);
+  return apiClient.get<Document[]>(`${BASE}/trash`, { skipErrorToast: true });
 }
 
 async function fetchTrashSummary(): Promise<TrashSummary> {
-  return apiClient.get<TrashSummary>(`${BASE}/trash/summary`);
+  return apiClient.get<TrashSummary>(`${BASE}/trash/summary`, {
+    skipErrorToast: true,
+  });
 }
 
 async function restoreItem(id: string): Promise<void> {
@@ -76,11 +80,13 @@ async function emptyTrash(): Promise<void> {
 // ─── Archive ─────────────────────────────────────────────────────────────────
 
 async function fetchArchiveList(): Promise<Document[]> {
-  return apiClient.get<Document[]>(`${BASE}/archive`);
+  return apiClient.get<Document[]>(`${BASE}/archive`, { skipErrorToast: true });
 }
 
 async function fetchArchiveSummary(): Promise<ArchiveSummary> {
-  return apiClient.get<ArchiveSummary>(`${BASE}/archive/summary`);
+  return apiClient.get<ArchiveSummary>(`${BASE}/archive/summary`, {
+    skipErrorToast: true,
+  });
 }
 
 async function unarchiveItem(id: string): Promise<void> {
@@ -96,6 +102,7 @@ export function useTrashList(_resource: LifecycleResource, enabled = true) {
     queryKey: lifecycleKeys.trashList("documents"),
     queryFn: fetchTrashList,
     enabled,
+    retry: false,
   });
 }
 
@@ -104,6 +111,7 @@ export function useTrashSummary(_resource: LifecycleResource, enabled = true) {
     queryKey: lifecycleKeys.trashSummary("documents"),
     queryFn: fetchTrashSummary,
     enabled,
+    retry: false,
   });
 }
 
@@ -112,6 +120,7 @@ export function useArchiveList(_resource: LifecycleResource, enabled = true) {
     queryKey: lifecycleKeys.archiveList("documents"),
     queryFn: fetchArchiveList,
     enabled,
+    retry: false,
   });
 }
 
@@ -123,6 +132,7 @@ export function useArchiveSummary(
     queryKey: lifecycleKeys.archiveSummary("documents"),
     queryFn: fetchArchiveSummary,
     enabled,
+    retry: false,
   });
 }
 
