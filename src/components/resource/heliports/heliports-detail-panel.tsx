@@ -62,8 +62,8 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { HeliportCategoryBadge } from "./heliport-category-badge";
 import { todayInTz } from "@/lib/tz";
 
-// 운영 목적 (heliportType). OFFSHORE 는 형태(heliportForm) 값이라 제외.
-const HELIPORT_TYPE_OPTIONS = [
+// 운영 목적 (heliportSubtype). OFFSHORE 는 형태(heliportForm) 값이라 제외.
+const HELIPORT_SUBTYPE_OPTIONS = [
   "PUBLIC",
   "PRIVATE",
   "HOSPITAL",
@@ -172,6 +172,7 @@ function toRequest(h: Heliport | null): HeliportRequest {
     heliportCode: h.heliportCode ?? "",
     heliportName: h.heliportName ?? "",
     heliportType: h.heliportType,
+    heliportSubtype: h.heliportSubtype,
     heliportForm: h.heliportForm,
     region: h.region,
     address: h.address,
@@ -181,7 +182,6 @@ function toRequest(h: Heliport | null): HeliportRequest {
     contactPhone: h.contactPhone,
     operatingHours: h.operatingHours ?? undefined,
     status: h.status ?? "ACTIVE",
-    category: h.category,
     icaoCode: h.icaoCode,
     radiusNm: h.radiusNm,
     maxWeightTon: h.maxWeightTon,
@@ -235,9 +235,9 @@ export function HeliportsDetailPanel({
   const isCreating = heliport === null;
   const isBusy = isSaving || isDeleting;
 
-  // category 파생 플래그
-  const isTypeB = formData.category === "OFF_AIRPORT";
-  const isTypeA = formData.category === "REGISTERED";
+  // heliportType 파생 플래그 (REGISTERED=Type A, OFF_AIRPORT=Type B)
+  const isTypeB = formData.heliportType === "OFF_AIRPORT";
+  const isTypeA = formData.heliportType === "REGISTERED";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -812,17 +812,16 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="heliportType" className="text-xs font-medium text-muted-foreground">{t({ ko: "유형", en: "Type" })}</Label>
-                      {/* BE enum 확정 전 기본값 */}
+                      <Label htmlFor="heliportSubtype" className="text-xs font-medium text-muted-foreground">{t({ ko: "유형", en: "Type" })}</Label>
                       <Select
-                        value={formData.heliportType ?? ""}
-                        onValueChange={(v) => update("heliportType", v || undefined)}
+                        value={formData.heliportSubtype ?? ""}
+                        onValueChange={(v) => update("heliportSubtype", v || undefined)}
                       >
-                        <SelectTrigger className="h-9 text-sm">
+                        <SelectTrigger id="heliportSubtype" className="h-9 text-sm">
                           <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
-                          {HELIPORT_TYPE_OPTIONS.map((t) => (
+                          {HELIPORT_SUBTYPE_OPTIONS.map((t) => (
                             <SelectItem key={t} value={t}>{t}</SelectItem>
                           ))}
                         </SelectContent>
@@ -845,24 +844,24 @@ export function HeliportsDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">{t({ ko: "분류", en: "Category" })}</Label>
+                      <Label htmlFor="heliportType" className="text-xs font-medium text-muted-foreground">{t({ ko: "분류", en: "Category" })}</Label>
                       <Select
-                        value={formData.category ?? ""}
-                        onValueChange={(v) => update("category", v || undefined)}
+                        value={formData.heliportType ?? ""}
+                        onValueChange={(v) => update("heliportType", v || undefined)}
                       >
-                        <SelectTrigger id="category" className="h-9 text-sm">
+                        <SelectTrigger id="heliportType" className="h-9 text-sm">
                           <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="REGISTERED">
                             <span className="flex items-center gap-1.5">
-                              <HeliportCategoryBadge category="REGISTERED" />
+                              <HeliportCategoryBadge heliportType="REGISTERED" />
                               {t({ ko: "정규/ICAO", en: "Registered/ICAO" })}
                             </span>
                           </SelectItem>
                           <SelectItem value="OFF_AIRPORT">
                             <span className="flex items-center gap-1.5">
-                              <HeliportCategoryBadge category="OFF_AIRPORT" />
+                              <HeliportCategoryBadge heliportType="OFF_AIRPORT" />
                               {t({ ko: "장외", en: "Off-Airport" })}
                             </span>
                           </SelectItem>

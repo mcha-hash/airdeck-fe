@@ -10,7 +10,7 @@ import { CATEGORY_META } from "./heliport-category-badge";
 export interface HeliportFilterValues {
   keyword?: string;
   status?: string;
-  category?: string;
+  heliportType?: string;
 }
 
 interface HeliportsFiltersProps {
@@ -26,7 +26,7 @@ const config: FilterFieldConfig[] = [
   },
   {
     type: "select",
-    name: "category",
+    name: "heliportType",
     label: { ko: "분류", en: "Category" },
     options: ["All", ...Object.keys(CATEGORY_META)],
     minWidth: "130px",

@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-// category 약어 + 톤. REGISTERED=Type A(정규/ICAO), OFF_AIRPORT=Type B(장외).
+// heliportType 약어 + 톤. REGISTERED=Type A(정규/ICAO), OFF_AIRPORT=Type B(장외).
 // 필터 옵션 소스로 재사용될 수 있도록 export.
 export const CATEGORY_META: Record<string, { abbr: string; className: string }> = {
   REGISTERED: {
@@ -14,15 +14,15 @@ export const CATEGORY_META: Record<string, { abbr: string; className: string }> 
   },
 };
 
-/** 헬리포트 분류(category)를 (A)/(B) 뱃지로 표시. 미설정/미지정 값은 null. */
+/** 헬리포트 분류(heliportType)를 (A)/(B) 뱃지로 표시. 미설정/미지정 값은 null. */
 export function HeliportCategoryBadge({
-  category,
+  heliportType,
   className,
 }: {
-  category?: string;
+  heliportType?: string;
   className?: string;
 }) {
-  const meta = category ? CATEGORY_META[category] : undefined;
+  const meta = heliportType ? CATEGORY_META[heliportType] : undefined;
   if (!meta) return null;
   return (
     <Badge

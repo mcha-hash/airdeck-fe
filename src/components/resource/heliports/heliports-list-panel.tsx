@@ -69,12 +69,12 @@ export function HeliportsListPanel({
       {
         header: t({ ko: "유형", en: "Type" }),
         cell: (h) =>
-          h.heliportType ? (
+          h.heliportSubtype ? (
             <Badge
               variant="outline"
               className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20"
             >
-              {h.heliportType}
+              {h.heliportSubtype}
             </Badge>
           ) : (
             "-"
@@ -83,7 +83,7 @@ export function HeliportsListPanel({
       {
         header: t({ ko: "분류", en: "Category" }),
         cell: (h) =>
-          h.category ? <HeliportCategoryBadge category={h.category} /> : "-",
+          h.heliportType ? <HeliportCategoryBadge heliportType={h.heliportType} /> : "-",
       },
       {
         header: t({ ko: "상태", en: "Status" }),

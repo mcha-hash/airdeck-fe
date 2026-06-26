@@ -48,7 +48,7 @@ export function HeliportCard({
               nightOps={heliport.nightOps}
               obstacleFree={heliport.obstacleFree}
             />
-            <HeliportCategoryBadge category={heliport.category} />
+            <HeliportCategoryBadge heliportType={heliport.heliportType} />
             <StatusBadge
               config={HELIPORT_STATUS}
               value={(heliport.status ?? "").toUpperCase()}

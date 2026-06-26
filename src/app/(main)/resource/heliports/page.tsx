@@ -28,7 +28,7 @@ function HeliportsPageInner() {
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
-  const [category, setCategory] = React.useState<string | undefined>(undefined);
+  const [heliportType, setHeliportType] = React.useState<string | undefined>(undefined);
 
   const listQuery = useHeliportList({
     keyword: keyword || undefined,
@@ -36,7 +36,7 @@ function HeliportsPageInner() {
   });
 
   // 외부 진입 (?id=heliportCode) 시 목록 로드 후 자동 선택. 동일 id 1회만 적용.
-  // category 클라이언트 필터와 무관하게 raw 데이터 기준으로 매칭.
+  // heliportType 클라이언트 필터와 무관하게 raw 데이터 기준으로 매칭.
   const appliedExternalIdRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     const id = searchParams.get("id");
@@ -59,20 +59,20 @@ function HeliportsPageInner() {
   const updateMutation = useUpdateHeliport();
   const deleteMutation = useDeleteHeliport();
 
-  // category 는 BE param 미지원 → 클라이언트 useMemo 필터.
+  // heliportType 는 BE param 미지원 → 클라이언트 useMemo 필터.
   const items = React.useMemo(() => {
     const raw = listQuery.data ?? [];
-    if (!category) return raw;
-    return raw.filter((h) => (h.category ?? "").toUpperCase() === category);
-  }, [listQuery.data, category]);
+    if (!heliportType) return raw;
+    return raw.filter((h) => (h.heliportType ?? "").toUpperCase() === heliportType);
+  }, [listQuery.data, heliportType]);
 
   const handleFilter = (filters: HeliportFilterValues) => {
     setKeyword(filters.keyword?.trim() ?? "");
     setStatus(
       !filters.status || filters.status === "All" ? undefined : filters.status
     );
-    setCategory(
-      !filters.category || filters.category === "All" ? undefined : filters.category
+    setHeliportType(
+      !filters.heliportType || filters.heliportType === "All" ? undefined : filters.heliportType
     );
   };
 
