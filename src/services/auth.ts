@@ -74,9 +74,12 @@ export async function logout(): Promise<void> {
 
 /**
  * 현재 사용자 정보 조회 — GET /api/v1/auth/me
+ *
+ * `skipErrorToast` — 미인증 상태(쿠키 없음)에서 최초 진입 시 401 은 정상 흐름(세션 확인)의
+ * 일부이므로 자동 토스트를 억제. 호출부(AuthProvider)가 null 처리 후 /login 으로 유도한다.
  */
 export async function fetchMe(): Promise<AuthUser> {
-  return apiClient.get<AuthUser>("/api/v1/auth/me");
+  return apiClient.get<AuthUser>("/api/v1/auth/me", { skipErrorToast: true });
 }
 
 /**
