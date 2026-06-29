@@ -38,6 +38,7 @@ import { useHeliportList } from "@/services/heliport";
 import { useLanguage } from "@/components/layout/language-provider";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { cn } from "@/lib/utils";
+import { FormGrid } from "@/components/common/form-grid";
 
 interface ScheduleEditDialogProps {
   scheduleId: string | null;
@@ -195,7 +196,7 @@ export function ScheduleEditDialog({
           </div>
         ) : (
           <div className="rounded-lg border p-3 bg-card">
-            <div className="grid gap-3 grid-cols-2">
+            <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <Label className={cn("text-sm", errors.aircraftId && "text-destructive")}>
                   {t({ ko: "항공기 *", en: "Aircraft *" })}
@@ -374,7 +375,7 @@ export function ScheduleEditDialog({
                 )}
               </div>
 
-              <div className="space-y-1.5 col-span-2">
+              <div className="space-y-1.5 col-span-full">
                 <Label className="text-sm">{t({ ko: "콜사인", en: "Callsign" })}</Label>
                 <Input
                   value={form.callsign}
@@ -385,7 +386,7 @@ export function ScheduleEditDialog({
                 />
               </div>
 
-              <div className="space-y-1.5 col-span-2">
+              <div className="space-y-1.5 col-span-full">
                 <Label className="text-sm">{t({ ko: "스케줄 메모", en: "Schedule Memo" })}</Label>
                 <Textarea
                   value={form.memo}
@@ -396,7 +397,7 @@ export function ScheduleEditDialog({
                   className="resize-none text-sm"
                 />
               </div>
-            </div>
+            </FormGrid>
           </div>
         )}
 

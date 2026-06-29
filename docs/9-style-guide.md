@@ -225,9 +225,9 @@ const roleColors: Record<string, string> = {
 ```tsx
 const typeConfig = {
   info: {
-    iconColor: "text-blue-500",
-    iconBg:    "bg-blue-500/10",
-    confirmClass: "bg-blue-600 hover:bg-blue-700",
+    iconColor: "text-primary",          // §3 시맨틱 매핑: Info → primary (raw blue-600 금지)
+    iconBg:    "bg-primary/10",
+    confirmClass: "bg-primary hover:bg-primary/90",
   },
   warning: {
     iconColor: "text-yellow-500",
@@ -1305,6 +1305,8 @@ const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
 ```
 
 리스트 패널에서 카드 그리드가 패널 너비에 따라 1~3열로 자동 전환된다.
+
+**폼 그리드 프리미티브 (`FormGrid`)**: 상세 패널·설정 폼의 반응형 다열 레이아웃은 `@/components/common/form-grid` 의 `<FormGrid cols={2|3|4}>` 를 사용한다. 뷰포트 브레이크포인트(`sm:`) 대신 컨테이너 쿼리로 패널 폭에 적응하므로 분할 패널 안에서도 정확히 동작한다. `col-span-full` 자식은 항상 풀너비.
 
 ---
 

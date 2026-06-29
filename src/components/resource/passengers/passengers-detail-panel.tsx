@@ -34,6 +34,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { FormGrid } from "@/components/common/form-grid";
 import {
   PASSENGER_GENDER,
   PASSENGER_INTERNAL_EXTERNAL,
@@ -288,9 +289,9 @@ export function PassengersDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     {/* passengerName */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label
                         htmlFor="passengerName"
                         className={cn(
@@ -513,7 +514,7 @@ export function PassengersDetailPanel({
                         className="h-9 text-sm font-mono"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -521,7 +522,7 @@ export function PassengersDetailPanel({
               <TabsContent value="contact" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "연락처", en: "Contact" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     {/* phone */}
                     <div className="space-y-1.5">
                       <Label
@@ -570,7 +571,7 @@ export function PassengersDetailPanel({
                       )}
                     </div>
                     {/* address */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label
                         htmlFor="address"
                         className="text-xs font-medium text-muted-foreground"
@@ -620,7 +621,7 @@ export function PassengersDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -628,7 +629,7 @@ export function PassengersDetailPanel({
               <TabsContent value="identification" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "신분·개인정보", en: "Identification & Privacy" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     {/* idType */}
                     <div className="space-y-1.5">
                       <Label
@@ -671,7 +672,7 @@ export function PassengersDetailPanel({
                       />
                     </div>
                     {/* privacyConsent */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <div className="flex items-center gap-2">
                         <Checkbox
                           id="privacyConsent"
@@ -689,7 +690,7 @@ export function PassengersDetailPanel({
                       </div>
                     </div>
                     {/* privacyExpiryDate */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label
                         htmlFor="privacyExpiryDate"
                         className="text-xs font-medium text-muted-foreground"
@@ -705,7 +706,7 @@ export function PassengersDetailPanel({
                       />
                     </div>
                     {/* memo */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label
                         htmlFor="memo"
                         className="text-xs font-medium text-muted-foreground"
@@ -722,7 +723,7 @@ export function PassengersDetailPanel({
                         className="text-sm resize-none"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -753,7 +754,7 @@ export function PassengersDetailPanel({
         </Tabs>
 
         {/* 하단 버튼 */}
-        <div className="border-t border-border p-4 flex items-center justify-end gap-2">
+        <div className="border-t border-border p-4 flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"

@@ -12,6 +12,7 @@ interface PaginatedDataTableProps<T extends { id: string }> {
   selectedId: string | null;
   onRowClick: (item: T) => void;
   pageSize?: number;
+  mobileCards?: boolean;
 }
 
 export function PaginatedDataTable<T extends { id: string }>({
@@ -20,6 +21,7 @@ export function PaginatedDataTable<T extends { id: string }>({
   selectedId,
   onRowClick,
   pageSize = 20,
+  mobileCards,
 }: PaginatedDataTableProps<T>) {
   const { t } = useLanguage();
   const [page, setPage] = React.useState(1);
@@ -53,6 +55,7 @@ export function PaginatedDataTable<T extends { id: string }>({
         columns={columns}
         selectedId={selectedId}
         onRowClick={onRowClick}
+        mobileCards={mobileCards}
       />
       {totalPages > 1 && (
         <div

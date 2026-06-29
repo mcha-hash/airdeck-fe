@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -79,10 +80,16 @@ const tabs = [
 export function DocumentSubnav() {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const activeRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [pathname]);
 
   return (
     <div className="border-b border-border">
-      <nav className="flex gap-1 overflow-x-auto scrollbar-thin">
+      <div className="relative">
+      <nav className="flex gap-1 overflow-x-auto scrollbar-thin-themed">
         {tabs.map((tab) => {
           const isActive =
             pathname === tab.href || pathname.startsWith(tab.href);
@@ -92,6 +99,7 @@ export function DocumentSubnav() {
             <Link
               key={tab.href}
               href={tab.href}
+              ref={isActive ? activeRef : undefined}
               className={cn(
                 "flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap",
                 isActive
@@ -105,6 +113,8 @@ export function DocumentSubnav() {
           );
         })}
       </nav>
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-background to-transparent md:hidden" aria-hidden />
+      </div>
     </div>
   );
 }

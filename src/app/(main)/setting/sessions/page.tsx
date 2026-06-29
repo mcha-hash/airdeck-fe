@@ -61,8 +61,8 @@ function SessionsContent() {
   return (
     <div className="flex flex-col h-full overflow-hidden p-4 gap-4">
       {/* 상단 컨트롤 */}
-      <div className="flex items-center justify-between flex-none">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex items-center justify-between flex-none gap-2">
+        <p className="text-xs text-muted-foreground min-w-0 flex-1 truncate">
           {t({
             ko: `접속 세션 ${sessions.length}건 · 30초마다 자동 갱신`,
             en: `${sessions.length} active session(s) · Auto-refreshes every 30s`,
@@ -73,6 +73,7 @@ function SessionsContent() {
           variant="outline"
           onClick={() => refetch()}
           disabled={isFetching}
+          className="flex-none"
         >
           <RefreshCw
             className={cn("h-3.5 w-3.5 mr-1.5", isFetching && "animate-spin")}

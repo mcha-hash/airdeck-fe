@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { GripVertical } from "lucide-react";
+import { useIsMobileView } from "@/hooks/use-mobile";
 
 interface ResizablePanelProps {
   leftPanel: React.ReactNode;
@@ -14,6 +15,12 @@ interface ResizablePanelProps {
   /** 우측 패널이 더는 줄어들지 않는 픽셀 최소폭. 좁은 뷰포트에서 우측 콘텐츠 깨짐 방지. */
   rightMinWidthPx?: number;
   className?: string;
+  /**
+   * 모바일(<768px) opt-in 단일패널 전환.
+   * 지정 시 isMobileView===true 에서 해당 패널만 full-width 렌더.
+   * 미지정(기본) 시 모바일에서도 기존 2분할 동작 유지(회귀 0).
+   */
+  mobileShow?: "left" | "right";
 }
 
 export function ResizablePanel({
@@ -25,7 +32,9 @@ export function ResizablePanel({
   maxWidth = 70,
   rightMinWidthPx,
   className,
+  mobileShow,
 }: ResizablePanelProps) {
+  const isMobileView = useIsMobileView();
   const [internalWidth, setInternalWidth] = React.useState(
     controlledWidth || 50
   );
@@ -84,6 +93,21 @@ export function ResizablePanel({
       };
     }
   }, [isDragging, handleMouseMove, handleMouseUp]);
+
+  // 모바일 단일패널 렌더 (opt-in: mobileShow 지정 && 실제 모바일 뷰포트)
+  // isMobileView===undefined(SSR/초기) 는 데스크톱 경로로 낙하 → hydration mismatch 방지
+  if (isMobileView === true && mobileShow) {
+    return (
+      <div className={cn("relative w-full h-full min-h-0", className)}>
+        {leftPanel}
+        {mobileShow === "right" && (
+          <div className="absolute inset-0 z-20 bg-background animate-in slide-in-from-right-8 duration-300 motion-reduce:animate-none">
+            {rightPanel}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

@@ -48,11 +48,11 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 print:hidden">
-      <div className="flex h-full w-full items-center justify-between px-6">
-        <div className="flex items-center gap-4">
+      <div className="flex h-full w-full items-center justify-between px-3 sm:px-6">
+        <div className="flex items-center gap-2 sm:gap-4">
           <SidebarTrigger />
 
-          <time className="text-sm font-medium text-foreground">
+          <time className="hidden sm:block text-sm font-medium text-foreground">
             {(() => {
               // 현재 날짜를 "yyyy.M.d EEE" 형태(예: 2025.12.2 Tue)로 포맷하기 위한 함수
               const date = new Date();
@@ -71,18 +71,19 @@ export function AppHeader() {
           </time>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-1.5 sm:gap-4">
           <SessionCountdown />
 
           <BackendStatus />
 
-          <ThemeToggle />
+          {/* 보조 아이콘 — 모바일(sm 미만)에서 숨겨 우상단 잘림 방지 */}
+          <div className="hidden sm:flex items-center gap-1.5">
+            <ThemeToggle />
+            {canRead("logs") && <EventLogsPopover />}
+            <ToastHistoryPopover />
+          </div>
 
           <LanguageToggle />
-
-          {canRead("logs") && <EventLogsPopover />}
-
-          <ToastHistoryPopover />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

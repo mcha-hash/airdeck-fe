@@ -11,7 +11,11 @@ export default function FlightExperienceCertificatePage() {
   const { selectedDoc } = useFlightExperienceCertificateStore();
 
   useEffect(() => {
-    setRightPanel(<FlightExperienceCertificateDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<FlightExperienceCertificateDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

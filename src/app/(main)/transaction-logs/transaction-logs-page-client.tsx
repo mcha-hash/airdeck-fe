@@ -170,6 +170,7 @@ export default function TransactionLogsPageClient() {
           onResize={setLeftPanelWidth}
           minWidth={35}
           maxWidth={70}
+          mobileShow={selectedLog ? "right" : "left"}
           leftPanel={
             <TransactionLogListPanel
               logs={filtered}

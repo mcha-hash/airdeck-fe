@@ -1726,10 +1726,11 @@ export function FleetScheduleTimelineView({
           })}
         </div>
       ) : (
-        <ScrollArea
-          type="always"
-          className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
-        >
+        <div className="relative flex-1 min-h-0">
+          <ScrollArea
+            type="always"
+            className="h-full pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
+          >
           <div
             ref={setTimelineWrapperEl}
             className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]"
@@ -1738,7 +1739,7 @@ export function FleetScheduleTimelineView({
               ref={gridRef}
               className="relative grid transition-all duration-200"
               style={{
-                gridTemplateColumns: `140px repeat(${days.length}, 1fr) 200px`,
+                gridTemplateColumns: `min(140px, 30vw) repeat(${days.length}, 1fr) 200px`,
                 minWidth: durationDays === 30 ? "2000px" : "1200px",
               }}
             >
@@ -2604,7 +2605,9 @@ export function FleetScheduleTimelineView({
               })}
             </div>
           </div>
-        </ScrollArea>
+          </ScrollArea>
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent md:hidden" aria-hidden />
+        </div>
       )}
     </div>
   );

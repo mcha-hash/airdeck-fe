@@ -11,7 +11,11 @@ export default function TakeoffLandingPermitPage() {
   const { selectedDoc } = useTakeoffLandingPermitStore();
 
   useEffect(() => {
-    setRightPanel(<TakeoffLandingPermitDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<TakeoffLandingPermitDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

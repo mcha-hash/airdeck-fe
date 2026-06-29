@@ -14,6 +14,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import type { Aircraft } from "@/services/aircraft";
 import type { Heliport } from "@/services/heliport";
 import { RouteMap, type RoutePoint } from "./route-map";
+import { FormGrid } from "@/components/common/form-grid";
 
 type FormState = {
   aircraftId: string;
@@ -72,7 +73,7 @@ export function ScheduleBasicTab({
           <Plane className="h-4 w-4 text-primary" />
           {t({ ko: "비행 정보", en: "Flight Information" })}
         </h3>
-        <div className="grid gap-3 grid-cols-2">
+        <FormGrid cols={2} gap="sm">
           <div className="space-y-1.5">
             <Label className={cn("text-xs font-medium text-muted-foreground", errors.aircraftId && "text-destructive")}>
               {t({ ko: "항공기 *", en: "Aircraft *" })}
@@ -202,7 +203,7 @@ export function ScheduleBasicTab({
             )}
           </div>
           {/* 출발→도착 노선 미리보기 지도 (선택 좌표 기반) */}
-          <div className="col-span-2 space-y-1.5">
+          <div className="col-span-full space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
               {t({ ko: "노선 미리보기", en: "Route Preview" })}
             </Label>
@@ -263,7 +264,7 @@ export function ScheduleBasicTab({
               className="h-9 text-sm"
             />
           </div>
-          <div className="space-y-1.5 col-span-2">
+          <div className="space-y-1.5 col-span-full">
             <Label className="text-xs font-medium text-muted-foreground">
               {t({ ko: "노선 설명", en: "Route Description" })}
             </Label>
@@ -273,7 +274,7 @@ export function ScheduleBasicTab({
               className="h-9 text-sm"
             />
           </div>
-        </div>
+        </FormGrid>
       </div>
       <div className="rounded-lg border p-3 space-y-3 bg-card">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">

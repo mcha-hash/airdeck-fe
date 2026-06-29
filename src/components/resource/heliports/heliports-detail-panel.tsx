@@ -61,6 +61,7 @@ import { HELIPORT_STATUS } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HeliportCategoryBadge } from "./heliport-category-badge";
 import { todayInTz } from "@/lib/tz";
+import { FormGrid } from "@/components/common/form-grid";
 
 // 운영 목적 (heliportSubtype). OFFSHORE 는 형태(heliportForm) 값이라 제외.
 const HELIPORT_SUBTYPE_OPTIONS = [
@@ -724,7 +725,10 @@ export function HeliportsDetailPanel({
               const showSystemTab = !isCreating;
               const colCount = 3 + (showClearancesTab ? 1 : 0) + (showSystemTab ? 1 : 0);
               return (
-                <TabsList className={cn("grid w-full", `grid-cols-${colCount}`)}>
+                <TabsList className={cn(
+                  "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0",
+                  `md:grid md:grid-cols-${colCount} md:overflow-visible`
+                )}>
                   <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
                   <TabsTrigger value="geographic">{t({ ko: "위치", en: "Geographic" })}</TabsTrigger>
                   <TabsTrigger value="facilities">{t({ ko: "시설", en: "Facilities" })}</TabsTrigger>
@@ -750,7 +754,7 @@ export function HeliportsDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "식별 정보", en: "Identification" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="heliportCode"
@@ -880,7 +884,7 @@ export function HeliportsDetailPanel({
                         />
                       </div>
                     ) : null}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t({ ko: "주소", en: "Address" })}</Label>
                       <Input
                         id="address"
@@ -920,7 +924,7 @@ export function HeliportsDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="operatingHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "운영 시간", en: "Operating Hours" })}</Label>
                       <Input
                         id="operatingHours"
@@ -932,7 +936,7 @@ export function HeliportsDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -943,7 +947,7 @@ export function HeliportsDetailPanel({
                     <Navigation className="h-4 w-4 text-primary" />
                     {t({ ko: "지리적 위치", en: "Geographic Position" })}
                   </h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="latitude"
@@ -1003,7 +1007,7 @@ export function HeliportsDetailPanel({
                         </p>
                       )}
                     </div>
-                  </div>
+                  </FormGrid>
 
                   <Separator className="my-2" />
 
@@ -1126,7 +1130,7 @@ export function HeliportsDetailPanel({
               <TabsContent value="facilities" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "시설", en: "Facilities" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">{t({ ko: "반경 (NM)", en: "Radius (NM)" })}</Label>
                       <Input
@@ -1153,7 +1157,7 @@ export function HeliportsDetailPanel({
                         className="h-9 text-sm font-mono"
                       />
                     </div>
-                    <div className="col-span-2 space-y-3 pt-1">
+                    <div className="col-span-full space-y-3 pt-1">
                       <div className="flex items-center gap-2">
                         <Checkbox
                           id="fuelAvailable"
@@ -1191,7 +1195,7 @@ export function HeliportsDetailPanel({
                         </Label>
                       </div>
                     </div>
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t({ ko: "비고", en: "Memo" })}</Label>
                       <Textarea
                         id="memo"
@@ -1203,7 +1207,7 @@ export function HeliportsDetailPanel({
                         className="text-sm resize-none"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -1339,7 +1343,7 @@ export function HeliportsDetailPanel({
                                     className="rounded-lg border p-3 space-y-3 bg-muted/30 mt-2"
                                     onClick={(e) => e.stopPropagation()}
                                   >
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <FormGrid cols={2} gap="sm">
                                       <div className="space-y-1.5">
                                         <Label
                                           htmlFor={`edit-clearance-type-${c.id}`}
@@ -1428,7 +1432,7 @@ export function HeliportsDetailPanel({
                                           className="h-9"
                                         />
                                       </div>
-                                      <div className="space-y-1.5 col-span-2">
+                                      <div className="space-y-1.5 col-span-full">
                                         <Label
                                           htmlFor={`edit-clearance-memo-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
@@ -1445,7 +1449,7 @@ export function HeliportsDetailPanel({
                                           className="text-sm resize-none"
                                         />
                                       </div>
-                                    </div>
+                                    </FormGrid>
 
                                     {/* 읽기 전용 메타 */}
                                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs border-t pt-2">
@@ -1536,7 +1540,7 @@ export function HeliportsDetailPanel({
                         <h4 className="text-sm font-semibold text-foreground">
                           {t({ ko: "새 인가 등록", en: "New Clearance" })}
                         </h4>
-                        <div className="grid grid-cols-2 gap-3">
+                        <FormGrid cols={2} gap="sm">
                           <div className="space-y-1.5">
                             <Label
                               htmlFor="new-clearance-type"
@@ -1641,7 +1645,7 @@ export function HeliportsDetailPanel({
                               className="h-9"
                             />
                           </div>
-                          <div className="space-y-1.5 col-span-2">
+                          <div className="space-y-1.5 col-span-full">
                             <Label
                               htmlFor="new-clearance-memo"
                               className="text-xs font-medium text-muted-foreground"
@@ -1661,7 +1665,7 @@ export function HeliportsDetailPanel({
                               className="text-sm resize-none"
                             />
                           </div>
-                        </div>
+                        </FormGrid>
                         <div className="flex justify-end gap-2">
                           <Button
                             type="button"
@@ -1723,7 +1727,7 @@ export function HeliportsDetailPanel({
           </ScrollArea>
         </Tabs>
 
-        <div className="border-t border-border p-4 flex items-center justify-end gap-2">
+        <div className="border-t border-border p-4 flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"

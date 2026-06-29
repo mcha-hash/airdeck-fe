@@ -179,7 +179,7 @@ export function TransactionLogListPanel({
         {showUserTabs && (
           <div className="border-b border-border">
             <nav
-              className="flex gap-1 overflow-x-auto scrollbar-thin"
+              className="flex gap-1 overflow-x-auto scrollbar-thin-themed"
               aria-label={t({ ko: "사용자 필터 탭", en: "User filter tabs" })}
             >
               {/* 전체 탭 */}

@@ -11,7 +11,11 @@ export default function AirworthinessCertificatePage() {
   const { selectedDoc } = useAirworthinessStore();
 
   useEffect(() => {
-    setRightPanel(<AirworthinessDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<AirworthinessDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

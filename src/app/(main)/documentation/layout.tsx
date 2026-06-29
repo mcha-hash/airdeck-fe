@@ -5,16 +5,20 @@ import { PageHeader } from "@/components/common/page-header";
 import { DocumentSubnav } from "@/components/documentation/document-subnav";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, ChevronLeft } from "lucide-react";
 import { useDocumentationStore } from "@/store/use-documentation-store";
+import { useIsMobileView } from "@/hooks/use-mobile";
+import { useLanguage } from "@/components/layout/language-provider";
 
 export default function DocumentationLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  const { rightPanel } = useDocumentationStore();
+  const { rightPanel, setRightPanel } = useDocumentationStore();
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
+  const isMobileView = useIsMobileView();
+  const { t } = useLanguage();
 
   const handleCreate = () => {
     // This is a placeholder. Each resource page will need its own implementation.
@@ -36,6 +40,26 @@ export default function DocumentationLayout({
     </div>
   );
 
+  const wrappedRightPanel = (
+    <div className="flex flex-col h-full">
+      {isMobileView === true && (
+        <div className="flex items-center border-b px-2 py-2 shrink-0">
+          <Button
+            variant="ghost"
+            size="default"
+            onClick={() => setRightPanel(null)}
+          >
+            <ChevronLeft className="h-4 w-4 mr-1" />
+            {t({ ko: "목록", en: "List" })}
+          </Button>
+        </div>
+      )}
+      <div className="flex-1 overflow-hidden">
+        {rightPanel ?? defaultRightPanel}
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
@@ -50,7 +74,8 @@ export default function DocumentationLayout({
           minWidth={30}
           maxWidth={70}
           leftPanel={children}
-          rightPanel={rightPanel || defaultRightPanel}
+          rightPanel={wrappedRightPanel}
+          mobileShow={rightPanel !== null ? "right" : "left"}
         />
       </div>
     </div>

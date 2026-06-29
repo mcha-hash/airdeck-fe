@@ -714,23 +714,8 @@ export function SchedulePaxTab({
               />
             </div>
 
-            {/* 2행: 좌석 번호 + 객실 존 + 수하물 */}
+            {/* 2행: 객실 존 + 좌석 번호 + 수하물 */}
             <div className="grid gap-3 grid-cols-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "좌석 번호", en: "Seat No" })}
-                </Label>
-                <Input
-                  value={passengerForm.seatNo ?? ""}
-                  onChange={(e) =>
-                    setPassengerForm({
-                      ...passengerForm,
-                      seatNo: e.target.value,
-                    })
-                  }
-                  className="h-9 text-sm"
-                />
-              </div>
               {/* 객실 존 — W&B CG 계산용. BE cabinZone 미반영이라 저장은 BE 머지 후 영속화. */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
@@ -761,6 +746,21 @@ export function SchedulePaxTab({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "좌석 번호", en: "Seat No" })}
+                </Label>
+                <Input
+                  value={passengerForm.seatNo ?? ""}
+                  onChange={(e) =>
+                    setPassengerForm({
+                      ...passengerForm,
+                      seatNo: e.target.value,
+                    })
+                  }
+                  className="h-9 text-sm"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
@@ -1040,10 +1040,10 @@ export function SchedulePaxTab({
                         {t({ ko: "연락처", en: "Phone" })}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "좌석", en: "Seat" })}
+                        {t({ ko: "객실 존", en: "Cabin Zone" })}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "객실 존", en: "Cabin Zone" })}
+                        {t({ ko: "좌석", en: "Seat" })}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                         {t({ ko: "체중", en: "Weight" })}
@@ -1126,16 +1126,6 @@ export function SchedulePaxTab({
                               <span className="text-muted-foreground">-</span>
                             )}
                           </td>
-                          {/* 좌석 */}
-                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
-                            {p.seatNo ? (
-                              <span className="font-mono text-xs text-foreground">
-                                {p.seatNo}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">-</span>
-                            )}
-                          </td>
                           {/* 객실 존 */}
                           <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
                             {zone ? (
@@ -1143,6 +1133,16 @@ export function SchedulePaxTab({
                                 config={CABIN_ZONE}
                                 value={zone}
                               />
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                          {/* 좌석 */}
+                          <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
+                            {p.seatNo ? (
+                              <span className="font-mono text-xs text-foreground">
+                                {p.seatNo}
+                              </span>
                             ) : (
                               <span className="text-muted-foreground">-</span>
                             )}
@@ -1268,21 +1268,6 @@ export function SchedulePaxTab({
               })}
             </div>
 
-            {/* 좌석 번호 */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "좌석 번호", en: "Seat No" })}
-              </Label>
-              <Input
-                value={editForm.seatNo ?? ""}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, seatNo: e.target.value })
-                }
-                className="h-9 text-sm"
-                data-testid="passenger-edit-seat-no"
-              />
-            </div>
-
             {/* 객실 존 */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
@@ -1314,6 +1299,21 @@ export function SchedulePaxTab({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* 좌석 번호 */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                {t({ ko: "좌석 번호", en: "Seat No" })}
+              </Label>
+              <Input
+                value={editForm.seatNo ?? ""}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, seatNo: e.target.value })
+                }
+                className="h-9 text-sm"
+                data-testid="passenger-edit-seat-no"
+              />
             </div>
 
             {/* 체중 */}

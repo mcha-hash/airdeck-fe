@@ -120,6 +120,25 @@ export function PassengerManifestDetailPanel() {
     setBlobUrl(undefined);
   }, []);
 
+  if (!selectedDoc) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/5">
+        <div className="text-center text-muted-foreground">
+          <UsersRound className="mx-auto h-12 w-12 opacity-20 mb-4" />
+          <p className="text-sm font-medium">
+            {t({ ko: "선택된 탑승객 명단 없음", en: "No manifest selected" })}
+          </p>
+          <p className="text-xs">
+            {t({
+              ko: "목록에서 탑승객 명단을 선택하세요",
+              en: "Select a passenger manifest from the list",
+            })}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
       <div className="flex-none border-b border-border p-4 bg-background">

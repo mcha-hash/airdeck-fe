@@ -28,6 +28,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { FormGrid } from "@/components/common/form-grid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -218,7 +219,7 @@ export function ScheduleCrewTab({
               <Users className="h-4 w-4 text-primary" />
               {t({ ko: "승무원 배정", en: "Assign Crew" })}
             </h3>
-            <div className="grid gap-3 grid-cols-2">
+            <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <Label className="text-sm">
                   {t({ ko: "임무", en: "Mission" })}
@@ -325,7 +326,7 @@ export function ScheduleCrewTab({
                   data-testid="crew-picker"
                 />
               </div>
-            </div>
+            </FormGrid>
             {currentMissionTaken && (
               <p className="text-xs text-destructive flex items-center gap-1">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />

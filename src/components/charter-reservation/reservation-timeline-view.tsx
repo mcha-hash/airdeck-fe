@@ -463,7 +463,7 @@ export function ReservationTimelineView({
     <div ref={overlayContainerRef} className="flex flex-col gap-3">
       {/* 헤더 액션 행 — [h3] [올해] [<] [year display] [>] ··· [Sort Select] */}
       <div className="flex items-center gap-2 flex-wrap">
-        <h3 className="text-sm font-semibold">
+        <h3 className="hidden md:block text-sm font-semibold">
           {t({ ko: "타임라인 범위", en: "Timeline Range" })}
         </h3>
 
@@ -562,10 +562,11 @@ export function ReservationTimelineView({
           </div>
         </Card>
       ) : (
-        /* Grid 본체 — overflow-x-auto 는 부모(list-panel)가 담당 */
+        /* Grid 본체 — overflow-x-auto 는 부모(list-panel)가 담당. 모바일: wrapper 가 relative 기준, 우측 fade div 절대배치 */
+        <div className="relative">
         <div
           ref={gridRef}
-          className="rounded-lg border border-border shadow-sm"
+          className="overflow-x-auto scrollbar-thin-themed rounded-lg border border-border shadow-sm"
           style={{
             display: "grid",
             gridTemplateColumns: `220px repeat(12, minmax(80px, 1fr))`,
@@ -1149,6 +1150,11 @@ export function ReservationTimelineView({
               </React.Fragment>
             );
           })}
+        </div>
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background/80 to-transparent md:hidden"
+            aria-hidden
+          />
         </div>
       )}
     </div>

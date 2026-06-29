@@ -50,6 +50,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { CREW_ROLE, MISSION_TYPE, statusLabel } from "@/lib/status";
 import { usePermissions } from "@/hooks/use-permissions";
 import { CrewCombobox } from "@/components/common/domain-comboboxes";
+import { FormGrid } from "@/components/common/form-grid";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -439,7 +440,7 @@ export function CrewDetailPanel({
                 {/* Basic Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="employeeNo"
@@ -563,13 +564,13 @@ export function CrewDetailPanel({
                         <p className="text-destructive text-xs">{errors.email}</p>
                       )}
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
 
                 {/* Role & License */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "역할·면허", en: "Role & License" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label htmlFor="crewRole" className="text-xs font-medium text-muted-foreground">{t({ ko: "역할", en: "Role" })}</Label>
                       <Select
@@ -610,7 +611,7 @@ export function CrewDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="licenseNo" className="text-xs font-medium text-muted-foreground">{t({ ko: "면허 번호", en: "License No" })}</Label>
                       <Input
                         id="licenseNo"
@@ -681,7 +682,7 @@ export function CrewDetailPanel({
                         className="h-9"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
 
                 {/* Available Missions — 수행 가능 임무 토글 칩 */}
@@ -800,7 +801,7 @@ export function CrewDetailPanel({
                       ))}
                     </div>
                   )}
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "총 비행시간 (수동)", en: "Total Flight Hours (manual)" })}</Label>
                       <Input
@@ -829,7 +830,7 @@ export function CrewDetailPanel({
                         className="h-9 text-sm font-mono"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -883,7 +884,7 @@ export function CrewDetailPanel({
         </Tabs>
 
         {/* 하단 버튼 */}
-        <div className="border-t border-border p-4 flex items-center justify-end gap-2">
+        <div className="border-t border-border p-4 flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"

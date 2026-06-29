@@ -11,7 +11,11 @@ export default function LogbookPage() {
   const { selectedDoc } = useLogbookStore();
 
   useEffect(() => {
-    setRightPanel(<LogbookDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<LogbookDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

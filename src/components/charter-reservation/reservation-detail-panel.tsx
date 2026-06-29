@@ -70,6 +70,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleEditDialog } from "./schedule-edit-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { FormGrid } from "@/components/common/form-grid";
 
 interface ReservationDetailPanelProps {
   reservationId: string | null;
@@ -1083,8 +1084,8 @@ export function ReservationDetailPanel({
                     <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "전세 운송 정보", en: "Charter Details" })}
                     </h3>
-                    <div className="grid gap-3 grid-cols-2">
-                      <div className="space-y-1.5 col-span-2">
+                    <FormGrid cols={2} gap="sm">
+                      <div className="space-y-1.5 col-span-full">
                         <Label
                           className={cn(
                             "text-sm",
@@ -1156,7 +1157,7 @@ export function ReservationDetailPanel({
                           </p>
                         )}
                       </div>
-                    </div>
+                    </FormGrid>
                   </div>
 
                   {/* Contact */}
@@ -1164,7 +1165,7 @@ export function ReservationDetailPanel({
                     <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "연락처", en: "Contact" })}
                     </h3>
-                    <div className="grid gap-3 grid-cols-2">
+                    <FormGrid cols={2} gap="sm">
                       <div className="space-y-1.5">
                         <Label htmlFor="contactPerson" className="text-sm">
                           {t({ ko: "담당자", en: "Contact Person" })}
@@ -1191,7 +1192,7 @@ export function ReservationDetailPanel({
                           className="h-9 text-sm"
                         />
                       </div>
-                      <div className="space-y-1.5 col-span-2">
+                      <div className="space-y-1.5 col-span-full">
                         <Label htmlFor="contactCategory" className="text-sm">
                           {t({ ko: "연락 구분", en: "Contact Category" })}
                         </Label>
@@ -1205,7 +1206,7 @@ export function ReservationDetailPanel({
                           className="h-9 text-sm"
                         />
                       </div>
-                    </div>
+                    </FormGrid>
                   </div>
                 </TabsContent>
 
@@ -1216,7 +1217,7 @@ export function ReservationDetailPanel({
                     <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "비행 정보", en: "Flight Details" })}
                     </h3>
-                    <div className="grid gap-3 grid-cols-2">
+                    <FormGrid cols={2} gap="sm">
                       <div className="space-y-1.5">
                         <Label htmlFor="purpose" className="text-sm">
                           {t({ ko: "목적", en: "Purpose" })}
@@ -1287,7 +1288,7 @@ export function ReservationDetailPanel({
                           className="h-9 text-sm"
                         />
                       </div>
-                    </div>
+                    </FormGrid>
                   </div>
 
                   {/* Memo */}
@@ -1295,14 +1296,14 @@ export function ReservationDetailPanel({
                     <h3 className="text-sm font-semibold text-foreground">
                       {t({ ko: "메모", en: "Memo" })}
                     </h3>
-                    <div className="grid gap-3 grid-cols-2">
+                    <FormGrid cols={2} gap="sm">
                       <Textarea
                         value={form.memo}
                         onChange={(e) => update({ memo: e.target.value })}
                         rows={4}
-                        className="resize-none text-sm col-span-2"
+                        className="resize-none text-sm col-span-full"
                       />
-                    </div>
+                    </FormGrid>
                   </div>
                 </TabsContent>
 
@@ -1347,7 +1348,7 @@ export function ReservationDetailPanel({
                             })}
                           </p>
                         )}
-                        <div className="grid gap-2 grid-cols-2">
+                        <FormGrid cols={2} gap="sm">
                           <div className="space-y-1.5">
                             <Label className="text-sm">
                               {t({ ko: "항공기 *", en: "Aircraft *" })}
@@ -1531,7 +1532,7 @@ export function ReservationDetailPanel({
                               className="h-8 text-sm"
                             />
                           </div>
-                          <div className="space-y-1.5 col-span-2">
+                          <div className="space-y-1.5 col-span-full">
                             <Label className="text-sm">
                               {t({ ko: "콜사인", en: "Callsign" })}
                             </Label>
@@ -1546,7 +1547,7 @@ export function ReservationDetailPanel({
                               className="h-8 text-sm"
                             />
                           </div>
-                          <div className="space-y-1.5 col-span-2">
+                          <div className="space-y-1.5 col-span-full">
                             <Label className="text-sm">
                               {t({ ko: "스케줄 메모", en: "Schedule Memo" })}
                             </Label>
@@ -1562,7 +1563,7 @@ export function ReservationDetailPanel({
                               className="resize-none text-sm"
                             />
                           </div>
-                          <div className="space-y-1.5 col-span-2">
+                          <div className="space-y-1.5 col-span-full">
                             <Label className="text-sm">
                               {t({ ko: "반복", en: "Recurrence" })}{" "}
                               <span className="text-muted-foreground text-xs font-normal">
@@ -1602,7 +1603,7 @@ export function ReservationDetailPanel({
                               </p>
                             ) : null}
                           </div>
-                        </div>
+                        </FormGrid>
                         <Button
                           type="button"
                           onClick={handleAddSchedule}

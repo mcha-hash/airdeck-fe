@@ -182,6 +182,7 @@ export function VipTypeListPanel({
               selectedId={selectedCode}
               onRowClick={onSelect}
               pageSize={20}
+              mobileCards
             />
           )}
         </div>

@@ -32,6 +32,7 @@ import { PhotoUploader } from "@/components/common/photo-uploader";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { FormGrid } from "@/components/common/form-grid";
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
@@ -268,9 +269,9 @@ export function FleetDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "항공기 프로필", en: "Aircraft Profile" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     {/* registrationNo */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label
                         htmlFor="registrationNo"
                         className={cn(
@@ -384,7 +385,7 @@ export function FleetDetailPanel({
                     </div>
 
                     {/* status */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">
                         Status
                       </Label>
@@ -433,7 +434,7 @@ export function FleetDetailPanel({
                       </Select>
                     </div>
 
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -441,7 +442,7 @@ export function FleetDetailPanel({
               <TabsContent value="specs" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "제원", en: "Specifications" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     {/* maxPassenger */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxPassenger" className="text-xs font-medium text-muted-foreground">
@@ -663,7 +664,7 @@ export function FleetDetailPanel({
                         className="h-9 text-sm font-mono"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -671,7 +672,7 @@ export function FleetDetailPanel({
               <TabsContent value="certifications" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "인증·자격", en: "Certifications" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     {/* registrationExpiry */}
                     <div className="space-y-1.5">
                       <Label htmlFor="registrationExpiry" className="text-xs font-medium text-muted-foreground">
@@ -697,7 +698,7 @@ export function FleetDetailPanel({
                     </div>
 
                     {/* aocNo */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="aocNo" className="text-xs font-medium text-muted-foreground">
                         AOC No
                       </Label>
@@ -712,7 +713,7 @@ export function FleetDetailPanel({
                     </div>
 
                     {/* memo */}
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">
                         Memo
                       </Label>
@@ -726,7 +727,7 @@ export function FleetDetailPanel({
                         className="text-sm resize-none"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -757,7 +758,7 @@ export function FleetDetailPanel({
         </Tabs>
 
         {/* 하단 고정 버튼 */}
-        <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
+        <div className="border-t border-border p-4 bg-background flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"

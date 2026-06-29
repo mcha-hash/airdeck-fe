@@ -2,6 +2,7 @@
 
 import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/components/layout/language-provider";
+import { cn } from "@/lib/utils";
 
 // 한영 번역 맵 타입 — language-provider 의 LangMap 과 동일 구조
 type LangMap = { ko: string; en: string };
@@ -24,11 +25,15 @@ function resolve(
 
 export function PageHeader({ title, description, children }: PageHeaderProps) {
   const { t } = useLanguage();
+  // 모바일(<md)에서는 제목·설명이 LNB/내비와 중복되어 세로 공간만 차지 → 숨김.
+  // 액션(children)이 없으면 헤더(구분선 포함) 전체를 모바일에서 제거하고,
+  // 액션이 있으면 액션 바는 유지한다(데스크톱은 기존과 동일).
+  const hasActions = Boolean(children);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="space-y-1">
+    <div className={cn("space-y-4", !hasActions && "hidden md:block")}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1 hidden md:block">
           <h2 className="text-2xl font-bold tracking-tight">
             {resolve(title, t)}
           </h2>
@@ -38,9 +43,11 @@ export function PageHeader({ title, description, children }: PageHeaderProps) {
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">{children}</div>
+        {hasActions && (
+          <div className="flex flex-wrap items-center gap-2">{children}</div>
+        )}
       </div>
-      <Separator />
+      <Separator className={cn(!hasActions && "hidden md:block")} />
     </div>
   );
 }

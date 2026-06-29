@@ -31,9 +31,9 @@ interface ConfirmationModalProps {
 const typeConfig = {
   info: {
     icon: Info,
-    iconColor: "text-blue-500",
-    iconBg: "bg-blue-500/10",
-    confirmClass: "bg-blue-600 hover:bg-blue-700",
+    iconColor: "text-primary",
+    iconBg: "bg-primary/10",
+    confirmClass: "bg-primary hover:bg-primary/90",
   },
   warning: {
     icon: AlertCircle,

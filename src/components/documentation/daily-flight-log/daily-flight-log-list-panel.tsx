@@ -72,7 +72,7 @@ const buildColumns = (
   {
     header: t({ ko: "날짜", en: "Date" }),
     cell: (doc) => doc.docDate ?? "-",
-    cellClassName: "font-mono font-medium",
+    cellClassName: "font-mono font-medium whitespace-nowrap",
   },
   {
     header: t({ ko: "버전", en: "Version" }),
@@ -285,7 +285,7 @@ export function DailyFlightLogListPanel() {
                 );
               }
               return (
-                <div className="bg-background rounded-lg overflow-hidden border border-border">
+                <div className="bg-background rounded-lg overflow-x-auto border border-border">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-b border-border">
                       <tr>

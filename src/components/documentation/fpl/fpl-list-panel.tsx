@@ -380,7 +380,7 @@ export function FplListPanel() {
                 );
               }
               return (
-                <div className="bg-background rounded-lg overflow-hidden border border-border">
+                <div className="bg-background rounded-lg overflow-x-auto border border-border">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-b border-border">
                       <tr>

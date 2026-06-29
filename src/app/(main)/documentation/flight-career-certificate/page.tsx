@@ -11,7 +11,11 @@ export default function FlightCareerCertificatePage() {
   const { selectedDoc } = useFlightCareerCertificateStore();
 
   useEffect(() => {
-    setRightPanel(<FlightCareerCertificateDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<FlightCareerCertificateDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

@@ -716,7 +716,6 @@ export function KpiRow() {
             tint={dutyLimitTint}
             href="/resource/crew"
             loading={dutyLimitsSummary.isLoading}
-            error={dutyLimitsSummary.isError}
             tooltip={LABEL.crewTip}
           />
         ) : (

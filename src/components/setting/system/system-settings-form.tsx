@@ -459,6 +459,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
         onResize={setLeftPanelWidth}
         minWidth={20}
         maxWidth={40}
+        mobileShow={selectedGroup !== null ? "right" : "left"}
         leftPanel={leftPanel}
         rightPanel={rightPanel}
       />

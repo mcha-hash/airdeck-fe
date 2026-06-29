@@ -25,11 +25,13 @@ import {
   Filter,
   ChevronsUpDown,
   Check,
+  ChevronDown,
 } from "lucide-react";
 import { addDays, endOfMonth, format, startOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DateRange } from "react-day-picker"; // DateRange 타입 import
 import { useLanguage } from "@/components/layout/language-provider";
+import { useIsMobileView } from "@/hooks/use-mobile";
 
 export type DateRangePresetKey = "today" | "next7" | "next30" | "thisMonth";
 
@@ -109,6 +111,9 @@ interface DynamicFiltersProps {
   /** 외부 주입 값 — URL ?date= 등으로 부모가 특정 필드를 강제할 때 내부 필터 상태에 병합한다.
    *  표시 동기화 전용 (onFilter 는 호출하지 않음 — 부모가 이미 자체 상태로 fetch 중). */
   valueOverrides?: FilterRecord;
+  /** 모바일(<768px)에서 필터 카드를 기본 접힘으로 표시할지 여부. 기본값 true.
+   *  false 로 지정하면 모바일에서도 항상 펼침(기존 동작). */
+  collapsibleOnMobile?: boolean;
 }
 
 const createDefaultDateRange = () => {
@@ -150,11 +155,26 @@ export function DynamicFilters({
   filterConfig,
   onFilter,
   valueOverrides,
+  collapsibleOnMobile = true,
 }: DynamicFiltersProps) {
   const { t } = useLanguage();
+  const isMobileView = useIsMobileView();
   const [filters, setFilters] = React.useState<FilterRecord>(() =>
     getInitialState(filterConfig)
   );
+  // 접힘 상태 — 초기값 true(펼침). SSR/데스크톱은 항상 true 유지.
+  // 모바일이 확인되면 아래 effect 에서 false 로 전환.
+  const [open, setOpen] = React.useState(true);
+
+  // 최초 1회: 모바일임이 확인되면 기본 접힘으로 전환.
+  const didInitCollapse = React.useRef(false);
+  React.useEffect(() => {
+    if (isMobileView === undefined || didInitCollapse.current) return;
+    didInitCollapse.current = true;
+    if (isMobileView && collapsibleOnMobile) {
+      setOpen(false);
+    }
+  }, [isMobileView, collapsibleOnMobile]);
 
   // 외부 주입 값 동기화 — 내용 기준 key 로 비교해 같은 값 재주입 시 무한 루프 방지.
   // (Date 는 JSON.stringify 가 ISO 문자열로 직렬화 → 내용 변화만 감지.)
@@ -201,17 +221,18 @@ export function DynamicFilters({
     onFilter(clearedForOnFilter);
   };
 
-  const hasFilters = Object.entries(filters).some(([key, value]) => {
+  const activeFilterCount = Object.entries(filters).reduce((count, [key, value]) => {
     const field = filterConfig.find((f) => f.name === key);
-    if (!field) return false;
-    if (field.type === "select") return value !== "All";
-    if (field.type === "combobox") return !!value;
+    if (!field) return count;
+    if (field.type === "select") return value !== "All" ? count + 1 : count;
+    if (field.type === "combobox") return !!value ? count + 1 : count;
     if (field.type === "date-range") {
       const dr = value as { from?: Date; to?: Date } | undefined;
-      return !!dr?.from || !!dr?.to;
+      return !!dr?.from || !!dr?.to ? count + 1 : count;
     }
-    return !!value;
-  });
+    return !!value ? count + 1 : count;
+  }, 0);
+  const hasFilters = activeFilterCount > 0;
 
   const renderField = (field: FilterFieldConfig, idx: number) => {
     const {
@@ -359,6 +380,65 @@ export function DynamicFilters({
     );
   };
 
+  // 모바일 접힘 레이아웃
+  if (isMobileView === true && collapsibleOnMobile) {
+    return (
+      <Card>
+        <CardContent className="p-3">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="w-full flex items-center gap-2 text-xs font-medium text-foreground"
+          >
+            <Filter className="h-3.5 w-3.5 shrink-0" />
+            <span>{t({ ko: "필터", en: "Filters" })}</span>
+            {activeFilterCount > 0 && (
+              <span className="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] font-semibold h-4 min-w-4 px-1 leading-none tabular-nums">
+                {activeFilterCount}
+              </span>
+            )}
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 ml-auto shrink-0 transition-transform duration-200",
+                open && "rotate-180"
+              )}
+            />
+          </button>
+          <div
+            className={cn(
+              "grid transition-[grid-template-rows] duration-200 ease-out",
+              open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+            )}
+          >
+            <div className="overflow-hidden">
+              <div className="flex flex-wrap items-end gap-2 pt-2">
+                {filterConfig.map((field, idx) => renderField(field, idx))}
+                <div className="flex items-center gap-1.5">
+                  <Button onClick={handleSearch} size="sm" className="h-8 text-sm">
+                    <Search className="mr-1.5 h-3.5 w-3.5" />
+                    {t({ ko: "검색", en: "Search" })}
+                  </Button>
+                  {hasFilters && (
+                    <Button
+                      onClick={handleClear}
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-sm"
+                    >
+                      {t({ ko: "초기화", en: "Clear" })}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // 데스크톱: 기존 마크업 그대로(변경 없음)
   return (
     <Card>
       <CardContent className="p-3">

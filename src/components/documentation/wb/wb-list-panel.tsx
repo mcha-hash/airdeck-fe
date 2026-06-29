@@ -83,7 +83,7 @@ const buildColumns = (
     header: t({ ko: "스케줄 번호", en: "Schedule No" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
-      return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-";
+      return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? doc.docDate ?? doc.id.slice(0, 8);
     },
     cellClassName: "font-medium",
   },

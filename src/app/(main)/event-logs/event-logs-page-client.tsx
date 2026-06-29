@@ -88,6 +88,7 @@ export default function EventLogsPageClient() {
           onResize={setLeftPanelWidth}
           minWidth={35}
           maxWidth={70}
+          mobileShow={selectedLog ? "right" : "left"}
           leftPanel={
             <EventLogListPanel
               logs={filtered}

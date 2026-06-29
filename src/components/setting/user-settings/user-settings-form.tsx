@@ -424,8 +424,8 @@ export function UserSettingsForm() {
           })}
         </div>
       </ScrollArea>
-      <div className="flex-none border-t border-border bg-background p-4 flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">
+      <div className="flex-none border-t border-border bg-background p-4 flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground min-w-0 flex-1 truncate">
           {isDirty
             ? t({
                 ko: `${changedFields.length}개 변경사항`,
@@ -437,6 +437,7 @@ export function UserSettingsForm() {
           onClick={handleSave}
           disabled={!isDirty || updateMutation.isPending}
           data-testid="user-settings-save"
+          className="flex-none"
         >
           {t({ ko: "변경사항 저장", en: "Save Changes" })}
         </Button>
@@ -453,6 +454,7 @@ export function UserSettingsForm() {
         onResize={setLeftPanelWidth}
         minWidth={20}
         maxWidth={40}
+        mobileShow={selectedGroup !== null ? "right" : "left"}
         leftPanel={leftPanel}
         rightPanel={rightPanel}
       />

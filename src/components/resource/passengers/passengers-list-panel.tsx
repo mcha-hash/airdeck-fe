@@ -211,6 +211,7 @@ export function PassengersListPanel({
               selectedId={selectedId}
               onRowClick={onSelect}
               pageSize={20}
+              mobileCards
             />
           )}
         </div>

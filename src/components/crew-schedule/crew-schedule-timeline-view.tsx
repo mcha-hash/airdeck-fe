@@ -1398,18 +1398,19 @@ export function CrewScheduleTimelineView({
       ) : (
         // ScrollArea 가 바깥 — thumb 이 styled wrapper 바깥 gutter(pr-3/pb-3)에 위치 (schedule grid 컨벤션과 일치).
         // wrapper 는 overflow-clip 으로 rounded 모서리에서 클립만 하고 새 scroll container 를 만들지 않아 내부 sticky left/right 가 외부 ScrollArea Viewport 에 정상 정착.
-        <ScrollArea
-          type="always"
-          className="flex-1 min-h-0 pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
-        >
+        <div className="relative flex-1 min-h-0">
+          <ScrollArea
+            type="always"
+            className="h-full pr-3 pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block"
+          >
           <div
             ref={setTimelineWrapperEl}
-            className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]"
+            className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)] min-w-max"
           >
             <div
               className="grid transition-all duration-200"
               style={{
-                gridTemplateColumns: `140px repeat(${days.length}, 1fr) 200px`,
+                gridTemplateColumns: `min(140px, 30vw) repeat(${days.length}, 1fr) 200px`,
                 // 30일 모드는 셀이 너무 좁아지지 않도록 grid 폭 확대 (가로 스크롤) + 비행시간 컬럼 200px
                 minWidth: durationDays === 30 ? "2000px" : "1200px",
               }}
@@ -2270,7 +2271,7 @@ export function CrewScheduleTimelineView({
                                             </span>
                                             <span
                                               className={cn(
-                                                "font-mono text-xs tabular-nums",
+                                                "font-mono text-xs tabular-nums whitespace-nowrap",
                                                 tone === "exceeded"
                                                   ? "text-red-600 dark:text-red-400 font-semibold"
                                                   : "text-foreground",
@@ -2336,7 +2337,9 @@ export function CrewScheduleTimelineView({
               })()}
             </div>
           </div>
-        </ScrollArea>
+          </ScrollArea>
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent md:hidden" aria-hidden />
+        </div>
       )}
     </div>
   );

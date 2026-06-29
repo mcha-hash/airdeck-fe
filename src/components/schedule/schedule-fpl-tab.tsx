@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { FormGrid } from "@/components/common/form-grid";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   type FlightplanRequest,
@@ -1321,7 +1322,7 @@ export function ScheduleFplTab({
                     <SectionIcon className="h-4 w-4 text-primary" />
                     {t(section.title)}
                   </h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     {section.fields.map((field) => {
                       const spanFullRow = field.multiline || field.span === 2;
                       return (
@@ -1329,7 +1330,7 @@ export function ScheduleFplTab({
                           key={field.key}
                           className={
                             spanFullRow
-                              ? "col-span-2 space-y-1.5"
+                              ? "col-span-full space-y-1.5"
                               : "space-y-1.5"
                           }
                         >
@@ -1587,7 +1588,7 @@ export function ScheduleFplTab({
                         </div>
                       );
                     })}
-                  </div>
+                  </FormGrid>
                 </div>
               );
             })}

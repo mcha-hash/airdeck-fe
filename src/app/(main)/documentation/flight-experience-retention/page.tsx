@@ -11,7 +11,11 @@ export default function FlightExperienceRetentionPage() {
   const { selectedDoc } = useFlightExperienceRetentionStore();
 
   useEffect(() => {
-    setRightPanel(<FlightExperienceRetentionDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<FlightExperienceRetentionDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

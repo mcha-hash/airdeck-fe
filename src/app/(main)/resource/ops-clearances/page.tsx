@@ -126,6 +126,7 @@ function OpsClearancesPageInner() {
         onResize={setLeftPanelWidth}
         minWidth={30}
         maxWidth={70}
+        mobileShow={selectedItem || isCreating ? "right" : "left"}
         leftPanel={
           <OpsClearancesListPanel
             clearances={items}

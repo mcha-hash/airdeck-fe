@@ -9,6 +9,7 @@ import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
 import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
 import { DailyFlightLogOverlay } from "@/components/schedule/daily-flight-log-overlay";
 import { DailyLogFlyGhost } from "@/components/schedule/daily-log-fly-ghost";
+import { OfpOverlay } from "@/components/schedule/ofp-overlay";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { type DailyFlightLog } from "@/services/daily-flight-log";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -18,6 +19,7 @@ import {
   getPresetRange,
 } from "@/components/common/dynamic-filters";
 import { cn } from "@/lib/utils";
+import { useIsMobileView } from "@/hooks/use-mobile";
 
 interface ScheduleFilters {
   contractId?: string;
@@ -250,10 +252,153 @@ function SchedulePageInner() {
     setDflClosing(false);
   };
 
+  // OFP 다중선택 — 체크된 스케줄 id 집합 + OFP 오버레이 대상.
+  const [ofpSelection, setOfpSelection] = React.useState<Set<string>>(
+    new Set(),
+  );
+  const [ofpSchedules, setOfpSchedules] = React.useState<Schedule[] | null>(
+    null,
+  );
+
+  const toggleOfp = (id: string) =>
+    setOfpSelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const handleCreateOfp = () => {
+    const picked = schedules.filter((s) => s.id && ofpSelection.has(s.id));
+    if (picked.length === 0) return;
+    setOfpSchedules(picked);
+  };
+
   const showDetail = selectedId !== null || isCreating;
 
   // detail 응답에 일부 필드(aircraftId/heliportId 등) 가 누락되어 와도 list 응답으로 보강하기 위함.
   const selectedSchedule = schedules.find((s) => s.id === selectedId);
+
+  const isMobileView = useIsMobileView();
+
+  // ── 공유 JSX const ─────────────────────────────────────────────────────────
+  // 데스크톱·모바일 분기에서 재사용. 렌더 시점에 클로저를 통해 최신 state 를 참조.
+
+  const leftPanelJsx = (
+    <ScheduleListPanel
+      schedules={schedules}
+      selectedId={selectedId}
+      viewMode={viewMode}
+      onViewModeChange={setViewMode}
+      onFilter={handleFilter}
+      onSelect={handleSelect}
+      onCreate={handleCreate}
+      activeStatus={filters.status}
+      onStatusClick={handleStatusClick}
+      filterOverrides={{ dateRange: filters.dateRange }}
+      isLoading={listQuery.isLoading}
+      isError={listQuery.isError}
+      onViewDailyLog={handleViewDailyLog}
+      onCreateDailyLog={handleCreateDailyLog}
+      activeDailyLogDate={activeDailyLogDate}
+      ofpSelection={ofpSelection}
+      onToggleOfp={toggleOfp}
+      onCreateOfp={handleCreateOfp}
+    />
+  );
+
+  // 상세/빈상태 — 데스크톱 rightPanel + 모바일 showDetail 시 사용.
+  const detailPanelJsx = showDetail ? (
+    <ScheduleDetailPanel
+      scheduleId={selectedId}
+      fallbackSchedule={selectedSchedule}
+      isCreating={isCreating}
+      onSaved={handleSaved}
+      onClose={handleClose}
+      onDeleted={handleDeleted}
+    />
+  ) : (
+    <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
+      <div className="text-center text-muted-foreground">
+        <p className="text-sm font-medium mb-2">
+          {t({
+            ko: "선택된 스케줄 없음",
+            en: "No Schedule Selected",
+          })}
+        </p>
+        <p className="text-xs mb-4">
+          {t({
+            ko: "목록에서 스케줄을 선택하여 상세를 확인하세요",
+            en: "Select a schedule from the list to view details",
+          })}
+        </p>
+        {canWrite("schedule") && (
+          <Button onClick={handleCreate} variant="outline" size="sm">
+            <Plus className="mr-2 h-4 w-4" />
+            {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  // 운항일지 오버레이 — 데스크톱·모바일 공통 (absolute inset-0).
+  const dailyLogOverlayJsx = dailyLog ? (
+    <div
+      className={cn(
+        "absolute inset-0 z-20 bg-background",
+        dflClosing
+          ? // fill-mode-forwards: 퇴장 애니메이션 종료 후 언마운트 전까지 최종
+            // 상태(opacity 0)를 유지 — 한 프레임 opacity 1 로 되돌아가며 반짝이는 깜빡임 방지.
+            "animate-out fade-out slide-out-to-left-8 duration-300 fill-mode-forwards motion-reduce:animate-none"
+          : "animate-in fade-in slide-in-from-left-8 duration-300 motion-reduce:animate-none",
+      )}
+      onAnimationEnd={(e) => {
+        // 자식(스피너·Popover·툴팁 등)의 animationend 버블링 무시 —
+        // 컨테이너 자신의 퇴장 애니메이션 종료에만 언마운트.
+        if (e.target !== e.currentTarget) return;
+        if (dflClosing) {
+          setDailyLog(null);
+          setDflClosing(false);
+        }
+      }}
+    >
+      <DailyFlightLogOverlay
+        mode={dailyLog.mode}
+        log={dailyLog.mode === "view" ? dailyLog.log : null}
+        date={dailyLog.mode === "create" ? dailyLog.date : null}
+        schedules={dailyLog.mode === "create" ? dailyLog.schedules : []}
+        onClose={requestCloseDailyLog}
+      />
+    </div>
+  ) : null;
+
+  // OFP 오버레이 — 데스크톱·모바일 공통 (absolute inset-0).
+  const ofpOverlayJsx = ofpSchedules ? (
+    <div className="absolute inset-0 z-20 bg-background animate-in fade-in slide-in-from-left-8 duration-300 motion-reduce:animate-none">
+      <OfpOverlay
+        schedules={ofpSchedules}
+        onClose={() => setOfpSchedules(null)}
+      />
+    </div>
+  ) : null;
+
+  // 데스크톱 전용 rightPanel — rightRegionRef 는 이 경로에서만 부착.
+  // DailyLogFlyGhost 는 rightRegionRef 타겟 좌표가 필요하므로 데스크톱 전용.
+  const rightRegionJsx = (
+    <div ref={rightRegionRef} className="relative h-full min-h-0">
+      {detailPanelJsx}
+      {dailyLogOverlayJsx}
+      {flyGhost && (
+        <DailyLogFlyGhost
+          sourceRect={flyGhost.sourceRect}
+          targetRect={flyGhost.targetRect}
+          onDone={() => setFlyGhost(null)}
+        />
+      )}
+      {ofpOverlayJsx}
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
@@ -265,107 +410,37 @@ function SchedulePageInner() {
         }}
       />
       <div className="flex-1 overflow-hidden">
-        <ResizablePanel
-          leftPanelWidth={leftPanelWidth}
-          onResize={setLeftPanelWidth}
-          minWidth={30}
-          maxWidth={70}
-          rightMinWidthPx={400}
-          leftPanel={
-            <ScheduleListPanel
-              schedules={schedules}
-              selectedId={selectedId}
-              viewMode={viewMode}
-              onViewModeChange={setViewMode}
-              onFilter={handleFilter}
-              onSelect={handleSelect}
-              onCreate={handleCreate}
-              activeStatus={filters.status}
-              onStatusClick={handleStatusClick}
-              filterOverrides={{ dateRange: filters.dateRange }}
-              isLoading={listQuery.isLoading}
-              isError={listQuery.isError}
-              onViewDailyLog={handleViewDailyLog}
-              onCreateDailyLog={handleCreateDailyLog}
-              activeDailyLogDate={activeDailyLogDate}
-            />
-          }
-          rightPanel={
-            <div ref={rightRegionRef} className="relative h-full min-h-0">
-              {showDetail ? (
-                <ScheduleDetailPanel
-                  scheduleId={selectedId}
-                  fallbackSchedule={selectedSchedule}
-                  isCreating={isCreating}
-                  onSaved={handleSaved}
-                  onClose={handleClose}
-                  onDeleted={handleDeleted}
-                />
-              ) : (
-                <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
-                  <div className="text-center text-muted-foreground">
-                    <p className="text-sm font-medium mb-2">
-                      {t({
-                        ko: "선택된 스케줄 없음",
-                        en: "No Schedule Selected",
-                      })}
-                    </p>
-                    <p className="text-xs mb-4">
-                      {t({
-                        ko: "목록에서 스케줄을 선택하여 상세를 확인하세요",
-                        en: "Select a schedule from the list to view details",
-                      })}
-                    </p>
-                    {canWrite("schedule") && (
-                      <Button onClick={handleCreate} variant="outline" size="sm">
-                        <Plus className="mr-2 h-4 w-4" />
-                        {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              )}
-              {dailyLog && (
-                <div
-                  className={cn(
-                    "absolute inset-0 z-20 bg-background",
-                    dflClosing
-                      ? // fill-mode-forwards: 퇴장 애니메이션 종료 후 언마운트 전까지 최종
-                        // 상태(opacity 0)를 유지 — 한 프레임 opacity 1 로 되돌아가며 반짝이는 깜빡임 방지.
-                        "animate-out fade-out slide-out-to-left-8 duration-300 fill-mode-forwards motion-reduce:animate-none"
-                      : "animate-in fade-in slide-in-from-left-8 duration-300 motion-reduce:animate-none",
-                  )}
-                  onAnimationEnd={(e) => {
-                    // 자식(스피너·Popover·툴팁 등)의 animationend 버블링 무시 —
-                    // 컨테이너 자신의 퇴장 애니메이션 종료에만 언마운트.
-                    if (e.target !== e.currentTarget) return;
-                    if (dflClosing) {
-                      setDailyLog(null);
-                      setDflClosing(false);
-                    }
-                  }}
-                >
-                  <DailyFlightLogOverlay
-                    mode={dailyLog.mode}
-                    log={dailyLog.mode === "view" ? dailyLog.log : null}
-                    date={dailyLog.mode === "create" ? dailyLog.date : null}
-                    schedules={
-                      dailyLog.mode === "create" ? dailyLog.schedules : []
-                    }
-                    onClose={requestCloseDailyLog}
-                  />
-                </div>
-              )}
-              {flyGhost && (
-                <DailyLogFlyGhost
-                  sourceRect={flyGhost.sourceRect}
-                  targetRect={flyGhost.targetRect}
-                  onDone={() => setFlyGhost(null)}
-                />
-              )}
+        {isMobileView === true ? (
+          // 모바일(<768px): 리스트 항상 렌더 + 디테일 오버레이.
+          // - leftPanelJsx(리스트) 항상 mount → 스크롤/상태 보존.
+          // - showDetail → detailPanelJsx 를 z-20 슬라이드인 오버레이로 렌더.
+          //   (리스트 thead 가 sticky z-20 이라 z-10 이면 헤더가 디테일 위로 비침 → z-20 + 후순위 DOM 으로 덮음)
+          // - dailyLog·ofp 오버레이는 detailPanelJsx 보다 뒤(후순위)라 디테일 위에 표시.
+          // - DailyLogFlyGhost 는 타겟 영역(rightRegionRef) 없으므로 생략.
+          <div className="relative h-full min-h-0 w-full">
+            <div className="h-full min-h-0 w-full">
+              {leftPanelJsx}
             </div>
-          }
-        />
+            {showDetail && (
+              <div className="absolute inset-0 z-20 bg-background animate-in slide-in-from-right-8 duration-300 motion-reduce:animate-none">
+                {detailPanelJsx}
+              </div>
+            )}
+            {dailyLogOverlayJsx}
+            {ofpOverlayJsx}
+          </div>
+        ) : (
+          // 데스크톱(undefined=SSR 기본 포함): 기존 ResizablePanel 레이아웃 그대로.
+          <ResizablePanel
+            leftPanelWidth={leftPanelWidth}
+            onResize={setLeftPanelWidth}
+            minWidth={30}
+            maxWidth={70}
+            rightMinWidthPx={400}
+            leftPanel={leftPanelJsx}
+            rightPanel={rightRegionJsx}
+          />
+        )}
       </div>
     </div>
   );

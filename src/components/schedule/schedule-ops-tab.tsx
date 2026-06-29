@@ -10,6 +10,7 @@ import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
 import { timeToMinutes, minutesToTimeStr } from "@/components/common/timeline-primitives";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { FormGrid } from "@/components/common/form-grid";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 import type { Heliport } from "@/services/heliport";
@@ -239,7 +240,7 @@ export function ScheduleOpsTab({
               <Clock className="h-4 w-4 text-primary" />
               {t({ ko: "실제 운항 시간 (ATD/ATA)", en: "Actual Times (ATD/ATA)" })}
             </h3>
-            <div className="grid gap-3 grid-cols-2">
+            <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                   <Clock className="h-3 w-3" />
@@ -268,8 +269,8 @@ export function ScheduleOpsTab({
                   </span>
                 </div>
               </div>
-            </div>
-            <div className="grid gap-3 grid-cols-2">
+            </FormGrid>
+            <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
                   <Label className="text-sm">ATD</Label>
@@ -357,7 +358,7 @@ export function ScheduleOpsTab({
                   </p>
                 )}
               </div>
-            </div>
+            </FormGrid>
             <Button
               type="button"
               size="sm"
@@ -421,7 +422,7 @@ export function ScheduleOpsTab({
               <Gauge className="h-4 w-4 text-primary" />
               {t({ ko: "엔진 시각", en: "Engine Times" })}
             </h3>
-            <div className="grid gap-3 grid-cols-2">
+            <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
                   <Label className="text-sm">
@@ -484,8 +485,8 @@ export function ScheduleOpsTab({
                   />
                 </div>
               </div>
-            </div>
-            <div className="grid gap-3 grid-cols-2">
+            </FormGrid>
+            <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
                   <Label className="text-sm">
@@ -554,7 +555,7 @@ export function ScheduleOpsTab({
                   />
                 </div>
               </div>
-            </div>
+            </FormGrid>
             <Button
               type="button"
               size="sm"
@@ -602,7 +603,7 @@ export function ScheduleOpsTab({
                 {t({ ko: "연료 저장", en: "Save Fuel" })}
               </Button>
             </div>
-            <div className="grid gap-3 grid-cols-3">
+            <FormGrid cols={3} gap="sm">
               <div className="space-y-1.5">
                 <Label className="text-sm" htmlFor="schedule-departure-fuel">
                   {t({ ko: "출발 연료", en: "Departure" })}
@@ -662,7 +663,7 @@ export function ScheduleOpsTab({
                   data-testid="schedule-fuel-consumed-input"
                 />
               </div>
-            </div>
+            </FormGrid>
             {fuelConsumedAuto !== null && (
               <p
                 className={cn(

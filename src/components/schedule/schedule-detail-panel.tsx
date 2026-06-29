@@ -282,6 +282,20 @@ export function ScheduleDetailPanel({
     trigger: "ATD" | "ATA" | "ATD/ATA";
   } | null>(null);
 
+  const [activeTab, setActiveTab] = React.useState("basic");
+  const tabsListRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const activeBtn = tabsListRef.current?.querySelector<HTMLElement>(
+      '[data-state="active"]',
+    );
+    activeBtn?.scrollIntoView({
+      behavior: "smooth",
+      inline: "nearest",
+      block: "nearest",
+    });
+  }, [activeTab]);
+
   // sync 2026-04-28: ScheduleDetailResponse 가 ScheduleResponse 로 평탄화됨.
   const schedule = detailQuery.data as Schedule | undefined;
 
@@ -1083,7 +1097,7 @@ export function ScheduleDetailPanel({
         onConfirm={handleConfirmStatusTransition}
       />
 
-      <div className="flex-none flex flex-wrap items-start justify-between gap-2 border-b border-border p-4">
+      <div className="flex-none flex flex-col gap-2 border-b border-border p-4 md:flex-row md:flex-wrap md:items-start md:justify-between">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Plane className="h-5 w-5 text-primary flex-none" />
@@ -1291,10 +1305,14 @@ export function ScheduleDetailPanel({
       >
         <Tabs
           defaultValue="basic"
+          onValueChange={setActiveTab}
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
           <div className="px-4 mt-4 mb-4 flex-none">
-            <TabsList className="flex w-full flex-wrap h-auto gap-1 p-1 [&>button]:flex-1 [&>button]:min-w-fit">
+            <TabsList
+              ref={tabsListRef}
+              className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] gap-1 [&>button]:shrink-0 md:grid md:grid-cols-7 md:overflow-visible"
+            >
               <TabsTrigger value="basic">
                 {t({ ko: "기본", en: "Basic" })}
               </TabsTrigger>

@@ -314,6 +314,7 @@ function ReservationPageInner() {
           onResize={setLeftPanelWidth}
           minWidth={30}
           maxWidth={70}
+          mobileShow={showDetail ? "right" : "left"}
           leftPanel={
             <ReservationListPanel
               reservations={filteredReservations}

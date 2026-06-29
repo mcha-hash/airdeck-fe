@@ -111,6 +111,7 @@ function RolesPageInner() {
           onResize={setLeftPanelWidth}
           minWidth={25}
           maxWidth={60}
+          mobileShow={selectedItem || isCreating ? "right" : "left"}
           leftPanel={
             <RoleListPanel
               roles={roles}

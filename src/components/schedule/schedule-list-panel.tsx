@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Tooltip,
@@ -24,7 +25,10 @@ import {
   Eye,
   Check,
   Navigation,
+  Plane,
+  Filter,
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -152,6 +156,70 @@ function groupByDate(
   return groups;
 }
 
+type AircraftSubgroup = {
+  /** 복합키: `${dateKey}|||${aircraftId | "__noaircraft__"}` — 접기 상태 키로 사용 */
+  subKey: string;
+  aircraftLabel: string;
+  schedules: Schedule[];
+};
+
+/** 기체 서브그룹 최소 편수. 이 수 이상일 때만 서브헤더·접기·OFP tri-state 를 표시. */
+const MIN_AIRCRAFT_GROUP = 2;
+
+/** date 뷰 전용: 날짜 그룹 안을 aircraftId 별로 분류.
+ * - subgroups: 같은 aircraftId 편수 ≥ MIN_AIRCRAFT_GROUP → 서브헤더 + 접기 + OFP tri-state.
+ * - singles : 편수 = 1 → 날짜 직속 평면 행(서브헤더 없음). */
+function getAircraftSubgroups(
+  dateKey: string,
+  schedules: Schedule[],
+  t: (m: { ko: string; en: string }) => string,
+): { subgroups: AircraftSubgroup[]; singles: Schedule[] } {
+  const map = new Map<string, Schedule[]>();
+  for (const s of schedules) {
+    const key = s.aircraftId ?? "__noaircraft__";
+    const arr = map.get(key) ?? [];
+    arr.push(s);
+    map.set(key, arr);
+  }
+  const subgroups: AircraftSubgroup[] = [];
+  const singleSchedules: Schedule[] = [];
+  for (const [aircraftKey, list] of map) {
+    // 서브그룹·단독 모두 etd asc 정렬
+    list.sort((a, b) => {
+      const ea = a.etd ?? "￿";
+      const eb = b.etd ?? "￿";
+      return ea.localeCompare(eb);
+    });
+    if (list.length >= MIN_AIRCRAFT_GROUP) {
+      subgroups.push({
+        subKey: `${dateKey}|||${aircraftKey}`,
+        aircraftLabel:
+          aircraftKey === "__noaircraft__"
+            ? t({ ko: "기체 미지정", en: "No aircraft" })
+            : aircraftKey,
+        schedules: list,
+      });
+    } else {
+      singleSchedules.push(...list);
+    }
+  }
+  // 서브그룹 정렬: aircraftId asc, __noaircraft__ 은 맨 뒤
+  subgroups.sort((a, b) => {
+    const ak = a.subKey.split("|||")[1];
+    const bk = b.subKey.split("|||")[1];
+    if (ak === "__noaircraft__") return 1;
+    if (bk === "__noaircraft__") return -1;
+    return ak.localeCompare(bk);
+  });
+  // 단독 편 정렬: etd asc
+  singleSchedules.sort((a, b) => {
+    const ea = a.etd ?? "￿";
+    const eb = b.etd ?? "￿";
+    return ea.localeCompare(eb);
+  });
+  return { subgroups, singles: singleSchedules };
+}
+
 interface ScheduleListPanelProps {
   schedules: Schedule[];
   selectedId: string | null;
@@ -174,6 +242,12 @@ interface ScheduleListPanelProps {
   onCreateDailyLog?: (date: string, schedules: Schedule[], sourceRect?: DOMRect) => void;
   /** 활성 운항일지 날짜 — 이 날짜 외 그룹을 dim 처리 */
   activeDailyLogDate?: string | null;
+  /** OFP 다중선택 — 선택된 스케줄 id 집합 (grid/date 뷰에서 체크박스 노출) */
+  ofpSelection?: Set<string>;
+  /** OFP 체크박스 토글 */
+  onToggleOfp?: (id: string) => void;
+  /** 선택된 스케줄들로 OFP 생성 */
+  onCreateOfp?: () => void;
 }
 
 export function ScheduleListPanel({
@@ -192,8 +266,14 @@ export function ScheduleListPanel({
   onViewDailyLog,
   onCreateDailyLog,
   activeDailyLogDate,
+  ofpSelection,
+  onToggleOfp,
+  onCreateOfp,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
+  // OFP 체크박스 컬럼은 grid/date 테이블 뷰에서만, 토글 핸들러가 있을 때 노출.
+  const selectable = !!onToggleOfp;
+  const ofpCount = ofpSelection?.size ?? 0;
   const { canWrite } = usePermissions();
   // 실제 시간 기준 "출발 미기록(ETD 경과)" 경고를 자동 반영하기 위한 60초 tick.
   const now = useNow();
@@ -203,6 +283,16 @@ export function ScheduleListPanel({
   const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
     new Set(),
   );
+
+  // 기체별 묶기 토글 — date 뷰 전용. localStorage 영속(SSR 안전).
+  const [groupByAircraft, setGroupByAircraft] = React.useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const stored = window.localStorage.getItem("schedule.groupByAircraft");
+    return stored === null ? true : stored === "true";
+  });
+  React.useEffect(() => {
+    localStorage.setItem("schedule.groupByAircraft", String(groupByAircraft));
+  }, [groupByAircraft]);
 
   // 일일 운항일지 — 날짜(logDate)별 기존 로그 맵. 있으면 헤더 버튼이 "보기", 없으면 "생성".
   const dailyLogsQuery = useDailyFlightLogList();
@@ -824,15 +914,18 @@ export function ScheduleListPanel({
           // border/rounded chrome 만 담당. 스크롤은 외부 ScrollArea 가 처리 (thumb 이 grid 바깥에 위치).
           // overflow-clip: 모서리에서 자르되 새 scroll container 를 만들지 않음 → sticky thead 는
           // 외부 ScrollArea Viewport 에 정상 정착 (overflow-hidden 은 sticky containing block 을 새로 만들어 깨짐).
-          <div className="rounded-lg border border-border bg-background overflow-clip">
+          <div className="rounded-lg border border-border bg-background overflow-x-auto md:overflow-clip">
             <table className="w-full text-sm border-collapse">
               <thead className="sticky top-0 z-20 bg-muted">
                 <tr>
+                  {selectable && (
+                    <th className="bg-muted px-2 py-2 border-b border-border w-9" />
+                  )}
                   {columns.map((col, idx) => (
                     <th
                       key={col.header}
                       className={cn(
-                        "bg-muted px-3 py-2 text-center font-semibold text-muted-foreground text-xs border-b border-border",
+                        "bg-muted px-3 py-2 text-center font-semibold text-muted-foreground text-xs border-b border-border whitespace-nowrap",
                         idx === columns.length - 1 && "pr-3",
                       )}
                     >
@@ -880,6 +973,12 @@ export function ScheduleListPanel({
                     return new DOMRect(left, top, right - left, bottom - top);
                   }
 
+                  // date 뷰 + groupByAircraft ON 일 때만 기체 분류. 그 외(grid 뷰 or 토글 OFF)는 null.
+                  const aircraftSplit =
+                    viewMode === "date" && groupByAircraft
+                      ? getAircraftSubgroups(group.groupKey, group.schedules, t)
+                      : null;
+
                   return (
                     <React.Fragment key={group.groupKey}>
                       {/* 섹션 헤더 row */}
@@ -901,7 +1000,10 @@ export function ScheduleListPanel({
                           }
                         }}
                       >
-                        <td colSpan={columns.length} className="px-3 py-2">
+                        <td
+                          colSpan={columns.length + (selectable ? 1 : 0)}
+                          className="px-3 py-2"
+                        >
                           <div className="flex items-center gap-2 text-sm">
                             <ChevronRight
                               className={cn(
@@ -985,68 +1087,504 @@ export function ScheduleListPanel({
                       </tr>
                       {/* schedule rows — 펼침/접힘 애니메이션을 위해 항상 mount 하고
                           각 셀 안쪽 div 를 grid-rows 0fr↔1fr 트릭으로 collapse 시킨다.
-                          (tr 은 div 로 감쌀 수 없어 셀 단위로 높이를 접는다.) */}
-                      {group.schedules.map((schedule) => {
-                        const isSelected = selectedId === schedule.id;
-                        return (
-                          <tr
-                            key={schedule.id}
-                            data-dfl-group={group.groupKey}
-                            className={cn(
-                              "cursor-pointer transition-colors",
-                              isSelected
-                                ? // 옅은 틴트 + 상하 primary 라인으로 선택 표시 (좌측 컬러 바 지양).
-                                  // fill 을 낮추고 본문을 text-foreground 로 끌어올려 light/dark 모두 셀 내용 대비 확보.
-                                  "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80"
-                                : "hover:bg-muted/50 dark:hover:bg-muted/70",
-                              isDimmed &&
-                                "opacity-40 motion-safe:transition-opacity motion-safe:duration-300",
-                            )}
-                            onClick={() => onSelect(schedule)}
-                          >
-                            {columns.map((col, idx) => (
-                              // 구분선·선택 라인은 행 전체 높이로 정렬되도록 td 에 두되,
-                              // 접힘 시 0 높이 잔상이 남지 않게 isExpanded 로 토글한다.
-                              // 선택 라인은 border-collapse 영향을 받지 않는 inset box-shadow 사용.
-                              <td
-                                key={idx}
-                                className={cn(
-                                  "px-3 text-center align-middle",
-                                  isExpanded && "border-b border-border",
-                                  isSelected &&
-                                    isExpanded &&
-                                    "shadow-[inset_0_1px_0_var(--color-primary),inset_0_-1px_0_var(--color-primary)]",
-                                  col.cellClassName,
-                                )}
-                              >
-                                {/* grid-rows 0fr↔1fr 트릭으로 셀 콘텐츠 높이를 부드럽게 접고 편다. */}
-                                <div
+                          (tr 은 div 로 감쌀 수 없어 셀 단위로 높이를 접는다.)
+                          date 뷰: 기체 서브헤더 + 기체별 schedule 행(2단 계층).
+                          grid 뷰: schedule 행 단일 계층(기존 동작). */}
+                      {viewMode === "date" && aircraftSplit != null ? (
+                        <>
+                          {/* 다편 기체 서브그룹 (≥ MIN_AIRCRAFT_GROUP 편): 서브헤더 + 접기 + OFP tri-state */}
+                          {aircraftSplit.subgroups.map((sub) => {
+                            const isSubExpanded =
+                              isExpanded && !collapsedGroups.has(sub.subKey);
+                            // OFP tri-state: 서브그룹 내 전체·부분 선택 계산
+                            const allChecked = sub.schedules.every(
+                              (s) =>
+                                s.id != null &&
+                                (ofpSelection?.has(s.id) ?? false),
+                            );
+                            const someChecked = sub.schedules.some(
+                              (s) =>
+                                s.id != null &&
+                                (ofpSelection?.has(s.id) ?? false),
+                            );
+                            const subTriState: boolean | "indeterminate" =
+                              allChecked
+                                ? true
+                                : someChecked
+                                  ? "indeterminate"
+                                  : false;
+                            return (
+                              <React.Fragment key={sub.subKey}>
+                                {/* 레벨2: 기체 서브헤더 행 */}
+                                <tr
+                                  data-dfl-group={group.groupKey}
                                   className={cn(
-                                    "grid transition-[grid-template-rows] duration-200 ease-out",
-                                    isExpanded
-                                      ? "grid-rows-[1fr]"
-                                      : "grid-rows-[0fr]",
+                                    "bg-muted/20 hover:bg-muted/35 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                                    isDimmed &&
+                                      "opacity-40 motion-safe:transition-opacity motion-safe:duration-300",
                                   )}
+                                  role="button"
+                                  tabIndex={isExpanded ? 0 : -1}
+                                  aria-expanded={isSubExpanded}
+                                  aria-label={t({
+                                    ko: `기체 그룹 접기: ${sub.aircraftLabel}`,
+                                    en: `Collapse aircraft group: ${sub.aircraftLabel}`,
+                                  })}
+                                  onClick={() => {
+                                    if (isExpanded) toggleGroup(sub.subKey);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (
+                                      (e.key === "Enter" || e.key === " ") &&
+                                      isExpanded
+                                    ) {
+                                      e.preventDefault();
+                                      toggleGroup(sub.subKey);
+                                    }
+                                  }}
                                 >
-                                  <div className="overflow-hidden">
-                                    <div className="py-2">
-                                      {col.cell
-                                        ? col.cell(schedule)
-                                        : col.accessorKey != null
-                                          ? (() => {
-                                              const v =
-                                                schedule[col.accessorKey!];
-                                              return v != null ? String(v) : "-";
-                                            })()
-                                          : "-"}
+                                  {selectable && (
+                                    <td
+                                      className={cn(
+                                        "px-2 text-center align-middle",
+                                        isExpanded && "border-b border-border",
+                                      )}
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <div
+                                        className={cn(
+                                          "grid transition-[grid-template-rows] duration-200 ease-out",
+                                          isExpanded
+                                            ? "grid-rows-[1fr]"
+                                            : "grid-rows-[0fr]",
+                                        )}
+                                      >
+                                        <div className="overflow-hidden">
+                                          <div className="py-1.5 flex justify-center">
+                                            <Checkbox
+                                              checked={subTriState}
+                                              onCheckedChange={() => {
+                                                if (allChecked) {
+                                                  sub.schedules.forEach((s) => {
+                                                    if (
+                                                      s.id &&
+                                                      ofpSelection?.has(s.id)
+                                                    )
+                                                      onToggleOfp?.(s.id);
+                                                  });
+                                                } else {
+                                                  sub.schedules.forEach((s) => {
+                                                    if (
+                                                      s.id &&
+                                                      !(
+                                                        ofpSelection?.has(
+                                                          s.id,
+                                                        ) ?? false
+                                                      )
+                                                    )
+                                                      onToggleOfp?.(s.id);
+                                                  });
+                                                }
+                                              }}
+                                              aria-label={t({
+                                                ko: "기체 그룹 전체 선택",
+                                                en: "Select all in aircraft group",
+                                              })}
+                                            />
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </td>
+                                  )}
+                                  <td
+                                    colSpan={columns.length}
+                                    className={cn(
+                                      "align-middle",
+                                      isExpanded && "border-b border-border",
+                                    )}
+                                  >
+                                    <div
+                                      className={cn(
+                                        "grid transition-[grid-template-rows] duration-200 ease-out",
+                                        isExpanded
+                                          ? "grid-rows-[1fr]"
+                                          : "grid-rows-[0fr]",
+                                      )}
+                                    >
+                                      <div className="overflow-hidden">
+                                        <div className="py-1.5 pl-8 pr-3 flex items-center gap-2 text-xs">
+                                          <ChevronRight
+                                            className={cn(
+                                              "h-3.5 w-3.5 transition-transform shrink-0 text-muted-foreground",
+                                              isSubExpanded
+                                                ? "rotate-90"
+                                                : "rotate-0",
+                                            )}
+                                          />
+                                          <Plane className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                          <span className="font-mono font-medium text-foreground">
+                                            {sub.aircraftLabel}
+                                          </span>
+                                          <Badge
+                                            variant="outline"
+                                            className="font-mono text-xs"
+                                          >
+                                            {sub.schedules.length}{" "}
+                                            {t({ ko: "편", en: "legs" })}
+                                          </Badge>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                                {/* 레벨3: 기체별 schedule 행 */}
+                                {sub.schedules.map((schedule) => {
+                                  const isSelected = selectedId === schedule.id;
+                                  return (
+                                    <tr
+                                      key={schedule.id}
+                                      data-dfl-group={group.groupKey}
+                                      className={cn(
+                                        "cursor-pointer transition-colors",
+                                        isSelected
+                                          ? "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80"
+                                          : "hover:bg-muted/50 dark:hover:bg-muted/70",
+                                        isDimmed &&
+                                          "opacity-40 motion-safe:transition-opacity motion-safe:duration-300",
+                                      )}
+                                      onClick={() => onSelect(schedule)}
+                                    >
+                                      {selectable && (
+                                        <td
+                                          className={cn(
+                                            "px-2 text-center align-middle",
+                                            isSubExpanded &&
+                                              "border-b border-border",
+                                          )}
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <div
+                                            className={cn(
+                                              "grid transition-[grid-template-rows] duration-200 ease-out",
+                                              isSubExpanded
+                                                ? "grid-rows-[1fr]"
+                                                : "grid-rows-[0fr]",
+                                            )}
+                                          >
+                                            <div className="overflow-hidden">
+                                              <div className="py-2 flex justify-center">
+                                                <Checkbox
+                                                  checked={
+                                                    schedule.id
+                                                      ? ofpSelection?.has(
+                                                          schedule.id,
+                                                        ) ?? false
+                                                      : false
+                                                  }
+                                                  onCheckedChange={() =>
+                                                    schedule.id &&
+                                                    onToggleOfp?.(schedule.id)
+                                                  }
+                                                  aria-label={t({
+                                                    ko: "OFP 선택",
+                                                    en: "Select for OFP",
+                                                  })}
+                                                />
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </td>
+                                      )}
+                                      {columns.map((col, idx) => (
+                                        <td
+                                          key={idx}
+                                          className={cn(
+                                            "px-3 text-center align-middle",
+                                            isSubExpanded &&
+                                              "border-b border-border",
+                                            isSelected &&
+                                              isSubExpanded &&
+                                              "shadow-[inset_0_1px_0_var(--color-primary),inset_0_-1px_0_var(--color-primary)]",
+                                            col.cellClassName,
+                                          )}
+                                        >
+                                          <div
+                                            className={cn(
+                                              "grid transition-[grid-template-rows] duration-200 ease-out",
+                                              isSubExpanded
+                                                ? "grid-rows-[1fr]"
+                                                : "grid-rows-[0fr]",
+                                            )}
+                                          >
+                                            <div className="overflow-hidden">
+                                              <div className="py-2">
+                                                {col.cell
+                                                  ? col.cell(schedule)
+                                                  : col.accessorKey != null
+                                                    ? (() => {
+                                                        const v =
+                                                          schedule[
+                                                            col.accessorKey!
+                                                          ];
+                                                        return v != null
+                                                          ? String(v)
+                                                          : "-";
+                                                      })()
+                                                    : "-"}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  );
+                                })}
+                              </React.Fragment>
+                            );
+                          })}
+                          {/* 개별 운항 구분 레이블 — 다편 기체 서브그룹 ↔ 단독 편 경계선.
+                              양쪽 모두 존재 + 날짜 그룹 펼침 상태일 때만 렌더. */}
+                          {isExpanded &&
+                            aircraftSplit.subgroups.length > 0 &&
+                            aircraftSplit.singles.length > 0 && (
+                              <tr
+                                role="presentation"
+                                aria-hidden
+                                data-dfl-group={group.groupKey}
+                                className="bg-muted/10"
+                              >
+                                <td
+                                  colSpan={
+                                    columns.length + (selectable ? 1 : 0)
+                                  }
+                                >
+                                  <div className="flex items-center gap-2 px-3 py-1">
+                                    <span className="shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
+                                      {t({
+                                        ko: "개별 운항",
+                                        en: "Individual Flights",
+                                      })}
+                                    </span>
+                                    <Badge
+                                      variant="outline"
+                                      className="shrink-0 font-mono text-xs"
+                                    >
+                                      {t({
+                                        ko: `${aircraftSplit.singles.length}편`,
+                                        en: `${aircraftSplit.singles.length} legs`,
+                                      })}
+                                    </Badge>
+                                    <span className="flex-1 border-t border-border/40" />
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          {/* 단독 편 (= 1 편): 서브헤더 없이 날짜 직속 평면 행.
+                              date 헤더 접힘(isExpanded)에 따라 함께 숨겨진다. */}
+                          {aircraftSplit.singles.map((schedule) => {
+                            const isSelected = selectedId === schedule.id;
+                            return (
+                              <tr
+                                key={schedule.id}
+                                data-dfl-group={group.groupKey}
+                                className={cn(
+                                  "cursor-pointer transition-colors",
+                                  isSelected
+                                    ? "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80"
+                                    : "hover:bg-muted/50 dark:hover:bg-muted/70",
+                                  isDimmed &&
+                                    "opacity-40 motion-safe:transition-opacity motion-safe:duration-300",
+                                )}
+                                onClick={() => onSelect(schedule)}
+                              >
+                                {selectable && (
+                                  <td
+                                    className={cn(
+                                      "px-2 text-center align-middle",
+                                      isExpanded && "border-b border-border",
+                                    )}
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div
+                                      className={cn(
+                                        "grid transition-[grid-template-rows] duration-200 ease-out",
+                                        isExpanded
+                                          ? "grid-rows-[1fr]"
+                                          : "grid-rows-[0fr]",
+                                      )}
+                                    >
+                                      <div className="overflow-hidden">
+                                        <div className="py-2 flex justify-center">
+                                          <Checkbox
+                                            checked={
+                                              schedule.id
+                                                ? ofpSelection?.has(
+                                                    schedule.id,
+                                                  ) ?? false
+                                                : false
+                                            }
+                                            onCheckedChange={() =>
+                                              schedule.id &&
+                                              onToggleOfp?.(schedule.id)
+                                            }
+                                            aria-label={t({
+                                              ko: "OFP 선택",
+                                              en: "Select for OFP",
+                                            })}
+                                          />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                )}
+                                {columns.map((col, idx) => (
+                                  <td
+                                    key={idx}
+                                    className={cn(
+                                      "px-3 text-center align-middle",
+                                      isExpanded && "border-b border-border",
+                                      isSelected &&
+                                        isExpanded &&
+                                        "shadow-[inset_0_1px_0_var(--color-primary),inset_0_-1px_0_var(--color-primary)]",
+                                      col.cellClassName,
+                                    )}
+                                  >
+                                    <div
+                                      className={cn(
+                                        "grid transition-[grid-template-rows] duration-200 ease-out",
+                                        isExpanded
+                                          ? "grid-rows-[1fr]"
+                                          : "grid-rows-[0fr]",
+                                      )}
+                                    >
+                                      <div className="overflow-hidden">
+                                        <div className="py-2">
+                                          {col.cell
+                                            ? col.cell(schedule)
+                                            : col.accessorKey != null
+                                              ? (() => {
+                                                  const v =
+                                                    schedule[col.accessorKey!];
+                                                  return v != null
+                                                    ? String(v)
+                                                    : "-";
+                                                })()
+                                              : "-"}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                ))}
+                              </tr>
+                            );
+                          })}
+                        </>
+                      ) : (
+                        // grid 뷰 또는 date 뷰 + groupByAircraft=false: 단일 계층 schedule 행
+                        group.schedules.map((schedule) => {
+                          const isSelected = selectedId === schedule.id;
+                          return (
+                            <tr
+                              key={schedule.id}
+                              data-dfl-group={group.groupKey}
+                              className={cn(
+                                "cursor-pointer transition-colors",
+                                isSelected
+                                  ? // 옅은 틴트 + 상하 primary 라인으로 선택 표시 (좌측 컬러 바 지양).
+                                    // fill 을 낮추고 본문을 text-foreground 로 끌어올려 light/dark 모두 셀 내용 대비 확보.
+                                    "bg-primary/5 dark:bg-primary/10 font-medium text-foreground [&_.text-muted-foreground]:text-foreground/80"
+                                  : "hover:bg-muted/50 dark:hover:bg-muted/70",
+                                isDimmed &&
+                                  "opacity-40 motion-safe:transition-opacity motion-safe:duration-300",
+                              )}
+                              onClick={() => onSelect(schedule)}
+                            >
+                              {selectable && (
+                                <td
+                                  className={cn(
+                                    "px-2 text-center align-middle",
+                                    isExpanded && "border-b border-border",
+                                  )}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <div
+                                    className={cn(
+                                      "grid transition-[grid-template-rows] duration-200 ease-out",
+                                      isExpanded
+                                        ? "grid-rows-[1fr]"
+                                        : "grid-rows-[0fr]",
+                                    )}
+                                  >
+                                    <div className="overflow-hidden">
+                                      <div className="py-2 flex justify-center">
+                                        <Checkbox
+                                          checked={
+                                            schedule.id
+                                              ? ofpSelection?.has(
+                                                  schedule.id,
+                                                ) ?? false
+                                              : false
+                                          }
+                                          onCheckedChange={() =>
+                                            schedule.id &&
+                                            onToggleOfp?.(schedule.id)
+                                          }
+                                          aria-label={t({
+                                            ko: "OFP 선택",
+                                            en: "Select for OFP",
+                                          })}
+                                        />
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                              </td>
-                            ))}
-                          </tr>
-                        );
-                      })}
+                                </td>
+                              )}
+                              {columns.map((col, idx) => (
+                                // 구분선·선택 라인은 행 전체 높이로 정렬되도록 td 에 두되,
+                                // 접힘 시 0 높이 잔상이 남지 않게 isExpanded 로 토글한다.
+                                // 선택 라인은 border-collapse 영향을 받지 않는 inset box-shadow 사용.
+                                <td
+                                  key={idx}
+                                  className={cn(
+                                    "px-3 text-center align-middle",
+                                    isExpanded && "border-b border-border",
+                                    isSelected &&
+                                      isExpanded &&
+                                      "shadow-[inset_0_1px_0_var(--color-primary),inset_0_-1px_0_var(--color-primary)]",
+                                    col.cellClassName,
+                                  )}
+                                >
+                                  {/* grid-rows 0fr↔1fr 트릭으로 셀 콘텐츠 높이를 부드럽게 접고 편다. */}
+                                  <div
+                                    className={cn(
+                                      "grid transition-[grid-template-rows] duration-200 ease-out",
+                                      isExpanded
+                                        ? "grid-rows-[1fr]"
+                                        : "grid-rows-[0fr]",
+                                    )}
+                                  >
+                                    <div className="overflow-hidden">
+                                      <div className="py-2">
+                                        {col.cell
+                                          ? col.cell(schedule)
+                                          : col.accessorKey != null
+                                            ? (() => {
+                                                const v =
+                                                  schedule[col.accessorKey!];
+                                                return v != null
+                                                  ? String(v)
+                                                  : "-";
+                                              })()
+                                            : "-"}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })
+                      )}
                     </React.Fragment>
                   );
                 })}
@@ -1092,13 +1630,44 @@ export function ScheduleListPanel({
           onStatusClick={onStatusClick}
         />
         <div className="flex justify-end items-center gap-2">
+          {selectable && ofpCount > 0 && (
+            <Button
+              size="sm"
+              variant="default"
+              onClick={onCreateOfp}
+              data-testid="create-ofp-button"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              {t({ ko: `OFP 생성 (${ofpCount})`, en: `Create OFP (${ofpCount})` })}
+            </Button>
+          )}
+          {/* 기체별 묶기 토글 — date 뷰일 때만 노출.
+              fleet-schedule "운항 있는 기체" 토글과 동일 컨벤션(Filter 아이콘 + 라벨 + Switch). */}
+          {viewMode === "date" && (
+            <label
+              htmlFor="schedule-group-by-aircraft"
+              className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-input bg-background hover:bg-accent transition-colors text-xs font-medium cursor-pointer select-none"
+              title={t({ ko: "기체별 묶기", en: "Group by aircraft" })}
+            >
+              <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="whitespace-nowrap">
+                {t({ ko: "기체별 묶기", en: "Group by aircraft" })}
+              </span>
+              <Switch
+                id="schedule-group-by-aircraft"
+                checked={groupByAircraft}
+                onCheckedChange={setGroupByAircraft}
+                aria-label={t({ ko: "기체별 묶기", en: "Group by aircraft" })}
+              />
+            </label>
+          )}
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant={viewMode === "card" ? "secondary" : "ghost"}
                   size="sm"
-                  className="h-7 px-2"
+                  className="h-8 sm:h-7 px-2"
                   onClick={() => onViewModeChange("card")}
                   aria-label={t({ ko: "카드 보기", en: "Card view" })}
                 >
@@ -1118,7 +1687,7 @@ export function ScheduleListPanel({
                 <Button
                   variant={viewMode === "grid" ? "secondary" : "ghost"}
                   size="sm"
-                  className="h-7 px-2"
+                  className="h-8 sm:h-7 px-2"
                   onClick={() => onViewModeChange("grid")}
                   aria-label={t({ ko: "계약 그룹", en: "Group by contract" })}
                 >
@@ -1138,7 +1707,7 @@ export function ScheduleListPanel({
                 <Button
                   variant={viewMode === "date" ? "secondary" : "ghost"}
                   size="sm"
-                  className="h-7 px-2"
+                  className="h-8 sm:h-7 px-2"
                   onClick={() => onViewModeChange("date")}
                   aria-label={t({ ko: "날짜 그룹", en: "Group by date" })}
                 >
@@ -1156,8 +1725,10 @@ export function ScheduleListPanel({
           </div>
           {canWrite("schedule") && (
             <Button size="sm" onClick={onCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t({ ko: "새 스케줄", en: "New Schedule" })}
+              <Plus className="mr-0 sm:mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">
+                {t({ ko: "새 스케줄", en: "New Schedule" })}
+              </span>
             </Button>
           )}
         </div>

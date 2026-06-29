@@ -11,7 +11,11 @@ export default function PassengerManifestPage() {
   const { selectedDoc } = usePassengerManifestStore();
 
   useEffect(() => {
-    setRightPanel(<PassengerManifestDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<PassengerManifestDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

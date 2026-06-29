@@ -207,6 +207,7 @@ export function MilitaryPermitsListPanel({
               selectedId={selectedId}
               onRowClick={onSelect}
               pageSize={20}
+              mobileCards
             />
           )}
         </div>

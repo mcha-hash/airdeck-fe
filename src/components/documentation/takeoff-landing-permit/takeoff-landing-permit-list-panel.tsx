@@ -273,6 +273,7 @@ export function TakeoffLandingPermitListPanel() {
                   );
                   if (doc) setSelectedDoc(doc);
                 }}
+                mobileCards
               />
             </div>
           )}

@@ -152,7 +152,7 @@ export function PdfPreviewDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-5xl max-h-[90vh] flex flex-col"
+        className="w-screen h-[100dvh] max-h-none max-w-none rounded-none border-0 sm:w-auto sm:h-auto sm:max-w-5xl sm:max-h-[90vh] sm:rounded-lg sm:border flex flex-col"
         data-testid={testIdPrefix ? `${testIdPrefix}-dialog` : undefined}
       >
         <DialogHeader className="flex-none">

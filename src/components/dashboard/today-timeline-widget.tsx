@@ -165,7 +165,7 @@ export function TodayTimelineWidget() {
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="min-h-0 flex-1 flex flex-col p-0">
+      <CardContent className="relative min-h-0 flex-1 flex flex-col p-0">
         {viewMode === "timeline" && (
           /*
             날씨 strip + 시간축 헤더를 ScrollArea 밖 고정 영역에 배치한다.
@@ -190,6 +190,13 @@ export function TodayTimelineWidget() {
               <TimelineHeaderBar {...timelineHeaderProps} />
             </div>
           </div>
+        )}
+        {/* 타임라인 모드 모바일 우측 fade — 가로 내용이 잘릴 수 있음을 시각적으로 암시 */}
+        {viewMode === "timeline" && (
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-background to-transparent md:hidden"
+            aria-hidden
+          />
         )}
         <ScrollArea className="min-h-0 flex-1">
           <div className="px-4 pt-0 pb-4">

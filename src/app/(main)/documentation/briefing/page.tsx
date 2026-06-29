@@ -11,7 +11,11 @@ export default function BriefingPage() {
   const { selectedDoc } = useBriefingStore();
 
   useEffect(() => {
-    setRightPanel(<BriefingDetailPanel />);
+    if (selectedDoc) {
+      setRightPanel(<BriefingDetailPanel />);
+    } else {
+      setRightPanel(null);
+    }
 
     return () => {
       setRightPanel(null);

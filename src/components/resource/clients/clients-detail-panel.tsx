@@ -23,6 +23,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { COMPANY_CATEGORY, COMPANY_STATUS, statusLabel } from "@/lib/status";
 import { usePermissions } from "@/hooks/use-permissions";
+import { FormGrid } from "@/components/common/form-grid";
 
 interface ClientsDetailPanelProps {
   client: Company | null;
@@ -179,8 +180,8 @@ export function ClientsDetailPanel({
                 {/* Basic Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
-                    <div className="space-y-1.5 col-span-2">
+                  <FormGrid cols={2} gap="sm">
+                    <div className="space-y-1.5 col-span-full">
                       <Label
                         htmlFor="companyName"
                         className={cn("text-xs font-medium text-muted-foreground", errors.companyName && "text-destructive")}
@@ -268,13 +269,13 @@ export function ClientsDetailPanel({
                         </SelectContent>
                       </Select>
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
 
                 {/* Contact Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "연락처 정보", en: "Contact Info" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
+                  <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t({ ko: "전화", en: "Phone" })}</Label>
                       <Input
@@ -328,7 +329,7 @@ export function ClientsDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                    <div className="space-y-1.5 col-span-2">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t({ ko: "주소", en: "Address" })}</Label>
                       <Input
                         id="address"
@@ -337,14 +338,14 @@ export function ClientsDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
 
                 {/* Memo */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">{t({ ko: "메모", en: "Memo" })}</h3>
-                  <div className="grid gap-3 grid-cols-2">
-                    <div className="space-y-1.5 col-span-2">
+                  <FormGrid cols={2} gap="sm">
+                    <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t({ ko: "비고", en: "Memo" })}</Label>
                       <Textarea
                         id="memo"
@@ -354,7 +355,7 @@ export function ClientsDetailPanel({
                         className="text-sm resize-none"
                       />
                     </div>
-                  </div>
+                  </FormGrid>
                 </div>
               </TabsContent>
 
@@ -383,7 +384,7 @@ export function ClientsDetailPanel({
           </ScrollArea>
         </Tabs>
 
-        <div className="border-t border-border p-4 flex items-center justify-end gap-2">
+        <div className="border-t border-border p-4 flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
             variant="outline"

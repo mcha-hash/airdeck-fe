@@ -125,6 +125,7 @@ function FuelDefaultsPageInner() {
         onResize={setLeftPanelWidth}
         minWidth={30}
         maxWidth={70}
+        mobileShow={selectedItem || isCreating ? "right" : "left"}
         leftPanel={
           <RouteSegmentDefaultListPanel
             items={items}

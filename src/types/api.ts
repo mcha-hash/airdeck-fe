@@ -3481,6 +3481,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/aip/weather/stored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 저장본 시간예보 (드릴다운 상세)
+         * @description DB 저장본만 — 과거·미래(예보) 무관. heliportCode(=pointKey) + date.
+         */
+        get: operations["stored"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/aip/weather/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 날짜별 지점 요약 (드릴다운)
+         * @description 해당 날짜 저장된 지점·시간수 리스트. 대시보드 세부 항목.
+         */
+        get: operations["records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/aip/weather/points": {
         parameters: {
             query?: never;
@@ -3578,6 +3618,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/aip/notam/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 날짜별 NOTAM (드릴다운)
+         * @description 유효개시(effective_start) 기준 해당 날짜의 NOTAM 전체. 대시보드 세부 항목.
+         */
+        get: operations["records_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/aip/metar/{icao}": {
         parameters: {
             query?: never;
@@ -3610,6 +3670,26 @@ export interface paths {
          * @description 최신순
          */
         get: operations["history_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/aip/metar/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 날짜별 METAR (드릴다운)
+         * @description 관측시각(issue_time) 기준 해당 날짜의 METAR 전체. 대시보드 세부 항목.
+         */
+        get: operations["records_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6662,11 +6742,11 @@ export interface components {
         };
         PageableObject: {
             unpaged?: boolean;
+            /** Format: int32 */
+            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
-            /** Format: int32 */
-            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -7140,6 +7220,30 @@ export interface components {
             sunset?: string;
             /** @description 시간별 예보 (24개) */
             hourly?: components["schemas"]["HourEntry"][];
+        };
+        /** @description 기상 날짜별 지점 요약 */
+        WeatherPointSummary: {
+            /**
+             * @description 지점 키(헬리포트 코드)
+             * @example RKSI
+             */
+            pointKey?: string;
+            /**
+             * Format: int64
+             * @description 해당 날짜 적재 시간수
+             * @example 24
+             */
+            count?: number;
+            /**
+             * Format: double
+             * @description 위도
+             */
+            latitude?: number;
+            /**
+             * Format: double
+             * @description 경도
+             */
+            longitude?: number;
         };
         JsonNode: Record<string, never>;
         AipNotam: {
@@ -14541,6 +14645,51 @@ export interface operations {
             };
         };
     };
+    stored: {
+        parameters: {
+            query: {
+                heliportCode: string;
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HourlyWeatherResponse"];
+                };
+            };
+        };
+    };
+    records: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WeatherPointSummary"][];
+                };
+            };
+        };
+    };
     points: {
         parameters: {
             query?: never;
@@ -14686,6 +14835,28 @@ export interface operations {
             };
         };
     };
+    records_1: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AipNotam"][];
+                };
+            };
+        };
+    };
     latest: {
         parameters: {
             query?: never;
@@ -14719,6 +14890,28 @@ export interface operations {
             path: {
                 icao: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AipMetar"][];
+                };
+            };
+        };
+    };
+    records_2: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
