@@ -5,7 +5,7 @@
     ".": {
       "release-type": "node",
       "bump-minor-pre-major": true,
-      "bump-patch-for-minor-pre-major": true,
+      "include-component-in-tag": false,
       "changelog-sections": [
         { "type": "feat", "section": "새 기능" },
         { "type": "fix", "section": "버그 수정" },
