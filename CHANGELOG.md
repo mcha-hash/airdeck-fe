@@ -2,6 +2,14 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.4](https://github.com/JH2305/AirDeck/compare/v0.1.3...v0.1.4) (2026-06-30)
+
+
+### 새 기능
+
+* 세부페이지 모바일 반응형 적용 + 운항일지 교대조·편조 행편집기 ([22338e1](https://github.com/JH2305/AirDeck/commit/22338e1e25db5e57cd18fbaf29205fb8eac97000))
+* 헬기장 Type A/B 정비·승무원 휴식 단일화·예약 콤보박스 searchable화 ([2f5d9b2](https://github.com/JH2305/AirDeck/commit/2f5d9b202ce2e69215a285ec82b3281121965cfb))
+
 ## [0.1.3](https://github.com/JH2305/AirDeck/compare/v0.1.2...v0.1.3) (2026-06-30)
 
 
