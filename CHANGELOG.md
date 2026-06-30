@@ -2,6 +2,13 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.3](https://github.com/JH2305/AirDeck/compare/v0.1.2...v0.1.3) (2026-06-30)
+
+
+### 새 기능
+
+* What's New 모든 버전에 릴리스 시각 표기(빌드 시 GitHub Releases published_at 맵 생성) ([f74d1f9](https://github.com/JH2305/AirDeck/commit/f74d1f918464dd82ebd2561aba771f6acfcc7f0f))
+
 ## [0.1.2](https://github.com/JH2305/AirDeck/compare/v0.1.1...v0.1.2) (2026-06-30)
 
 
