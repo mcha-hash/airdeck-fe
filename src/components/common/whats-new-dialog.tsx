@@ -21,6 +21,15 @@ const SECTION_LABELS: Record<string, { ko: string; en: string }> = {
   Documentation: { ko: "문서", en: "Docs" },
 };
 
+// 빌드 시각(ISO) → "YYYY-MM-DD HH:mm" (브라우저 로컬 타임). 파싱 실패 시 null.
+function formatBuildDateTime(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 interface WhatsNewDialogProps {
   entries: ChangelogEntry[];
 }
@@ -46,6 +55,9 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
   }, [hasUnseen, openDialog]);
 
   const currentVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
+  // 최신(맨 위) 항목 = 현재 배포된 버전 → 빌드 시각으로 날짜+시각 표기.
+  // 과거 항목은 릴리스 시각 기록이 없어 날짜만 노출.
+  const latestDateTime = formatBuildDateTime(process.env.NEXT_PUBLIC_BUILD_TIME);
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) dismiss(); }}>
@@ -78,7 +90,7 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
                       v{entry.version}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {entry.date}
+                      {idx === 0 && latestDateTime ? latestDateTime : entry.date}
                     </span>
                   </div>
 

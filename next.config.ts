@@ -17,6 +17,8 @@ const pkg = JSON.parse(
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
+    // 빌드(=배포) 시각. What's New 최신 항목에 시각 표기용. 빌드 때 1회 고정.
+    NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
   },
   /* config options here */
   output: "standalone",
