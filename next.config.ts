@@ -17,8 +17,6 @@ const pkg = JSON.parse(
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
-    NEXT_PUBLIC_GIT_SHA: process.env.NEXT_PUBLIC_GIT_SHA ?? "dev",
-    NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
   },
   /* config options here */
   output: "standalone",
