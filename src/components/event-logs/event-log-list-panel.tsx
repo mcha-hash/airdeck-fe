@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { EVENT_SEVERITY } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
+import { useIsMobileView } from "@/hooks/use-mobile";
 
 interface EventLogListPanelProps {
   logs: SystemEventLog[];
@@ -114,6 +115,8 @@ export function EventLogListPanel({
   onRetry,
 }: EventLogListPanelProps) {
   const { t, lang } = useLanguage();
+  const isMobileView = useIsMobileView();
+  const effectiveViewMode = isMobileView === true ? "card" : viewMode;
   const columns = buildColumns(lang);
   const markAllRead = useMarkAllEventLogsRead();
   const unreadIds = logs
@@ -145,9 +148,9 @@ export function EventLogListPanel({
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
               <Button
-                variant={viewMode === "card" ? "secondary" : "ghost"}
+                variant={effectiveViewMode === "card" ? "secondary" : "ghost"}
                 size="sm"
-                className="h-7 px-2"
+                className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("card")}
                 aria-label="Card view"
                 data-testid="event-log-view-card"
@@ -155,9 +158,9 @@ export function EventLogListPanel({
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
               <Button
-                variant={viewMode === "grid" ? "secondary" : "ghost"}
+                variant={effectiveViewMode === "grid" ? "secondary" : "ghost"}
                 size="sm"
-                className="h-7 px-2"
+                className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("grid")}
                 aria-label="Grid view"
                 data-testid="event-log-view-grid"
@@ -220,7 +223,7 @@ export function EventLogListPanel({
                 <p className="text-sm">No event logs found</p>
               </div>
             </Card>
-          ) : viewMode === "card" ? (
+          ) : effectiveViewMode === "card" ? (
             <PaginatedList
               items={logs}
               pageSize={20}

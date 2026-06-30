@@ -280,6 +280,8 @@ function SchedulePageInner() {
   const selectedSchedule = schedules.find((s) => s.id === selectedId);
 
   const isMobileView = useIsMobileView();
+  // 모바일(<768px)에서는 카드 뷰로 강제. 데스크톱은 viewMode state 그대로.
+  const effectiveViewMode = isMobileView === true ? "card" : viewMode;
 
   // ── 공유 JSX const ─────────────────────────────────────────────────────────
   // 데스크톱·모바일 분기에서 재사용. 렌더 시점에 클로저를 통해 최신 state 를 참조.
@@ -288,7 +290,7 @@ function SchedulePageInner() {
     <ScheduleListPanel
       schedules={schedules}
       selectedId={selectedId}
-      viewMode={viewMode}
+      viewMode={effectiveViewMode}
       onViewModeChange={setViewMode}
       onFilter={handleFilter}
       onSelect={handleSelect}

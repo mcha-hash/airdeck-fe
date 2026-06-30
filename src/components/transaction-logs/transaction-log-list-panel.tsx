@@ -34,6 +34,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { TRANSACTION_ACTION } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
+import { useIsMobileView } from "@/hooks/use-mobile";
 
 // 탭으로 노출할 최대 사용자 수 (초과분은 더보기 팝오버로)
 const MAX_VISIBLE_USER_TABS = 8;
@@ -127,6 +128,8 @@ export function TransactionLogListPanel({
   onUserTabChange,
 }: TransactionLogListPanelProps) {
   const { t, lang } = useLanguage();
+  const isMobileView = useIsMobileView();
+  const effectiveViewMode = isMobileView === true ? "card" : viewMode;
   const columns = buildColumns(lang);
   const gridRows = logs.filter(
     (l): l is TransactionLog & { id: string } => Boolean(l.id),
@@ -339,9 +342,9 @@ export function TransactionLogListPanel({
             )}
             <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
               <Button
-                variant={viewMode === "card" ? "secondary" : "ghost"}
+                variant={effectiveViewMode === "card" ? "secondary" : "ghost"}
                 size="sm"
-                className="h-7 px-2"
+                className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("card")}
                 aria-label="Card view"
                 data-testid="transaction-log-view-card"
@@ -349,9 +352,9 @@ export function TransactionLogListPanel({
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
               <Button
-                variant={viewMode === "grid" ? "secondary" : "ghost"}
+                variant={effectiveViewMode === "grid" ? "secondary" : "ghost"}
                 size="sm"
-                className="h-7 px-2"
+                className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("grid")}
                 aria-label="Grid view"
                 data-testid="transaction-log-view-grid"
@@ -405,7 +408,7 @@ export function TransactionLogListPanel({
                 <p className="text-sm">No transaction logs found</p>
               </div>
             </Card>
-          ) : viewMode === "card" ? (
+          ) : effectiveViewMode === "card" ? (
             <PaginatedList
               items={logs}
               pageSize={20}

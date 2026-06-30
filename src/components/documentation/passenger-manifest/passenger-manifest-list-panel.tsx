@@ -27,6 +27,7 @@ import { type ColumnDef } from "@/components/common/data-table";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useIsMobileView } from "@/hooks/use-mobile";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { isWithinInterval, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -140,9 +141,11 @@ const buildColumns = (
 export function PassengerManifestListPanel() {
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
+  const isMobileView = useIsMobileView();
   const { selectedDoc, setSelectedDoc } = usePassengerManifestStore();
   // 기본 grid 뷰 — 운항 list 컨텍스트에서 컬럼 표가 더 효율적
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
+  const effectiveViewMode = isMobileView === true ? "card" : viewMode;
   const [filters, setFilters] = useState<FilterRecord>({});
   const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
 
@@ -261,18 +264,18 @@ export function PassengerManifestListPanel() {
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5 bg-background">
             <Button
-              variant={viewMode === "card" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "card" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => setViewMode("card")}
               aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
             <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "grid" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => setViewMode("grid")}
               aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
@@ -308,7 +311,7 @@ export function PassengerManifestListPanel() {
                 </p>
               </div>
             </Card>
-          ) : viewMode === "card" ? (
+          ) : effectiveViewMode === "card" ? (
             <div className="grid grid-cols-1 @[500px]:grid-cols-2 @[900px]:grid-cols-3 gap-4">
               {filteredDocs.map((doc) => {
                 const key = `${doc.scheduleId ?? doc.id ?? ""}-${doc.version ?? 0}`;

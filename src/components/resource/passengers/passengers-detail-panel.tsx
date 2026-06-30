@@ -187,7 +187,7 @@ export function PassengersDetailPanel({
         }}
       />
       {/* 상단 헤더 */}
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div className="flex items-center gap-3 min-w-0">
           <PhotoUploader
             blob={photoQuery.data}
@@ -235,7 +235,7 @@ export function PassengersDetailPanel({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && passenger?.id ? (
             <Button
               type="button"
@@ -270,8 +270,8 @@ export function PassengersDetailPanel({
           <div className="flex-none px-4 pt-3 pb-2">
             <TabsList
               className={cn(
-                "grid w-full",
-                isCreating ? "grid-cols-3" : "grid-cols-4"
+                "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible",
+                isCreating ? "md:grid md:grid-cols-3" : "md:grid md:grid-cols-4",
               )}
             >
               <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>

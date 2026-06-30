@@ -46,7 +46,8 @@ describe("HeliportsPage", () => {
     ]);
     renderWithProviders(<HeliportsPage />);
     await waitFor(() => {
-      expect(screen.getByText("RKSS")).toBeInTheDocument();
+      // 반응형 이중 렌더(모바일 카드 + 데스크톱 테이블)로 jsdom 에선 중복 매치 → 첫 매치만 확인
+      expect(screen.getAllByText("RKSS")[0]).toBeInTheDocument();
     });
     expect(getMock).toHaveBeenCalledWith(
       "/api/v1/heliports",

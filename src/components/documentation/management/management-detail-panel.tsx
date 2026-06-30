@@ -124,11 +124,11 @@ export function ManagementDetailPanel() {
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
       {/* 헤더 */}
       <div className="flex-none border-b border-border p-4 bg-background">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold truncate min-w-0">
             {doc.originalFilename ?? doc.id?.slice(0, 8) ?? "-"}
           </h2>
-          <div className="flex items-center gap-2 flex-none">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             {doc.type && (
               <Badge variant="outline" className="font-mono text-xs">
                 {doc.type}

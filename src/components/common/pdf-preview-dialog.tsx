@@ -62,6 +62,8 @@ export interface PdfPreviewDialogProps {
   rightPanel?: React.ReactNode;
   /** 다이얼로그 + 액션 버튼들의 data-testid prefix */
   testIdPrefix?: string;
+  /** PDF 방향 — "landscape" 면 다이얼로그를 넓고 낮게 + rightPanel 슬림화(가로 페이지 최적). 기본 portrait. */
+  pdfOrientation?: "portrait" | "landscape";
 }
 
 /** PAX / FPL / W&B 등 양식 PDF 의 미리보기·다운로드·업로드 통합 다이얼로그.
@@ -87,8 +89,10 @@ export function PdfPreviewDialog({
   uploadDisabledTitle,
   rightPanel,
   testIdPrefix,
+  pdfOrientation = "portrait",
 }: PdfPreviewDialogProps) {
   const { t } = useLanguage();
+  const isLandscapePdf = pdfOrientation === "landscape";
 
   const [blob, setBlob] = React.useState<Blob | null>(null);
   const [blobUrl, setBlobUrl] = React.useState<string | null>(null);
@@ -152,7 +156,11 @@ export function PdfPreviewDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="w-screen h-[100dvh] max-h-none max-w-none rounded-none border-0 sm:w-auto sm:h-auto sm:max-w-5xl sm:max-h-[90vh] sm:rounded-lg sm:border flex flex-col"
+        className={`w-screen h-[100dvh] max-h-none max-w-none rounded-none border-0 overflow-hidden sm:rounded-lg sm:border flex flex-col ${
+          isLandscapePdf
+            ? "sm:w-[95vw] sm:max-w-[80rem] sm:h-[78vh]"
+            : "sm:w-[90vw] sm:max-w-[64rem] sm:h-[90vh]"
+        }`}
         data-testid={testIdPrefix ? `${testIdPrefix}-dialog` : undefined}
       >
         <DialogHeader className="flex-none">
@@ -184,7 +192,7 @@ export function PdfPreviewDialog({
             className={
               hasRightPanel
                 ? "flex-1 min-h-[400px] md:min-h-0 min-w-0 flex flex-col rounded-lg border border-border bg-muted/20 overflow-hidden"
-                : "flex-1 min-h-0 flex flex-col rounded-lg border border-border bg-muted/20 overflow-hidden"
+                : "flex-1 min-h-0 min-w-0 flex flex-col rounded-lg border border-border bg-muted/20 overflow-hidden"
             }
           >
             {loading ? (
@@ -211,7 +219,7 @@ export function PdfPreviewDialog({
 
           {/* 우측: 호출부가 전달한 컨트롤 (선택) */}
           {hasRightPanel ? (
-            <div className="md:w-72 flex-none flex flex-col gap-3 overflow-auto">
+            <div className={`${isLandscapePdf ? "md:w-52" : "md:w-72"} flex-none flex flex-col gap-3 overflow-auto`}>
               {rightPanel}
             </div>
           ) : null}

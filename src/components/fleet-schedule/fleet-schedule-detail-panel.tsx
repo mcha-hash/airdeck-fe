@@ -672,7 +672,7 @@ export function FleetScheduleDetailPanel({
       {/* 탭 */}
       <Tabs defaultValue="info" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible md:grid md:grid-cols-5">
             <TabsTrigger value="info">{t({ ko: "기체 정보", en: "Aircraft Info" })}</TabsTrigger>
             <TabsTrigger value="schedules">
               {t({ ko: "스케줄", en: "Schedules" })}

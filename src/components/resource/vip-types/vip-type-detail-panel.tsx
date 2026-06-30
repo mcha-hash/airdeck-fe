@@ -95,7 +95,7 @@ export function VipTypeDetailPanel({
       />
 
       {/* Header */}
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Crown className="h-5 w-5 text-amber-500" />
@@ -109,7 +109,7 @@ export function VipTypeDetailPanel({
               : `Code: ${vipType?.code}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && (
             <Button
               type="button"
@@ -135,7 +135,10 @@ export function VipTypeDetailPanel({
         >
           <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList
-              className={cn("grid w-full", isCreating ? "grid-cols-1" : "grid-cols-2")}
+              className={cn(
+                "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible",
+                isCreating ? "md:grid md:grid-cols-1" : "md:grid md:grid-cols-2",
+              )}
             >
               <TabsTrigger value="profile">{t({ ko: "기본 정보", en: "Basic Info" })}</TabsTrigger>
               {!isCreating && (

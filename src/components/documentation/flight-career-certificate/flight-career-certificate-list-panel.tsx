@@ -24,6 +24,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { isWithinInterval, parseISO } from "date-fns";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useIsMobileView } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 // DataTable 컬럼 타입 — { id: string } 제약을 만족시키는 wrapper 타입
@@ -113,8 +114,10 @@ const buildColumns = (
 export function FlightCareerCertificateListPanel() {
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
+  const isMobileView = useIsMobileView();
   const { selectedDoc, setSelectedDoc } = useFlightCareerCertificateStore();
   const [viewMode, setViewMode] = useState<"card" | "grid">("grid");
+  const effectiveViewMode = isMobileView === true ? "card" : viewMode;
   const [filters, setFilters] = useState<FilterRecord>({});
   const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
 
@@ -224,18 +227,18 @@ export function FlightCareerCertificateListPanel() {
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5 bg-background">
             <Button
-              variant={viewMode === "card" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "card" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => setViewMode("card")}
               aria-label={t({ ko: "카드 보기", en: "Card view" })}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
             <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "grid" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => setViewMode("grid")}
               aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
@@ -271,7 +274,7 @@ export function FlightCareerCertificateListPanel() {
                 </p>
               </div>
             </Card>
-          ) : viewMode === "card" ? (
+          ) : effectiveViewMode === "card" ? (
             <div className="grid grid-cols-1 @[500px]:grid-cols-2 @[900px]:grid-cols-3 gap-4">
               {filteredDocs.map((doc) => {
                 const key = `${doc.employeeNo ?? doc.id ?? ""}-${doc.version ?? 0}`;
@@ -309,7 +312,7 @@ export function FlightCareerCertificateListPanel() {
                 );
               }
               return (
-                <div className="bg-background rounded-lg overflow-hidden border border-border">
+                <div className="bg-background rounded-lg overflow-x-auto border border-border">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-b border-border">
                       <tr>

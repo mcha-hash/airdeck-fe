@@ -16,6 +16,7 @@ import { DataTable, ColumnDef } from "@/components/common/data-table";
 import { UserCard } from "./user-card";
 import { Badge } from "@/components/ui/badge";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
+import { useIsMobileView } from "@/hooks/use-mobile";
 
 interface UserListPanelProps {
   users: UserResponse[];
@@ -92,6 +93,8 @@ export function UserListPanel({
   onSelect,
   onCreate,
 }: UserListPanelProps) {
+  const isMobileView = useIsMobileView();
+  const effectiveViewMode = isMobileView === true ? "card" : viewMode;
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
@@ -99,18 +102,18 @@ export function UserListPanel({
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5 bg-muted/20">
             <Button
-              variant={viewMode === "card" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "card" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("card")}
               aria-label="Card view"
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
             <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "grid" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("grid")}
               aria-label="Grid view"
             >
@@ -131,7 +134,7 @@ export function UserListPanel({
               <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
               <p className="text-sm font-medium text-muted-foreground">No users found</p>
             </Card>
-          ) : viewMode === "card" ? (
+          ) : effectiveViewMode === "card" ? (
             users.map((user) => (
               <UserCard
                 key={user.id}

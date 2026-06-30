@@ -46,9 +46,10 @@ describe("VipTypesPage", () => {
     renderWithProviders(<VipTypesPage />);
 
     await waitFor(() => {
-      expect(screen.getByText("KE VIP")).toBeInTheDocument();
+      // 반응형 이중 렌더(모바일 카드 + 데스크톱 테이블)로 jsdom 에선 중복 매치 → 첫 매치만 확인
+      expect(screen.getAllByText("KE VIP")[0]).toBeInTheDocument();
     });
-    expect(screen.getByText("KIP")).toBeInTheDocument();
+    expect(screen.getAllByText("KIP")[0]).toBeInTheDocument();
   });
 
   test("빈 목록 상태에서 안내 메시지가 표시된다", async () => {

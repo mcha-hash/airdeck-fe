@@ -29,13 +29,13 @@ export default function DashboardPage() {
         태블릿·데스크톱(md+): 2-pane 고정 높이 + 각 컬럼 내부 스크롤. flex-1 + overflow-hidden.
         md=1.6fr_1fr(태블릿 좁은 우측 완화), lg=2fr_1fr.
       */}
-      <div className="grid gap-4 min-h-0 md:flex-1 md:grid-cols-[1.6fr_1fr] lg:grid-cols-[2fr_1fr] md:overflow-hidden">
+      <div className="grid grid-cols-1 gap-4 min-h-0 md:flex-1 md:grid-cols-[1.6fr_1fr] lg:grid-cols-[2fr_1fr] md:overflow-hidden">
         {/* 좌측 컬럼 */}
         {/*
           모바일: height auto, 페이지 스크롤. overflow visible.
           태블릿·데스크톱(md+): flex 컬럼 + 내부 스크롤. overflow-y-auto.
         */}
-        <div className="flex flex-col gap-4 md:min-h-0 md:overflow-y-auto">
+        <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto">
           {/*
             flex-basis:0% 인 flex-[3] 는 부모(좌측 컬럼)가 확정 높이일 때만 동작한다.
             모바일(단일 컬럼)에서는 컬럼 높이가 auto 라 타임라인이 0 으로 붕괴해
@@ -59,7 +59,7 @@ export default function DashboardPage() {
           태블릿·데스크톱(md+): flex 컬럼 + 내부 패널별 높이 제어.
           AircraftStatusPanel: 모바일에서 flex-1 min-h-0 붕괴 방지 → 확정 높이(50vh) 부여.
         */}
-        <div className="flex flex-col gap-4 md:min-h-0 md:overflow-y-auto">
+        <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto">
           <div className="shrink-0">
             <ActionRequiredPanel />
           </div>

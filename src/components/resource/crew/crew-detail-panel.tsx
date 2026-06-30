@@ -247,7 +247,7 @@ export function CrewDetailPanel({
         }}
       />
       {/* 상단 헤더 */}
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div className="flex items-center gap-3 min-w-0">
           <PhotoUploader
             blob={photoQuery.data}
@@ -300,7 +300,7 @@ export function CrewDetailPanel({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && crewMember?.id ? (
             <>
               {isInactive ? (
@@ -308,6 +308,7 @@ export function CrewDetailPanel({
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="max-md:h-10 max-md:w-10"
                   disabled={isBusy || activate.isPending}
                   onClick={handleActivate}
                   title={t({ ko: "활성화 (재배정 가능 상태로 전환)", en: "Activate (ready for reassignment)" })}
@@ -324,6 +325,7 @@ export function CrewDetailPanel({
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="max-md:h-10 max-md:w-10"
                   disabled={isBusy || deactivate.isPending}
                   onClick={handleDeactivate}
                   title={t({ ko: "비활성화 (비행 이력은 그대로 유지)", en: "Deactivate (flight history retained)" })}
@@ -340,6 +342,7 @@ export function CrewDetailPanel({
                 type="button"
                 variant="destructive"
                 size="sm"
+                className="max-md:h-10 max-md:w-10"
                 disabled={isBusy || hasFlightHistory || !canWrite("resource")}
                 onClick={() => setDeleteOpen(true)}
                 title={
@@ -356,7 +359,7 @@ export function CrewDetailPanel({
               </Button>
             </>
           ) : null}
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <Button type="button" variant="ghost" size="sm" className="max-md:h-10 max-md:w-10" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -374,7 +377,10 @@ export function CrewDetailPanel({
           {/* TabsList */}
           <div className="flex-none px-4 pt-3 pb-2">
             <TabsList
-              className={cn("grid w-full", isCreating ? "grid-cols-1" : "grid-cols-3")}
+              className={cn(
+                "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible",
+                isCreating ? "md:grid md:grid-cols-1" : "md:grid md:grid-cols-3",
+              )}
             >
               <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
               {!isCreating && (

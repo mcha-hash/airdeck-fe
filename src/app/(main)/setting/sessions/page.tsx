@@ -141,114 +141,196 @@ function SessionsContent() {
             </p>
           </div>
         ) : (
-          <div className="border border-border rounded-lg overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 border-b border-border">
-                  <tr>
-                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                      {t({ ko: "사번", en: "Emp. No." })}
-                    </th>
-                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                      {t({ ko: "이름", en: "Name" })}
-                    </th>
-                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                      {t({ ko: "역할", en: "Roles" })}
-                    </th>
-                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                      {t({ ko: "IP", en: "IP" })}
-                    </th>
-                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                      {t({ ko: "로그인", en: "Login" })}
-                    </th>
-                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                      {t({ ko: "마지막 활동", en: "Last Activity" })}
-                    </th>
-                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                      {t({ ko: "작업", en: "Actions" })}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((session) => {
-                    // roles 에서 null 제거
-                    const roles = (session.roles ?? []).filter(
-                      (r): r is string => r !== null && r !== undefined
-                    );
-
-                    return (
-                      <tr
-                        key={session.sessionId ?? session.userId}
-                        className="border-b border-border last:border-0 hover:bg-muted/40 transition-colors"
-                      >
-                        {/* 사번 */}
-                        <td className="px-3 py-2 text-center align-middle font-mono text-xs">
-                          {session.employeeNo ?? "-"}
-                        </td>
-                        {/* 이름 + '나' 배지 */}
-                        <td className="px-3 py-2 text-center align-middle">
-                          <span className="flex items-center justify-center gap-1.5">
-                            <span>{session.fullName ?? session.userId ?? "-"}</span>
-                            {session.current && (
-                              <Badge
-                                variant="outline"
-                                className="text-xs px-1.5 py-0 h-4 border-primary text-primary"
-                              >
-                                {t({ ko: "나", en: "Me" })}
-                              </Badge>
-                            )}
+          <>
+            {/* 모바일 카드 리스트 (md 미만에서만 표시) */}
+            <div className="md:hidden space-y-2">
+              {sessions.map((session) => {
+                const roles = (session.roles ?? []).filter(
+                  (r): r is string => r !== null && r !== undefined
+                );
+                return (
+                  <div
+                    key={session.sessionId ?? session.userId}
+                    className="border border-border rounded-lg p-3 bg-background space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-semibold text-sm">
+                            {session.fullName ?? session.userId ?? "-"}
                           </span>
-                        </td>
-                        {/* 역할 배지 */}
-                        <td className="px-3 py-2 text-center align-middle">
-                          {roles.length > 0 ? (
-                            <span className="flex flex-wrap gap-1 justify-center">
-                              {roles.map((role) => (
-                                <Badge
-                                  key={role}
-                                  variant="outline"
-                                  className="text-xs px-2 py-0 h-5 uppercase"
-                                >
-                                  {role}
-                                </Badge>
-                              ))}
-                            </span>
-                          ) : (
-                            "-"
+                          {session.current && (
+                            <Badge
+                              variant="outline"
+                              className="text-xs px-1.5 py-0 h-4 border-primary text-primary"
+                            >
+                              {t({ ko: "나", en: "Me" })}
+                            </Badge>
                           )}
-                        </td>
-                        {/* IP */}
-                        <td className="px-3 py-2 text-center align-middle font-mono text-xs">
-                          {session.ipAddress ?? "-"}
-                        </td>
-                        {/* 로그인 시각 */}
-                        <td className="px-3 py-2 text-center align-middle text-xs whitespace-nowrap">
-                          {formatDateTimeByLang(session.started, lang)}
-                        </td>
-                        {/* 마지막 활동 시각 */}
-                        <td className="px-3 py-2 text-center align-middle text-xs whitespace-nowrap">
-                          {formatDateTimeByLang(session.lastAccess, lang)}
-                        </td>
-                        {/* 강제 종료 */}
-                        <td className="px-3 py-2 text-center align-middle">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => setTarget(session)}
-                            disabled={!session.sessionId || forceLogout.isPending}
+                        </div>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {session.employeeNo ?? "-"}
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 flex-none text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={() => setTarget(session)}
+                        disabled={!session.sessionId || forceLogout.isPending}
+                      >
+                        <LogOut className="h-3.5 w-3.5 mr-1" />
+                        {t({ ko: "강제 종료", en: "Sign out" })}
+                      </Button>
+                    </div>
+                    {roles.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {roles.map((role) => (
+                          <Badge
+                            key={role}
+                            variant="outline"
+                            className="text-xs px-2 py-0 h-5 uppercase"
                           >
-                            <LogOut className="h-3.5 w-3.5 mr-1" />
-                            {t({ ko: "강제 종료", en: "Sign out" })}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                            {role}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                      <div className="text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          {t({ ko: "IP", en: "IP" })}
+                        </span>{" "}
+                        <span className="font-mono">{session.ipAddress ?? "-"}</span>
+                      </div>
+                      <div className="text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          {t({ ko: "로그인", en: "Login" })}
+                        </span>{" "}
+                        {formatDateTimeByLang(session.started, lang)}
+                      </div>
+                      <div className="col-span-2 text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          {t({ ko: "마지막 활동", en: "Last Activity" })}
+                        </span>{" "}
+                        {formatDateTimeByLang(session.lastAccess, lang)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+
+            {/* 데스크톱 표 (md 이상에서만 표시) */}
+            <div className="hidden md:block border border-border rounded-lg overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b border-border">
+                    <tr>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "사번", en: "Emp. No." })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "이름", en: "Name" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "역할", en: "Roles" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "IP", en: "IP" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "로그인", en: "Login" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "마지막 활동", en: "Last Activity" })}
+                      </th>
+                      <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                        {t({ ko: "작업", en: "Actions" })}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sessions.map((session) => {
+                      // roles 에서 null 제거
+                      const roles = (session.roles ?? []).filter(
+                        (r): r is string => r !== null && r !== undefined
+                      );
+
+                      return (
+                        <tr
+                          key={session.sessionId ?? session.userId}
+                          className="border-b border-border last:border-0 hover:bg-muted/40 transition-colors"
+                        >
+                          {/* 사번 */}
+                          <td className="px-3 py-2 text-center align-middle font-mono text-xs">
+                            {session.employeeNo ?? "-"}
+                          </td>
+                          {/* 이름 + '나' 배지 */}
+                          <td className="px-3 py-2 text-center align-middle">
+                            <span className="flex items-center justify-center gap-1.5">
+                              <span>{session.fullName ?? session.userId ?? "-"}</span>
+                              {session.current && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-xs px-1.5 py-0 h-4 border-primary text-primary"
+                                >
+                                  {t({ ko: "나", en: "Me" })}
+                                </Badge>
+                              )}
+                            </span>
+                          </td>
+                          {/* 역할 배지 */}
+                          <td className="px-3 py-2 text-center align-middle">
+                            {roles.length > 0 ? (
+                              <span className="flex flex-wrap gap-1 justify-center">
+                                {roles.map((role) => (
+                                  <Badge
+                                    key={role}
+                                    variant="outline"
+                                    className="text-xs px-2 py-0 h-5 uppercase"
+                                  >
+                                    {role}
+                                  </Badge>
+                                ))}
+                              </span>
+                            ) : (
+                              "-"
+                            )}
+                          </td>
+                          {/* IP */}
+                          <td className="px-3 py-2 text-center align-middle font-mono text-xs">
+                            {session.ipAddress ?? "-"}
+                          </td>
+                          {/* 로그인 시각 */}
+                          <td className="px-3 py-2 text-center align-middle text-xs whitespace-nowrap">
+                            {formatDateTimeByLang(session.started, lang)}
+                          </td>
+                          {/* 마지막 활동 시각 */}
+                          <td className="px-3 py-2 text-center align-middle text-xs whitespace-nowrap">
+                            {formatDateTimeByLang(session.lastAccess, lang)}
+                          </td>
+                          {/* 강제 종료 */}
+                          <td className="px-3 py-2 text-center align-middle">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setTarget(session)}
+                              disabled={!session.sessionId || forceLogout.isPending}
+                            >
+                              <LogOut className="h-3.5 w-3.5 mr-1" />
+                              {t({ ko: "강제 종료", en: "Sign out" })}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
         )}
       </ScrollArea>
     </div>

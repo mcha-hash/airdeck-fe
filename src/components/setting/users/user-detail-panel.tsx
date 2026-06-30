@@ -178,7 +178,7 @@ export function UserDetailPanel({
         }}
       />
       {/* 1. Header */}
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <UserIcon className="h-5 w-5 text-primary" />
@@ -190,7 +190,7 @@ export function UserDetailPanel({
             {isCreating ? "Create a new system user account" : `User ID: ${user?.userId ?? ""}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && (
             <Button
               type="button"
@@ -213,8 +213,8 @@ export function UserDetailPanel({
           <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList
               className={cn(
-                "grid w-full",
-                isCreating ? "grid-cols-2" : "grid-cols-3"
+                "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible",
+                isCreating ? "md:grid md:grid-cols-2" : "md:grid md:grid-cols-3",
               )}
             >
               <TabsTrigger value="basic">{t({ ko: "계정 정보", en: "Account Info" })}</TabsTrigger>

@@ -12,6 +12,8 @@ import {
 import {
   type DailyFlightLog,
   parseStandbyCrew,
+  parseDispatcherShifts,
+  parseFlightCrewRoster,
 } from "@/services/daily-flight-log";
 
 // 한글 폰트 등록 — aircraft-logbook-pdf-document 와 동일 Pretendard ttf 재사용.
@@ -183,6 +185,29 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
+  // 교대조 / 편조 미니 테이블
+  miniTable: {
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderColor: C.borderSoft,
+    borderStyle: "solid",
+    marginTop: 2,
+  },
+  miniRow: { flexDirection: "row" },
+  miniCell: {
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: C.borderSoft,
+    borderStyle: "solid",
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+    fontSize: 8,
+  },
+  miniCellHeader: {
+    backgroundColor: C.cellBg,
+    fontWeight: "bold",
+  },
+
   // 텍스트 영역 박스
   textBox: {
     fontSize: 9,
@@ -276,6 +301,52 @@ function TextBox({ value }: { value?: string | null }) {
   );
 }
 
+/** 교대조 미니 테이블 (교대 / 시간 / 담당자) */
+function DispatcherShiftsTable({ raw }: { raw?: string | null }) {
+  const rows = parseDispatcherShifts(raw);
+  if (rows.length === 0) {
+    return <Text style={styles.fieldValue}>NIL</Text>;
+  }
+  return (
+    <View style={styles.miniTable}>
+      <View style={styles.miniRow}>
+        <Text style={[styles.miniCell, styles.miniCellHeader, { width: 50 }]}>교대</Text>
+        <Text style={[styles.miniCell, styles.miniCellHeader, { width: 90 }]}>시간</Text>
+        <Text style={[styles.miniCell, styles.miniCellHeader, { flex: 1 }]}>담당자</Text>
+      </View>
+      {rows.map((r, i) => (
+        <View style={styles.miniRow} key={i}>
+          <Text style={[styles.miniCell, { width: 50 }]}>{val(r.shift)}</Text>
+          <Text style={[styles.miniCell, { width: 90 }]}>{val(r.timeRange)}</Text>
+          <Text style={[styles.miniCell, { flex: 1 }]}>{val(r.name)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** 편조 미니 테이블 (구분 / 승무원) */
+function FlightCrewRosterTable({ raw }: { raw?: string | null }) {
+  const rows = parseFlightCrewRoster(raw);
+  if (rows.length === 0) {
+    return <Text style={styles.fieldValue}>NIL</Text>;
+  }
+  return (
+    <View style={styles.miniTable}>
+      <View style={styles.miniRow}>
+        <Text style={[styles.miniCell, styles.miniCellHeader, { width: 90 }]}>구분</Text>
+        <Text style={[styles.miniCell, styles.miniCellHeader, { flex: 1 }]}>승무원</Text>
+      </View>
+      {rows.map((r, i) => (
+        <View style={styles.miniRow} key={i}>
+          <Text style={[styles.miniCell, { width: 90 }]}>{val(r.category)}</Text>
+          <Text style={[styles.miniCell, { flex: 1 }]}>{val(r.crew)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function DailyFlightLogPdfDocument({
   log,
   printedAt: printedAtProp,
@@ -323,6 +394,14 @@ export function DailyFlightLogPdfDocument({
               <Text style={styles.fieldValue}>
                 {val(parseStandbyCrew(log.standbyCrew))}
               </Text>
+            </View>
+            <View style={{ marginTop: 4 }}>
+              <Text style={styles.fieldLabel}>운항관리사 교대조 (Dispatcher Shifts)</Text>
+              <DispatcherShiftsTable raw={log.dispatcherShifts} />
+            </View>
+            <View style={{ marginTop: 4 }}>
+              <Text style={styles.fieldLabel}>운항승무원 편조 (Flight Crew Roster)</Text>
+              <FlightCrewRosterTable raw={log.flightCrewRoster} />
             </View>
           </View>
         </View>
@@ -382,19 +461,43 @@ export function DailyFlightLogPdfDocument({
                 </View>
               </View>
             </View>
-            {/* 특이사항 */}
+            {/* 노선별 특이사항 */}
+            <View style={styles.row2}>
+              <View style={[styles.col2, { paddingRight: 4 }]}>
+                <Text style={styles.fieldLabel}>정기 노선 (Regular)</Text>
+                <TextBox value={log.regularRouteNotes} />
+              </View>
+              <View style={[styles.col2, { paddingRight: 4 }]}>
+                <Text style={styles.fieldLabel}>훈련·심사 (Training/Check)</Text>
+                <TextBox value={log.trainingCheckNotes} />
+              </View>
+              <View style={styles.col2}>
+                <Text style={styles.fieldLabel}>전세 운항 (Charter)</Text>
+                <TextBox value={log.charterNotes} />
+              </View>
+            </View>
+            {/* 그 외 특이사항 */}
             <View style={{ marginTop: 4 }}>
-              <Text style={styles.fieldLabel}>특이사항 (Issues)</Text>
+              <Text style={styles.fieldLabel}>그 외 특이사항 (Other Notes)</Text>
               <TextBox value={log.issues} />
             </View>
           </View>
         </View>
 
-        {/* ── 3. 기상 요약 ── */}
+        {/* ── 3. 기상 ── */}
         <View style={styles.sectionBlock} wrap={false}>
-          <SectionTitle>3. 기상 요약 (Weather Summary)</SectionTitle>
+          <SectionTitle>3. 기상 (Weather)</SectionTitle>
           <View style={styles.sectionBody}>
-            <TextBox value={log.weatherSummary} />
+            <View style={styles.row2}>
+              <View style={[styles.col2, { paddingRight: 6 }]}>
+                <Text style={styles.fieldLabel}>출발지 기상 (Departure)</Text>
+                <TextBox value={log.departureWeather ?? log.weatherSummary} />
+              </View>
+              <View style={styles.col2}>
+                <Text style={styles.fieldLabel}>목적지·항로 기상 (Enroute / Destination)</Text>
+                <TextBox value={log.enrouteDestWeather} />
+              </View>
+            </View>
           </View>
         </View>
 

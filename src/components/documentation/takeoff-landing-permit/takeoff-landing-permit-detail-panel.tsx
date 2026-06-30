@@ -55,7 +55,7 @@ export function TakeoffLandingPermitDetailPanel() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-card/50">
-      <div className="flex-none p-4 border-b border-border bg-background flex justify-between items-center gap-2">
+      <div className="flex-none p-4 border-b border-border bg-background flex flex-wrap justify-between items-center gap-2">
         <div className="flex flex-col gap-1 min-w-0">
           <h2 className="text-base font-bold flex items-center gap-2 min-w-0">
             <Stamp className="h-4 w-4 text-primary flex-none" />
@@ -88,7 +88,7 @@ export function TakeoffLandingPermitDetailPanel() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-none">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {downloadUrl ? (
             <Button variant="outline" size="sm" asChild>
               <a href={downloadUrl} target="_blank" rel="noopener noreferrer">

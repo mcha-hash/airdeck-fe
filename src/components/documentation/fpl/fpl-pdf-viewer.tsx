@@ -46,10 +46,18 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
   // scale = 1 (= fit-to-width). 사용자가 확대 시 컨테이너 폭 * scale 로 Page 렌더 → 가로 스크롤 발생.
   const [scale, setScale] = React.useState(1);
 
-  // 컨테이너 width 측정 — <Page width={...} /> 에 픽셀 단위 width 전달.
+  // 컨테이너 width/height 측정 — orientation-aware fit 에 모두 사용.
   // ResizeObserver 로 패널 리사이즈 시 자동 재계산.
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = React.useState<number>(0);
+  const [containerHeight, setContainerHeight] = React.useState<number>(0);
+
+  // 페이지 원본 치수 (pt). orientation 판정에 사용.
+  // onLoadSuccess 에서 캡처, blobUrl 변경 시 초기화.
+  const [pageNaturalSize, setPageNaturalSize] = React.useState<{
+    w: number;
+    h: number;
+  } | null>(null);
 
   React.useEffect(() => {
     const el = containerRef.current;
@@ -57,20 +65,27 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
 
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (entry) {
-        setContainerWidth(entry.contentRect.width);
-      }
+      if (!entry) return;
+      // 정수 반올림 + 동일값 skip: 세로 스크롤바 토글로 인한 sub-pixel 진동이
+      // pageWidth → Page 재렌더 → 스크롤바 재토글 피드백 루프를 타지 않게 한다.
+      // (컨테이너에 scrollbar-gutter:stable 을 줘 거터를 항상 예약하는 것이 1차 차단.)
+      // height 도 동일 안전장치로 추적 (landscape height-fit 에 사용).
+      const w = Math.round(entry.contentRect.width);
+      const h = Math.round(entry.contentRect.height);
+      setContainerWidth((prev) => (prev === w ? prev : w));
+      setContainerHeight((prev) => (prev === h ? prev : h));
     });
 
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  // blobUrl 변경 시 (다른 doc 으로 전환) 페이지 상태 + zoom 리셋.
+  // blobUrl 변경 시 (다른 doc 으로 전환) 페이지 상태 + zoom + orientation 리셋.
   React.useEffect(() => {
     setNumPages(null);
     setCurrentPage(1);
     setScale(1);
+    setPageNaturalSize(null);
   }, [blobUrl]);
 
   function handleDocumentLoadSuccess({ numPages: n }: { numPages: number }) {
@@ -86,8 +101,24 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
   const canGoNext = numPages !== null && currentPage < numPages;
   const showPageControls = numPages !== null && numPages > 1;
 
-  // Page width = (컨테이너 가용폭 - padding) * scale. fit-to-width 가 baseline.
-  const basePageWidth = containerWidth > 0 ? containerWidth - 24 : undefined;
+  // orientation-aware fit:
+  //   portrait  → width-fit  (기존 동작 유지, 회귀 0)
+  //   landscape → contain-fit (폭·높이 둘 다 수납 → 가로 페이지가 한눈에, scale=1 시 스크롤 0)
+  // pageNaturalSize 가 null 이면(로드 전) portrait 기본값으로 동작.
+  const PAD = 24; // p-3 패딩 합 (12px × 2)
+  const isLandscape =
+    pageNaturalSize !== null && pageNaturalSize.w > pageNaturalSize.h;
+  let basePageWidth: number | undefined;
+  if (containerWidth > 0) {
+    if (isLandscape && pageNaturalSize && containerHeight > 0) {
+      // 높이에 의해 제약될 때의 폭과 컨테이너 폭 중 작은 값 → 페이지 전체가 박스 안에 수납.
+      const aspect = pageNaturalSize.w / pageNaturalSize.h; // landscape > 1
+      const widthBoundByHeight = (containerHeight - PAD) * aspect;
+      basePageWidth = Math.min(containerWidth - PAD, widthBoundByHeight);
+    } else {
+      basePageWidth = containerWidth - PAD;
+    }
+  }
   const pageWidth =
     basePageWidth !== undefined ? basePageWidth * scale : undefined;
 
@@ -102,44 +133,52 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
 
   return (
     <>
-      <div
-        ref={containerRef}
-        className="flex-1 min-h-0 overflow-auto p-3"
-      >
-        {/* mx-auto w-fit: 페이지가 컨테이너보다 작으면 중앙 정렬,
-            확대로 페이지가 더 크면 자연스럽게 좌측부터 시작 + 양방향 가로 스크롤 가능.
-            flex justify-center 는 큰 child 의 왼쪽 영역이 스크롤로 접근 불가능해지는 알려진 버그가 있어 사용 금지. */}
-        <div className="mx-auto w-fit">
-          <Document
-            file={blobUrl}
-            onLoadSuccess={handleDocumentLoadSuccess}
-            onLoadError={handleDocumentLoadError}
-            loading={
-              <div className="flex items-center gap-2 py-8 text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-xs">
-                  {t({ ko: "PDF 파싱 중...", en: "Parsing PDF..." })}
-                </span>
-              </div>
-            }
-            error={
-              <div className="flex flex-col items-center gap-2 py-8">
-                <AlertCircle className="h-5 w-5 text-destructive" />
-                <span className="text-xs text-destructive">
-                  {t({ ko: "PDF 렌더 실패", en: "PDF render failed" })}
-                </span>
-              </div>
-            }
-          >
-            {/* 한 번에 1페이지만 렌더 — 이전 페이지 unmount 로 canvas 메모리 회수. */}
-            <Page
-              key={`page_${currentPage}_${scale}`}
-              pageNumber={currentPage}
-              width={pageWidth}
-              renderTextLayer
-              renderAnnotationLayer
-            />
-          </Document>
+      {/* 측정 전용 외부 래퍼: overflow-hidden 으로 자식(Page) 크기가 이 폭에 전혀 영향을 못 줌.
+          flex-1 min-h-0 로 부모 flex-col 에서 너비/높이를 레이아웃이 결정 → containerWidth 안정.
+          스크롤은 내부 div 에서 처리해 측정 기준폭과 완전 분리. */}
+      <div ref={containerRef} className="flex-1 min-h-0 overflow-hidden">
+        <div className="h-full overflow-auto p-3 [scrollbar-gutter:stable]">
+          {/* mx-auto w-fit: 페이지가 컨테이너보다 작으면 중앙 정렬,
+              확대로 페이지가 더 크면 자연스럽게 좌측부터 시작 + 양방향 가로 스크롤 가능.
+              flex justify-center 는 큰 child 의 왼쪽 영역이 스크롤로 접근 불가능해지는 알려진 버그가 있어 사용 금지. */}
+          <div className="mx-auto w-fit">
+            <Document
+              file={blobUrl}
+              onLoadSuccess={handleDocumentLoadSuccess}
+              onLoadError={handleDocumentLoadError}
+              loading={
+                <div className="flex items-center gap-2 py-8 text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-xs">
+                    {t({ ko: "PDF 파싱 중...", en: "Parsing PDF..." })}
+                  </span>
+                </div>
+              }
+              error={
+                <div className="flex flex-col items-center gap-2 py-8">
+                  <AlertCircle className="h-5 w-5 text-destructive" />
+                  <span className="text-xs text-destructive">
+                    {t({ ko: "PDF 렌더 실패", en: "PDF render failed" })}
+                  </span>
+                </div>
+              }
+            >
+              {/* 한 번에 1페이지만 렌더 — 이전 페이지 unmount 로 canvas 메모리 회수. */}
+              <Page
+                key={`page_${currentPage}_${scale}`}
+                pageNumber={currentPage}
+                width={pageWidth}
+                onLoadSuccess={(page) =>
+                  setPageNaturalSize({
+                    w: page.originalWidth,
+                    h: page.originalHeight,
+                  })
+                }
+                renderTextLayer
+                renderAnnotationLayer
+              />
+            </Document>
+          </div>
         </div>
       </div>
 

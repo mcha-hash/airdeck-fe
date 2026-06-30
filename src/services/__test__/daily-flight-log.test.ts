@@ -7,6 +7,10 @@ import {
   deleteDailyFlightLog,
   serializeStandbyCrew,
   parseStandbyCrew,
+  parseDispatcherShifts,
+  serializeDispatcherShifts,
+  parseFlightCrewRoster,
+  serializeFlightCrewRoster,
 } from "@/services/daily-flight-log";
 
 const getMock = jest.fn();
@@ -139,5 +143,59 @@ describe("standbyCrew 직렬화/역직렬화 (JSONB 컬럼 대응)", () => {
 
   test("배열 JSON 도 줄바꿈으로 복원", () => {
     expect(parseStandbyCrew('["홍길동","김철수"]')).toBe("홍길동\n김철수");
+  });
+});
+
+describe("dispatcherShifts 직렬화/역직렬화 (JSON 배열)", () => {
+  test("빈 배열·전부 빈 행은 undefined (컬럼 null)", () => {
+    expect(serializeDispatcherShifts([])).toBeUndefined();
+    expect(
+      serializeDispatcherShifts([{ shift: "", timeRange: "", name: "" }])
+    ).toBeUndefined();
+  });
+
+  test("부분 입력 행은 보존된다", () => {
+    const out = serializeDispatcherShifts([
+      { shift: "A", timeRange: "0730~1630", name: "정기종" },
+      { shift: "", timeRange: "", name: "" },
+      { shift: "L", timeRange: "", name: "이동윤" },
+    ]);
+    expect(JSON.parse(out!)).toEqual([
+      { shift: "A", timeRange: "0730~1630", name: "정기종" },
+      { shift: "L", timeRange: "", name: "이동윤" },
+    ]);
+  });
+
+  test("round-trip 보존", () => {
+    const rows = [{ shift: "A", timeRange: "0730~1630", name: "정기종" }];
+    expect(parseDispatcherShifts(serializeDispatcherShifts(rows))).toEqual(rows);
+  });
+
+  test("빈/비-JSON raw 는 빈 배열", () => {
+    expect(parseDispatcherShifts(undefined)).toEqual([]);
+    expect(parseDispatcherShifts("")).toEqual([]);
+    expect(parseDispatcherShifts("legacy plain text")).toEqual([]);
+  });
+
+  test("누락 키는 빈 문자열로 채움", () => {
+    expect(parseDispatcherShifts('[{"shift":"A"}]')).toEqual([
+      { shift: "A", timeRange: "", name: "" },
+    ]);
+  });
+});
+
+describe("flightCrewRoster 직렬화/역직렬화 (JSON 배열)", () => {
+  test("전부 빈 행은 undefined", () => {
+    expect(serializeFlightCrewRoster([{ category: "", crew: "" }])).toBeUndefined();
+  });
+
+  test("round-trip 보존", () => {
+    const rows = [{ category: "MORNING", crew: "현형일/박경민" }];
+    expect(parseFlightCrewRoster(serializeFlightCrewRoster(rows))).toEqual(rows);
+  });
+
+  test("빈/비-JSON raw 는 빈 배열", () => {
+    expect(parseFlightCrewRoster(null)).toEqual([]);
+    expect(parseFlightCrewRoster("oops")).toEqual([]);
   });
 });

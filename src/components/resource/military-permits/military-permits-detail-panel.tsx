@@ -222,7 +222,7 @@ export function MilitaryPermitsDetailPanel({
       />
 
       {/* 헤더 */}
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Shield className="h-5 w-5 text-primary" />
@@ -242,7 +242,7 @@ export function MilitaryPermitsDetailPanel({
             </div>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && permit?.permitNo ? (
             <Button
               type="button"
@@ -276,8 +276,8 @@ export function MilitaryPermitsDetailPanel({
           <div className="flex-none px-4 pt-3 pb-2">
             <TabsList
               className={cn(
-                "grid w-full",
-                isCreating ? "grid-cols-1" : "grid-cols-2"
+                "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible",
+                isCreating ? "md:grid md:grid-cols-1" : "md:grid md:grid-cols-2",
               )}
             >
               <TabsTrigger value="info">

@@ -127,7 +127,7 @@ export function LogbookDetailPanel() {
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
       <div className="flex-none border-b border-border p-4 bg-background">
-        <div className="flex items-center justify-between mb-2 gap-2">
+        <div className="flex flex-wrap items-center justify-between mb-2 gap-2">
           <h2 className="text-base font-bold flex items-center gap-2 min-w-0">
             <Notebook className="h-4 w-4 text-primary flex-none" />
             <span className="truncate font-mono">
@@ -139,7 +139,7 @@ export function LogbookDetailPanel() {
               </span>
             )}
           </h2>
-          <div className="flex items-center gap-2 flex-none">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             {selectedDoc.version != null && (
               <Badge
                 variant="outline"

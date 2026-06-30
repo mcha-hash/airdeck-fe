@@ -38,6 +38,63 @@ export function parseStandbyCrew(raw?: string | null): string {
   }
 }
 
+// ─── 교대조 / 편조 (JSON 배열 직렬화) ────────────────────────────────────────
+// dispatcherShifts / flightCrewRoster 는 standbyCrew 와 동일하게 TEXT 컬럼에
+// JSON 배열 문자열로 저장한다. FE 는 행 단위 구조(편집기)로 다루고 저장 시 직렬화.
+export interface DispatcherShift {
+  shift: string;
+  timeRange: string;
+  name: string;
+}
+
+export interface FlightCrewRosterEntry {
+  category: string;
+  crew: string;
+}
+
+function parseRows<T>(raw?: string | null): T[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return []; // 비-JSON legacy 값은 무시(행 편집기로 다룰 수 없음)
+  }
+}
+
+export function parseDispatcherShifts(raw?: string | null): DispatcherShift[] {
+  return parseRows<Partial<DispatcherShift>>(raw).map((r) => ({
+    shift: r.shift ?? "",
+    timeRange: r.timeRange ?? "",
+    name: r.name ?? "",
+  }));
+}
+
+export function serializeDispatcherShifts(
+  rows: DispatcherShift[]
+): string | undefined {
+  const cleaned = rows.filter(
+    (r) => r.shift.trim() || r.timeRange.trim() || r.name.trim()
+  );
+  return cleaned.length ? JSON.stringify(cleaned) : undefined;
+}
+
+export function parseFlightCrewRoster(
+  raw?: string | null
+): FlightCrewRosterEntry[] {
+  return parseRows<Partial<FlightCrewRosterEntry>>(raw).map((r) => ({
+    category: r.category ?? "",
+    crew: r.crew ?? "",
+  }));
+}
+
+export function serializeFlightCrewRoster(
+  rows: FlightCrewRosterEntry[]
+): string | undefined {
+  const cleaned = rows.filter((r) => r.category.trim() || r.crew.trim());
+  return cleaned.length ? JSON.stringify(cleaned) : undefined;
+}
+
 export const dailyFlightLogKeys = {
   all: ["daily-flight-log"] as const,
   lists: () => [...dailyFlightLogKeys.all, "list"] as const,

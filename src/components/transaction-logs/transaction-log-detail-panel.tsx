@@ -130,7 +130,7 @@ export function TransactionLogDetailPanel({
 
   return (
     <div className="h-full min-h-0 flex flex-col overflow-hidden bg-background">
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Globe className="h-5 w-5 text-primary" />

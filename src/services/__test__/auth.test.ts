@@ -97,7 +97,9 @@ describe("auth API 함수 (Cookie 기반)", () => {
 
     const result = await fetchMe();
 
-    expect(apiGetMock).toHaveBeenCalledWith("/api/v1/auth/me");
+    expect(apiGetMock).toHaveBeenCalledWith("/api/v1/auth/me", {
+      skipErrorToast: true,
+    });
     expect(result).toEqual(me);
   });
 });

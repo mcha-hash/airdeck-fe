@@ -29,6 +29,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { RESERVATION_STATUS, RESERVATION_PURPOSE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useIsMobileView } from "@/hooks/use-mobile";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 
 interface ReservationListPanelProps {
@@ -80,6 +81,8 @@ export function ReservationListPanel({
 }: ReservationListPanelProps) {
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
+  const isMobileView = useIsMobileView();
+  const effectiveViewMode = isMobileView === true ? "card" : viewMode;
 
   const columns: ColumnDef<Reservation>[] = [
     {
@@ -157,9 +160,9 @@ export function ReservationListPanel({
         <div className="flex justify-end items-center gap-2">
           <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
             <Button
-              variant={viewMode === "card" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "card" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("card")}
               data-testid="reservation-view-card"
               aria-label={t({ ko: "카드 보기", en: "Card view" })}
@@ -167,18 +170,18 @@ export function ReservationListPanel({
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
             <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "grid" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("grid")}
               aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
             <Button
-              variant={viewMode === "timeline" ? "secondary" : "ghost"}
+              variant={effectiveViewMode === "timeline" ? "secondary" : "ghost"}
               size="sm"
-              className="h-7 px-2"
+              className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("timeline")}
               aria-label={t({ ko: "타임라인 보기", en: "Timeline view" })}
             >
@@ -195,7 +198,7 @@ export function ReservationListPanel({
         </div>
       </div>
 
-      {viewMode === "timeline" ? (
+      {effectiveViewMode === "timeline" ? (
         // §7 예외 패턴 (가로 스크롤 + 가로 sticky 좌/상 컬럼): 외부 wrapper(overflow-hidden) +
         // ScrollArea type="always". 타임라인 그리드(minWidth 1180)가 가로 스크롤되며 sticky 라벨/헤더를 가짐.
         <div className="flex-1 min-h-0 overflow-hidden">
@@ -237,7 +240,7 @@ export function ReservationListPanel({
           <div className="space-y-2 pb-0">
             {isLoading ? (
               <div data-testid="reservation-list-loading">
-                {viewMode === "grid" ? (
+                {effectiveViewMode === "grid" ? (
                   <SkeletonTable columns={columns.length} />
                 ) : (
                   <SkeletonCard count={4} />
@@ -263,7 +266,7 @@ export function ReservationListPanel({
                   </p>
                 </div>
               </Card>
-            ) : viewMode === "card" ? (
+            ) : effectiveViewMode === "card" ? (
               <PaginatedList
                 items={reservations}
                 pageSize={20}

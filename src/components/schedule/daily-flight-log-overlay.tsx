@@ -33,6 +33,8 @@ import {
   ChevronDown,
   Download,
   ExternalLink,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
@@ -40,8 +42,14 @@ import {
   useUpdateDailyFlightLog,
   serializeStandbyCrew,
   parseStandbyCrew,
+  parseDispatcherShifts,
+  serializeDispatcherShifts,
+  parseFlightCrewRoster,
+  serializeFlightCrewRoster,
   type DailyFlightLog,
   type DailyFlightLogRequest,
+  type DispatcherShift,
+  type FlightCrewRosterEntry,
 } from "@/services/daily-flight-log";
 import { type Schedule } from "@/services/schedule";
 import { computeDelay, ON_TIME_THRESHOLD_MIN } from "@/lib/schedule-delay";
@@ -102,8 +110,12 @@ function toRequest(log: DailyFlightLog): DailyFlightLogRequest {
     totalFlightTime: log.totalFlightTime,
     totalPassengers: log.totalPassengers,
     totalFuelConsumed: log.totalFuelConsumed,
-    weatherSummary: log.weatherSummary,
+    departureWeather: log.departureWeather,
+    enrouteDestWeather: log.enrouteDestWeather,
     issues: log.issues,
+    regularRouteNotes: log.regularRouteNotes,
+    trainingCheckNotes: log.trainingCheckNotes,
+    charterNotes: log.charterNotes,
     remarks: log.remarks,
     dutyDispatcher: log.dutyDispatcher,
     dutyManager: log.dutyManager,
@@ -111,6 +123,8 @@ function toRequest(log: DailyFlightLog): DailyFlightLogRequest {
     notamInfo: log.notamInfo,
     handoverNotes: log.handoverNotes,
   };
+  // dispatcherShifts/flightCrewRoster 는 행 편집기(별도 배열 state)에서 다룬다.
+  // weatherSummary 는 deprecated — departureWeather/enrouteDestWeather 로 대체.
 }
 
 // ─── 공통 집계 셀 ──────────────────────────────────────────────────────────
@@ -121,6 +135,130 @@ function StatCell({ label, value }: { label: string; value: React.ReactNode }) {
       <div className="text-sm font-semibold font-mono text-foreground mt-0.5">
         {value}
       </div>
+    </div>
+  );
+}
+
+// ─── 교대조 행 편집기 ─────────────────────────────────────────────────────
+function DispatcherShiftsEditor({
+  rows,
+  onChange,
+  t,
+}: {
+  rows: DispatcherShift[];
+  onChange: (rows: DispatcherShift[]) => void;
+  t: (m: { ko: string; en: string }) => string;
+}) {
+  const update = (i: number, key: keyof DispatcherShift, v: string) =>
+    onChange(rows.map((r, idx) => (idx === i ? { ...r, [key]: v } : r)));
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs font-medium text-muted-foreground">
+        {t({ ko: "운항관리사 교대조", en: "Dispatcher Shifts" })}
+      </Label>
+      <div className="space-y-2">
+        {rows.map((r, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <Input
+              value={r.shift}
+              onChange={(e) => update(i, "shift", e.target.value)}
+              className="h-8 w-20 text-sm"
+              placeholder={t({ ko: "교대", en: "Shift" })}
+            />
+            <Input
+              value={r.timeRange}
+              onChange={(e) => update(i, "timeRange", e.target.value)}
+              className="h-8 w-32 text-sm font-mono"
+              placeholder="0730~1630"
+            />
+            <Input
+              value={r.name}
+              onChange={(e) => update(i, "name", e.target.value)}
+              className="h-8 flex-1 text-sm"
+              placeholder={t({ ko: "담당자", en: "Name" })}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 flex-none text-muted-foreground"
+              onClick={() => onChange(rows.filter((_, idx) => idx !== i))}
+              aria-label={t({ ko: "행 삭제", en: "Remove row" })}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-8 text-xs"
+        onClick={() => onChange([...rows, { shift: "", timeRange: "", name: "" }])}
+      >
+        <Plus className="mr-1 h-3.5 w-3.5" />
+        {t({ ko: "교대 추가", en: "Add shift" })}
+      </Button>
+    </div>
+  );
+}
+
+// ─── 편조 행 편집기 ───────────────────────────────────────────────────────
+function FlightCrewRosterEditor({
+  rows,
+  onChange,
+  t,
+}: {
+  rows: FlightCrewRosterEntry[];
+  onChange: (rows: FlightCrewRosterEntry[]) => void;
+  t: (m: { ko: string; en: string }) => string;
+}) {
+  const update = (i: number, key: keyof FlightCrewRosterEntry, v: string) =>
+    onChange(rows.map((r, idx) => (idx === i ? { ...r, [key]: v } : r)));
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs font-medium text-muted-foreground">
+        {t({ ko: "운항승무원 편조", en: "Flight Crew Roster" })}
+      </Label>
+      <div className="space-y-2">
+        {rows.map((r, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <Input
+              value={r.category}
+              onChange={(e) => update(i, "category", e.target.value)}
+              className="h-8 w-32 text-sm"
+              placeholder={t({ ko: "구분", en: "Category" })}
+            />
+            <Input
+              value={r.crew}
+              onChange={(e) => update(i, "crew", e.target.value)}
+              className="h-8 flex-1 text-sm"
+              placeholder={t({ ko: "승무원", en: "Crew" })}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 flex-none text-muted-foreground"
+              onClick={() => onChange(rows.filter((_, idx) => idx !== i))}
+              aria-label={t({ ko: "행 삭제", en: "Remove row" })}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        ))}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-8 text-xs"
+        onClick={() => onChange([...rows, { category: "", crew: "" }])}
+      >
+        <Plus className="mr-1 h-3.5 w-3.5" />
+        {t({ ko: "편조 추가", en: "Add roster" })}
+      </Button>
     </div>
   );
 }
@@ -231,6 +369,8 @@ function ViewForm({
 }) {
   const [pdfOpen, setPdfOpen] = React.useState(false);
   const [editData, setEditData] = React.useState<DailyFlightLogRequest | null>(null);
+  const [shifts, setShifts] = React.useState<DispatcherShift[]>([]);
+  const [roster, setRoster] = React.useState<FlightCrewRosterEntry[]>([]);
 
   const logId = log?.id ?? "";
   const logDate = log?.logDate ?? null;
@@ -240,7 +380,11 @@ function ViewForm({
   const historyQuery = useDocumentList("daily-flight-log", logDate);
 
   React.useEffect(() => {
-    if (log) setEditData(toRequest(log));
+    if (log) {
+      setEditData(toRequest(log));
+      setShifts(parseDispatcherShifts(log.dispatcherShifts));
+      setRoster(parseFlightCrewRoster(log.flightCrewRoster));
+    }
   }, [log]);
 
   if (!log || !editData) return null;
@@ -259,6 +403,8 @@ function ViewForm({
       await updateMutation.mutateAsync({
         ...editData,
         standbyCrew: serializeStandbyCrew(editData.standbyCrew),
+        dispatcherShifts: serializeDispatcherShifts(shifts),
+        flightCrewRoster: serializeFlightCrewRoster(roster),
       });
       toast.success(
         t({ ko: "운항일지가 저장되었습니다.", en: "Daily flight log saved." }),
@@ -430,6 +576,8 @@ function ViewForm({
                 data-testid="daily-flight-log-overlay-standby-crew"
               />
             </div>
+            <DispatcherShiftsEditor rows={shifts} onChange={setShifts} t={t} />
+            <FlightCrewRosterEditor rows={roster} onChange={setRoster} t={t} />
           </section>
 
           {/* 2. 운항 실적 */}
@@ -467,9 +615,47 @@ function ViewForm({
                 }
               />
             </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "정기 노선", en: "Regular Routes" })}
+                </Label>
+                <Textarea
+                  value={editData.regularRouteNotes ?? ""}
+                  onChange={(e) => set("regularRouteNotes", e.target.value)}
+                  className="text-sm resize-none"
+                  rows={2}
+                  data-testid="daily-flight-log-overlay-regular-route-notes"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "훈련·심사", en: "Training/Check" })}
+                </Label>
+                <Textarea
+                  value={editData.trainingCheckNotes ?? ""}
+                  onChange={(e) => set("trainingCheckNotes", e.target.value)}
+                  className="text-sm resize-none"
+                  rows={2}
+                  data-testid="daily-flight-log-overlay-training-check-notes"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "전세 운항", en: "Charter" })}
+                </Label>
+                <Textarea
+                  value={editData.charterNotes ?? ""}
+                  onChange={(e) => set("charterNotes", e.target.value)}
+                  className="text-sm resize-none"
+                  rows={2}
+                  data-testid="daily-flight-log-overlay-charter-notes"
+                />
+              </div>
+            </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "특이사항", en: "Issues" })}
+                {t({ ko: "그 외 특이사항", en: "Other Notes" })}
               </Label>
               <Textarea
                 value={editData.issues ?? ""}
@@ -487,17 +673,31 @@ function ViewForm({
               <CloudSun className="h-4 w-4 text-primary" />
               {t({ ko: "기상", en: "Weather" })}
             </h4>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "기상 요약", en: "Weather Summary" })}
-              </Label>
-              <Textarea
-                value={editData.weatherSummary ?? ""}
-                onChange={(e) => set("weatherSummary", e.target.value)}
-                className="text-sm resize-none"
-                rows={4}
-                data-testid="daily-flight-log-overlay-weather-summary"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "출발지 기상", en: "Departure" })}
+                </Label>
+                <Textarea
+                  value={editData.departureWeather ?? ""}
+                  onChange={(e) => set("departureWeather", e.target.value)}
+                  className="text-sm resize-none"
+                  rows={4}
+                  data-testid="daily-flight-log-overlay-departure-weather"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "목적지·항로 기상", en: "Enroute / Destination" })}
+                </Label>
+                <Textarea
+                  value={editData.enrouteDestWeather ?? ""}
+                  onChange={(e) => set("enrouteDestWeather", e.target.value)}
+                  className="text-sm resize-none"
+                  rows={4}
+                  data-testid="daily-flight-log-overlay-enroute-dest-weather"
+                />
+              </div>
             </div>
           </section>
 
@@ -561,7 +761,12 @@ function ViewForm({
         title={t({ ko: "일일 운항 일지 PDF", en: "Daily Flight Log PDF" })}
         generateBlob={() =>
           generateDailyFlightLogPdfBlob({
-            log: { ...log, ...editData },
+            log: {
+              ...log,
+              ...editData,
+              dispatcherShifts: serializeDispatcherShifts(shifts),
+              flightCrewRoster: serializeFlightCrewRoster(roster),
+            },
             version: documents.length + 1,
           })
         }
@@ -600,8 +805,14 @@ function CreateForm({
   const [dutyDispatcher, setDutyDispatcher] = React.useState("");
   const [dutyManager, setDutyManager] = React.useState("");
   const [standbyCrew, setStandbyCrew] = React.useState("");
+  const [shifts, setShifts] = React.useState<DispatcherShift[]>([]);
+  const [roster, setRoster] = React.useState<FlightCrewRosterEntry[]>([]);
   const [issues, setIssues] = React.useState("");
-  const [weatherSummary, setWeatherSummary] = React.useState("");
+  const [regularRouteNotes, setRegularRouteNotes] = React.useState("");
+  const [trainingCheckNotes, setTrainingCheckNotes] = React.useState("");
+  const [charterNotes, setCharterNotes] = React.useState("");
+  const [departureWeather, setDepartureWeather] = React.useState("");
+  const [enrouteDestWeather, setEnrouteDestWeather] = React.useState("");
   const [notamInfo, setNotamInfo] = React.useState("");
   const [remarks, setRemarks] = React.useState("");
   const [handoverNotes, setHandoverNotes] = React.useState("");
@@ -611,8 +822,14 @@ function CreateForm({
     setDutyDispatcher("");
     setDutyManager("");
     setStandbyCrew("");
+    setShifts([]);
+    setRoster([]);
     setIssues("");
-    setWeatherSummary("");
+    setRegularRouteNotes("");
+    setTrainingCheckNotes("");
+    setCharterNotes("");
+    setDepartureWeather("");
+    setEnrouteDestWeather("");
     setNotamInfo("");
     setRemarks("");
     setHandoverNotes("");
@@ -635,8 +852,14 @@ function CreateForm({
         dutyDispatcher: dutyDispatcher || undefined,
         dutyManager: dutyManager || undefined,
         standbyCrew: serializeStandbyCrew(standbyCrew),
+        dispatcherShifts: serializeDispatcherShifts(shifts),
+        flightCrewRoster: serializeFlightCrewRoster(roster),
         issues: issues || undefined,
-        weatherSummary: weatherSummary || undefined,
+        regularRouteNotes: regularRouteNotes || undefined,
+        trainingCheckNotes: trainingCheckNotes || undefined,
+        charterNotes: charterNotes || undefined,
+        departureWeather: departureWeather || undefined,
+        enrouteDestWeather: enrouteDestWeather || undefined,
         notamInfo: notamInfo || undefined,
         remarks: remarks || undefined,
         handoverNotes: handoverNotes || undefined,
@@ -698,6 +921,8 @@ function CreateForm({
                 })}
               />
             </div>
+            <DispatcherShiftsEditor rows={shifts} onChange={setShifts} t={t} />
+            <FlightCrewRosterEditor rows={roster} onChange={setRoster} t={t} />
           </section>
 
           {/* 2. 운항 실적 */}
@@ -741,9 +966,44 @@ function CreateForm({
                 }
               />
             </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "정기 노선", en: "Regular Routes" })}
+                </Label>
+                <Textarea
+                  value={regularRouteNotes}
+                  onChange={(e) => setRegularRouteNotes(e.target.value)}
+                  className="text-sm min-h-[60px] resize-none"
+                  placeholder={t({ ko: "정상 운항 등 (선택)", en: "e.g. Normal (optional)" })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "훈련·심사", en: "Training/Check" })}
+                </Label>
+                <Textarea
+                  value={trainingCheckNotes}
+                  onChange={(e) => setTrainingCheckNotes(e.target.value)}
+                  className="text-sm min-h-[60px] resize-none"
+                  placeholder="NIL"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "전세 운항", en: "Charter" })}
+                </Label>
+                <Textarea
+                  value={charterNotes}
+                  onChange={(e) => setCharterNotes(e.target.value)}
+                  className="text-sm min-h-[60px] resize-none"
+                  placeholder="NIL"
+                />
+              </div>
+            </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "발생 특이사항", en: "Issues" })}
+                {t({ ko: "그 외 특이사항", en: "Other Notes" })}
               </Label>
               <Textarea
                 value={issues}
@@ -763,19 +1023,29 @@ function CreateForm({
               <CloudSun className="h-4 w-4 text-primary" />
               {t({ ko: "기상", en: "Weather" })}
             </h4>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "기상 요약", en: "Weather Summary" })}
-              </Label>
-              <Textarea
-                value={weatherSummary}
-                onChange={(e) => setWeatherSummary(e.target.value)}
-                className="text-sm min-h-[72px] resize-none"
-                placeholder={t({
-                  ko: "기상 요약 (선택)",
-                  en: "Weather summary (optional)",
-                })}
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "출발지 기상", en: "Departure" })}
+                </Label>
+                <Textarea
+                  value={departureWeather}
+                  onChange={(e) => setDepartureWeather(e.target.value)}
+                  className="text-sm min-h-[72px] resize-none"
+                  placeholder={t({ ko: "출발지 기상 (선택)", en: "Departure weather (optional)" })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {t({ ko: "목적지·항로 기상", en: "Enroute / Destination" })}
+                </Label>
+                <Textarea
+                  value={enrouteDestWeather}
+                  onChange={(e) => setEnrouteDestWeather(e.target.value)}
+                  className="text-sm min-h-[72px] resize-none"
+                  placeholder={t({ ko: "목적지·항로 기상 (선택)", en: "Enroute/dest weather (optional)" })}
+                />
+              </div>
             </div>
           </section>
 
