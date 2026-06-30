@@ -57,3 +57,6 @@ GEMINI.md
 
 # 참조용 첨부 자료 (커밋 대상 아님)
 *.xlsx
+
+# What's New 버전별 릴리스 시각 맵 — CI(deploy.yml)가 빌드 시 생성하는 산출물
+release-times.json

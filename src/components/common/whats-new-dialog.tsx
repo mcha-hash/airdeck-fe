@@ -55,8 +55,9 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
   }, [hasUnseen, openDialog]);
 
   const currentVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
-  // 최신(맨 위) 항목 = 현재 배포된 버전 → 빌드 시각으로 날짜+시각 표기.
-  // 과거 항목은 릴리스 시각 기록이 없어 날짜만 노출.
+  // 각 버전 시각 표기 우선순위: ① release-times.json 의 릴리스 시각(entry.dateTime)
+  // → ② 최신(맨 위) 항목은 빌드(배포) 시각 → ③ CHANGELOG 날짜(date)만.
+  // release-times.json 이 채워지면 모든 버전이 날짜+시각으로 표기된다.
   const latestDateTime = formatBuildDateTime(process.env.NEXT_PUBLIC_BUILD_TIME);
 
   return (
@@ -83,14 +84,19 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
                 })}
               </p>
             ) : (
-              entries.map((entry, idx) => (
+              entries.map((entry, idx) => {
+                const displayTime =
+                  formatBuildDateTime(entry.dateTime) ??
+                  (idx === 0 ? latestDateTime : null) ??
+                  entry.date;
+                return (
                 <div key={entry.version} className={cn(idx > 0 && "border-t border-border pt-6")}>
                   <div className="flex items-baseline gap-2 mb-3">
                     <span className="text-sm font-semibold font-mono">
                       v{entry.version}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {idx === 0 && latestDateTime ? latestDateTime : entry.date}
+                      {displayTime}
                     </span>
                   </div>
 
@@ -123,7 +129,8 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
                     </div>
                   )}
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </ScrollArea>

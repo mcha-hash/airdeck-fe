@@ -24,6 +24,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # What's New 버전별 시각 표기용 — GitHub Releases 의 published_at 으로 {버전: ISO시각} 맵 생성.
+      # 빌드 컨텍스트(.)에 두면 Dockerfile 이 이미지에 포함하고 런타임에 changelog.ts 가 읽는다.
+      # 갓 머지된 릴리스가 아직 발행 전이면 그 버전만 누락 → 최신 항목은 빌드 시각으로 폴백.
+      - name: Generate release time map
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=100" \
+            --jq 'map(select(.published_at != null) | {key: (.tag_name | ltrimstr("v")), value: .published_at}) | from_entries' \
+            > release-times.json 2>/dev/null || echo '{}' > release-times.json
+          echo "release-times.json:"; cat release-times.json
+
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
