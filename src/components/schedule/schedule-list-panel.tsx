@@ -738,7 +738,7 @@ export function ScheduleListPanel({
         if (!schedule.status) return null;
         const current = schedule.status.toUpperCase().replace(/-/g, "_");
         const unconfirmedSoon = isConfirmationOverdue(schedule, now);
-        // 트리거 버튼 — 미확정이면 Tooltip 으로 한 번 더 감싼다(아래).
+        // 트리거 버튼 — 미확정이면 빨간 원 표식에 사유 Tooltip 을 부착(아래).
         const trigger = (
           <DropdownMenuTrigger asChild>
             <button
@@ -755,26 +755,15 @@ export function ScheduleListPanel({
                 value={schedule.status}
                 className="transition-all group-hover:ring-1 group-hover:ring-inset group-hover:ring-current group-hover:shadow-sm"
               />
-              {/* 미확정(PLANNED + 출발 임박) — 배지 우상단 빨간 ! 표식. 설명은 Tooltip 으로(아래). */}
+              {/* 미확정(PLANNED + 출발 임박) — 배지 우상단 빨간 ! 표식.
+                  설명 Tooltip 은 이 빨간 원 위에 호버할 때만 노출(배지 전체가 아님). */}
               {unconfirmedSoon && (
-                <span
-                  className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-destructive text-[9px] font-bold leading-none text-destructive-foreground shadow-sm ring-1 ring-background"
-                  aria-hidden
-                >
-                  !
-                </span>
-              )}
-            </button>
-          </DropdownMenuTrigger>
-        );
-        return (
-          <span className="inline-block pt-1.5 pr-1.5">
-            <DropdownMenu>
-              {unconfirmedSoon ? (
-                // title 속성(스타일가이드 §Tooltip 안티패턴) 대신 호버 Tooltip 으로 미확정 사유 노출.
-                // DropdownMenuTrigger 와 TooltipTrigger 를 같은 button 에 asChild 합성 → 중첩 button 회피.
                 <Tooltip>
-                  <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+                  <TooltipTrigger asChild>
+                    <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-destructive text-[9px] font-bold leading-none text-destructive-foreground shadow-sm ring-1 ring-background">
+                      !
+                    </span>
+                  </TooltipTrigger>
                   <TooltipContent
                     side="top"
                     hideArrow
@@ -793,9 +782,15 @@ export function ScheduleListPanel({
                     </div>
                   </TooltipContent>
                 </Tooltip>
-              ) : (
-                trigger
               )}
+            </button>
+          </DropdownMenuTrigger>
+        );
+        return (
+          <span className="inline-block pt-1.5 pr-1.5">
+            <DropdownMenu>
+              {/* 미확정 사유 Tooltip 은 trigger 내부 빨간 원에 부착됨(위 StatusBadge 참조). */}
+              {trigger}
               <DropdownMenuContent
                 align="start"
                 onClick={(e) => e.stopPropagation()}
