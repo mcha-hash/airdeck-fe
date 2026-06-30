@@ -2,6 +2,19 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.2](https://github.com/JH2305/AirDeck/compare/v0.1.1...v0.1.2) (2026-06-30)
+
+
+### 새 기능
+
+* 문서 관리 페이지 datagrid·카드뷰·페이지네이션·PDF 미리보기 재구성 ([68c78c3](https://github.com/JH2305/AirDeck/commit/68c78c3927fba5ab3af60b46b09eef1544e4fa83))
+* 세션 강제 로그아웃 + 문서 휴지통 BE 연동(gen:api) ([097bc32](https://github.com/JH2305/AirDeck/commit/097bc3257d009446e51281fc9bfeded405f1078c))
+
+
+### 버그 수정
+
+* .dockerignore 가 CHANGELOG.md 제외해 배포 빌드 실패하던 문제 수정 ([6300664](https://github.com/JH2305/AirDeck/commit/63006646328a03dfa5c5cc158ecd4fbb1195c7a1))
+
 ## [0.1.1](https://github.com/JH2305/AirDeck/compare/v0.1.0...v0.1.1) (2026-06-30)
 
 
