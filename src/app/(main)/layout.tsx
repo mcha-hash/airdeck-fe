@@ -4,12 +4,16 @@ import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
 import { FontScaleApplier } from "@/components/layout/font-scale-applier";
 import { AuthGate } from "@/components/layout/auth-gate";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { WhatsNewDialog } from "@/components/common/whats-new-dialog";
+import { getChangelog } from "@/lib/changelog";
 
 export default function MainLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const changelogEntries = getChangelog();
+
   return (
     <AuthGate>
       <SidebarProvider className="h-screen w-full overflow-hidden">
@@ -18,6 +22,7 @@ export default function MainLayout({
         <KeyboardShortcuts />
         {/* 사용자 글자 크기 설정을 앱 전역 텍스트 스케일로 적용 (인증 영역 한정) */}
         <FontScaleApplier />
+        <WhatsNewDialog entries={changelogEntries} />
         <AppLNB />
         <SidebarInset className="flex flex-col h-full overflow-hidden">
           <AppHeader />

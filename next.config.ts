@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import fs from "node:fs";
 
 // pdfjs-dist 가 서버 사이드 분석 단계에서 Node native `canvas` 모듈을 import 시도.
 // 'use client' 컴포넌트라 실제 서버 실행은 없지만 번들 분석 시 모듈 미해결로 빌드 실패 가능.
@@ -8,7 +9,17 @@ import path from "node:path";
 // 대비해 webpack 설정도 함께 유지.
 const emptyStub = path.resolve(__dirname, "src/lib/empty-stub.js");
 
+// package.json 버전 읽기 — JSON import assertion 이슈 회피를 위해 fs 사용
+const pkg = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "package.json"), "utf-8"),
+) as { version: string };
+
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_APP_VERSION: pkg.version,
+    NEXT_PUBLIC_GIT_SHA: process.env.NEXT_PUBLIC_GIT_SHA ?? "dev",
+    NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
+  },
   /* config options here */
   output: "standalone",
   // React Compiler 는 Babel 플러그인이라 Turbopack(Next 16 dev 기본)이 모든 파일을

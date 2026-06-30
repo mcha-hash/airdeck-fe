@@ -20,12 +20,21 @@ import { EventLogsPopover } from "./event-logs-popover";
 import { ToastHistoryPopover } from "./toast-history-popover";
 import { SessionCountdown } from "./session-countdown";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useWhatsNewStore } from "@/store/use-whats-new-store";
+import { cn } from "@/lib/utils";
 
 export function AppHeader() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const { canRead } = usePermissions();
   const { lang, t } = useLanguage();
+  const hasUnseen = useWhatsNewStore((s) => s.hasUnseen);
+  const openWhatsNew = useWhatsNewStore((s) => s.openDialog);
   // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
   const displayName = user?.fullName || user?.loginId || "User";
   const initials = displayName.slice(0, 3).toUpperCase();
@@ -75,6 +84,38 @@ export function AppHeader() {
           <SessionCountdown />
 
           <BackendStatus />
+
+          {/* 버전 칩 — 모바일(sm 미만)에서 숨김 */}
+          <div className="hidden sm:flex">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={openWhatsNew}
+                  aria-label={t({ ko: "업데이트 내역", en: "What's New" })}
+                  className={cn(
+                    "relative inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 h-9 text-xs font-mono transition-colors",
+                    "text-muted-foreground border-border bg-transparent hover:bg-accent hover:text-foreground",
+                  )}
+                >
+                  v{process.env.NEXT_PUBLIC_APP_VERSION ?? ""}
+                  {hasUnseen && (
+                    <span
+                      className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-blue-500 ring-2 ring-background"
+                      aria-label="new update"
+                    />
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="top"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "업데이트 내역", en: "What's New" })}
+              </TooltipContent>
+            </Tooltip>
+          </div>
 
           {/* 보조 아이콘 — 모바일(sm 미만)에서 숨겨 우상단 잘림 방지 */}
           <div className="hidden sm:flex items-center gap-1.5">

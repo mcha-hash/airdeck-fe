@@ -1,0 +1,121 @@
+"use client";
+
+import * as React from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useLanguage } from "@/components/layout/language-provider";
+import { useWhatsNewStore } from "@/store/use-whats-new-store";
+import type { ChangelogEntry } from "@/lib/changelog";
+import { cn } from "@/lib/utils";
+
+// 섹션 heading 영어 → 로컬 라벨 매핑
+const SECTION_LABELS: Record<string, { ko: string; en: string }> = {
+  Features: { ko: "새 기능", en: "New features" },
+  "Bug Fixes": { ko: "버그 수정", en: "Bug fixes" },
+  "Performance Improvements": { ko: "성능 개선", en: "Performance" },
+  Documentation: { ko: "문서", en: "Docs" },
+};
+
+interface WhatsNewDialogProps {
+  entries: ChangelogEntry[];
+}
+
+export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
+  const { t } = useLanguage();
+  const open = useWhatsNewStore((s) => s.open);
+  const hasUnseen = useWhatsNewStore((s) => s.hasUnseen);
+  const sync = useWhatsNewStore((s) => s.sync);
+  const openDialog = useWhatsNewStore((s) => s.openDialog);
+  const dismiss = useWhatsNewStore((s) => s.dismiss);
+
+  // 마운트 시 sync → hasUnseen 이면 자동 1회 오픈
+  React.useEffect(() => {
+    sync();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // hasUnseen 이 true 로 확정된 뒤 자동 오픈
+  React.useEffect(() => {
+    if (hasUnseen) {
+      openDialog();
+    }
+  }, [hasUnseen, openDialog]);
+
+  const currentVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { if (!next) dismiss(); }}>
+      <DialogContent className="sm:max-w-lg max-h-[85dvh] flex flex-col gap-0 p-0">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border flex-none">
+          <DialogTitle className="text-lg font-semibold flex items-baseline gap-2">
+            {t({ ko: "업데이트 내역", en: "What's New" })}
+            {currentVersion && (
+              <span className="text-sm font-mono text-muted-foreground">
+                v{currentVersion}
+              </span>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+
+        <ScrollArea className="flex-1 min-h-0">
+          <div className="px-6 py-4 space-y-6">
+            {entries.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">
+                {t({
+                  ko: "표시할 변경내역이 없습니다.",
+                  en: "No changelog available.",
+                })}
+              </p>
+            ) : (
+              entries.map((entry, idx) => (
+                <div key={entry.version} className={cn(idx > 0 && "border-t border-border pt-6")}>
+                  <div className="flex items-baseline gap-2 mb-3">
+                    <span className="text-sm font-semibold font-mono">
+                      v{entry.version}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {entry.date}
+                    </span>
+                  </div>
+
+                  {entry.sections.length === 0 ? null : (
+                    <div className="space-y-3">
+                      {entry.sections.map((section) => {
+                        const labelMap = SECTION_LABELS[section.heading];
+                        const label = labelMap
+                          ? t(labelMap)
+                          : section.heading;
+                        return (
+                          <div key={section.heading}>
+                            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                              {label}
+                            </h4>
+                            <ul className="space-y-1">
+                              {section.items.map((item, i) => (
+                                <li
+                                  key={i}
+                                  className="text-sm text-foreground flex gap-2"
+                                >
+                                  <span className="text-muted-foreground flex-none mt-0.5">·</span>
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
