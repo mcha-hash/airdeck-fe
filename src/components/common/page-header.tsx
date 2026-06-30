@@ -33,12 +33,12 @@ export function PageHeader({ title, description, children }: PageHeaderProps) {
   return (
     <div className={cn("space-y-4", !hasActions && "hidden md:block")}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1 hidden md:block">
-          <h2 className="text-2xl font-bold tracking-tight">
+        <div className="hidden md:flex items-baseline gap-3">
+          <h2 className="text-2xl font-bold tracking-tight shrink-0">
             {resolve(title, t)}
           </h2>
           {description && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground min-w-0">
               {resolve(description, t)}
             </p>
           )}
