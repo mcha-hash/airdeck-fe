@@ -1,11 +1,18 @@
 "use client";
 
-import { AlertCircle, Loader2, MonitorDot, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, Loader2, LogOut, MonitorDot, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { RequirePermission } from "@/components/common/require-permission";
-import { useActiveSessions } from "@/services/admin-sessions";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import {
+  useActiveSessions,
+  useForceLogout,
+  type AdminSession,
+} from "@/services/admin-sessions";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { cn } from "@/lib/utils";
@@ -27,6 +34,23 @@ function SessionsContent() {
     isFetching,
     refetch,
   } = useActiveSessions();
+  const forceLogout = useForceLogout();
+  // 강제 종료 확인 대상 세션 (null = 다이얼로그 닫힘)
+  const [target, setTarget] = useState<AdminSession | null>(null);
+
+  const handleForceLogout = async () => {
+    if (!target?.sessionId) return;
+    try {
+      await forceLogout.mutateAsync(target.sessionId);
+      toast.success(t({ ko: "세션을 종료했습니다.", en: "Session terminated." }));
+    } catch {
+      toast.error(
+        t({ ko: "세션 종료에 실패했습니다.", en: "Failed to terminate session." }),
+      );
+    } finally {
+      setTarget(null);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -60,6 +84,28 @@ function SessionsContent() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden p-4 gap-4">
+      <ConfirmationModal
+        open={target !== null}
+        onOpenChange={(o) => {
+          if (!o) setTarget(null);
+        }}
+        title={t({ ko: "세션 강제 종료", en: "Force sign out" })}
+        description={
+          target?.current
+            ? t({
+                ko: "본인 세션입니다. 종료하면 다시 로그인해야 합니다. 계속하시겠습니까?",
+                en: "This is your own session. You will need to sign in again. Continue?",
+              })
+            : t({
+                ko: `${target?.fullName ?? target?.userId ?? "사용자"} 의 세션을 강제 종료합니다. 계속하시겠습니까?`,
+                en: `Force sign out the session of ${target?.fullName ?? target?.userId ?? "this user"}? Continue?`,
+              })
+        }
+        type="danger"
+        confirmText={t({ ko: "강제 종료", en: "Sign out" })}
+        onConfirm={handleForceLogout}
+      />
+
       {/* 상단 컨트롤 */}
       <div className="flex items-center justify-between flex-none gap-2">
         <p className="text-xs text-muted-foreground min-w-0 flex-1 truncate">
@@ -117,6 +163,9 @@ function SessionsContent() {
                     </th>
                     <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                       {t({ ko: "마지막 활동", en: "Last Activity" })}
+                    </th>
+                    <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
+                      {t({ ko: "작업", en: "Actions" })}
                     </th>
                   </tr>
                 </thead>
@@ -179,6 +228,19 @@ function SessionsContent() {
                         {/* 마지막 활동 시각 */}
                         <td className="px-3 py-2 text-center align-middle text-xs whitespace-nowrap">
                           {formatDateTimeByLang(session.lastAccess, lang)}
+                        </td>
+                        {/* 강제 종료 */}
+                        <td className="px-3 py-2 text-center align-middle">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={() => setTarget(session)}
+                            disabled={!session.sessionId || forceLogout.isPending}
+                          >
+                            <LogOut className="h-3.5 w-3.5 mr-1" />
+                            {t({ ko: "강제 종료", en: "Sign out" })}
+                          </Button>
                         </td>
                       </tr>
                     );

@@ -17,13 +17,9 @@ export type ArchiveSummary = components["schemas"]["ArchiveSummaryResponse"];
 // file-metadata 분기 제거 — documents 단일.
 export type LifecycleResource = "documents";
 
-// TrashSummary: Swagger 에 별도 스키마 없음 — documents trash/summary 응답 inline 정의.
-export type TrashSummary = {
-  count?: number;
-  totalBytes?: number;
-  retentionDays?: number;
-  nextPurgeAt?: string;
-};
+// TrashSummary: BE TrashSummaryResponse 스키마 사용(이전 inline 정의 대체).
+// 응답은 {count,totalBytes,retentionDays,nextPurgeAt}의 상위집합(trashDays·earliestDeletedAt·countByCategory 포함).
+export type TrashSummary = components["schemas"]["TrashSummaryResponse"];
 
 const BASE = "/api/v1/documents";
 

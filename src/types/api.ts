@@ -469,6 +469,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/trash/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 휴지통 → 활성 복원 (ADMIN)
+         * @description deleted_at NULL 로 reset → 사용자 활성 목록에 복귀.
+         */
+        put: operations["restore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/trash/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 휴지통 → 아카이브 이동 (ADMIN)
+         * @description deleted_at → archived_at 으로 이동. 영구보존 트랙으로 편입.
+         */
+        put: operations["archive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/archive/{id}/unarchive": {
         parameters: {
             query?: never;
@@ -1167,6 +1207,26 @@ export interface paths {
         put?: never;
         /** Upload — multipart body (scheduleId + file). version 자동 */
         post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/trash/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 휴지통 전체 비우기 (ADMIN)
+         * @description 휴지통의 모든 row 를 영구삭제. 반환=삭제 건수.
+         */
+        post: operations["empty"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2488,6 +2548,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 휴지통 목록 (type 필터 옵션)
+         * @description deleted_at IS NOT NULL 인 row. type 미지정 시 전체.
+         */
+        get: operations["list_16"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/trash/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 휴지통 통계 — count/totalBytes/nextPurgeAt/retentionDays 등 */
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/takeoff-landing-permit/{scheduleId}": {
         parameters: {
             query?: never;
@@ -2514,7 +2611,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_16"];
+        get: operations["list_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2589,7 +2686,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_17"];
+        get: operations["list_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2658,7 +2755,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — registrationNo(기단) 의 모든 version (version DESC) */
-        get: operations["list_18"];
+        get: operations["list_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2733,7 +2830,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_19"];
+        get: operations["list_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2808,7 +2905,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — employeeNo 의 모든 version (version DESC) */
-        get: operations["list_20"];
+        get: operations["list_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2883,7 +2980,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — employeeNo 의 모든 version (version DESC) */
-        get: operations["list_21"];
+        get: operations["list_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2955,7 +3052,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — employeeNo 의 모든 version (version DESC) */
-        get: operations["list_22"];
+        get: operations["list_23"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3027,7 +3124,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — date 의 모든 version (version DESC) */
-        get: operations["list_23"];
+        get: operations["list_24"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3099,7 +3196,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — scheduleId 의 모든 version (version DESC) */
-        get: operations["list_24"];
+        get: operations["list_25"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3153,7 +3250,7 @@ export interface paths {
          * 아카이브 목록 (type 필터 옵션)
          * @description archived_at IS NOT NULL 인 row. ICAO Annex 13 사고조사 대비 영구보존.
          */
-        get: operations["list_25"];
+        get: operations["list_26"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3187,7 +3284,7 @@ export interface paths {
             cookie?: never;
         };
         /** 아카이브 통계 — count/totalBytes/earliestArchivedAt + isImmutable=true + archivePolicy */
-        get: operations["summary"];
+        get: operations["summary_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3222,7 +3319,7 @@ export interface paths {
             cookie?: never;
         };
         /** ReadList — registrationNo(기체) 의 모든 version (version DESC) */
-        get: operations["list_26"];
+        get: operations["list_27"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3609,7 +3706,7 @@ export interface paths {
          * NOTAM 목록
          * @description 수집본(최신순). location(공항 ICAO) 또는 fir 로 필터. 둘 다 없으면 전체.
          */
-        get: operations["list_27"];
+        get: operations["list_28"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3769,6 +3866,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/trash/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 휴지통 단건 영구삭제 (ADMIN)
+         * @description hard-delete. 파일·row 모두 제거. 복구 불가.
+         */
+        delete: operations["purge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 세션 강제 종료 (ADMIN 전용) — 해당 sessionId 의 Keycloak 세션 로그아웃 */
+        delete: operations["forceLogout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3806,10 +3940,10 @@ export interface components {
             roles?: string[];
             /** Format: int64 */
             createdTimestamp?: number;
-            /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
-            readonly keycloakId?: string;
             /** @description 스펙 alias — userId 와 동일 값 */
             readonly username?: string;
+            /** @description 스펙 alias — id 와 동일 값 (Keycloak UUID) */
+            readonly keycloakId?: string;
         };
         /** @description 관리자 비밀번호 재설정 요청 — POST /users/{id}/password/reset (password + temporary 플래그) */
         PasswordResetRequest: {
@@ -6741,19 +6875,19 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
-            unpaged?: boolean;
-            /** Format: int32 */
-            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
+            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
         };
         SortObject: {
-            unsorted?: boolean;
             sorted?: boolean;
+            unsorted?: boolean;
             empty?: boolean;
         };
         /** @description 운항 스케줄 목록 조회 요청 — GET /operational-schedules?startDate=...&status=... 필터 + page/size */
@@ -7001,6 +7135,24 @@ export interface components {
              *     ]
              */
             options?: string[];
+        };
+        /** @description 휴지통 요약 — 총 건수/총 용량/최초 삭제일/다음 자동삭제 시각/정책 일수 + 카테고리별 카운트 */
+        TrashSummaryResponse: {
+            /** Format: int64 */
+            count?: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            /** Format: date-time */
+            earliestDeletedAt?: string;
+            /** Format: date-time */
+            nextPurgeAt?: string;
+            /** Format: int32 */
+            retentionDays?: number;
+            /** Format: int32 */
+            trashDays?: number;
+            countByCategory?: {
+                [key: string]: number;
+            };
         };
         /** @description 영구보존 Archive 요약 — 총 건수/용량/가장 오래된 archived_at + 영구보존 정책 명시 */
         ArchiveSummaryResponse: {
@@ -9188,6 +9340,50 @@ export interface operations {
             };
         };
     };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
     unarchive: {
         parameters: {
             query?: never;
@@ -10980,6 +11176,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
+    empty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": number;
                 };
             };
         };
@@ -13095,6 +13311,49 @@ export interface operations {
             };
         };
     };
+    list_16: {
+        parameters: {
+            query?: {
+                /** @description Document 타입 필터 (미지정 시 전체) */
+                type?: "DAILY_FLIGHT_LOG" | "FPL" | "WB" | "BRIEFING_SHEET" | "LOGBOOK" | "TAKEOFF_LANDING_PERMIT" | "FLIGHT_CAREER_CERTIFICATE" | "FLIGHT_EXPERIENCE_CERTIFICATE" | "FLIGHT_EXPERIENCE_RETENTION" | "PASSENGER_MANIFEST" | "AIRWORTHINESS_CERTIFICATE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentResponse"][];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TrashSummaryResponse"];
+                };
+            };
+        };
+    };
     download_1: {
         parameters: {
             query?: {
@@ -13142,7 +13401,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -13258,7 +13517,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    list_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -13375,7 +13634,7 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -13492,7 +13751,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -13609,7 +13868,7 @@ export interface operations {
             };
         };
     };
-    list_20: {
+    list_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -13726,7 +13985,7 @@ export interface operations {
             };
         };
     };
-    list_21: {
+    list_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -13843,7 +14102,7 @@ export interface operations {
             };
         };
     };
-    list_22: {
+    list_23: {
         parameters: {
             query?: never;
             header?: never;
@@ -13960,7 +14219,7 @@ export interface operations {
             };
         };
     };
-    list_23: {
+    list_24: {
         parameters: {
             query?: never;
             header?: never;
@@ -14077,7 +14336,7 @@ export interface operations {
             };
         };
     };
-    list_24: {
+    list_25: {
         parameters: {
             query?: never;
             header?: never;
@@ -14147,7 +14406,7 @@ export interface operations {
             };
         };
     };
-    list_25: {
+    list_26: {
         parameters: {
             query?: {
                 /** @description Document 타입 (FPL/WB/BRIEFING_SHEET/DAILY_FLIGHT_LOG) */
@@ -14192,7 +14451,7 @@ export interface operations {
             };
         };
     };
-    summary: {
+    summary_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14259,7 +14518,7 @@ export interface operations {
             };
         };
     };
-    list_26: {
+    list_27: {
         parameters: {
             query?: never;
             header?: never;
@@ -14804,7 +15063,7 @@ export interface operations {
             };
         };
     };
-    list_27: {
+    list_28: {
         parameters: {
             query?: {
                 /**
@@ -15007,6 +15266,46 @@ export interface operations {
                  */
                 scheduleId: string;
                 employeeNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forceLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
             };
             cookie?: never;
         };
