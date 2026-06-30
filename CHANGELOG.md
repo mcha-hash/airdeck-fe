@@ -2,6 +2,13 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.1](https://github.com/JH2305/AirDeck/compare/v0.1.0...v0.1.1) (2026-06-30)
+
+
+### 새 기능
+
+* What's New 최신 항목에 배포 시각 표시(날짜+시각) ([28a1784](https://github.com/JH2305/AirDeck/commit/28a1784d4e5cc4663736e5fa0ca403208e2cb965))
+
 ## [0.1.0](https://github.com/JH2305/AirDeck/compare/v0.1.0...v0.1.0) (2026-06-30)
 
 
