@@ -29,6 +29,7 @@ echo "[1/4] 이미지 빌드 ($IMAGE)"
 podman build \
   --build-arg NEXT_PUBLIC_API_BASE_URL="$NEXT_PUBLIC_API_BASE_URL" \
   --build-arg NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN="$NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN" \
+  --build-arg NEXT_PUBLIC_GIT_SHA="$(git rev-parse --short HEAD)" \
   -t "$IMAGE" .
 
 echo "[2/4] tar 아카이브 생성 ($TAR)"

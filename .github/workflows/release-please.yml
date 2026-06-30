@@ -1,0 +1,20 @@
+name: release-please
+
+# main 푸시 시 Conventional Commits 를 모아 릴리스 PR(버전 bump + CHANGELOG) 자동 생성/갱신.
+# 머지하면 GitHub Release + 태그 생성. deploy.yml 과 독립적으로 공존한다.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release-type: node
