@@ -17,20 +17,20 @@ type LangMap = { ko: string; en: string };
 type Tint = "default" | "success" | "warning" | "destructive";
 
 // 카드 자체 배경 — styleguide §3 색상 패턴(/5 배경 + /30 보더) 준수.
-// 좌측 컬러 바 금지(사용자 메모리), 보더 + 옅은 틴트로만 시각 구분.
+// 좌측 컬러 바 금지(사용자 메모리), 보더 + 옅은 틴트로만 시각 구분. 시맨틱 토큰 사용
 const TINT_CARD: Record<Tint, string> = {
   default: "",
-  success: "bg-green-500/5 border-green-500/30 dark:bg-green-500/15",
-  warning: "bg-yellow-500/5 border-yellow-500/30 dark:bg-yellow-500/15",
-  destructive: "bg-red-500/5 border-red-500/30 dark:bg-red-500/15",
+  success: "bg-success/5 border-success/30",
+  warning: "bg-warning/5 border-warning/30",
+  destructive: "bg-destructive/5 border-destructive/30",
 };
 
-// 우상단 아이콘 배지 — /10 배경 + 토널 텍스트 (styleguide §3 status 패턴)
+// 우상단 아이콘 배지 — /10 배경 + 토널 텍스트 (styleguide §3 status 패턴). 시맨틱 토큰 사용
 const TINT_ICON: Record<Tint, string> = {
   default: "bg-muted text-muted-foreground",
-  success: "bg-green-500/10 text-green-600 dark:bg-green-500/20 dark:text-green-400",
-  warning: "bg-yellow-500/10 text-yellow-600 dark:bg-yellow-500/20 dark:text-yellow-400",
-  destructive: "bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400",
+  success: "bg-success/10 text-success",
+  warning: "bg-warning/10 text-warning",
+  destructive: "bg-destructive/10 text-destructive",
 };
 
 interface DashboardKpiCardProps {

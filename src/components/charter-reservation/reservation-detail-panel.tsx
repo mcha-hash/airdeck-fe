@@ -1671,17 +1671,17 @@ export function ReservationDetailPanel({
                         aria-pressed={showPast}
                         className={cn(
                           "w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                          "bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15 dark:bg-amber-500/20 dark:border-amber-500/30",
+                          "bg-warning/10 border-warning/20 hover:bg-warning/15",
                         )}
                       >
-                        <EyeOff className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                        <span className="flex-1 text-xs font-medium text-amber-700 dark:text-amber-500">
+                        <EyeOff className="h-4 w-4 text-warning shrink-0" />
+                        <span className="flex-1 text-xs font-medium text-warning">
                           {t({
                             ko: `지난 스케줄 ${pastCount}건이 숨겨져 있습니다`,
                             en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"} hidden`,
                           })}
                         </span>
-                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-500 shrink-0 underline underline-offset-2">
+                        <span className="text-xs font-semibold text-warning shrink-0 underline underline-offset-2">
                           {t({ ko: "모두 보기", en: "Show all" })}
                         </span>
                       </button>
@@ -1872,7 +1872,7 @@ export function ReservationDetailPanel({
                                     {row.past ? (
                                       <Badge
                                         variant="outline"
-                                        className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-[10px] shrink-0"
+                                        className="bg-muted text-muted-foreground border-border text-[10px] shrink-0"
                                       >
                                         {t({ ko: "지남", en: "Past" })}
                                       </Badge>

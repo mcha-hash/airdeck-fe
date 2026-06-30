@@ -67,7 +67,7 @@ export function CrewDutyLimitsSection({
         {data?.anyExceeded && (
           <Badge
             variant="outline"
-            className="ml-auto h-5 gap-1 text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+            className="ml-auto h-5 gap-1 text-xs bg-destructive/10 text-destructive border-destructive/20" // 한도 초과 — destructive 토큰
           >
             <AlertTriangle className="h-3 w-3" />
             {t({ ko: "한도 초과", en: "Exceeded" })}
@@ -110,7 +110,7 @@ export function CrewDutyLimitsSection({
                       className={cn(
                         "text-xs",
                         tone === "exceeded"
-                          ? "text-red-600 dark:text-red-400 font-semibold"
+                          ? "text-destructive font-semibold" // 초과 잔여 텍스트 — destructive 토큰
                           : "text-muted-foreground",
                       )}
                     >

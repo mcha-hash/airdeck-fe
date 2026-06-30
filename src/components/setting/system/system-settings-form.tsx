@@ -279,7 +279,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
                 {changed > 0 && (
                   <Badge
                     variant="outline"
-                    className="text-xs h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+                    className="text-xs h-5 bg-warning/10 text-warning border-warning/20" // 수정된 항목 수 배지 — warning 토큰
                   >
                     {changed}
                   </Badge>
@@ -350,7 +350,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
                   className={cn(
                     "rounded-lg border p-4 space-y-2 bg-card transition-colors",
                     isChanged &&
-                      "border-yellow-500/40 bg-yellow-500/5 dark:bg-yellow-500/15",
+                      "border-warning/40 bg-warning/5 dark:bg-warning/15", // 수정 카드 강조 — warning 토큰
                   )}
                 >
                   {type === "BOOLEAN" ? (
@@ -630,10 +630,11 @@ export function SystemSettingsForm() {
       </div>
 
       {/* Restart-pending 배너 */}
+      {/* 재시작 필요 배너 — warning 토큰 */}
       {restartQuery.data === true && (
-        <div className="flex-none border-b border-yellow-500/30 bg-yellow-500/10 dark:bg-yellow-500/15 px-4 py-2 flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 flex-none" />
-          <p className="text-xs text-yellow-700 dark:text-yellow-300 flex-1">
+        <div className="flex-none border-b border-warning/30 bg-warning/10 dark:bg-warning/15 px-4 py-2 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-warning flex-none" />
+          <p className="text-xs text-warning flex-1">
             {t({
               ko: `${scope} 설정 변경이 반영되려면 서버 재시작이 필요합니다.`,
               en: `Server restart required to apply ${scope} setting changes.`,

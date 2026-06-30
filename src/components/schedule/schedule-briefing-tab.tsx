@@ -444,9 +444,9 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 >
                   <span className="flex items-center gap-2">
                     {row.picConfirmed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-green-600 dark:text-green-400 flex-none" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success flex-none" /> // 확정 → success
                     ) : (
-                      <AlertTriangle className="h-3.5 w-3.5 text-yellow-500 dark:text-yellow-400 flex-none" />
+                      <AlertTriangle className="h-3.5 w-3.5 text-warning flex-none" /> // 초안 → warning
                     )}
                     <span className="font-mono text-xs">
                       rev {row.version ?? "-"}
@@ -633,7 +633,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   {isApproved ? (
                     <Badge
                       variant="outline"
-                      className="border-green-500/20 bg-green-500/10 text-green-600 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+                      className="border-success/20 bg-success/10 text-success" // 확정 → success
                     >
                       <CheckCircle2 className="mr-1 h-3 w-3" />
                       {t({ ko: "PIC 확정", en: "PIC Confirmed" })}
@@ -641,7 +641,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   ) : (
                     <Badge
                       variant="outline"
-                      className="border-yellow-500/20 bg-yellow-500/10 text-yellow-600 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+                      className="border-warning/20 bg-warning/10 text-warning" // 초안/미확정 → warning
                     >
                       <AlertTriangle className="mr-1 h-3 w-3" />
                       {t({ ko: "초안", en: "Draft" })}

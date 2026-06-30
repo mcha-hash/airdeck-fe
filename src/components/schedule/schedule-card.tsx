@@ -141,7 +141,7 @@ export function ScheduleCard({
             {hasAnyDelay && (
               <Badge
                 variant="outline"
-                className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+                className="bg-warning/10 text-warning border-warning/20"
               >
                 <AlertTriangle className="h-3 w-3 mr-1" />
                 {t({ ko: "지연", en: "Delayed" })}
@@ -253,7 +253,7 @@ export function ScheduleCard({
                   <span
                     className={cn(
                       "font-mono",
-                      depDelay > 0 ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"
+                      depDelay > 0 ? "text-warning" : "text-success" // 지연→warning, 조기→success
                     )}
                   >
                     {depDelay > 0 ? `+${depDelay}m` : `${depDelay}m`}
@@ -274,7 +274,7 @@ export function ScheduleCard({
                   <span
                     className={cn(
                       "font-mono",
-                      arrDelay > 0 ? "text-yellow-600 dark:text-yellow-400" : "text-green-600 dark:text-green-400"
+                      arrDelay > 0 ? "text-warning" : "text-success" // 지연→warning, 조기→success
                     )}
                   >
                     {arrDelay > 0 ? `+${arrDelay}m` : `${arrDelay}m`}
@@ -299,9 +299,9 @@ export function ScheduleCard({
 
         {/* Cancel alert block */}
         {status === "canceled" && schedule.cancelReason && (
-          <div className="mt-2 flex items-start gap-2 rounded-md bg-red-500/5 p-2 border border-red-500/10 dark:bg-red-500/15">
-            <AlertTriangle className="h-3.5 w-3.5 text-red-600 dark:text-red-400 mt-0.5" />
-            <div className="text-red-700">
+          <div className="mt-2 flex items-start gap-2 rounded-md bg-destructive/5 p-2 border border-destructive/10">
+            <AlertTriangle className="h-3.5 w-3.5 text-destructive mt-0.5" />
+            <div className="text-destructive">
               <span className="font-semibold">{t({ ko: "취소 사유: ", en: "Cancellation: " })}</span>
               {schedule.cancelReason}
             </div>

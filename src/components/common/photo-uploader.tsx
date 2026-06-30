@@ -113,7 +113,7 @@ export function PhotoUploader({
                 aria-hidden
               >
                 <Camera
-                  className="text-white"
+                  className="text-background" // bg-foreground/40 오버레이 위 — 배경 토큰으로 대비 확보
                   style={{
                     width: Math.max(10, Math.floor(size * 0.4)),
                     height: Math.max(10, Math.floor(size * 0.4)),

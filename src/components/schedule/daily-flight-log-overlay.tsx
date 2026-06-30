@@ -162,7 +162,7 @@ export function DailyFlightLogOverlay({
         {isView && log && (
           <Badge
             variant="outline"
-            className="h-5 text-xs bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+            className="h-5 text-xs bg-success/10 text-success border-success/20" // 작성됨 상태 → success
           >
             {t({ ko: "작성됨", en: "Recorded" })}
           </Badge>

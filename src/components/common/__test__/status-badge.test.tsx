@@ -37,6 +37,6 @@ describe("StatusBadge", () => {
       <StatusBadge config={SCHEDULE_STATUS} value="CONFIRMED" />
     );
     const badge = container.firstChild as HTMLElement;
-    expect(badge.className).toContain("bg-blue-500/10");
+    expect(badge.className).toContain("bg-info/10");
   });
 });

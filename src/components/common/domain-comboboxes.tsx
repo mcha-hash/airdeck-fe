@@ -263,7 +263,8 @@ export function CrewCombobox({
             ({c.employeeNo})
           </span>
           {warn.has(c.employeeNo) && (
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-sm border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 text-xs font-medium text-red-600 dark:border-red-500/30 dark:text-red-400">
+            // 동승금지 경고 배지 — destructive 시맨틱 토큰(dark: 중복 제거)
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-sm border border-destructive/20 bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
               ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
             </span>
           )}

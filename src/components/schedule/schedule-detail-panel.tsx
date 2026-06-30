@@ -1129,7 +1129,7 @@ export function ScheduleDetailPanel({
               {departureOverdue && (
                 <Badge
                   variant="outline"
-                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-red-400 dark:border-destructive/40"
+                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
                   data-testid="schedule-departure-overdue-badge"
                   title={t({
                     ko: "ETD가 지났지만 ATD가 입력되지 않았습니다.",
@@ -1143,7 +1143,7 @@ export function ScheduleDetailPanel({
               {arrivalOverdue && (
                 <Badge
                   variant="outline"
-                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-red-400 dark:border-destructive/40"
+                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
                   data-testid="schedule-arrival-overdue-badge"
                   title={t({
                     ko: "ETA가 지났지만 ATA가 입력되지 않았습니다.",
@@ -1167,7 +1167,7 @@ export function ScheduleDetailPanel({
                   className={cn(
                     "text-xs h-5",
                     d.done
-                      ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+                      ? "bg-success/10 text-success border-success/20" // 문서 완료 → success
                       : "bg-muted text-muted-foreground border-border"
                   )}
                   title={d.done ? `${d.label} 준비 완료` : `${d.label} 미준비`}
@@ -1632,7 +1632,7 @@ export function ScheduleDetailPanel({
               }
               if (worst > ON_TIME_THRESHOLD_MIN) {
                 return (
-                  <span className="text-yellow-600 dark:text-yellow-400">
+                  <span className="text-warning"> {/* 지연 → warning */}
                     {t({ ko: "지연", en: "Delayed" })} +{worst}m
                   </span>
                 );
@@ -1686,7 +1686,7 @@ function TabAlert({ tone, label }: { tone: "warn" | "muted"; label: string }) {
       className={cn(
         "ml-1 h-3.5 w-3.5 shrink-0",
         tone === "warn"
-          ? "text-yellow-600 dark:text-yellow-400"
+          ? "text-warning"           // 탭 경고 아이콘 → warning
           : "text-muted-foreground"
       )}
       aria-label={label}

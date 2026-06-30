@@ -310,7 +310,7 @@ function RecommendPanel({
                 badges.push(
                   <span
                     key="busy"
-                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
                   >
                     ⚠ {t({ ko: "시간대 겹침", en: "Time conflict" })}
                   </span>,
@@ -324,7 +324,7 @@ function RecommendPanel({
                   badges.push(
                     <span
                       key="license"
-                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
                     >
                       ⚠ {t({ ko: "라이선스", en: "License" })} D-{diff}
                     </span>,
@@ -339,7 +339,7 @@ function RecommendPanel({
                   badges.push(
                     <span
                       key="medical"
-                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
                     >
                       ⚠ {t({ ko: "신검", en: "Medical" })} D-{diff}
                     </span>,
@@ -355,7 +355,7 @@ function RecommendPanel({
                 badges.push(
                   <span
                     key="hatecrew"
-                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-red-500/10 text-red-600 border border-red-500/20 dark:text-red-400 dark:border-red-500/30"
+                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-destructive/10 text-destructive border border-destructive/20"
                   >
                     ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
                   </span>,

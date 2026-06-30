@@ -1108,7 +1108,7 @@ export function SchedulePaxTab({
                                 <div className="flex flex-wrap gap-1 pt-0.5">
                                   <Badge
                                     variant="outline"
-                                    className="text-xs h-5 px-1.5 bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
+                                    className="text-xs h-5 px-1.5 bg-amber-500/10 text-amber-700 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30"
                                   >
                                     {vipBadgeLabel}
                                   </Badge>

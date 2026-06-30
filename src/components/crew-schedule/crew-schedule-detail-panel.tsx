@@ -90,7 +90,8 @@ const FDP_LIMITS = {
 } as const;
 
 function crewRoleColor(role: string | undefined): string {
-  const fallback = "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
+  // gray → muted(중립 fallback)
+  const fallback = "bg-muted text-muted-foreground border-border";
   if (!role) return fallback;
   return getStatusConfig(CREW_ROLE, role.toUpperCase())?.color ?? fallback;
 }
@@ -138,7 +139,7 @@ function ExpiryWarning({
     return (
       <Badge
         variant="outline"
-        className="text-xs bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30 ml-1"
+        className="text-xs bg-destructive/10 text-destructive border-destructive/20 ml-1"
       >
         {t({ ko: "만료됨", en: "Expired" })}
       </Badge>
@@ -148,7 +149,7 @@ function ExpiryWarning({
     return (
       <Badge
         variant="outline"
-        className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 ml-1"
+        className="text-xs bg-warning/10 text-warning border-warning/20 ml-1"
       >
         D-{days}
       </Badge>
@@ -579,7 +580,7 @@ export function CrewScheduleDetailPanel({
               {showExpiryAlert && (
                 <Badge
                   variant="outline"
-                  className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 flex items-center gap-1"
+                  className="text-xs bg-warning/10 text-warning border-warning/20 flex items-center gap-1"
                 >
                   <AlertTriangle className="h-3 w-3" />
                   {t({
@@ -979,7 +980,7 @@ export function CrewScheduleDetailPanel({
                       {isAvailableNow ? (
                         <Badge
                           variant="outline"
-                          className="text-xs bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+                          className="text-xs bg-success/10 text-success border-success/20"
                         >
                           {t({ ko: "즉시 가용", en: "Available Now" })}
                         </Badge>
@@ -1147,9 +1148,9 @@ export function CrewScheduleDetailPanel({
                     "flex items-center justify-between gap-4 rounded-md px-2 py-1.5 -mx-2",
                     daysUntil(data.licenseExpiry) !== null &&
                       daysUntil(data.licenseExpiry)! < 0
-                      ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
+                      ? "bg-destructive/5 border border-destructive/20"
                       : licenseExpiringSoon
-                        ? "bg-yellow-500/5 dark:bg-yellow-500/15"
+                        ? "bg-warning/5"
                         : "",
                   )}
                 >
@@ -1177,9 +1178,9 @@ export function CrewScheduleDetailPanel({
                     "flex items-center justify-between gap-4 rounded-md px-2 py-1.5 -mx-2",
                     daysUntil(data.medicalExpiry) !== null &&
                       daysUntil(data.medicalExpiry)! < 0
-                      ? "bg-red-500/5 border border-red-500/20 dark:bg-red-500/15 dark:border-red-500/30"
+                      ? "bg-destructive/5 border border-destructive/20"
                       : medicalExpiringSoon
-                        ? "bg-yellow-500/5 dark:bg-yellow-500/15"
+                        ? "bg-warning/5"
                         : "",
                   )}
                 >
@@ -1552,16 +1553,16 @@ export function CrewScheduleDetailPanel({
                       type="button"
                       onClick={() => setShowPast((v) => !v)}
                       aria-pressed={showPast}
-                      className="w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15 dark:bg-amber-500/20 dark:border-amber-500/30"
+                      className="w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors bg-warning/10 border-warning/20 hover:bg-warning/15"
                     >
-                      <EyeOff className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span className="flex-1 text-xs font-medium text-amber-700 dark:text-amber-500">
+                      <EyeOff className="h-4 w-4 text-warning shrink-0" />
+                      <span className="flex-1 text-xs font-medium text-warning">
                         {t({
                           ko: `지난 스케줄 ${pastCount}건이 숨겨져 있습니다`,
                           en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"} hidden`,
                         })}
                       </span>
-                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-500 shrink-0 underline underline-offset-2">
+                      <span className="text-xs font-semibold text-warning shrink-0 underline underline-offset-2">
                         {t({ ko: "모두 보기", en: "Show all" })}
                       </span>
                     </button>
@@ -1695,7 +1696,7 @@ export function CrewScheduleDetailPanel({
                                     {past ? (
                                       <Badge
                                         variant="outline"
-                                        className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-[10px] shrink-0"
+                                        className="bg-muted text-muted-foreground border-border text-[10px] shrink-0"
                                       >
                                         {t({ ko: "지남", en: "Past" })}
                                       </Badge>

@@ -669,7 +669,7 @@ export function ScheduleOpsTab({
                 className={cn(
                   "text-xs",
                   fuelMismatch
-                    ? "text-yellow-600 dark:text-yellow-400"
+                    ? "text-warning"           // 연료 불일치 경고 → warning
                     : "text-muted-foreground",
                 )}
               >

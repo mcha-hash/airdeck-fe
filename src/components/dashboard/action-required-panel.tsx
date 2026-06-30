@@ -223,7 +223,7 @@ export function ActionRequiredPanel() {
           {criticalCount > 0 && (
             <Badge
               variant="outline"
-              className="h-5 border-red-500/20 bg-red-500/10 px-1.5 text-xs text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+              className="h-5 border-destructive/20 bg-destructive/10 px-1.5 text-xs text-destructive"
             >
               {criticalCount}
             </Badge>
@@ -242,7 +242,7 @@ export function ActionRequiredPanel() {
       <CardContent className="min-h-0 flex-1 p-0">
         {items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1.5 py-6 text-muted-foreground">
-            <CheckCircle2 className="h-5 w-5 text-green-500" />
+            <CheckCircle2 className="h-5 w-5 text-success" />
             <span className="text-xs">{t(EMPTY_LABEL)}</span>
           </div>
         ) : (
@@ -269,15 +269,13 @@ function ActionRow({ item }: { item: ActionItem }) {
         href={item.href}
         className={cn(
           "flex items-center gap-2 px-4 py-2 text-xs transition-colors hover:bg-muted/50",
-          isCritical ? "text-red-600 dark:text-red-400" : "text-yellow-600 dark:text-yellow-500"
+          isCritical ? "text-destructive" : "text-warning"
         )}
       >
         <AlertTriangle
           className={cn(
             "h-3.5 w-3.5 shrink-0",
-            isCritical
-              ? "text-red-500 dark:text-red-400"
-              : "text-yellow-500 dark:text-yellow-400"
+            isCritical ? "text-destructive" : "text-warning"
           )}
         />
         <span className="flex-1 truncate">{t(item.label)}</span>
@@ -288,8 +286,8 @@ function ActionRow({ item }: { item: ActionItem }) {
             className={cn(
               "h-4 shrink-0 px-1 text-[10px]",
               isCritical
-                ? "border-red-500/20 bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-                : "border-yellow-500/20 bg-yellow-500/10 text-yellow-600 dark:bg-yellow-500/20 dark:text-yellow-500 dark:border-yellow-500/30"
+                ? "border-destructive/20 bg-destructive/10 text-destructive"
+                : "border-warning/20 bg-warning/10 text-warning"
             )}
           >
             {t(chip)}

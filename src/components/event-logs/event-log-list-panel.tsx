@@ -84,7 +84,7 @@ function buildColumns(
       <div className="flex items-center gap-1.5 min-w-0">
         {log.isRead === false && (
           <span
-            className="h-1.5 w-1.5 rounded-full bg-blue-500 flex-none"
+            className="h-1.5 w-1.5 rounded-full bg-info flex-none"
             aria-label="unread"
           />
         )}

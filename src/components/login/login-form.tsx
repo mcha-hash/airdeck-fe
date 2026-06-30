@@ -147,7 +147,7 @@ export function LoginForm() {
           <p
             id="login-error"
             data-testid="login-error"
-            className="text-sm text-red-500"
+            className="text-sm text-destructive"
             role="alert"
           >
             {errorMessage}

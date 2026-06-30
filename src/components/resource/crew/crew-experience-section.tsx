@@ -322,7 +322,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
                         {exp.verified ? (
                           <Badge
                             variant="outline"
-                            className="text-xs gap-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            className="text-xs gap-1 border-success/30 bg-success/10 text-success" // 검증됨 — success 토큰
                           >
                             <BadgeCheck className="h-3 w-3" />
                             {t({ ko: "검증됨", en: "Verified" })}

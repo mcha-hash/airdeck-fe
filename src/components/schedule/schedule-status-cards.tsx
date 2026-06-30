@@ -20,12 +20,12 @@ interface ScheduleStatusCardsProps {
 
 // style-guide §3 OperationSchedule.status 톤다운 패턴. border-r 로 segment 시각 분리.
 const STATUS_BAR_COLOR: Record<string, string> = {
-  PENDING:   "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-r border-yellow-500/20",
-  PLANNED:   "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-r border-gray-500/20",
-  CONFIRMED: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-r border-blue-500/20",
-  IN_FLIGHT: "bg-green-500/10 text-green-600 dark:text-green-400 border-r border-green-500/20",
-  FINISHED:  "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-r border-purple-500/20",
-  CANCELED:  "bg-red-500/10 text-red-600 dark:text-red-400 border-r border-red-500/20",
+  PENDING:   "bg-warning/10 text-warning border-r border-warning/20",          // 경고/대기 → warning
+  PLANNED:   "bg-muted text-muted-foreground border-r border-border",           // 중립/대기 → muted
+  CONFIRMED: "bg-info/10 text-info border-r border-info/20",                   // 정보/확정 → info
+  IN_FLIGHT: "bg-success/10 text-success border-r border-success/20",          // 정상/운항중 → success
+  FINISHED:  "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-r border-purple-500/20", // KEEP: purple
+  CANCELED:  "bg-destructive/10 text-destructive border-r border-destructive/20", // 취소 → destructive
 };
 
 export function ScheduleStatusCards({

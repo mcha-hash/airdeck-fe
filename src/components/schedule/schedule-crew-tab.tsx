@@ -303,7 +303,7 @@ export function ScheduleCrewTab({
                         {conflict && (
                           <Badge
                             variant="outline"
-                            className="text-xs h-4 px-1 shrink-0 bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-400 dark:border-rose-500/30"
+                            className="text-xs h-4 px-1 shrink-0 bg-destructive/10 text-destructive border-destructive/20"
                           >
                             {t({ ko: "동승금지", en: "Blocked" })}
                           </Badge>
@@ -364,18 +364,18 @@ export function ScheduleCrewTab({
           {crews.length === 0 ? (
             isConfirmed ? (
               <div
-                className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-4 flex items-start gap-3 text-sm dark:border-yellow-500/30 dark:bg-yellow-500/20"
+                className="rounded-lg border border-warning/30 bg-warning/10 p-4 flex items-start gap-3 text-sm"
                 data-testid="crew-empty-confirmed-warning"
               >
-                <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400" />
+                <AlertTriangle className="h-5 w-5 shrink-0 text-warning" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-yellow-700 dark:text-yellow-300">
+                  <p className="font-semibold text-warning">
                     {t({
                       ko: "확정된 스케줄에 승무원이 배정되지 않았습니다.",
                       en: "No crew assigned to a confirmed schedule.",
                     })}
                   </p>
-                  <p className="text-yellow-700/80 dark:text-yellow-300/80">
+                  <p className="text-warning/80">
                     {t({
                       ko: "운항 전 승무원을 배정해 주세요.",
                       en: "Please assign crew before the flight.",
@@ -495,8 +495,8 @@ export function ScheduleCrewTab({
                             className={cn(
                               "text-xs h-5 px-1.5 flex items-center gap-1",
                               licenseWarn.tone === "expired"
-                                ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-                                : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+                                ? "bg-destructive/10 text-destructive border-destructive/20"  // 만료 → destructive
+                                : "bg-warning/10 text-warning border-warning/20"              // 임박 → warning
                             )}
                           >
                             <AlertTriangle className="h-3 w-3 shrink-0" />
@@ -512,8 +512,8 @@ export function ScheduleCrewTab({
                             className={cn(
                               "text-xs h-5 px-1.5 flex items-center gap-1",
                               medicalWarn.tone === "expired"
-                                ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-                                : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+                                ? "bg-destructive/10 text-destructive border-destructive/20"  // 만료 → destructive
+                                : "bg-warning/10 text-warning border-warning/20"              // 임박 → warning
                             )}
                           >
                             <AlertTriangle className="h-3 w-3 shrink-0" />

@@ -37,21 +37,21 @@ const typeConfig = {
   },
   warning: {
     icon: AlertCircle,
-    iconColor: "text-yellow-500",
-    iconBg: "bg-yellow-500/10",
-    confirmClass: "bg-yellow-600 hover:bg-yellow-700",
+    iconColor: "text-warning",        // 경고 시맨틱 토큰
+    iconBg: "bg-warning/10",
+    confirmClass: "bg-warning hover:bg-warning/90",
   },
   danger: {
     icon: Trash2,
-    iconColor: "text-red-500",
-    iconBg: "bg-red-500/10",
-    confirmClass: "bg-red-600 hover:bg-red-700",
+    iconColor: "text-destructive",    // 위험 시맨틱 토큰
+    iconBg: "bg-destructive/10",
+    confirmClass: "bg-destructive hover:bg-destructive/90",
   },
   success: {
     icon: CheckCircle2,
-    iconColor: "text-green-500",
-    iconBg: "bg-green-500/10",
-    confirmClass: "bg-green-600 hover:bg-green-700",
+    iconColor: "text-success",        // 성공 시맨틱 토큰
+    iconBg: "bg-success/10",
+    confirmClass: "bg-success hover:bg-success/90",
   },
 };
 
@@ -133,7 +133,7 @@ export function ConfirmationModal({
           >
             {resolvedConfirmText}
             {type === "danger" && (
-              <kbd className="ml-2 inline-flex items-center rounded border border-white/30 bg-white/10 px-1.5 py-0.5 text-[10px] font-mono text-white/90">
+              <kbd className="ml-2 inline-flex items-center rounded border border-destructive-foreground/30 bg-destructive-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-destructive-foreground/90">
                 D
               </kbd>
             )}

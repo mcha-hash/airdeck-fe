@@ -284,20 +284,21 @@ function OtpSection({ otp }: { otp: OtpStats }) {
         <span>{t(OTP_LABEL.section)}</span>
       </span>
       <div className="flex flex-wrap items-center gap-1.5">
+        {/* OTP 칩 — 정시=success, 지연=destructive, 조기=info (시맨틱 토큰) */}
         <OtpChip
           label={t(OTP_LABEL.onTime)}
           count={Math.round(animOnTime)}
-          className="border-green-500/20 bg-green-500/10 text-green-700 dark:text-green-400"
+          className="border-success/20 bg-success/10 text-success"
         />
         <OtpChip
           label={t(OTP_LABEL.delayed)}
           count={Math.round(animDelayed)}
-          className="border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400"
+          className="border-destructive/20 bg-destructive/10 text-destructive"
         />
         <OtpChip
           label={t(OTP_LABEL.early)}
           count={Math.round(animEarly)}
-          className="border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+          className="border-info/20 bg-info/10 text-info"
         />
         {otp.delayed > 0 && (
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">

@@ -543,28 +543,23 @@ const WB_TIMING_BADGE: Record<
   { color: string; label: { ko: string; en: string } }
 > = {
   recommended: {
-    color:
-      "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
+    color: "bg-success/10 text-success border-success/20",            // 권장 시점 → success
     label: { ko: "권장 작성 시점", en: "Recommended now" },
   },
   "too-early": {
-    color:
-      "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+    color: "bg-muted text-muted-foreground border-border",             // 이른 작성 → muted
     label: { ko: "이른 작성", en: "Early" },
   },
   "past-window": {
-    color:
-      "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+    color: "bg-warning/10 text-warning border-warning/20",            // 권장 시점 지남 → warning
     label: { ko: "권장 시점 지남", en: "Past window" },
   },
   imminent: {
-    color:
-      "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
+    color: "bg-destructive/10 text-destructive border-destructive/20", // 출발 임박 → destructive
     label: { ko: "출발 임박", en: "Imminent" },
   },
   departed: {
-    color:
-      "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+    color: "bg-muted text-muted-foreground border-border",             // 출발 지남 → muted
     label: { ko: "출발 지남", en: "Departed" },
   },
 };

@@ -101,7 +101,7 @@ export function AppHeader() {
                   v{process.env.NEXT_PUBLIC_APP_VERSION ?? ""}
                   {hasUnseen && (
                     <span
-                      className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-blue-500 ring-2 ring-background"
+                      className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-info ring-2 ring-background"
                       aria-label="new update"
                     />
                   )}

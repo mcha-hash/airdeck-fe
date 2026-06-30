@@ -23,8 +23,8 @@ export function dutyItemTone(
 }
 
 export const DUTY_TONE_BAR: Record<DutyItemTone, string> = {
-  exceeded: "bg-red-500",
-  warning: "bg-yellow-500",
+  exceeded: "bg-destructive",
+  warning: "bg-warning",
   normal: "bg-success",
 };
 

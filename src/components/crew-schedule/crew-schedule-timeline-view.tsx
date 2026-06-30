@@ -1535,7 +1535,7 @@ export function CrewScheduleTimelineView({
                                   relatedRole === "DISP" &&
                                     "bg-purple-500 dark:bg-purple-400",
                                   !["C", "F", "DISP"].includes(relatedRole) &&
-                                    "bg-gray-500 dark:bg-gray-400",
+                                    "bg-muted-foreground",
                                 )}
                                 aria-hidden
                                 title={t({
@@ -1569,7 +1569,7 @@ export function CrewScheduleTimelineView({
                                     CREW_ROLE,
                                     member.crewRole ?? "",
                                   )?.color ??
-                                    "bg-gray-500/10 text-gray-600 border-gray-500/20",
+                                    "bg-muted text-muted-foreground border-border",
                                 )}
                               >
                                 {member.crewRole ?? "-"}
@@ -1890,9 +1890,10 @@ export function CrewScheduleTimelineView({
                                               <p
                                                 className={cn(
                                                   "text-xs tabular-nums font-medium",
+                                                  // 지연=warning, 조기=info
                                                   atdDiff > 0
-                                                    ? "text-yellow-600 dark:text-yellow-400"
-                                                    : "text-blue-600 dark:text-blue-400",
+                                                    ? "text-warning"
+                                                    : "text-info",
                                                 )}
                                               >
                                                 {atdDiff > 0
@@ -1941,9 +1942,10 @@ export function CrewScheduleTimelineView({
                                               <div
                                                 className={cn(
                                                   "w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px]",
+                                                  // ATA 지연 마커=destructive, 조기=info
                                                   ataIsLate
-                                                    ? "border-t-red-500 dark:border-t-red-400"
-                                                    : "border-t-blue-500 dark:border-t-blue-400",
+                                                    ? "border-t-destructive"
+                                                    : "border-t-info",
                                                 )}
                                               />
                                             </div>
@@ -1960,9 +1962,10 @@ export function CrewScheduleTimelineView({
                                               <p
                                                 className={cn(
                                                   "text-xs tabular-nums font-medium",
+                                                  // 지연=warning, 조기=info
                                                   ataDiff > 0
-                                                    ? "text-yellow-600 dark:text-yellow-400"
-                                                    : "text-blue-600 dark:text-blue-400",
+                                                    ? "text-warning"
+                                                    : "text-info",
                                                 )}
                                               >
                                                 {ataDiff > 0
@@ -2272,8 +2275,9 @@ export function CrewScheduleTimelineView({
                                             <span
                                               className={cn(
                                                 "font-mono text-xs tabular-nums whitespace-nowrap",
+                                                // 근무 한도 초과=destructive
                                                 tone === "exceeded"
-                                                  ? "text-red-600 dark:text-red-400 font-semibold"
+                                                  ? "text-destructive font-semibold"
                                                   : "text-foreground",
                                               )}
                                             >
@@ -2306,8 +2310,9 @@ export function CrewScheduleTimelineView({
                                                 </p>
                                                 <p
                                                   className={
+                                                    // 근무 한도 초과=destructive
                                                     tone === "exceeded"
-                                                      ? "text-red-600 dark:text-red-400 font-medium"
+                                                      ? "text-destructive font-medium"
                                                       : ""
                                                   }
                                                 >

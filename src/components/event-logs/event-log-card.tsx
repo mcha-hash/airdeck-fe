@@ -41,7 +41,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
         isSelected
           ? "border-primary bg-primary/5 shadow-md"
           : "hover:border-primary/50",
-        isUnread && !isSelected && "border-blue-500/30"
+        isUnread && !isSelected && "border-info/30"
       )}
       onClick={() => onSelect(log)}
       data-testid={`event-log-card-${log.id}`}
@@ -57,7 +57,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
                 </h3>
                 {isUnread && (
                   <span
-                    className="h-1.5 w-1.5 rounded-full bg-blue-500 flex-none"
+                    className="h-1.5 w-1.5 rounded-full bg-info flex-none"
                     aria-label="unread"
                   />
                 )}
@@ -93,7 +93,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
             <Button
               size="icon"
               variant="ghost"
-              className="h-7 w-7 flex-none text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10 dark:hover:text-blue-400 dark:hover:bg-blue-500/20"
+              className="h-7 w-7 flex-none text-muted-foreground hover:text-info hover:bg-info/10"
               onClick={handleMarkRead}
               disabled={markRead.isPending}
               aria-label={t({ ko: "읽음 처리", en: "Mark as read" })}

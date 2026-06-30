@@ -99,8 +99,9 @@ export const TIMELINE_BAR_COLORS: Record<
   { bg: string; border: string }
 > = {
   PENDING: {
-    bg: "bg-yellow-500/30 dark:bg-yellow-400/30",
-    border: "border-yellow-600/70 dark:border-yellow-400/70",
+    // warning 시맨틱 토큰(dark: 중복 제거 — 변수가 모드별 색상 처리)
+    bg: "bg-warning/30",
+    border: "border-warning/70",
   },
   PLANNED: {
     bg: "bg-gray-400/40 dark:bg-gray-400/30",
@@ -111,16 +112,18 @@ export const TIMELINE_BAR_COLORS: Record<
     border: "border-blue-600/70 dark:border-blue-400/70",
   },
   IN_FLIGHT: {
-    bg: "bg-green-500/35 dark:bg-green-400/30",
-    border: "border-green-600/80 dark:border-green-400/70",
+    // success 시맨틱 토큰(dark: 중복 제거)
+    bg: "bg-success/35",
+    border: "border-success/80",
   },
   FINISHED: {
     bg: "bg-purple-500/30 dark:bg-purple-400/30",
     border: "border-purple-600/70 dark:border-purple-400/70",
   },
   CANCELED: {
-    bg: "bg-red-500/30 dark:bg-red-400/30",
-    border: "border-red-600/70 dark:border-red-400/70",
+    // destructive 시맨틱 토큰(dark: 중복 제거)
+    bg: "bg-destructive/30",
+    border: "border-destructive/70",
   },
 };
 

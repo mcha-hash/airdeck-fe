@@ -21,34 +21,35 @@ import {
   type ToastLevel,
 } from "@/store/use-toast-history-store";
 
-// 레벨별 색 설정 — 좌측 컬러 바 금지, dot + 좌측 보더 틴트 패턴
+// 레벨별 색 설정 — 좌측 컬러 바 금지, dot + 좌측 보더 틴트 패턴. 시맨틱 토큰 사용
 const LEVEL_CONFIG: Record<
   ToastLevel,
   { dot: string; border: string; bg: string }
 > = {
   success: {
-    dot: "bg-green-500",
-    border: "border-l-green-500/40",
-    bg: "hover:bg-green-500/5",
+    dot: "bg-success",
+    border: "border-l-success/40",
+    bg: "hover:bg-success/5",
   },
   error: {
-    dot: "bg-red-500",
-    border: "border-l-red-500/40",
-    bg: "hover:bg-red-500/5",
+    dot: "bg-destructive",
+    border: "border-l-destructive/40",
+    bg: "hover:bg-destructive/5",
   },
   warning: {
-    dot: "bg-amber-400",
-    border: "border-l-amber-400/40",
-    bg: "hover:bg-amber-400/5",
+    dot: "bg-warning",
+    border: "border-l-warning/40",
+    bg: "hover:bg-warning/5",
   },
   info: {
-    dot: "bg-blue-500",
-    border: "border-l-blue-500/40",
-    bg: "hover:bg-blue-500/5",
+    dot: "bg-info",
+    border: "border-l-info/40",
+    bg: "hover:bg-info/5",
   },
   message: {
-    dot: "bg-gray-400",
-    border: "border-l-gray-400/40",
+    // 중립 메시지 — muted-foreground dot
+    dot: "bg-muted-foreground",
+    border: "border-l-muted-foreground/40",
     bg: "hover:bg-muted/40",
   },
 };
@@ -226,10 +227,10 @@ export function ToastHistoryPopover() {
                             {formatTime(entry.ts)}
                           </p>
                         </div>
-                        {/* 새 알림 표시 dot */}
+                        {/* 새 알림 표시 dot — info 토큰 */}
                         {isNew && (
                           <span
-                            className="mt-1 h-1.5 w-1.5 rounded-full bg-blue-500 flex-none"
+                            className="mt-1 h-1.5 w-1.5 rounded-full bg-info flex-none"
                             aria-label="new"
                           />
                         )}

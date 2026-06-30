@@ -43,7 +43,7 @@ function ExpiryBadge({
     return (
       <Badge
         variant="outline"
-        className="text-xs px-1 py-0 bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+        className="text-xs px-1 py-0 bg-destructive/10 text-destructive border-destructive/20" // 만료 — destructive 토큰
       >
         {expiredLabel}
       </Badge>
@@ -52,7 +52,7 @@ function ExpiryBadge({
     return (
       <Badge
         variant="outline"
-        className="text-xs px-1 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+        className="text-xs px-1 py-0 bg-warning/10 text-warning border-warning/20" // 임박 — warning 토큰
       >
         D-{days}
       </Badge>
@@ -135,7 +135,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                   {hasHistory ? (
                     <Badge
                       variant="outline"
-                      className="text-xs gap-1 h-5 px-1.5 font-normal border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                      className="text-xs gap-1 h-5 px-1.5 font-normal border-warning/30 bg-warning/10 text-warning" // 이력 경고 — warning 토큰
                       title={t({ ko: "비행 이력 있음 — 삭제 불가, 비활성화 권장", en: "Has flight history — cannot delete, deactivate instead" })}
                     >
                       <Plane className="h-3 w-3" />
@@ -173,7 +173,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                     <span
                       className={cn(
                         "text-xs font-mono",
-                        hasHistory ? "text-amber-700 dark:text-amber-400" : "text-foreground"
+                        hasHistory ? "text-warning" : "text-foreground" // 이력 있음 — warning 토큰
                       )}
                     >
                       {hours.toFixed(1)}h

@@ -145,7 +145,7 @@ export function TodayGridView({
                   className={cn(
                     "inline-flex h-5 w-5 items-center justify-center rounded-full",
                     finished
-                      ? "bg-green-500/10 text-green-600"
+                      ? "bg-success/10 text-success"
                       : "bg-muted text-muted-foreground"
                   )}
                   aria-label={finished ? "finished" : "not finished"}

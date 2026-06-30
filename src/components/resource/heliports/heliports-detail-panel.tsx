@@ -1266,9 +1266,9 @@ export function HeliportsDetailPanel({
                                   isSelected
                                     ? "border-primary bg-primary/5 shadow-md"
                                     : isExpired
-                                    ? "border-red-500/30 bg-red-500/5 dark:bg-red-500/15"
+                                    ? "border-destructive/30 bg-destructive/5 dark:bg-destructive/15" // 만료 행 — destructive 토큰
                                     : isExpiringSoon
-                                    ? "border-yellow-500/30 bg-yellow-500/5 dark:bg-yellow-500/15"
+                                    ? "border-warning/30 bg-warning/5 dark:bg-warning/15" // 임박 행 — warning 토큰
                                     : ""
                                 )}
                                 data-testid={`clearance-row-${c.id}`}
@@ -1304,14 +1304,14 @@ export function HeliportsDetailPanel({
                                       {isExpired ? (
                                         <Badge
                                           variant="outline"
-                                          className="text-xs h-5 bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+                                          className="text-xs h-5 bg-destructive/10 text-destructive border-destructive/20" // 만료 배지 — destructive 토큰
                                         >
                                           {t({ ko: "만료됨", en: "Expired" })}
                                         </Badge>
                                       ) : isExpiringSoon ? (
                                         <Badge
                                           variant="outline"
-                                          className="text-xs h-5 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+                                          className="text-xs h-5 bg-warning/10 text-warning border-warning/20" // 임박 배지 — warning 토큰
                                         >
                                           {days}일 남음
                                         </Badge>

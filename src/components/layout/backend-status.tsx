@@ -69,12 +69,12 @@ export function BackendStatus() {
   const Icon =
     status === "checking" ? Loader2 : status === "online" ? Wifi : WifiOff;
 
-  // style-guide §3 시맨틱 색상 — CONFIRMED(green-600) / CANCELED(red-600) / In Progress(primary)
+  // 시맨틱 토큰 — online=success, offline=destructive. dark: 팔레트 제거
   const toneClass = {
     online:
-      "text-green-600 border-green-500/20 bg-green-500/10 hover:bg-green-500/15 dark:text-green-400 dark:border-green-500/30 dark:bg-green-500/20 dark:hover:bg-green-500/25",
+      "text-success border-success/20 bg-success/10 hover:bg-success/15",
     offline:
-      "text-red-600 border-red-500/20 bg-red-500/10 hover:bg-red-500/15 dark:text-red-400 dark:border-red-500/30 dark:bg-red-500/20 dark:hover:bg-red-500/25",
+      "text-destructive border-destructive/20 bg-destructive/10 hover:bg-destructive/15",
     checking:
       "text-primary border-primary/20 bg-primary/10 hover:bg-primary/15",
   }[status];
@@ -126,7 +126,7 @@ export function BackendStatus() {
             <p className="text-xs">HTTP {query.data.status}</p>
           ) : null}
           {query.data?.error ? (
-            <p className="text-xs text-red-300">{query.data.error}</p>
+            <p className="text-xs text-destructive">{query.data.error}</p>
           ) : null}
           {lastChecked ? (
             <p className="text-xs opacity-70">

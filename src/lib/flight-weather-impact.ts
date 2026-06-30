@@ -172,17 +172,17 @@ export function assessPoint(p: {
 
 export function impactDotClass(level: ImpactLevel): string {
   return level === "warn"
-    ? "bg-red-500"
+    ? "bg-destructive"
     : level === "caution"
-      ? "bg-amber-500"
-      : "bg-green-500";
+      ? "bg-warning"
+      : "bg-success";
 }
 export function impactTextClass(level: ImpactLevel): string {
   return level === "warn"
-    ? "text-red-600 dark:text-red-400"
+    ? "text-destructive"
     : level === "caution"
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-green-600 dark:text-green-400";
+      ? "text-warning"
+      : "text-success";
 }
 export function impactLabel(level: ImpactLevel): { ko: string; en: string } {
   return level === "warn"

@@ -193,7 +193,7 @@ export function FlightPopover({
             <div className="flex flex-col items-end gap-1 shrink-0">
               <StatusBadge config={SCHEDULE_STATUS} value={schedule.status} />
               {isDelayed && (
-                <span className="text-xs font-semibold tabular-nums text-yellow-600 dark:text-yellow-400">
+                <span className="text-xs font-semibold tabular-nums text-warning">
                   +{delayMin}m
                 </span>
               )}
@@ -238,9 +238,10 @@ export function FlightPopover({
                   <span
                     className={cn(
                       "text-xs font-normal tabular-nums",
+                      // 지연=warning, 정상(조기)=success
                       atdDiffMin > 0
-                        ? "text-yellow-600 dark:text-yellow-400"
-                        : "text-green-600 dark:text-green-400",
+                        ? "text-warning"
+                        : "text-success",
                     )}
                   >
                     ({atdDiffMin > 0 ? `+${atdDiffMin}` : atdDiffMin}m)
@@ -258,9 +259,10 @@ export function FlightPopover({
                   <span
                     className={cn(
                       "text-xs font-normal tabular-nums",
+                      // 지연=warning, 정상(조기)=success
                       ataDiffMin > 0
-                        ? "text-yellow-600 dark:text-yellow-400"
-                        : "text-green-600 dark:text-green-400",
+                        ? "text-warning"
+                        : "text-success",
                     )}
                   >
                     ({ataDiffMin > 0 ? `+${ataDiffMin}` : ataDiffMin}m)
@@ -331,7 +333,7 @@ export function FlightPopover({
                             className={cn(
                               "px-1.5 py-0 h-5 text-xs font-semibold uppercase tracking-wide shrink-0",
                               roleConfig?.color ??
-                                "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30",
+                                "bg-muted text-muted-foreground border-border",
                             )}
                           >
                             {role || "—"}
@@ -404,7 +406,7 @@ export function FlightPopover({
                   className={cn(
                     "text-xs h-5",
                     d.done
-                      ? "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30"
+                      ? "bg-success/10 text-success border-success/20"
                       : "bg-muted text-muted-foreground border-border",
                   )}
                   title={
@@ -457,7 +459,7 @@ export function FlightPopover({
               <div className="border-t border-border" />
               <div className="space-y-0.5">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-yellow-600 dark:text-yellow-400" />
+                  <Clock className="h-3.5 w-3.5 text-warning" />
                   {t({ ko: "지연 사유", en: "Delay Reason" })}
                 </span>
                 <p className="text-xs text-foreground leading-relaxed">

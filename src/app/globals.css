@@ -140,6 +140,14 @@
     --success-foreground
   ); /* 성공 위 글자색 -> text-success-foreground */
 
+  /* --- 정보/안내 (Info) --- */
+  --color-info: var(
+    --info
+  ); /* 정보·읽지 않음·신규 등 안내 파랑 -> bg-info */
+  --color-info-foreground: var(
+    --info-foreground
+  ); /* 정보 색 위의 글자색 -> text-info-foreground */
+
   /* --- 테두리 및 입력창 --- */
   --color-border: var(
     --border
@@ -273,7 +281,7 @@
   --card-foreground: oklch(0.15 0.01 240);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0.01 240);
-  --primary: oklch(0.268 0.1265 270.34);
+  --primary: oklch(0.268 0.1265 265); /* hue 다크(256)와 정렬해 모드 전환 시 동일 brand 인지 */
   --primary-foreground: oklch(0.99 0.005 240);
   --secondary: oklch(0.9504 0.0192 235.73);
   --secondary-foreground: oklch(0.268 0.1265 270.34);
@@ -283,10 +291,12 @@
   --accent-foreground: oklch(0.99 0.005 240);
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.99 0.005 240);
-  --warning: oklch(0.75 0.15 65); /* 밝은 호박색 */
-  --warning-foreground: oklch(0.99 0.005 240);
-  --success: oklch(0.65 0.18 150); /* 선명한 초록색 */
+  --warning: oklch(0.66 0.15 68); /* 호박색 — 흰 배경 위 text-warning 대비 확보 위해 명도 낮춤 */
+  --warning-foreground: oklch(0.25 0.03 68); /* 솔리드 호박 위 어두운 잉크 */
+  --success: oklch(0.57 0.18 150); /* 초록 — 흰 배경 위 text-success 대비 확보 위해 명도 낮춤 */
   --success-foreground: oklch(0.99 0.005 240); /* 흰색 텍스트 */
+  --info: oklch(0.55 0.17 255); /* 안내 파랑 (text-blue-600 계열) */
+  --info-foreground: oklch(0.99 0.005 240); /* 흰색 텍스트 */
   --border: oklch(0.9 0.01 240);
   --input: oklch(0.9 0.01 240);
   --ring: oklch(0.7643 0.0904 241.37);
@@ -362,7 +372,7 @@
   --popover-foreground: var(--foreground);
 
   /* Primary Action (User Defined) */
-  --primary: oklch(0.58 0.11 240);
+  --primary: oklch(0.6 0.17 256); /* 다크: text-primary 가독 + 솔리드 흰글자 대비 절충, hue 라이트와 정렬 */
   --primary-foreground: oklch(0.99 0.005 240);
 
   /* Secondary Action */
@@ -377,13 +387,16 @@
   --accent: oklch(0.28 0.03 240);
   --accent-foreground: var(--foreground);
 
-  /* Semantic Colors - More Vibrant */
-  --destructive: oklch(0.58 0.22 25);
-  --destructive-foreground: var(--foreground);
-  --warning: oklch(0.7 0.18 80);
-  --warning-foreground: var(--foreground);
-  --success: oklch(0.6 0.2 150);
-  --success-foreground: var(--foreground);
+  /* Semantic Colors — 다크 배경 위 text/badge/dot 가독을 위해 명도 상향(-400 계열).
+     밝아진 amber/green/info 솔리드 칩은 흰 글자 대비가 떨어지므로 -foreground 를 어두운 잉크로. */
+  --destructive: oklch(0.7 0.2 22); /* 텍스트/배지(지배적 사용) 가독 우선. 솔리드는 red+흰글자 관례 */
+  --destructive-foreground: oklch(0.98 0.01 25);
+  --warning: oklch(0.78 0.16 80); /* 0.82 는 과해 계층 역전 → 하향, 채도 소폭 상향 */
+  --warning-foreground: oklch(0.24 0.04 80);
+  --success: oklch(0.74 0.17 152);
+  --success-foreground: oklch(0.18 0.03 152);
+  --info: oklch(0.72 0.15 256);
+  --info-foreground: oklch(0.18 0.03 256);
 
   /* Borders and Inputs */
   --border: oklch(0.25 0.02 240);

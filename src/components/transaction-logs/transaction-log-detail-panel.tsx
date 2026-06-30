@@ -220,7 +220,7 @@ export function TransactionLogDetailPanel({
                         <div className="text-xs font-mono font-semibold text-foreground flex items-center gap-2">
                           <span>{key}</span>
                           {isNew && (
-                            <span className="text-[10px] uppercase font-medium text-green-600 dark:text-green-400">
+                            <span className="text-[10px] uppercase font-medium text-success">
                               {t({ ko: "신규", en: "New" })}
                             </span>
                           )}
@@ -231,12 +231,12 @@ export function TransactionLogDetailPanel({
                           )}
                         </div>
                         {!isNew && (
-                          <div className="font-mono text-xs rounded px-2 py-1 border bg-red-500/10 text-red-700 border-red-500/30 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30 break-all whitespace-pre-wrap">
+                          <div className="font-mono text-xs rounded px-2 py-1 border bg-destructive/10 text-destructive border-destructive/30 break-all whitespace-pre-wrap">
                             <span className="select-none mr-1">−</span>
                             {formatDiffValue(prev)}
                           </div>
                         )}
-                        <div className="font-mono text-xs rounded px-2 py-1 border bg-green-500/10 text-green-700 border-green-500/30 dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30 break-all whitespace-pre-wrap">
+                        <div className="font-mono text-xs rounded px-2 py-1 border bg-success/10 text-success border-success/30 break-all whitespace-pre-wrap">
                           <span className="select-none mr-1">+</span>
                           {formatDiffValue(curr)}
                         </div>

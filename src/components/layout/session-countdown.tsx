@@ -91,10 +91,11 @@ export function SessionCountdown() {
   const isWarning = remainingMs <= PROACTIVE_REFRESH_THRESHOLD_MS;
   const isExpired = remainingMs <= 0;
 
+  // 만료(destructive)·임박(warning) — 시맨틱 토큰, dark: 팔레트 제거
   const toneClass = isExpired
-    ? "text-red-600 border-red-500/20 bg-red-500/10 hover:bg-red-500/15 dark:text-red-400 dark:border-red-500/30 dark:bg-red-500/20"
+    ? "text-destructive border-destructive/20 bg-destructive/10 hover:bg-destructive/15"
     : isWarning
-      ? "text-yellow-600 border-yellow-500/20 bg-yellow-500/10 hover:bg-yellow-500/15 dark:text-yellow-400 dark:border-yellow-500/30 dark:bg-yellow-500/20"
+      ? "text-warning border-warning/20 bg-warning/10 hover:bg-warning/15"
       : "text-muted-foreground border-border bg-background hover:bg-accent";
 
   return (

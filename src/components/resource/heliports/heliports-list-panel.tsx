@@ -72,7 +72,8 @@ export function HeliportsListPanel({
           h.heliportSubtype ? (
             <Badge
               variant="outline"
-              className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20"
+              // heliportSubtype: 헬리포트 세부 유형 카테고리 → KEEP blue. dark: 변형 누락 보정.
+              className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
             >
               {h.heliportSubtype}
             </Badge>

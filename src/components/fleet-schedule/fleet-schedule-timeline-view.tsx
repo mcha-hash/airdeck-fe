@@ -2177,8 +2177,9 @@ export function FleetScheduleTimelineView({
                                         type="button"
                                         className={cn(
                                           "absolute h-6 w-6 rounded-l-lg border shadow-sm flex items-center justify-center z-[8] cursor-pointer transition-colors",
+                                          // PIC 미배정=destructive, SIC 미배정=orange(KEEP — 2단계 구분)
                                           missingPic
-                                            ? "bg-red-400/85 dark:bg-red-500/80 hover:bg-red-500/90 dark:hover:bg-red-500 border-red-600/40"
+                                            ? "bg-destructive/85 hover:bg-destructive/90 border-destructive/40"
                                             : "bg-orange-400/85 dark:bg-orange-500/80 hover:bg-orange-500/90 dark:hover:bg-orange-500 border-orange-600/40",
                                         )}
                                         style={{
@@ -2199,7 +2200,8 @@ export function FleetScheduleTimelineView({
                                           );
                                         }}
                                       >
-                                        <AlertTriangle className="h-3 w-3 text-white" />
+                                        {/* destructive 배경(PIC)=text-destructive-foreground, orange 배경(SIC)=text-white(KEEP) */}
+                                        <AlertTriangle className={cn("h-3 w-3", missingPic ? "text-destructive-foreground" : "text-white")} />
                                       </button>
                                     </TooltipTrigger>
                                     <TooltipContent
@@ -2277,9 +2279,10 @@ export function FleetScheduleTimelineView({
                                         <p
                                           className={cn(
                                             "text-xs tabular-nums font-medium",
+                                            // 지연=warning, 조기=info
                                             atdDiff > 0
-                                              ? "text-yellow-600 dark:text-yellow-400"
-                                              : "text-blue-600 dark:text-blue-400",
+                                              ? "text-warning"
+                                              : "text-info",
                                           )}
                                         >
                                           {atdDiff > 0
@@ -2344,9 +2347,10 @@ export function FleetScheduleTimelineView({
                                         <p
                                           className={cn(
                                             "text-xs tabular-nums font-medium",
+                                            // 지연=warning, 조기=info
                                             ataDiff > 0
-                                              ? "text-yellow-600 dark:text-yellow-400"
-                                              : "text-blue-600 dark:text-blue-400",
+                                              ? "text-warning"
+                                              : "text-info",
                                           )}
                                         >
                                           {ataDiff > 0

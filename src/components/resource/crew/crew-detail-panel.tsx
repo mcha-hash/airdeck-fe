@@ -390,8 +390,9 @@ export function CrewDetailPanel({
           <ScrollArea className="flex-1 min-h-0">
             <div className="px-4 pb-4 space-y-4">
               {/* 비행 이력 경고 — 모든 탭에서 항상 보임 */}
+              {/* 비행 이력 경고 배너 — warning 토큰 */}
               {hasFlightHistory ? (
-                <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="rounded-md border border-warning/30 bg-warning/10 p-3 text-warning">
                   <div className="flex items-start gap-2 mb-2">
                     <AlertTriangle className="h-4 w-4 mt-0.5 flex-none" />
                     <div className="text-xs leading-relaxed">
@@ -421,12 +422,12 @@ export function CrewDetailPanel({
                     ].map(({ labelKo, labelEn, value }) => (
                       <div
                         key={labelKo}
-                        className="rounded-md border border-amber-300/60 bg-amber-100/60 p-2 text-center dark:border-amber-700/50 dark:bg-amber-900/30"
+                        className="rounded-md border border-warning/30 bg-warning/10 p-2 text-center" // 이력 미니카드 — warning 토큰
                       >
-                        <p className="text-xs text-amber-700 dark:text-amber-400">
+                        <p className="text-xs text-warning">
                           {t({ ko: labelKo, en: labelEn })}
                         </p>
-                        <p className="text-sm font-semibold font-mono text-amber-900 dark:text-amber-200">
+                        <p className="text-sm font-semibold font-mono text-warning">
                           {value != null ? `${value.toFixed(1)}h` : "-"}
                         </p>
                       </div>
@@ -635,11 +636,11 @@ export function CrewDetailPanel({
                               {t({ ko: "면허 만료일", en: "License Expiry" })}
                             </Label>
                             {isExpired ? (
-                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30">
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-destructive/10 text-destructive border-destructive/20"> {/* 면허 만료 */}
                                 {t({ ko: "만료", en: "Expired" })}
                               </Badge>
                             ) : isSoon && days !== null ? (
-                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30">
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-warning/10 text-warning border-warning/20"> {/* 면허 임박 */}
                                 D-{days}
                               </Badge>
                             ) : null}
@@ -665,11 +666,11 @@ export function CrewDetailPanel({
                               {t({ ko: "신검 만료일", en: "Medical Expiry" })}
                             </Label>
                             {isExpired ? (
-                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30">
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-destructive/10 text-destructive border-destructive/20"> {/* 신검 만료 */}
                                 {t({ ko: "만료", en: "Expired" })}
                               </Badge>
                             ) : isSoon && days !== null ? (
-                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30">
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 bg-warning/10 text-warning border-warning/20"> {/* 신검 임박 */}
                                 D-{days}
                               </Badge>
                             ) : null}

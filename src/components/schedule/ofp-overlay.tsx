@@ -470,7 +470,7 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
               <table className="w-full border-collapse text-sm">
                 {/* sticky top-0 z-20: 세로 스크롤 시 헤더 고정 */}
                 <thead className="sticky top-0 z-20">
-                  <tr className="bg-card shadow-[0_1px_0_0_hsl(var(--border))]">
+                  <tr className="bg-card shadow-[0_1px_0_0_var(--color-border)]">
                     {/* 코너 셀: sticky left-0(lHead, z-30) + thead sticky top → 양방향 고정 */}
                     <th className={lHead}>
                       {t({ ko: "운항구간", en: "Leg" })}

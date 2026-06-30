@@ -431,7 +431,7 @@ export function KpiRow() {
             nextEtd && nextEtdTint === "destructive" ? (
               <Badge
                 variant="outline"
-                className="border-red-500/20 bg-red-500/10 text-xs text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+                className="border-destructive/20 bg-destructive/10 text-xs text-destructive"
               >
                 SOON
               </Badge>
@@ -768,10 +768,11 @@ export function KpiRow() {
 // Popover content lists — KPI 카드 클릭 시 만료 임박 항목 floating list 노출,
 // 항목 클릭 시 도메인 페이지로 ?id=<naturalKey> 이동해 자동 선택.
 
+// 만료 임박 D-day 배지 — critical=destructive, warn=warning. 시맨틱 토큰
 function daysLeftBadgeClass(daysLeft: number): string {
   return daysLeft <= EXPIRY_CRITICAL_DAYS
-    ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-    : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30";
+    ? "bg-destructive/10 text-destructive border-destructive/20"
+    : "bg-warning/10 text-warning border-warning/20";
 }
 
 function ExpiryListEmpty({ message }: { message: string }) {
@@ -915,7 +916,7 @@ function CurrencyAttentionList({
                 {c.status === "WARNING" && c.daysLeft != null ? (
                   <Badge
                     variant="outline"
-                    className="h-5 text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+                    className="h-5 text-xs bg-warning/10 text-warning border-warning/20"
                   >
                     D-{c.daysLeft}
                   </Badge>
@@ -975,9 +976,10 @@ function DutyLimitAttentionList({
                   variant="outline"
                   className={cn(
                     "h-5 text-xs",
+                    // EXCEEDED=destructive, WARNING=warning. 시맨틱 토큰
                     c.status === "EXCEEDED"
-                      ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
-                      : "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
+                      ? "bg-destructive/10 text-destructive border-destructive/20"
+                      : "bg-warning/10 text-warning border-warning/20",
                   )}
                 >
                   {t(DUTY_LIMIT_STATUS_LABEL[c.status])}

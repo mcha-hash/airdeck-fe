@@ -404,7 +404,7 @@ export function RouteForecastTimeBar({
           )}
           {!loading && error && (
             <span
-              className="flex items-center gap-0.5 text-amber-600 dark:text-amber-400"
+              className="flex items-center gap-0.5 text-warning" // rate-limit 경고 → warning
               title={t({
                 ko: "기상 데이터 일시 제한(요청 한도). 잠시 후 다시 시도됩니다.",
                 en: "Weather data rate-limited. Will retry shortly.",
@@ -576,13 +576,13 @@ export function FlightImpactCriteria({
                 {t({ ko: "항목", en: "Factor" })}
               </th>
               <th className="px-1.5 pb-1 font-medium">
-                {head("ok", "bg-green-500")}
+                {head("ok", "bg-success")}       {/* 판정 dot: ok → success */}
               </th>
               <th className="px-1.5 pb-1 font-medium">
-                {head("caution", "bg-amber-500")}
+                {head("caution", "bg-warning")}  {/* 판정 dot: caution → warning */}
               </th>
               <th className="px-1.5 pb-1 font-medium">
-                {head("warn", "bg-red-500")}
+                {head("warn", "bg-destructive")} {/* 판정 dot: warn → destructive */}
               </th>
             </tr>
           </thead>

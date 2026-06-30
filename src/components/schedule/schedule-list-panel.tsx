@@ -696,7 +696,7 @@ export function ScheduleListPanel({
                       className={cn(
                         "text-[10px] h-5 px-1.5 font-mono inline-flex items-center gap-0.5 cursor-default",
                         d.done
-                          ? "bg-green-500/15 text-green-700 border-green-500/40 dark:bg-green-500/25 dark:text-green-400 dark:border-green-500/40"
+                          ? "bg-success/15 text-success border-success/40" // 문서 완료 → success
                           : "bg-muted text-muted-foreground border-border",
                       )}
                     >

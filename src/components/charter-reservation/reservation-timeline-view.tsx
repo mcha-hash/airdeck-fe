@@ -108,13 +108,14 @@ export type ScheduleDayTick = {
 };
 
 // 작은 틱은 솔리드 fill 이 필요 — 배지의 bg-*/10 은 약함. SCHEDULE_STATUS 색조와 일치.
+// PENDING=warning(경고), PLANNED=muted-foreground(중립), CONFIRMED=info(운항확정), IN_FLIGHT=success(운항중), FINISHED=purple(KEEP), CANCELED=destructive(취소)
 const TICK_COLOR: Record<string, string> = {
-  PENDING: "bg-yellow-500",
-  PLANNED: "bg-gray-400",
-  CONFIRMED: "bg-blue-500",
-  IN_FLIGHT: "bg-green-500",
+  PENDING: "bg-warning",
+  PLANNED: "bg-muted-foreground",
+  CONFIRMED: "bg-info",
+  IN_FLIGHT: "bg-success",
   FINISHED: "bg-purple-500",
-  CANCELED: "bg-red-500",
+  CANCELED: "bg-destructive",
 };
 
 interface ReservationTimelineViewProps {
@@ -205,9 +206,10 @@ function DayFlightsTooltipContent({
                     <AlertTriangle
                       className={cn(
                         "h-3 w-3 shrink-0",
+                        // PIC 미배정=destructive, SIC 미배정=warning
                         f.missingPic
-                          ? "text-red-500 dark:text-red-400"
-                          : "text-amber-500 dark:text-amber-400",
+                          ? "text-destructive"
+                          : "text-warning",
                       )}
                       aria-label={f.missingPic ? "기장 미배정" : "부기장 미배정"}
                     />
@@ -493,7 +495,7 @@ export function ReservationTimelineView({
               "h-8 px-3 inline-flex items-center text-xs font-mono font-semibold tabular-nums border rounded-md",
               isCurrentYear
                 ? "border-border bg-muted/30"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                : "border-warning/30 bg-warning/10 text-warning",
             )}
           >
             {year}

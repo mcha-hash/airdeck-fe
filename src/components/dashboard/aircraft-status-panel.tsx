@@ -60,10 +60,10 @@ const DUE_KIND_LABEL: Record<ServiceDueKind, LangMap> = {
 
 type DueTone = "critical" | "warn" | "muted";
 
+// 점검·만료 임박 배지 톤 — 시맨틱 토큰. dark: 팔레트 제거
 const DUE_TONE_CLASS: Record<DueTone, string> = {
-  critical:
-    "border-red-500/20 bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30",
-  warn: "border-yellow-500/20 bg-yellow-500/10 text-yellow-600 dark:bg-yellow-500/20 dark:text-yellow-500 dark:border-yellow-500/30",
+  critical: "border-destructive/20 bg-destructive/10 text-destructive",
+  warn: "border-warning/20 bg-warning/10 text-warning",
   muted: "text-muted-foreground",
 };
 
@@ -82,30 +82,31 @@ const GROUP_META: Record<
     iconClass: string;
   }
 > = {
+  // 그룹 아이콘 색 — 시맨틱 토큰. dark: 팔레트 제거
   AVAILABLE: {
     label: { ko: "가용", en: "Available" },
     icon: CheckCircle2,
-    iconClass: "text-green-600 dark:text-green-400",
+    iconClass: "text-success",
   },
   IN_FLIGHT: {
     label: { ko: "운항 중", en: "In-Flight" },
     icon: Plane,
-    iconClass: "text-blue-600 dark:text-blue-400",
+    iconClass: "text-info",
   },
   MAINTENANCE: {
     label: { ko: "정비", en: "Maintenance" },
     icon: Wrench,
-    iconClass: "text-yellow-600 dark:text-yellow-400",
+    iconClass: "text-warning",
   },
   GROUNDED: {
     label: { ko: "운항 정지", en: "Grounded" },
     icon: ShieldAlert,
-    iconClass: "text-red-600 dark:text-red-400",
+    iconClass: "text-destructive",
   },
   RETIRED: {
     label: { ko: "퇴역", en: "Retired" },
     icon: Archive,
-    iconClass: "text-slate-500 dark:text-slate-400",
+    iconClass: "text-muted-foreground",
   },
 };
 

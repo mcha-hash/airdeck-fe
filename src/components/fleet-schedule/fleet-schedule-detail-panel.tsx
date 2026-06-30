@@ -145,11 +145,12 @@ function ExpiryRow({ label, dateStr }: { label: string; dateStr?: string }) {
   const days = daysUntil(dateStr);
   let badge: React.ReactNode = null;
   if (dateStr && days !== null) {
+    // 만료(≤7일)=destructive, 임박(≤30일)=warning, 그 외=muted
     const tone =
       days <= 7
-        ? "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30"
+        ? "bg-destructive/10 text-destructive border-destructive/20"
         : days <= 30
-          ? "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30"
+          ? "bg-warning/10 text-warning border-warning/20"
           : "bg-muted text-muted-foreground border-border";
     badge = (
       <Badge
@@ -479,13 +480,14 @@ export function FleetScheduleDetailPanel({
   // 기체 상태 배지 색상
   function aircraftStatusColor(status: string | undefined): string {
     const s = (status ?? "").toUpperCase();
+    // IN_FLIGHT=success(운항중), MAINTENANCE=warning(점검), GROUNDED=destructive(운항불가), fallback=muted
     if (s === "IN_FLIGHT")
-      return "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30";
+      return "bg-success/10 text-success border-success/20";
     if (s === "MAINTENANCE")
-      return "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30";
+      return "bg-warning/10 text-warning border-warning/20";
     if (s === "GROUNDED")
-      return "bg-red-500/10 text-red-600 border-red-500/20 dark:bg-red-500/20 dark:text-red-400 dark:border-red-500/30";
-    return "bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30";
+      return "bg-destructive/10 text-destructive border-destructive/20";
+    return "bg-muted text-muted-foreground border-border";
   }
 
   // 제원·성능 칩 — 값이 있는 항목만 노출 (없는 필드는 생략해 "-" 잡음 방지).
@@ -580,7 +582,7 @@ export function FleetScheduleDetailPanel({
               {aircraft.status === "MAINTENANCE" && (
                 <Badge
                   variant="outline"
-                  className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30 flex items-center gap-1"
+                  className="text-xs bg-warning/10 text-warning border-warning/20 flex items-center gap-1"
                 >
                   <AlertTriangle className="h-3 w-3" />
                   {t({ ko: "점검 중", en: "Under Maintenance" })}
@@ -935,16 +937,16 @@ export function FleetScheduleDetailPanel({
                       type="button"
                       onClick={() => setShowPast((v) => !v)}
                       aria-pressed={showPast}
-                      className="w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15 dark:bg-amber-500/20 dark:border-amber-500/30"
+                      className="w-full flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors bg-warning/10 border-warning/20 hover:bg-warning/15"
                     >
-                      <EyeOff className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span className="flex-1 text-xs font-medium text-amber-700 dark:text-amber-500">
+                      <EyeOff className="h-4 w-4 text-warning shrink-0" />
+                      <span className="flex-1 text-xs font-medium text-warning">
                         {t({
                           ko: `지난 스케줄 ${pastCount}건이 숨겨져 있습니다`,
                           en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"} hidden`,
                         })}
                       </span>
-                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-500 shrink-0 underline underline-offset-2">
+                      <span className="text-xs font-semibold text-warning shrink-0 underline underline-offset-2">
                         {t({ ko: "모두 보기", en: "Show all" })}
                       </span>
                     </button>
@@ -1119,7 +1121,7 @@ export function FleetScheduleDetailPanel({
                                     {past ? (
                                       <Badge
                                         variant="outline"
-                                        className="bg-gray-500/10 text-gray-600 border-gray-500/20 dark:bg-gray-500/20 dark:text-gray-300 dark:border-gray-500/30 text-[10px] shrink-0"
+                                        className="bg-muted text-muted-foreground border-border text-[10px] shrink-0"
                                       >
                                         {t({ ko: "지남", en: "Past" })}
                                       </Badge>

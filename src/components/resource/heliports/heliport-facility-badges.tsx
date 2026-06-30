@@ -6,9 +6,12 @@ import { useLanguage } from "@/components/layout/language-provider";
 
 // 시설 배지 색상 상수 (style-guide §배지 톤: /10 배경, /20 테두리)
 export const FACILITY_BADGE_CLASSES = {
-  fuel:     "bg-amber-500/10 text-amber-600 border-amber-500/20",
-  night:    "bg-indigo-500/10 text-indigo-600 border-indigo-500/20",
-  obstacle: "bg-green-500/10 text-green-600 border-green-500/20",
+  // 급유(fuel): 시설 카테고리 → KEEP amber. dark: 변형 누락 보정.
+  fuel:     "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+  // 야간운항(night): 시설 카테고리 → KEEP indigo. dark: 변형 누락 보정.
+  night:    "bg-indigo-500/10 text-indigo-600 border-indigo-500/20 dark:bg-indigo-500/20 dark:text-indigo-400 dark:border-indigo-500/30",
+  // 장애물無(obstacle): 정상/안전 의미색 → success 토큰.
+  obstacle: "bg-success/10 text-success border-success/20",
 } as const;
 
 interface HeliportFacilityBadgesProps {
