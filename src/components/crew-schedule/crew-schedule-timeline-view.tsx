@@ -24,6 +24,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { REST_MINUTES, REST_HOURS } from "@/lib/crew-rest";
 import {
   Popover,
   PopoverContent,
@@ -149,6 +150,7 @@ interface DragState {
   hoverDateStr: string; // 현재 마우스가 위치한 날짜 셀 (이동 미발생 시 dayDateStr)
   hoverInvalid: boolean; // 잘못된 드롭 (다른 일자 셀, 이미 배정된 크루, 잠금 등)
   hoverReason: string; // hoverInvalid 사유 텍스트 (UI 표시용)
+  hoverWarn: string; // 비차단 경고 사유 (휴식 부족 등 — 배정은 허용하되 경고)
   previewStartMin: number; // ghost / 본체 미리보기 시작 분 (origStart + deltaMin)
   hoverSwapTargetId: string | null; // 겹침이 정확히 1건(동일 role, 잠금 해제, 적격)일 때 swap 후보 S_B.id
 }
@@ -371,6 +373,7 @@ export function CrewScheduleTimelineView({
       hoverDateStr: dayDateStr,
       hoverInvalid: false,
       hoverReason: "",
+      hoverWarn: "",
       previewStartMin: startMinutes,
       hoverSwapTargetId: null,
     });
@@ -390,22 +393,26 @@ export function CrewScheduleTimelineView({
     const overlaps = (s1: number, e1: number, s2: number, e2: number) =>
       !(e1 <= s2 || s1 >= e2);
 
-    // 크루 cid 가 schedule sch(고정 etd/eta) + 12h rest 를 자기 다른 운항/휴식과 충돌 없이 수행 가능한지.
+    // 크루 cid 가 schedule sch(고정 etd/eta) + 최소 휴식(REST_MINUTES) 을 자기 다른 운항/휴식과 충돌 없이 수행 가능한지.
     // excludeId: 충돌 검사에서 제외할 schedule id (=swap 으로 떠나는 운항).
     // schedulesByCrew 클로저 캡처. evaluateHover 의 rest/overlap 4종 규칙을 그대로 적용.
+    // hard = 실제 비행시간 겹침(이중배정, 차단). warn = 휴식(REST_MINUTES) 겹침(비차단 경고).
+    // 휴식 충돌은 연결편(같은 승무원 연속편)을 막아버리므로 BE trip 산출 전까지 advisory 로만 처리.
     const crewSlotHasConflict = (
       cid: string,
       sch: Schedule,
       excludeId: string,
-    ): boolean => {
+    ): { hard: boolean; warn: boolean } => {
       const date = sch.flightDate ?? "";
-      if (!date) return true;
+      if (!date) return { hard: true, warn: false };
       const sStart = timeToMinutes(formatLocalTime(sch.etd));
       const sEnd = timeToMinutes(formatLocalTime(sch.eta));
       const prevDay = shiftDateStr(date, -1);
       const nextDay = shiftDateStr(date, 1);
-      const newRestEnd = Math.min(sEnd + 720, 1440);
-      const newRestOverflow = Math.max(0, sEnd + 720 - 1440);
+      const newRestEnd = Math.min(sEnd + REST_MINUTES, 1440);
+      const newRestOverflow = Math.max(0, sEnd + REST_MINUTES - 1440);
+      let hard = false;
+      let warn = false;
 
       // 같은 날 다른 운항
       const sameCellSchedules = schedulesByCrew[cid]?.[date] ?? [];
@@ -415,10 +422,10 @@ export function CrewScheduleTimelineView({
         if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
         const etd = timeToMinutes(formatLocalTime(s.etd));
         const eta = timeToMinutes(formatLocalTime(s.eta));
-        if (overlaps(sStart, sEnd, etd, eta)) return true;
-        const restEnd = Math.min(eta + 720, 1440);
-        if (overlaps(sStart, sEnd, eta, restEnd)) return true;
-        if (overlaps(sEnd, newRestEnd, etd, eta)) return true;
+        if (overlaps(sStart, sEnd, etd, eta)) hard = true; // 실제 비행시간 겹침
+        const restEnd = Math.min(eta + REST_MINUTES, 1440);
+        if (overlaps(sStart, sEnd, eta, restEnd)) warn = true; // 휴식 겹침 → 경고
+        if (overlaps(sEnd, newRestEnd, etd, eta)) warn = true;
       }
       // 이전 일자 운항의 rest overflow
       const prevSchedules = schedulesByCrew[cid]?.[prevDay] ?? [];
@@ -427,9 +434,9 @@ export function CrewScheduleTimelineView({
         if (s.id === sch.id) continue;
         if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
         const eta = timeToMinutes(formatLocalTime(s.eta));
-        const overflow = eta + 720 - 1440;
+        const overflow = eta + REST_MINUTES - 1440;
         if (overflow <= 0) continue;
-        if (overlaps(sStart, sEnd, 0, overflow)) return true;
+        if (overlaps(sStart, sEnd, 0, overflow)) warn = true;
       }
       // 자기 새 rest 가 다음 날 운항과 겹치는 케이스
       if (newRestOverflow > 0) {
@@ -440,10 +447,10 @@ export function CrewScheduleTimelineView({
           if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
           const etd = timeToMinutes(formatLocalTime(s.etd));
           const eta = timeToMinutes(formatLocalTime(s.eta));
-          if (overlaps(0, newRestOverflow, etd, eta)) return true;
+          if (overlaps(0, newRestOverflow, etd, eta)) warn = true;
         }
       }
-      return false;
+      return { hard, warn };
     };
 
     // hover 셀이 드롭 가능한지 검사 — 같은 일자 + 잠금 통과 + 같은 employee 중복 미배정
@@ -454,7 +461,12 @@ export function CrewScheduleTimelineView({
       hoverDateStr: string,
       newStartMin: number,
       newEndMin: number,
-    ): { invalid: boolean; reason: string; swapTargetId: string | null } => {
+    ): {
+      invalid: boolean;
+      reason: string;
+      swapTargetId: string | null;
+      warn?: string;
+    } => {
       if (!hoverEmpNo || !hoverDateStr) {
         return {
           invalid: true,
@@ -551,6 +563,7 @@ export function CrewScheduleTimelineView({
             const schedAObj = safeSchedules.find(
               (s) => s.id === drag.scheduleId,
             );
+            let swapWarn = "";
             if (schedAObj) {
               const yConflict = crewSlotHasConflict(
                 hoverEmpNo,
@@ -562,22 +575,30 @@ export function CrewScheduleTimelineView({
                 candidateB,
                 drag.scheduleId,
               );
-              if (yConflict || xConflict) {
+              // 실제 비행시간 겹침(hard)만 차단. 휴식 겹침(warn)은 경고 후 교환 허용.
+              if (yConflict.hard || xConflict.hard) {
                 return {
                   invalid: true,
                   reason: t({
-                    ko: "교환 후 다른 운항·휴식과 겹칩니다.",
-                    en: "Swap would overlap another flight/rest.",
+                    ko: "교환 후 다른 운항과 겹칩니다.",
+                    en: "Swap would overlap another flight.",
                   }),
                   swapTargetId: null,
                 };
               }
+              if (yConflict.warn || xConflict.warn) {
+                swapWarn = t({
+                  ko: "교환 후 휴식 시간이 부족합니다.",
+                  en: "Swap leaves insufficient rest.",
+                });
+              }
             }
-            // 모든 조건 통과 → swap 후보
+            // 모든 조건 통과 → swap 후보 (휴식 부족 시 swapWarn 동반)
             return {
               invalid: false,
               reason: "",
               swapTargetId: candidateB.id ?? null,
+              warn: swapWarn || undefined,
             };
           }
         }
@@ -624,10 +645,13 @@ export function CrewScheduleTimelineView({
 
       const prevDay = shiftDateStr(hoverDateStr, -1);
       const nextDay = shiftDateStr(hoverDateStr, 1);
-      // 드래그 중인 schedule 의 새 rest 영역 — newEnd 부터 12h, 자정에서 cap.
+      // 드래그 중인 schedule 의 새 rest 영역 — newEnd 부터 최소 휴식(REST_MINUTES), 자정에서 cap.
       // overflow > 0 이면 다음 날 [0, overflow) 까지 이어짐.
-      const newRestEnd = Math.min(newEndMin + 720, 1440);
-      const newRestOverflow = Math.max(0, newEndMin + 720 - 1440);
+      const newRestEnd = Math.min(newEndMin + REST_MINUTES, 1440);
+      const newRestOverflow = Math.max(0, newEndMin + REST_MINUTES - 1440);
+      // 휴식(REST_MINUTES) 겹침은 차단하지 않고 경고만 수집 — 연결편(연속편) 배정을 막지 않기 위함.
+      // 실제 비행시간 겹침(이중배정)만 invalid 로 차단한다.
+      let restWarn = "";
       for (const crewId of newCrewIds) {
         // 같은 셀의 다른 운항 + 그 운항의 rest 영역
         const sameCellSchedules = schedulesByCrew[crewId]?.[hoverDateStr] ?? [];
@@ -646,28 +670,20 @@ export function CrewScheduleTimelineView({
               swapTargetId: null,
             };
           }
-          const restEnd = Math.min(eta + 720, 1440);
-          if (overlaps(newStartMin, newEndMin, eta, restEnd)) {
-            return {
-              invalid: true,
-              reason: t({
-                ko: `${crewNameOf(crewId)} 의 다른 운항 휴식 시간과 겹칩니다.`,
-                en: `Overlaps rest period on ${crewNameOf(crewId)}.`,
-              }),
-              swapTargetId: null,
-            };
+          const restEnd = Math.min(eta + REST_MINUTES, 1440);
+          if (overlaps(newStartMin, newEndMin, eta, restEnd) && !restWarn) {
+            restWarn = t({
+              ko: `${crewNameOf(crewId)} 의 다른 운항 휴식 시간과 겹칩니다.`,
+              en: `Overlaps rest period on ${crewNameOf(crewId)}.`,
+            });
           }
           // 드래그 schedule 의 자기 새 rest 가 같은 셀 다른 운항 시간과 겹치는 케이스
           // (앞 스케줄을 뒤로 옮길 때 자기 rest 가 뒤 스케줄을 덮는 시나리오)
-          if (overlaps(newEndMin, newRestEnd, etd, eta)) {
-            return {
-              invalid: true,
-              reason: t({
-                ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다른 운항과 겹칩니다.`,
-                en: `New rest period overlaps another flight on ${crewNameOf(crewId)}.`,
-              }),
-              swapTargetId: null,
-            };
+          if (overlaps(newEndMin, newRestEnd, etd, eta) && !restWarn) {
+            restWarn = t({
+              ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다른 운항과 겹칩니다.`,
+              en: `New rest period overlaps another flight on ${crewNameOf(crewId)}.`,
+            });
           }
         }
         // 이전 일자 운항의 rest overflow
@@ -676,17 +692,13 @@ export function CrewScheduleTimelineView({
           if (s.id === drag.scheduleId) continue;
           if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
           const eta = timeToMinutes(formatLocalTime(s.eta));
-          const overflow = eta + 720 - 1440;
+          const overflow = eta + REST_MINUTES - 1440;
           if (overflow <= 0) continue;
-          if (overlaps(newStartMin, newEndMin, 0, overflow)) {
-            return {
-              invalid: true,
-              reason: t({
-                ko: `${crewNameOf(crewId)} 의 이전 운항 휴식 시간과 겹칩니다.`,
-                en: `Overlaps previous flight's rest on ${crewNameOf(crewId)}.`,
-              }),
-              swapTargetId: null,
-            };
+          if (overlaps(newStartMin, newEndMin, 0, overflow) && !restWarn) {
+            restWarn = t({
+              ko: `${crewNameOf(crewId)} 의 이전 운항 휴식 시간과 겹칩니다.`,
+              en: `Overlaps previous flight's rest on ${crewNameOf(crewId)}.`,
+            });
           }
         }
         // 드래그 schedule 의 자기 새 rest 가 자정 넘어 다음 날 운항과 겹치는 케이스
@@ -697,20 +709,21 @@ export function CrewScheduleTimelineView({
             if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
             const etd = timeToMinutes(formatLocalTime(s.etd));
             const eta = timeToMinutes(formatLocalTime(s.eta));
-            if (overlaps(0, newRestOverflow, etd, eta)) {
-              return {
-                invalid: true,
-                reason: t({
-                  ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다음 날 운항과 겹칩니다.`,
-                  en: `New rest period overlaps next-day flight on ${crewNameOf(crewId)}.`,
-                }),
-                swapTargetId: null,
-              };
+            if (overlaps(0, newRestOverflow, etd, eta) && !restWarn) {
+              restWarn = t({
+                ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다음 날 운항과 겹칩니다.`,
+                en: `New rest period overlaps next-day flight on ${crewNameOf(crewId)}.`,
+              });
             }
           }
         }
       }
-      return { invalid: false, reason: "", swapTargetId: null };
+      return {
+        invalid: false,
+        reason: "",
+        swapTargetId: null,
+        warn: restWarn || undefined,
+      };
     };
 
     const onMove = (e: MouseEvent) => {
@@ -756,12 +769,13 @@ export function CrewScheduleTimelineView({
         }
       }
       const newEndMin = previewStartMin + drag.duration;
-      const { invalid, reason, swapTargetId } = evaluateHover(
+      const { invalid, reason, swapTargetId, warn } = evaluateHover(
         hoverEmpNo,
         hoverDateStr,
         previewStartMin,
         newEndMin,
       );
+      const warnStr = warn ?? "";
 
       if (
         deltaMin === drag.deltaMin &&
@@ -770,6 +784,7 @@ export function CrewScheduleTimelineView({
         nextHoverDateStr === drag.hoverDateStr &&
         invalid === drag.hoverInvalid &&
         reason === drag.hoverReason &&
+        warnStr === drag.hoverWarn &&
         previewStartMin === drag.previewStartMin &&
         swapTargetId === drag.hoverSwapTargetId
       ) {
@@ -785,6 +800,7 @@ export function CrewScheduleTimelineView({
               hoverDateStr: nextHoverDateStr,
               hoverInvalid: invalid,
               hoverReason: reason,
+              hoverWarn: warnStr,
               previewStartMin,
               hoverSwapTargetId: swapTargetId,
             }
@@ -812,6 +828,11 @@ export function CrewScheduleTimelineView({
       if (drag.hoverInvalid) {
         setDrag(null);
         return;
+      }
+
+      // 휴식 부족 등 비차단 경고 — 배정/교환은 진행하되 사용자에게 경고를 남긴다.
+      if (drag.hoverWarn) {
+        toast.warning(drag.hoverWarn);
       }
 
       // mouseup 직후의 click 이벤트가 PopoverTrigger 를 열지 않도록 차단
@@ -1357,7 +1378,7 @@ export function CrewScheduleTimelineView({
                   "repeating-linear-gradient(45deg, rgba(148,163,184,0.4) 0 3px, rgba(148,163,184,0.1) 3px 6px)",
               }}
             />
-            <span>{t({ ko: "12h 휴식", en: "12h Rest" })}</span>
+            <span>{t({ ko: `${REST_HOURS}h 휴식`, en: `${REST_HOURS}h Rest` })}</span>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-0.5 bg-red-500/70 shrink-0" />
@@ -1617,7 +1638,7 @@ export function CrewScheduleTimelineView({
                                   />
                                 )}
 
-                                {/* Rest block — 이 셀의 운항 ETA 부터 12h 휴식 영역 (자정 넘으면 다음 셀에서 이어 그림) */}
+                                {/* Rest block — 이 셀의 운항 ETA 부터 최소 휴식(REST_MINUTES) 영역 (자정 넘으면 다음 셀에서 이어 그림) */}
                                 {daySchedules
                                   .filter(
                                     (s) =>
@@ -1629,7 +1650,7 @@ export function CrewScheduleTimelineView({
                                     if (!etaHhmm) return null;
                                     const etaMin = timeToMinutes(etaHhmm);
                                     const restEnd = Math.min(
-                                      etaMin + 720,
+                                      etaMin + REST_MINUTES,
                                       1440,
                                     );
                                     const widthMin = restEnd - etaMin;
@@ -1645,14 +1666,14 @@ export function CrewScheduleTimelineView({
                                             "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                         }}
                                         title={t({
-                                          ko: "12시간 휴식 (이동 불가)",
-                                          en: "12h rest (locked)",
+                                          ko: `${REST_HOURS}시간 휴식 (이동 불가)`,
+                                          en: `${REST_HOURS}h rest (locked)`,
                                         })}
                                       />
                                     );
                                   })}
 
-                                {/* 이전 날 운항의 rest overflow — 이 셀 0:00 부터 (ETA+720-1440) 까지 */}
+                                {/* 이전 날 운항의 rest overflow — 이 셀 0:00 부터 (ETA+REST_MINUTES-1440) 까지 */}
                                 {(() => {
                                   const prevDay = format(
                                     addDays(day, -1),
@@ -1670,7 +1691,7 @@ export function CrewScheduleTimelineView({
                                       const etaHhmm = formatLocalTime(s.eta);
                                       if (!etaHhmm) return null;
                                       const etaMin = timeToMinutes(etaHhmm);
-                                      const overflow = etaMin + 720 - 1440;
+                                      const overflow = etaMin + REST_MINUTES - 1440;
                                       if (overflow <= 0) return null;
                                       return (
                                         <div
@@ -1683,8 +1704,8 @@ export function CrewScheduleTimelineView({
                                               "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                           }}
                                           title={t({
-                                            ko: "이전 운항의 12시간 휴식 (이동 불가)",
-                                            en: "12h rest (locked)",
+                                            ko: `이전 운항의 ${REST_HOURS}시간 휴식 (이동 불가)`,
+                                            en: `${REST_HOURS}h rest (locked)`,
                                           })}
                                         />
                                       );
@@ -1700,7 +1721,9 @@ export function CrewScheduleTimelineView({
                                       "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm border-2 border-dashed pointer-events-none z-10",
                                       drag.hoverInvalid
                                         ? "bg-destructive/15 border-destructive/60"
-                                        : "bg-primary/15 border-primary/60",
+                                        : drag.hoverWarn
+                                          ? "bg-warning/15 border-warning/60"
+                                          : "bg-primary/15 border-primary/60",
                                     )}
                                     style={{
                                       left: `${(drag.previewStartMin / 1440) * 100}%`,
@@ -1740,9 +1763,11 @@ export function CrewScheduleTimelineView({
                                           "absolute -translate-x-1/2 -translate-y-full z-50 px-2 py-0.5 rounded text-xs whitespace-nowrap shadow-lg pointer-events-none",
                                           drag.hoverInvalid && drag.hoverReason
                                             ? "bg-destructive text-destructive-foreground"
-                                            : isSwapCandidate
-                                              ? "bg-primary text-primary-foreground font-medium"
-                                              : "bg-foreground text-background font-mono tabular-nums",
+                                            : drag.hoverWarn
+                                              ? "bg-warning text-warning-foreground font-medium"
+                                              : isSwapCandidate
+                                                ? "bg-primary text-primary-foreground font-medium"
+                                                : "bg-foreground text-background font-mono tabular-nums",
                                         )}
                                         style={{
                                           left: `${((start + drag.duration / 2) / 1440) * 100}%`,
@@ -1751,7 +1776,9 @@ export function CrewScheduleTimelineView({
                                       >
                                         {drag.hoverInvalid && drag.hoverReason
                                           ? drag.hoverReason
-                                          : isSwapCandidate
+                                          : drag.hoverWarn
+                                            ? drag.hoverWarn
+                                            : isSwapCandidate
                                             ? t({
                                                 ko: `교환: ${origCrewName} ↔ ${hoverCrewName}`,
                                                 en: `Swap: ${origCrewName} ↔ ${hoverCrewName}`,

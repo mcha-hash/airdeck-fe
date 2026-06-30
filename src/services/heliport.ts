@@ -173,6 +173,9 @@ export function useAddClearance(heliportId: string) {
     mutationFn: (body: ClearanceRequest) => addClearance(heliportId, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: heliportKeys.clearances(heliportId) });
+      // BE 가 허가 변경 시 헬기장 status(Type B) 즉시 재계산 → 헬기장 재조회.
+      qc.invalidateQueries({ queryKey: heliportKeys.lists() });
+      qc.invalidateQueries({ queryKey: heliportKeys.detail(heliportId) });
     },
   });
 }
@@ -189,6 +192,9 @@ export function useUpdateClearance(heliportId: string) {
     }) => updateClearance(heliportId, clearanceId, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: heliportKeys.clearances(heliportId) });
+      // BE 가 허가 변경 시 헬기장 status(Type B) 즉시 재계산 → 헬기장 재조회.
+      qc.invalidateQueries({ queryKey: heliportKeys.lists() });
+      qc.invalidateQueries({ queryKey: heliportKeys.detail(heliportId) });
     },
   });
 }
@@ -200,6 +206,9 @@ export function useDeleteClearance(heliportId: string) {
       deleteClearance(heliportId, clearanceId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: heliportKeys.clearances(heliportId) });
+      // BE 가 허가 변경 시 헬기장 status(Type B) 즉시 재계산 → 헬기장 재조회.
+      qc.invalidateQueries({ queryKey: heliportKeys.lists() });
+      qc.invalidateQueries({ queryKey: heliportKeys.detail(heliportId) });
     },
   });
 }

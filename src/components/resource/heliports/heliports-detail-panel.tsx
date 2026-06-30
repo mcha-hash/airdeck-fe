@@ -52,6 +52,8 @@ import {
   type ClearanceRequest,
 } from "@/services/heliport";
 import { Badge } from "@/components/ui/badge";
+import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import { useEnumOptions } from "@/services/enums";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -210,6 +212,8 @@ export function HeliportsDetailPanel({
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
   const { theme } = useTheme();
+  // ICAO 코드 enum (Type A 코드 선택용) — GET /enums 카탈로그.
+  const icaoCodeOptions = useEnumOptions("icaoCode");
   const [mapError, setMapError] = React.useState<string | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(
     theme === "dark" ? STYLE_DARK : STYLE_LIGHT
@@ -548,7 +552,7 @@ export function HeliportsDetailPanel({
   // Clearances
   const clearancesQuery = useClearances(heliport?.id ?? null);
 
-  // Type B: 인가 유효기간으로 status 자동 도출 후 formData.status 동기화
+  // Type B: 허가 유효기간으로 status 자동 도출 후 formData.status 동기화
   React.useEffect(() => {
     if (!isTypeB) return;
     const today = todayInTz();
@@ -612,7 +616,7 @@ export function HeliportsDetailPanel({
         memo: newClearance.memo?.trim() || undefined,
       });
       resetClearanceForm();
-      toast.success(t({ ko: "인가가 추가되었습니다.", en: "Clearance added successfully." }));
+      toast.success(t({ ko: "허가가 추가되었습니다.", en: "Clearance added successfully." }));
     } catch {
       // noop
     }
@@ -647,7 +651,7 @@ export function HeliportsDetailPanel({
           memo: editingClearance.memo?.trim() || undefined,
         },
       });
-      toast.success(t({ ko: "인가가 수정되었습니다.", en: "Clearance updated successfully." }));
+      toast.success(t({ ko: "허가가 수정되었습니다.", en: "Clearance updated successfully." }));
     } catch {
       // noop
     }
@@ -673,7 +677,7 @@ export function HeliportsDetailPanel({
           onClose();
         }}
       />
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <MapPin className="h-5 w-5 text-primary" />
@@ -687,12 +691,13 @@ export function HeliportsDetailPanel({
               : `Heliport ID: ${heliport?.id ?? "-"}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && heliport?.id ? (
             <Button
               type="button"
               variant="destructive"
               size="sm"
+              className="max-md:h-10 max-md:w-10"
               disabled={isBusy || !canWrite("resource")}
               onClick={() => setDeleteOpen(true)}
             >
@@ -703,7 +708,7 @@ export function HeliportsDetailPanel({
               )}
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <Button type="button" variant="ghost" size="sm" className="max-md:h-10 max-md:w-10" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -719,15 +724,16 @@ export function HeliportsDetailPanel({
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
           <div className="flex-none px-4 pt-3 pb-2">
-            {/* 탭 개수: 프로필+위치+시설(3) + 인가(조건부) + 시스템(조건부) */}
+            {/* 탭 개수: 프로필+위치+시설(3) + 허가(조건부) + 시스템(조건부) */}
             {(() => {
               const showClearancesTab = !isCreating && !isTypeA;
               const showSystemTab = !isCreating;
-              const colCount = 3 + (showClearancesTab ? 1 : 0) + (showSystemTab ? 1 : 0);
               return (
                 <TabsList className={cn(
-                  "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0",
-                  `md:grid md:grid-cols-${colCount} md:overflow-visible`
+                  "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible",
+                  showClearancesTab && showSystemTab ? "md:grid md:grid-cols-5" :
+                  showClearancesTab || showSystemTab ? "md:grid md:grid-cols-4" :
+                  "md:grid md:grid-cols-3"
                 )}>
                   <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
                   <TabsTrigger value="geographic">{t({ ko: "위치", en: "Geographic" })}</TabsTrigger>
@@ -735,8 +741,8 @@ export function HeliportsDetailPanel({
                   {showClearancesTab ? (
                     <TabsTrigger value="clearances">
                       {clearancesQuery.isPending
-                        ? t({ ko: "인가", en: "Clearances" })
-                        : `${t({ ko: "인가", en: "Clearances" })} (${clearancesQuery.data?.length ?? 0})`}
+                        ? t({ ko: "허가", en: "Clearances" })
+                        : `${t({ ko: "허가", en: "Clearances" })} (${clearancesQuery.data?.length ?? 0})`}
                     </TabsTrigger>
                   ) : null}
                   {showSystemTab ? (
@@ -875,12 +881,18 @@ export function HeliportsDetailPanel({
                     {isTypeA ? (
                       <div className="space-y-1.5">
                         <Label htmlFor="icaoCode" className="text-xs font-medium text-muted-foreground">{t({ ko: "ICAO 코드", en: "ICAO Code" })}</Label>
-                        <Input
-                          id="icaoCode"
+                        <SearchableCombobox<string>
+                          items={icaoCodeOptions}
                           value={formData.icaoCode ?? ""}
-                          onChange={(e) => update("icaoCode", e.target.value || undefined)}
-                          placeholder="RKSI"
-                          className="h-9 text-sm font-mono"
+                          onChange={(key) => update("icaoCode", key || undefined)}
+                          getKey={(c) => c}
+                          getSearchText={(c) => c}
+                          renderItem={(c) => c}
+                          placeholder={t({ ko: "선택", en: "Select" })}
+                          searchPlaceholder={t({ ko: "ICAO 코드 검색…", en: "Search ICAO…" })}
+                          emptyMessage={t({ ko: "결과 없음", en: "No matches" })}
+                          className="font-mono"
+                          data-testid="icaoCode"
                         />
                       </div>
                     ) : null}
@@ -1218,9 +1230,9 @@ export function HeliportsDetailPanel({
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-base font-semibold flex items-center gap-2 text-foreground">
                         <ShieldCheck className="h-4 w-4 text-primary" />
-                        {t({ ko: "인가", en: "Clearances" })}
+                        {t({ ko: "허가", en: "Clearances" })}
                       </h3>
-                      {!showClearanceForm ? (
+                      {canWrite("resource") && !showClearanceForm ? (
                         <Button
                           type="button"
                           size="sm"
@@ -1232,22 +1244,22 @@ export function HeliportsDetailPanel({
                           data-testid="clearance-add-toggle"
                         >
                           <Plus className="mr-1.5 h-3.5 w-3.5" />
-                          {t({ ko: "인가 추가", en: "Add Clearance" })}
+                          {t({ ko: "허가 추가", en: "Add Clearance" })}
                         </Button>
                       ) : null}
                     </div>
 
-                    {/* 인가 목록 */}
+                    {/* 허가 목록 */}
                     {clearancesQuery.isPending ? (
                       <p className="text-xs text-muted-foreground">
-                        {t({ ko: "인가 불러오는 중…", en: "Loading clearances…" })}
+                        {t({ ko: "허가 불러오는 중…", en: "Loading clearances…" })}
                       </p>
                     ) : (
                       <div className="space-y-3" data-testid="clearance-list">
                         {(clearancesQuery.data ?? []).length === 0 ? (
                           <p className="text-xs text-muted-foreground italic">
                             {t({
-                              ko: '등록된 인가가 없습니다. "인가 추가" 로 시작하세요.',
+                              ko: '등록된 허가가 없습니다. "허가 추가" 로 시작하세요.',
                               en: 'No clearances registered. Start with "Add Clearance".',
                             })}
                           </p>
@@ -1349,7 +1361,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-type-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "인가 종류 *", en: "Clearance Type *" })}
+                                          {t({ ko: "허가 종류 *", en: "Clearance Type *" })}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-type-${c.id}`}
@@ -1365,7 +1377,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-no-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "인가 번호", en: "Clearance No" })}
+                                          {t({ ko: "허가 번호", en: "Clearance No" })}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-no-${c.id}`}
@@ -1492,7 +1504,7 @@ export function HeliportsDetailPanel({
                                         size="sm"
                                         className="text-destructive hover:text-destructive"
                                         onClick={handleDeleteSelectedClearance}
-                                        disabled={deleteClearance.isPending}
+                                        disabled={deleteClearance.isPending || !canWrite("resource")}
                                       >
                                         <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                                         {t({ ko: "삭제", en: "Delete" })}
@@ -1513,7 +1525,8 @@ export function HeliportsDetailPanel({
                                           onClick={handleSaveClearance}
                                           disabled={
                                             !editingClearance.clearanceType?.trim() ||
-                                            updateClearance.isPending
+                                            updateClearance.isPending ||
+                                            !canWrite("resource")
                                           }
                                         >
                                           {updateClearance.isPending ? (
@@ -1534,11 +1547,11 @@ export function HeliportsDetailPanel({
                       </div>
                     )}
 
-                    {/* 인가 생성 폼 */}
+                    {/* 허가 생성 폼 */}
                     {showClearanceForm ? (
                       <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
                         <h4 className="text-sm font-semibold text-foreground">
-                          {t({ ko: "새 인가 등록", en: "New Clearance" })}
+                          {t({ ko: "새 허가 등록", en: "New Clearance" })}
                         </h4>
                         <FormGrid cols={2} gap="sm">
                           <div className="space-y-1.5">
@@ -1546,7 +1559,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-type"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "인가 종류 *", en: "Clearance Type *" })}
+                              {t({ ko: "허가 종류 *", en: "Clearance Type *" })}
                             </Label>
                             <Input
                               id="new-clearance-type"
@@ -1566,7 +1579,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-no"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "인가 번호", en: "Clearance No" })}
+                              {t({ ko: "허가 번호", en: "Clearance No" })}
                             </Label>
                             <Input
                               id="new-clearance-no"
@@ -1682,7 +1695,8 @@ export function HeliportsDetailPanel({
                             onClick={handleAddClearance}
                             disabled={
                               !newClearance.clearanceType?.trim() ||
-                              addClearance.isPending
+                              addClearance.isPending ||
+                              !canWrite("resource")
                             }
                             data-testid="clearance-submit"
                           >

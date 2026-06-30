@@ -13,7 +13,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CompanyCombobox } from "@/components/common/domain-comboboxes";
+import {
+  CompanyCombobox,
+  AircraftCombobox,
+  HeliportCombobox,
+} from "@/components/common/domain-comboboxes";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Loader2,
@@ -58,8 +62,7 @@ import {
 } from "@/services/schedule";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/types";
-import { useHeliportList } from "@/services/heliport";
-import { useAircraftList, excludeRetiredAircraft } from "@/services/aircraft";
+import { useAircraftList } from "@/services/aircraft";
 import { useCrewList } from "@/services/crew";
 import { reservationSchema, flattenIssues } from "@/lib/form-validation";
 import { findCrewBySeat } from "@/lib/crew-seat";
@@ -306,11 +309,6 @@ export function ReservationDetailPanel({
   const deleteScheduleMutation = useDeleteSchedule();
 
   // 폼 select 소스
-  const heliportsQuery = useHeliportList({});
-  const heliports = (heliportsQuery.data ?? []).filter(
-    (h): h is NonNullable<typeof h> & { heliportCode: string } =>
-      typeof h.heliportCode === "string" && h.heliportCode.length > 0,
-  );
   const aircraftsQuery = useAircraftList({});
   const aircrafts = (aircraftsQuery.data ?? []).filter(
     (a): a is NonNullable<typeof a> & { registrationNo: string } =>
@@ -965,7 +963,7 @@ export function ReservationDetailPanel({
         reservationRangeStart={scheduleDateMin || undefined}
         reservationRangeEnd={scheduleDateMax || undefined}
       />
-      <div className="flex-none flex items-center justify-between border-b border-border p-4">
+      <div className="flex-none flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
@@ -979,11 +977,11 @@ export function ReservationDetailPanel({
               : (detail?.contractNo ?? "-")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && reservationId && detail && (
             <>
               {/* 상태 변경 — 현재 상태 → Select → (CANCELED 시 사유 다이얼로그) → 적용 버튼. schedule 패널과 동일 컨벤션. */}
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <StatusBadge config={RESERVATION_STATUS} value={currentStatus} />
                 <ArrowRight className="h-3.5 w-3.5 text-muted-foreground flex-none" />
                 <Select value={displayedSelectValue} onValueChange={setNextStatus}>
@@ -1049,8 +1047,9 @@ export function ReservationDetailPanel({
           <div className="px-4 mt-4 mb-4 flex-none">
             <TabsList
               className={cn(
-                "grid w-full",
-                isCreating ? "grid-cols-3" : "grid-cols-4",
+                // 모바일: 가로 스크롤(라벨 겹침 방지) / md+: 균등 grid. heliports 상세와 동일 패턴.
+                "flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible",
+                isCreating ? "md:grid md:grid-cols-3" : "md:grid md:grid-cols-4",
               )}
             >
               <TabsTrigger value="profile">
@@ -1353,47 +1352,16 @@ export function ReservationDetailPanel({
                             <Label className="text-sm">
                               {t({ ko: "항공기 *", en: "Aircraft *" })}
                             </Label>
-                            <Select
+                            <AircraftCombobox
                               value={scheduleForm.aircraftId}
-                              onValueChange={(v) =>
+                              onChange={(v) =>
                                 setScheduleForm({
                                   ...scheduleForm,
                                   aircraftId: v,
                                 })
                               }
-                              disabled={aircraftsQuery.isPending}
-                            >
-                              <SelectTrigger className="h-8 text-sm">
-                                <SelectValue
-                                  placeholder={
-                                    aircraftsQuery.isPending
-                                      ? "Loading..."
-                                      : "Select aircraft"
-                                  }
-                                />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {/* 퇴역(RETIRED) 기체 제외, 단 이미 배정된 기체는 유지(편집 호환) */}
-                                {excludeRetiredAircraft(
-                                  aircrafts,
-                                  scheduleForm.aircraftId,
-                                ).map((a) => (
-                                  <SelectItem
-                                    key={a.registrationNo}
-                                    value={a.registrationNo}
-                                  >
-                                    <span className="font-mono">
-                                      {a.registrationNo}
-                                    </span>
-                                    {a.aircraftModel ? (
-                                      <span className="text-muted-foreground ml-2">
-                                        {a.aircraftModel}
-                                      </span>
-                                    ) : null}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              className="h-8"
+                            />
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-sm">
@@ -1423,43 +1391,16 @@ export function ReservationDetailPanel({
                                 en: "Departure Heliport *",
                               })}
                             </Label>
-                            <Select
+                            <HeliportCombobox
                               value={scheduleForm.departureHeliportId}
-                              onValueChange={(v) =>
+                              onChange={(v) =>
                                 setScheduleForm({
                                   ...scheduleForm,
                                   departureHeliportId: v,
                                 })
                               }
-                              disabled={heliportsQuery.isPending}
-                            >
-                              <SelectTrigger className="h-8 text-sm">
-                                <SelectValue
-                                  placeholder={
-                                    heliportsQuery.isPending
-                                      ? "Loading..."
-                                      : "Select heliport"
-                                  }
-                                />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {heliports.map((h) => (
-                                  <SelectItem
-                                    key={h.heliportCode}
-                                    value={h.heliportCode}
-                                  >
-                                    <span className="font-mono">
-                                      {h.heliportCode}
-                                    </span>
-                                    {h.heliportName ? (
-                                      <span className="text-muted-foreground ml-2">
-                                        {h.heliportName}
-                                      </span>
-                                    ) : null}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              className="h-8"
+                            />
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-sm">
@@ -1468,43 +1409,16 @@ export function ReservationDetailPanel({
                                 en: "Arrival Heliport *",
                               })}
                             </Label>
-                            <Select
+                            <HeliportCombobox
                               value={scheduleForm.arrivalHeliportId}
-                              onValueChange={(v) =>
+                              onChange={(v) =>
                                 setScheduleForm({
                                   ...scheduleForm,
                                   arrivalHeliportId: v,
                                 })
                               }
-                              disabled={heliportsQuery.isPending}
-                            >
-                              <SelectTrigger className="h-8 text-sm">
-                                <SelectValue
-                                  placeholder={
-                                    heliportsQuery.isPending
-                                      ? "Loading..."
-                                      : "Select heliport"
-                                  }
-                                />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {heliports.map((h) => (
-                                  <SelectItem
-                                    key={h.heliportCode}
-                                    value={h.heliportCode}
-                                  >
-                                    <span className="font-mono">
-                                      {h.heliportCode}
-                                    </span>
-                                    {h.heliportName ? (
-                                      <span className="text-muted-foreground ml-2">
-                                        {h.heliportName}
-                                      </span>
-                                    ) : null}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              className="h-8"
+                            />
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-sm">ETD</Label>

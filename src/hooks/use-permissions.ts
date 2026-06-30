@@ -20,7 +20,7 @@ export type AccessLevel = "none" | "read" | "write";
 
 // BE 확정 역할 체계: ADMIN / OPERATOR / VIEWER (auth /me 의 roles 문자열 기준).
 // - ADMIN: 전 모듈 write (관리·로그·설정 포함)
-// - OPERATOR: 운영(예약·운항·승무원·문서) write + 리소스 read. 설정·로그·관리는 none.
+// - OPERATOR: 운영(예약·운항·승무원·문서) + 리소스 write. 설정·로그·관리는 none.
 // - VIEWER: 전역 read. 설정·로그·관리는 none.
 // 개인 설정(userSettings)은 모든 역할이 write (본인 환경 관리).
 export const PERMISSION_MATRIX: Record<
@@ -46,7 +46,7 @@ export const PERMISSION_MATRIX: Record<
     schedule: "write",
     crewSchedule: "write",
     documentation: "write",
-    resource: "read",
+    resource: "write",
     setting: "none",
     userSettings: "write",
     logs: "none",

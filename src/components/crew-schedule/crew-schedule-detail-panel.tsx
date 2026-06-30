@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { REST_MINUTES, REST_HOURS } from "@/lib/crew-rest";
 import type { Crew } from "@/services/crew";
 import { useCrewDetail, useCrewDutyTime, useCrewPhoto, useDutyLimits } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
@@ -715,7 +716,7 @@ export function CrewScheduleDetailPanel({
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible md:grid md:grid-cols-6">
             <TabsTrigger value="profile">
               {t({ ko: "프로필", en: "Profile" })}
             </TabsTrigger>
@@ -807,7 +808,7 @@ export function CrewScheduleDetailPanel({
                   );
                   if (!Number.isNaN(base.getTime())) {
                     nextAvailableDate = new Date(
-                      base.getTime() + 12 * 60 * 60 * 1000,
+                      base.getTime() + REST_MINUTES * 60 * 1000,
                     );
                   }
                 }
@@ -995,8 +996,8 @@ export function CrewScheduleDetailPanel({
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {t({
-                        ko: "최종 ETA + 12h 최소 휴식 기준",
-                        en: "Based on last ETA + 12h minimum rest",
+                        ko: `최종 ETA + ${REST_HOURS}h 최소 휴식 기준`,
+                        en: `Based on last ETA + ${REST_HOURS}h minimum rest`,
                       })}
                     </p>
                   </div>
@@ -1800,7 +1801,7 @@ export function CrewScheduleDetailPanel({
                     className="h-7 px-2 text-xs"
                     onClick={() => setCertKind("experience")}
                   >
-                    {t({ ko: "경력 증명서", en: "Experience Cert" })}
+                    {t({ ko: "경험 증명", en: "Experience Cert" })}
                     {(experienceFilesQuery.data?.length ?? 0) > 0 && (
                       <Badge
                         variant="outline"
@@ -2121,6 +2122,7 @@ export function CrewScheduleDetailPanel({
           !empNo ? t({ ko: "사번 없음", en: "No employee no." }) : undefined
         }
         testIdPrefix="flight-career-certificate"
+        pdfOrientation="landscape"
         rightPanel={
           <>
             <div className="rounded-lg border bg-card p-3 space-y-1.5 mx-1">
