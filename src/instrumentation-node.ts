@@ -21,3 +21,7 @@ process.on("uncaughtException", (err) => {
   );
   process.exit(1);
 });
+
+// side-effect 전용 모듈이지만 top-level import/export 가 없으면 isolatedModules 가
+// "모듈 아님"으로 판정해 동적 import 가 타입 에러가 난다 → 빈 export 로 모듈화.
+export {};
