@@ -32,6 +32,10 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# Next standalone(server.js)이 읽는 keepAlive. 미설정 시 Node 기본 5s 라 nginx upstream
+# keepalive 보다 짧아 커넥션 재사용 레이스(간헐 502 "upstream prematurely closed") 유발 가능.
+# nginx keepalive 보다 크게 잡아 닫는 주체를 프록시로 고정(효과는 nginx 가 upstream keepalive 켠 경우).
+ENV KEEP_ALIVE_TIMEOUT=65000
 
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs
