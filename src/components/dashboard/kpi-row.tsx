@@ -30,7 +30,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { useScheduleList, type Schedule } from "@/services/schedule";
 import { useReservationList } from "@/services/reservation";
 import { useAircraftList } from "@/services/aircraft";
-import { useCrewList, useCrewDutyLimitsSummary } from "@/services/crew";
+import { useCrewList, type DutyLimit } from "@/services/crew";
 import { useAllClearances } from "@/services/heliport";
 import { DashboardKpiCard } from "./dashboard-kpi-card";
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
@@ -224,13 +224,11 @@ export function KpiRow() {
   const _currencyItems = findCurrencyAttention(currencySummary);
   const currencyAttention = { items: _currencyItems, ...bucketCurrency(_currencyItems) };
 
-  // 근무시간 한도 — BE 일괄 summary 엔드포인트 부재로 employeeNo 별 fan-out (staleTime 캐시).
-  // 추후 /crew-members/duty-limits-summary 제공 시 단일 호출로 교체.
-  const dutyLimitEmployeeNos = (crewQuery.data ?? [])
-    .map((c) => c.employeeNo)
-    .filter((e): e is string => Boolean(e));
-  const dutyLimitsSummary = useCrewDutyLimitsSummary(dutyLimitEmployeeNos);
-  const _dutyLimitItems = findDutyLimitAttention(dutyLimitsSummary.data);
+  // TODO(BE): useCrewDutyLimitsSummary() 연동 — /crew-members/duty-limits-summary 미반영.
+  // 일괄 endpoint 부재로 승무원 1명당 duty-limits N콜 fan-out 이 발생해 대시보드 진입마다
+  // 요청이 폭증했다. 엔드포인트 머지 전까지 빈 목록 → KPI 는 "데이터 없음" default (자격유지 KPI 와 동일).
+  const dutyLimitSummary: DutyLimit[] = [];
+  const _dutyLimitItems = findDutyLimitAttention(dutyLimitSummary);
   const dutyLimit = {
     items: _dutyLimitItems,
     ...bucketDutyLimit(_dutyLimitItems),
@@ -296,7 +294,7 @@ export function KpiRow() {
       ? ("destructive" as const)
       : dutyLimit.warning > 0
       ? ("warning" as const)
-      : dutyLimitsSummary.data.length > 0
+      : dutyLimitSummary.length > 0
       ? ("success" as const)
       : ("default" as const);
 
@@ -383,7 +381,7 @@ export function KpiRow() {
   };
 
   const dutyLimitHint = (lang: "ko" | "en"): string => {
-    if (dutyLimitsSummary.data.length === 0)
+    if (dutyLimitSummary.length === 0)
       return lang === "ko" ? "데이터 없음" : "No data";
     if (dutyLimit.total === 0) {
       return lang === "ko" ? "전원 한도 내" : "All within limits";
@@ -715,7 +713,6 @@ export function KpiRow() {
             hint={{ ko: dutyLimitHint("ko"), en: dutyLimitHint("en") }}
             tint={dutyLimitTint}
             href="/resource/crew"
-            loading={dutyLimitsSummary.isLoading}
             tooltip={LABEL.crewTip}
           />
         ) : (
