@@ -74,9 +74,13 @@ jobs:
           podman pull "$IMAGE"
           # rootless 포트포워더(rootlessport)가 CI 작업 종료와 함께 죽어 호스트:3000 이 끊기는 문제 →
           # --network host + HOSTNAME=127.0.0.1 로 포워더 없이 loopback 직접 바인딩 (외부 비노출, nginx 만 접근)
+          # --health-on-failure=kill: 이미지의 HEALTHCHECK(Dockerfile) 가 unhealthy 판정 시
+          # 컨테이너를 kill → --restart=always 가 자동 재기동. hang(프로세스 살아있는데 무응답,
+          # exit 안 해 restart 정책이 못 잡던 케이스)을 수동 재배포 없이 자동 복구. (podman 4.3+)
           podman run -d --replace --name airdeck-fe \
             --network host \
             -e HOSTNAME=127.0.0.1 \
             --restart=always \
+            --health-on-failure=kill \
             "$IMAGE"
           podman image prune -f

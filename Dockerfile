@@ -47,4 +47,12 @@ COPY --from=builder --chown=nextjs:nodejs /app/release-times.json ./release-time
 
 USER nextjs
 EXPOSE 3000
+
+# 헬스체크: 서버가 실제로 응답하는지 확인(hang 감지). 무응답이면 timeout 으로 실패 처리.
+# 3회 연속 실패(~60s) 시 podman 이 unhealthy 표시 → deploy 의 --health-on-failure=kill +
+# --restart=always 조합으로 컨테이너를 kill·자동 재기동(수동 재배포 없이 복구).
+# node:20 은 global fetch 내장 → curl/wget 의존 없이 검사. HOSTNAME override 무관하게 loopback 접근.
+HEALTHCHECK --interval=20s --timeout=8s --start-period=25s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+
 CMD ["node", "server.js"]
