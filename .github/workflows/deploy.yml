@@ -68,17 +68,25 @@ jobs:
       contents: read
       packages: read # GHCR pull
     steps:
-      - name: Deploy container (Podman)
+      - name: Deploy container (systemd user service)
         run: |
           set -e
-          export XDG_RUNTIME_DIR=/run/user/$(id -u)   # rootless Podman 런타임 경로
+          # rootless Podman + systemd --user 런타임 경로 (linger 활성 전제)
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
           podman pull "$IMAGE"
-          # rootless 포트포워더(rootlessport)가 CI 작업 종료와 함께 죽어 호스트:3000 이 끊기는 문제 →
-          # --network host + HOSTNAME=127.0.0.1 로 포워더 없이 loopback 직접 바인딩 (외부 비노출, nginx 만 접근)
-          podman run -d --replace --name airdeck-fe \
-            --network host \
-            -e HOSTNAME=127.0.0.1 \
-            --restart=always \
-            "$IMAGE"
+          # 컨테이너는 systemd user 서비스(airdeck-fe.service)가 관리한다(박스에서 podman generate systemd 로 1회 등록).
+          # 새 이미지 pull 후 서비스 재시작 → systemd 가 최신 :latest 로 컨테이너 재생성.
+          # 배포가 실패/취소돼도 유닛 정의가 유지되고 Restart=always 로 자가복구 → 구 방식(podman run --replace)의
+          # "기존 제거 + 새 컨테이너 미생성 = 컨테이너 증발" 문제가 원천 차단됨.
+          systemctl --user restart airdeck-fe.service
+          # 배포 검증: FE 가 실제 응답하는지 확인. 실패 시 잡을 큰 소리로 실패시킴(원인 로그 첨부).
+          sleep 4
+          if ! curl -fsS -m 8 -o /dev/null http://127.0.0.1:3000/; then
+            echo "::error::FE not responding after deploy"
+            systemctl --user status airdeck-fe.service --no-pager | tail -20 || true
+            exit 1
+          fi
+          echo "FE up after deploy"
           podman image prune -f

@@ -52,6 +52,27 @@ sudo ./svc.sh status     # active(running) 확인
 - 재부팅 생존: `loginctl enable-linger kim.jungh` + `systemctl --user enable podman-restart.service`.
   - linger 가 켜져 있어야 러너 서비스 컨텍스트에서 `/run/user/1002` 가 존재해 rootless podman 이 동작한다.
 
+### 2-1. 컨테이너 = systemd user 서비스 (`airdeck-fe.service`) — 필수
+
+컨테이너를 CI 잡이 `podman run --replace` 로 직접 관리하면, 배포가 **실패/취소**될 때 `--replace` 가
+기존 컨테이너를 먼저 제거한 뒤 새 컨테이너 생성 전에 중단되어 **컨테이너가 통째로 사라지고 사이트가
+다운**된다(2026-07-01 실제 발생: `--health-on-failure` 플래그 오류로 `podman run` exit125 → 증발).
+→ 컨테이너를 **systemd user 서비스**로 승격해 CI 잡 수명에서 분리하고, 배포는 서비스 재시작으로만 수행한다.
+서비스가 유닛 정의를 영속 보관하고 `Restart=always` 로 자가복구하므로 "증발" 이 원천 차단된다.
+
+1회 등록 (박스에서 `kim.jungh` 로, 컨테이너가 떠 있는 상태에서):
+```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+# 이 podman 빌드에는 Quadlet 제너레이터가 없어 podman generate systemd 사용(deprecated 지만 동작)
+podman generate systemd --new --name --restart-policy=always airdeck-fe \
+  > ~/.config/systemd/user/airdeck-fe.service
+systemctl --user daemon-reload
+systemctl --user enable --now airdeck-fe.service
+systemctl --user status airdeck-fe.service   # active (running) 확인
+```
+생성된 유닛의 사본은 `deploy/airdeck-fe.service` 에 참조/복구용으로 보관.
+이후 배포(`deploy.yml`)는 `podman pull` + `systemctl --user restart airdeck-fe.service` 로 수행한다.
+
 ### 3. GitHub Secrets (빌드용 2개만)
 
 리포 → Settings → Secrets and variables → Actions:

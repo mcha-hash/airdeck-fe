@@ -1,0 +1,41 @@
+# AirDeck FE — systemd user 서비스 (rootless Podman)
+# ─────────────────────────────────────────────────────────────────────────────
+# 참조/복구용 사본. 실제 설치 위치: ~/.config/systemd/user/airdeck-fe.service (박스의 kim.jungh)
+# 생성: podman generate systemd --new --name --restart-policy=always airdeck-fe
+#       (이 podman 빌드에 Quadlet 제너레이터가 없어 generate systemd 사용 — deploy/README.md §2-1)
+# 배포: deploy.yml 이 `podman pull` 후 `systemctl --user restart airdeck-fe.service` 로 갱신.
+# CI 잡 수명과 분리 + Restart=always + 유닛 정의 영속 → 배포 실패/취소로 인한 컨테이너 증발 차단.
+
+[Unit]
+Description=Podman container-airdeck-fe.service
+Documentation=man:podman-generate-systemd(1)
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=%t/containers
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+Restart=always
+TimeoutStopSec=70
+ExecStart=/usr/bin/podman run \
+        --cidfile=%t/%n.ctr-id \
+        --cgroups=no-conmon \
+        --rm \
+        --sdnotify=conmon \
+        -d \
+        --replace \
+        --name airdeck-fe \
+        --network host \
+        -e HOSTNAME=127.0.0.1 ghcr.io/jh2305/airdeck:latest
+ExecStop=/usr/bin/podman stop \
+        --ignore -t 10 \
+        --cidfile=%t/%n.ctr-id
+ExecStopPost=/usr/bin/podman rm \
+        -f \
+        --ignore -t 10 \
+        --cidfile=%t/%n.ctr-id
+Type=notify
+NotifyAccess=all
+
+[Install]
+WantedBy=default.target
