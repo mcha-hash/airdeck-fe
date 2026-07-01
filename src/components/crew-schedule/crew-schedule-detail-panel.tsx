@@ -48,7 +48,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { PhotoAvatar } from "@/components/common/photo-avatar";
 import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
-import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
+import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart-lazy";
 import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
 import { CrewDutyLimitsSection } from "@/components/resource/crew/crew-duty-limits-section";
 import { Button } from "@/components/ui/button";
@@ -64,13 +64,9 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import {
   buildExperienceRows,
-  generateFlightExperienceCertificatePdfBlob,
   EXPERIENCE_PERIOD_OPTIONS,
 } from "@/lib/flight-experience-certificate-pdf";
-import {
-  buildCareerRows,
-  generateFlightCareerCertificatePdfBlob,
-} from "@/lib/flight-career-certificate-pdf";
+import { buildCareerRows } from "@/lib/flight-career-certificate-pdf";
 
 type CrewExperience = components["schemas"]["CrewExperienceResponse"];
 
@@ -1976,9 +1972,14 @@ export function CrewScheduleDetailPanel({
           ko: "현재 승무원의 완료된 운항 기록으로 자동 생성된 PDF 입니다. 기간을 바꾸면 다이얼로그를 다시 열어 재생성하세요.",
           en: "Auto-generated PDF from this crew's completed flights. Change period and reopen the dialog to regenerate.",
         })}
-        generateBlob={() =>
-          generateFlightExperienceCertificatePdfBlob(buildExperiencePdfProps())
-        }
+        generateBlob={async () => {
+          const { generateFlightExperienceCertificatePdfBlob } = await import(
+            "@/lib/flight-experience-certificate-pdf"
+          );
+          return generateFlightExperienceCertificatePdfBlob(
+            buildExperiencePdfProps(),
+          );
+        }}
         filename={safePdfFilename({
           prefix: "FLT_EXP_CERT",
           scheduleNo: empNo,
@@ -2094,9 +2095,12 @@ export function CrewScheduleDetailPanel({
           ko: "현재 승무원의 인적·자격·기종별 비행 경력으로 자동 생성된 PDF 입니다.",
           en: "Auto-generated PDF from this crew's personal/license/aircraft-type career records.",
         })}
-        generateBlob={() =>
-          generateFlightCareerCertificatePdfBlob(buildCareerPdfProps())
-        }
+        generateBlob={async () => {
+          const { generateFlightCareerCertificatePdfBlob } = await import(
+            "@/lib/flight-career-certificate-pdf"
+          );
+          return generateFlightCareerCertificatePdfBlob(buildCareerPdfProps());
+        }}
         filename={safePdfFilename({
           prefix: "FLT_CAR_CERT",
           scheduleNo: empNo,

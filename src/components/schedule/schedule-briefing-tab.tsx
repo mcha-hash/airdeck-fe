@@ -56,7 +56,6 @@ import {
   ENROUTE_WEATHER_STATIONS,
 } from "@/services/weather";
 import { buildIcaoFplMessage } from "@/lib/flightplan-icao";
-import { generateBriefingPdfBlob } from "@/lib/briefing-pdf";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -951,6 +950,9 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             },
           ].filter((c) => c.dataUrl);
 
+          const { generateBriefingPdfBlob } = await import(
+            "@/lib/briefing-pdf"
+          );
           return generateBriefingPdfBlob({
             schedule: {
               scheduleNo: sched?.scheduleNo,

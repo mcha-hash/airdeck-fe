@@ -65,7 +65,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { mapPaxPrintRows } from "./schedule-pax-print-view";
 import { findCrewBySeat } from "@/lib/crew-seat";
-import { generatePaxManifestPdfBlob } from "@/lib/pax-manifest-pdf";
 import { safePdfFilename, downloadBlob } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
@@ -599,6 +598,9 @@ export function SchedulePaxTab({
     }
     setIsGeneratingPdf(true);
     try {
+      const { generatePaxManifestPdfBlob } = await import(
+        "@/lib/pax-manifest-pdf"
+      );
       const blob = await generatePaxManifestPdfBlob(buildPdfProps());
       downloadBlob(blob, fileName);
     } catch (err) {
@@ -1399,7 +1401,12 @@ export function SchedulePaxTab({
           ko: "현재 탑승객·승무원 정보로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
           en: "Auto-generated from current crew/passenger data. Preview, then download or upload directly to BE.",
         })}
-        generateBlob={() => generatePaxManifestPdfBlob(buildPdfProps())}
+        generateBlob={async () => {
+          const { generatePaxManifestPdfBlob } = await import(
+            "@/lib/pax-manifest-pdf"
+          );
+          return generatePaxManifestPdfBlob(buildPdfProps());
+        }}
         filename={safePdfFilename({
           prefix: "PAX",
           scheduleNo: flightSummary?.scheduleNo,

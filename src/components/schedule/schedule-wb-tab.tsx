@@ -47,7 +47,6 @@ import {
   type WbCalculatorActions,
   type WbPreviewData,
 } from "@/components/documentation/wb/wb-manifest-calculator";
-import { generateWbManifestPdfBlob } from "@/lib/wb-manifest-pdf";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 
@@ -492,14 +491,15 @@ export function ScheduleWbTab({
           ko: "현재 W&B 계산 결과로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
           en: "Auto-generated from current W&B calculation. Preview, then download or upload directly to BE.",
         })}
-        generateBlob={() => {
+        generateBlob={async () => {
           if (!previewData) {
-            return Promise.reject(
-              new Error(
-                "W&B 데이터가 준비되지 않았습니다. variant + result 가 필요합니다.",
-              ),
+            throw new Error(
+              "W&B 데이터가 준비되지 않았습니다. variant + result 가 필요합니다.",
             );
           }
+          const { generateWbManifestPdfBlob } = await import(
+            "@/lib/wb-manifest-pdf"
+          );
           return generateWbManifestPdfBlob(previewData);
         }}
         filename={safePdfFilename({

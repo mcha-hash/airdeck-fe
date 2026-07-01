@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 import fs from "node:fs";
+import withBundleAnalyzer from "@next/bundle-analyzer";
 
 // pdfjs-dist 가 서버 사이드 분석 단계에서 Node native `canvas` 모듈을 import 시도.
 // 'use client' 컴포넌트라 실제 서버 실행은 없지만 번들 분석 시 모듈 미해결로 빌드 실패 가능.
@@ -41,4 +42,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// 번들 분석기 — `ANALYZE=true npm run build` 시에만 활성(라우트별 청크 트리맵 산출).
+// 평시 빌드에는 영향 없음.
+const bundleAnalyzer = withBundleAnalyzer({
+  enabled: process.env.ANALYZE === "true",
+});
+
+export default bundleAnalyzer(nextConfig);

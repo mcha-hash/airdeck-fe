@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "mapbox-gl/dist/mapbox-gl.css";
 
 /* RouteMap(노선 미리보기) 한정 — Mapbox 로고/어트리뷰션 숨김. 다른 지도(heliports/waypoints)는 영향 없음. */
 .route-map-mapbox .mapboxgl-ctrl-logo,

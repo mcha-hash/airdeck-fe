@@ -42,9 +42,8 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { SpeedKt } from "@/components/common/dual-unit";
 import { useLanguage } from "@/components/layout/language-provider";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
-import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart";
+import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart-lazy";
 import type { AircraftLogbookRow } from "@/components/fleet-schedule/aircraft-logbook-pdf-document";
-import { generateAircraftLogbookPdfBlob } from "@/lib/aircraft-logbook-pdf";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { findCrewBySeat } from "@/lib/crew-seat";
 
@@ -1463,7 +1462,12 @@ export function FleetScheduleDetailPanel({
                 ko: "현재 기단의 완료된 운항 기록으로 자동 생성된 가로 양식 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
                 en: "Auto-generated landscape PDF from this aircraft's completed flights. Preview, then download or upload directly to BE.",
               })}
-              generateBlob={() => generateAircraftLogbookPdfBlob(buildLogbookPdfProps())}
+              generateBlob={async () => {
+                const { generateAircraftLogbookPdfBlob } = await import(
+                  "@/lib/aircraft-logbook-pdf"
+                );
+                return generateAircraftLogbookPdfBlob(buildLogbookPdfProps());
+              }}
               filename={safePdfFilename({
                 prefix: "LOGBOOK",
                 scheduleNo: regNo,

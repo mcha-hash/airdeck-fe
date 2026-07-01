@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,13 +65,6 @@ import {
   type ReportBriefingRequest,
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
-import { ScheduleBriefingTab } from "./schedule-briefing-tab";
-import { ScheduleWbTab } from "./schedule-wb-tab";
-import { ScheduleFplTab } from "./schedule-fpl-tab";
-import { ScheduleBasicTab } from "./schedule-basic-tab";
-import { ScheduleOpsTab } from "./schedule-ops-tab";
-import { ScheduleCrewTab } from "./schedule-crew-tab";
-import { SchedulePaxTab } from "./schedule-pax-tab";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/types";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -100,6 +94,31 @@ import {
   timeToMinutes,
   minutesToTimeStr,
 } from "@/components/common/timeline-primitives";
+
+// Basic/Ops/Crew/Pax 4개 탭은 detail-panel 스크롤 영역에 조건 없이 나란히 렌더되고
+// 각자 내부에서 <TabsContent> 로 감싼다. 이들을 dynamic 화하면 로딩 스켈레톤이
+// TabsContent 밖에 위치해 패널 오픈 시 4개 스켈레톤이 동시에 깜빡이므로 정적 import 유지.
+// (무거운 RouteMap 은 이미 schedule-basic-tab 내부에서 dynamic 처리됨)
+import { ScheduleBasicTab } from "./schedule-basic-tab";
+import { ScheduleOpsTab } from "./schedule-ops-tab";
+import { ScheduleCrewTab } from "./schedule-crew-tab";
+import { SchedulePaxTab } from "./schedule-pax-tab";
+
+// Fpl/Wb/Briefing 3개 탭만 지연 로딩 — detail-panel 이 외부에서 <TabsContent> 로 감싸
+// "활성 탭에서만" 마운트되므로 로딩 스켈레톤이 해당 탭 영역에만 뜬다(깔끔한 코드분할).
+// recharts(Wb)·PDF 미리보기 등 무거운 코드를 /schedule 초기 청크에서 분리한다.
+const ScheduleFplTab = dynamic(
+  () => import("./schedule-fpl-tab").then((m) => m.ScheduleFplTab),
+  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+);
+const ScheduleWbTab = dynamic(
+  () => import("./schedule-wb-tab").then((m) => m.ScheduleWbTab),
+  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+);
+const ScheduleBriefingTab = dynamic(
+  () => import("./schedule-briefing-tab").then((m) => m.ScheduleBriefingTab),
+  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+);
 
 interface ScheduleDetailPanelProps {
   scheduleId: string | null;

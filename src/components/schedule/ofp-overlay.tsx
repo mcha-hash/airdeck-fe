@@ -28,7 +28,7 @@ import {
 } from "@/lib/ofp-draft";
 import { calculateOfp, type OfpLegResult } from "@/lib/ofp-calc";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
-import { generateOfpPdfBlob, safePdfFilename } from "@/lib/ofp-pdf";
+import { safePdfFilename } from "@/lib/ofp-pdf";
 import { cn } from "@/lib/utils";
 
 interface OfpOverlayProps {
@@ -791,12 +791,13 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
         open={pdfOpen}
         onOpenChange={setPdfOpen}
         title={t({ ko: "운항계획서 (OFP)", en: "Operational Flight Plan" })}
-        generateBlob={() =>
-          generateOfpPdfBlob({
+        generateBlob={async () => {
+          const { generateOfpPdfBlob } = await import("@/lib/ofp-pdf");
+          return generateOfpPdfBlob({
             draft,
             result: calculateOfp(draftToCalcInput(draft)),
-          })
-        }
+          });
+        }}
         filename={pdfFilename}
         testIdPrefix="ofp-pdf"
       />

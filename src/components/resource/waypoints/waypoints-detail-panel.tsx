@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Loader2, X, Trash2, Save, MapPin, Navigation, Layers, Check, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import mapboxgl from "mapbox-gl";
+import type mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -164,71 +164,84 @@ export function WaypointsDetailPanel({
       return;
     }
 
-    try {
-      mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
 
-      const initLat = formDataRef.current.latitude ?? DEFAULT_LAT;
-      const initLng = formDataRef.current.longitude ?? DEFAULT_LNG;
+    (async () => {
+      try {
+        const mapboxglRuntime = (await import("mapbox-gl")).default;
+        if (cancelled || !mapContainer || mapRef.current) return;
 
-      const map = new mapboxgl.Map({
-        container: mapContainer,
-        style: currentStyle.url,
-        center: [initLng, initLat],
-        zoom: 13,
-        pitch: 0,
-        trackResize: true,
-        attributionControl: false,
-      });
+        mapboxglRuntime.accessToken = MAPBOX_ACCESS_TOKEN;
 
-      const marker = new mapboxgl.Marker({
-        element: createWaypointMarkerElement(),
-        draggable: true,
-      })
-        .setLngLat([initLng, initLat])
-        .addTo(map);
+        const initLat = formDataRef.current.latitude ?? DEFAULT_LAT;
+        const initLng = formDataRef.current.longitude ?? DEFAULT_LNG;
 
-      mapRef.current = map;
-      markerRef.current = marker;
+        const map = new mapboxglRuntime.Map({
+          container: mapContainer,
+          style: currentStyle.url,
+          center: [initLng, initLat],
+          zoom: 13,
+          pitch: 0,
+          trackResize: true,
+          attributionControl: false,
+        });
 
-      map.on("move", () =>
-        setView({ zoom: map.getZoom(), pitch: map.getPitch() })
-      );
+        const marker = new mapboxglRuntime.Marker({
+          element: createWaypointMarkerElement(),
+          draggable: true,
+        })
+          .setLngLat([initLng, initLat])
+          .addTo(map);
 
-      map.on("style.load", () => {
-        map.resize();
-      });
+        mapRef.current = map;
+        markerRef.current = marker;
 
-      marker.on("dragend", () => {
-        const lngLat = marker.getLngLat();
-        setFormData((prev) => ({
-          ...prev,
-          latitude: lngLat.lat,
-          longitude: lngLat.lng,
-        }));
-      });
+        map.on("move", () =>
+          setView({ zoom: map.getZoom(), pitch: map.getPitch() })
+        );
 
-      map.on("click", (e) => {
-        const { lat, lng } = e.lngLat;
-        marker.setLngLat([lng, lat]);
-        setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
-      });
+        map.on("style.load", () => {
+          map.resize();
+        });
 
-      const resizeObserver = new ResizeObserver(() => map.resize());
-      resizeObserver.observe(mapContainer);
+        marker.on("dragend", () => {
+          const lngLat = marker.getLngLat();
+          setFormData((prev) => ({
+            ...prev,
+            latitude: lngLat.lat,
+            longitude: lngLat.lng,
+          }));
+        });
 
-      setTimeout(() => map.resize(), 300);
+        map.on("click", (e) => {
+          const { lat, lng } = e.lngLat;
+          marker.setLngLat([lng, lat]);
+          setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
+        });
 
-      return () => {
-        resizeObserver.disconnect();
-        if (mapRef.current) {
-          mapRef.current.remove();
-          mapRef.current = null;
-        }
-      };
-    } catch (err) {
-      console.error("Mapbox Init Error:", err);
-      setMapError("Failed to load map");
-    }
+        const resizeObserver = new ResizeObserver(() => map.resize());
+        resizeObserver.observe(mapContainer);
+
+        setTimeout(() => map.resize(), 300);
+
+        cleanup = () => {
+          resizeObserver.disconnect();
+          if (mapRef.current) {
+            mapRef.current.remove();
+            mapRef.current = null;
+          }
+        };
+      } catch (err) {
+        console.error("Mapbox Init Error:", err);
+        setMapError("Failed to load map");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
   }, [mapContainer, currentStyle.url]);
 
   // Sync Map Position (flyTo for new waypoint selection, easeTo for edits)

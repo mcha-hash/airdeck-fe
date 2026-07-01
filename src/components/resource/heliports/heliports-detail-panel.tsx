@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ftToM } from "@/lib/units";
-import mapboxgl from "mapbox-gl";
+import type mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import {
   useClearances,
@@ -296,126 +296,139 @@ export function HeliportsDetailPanel({
       return;
     }
 
-    try {
-      mapboxgl.accessToken = MAPBOX_ACCESS_TOKEN;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
 
-      const initLat = formDataRef.current.latitude ?? DEFAULT_LAT;
-      const initLng = formDataRef.current.longitude ?? DEFAULT_LNG;
+    (async () => {
+      try {
+        const mapboxglRuntime = (await import("mapbox-gl")).default;
+        if (cancelled || !mapContainer || mapRef.current) return;
 
-      const map = new mapboxgl.Map({
-        container: mapContainer,
-        style: currentStyle.url,
-        center: [initLng, initLat],
-        zoom: 13,
-        pitch: 45,
-        trackResize: true,
-        attributionControl: false,
-      });
+        mapboxglRuntime.accessToken = MAPBOX_ACCESS_TOKEN;
 
-      const marker = new mapboxgl.Marker({
-        element: createHeliportMarkerElement(),
-        draggable: true,
-      })
-        .setLngLat([initLng, initLat])
-        .addTo(map);
+        const initLat = formDataRef.current.latitude ?? DEFAULT_LAT;
+        const initLng = formDataRef.current.longitude ?? DEFAULT_LNG;
 
-      mapRef.current = map;
-      markerRef.current = marker;
+        const map = new mapboxglRuntime.Map({
+          container: mapContainer,
+          style: currentStyle.url,
+          center: [initLng, initLat],
+          zoom: 13,
+          pitch: 45,
+          trackResize: true,
+          attributionControl: false,
+        });
 
-      map.on("move", () =>
-        setView({ zoom: map.getZoom(), pitch: map.getPitch() })
-      );
+        const marker = new mapboxglRuntime.Marker({
+          element: createHeliportMarkerElement(),
+          draggable: true,
+        })
+          .setLngLat([initLng, initLat])
+          .addTo(map);
 
-      map.on("style.load", () => {
-        const lat = formDataRef.current.latitude ?? DEFAULT_LAT;
-        const lng = formDataRef.current.longitude ?? DEFAULT_LNG;
+        mapRef.current = map;
+        markerRef.current = marker;
 
-        if (!map.getLayer("3d-buildings")) {
-          map.addLayer({
-            id: "3d-buildings",
-            source: "composite",
-            "source-layer": "building",
-            filter: ["==", "extrude", "true"],
-            type: "fill-extrusion",
-            minzoom: 15,
-            paint: {
-              "fill-extrusion-color": "#aaa",
-              "fill-extrusion-height": ["get", "height"],
-              "fill-extrusion-base": ["get", "min_height"],
-              "fill-extrusion-opacity": 0.6,
-            },
-          });
-        }
+        map.on("move", () =>
+          setView({ zoom: map.getZoom(), pitch: map.getPitch() })
+        );
 
-        if (!map.getSource("heliport-clip-src")) {
-          map.addSource("heliport-clip-src", {
-            type: "geojson",
-            data: generateClipPolygon(lat, lng) as never,
-          });
-        }
+        map.on("style.load", () => {
+          const lat = formDataRef.current.latitude ?? DEFAULT_LAT;
+          const lng = formDataRef.current.longitude ?? DEFAULT_LNG;
 
-        if (!map.getLayer("clip-highlight")) {
-          map.addLayer({
-            id: "clip-highlight",
-            type: "fill",
-            source: "heliport-clip-src",
-            layout: {
-              visibility: isClipModeRef.current ? "visible" : "none",
-            },
-            paint: {
-              "fill-color": "#3b82f6",
-              "fill-opacity": 0.2,
-              "fill-outline-color": "#3b82f6",
-            },
-          });
-        }
+          if (!map.getLayer("3d-buildings")) {
+            map.addLayer({
+              id: "3d-buildings",
+              source: "composite",
+              "source-layer": "building",
+              filter: ["==", "extrude", "true"],
+              type: "fill-extrusion",
+              minzoom: 15,
+              paint: {
+                "fill-extrusion-color": "#aaa",
+                "fill-extrusion-height": ["get", "height"],
+                "fill-extrusion-base": ["get", "min_height"],
+                "fill-extrusion-opacity": 0.6,
+              },
+            });
+          }
 
-        if (!map.getLayer("heliport-clipper")) {
-          map.addLayer({
-            id: "heliport-clipper",
-            type: "clip",
-            source: "heliport-clip-src",
-            layout: {
-              "clip-layer-types": ["symbol", "model"],
-              visibility: isClipModeRef.current ? "visible" : "none",
-            },
-          });
-        }
+          if (!map.getSource("heliport-clip-src")) {
+            map.addSource("heliport-clip-src", {
+              type: "geojson",
+              data: generateClipPolygon(lat, lng) as never,
+            });
+          }
 
-        map.resize();
-      });
+          if (!map.getLayer("clip-highlight")) {
+            map.addLayer({
+              id: "clip-highlight",
+              type: "fill",
+              source: "heliport-clip-src",
+              layout: {
+                visibility: isClipModeRef.current ? "visible" : "none",
+              },
+              paint: {
+                "fill-color": "#3b82f6",
+                "fill-opacity": 0.2,
+                "fill-outline-color": "#3b82f6",
+              },
+            });
+          }
 
-      marker.on("dragend", () => {
-        const lngLat = marker.getLngLat();
-        setFormData((prev) => ({
-          ...prev,
-          latitude: lngLat.lat,
-          longitude: lngLat.lng,
-        }));
-      });
+          if (!map.getLayer("heliport-clipper")) {
+            map.addLayer({
+              id: "heliport-clipper",
+              type: "clip",
+              source: "heliport-clip-src",
+              layout: {
+                "clip-layer-types": ["symbol", "model"],
+                visibility: isClipModeRef.current ? "visible" : "none",
+              },
+            });
+          }
 
-      map.on("click", (e) => {
-        const { lat, lng } = e.lngLat;
-        marker.setLngLat([lng, lat]);
-        setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
-      });
+          map.resize();
+        });
 
-      const resizeObserver = new ResizeObserver(() => map.resize());
-      resizeObserver.observe(mapContainer);
+        marker.on("dragend", () => {
+          const lngLat = marker.getLngLat();
+          setFormData((prev) => ({
+            ...prev,
+            latitude: lngLat.lat,
+            longitude: lngLat.lng,
+          }));
+        });
 
-      setTimeout(() => map.resize(), 300);
+        map.on("click", (e) => {
+          const { lat, lng } = e.lngLat;
+          marker.setLngLat([lng, lat]);
+          setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
+        });
 
-      return () => {
-        resizeObserver.disconnect();
-        if (mapRef.current) {
-          mapRef.current.remove();
-          mapRef.current = null;
-        }
-      };
-    } catch (err) {
-      console.error("Mapbox Init Error:", err);
-      setMapError("Failed to load map");
-    }
+        const resizeObserver = new ResizeObserver(() => map.resize());
+        resizeObserver.observe(mapContainer);
+
+        setTimeout(() => map.resize(), 300);
+
+        cleanup = () => {
+          resizeObserver.disconnect();
+          if (mapRef.current) {
+            mapRef.current.remove();
+            mapRef.current = null;
+          }
+        };
+      } catch (err) {
+        console.error("Mapbox Init Error:", err);
+        setMapError("Failed to load map");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
   }, [mapContainer, currentStyle.url]);
 
   // Sync Map Position (flyTo for selection, easeTo for edits)

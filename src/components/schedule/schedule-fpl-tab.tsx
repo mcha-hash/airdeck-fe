@@ -72,7 +72,6 @@ import {
   type FlightplanCodeOption,
 } from "@/lib/flightplan-options";
 import type { FlightplanPdfDocumentProps } from "@/components/schedule/flightplan-pdf-document";
-import { generateFlightplanPdfBlob } from "@/lib/flightplan-pdf";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { FLIGHTPLAN_DEFAULTS } from "@/lib/flightplan-defaults";
@@ -990,7 +989,12 @@ export function ScheduleFplTab({
           ko: "현재 FPL 데이터로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
           en: "Auto-generated from current FPL form. Preview, then download or upload directly to BE.",
         })}
-        generateBlob={() => generateFlightplanPdfBlob(buildFplPdfProps())}
+        generateBlob={async () => {
+          const { generateFlightplanPdfBlob } = await import(
+            "@/lib/flightplan-pdf"
+          );
+          return generateFlightplanPdfBlob(buildFplPdfProps());
+        }}
         filename={safePdfFilename({
           prefix: "FPL",
           scheduleNo: scheduleQuery.data?.scheduleNo,
