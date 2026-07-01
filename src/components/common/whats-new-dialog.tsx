@@ -37,22 +37,14 @@ interface WhatsNewDialogProps {
 export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
   const { t } = useLanguage();
   const open = useWhatsNewStore((s) => s.open);
-  const hasUnseen = useWhatsNewStore((s) => s.hasUnseen);
   const sync = useWhatsNewStore((s) => s.sync);
-  const openDialog = useWhatsNewStore((s) => s.openDialog);
   const dismiss = useWhatsNewStore((s) => s.dismiss);
 
-  // 마운트 시 sync → hasUnseen 이면 자동 1회 오픈
+  // 마운트 시 sync → hasUnseen(헤더 배지) 갱신만 수행.
+  // 다이얼로그는 자동으로 열지 않고, 헤더 버전 버튼 클릭 시에만 연다.
   React.useEffect(() => {
     sync();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // hasUnseen 이 true 로 확정된 뒤 자동 오픈
-  React.useEffect(() => {
-    if (hasUnseen) {
-      openDialog();
-    }
-  }, [hasUnseen, openDialog]);
 
   const currentVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "";
   // 각 버전 시각 표기 우선순위: ① release-times.json 의 릴리스 시각(entry.dateTime)
