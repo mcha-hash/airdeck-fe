@@ -4,26 +4,10 @@
 // 런타임의 미처리 비동기 에러를 stderr(→ podman logs)에 남겨 다음 발생 시 원인을 잡는다.
 //
 // register() 는 서버 부팅 시 1회 실행되며 Node·Edge 양쪽에서 호출된다.
-// process 핸들러는 Node 런타임에서만 부착한다.
+// Node 전용 process 핸들러는 별도 파일(instrumentation-node.ts)로 분리해 nodejs 런타임에서만
+// 동적 import 한다 → Edge 번들이 process API 를 보지 않으므로 Turbopack Edge 경고가 뜨지 않는다.
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-
-  // unhandledRejection: 조용히 삼켜지던 rejection 을 로그로만 노출.
-  // 크래시 동작은 바꾸지 않는다(현재 RestartCount=0 이라 부작용 없음). 먼저 관찰 후 필요 시 종료 추가.
-  process.on("unhandledRejection", (reason) => {
-    console.error(
-      `[instrumentation] ${new Date().toISOString()} unhandledRejection:`,
-      reason,
-    );
-  });
-
-  // uncaughtException: 프로세스를 "정의되지 않은 상태"로 방치하면 그 자체가 hang 원인이 되므로,
-  // 로그를 남긴 뒤 깨끗이 종료 → --restart=always + --health-on-failure 가 수십 초 내 자동 복구.
-  process.on("uncaughtException", (err) => {
-    console.error(
-      `[instrumentation] ${new Date().toISOString()} uncaughtException:`,
-      err,
-    );
-    process.exit(1);
-  });
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    await import("./instrumentation-node");
+  }
 }
