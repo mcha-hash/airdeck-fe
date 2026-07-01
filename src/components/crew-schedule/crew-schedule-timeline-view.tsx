@@ -78,6 +78,7 @@ import {
   normalizeWrappedDiff,
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
+import { computeConnectedFlights } from "@/lib/connected-flights";
 import {
   Tooltip,
   TooltipContent,
@@ -90,6 +91,9 @@ import {
   DUTY_TONE_BAR,
   dutyOnlyItems,
 } from "@/lib/crew-duty-limit";
+
+// 연결편 커넥터/휴식 앵커 옵션 — 셀은 이미 (크루, 날짜) 단일 스코프라 그룹 키는 상수 하나면 충분.
+const CELL_CONNECTOR_OPTS = { keyOf: () => ["_"] } as const;
 
 // 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
 const CREW_ROLE_PRIORITY: Record<string, number> = {
@@ -1638,12 +1642,15 @@ export function CrewScheduleTimelineView({
                                   />
                                 )}
 
-                                {/* Rest block — 이 셀의 운항 ETA 부터 최소 휴식(REST_MINUTES) 영역 (자정 넘으면 다음 셀에서 이어 그림) */}
-                                {daySchedules
-                                  .filter(
-                                    (s) =>
-                                      (s.status ?? "").toUpperCase() !==
-                                      "CANCELED",
+                                {/* Rest block — 운항 ETA 부터 최소 휴식(REST_MINUTES) 영역 (자정 넘으면 다음 셀에서 이어 그림).
+                                    연결편(이어 운항)은 마지막 편 종료 후에만 휴식 → 각 체인의 terminal leg 에만 렌더. */}
+                                {computeConnectedFlights(
+                                  daySchedules,
+                                  CELL_CONNECTOR_OPTS,
+                                )
+                                  .map(
+                                    (chain) =>
+                                      chain.legs[chain.legs.length - 1],
                                   )
                                   .map((s) => {
                                     const etaHhmm = formatLocalTime(s.eta);
@@ -1681,11 +1688,14 @@ export function CrewScheduleTimelineView({
                                   );
                                   const prev =
                                     schedulesByCrew[empNo]?.[prevDay] ?? [];
-                                  return prev
-                                    .filter(
-                                      (s) =>
-                                        (s.status ?? "").toUpperCase() !==
-                                        "CANCELED",
+                                  // 전날 연결편도 마지막 편만 휴식 overflow 를 이 셀로 이어 그린다.
+                                  return computeConnectedFlights(
+                                    prev,
+                                    CELL_CONNECTOR_OPTS,
+                                  )
+                                    .map(
+                                      (chain) =>
+                                        chain.legs[chain.legs.length - 1],
                                     )
                                     .map((s) => {
                                       const etaHhmm = formatLocalTime(s.eta);
@@ -1789,6 +1799,41 @@ export function CrewScheduleTimelineView({
                                       </div>
                                     );
                                   })()}
+
+                                {/* 연결편 커넥터 — 같은 크루가 이어 운항(이전 편 도착 = 다음 편 출발)하는
+                                    편들 사이를 중립 점선으로 잇는다. bar 는 overflow-hidden 이라 셀 직속 absolute.
+                                    바 세로중심(top-1/2)에 정렬, pointer-events-none, 바(z-10)보다 아래(z-[7]).
+                                    ⚠ amber 금지(행간 동승 연계가 이미 점유). 중립 muted 톤만. */}
+                                {computeConnectedFlights(
+                                  daySchedules,
+                                  CELL_CONNECTOR_OPTS,
+                                )
+                                  .filter((chain) => chain.isMultiLeg)
+                                  .flatMap((chain) =>
+                                    chain.legs.slice(0, -1).map((leg, i) => {
+                                      const prevBar = getBarStyles(leg);
+                                      const nextBar = getBarStyles(
+                                        chain.legs[i + 1],
+                                      );
+                                      const prevEnd =
+                                        prevBar.startMinutes +
+                                        prevBar.durationMinutes;
+                                      const gap =
+                                        nextBar.startMinutes - prevEnd;
+                                      if (gap <= 0) return null;
+                                      return (
+                                        <div
+                                          key={`conn-${leg.id}`}
+                                          data-testid={`crew-connector-${leg.id}`}
+                                          className="absolute top-1/2 -translate-y-1/2 border-t border-muted-foreground/90 pointer-events-none z-[7] before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-3 before:w-0.5 before:bg-muted-foreground after:absolute after:right-0 after:top-1/2 after:-translate-y-1/2 after:h-3 after:w-0.5 after:bg-muted-foreground"
+                                          style={{
+                                            left: `${(prevEnd / 1440) * 100}%`,
+                                            width: `${(gap / 1440) * 100}%`,
+                                          }}
+                                        />
+                                      );
+                                    }),
+                                  )}
 
                                 {daySchedules.map((schedule) => {
                                   const {

@@ -79,6 +79,10 @@ import {
   normalizeWrappedDiff,
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
+import { computeConnectedFlights } from "@/lib/connected-flights";
+
+// 연결편 커넥터 옵션 — 셀은 이미 (기체, 날짜) 단일 스코프라 그룹 키는 상수 하나면 충분.
+const CELL_CONNECTOR_OPTS = { keyOf: () => ["_"] } as const;
 
 // 그룹(멀티선택) 이동 멤버 — 시각-only 동시 shift 대상. 각자 자기 행·날짜·허용범위 보유.
 interface GroupMember {
@@ -2027,6 +2031,33 @@ export function FleetScheduleTimelineView({
                               );
                             },
                           )}
+
+                          {/* 연결편 커넥터 — 같은 기체가 이어 운항(이전 편 도착 = 다음 편 출발)하는
+                              편들 사이를 중립 점선으로 잇는다. bar 는 overflow-hidden 이라 셀 직속 absolute.
+                              바 세로중심(top-1/2)에 정렬, pointer-events-none, 바(z-10)보다 아래(z-[7]). */}
+                          {computeConnectedFlights(daySchedules, CELL_CONNECTOR_OPTS)
+                            .filter((chain) => chain.isMultiLeg)
+                            .flatMap((chain) =>
+                              chain.legs.slice(0, -1).map((leg, i) => {
+                                const prev = getBarStyles(leg);
+                                const next = getBarStyles(chain.legs[i + 1]);
+                                const prevEnd =
+                                  prev.startMinutes + prev.durationMinutes;
+                                const gap = next.startMinutes - prevEnd;
+                                if (gap <= 0) return null;
+                                return (
+                                  <div
+                                    key={`conn-${leg.id}`}
+                                    data-testid={`fleet-connector-${leg.id}`}
+                                    className="absolute top-1/2 -translate-y-1/2 border-t border-muted-foreground/90 pointer-events-none z-[7] before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-3 before:w-0.5 before:bg-muted-foreground after:absolute after:right-0 after:top-1/2 after:-translate-y-1/2 after:h-3 after:w-0.5 after:bg-muted-foreground"
+                                    style={{
+                                      left: `${(prevEnd / 1440) * 100}%`,
+                                      width: `${(gap / 1440) * 100}%`,
+                                    }}
+                                  />
+                                );
+                              }),
+                            )}
 
                           {daySchedules.map((schedule) => {
                             const {
