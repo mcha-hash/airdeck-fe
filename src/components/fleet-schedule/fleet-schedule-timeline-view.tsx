@@ -66,7 +66,9 @@ import {
   BarCallsignLabel,
   HourGridLines,
   HourLabelsBand,
+  HourLabelsBandNow,
   LOCKED_STATUSES,
+  NowIndicatorLine,
   RouteCodesFit,
   SNAP_MIN,
   DRAG_THRESHOLD_PX,
@@ -429,15 +431,6 @@ export function FleetScheduleTimelineView({
     collapsedGroups,
     showOnlyWithSchedules,
   ]);
-
-  // 현재 시각 — 1분마다 갱신
-  const [now, setNow] = React.useState<Date>(() => new Date());
-  React.useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-  const nowDateStr = format(now, "yyyy-MM-dd");
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
   // 스케줄 드래그 잠금 판정
   const isScheduleLocked = React.useCallback(
@@ -1792,7 +1785,7 @@ export function FleetScheduleTimelineView({
               {days.map((day) => {
                 const hourMarkers = getHourMarkers(durationDays);
                 const dayStr = format(day, "yyyy-MM-dd");
-                const isToday = dayStr === nowDateStr;
+                const isToday = dayStr === todayStr;
                 return (
                   <div
                     key={day.toString()}
@@ -1808,10 +1801,11 @@ export function FleetScheduleTimelineView({
                         ? format(day, "d")
                         : format(day, "MM/dd (eee)")}
                     </div>
-                    <HourLabelsBand
-                      markers={hourMarkers}
-                      nowMinutes={isToday ? nowMinutes : undefined}
-                    />
+                    {isToday ? (
+                      <HourLabelsBandNow markers={hourMarkers} />
+                    ) : (
+                      <HourLabelsBand markers={hourMarkers} />
+                    )}
                   </div>
                 );
               })}
@@ -1938,12 +1932,7 @@ export function FleetScheduleTimelineView({
                         >
                           <HourGridLines markers={hourMarkers} />
                           {/* 현재 시각 vertical line */}
-                          {dateStr === nowDateStr && (
-                            <div
-                              className="absolute top-0 bottom-0 w-0.5 bg-red-500/70 pointer-events-none z-[5]"
-                              style={{ left: `${(nowMinutes / 1440) * 100}%` }}
-                            />
-                          )}
+                          {dateStr === todayStr && <NowIndicatorLine />}
 
                           {/* 다른 셀로 드래그 중일 때 hover 셀에 ghost preview 바 (시각/사유 툴팁은 셀 직속에서 통합 렌더링) */}
                           {isDropTarget && drag && (

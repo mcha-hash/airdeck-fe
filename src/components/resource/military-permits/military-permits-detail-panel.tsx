@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,6 @@ import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ExpiryCell } from "@/components/common/expiry-cell";
-import { RouteMap } from "@/components/schedule/route-map";
 import type { RoutePoint } from "@/components/schedule/route-map";
 import { useHeliportList } from "@/services/heliport";
 import { useWaypointList } from "@/services/waypoint";
@@ -31,6 +31,17 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { militaryPermitSchema, flattenIssues } from "@/lib/form-validation";
 import type { MilitaryPermit, MilitaryPermitRequest } from "@/services/military-permit";
 import { MILITARY_PERMIT_STATUS, statusLabel } from "@/lib/status";
+
+// mapbox-gl + three.js 가 무거워 지도를 안 보는 사용자도 비용을 지불하므로 client-only 지연 로딩.
+const RouteMap = dynamic(
+  () => import("@/components/schedule/route-map").then((m) => m.RouteMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="mt-1 h-[260px] w-full animate-pulse rounded-md border border-border bg-muted/20" />
+    ),
+  }
+);
 
 interface MilitaryPermitsDetailPanelProps {
   permit: MilitaryPermit | null;

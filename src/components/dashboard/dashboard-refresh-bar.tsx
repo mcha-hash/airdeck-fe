@@ -5,7 +5,6 @@ import { RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/layout/language-provider";
-import { useNow } from "@/hooks/use-now";
 import { scheduleKeys } from "@/services/schedule";
 import { aircraftKeys } from "@/services/aircraft";
 import { crewKeys } from "@/services/crew";
@@ -24,8 +23,6 @@ export function DashboardRefreshBar() {
   // 초기값 null — SSR/첫 CSR 렌더에서 시각 텍스트를 출력하지 않아 hydration 불일치(React #418) 방지.
   // 마운트 후 클라이언트 시각으로 채운다.
   const [lastRefreshed, setLastRefreshed] = React.useState<Date | null>(null);
-  // useNow 로 현재 시각 1초 tick — 표시 갱신용
-  const now = useNow(1_000);
 
   const invalidate = React.useCallback(() => {
     void qc.invalidateQueries({ queryKey: scheduleKeys.all });
@@ -52,8 +49,6 @@ export function DashboardRefreshBar() {
         .toString()
         .padStart(2, "0")}:${lastRefreshed.getSeconds().toString().padStart(2, "0")}`
     : "--:--:--";
-  // now 를 읽어서 리렌더 트리거(표시는 lastRefreshed 기준)
-  void now;
 
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">

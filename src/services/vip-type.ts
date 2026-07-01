@@ -47,6 +47,8 @@ export function useVipTypeList() {
     queryKey: vipTypeKeys.list(),
     queryFn: fetchVipTypeList,
     placeholderData: (prev) => prev,
+    staleTime: 10 * 60_000, // 10분 — 준정적 마스터 데이터
+    gcTime: 30 * 60_000,
   });
 }
 

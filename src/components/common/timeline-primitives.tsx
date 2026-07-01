@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { useNow } from "@/hooks/use-now";
 
 // ─── 드래그 상수 ─────────────────────────────────────────────────────────────
 
@@ -170,6 +171,36 @@ export function HourLabelsBand({
       )}
     </div>
   );
+}
+
+/**
+ * 오늘 컬럼에만 절대배치되는 현재 시각 세로선 — 자체 60초 tick(useNow)으로 갱신되어
+ * 이 컴포넌트만 리렌더되고, 부모 그리드(크루×일수/기체×일수)는 재렌더되지 않는다.
+ * 부모는 이미 오늘 날짜인 셀에서만 이 컴포넌트를 렌더링하도록 게이팅해야 한다(dateStr === todayStr).
+ */
+export function NowIndicatorLine() {
+  const now = useNow(60_000);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return (
+    <div
+      className="absolute top-0 bottom-0 w-0.5 bg-red-500/70 pointer-events-none z-[5]"
+      style={{ left: `${(nowMinutes / 1440) * 100}%` }}
+    />
+  );
+}
+
+/**
+ * HourLabelsBand 의 "오늘 컬럼" 전용 wrapper — 자체 60초 tick 으로 현재 시각 배지만 갱신한다.
+ * 부모는 오늘 날짜인 헤더 셀에서만 이 컴포넌트를 쓰고, 그 외 날짜는 HourLabelsBand 를 그대로 사용한다.
+ */
+export function HourLabelsBandNow({
+  markers,
+}: {
+  markers: readonly number[];
+}) {
+  const now = useNow(60_000);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return <HourLabelsBand markers={markers} nowMinutes={nowMinutes} />;
 }
 
 /**

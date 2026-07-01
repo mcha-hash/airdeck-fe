@@ -65,7 +65,9 @@ import {
   BarCallsignLabel,
   HourGridLines,
   HourLabelsBand,
+  HourLabelsBandNow,
   LOCKED_STATUSES,
+  NowIndicatorLine,
   RouteCodesFit,
   SNAP_MIN,
   DRAG_THRESHOLD_PX,
@@ -227,15 +229,6 @@ export function CrewScheduleTimelineView({
   // null/undefined 안전 처리 — useMemo 로 참조 안정화하여 useEffect dependency 경고 방지
   const safeCrew = React.useMemo(() => crew || [], [crew]);
   const safeSchedules = React.useMemo(() => schedules || [], [schedules]);
-
-  // 현재 시각 — 1분마다 갱신해 오늘 셀의 현재 시각 가이드 라인·헤더 배지를 자동 이동
-  const [now, setNow] = React.useState<Date>(() => new Date());
-  React.useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-  const nowDateStr = format(now, "yyyy-MM-dd");
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
   // 스케줄이 드래그 잠금 대상인지 판정
   // - readOnly 모드
@@ -1447,7 +1440,7 @@ export function CrewScheduleTimelineView({
               {days.map((day) => {
                 const hourMarkers = getHourMarkers(durationDays);
                 const dayStr = format(day, "yyyy-MM-dd");
-                const isToday = dayStr === nowDateStr;
+                const isToday = dayStr === todayStr;
                 return (
                   <div
                     key={day.toString()}
@@ -1465,10 +1458,11 @@ export function CrewScheduleTimelineView({
                         ? format(day, "d")
                         : format(day, "MM/dd (eee)")}
                     </div>
-                    <HourLabelsBand
-                      markers={hourMarkers}
-                      nowMinutes={isToday ? nowMinutes : undefined}
-                    />
+                    {isToday ? (
+                      <HourLabelsBandNow markers={hourMarkers} />
+                    ) : (
+                      <HourLabelsBand markers={hourMarkers} />
+                    )}
                   </div>
                 );
               })}
@@ -1633,14 +1627,7 @@ export function CrewScheduleTimelineView({
                               >
                                 <HourGridLines markers={hourMarkers} />
                                 {/* 현재 시각 vertical line — 오늘 셀에만, 바보다 아래(z-5) 에 배치해 클릭 방해 안 함 */}
-                                {dateStr === nowDateStr && (
-                                  <div
-                                    className="absolute top-0 bottom-0 w-0.5 bg-red-500/70 pointer-events-none z-[5]"
-                                    style={{
-                                      left: `${(nowMinutes / 1440) * 100}%`,
-                                    }}
-                                  />
-                                )}
+                                {dateStr === todayStr && <NowIndicatorLine />}
 
                                 {/* Rest block — 운항 ETA 부터 최소 휴식(REST_MINUTES) 영역 (자정 넘으면 다음 셀에서 이어 그림).
                                     연결편(이어 운항)은 마지막 편 종료 후에만 휴식 → 각 체인의 terminal leg 에만 렌더. */}

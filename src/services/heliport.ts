@@ -99,6 +99,8 @@ export function useHeliportList(params: HeliportListParams) {
     queryKey: heliportKeys.list(params),
     queryFn: () => fetchHeliportList(params),
     placeholderData: (prev) => prev,
+    staleTime: 10 * 60_000, // 10분 — 준정적 마스터 데이터
+    gcTime: 30 * 60_000,
   });
 }
 

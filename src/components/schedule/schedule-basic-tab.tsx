@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,8 +14,19 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Aircraft } from "@/services/aircraft";
 import type { Heliport } from "@/services/heliport";
-import { RouteMap, type RoutePoint } from "./route-map";
+import type { RoutePoint } from "./route-map";
 import { FormGrid } from "@/components/common/form-grid";
+
+// mapbox-gl + three.js 가 무거워 지도를 안 보는 사용자도 비용을 지불하므로 client-only 지연 로딩.
+const RouteMap = dynamic(
+  () => import("./route-map").then((m) => m.RouteMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[452px] w-full animate-pulse rounded-md border border-border bg-muted/20" />
+    ),
+  }
+);
 
 type FormState = {
   aircraftId: string;
