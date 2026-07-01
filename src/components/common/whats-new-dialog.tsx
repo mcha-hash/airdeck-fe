@@ -82,7 +82,7 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
                   (idx === 0 ? latestDateTime : null) ??
                   entry.date;
                 return (
-                <div key={entry.version} className={cn(idx > 0 && "border-t border-border pt-6")}>
+                <div key={`${entry.version}-${idx}`} className={cn(idx > 0 && "border-t border-border pt-6")}>
                   <div className="flex items-baseline gap-2 mb-3">
                     <span className="text-sm font-semibold font-mono">
                       v{entry.version}
