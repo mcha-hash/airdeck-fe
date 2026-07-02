@@ -1116,7 +1116,8 @@ export function ScheduleDetailPanel({
         onConfirm={handleConfirmStatusTransition}
       />
 
-      <div className="flex-none flex flex-col gap-2 border-b border-border p-4 md:flex-row md:flex-wrap md:items-start md:justify-between">
+      <div className="flex-none flex flex-col gap-2 border-b border-border p-4">
+        <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-start md:justify-between">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Plane className="h-5 w-5 text-primary flex-none" />
@@ -1140,105 +1141,6 @@ export function ScheduleDetailPanel({
               "-"
             )}
           </p>
-          {!isCreating && detailQuery.data ? (
-            <div
-              className="flex items-center gap-1.5 mt-1.5 flex-wrap"
-              data-testid="schedule-doc-status"
-            >
-              {departureOverdue && (
-                <Badge
-                  variant="outline"
-                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
-                  data-testid="schedule-departure-overdue-badge"
-                  title={t({
-                    ko: "ETD가 지났지만 ATD가 입력되지 않았습니다.",
-                    en: "ETD has passed but ATD is not entered.",
-                  })}
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  {t({ ko: "출발 미기록 (ETD 경과)", en: "Departure overdue" })}
-                </Badge>
-              )}
-              {arrivalOverdue && (
-                <Badge
-                  variant="outline"
-                  className="text-xs h-5 inline-flex items-center gap-1 bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
-                  data-testid="schedule-arrival-overdue-badge"
-                  title={t({
-                    ko: "ETA가 지났지만 ATA가 입력되지 않았습니다.",
-                    en: "ETA has passed but ATA is not entered.",
-                  })}
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  {t({ ko: "도착 미기록 (ETA 경과)", en: "Arrival overdue" })}
-                </Badge>
-              )}
-              {(
-                [
-                  { label: "FPL", done: !!detailQuery.data.fplId },
-                  { label: "W&B", done: !!detailQuery.data.wbId },
-                  { label: "Briefing", done: !!detailQuery.data.briefingSheetId },
-                ] as const
-              ).map((d) => (
-                <Badge
-                  key={d.label}
-                  variant="outline"
-                  className={cn(
-                    "text-xs h-5",
-                    d.done
-                      ? "bg-success/10 text-success border-success/20" // 문서 완료 → success
-                      : "bg-muted text-muted-foreground border-border"
-                  )}
-                  title={d.done ? `${d.label} 준비 완료` : `${d.label} 미준비`}
-                >
-                  {d.label}
-                </Badge>
-              ))}
-              {schedule?.divertedYn === true && (
-                <Badge
-                  variant="outline"
-                  className="text-xs h-5 inline-flex items-center gap-1 bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
-                  data-testid="schedule-diverted-badge"
-                  title={
-                    schedule.divertReason
-                      ? t({
-                          ko: `회항 사유: ${schedule.divertReason}`,
-                          en: `Divert reason: ${schedule.divertReason}`,
-                        })
-                      : t({ ko: "회항 처리됨", en: "Diverted" })
-                  }
-                >
-                  <Navigation className="h-3 w-3" />
-                  {t({ ko: "회항", en: "Diverted" })}
-                </Badge>
-              )}
-              {schedule?.reservationContractId ? (
-                <Link
-                  href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
-                  className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground"
-                  data-testid="schedule-contract-link"
-                  title={t({ ko: "계약 상세로 이동", en: "Open contract details" })}
-                >
-                  <FileText className="h-3 w-3" />
-                  <span className="font-mono">{schedule.reservationContractId}</span>
-                </Link>
-              ) : null}
-              {scheduleId ? (
-                <Link
-                  href={`/fleet-schedule?schedule=${encodeURIComponent(scheduleId)}`}
-                  className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground"
-                  data-testid="schedule-fleet-timeline-link"
-                  title={t({
-                    ko: "기단 타임라인에서 보기",
-                    en: "View in Fleet Timeline",
-                  })}
-                >
-                  <BarChartHorizontal className="h-3 w-3" />
-                  <span>{t({ ko: "타임라인", en: "Timeline" })}</span>
-                </Link>
-              ) : null}
-            </div>
-          ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {/* 상태 변경 — Ops 탭에서 헤더로 이동. 현재 상태 → Select → (CANCELED 시 사유) → 적용 버튼. */}
@@ -1316,6 +1218,106 @@ export function ScheduleDetailPanel({
             <CloseIcon className="h-4 w-4" />
           </Button>
         </div>
+        </div>
+        {!isCreating && detailQuery.data ? (
+          <div
+            className="flex items-center gap-1.5 w-full min-w-0 flex-nowrap overflow-x-auto scrollbar-thin-themed pb-1"
+            data-testid="schedule-doc-status"
+          >
+            {departureOverdue && (
+              <Badge
+                variant="outline"
+                className="text-xs h-5 inline-flex items-center gap-1 shrink-0 whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
+                data-testid="schedule-departure-overdue-badge"
+                title={t({
+                  ko: "ETD가 지났지만 ATD가 입력되지 않았습니다.",
+                  en: "ETD has passed but ATD is not entered.",
+                })}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                {t({ ko: "출발 미기록 (ETD 경과)", en: "Departure overdue" })}
+              </Badge>
+            )}
+            {arrivalOverdue && (
+              <Badge
+                variant="outline"
+                className="text-xs h-5 inline-flex items-center gap-1 shrink-0 whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
+                data-testid="schedule-arrival-overdue-badge"
+                title={t({
+                  ko: "ETA가 지났지만 ATA가 입력되지 않았습니다.",
+                  en: "ETA has passed but ATA is not entered.",
+                })}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                {t({ ko: "도착 미기록 (ETA 경과)", en: "Arrival overdue" })}
+              </Badge>
+            )}
+            {(
+              [
+                { label: "FPL", done: !!detailQuery.data.fplId },
+                { label: "W&B", done: !!detailQuery.data.wbId },
+                { label: "Briefing", done: !!detailQuery.data.briefingSheetId },
+              ] as const
+            ).map((d) => (
+              <Badge
+                key={d.label}
+                variant="outline"
+                className={cn(
+                  "text-xs h-5 shrink-0",
+                  d.done
+                    ? "bg-success/10 text-success border-success/20" // 문서 완료 → success
+                    : "bg-muted text-muted-foreground border-border"
+                )}
+                title={d.done ? `${d.label} 준비 완료` : `${d.label} 미준비`}
+              >
+                {d.label}
+              </Badge>
+            ))}
+            {schedule?.divertedYn === true && (
+              <Badge
+                variant="outline"
+                className="text-xs h-5 inline-flex items-center gap-1 shrink-0 bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
+                data-testid="schedule-diverted-badge"
+                title={
+                  schedule.divertReason
+                    ? t({
+                        ko: `회항 사유: ${schedule.divertReason}`,
+                        en: `Divert reason: ${schedule.divertReason}`,
+                      })
+                    : t({ ko: "회항 처리됨", en: "Diverted" })
+                }
+              >
+                <Navigation className="h-3 w-3" />
+                {t({ ko: "회항", en: "Diverted" })}
+              </Badge>
+            )}
+            {schedule?.reservationContractId ? (
+              <Link
+                href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
+                className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground shrink-0"
+                data-testid="schedule-contract-link"
+                title={t({ ko: "계약 상세로 이동", en: "Open contract details" })}
+              >
+                <FileText className="h-3 w-3" />
+                <span className="font-mono">{schedule.reservationContractId}</span>
+              </Link>
+            ) : null}
+            {scheduleId ? (
+              <Link
+                href={`/fleet-schedule?schedule=${encodeURIComponent(scheduleId)}`}
+                className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground shrink-0"
+                data-testid="schedule-fleet-timeline-link"
+                title={t({
+                  ko: "기단 타임라인에서 보기",
+                  en: "View in Fleet Timeline",
+                })}
+              >
+                <BarChartHorizontal className="h-3 w-3" />
+                <span>{t({ ko: "타임라인", en: "Timeline" })}</span>
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <form
