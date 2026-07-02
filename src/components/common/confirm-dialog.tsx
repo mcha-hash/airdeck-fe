@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { Kbd } from "@/components/ui/kbd";
 
 type ConfirmationType = "info" | "warning" | "danger" | "success";
 
@@ -105,6 +106,26 @@ export function ConfirmationModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, type, onConfirm, onOpenChange]);
 
+  // 단축키 — non-danger 다이얼로그에 한해 Enter 키 = confirm.
+  // danger 는 안전을 위해 Enter 대신 위 `d` 키를 의도적으로 요구(정책 유지).
+  React.useEffect(() => {
+    if (!open || type === "danger") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (target?.isContentEditable) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        onConfirm();
+        onOpenChange(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, type, onConfirm, onOpenChange]);
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-md">
@@ -124,6 +145,19 @@ export function ConfirmationModal({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="mt-2">
+          {type !== "danger" && (
+            <div className="flex items-center gap-3 text-xs text-muted-foreground sm:mr-auto">
+              <span className="inline-flex items-center gap-1.5">
+                <Kbd>Enter</Kbd>
+                {resolvedConfirmText}
+              </span>
+              <span aria-hidden="true" className="h-3 w-px bg-border" />
+              <span className="inline-flex items-center gap-1.5">
+                <Kbd>Esc</Kbd>
+                {resolvedCancelText}
+              </span>
+            </div>
+          )}
           <AlertDialogCancel onClick={handleCancel}>
             {resolvedCancelText}
           </AlertDialogCancel>
@@ -133,7 +167,7 @@ export function ConfirmationModal({
           >
             {resolvedConfirmText}
             {type === "danger" && (
-              <kbd className="ml-2 inline-flex items-center rounded border border-destructive-foreground/30 bg-destructive-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-destructive-foreground/90">
+              <kbd className="ml-2 inline-flex items-center rounded-sm border border-destructive-foreground/30 bg-destructive-foreground/10 px-1.5 py-0.5 text-xs font-mono text-destructive-foreground/90">
                 D
               </kbd>
             )}
