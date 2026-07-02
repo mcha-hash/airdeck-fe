@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   },
   /* config options here */
   output: "standalone",
+  // 빌드 산출물 디렉터리. 기본 ".next"(dev·배포 그대로). push 전 검증 빌드를 dev 서버(.next 사용)와
+  // 충돌 없이 돌리려고 `BUILD_DIST_DIR=.next-verify npm run build` 처럼 격리 산출 dir 를 지정할 때만 사용.
+  distDir: process.env.BUILD_DIST_DIR ?? ".next",
   // React Compiler 는 Babel 플러그인이라 Turbopack(Next 16 dev 기본)이 모든 파일을
   // Babel 로 재변환 → dev 서버 메모리·CPU 폭증. dev 에선 끄고 prod build 에서만 켠다.
   // (build = NODE_ENV=production, dev = development) 프로덕션 최적화는 그대로 유지.
