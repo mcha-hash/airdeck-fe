@@ -45,7 +45,10 @@ export function BackendStatus() {
   const query = useQuery({
     queryKey: ["backend-health"],
     queryFn: pingBackend,
-    refetchInterval: 30_000, // 30초마다 자동 체크
+    // 온라인이면 60초 간격(스테디 트래픽 완화), 오프라인이면 15초로 좁혀 복구를 빨리 감지.
+    // refetchIntervalInBackground 기본 false → 숨은 탭에서는 폴링하지 않음.
+    refetchInterval: (query) =>
+      query.state.data?.ok === false ? 15_000 : 60_000,
     refetchOnWindowFocus: true,
     retry: 0,
     staleTime: 0,
@@ -134,7 +137,7 @@ export function BackendStatus() {
             </p>
           ) : null}
           <p className="text-xs opacity-70">
-            {t({ ko: "클릭 시 즉시 재확인 (자동 30초)", en: "Click to re-check now (auto every 30s)" })}
+            {t({ ko: "클릭 시 즉시 재확인 (자동 60초·오프라인 15초)", en: "Click to re-check now (auto 60s · 15s when offline)" })}
           </p>
         </div>
       </TooltipContent>
