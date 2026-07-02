@@ -254,9 +254,9 @@ export function RouteWeatherView() {
   const [openFlight, setOpenFlight] = React.useState<FlightRow | null>(null);
 
   return (
-    <div className="flex h-full flex-col gap-2 p-3">
+    <div className="flex h-full flex-col gap-2 pt-3">
       {rows.length > 0 && (
-        <div className="shrink-0 text-xs text-muted-foreground">
+        <div className="shrink-0 px-4 text-xs text-muted-foreground">
           <span className={cn(warnCount > 0 && impactTextClass("warn"))}>
             {t(SUMMARY_WARN)} {warnCount}
           </span>
@@ -267,16 +267,21 @@ export function RouteWeatherView() {
         </div>
       )}
 
+      {/* ScrollArea 는 카드 우측 가장자리까지 채워 스크롤바를 flush 정렬한다(§7).
+          좌우 여백은 ScrollArea 자체가 아니라 내부 콘텐츠(px-4)로 확보 —
+          같은 스위처 카드를 공유하는 aircraft-status-panel 과 동일 패턴. */}
       <div className="min-h-0 flex-1">
         {schedulesLoading ? (
-          <Skeleton className="h-full w-full" />
+          <div className="h-full px-4">
+            <Skeleton className="h-full w-full" />
+          </div>
         ) : rows.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-center text-sm text-muted-foreground">
+          <div className="flex h-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
             {t(EMPTY_SCHEDULE)}
           </div>
         ) : (
           <ScrollArea className="h-full">
-            <div className="flex flex-col gap-0.5 pr-2">
+            <div className="flex flex-col gap-0.5 px-4 pb-3">
               {rows.map((row) => (
                 <FlightWeatherRow
                   key={row.schedule.id}
@@ -355,104 +360,139 @@ function FlightWeatherRow({
   const metricTextClass = (level: ImpactLevel | null) =>
     !level || level === "ok" ? "text-muted-foreground" : impactTextClass(level);
 
+  const badgeEl = (
+    <span
+      className={cn(
+        "flex h-5 w-16 shrink-0 items-center justify-center rounded-md border text-xs font-medium",
+        IMPACT_BADGE[overall]
+      )}
+    >
+      {overall === "unknown" ? "—" : t(impactLabel(overall))}
+    </span>
+  );
+
+  const dotsEl = (
+    <span className="flex shrink-0 items-center gap-1">
+      <span
+        className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          departure.impact
+            ? impactDotClass(departure.impact.overall)
+            : "bg-muted-foreground/30"
+        )}
+      />
+      <span className="h-px w-1 bg-border" />
+      <span
+        className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          enroute.impact
+            ? impactDotClass(enroute.impact.overall)
+            : "bg-muted-foreground/30"
+        )}
+      />
+      <span className="h-px w-1 bg-border" />
+      <span
+        className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          arrival.impact
+            ? impactDotClass(arrival.impact.overall)
+            : "bg-muted-foreground/30"
+        )}
+      />
+    </span>
+  );
+
+  const routeEl = (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="font-mono font-medium">
+        {schedule.callsign || "—"}
+      </span>
+      <span className="truncate text-muted-foreground">
+        {schedule.departureHeliportId ?? "?"}→
+        {schedule.arrivalHeliportId ?? "?"}
+      </span>
+    </span>
+  );
+
+  const timeEl = (
+    <span className="shrink-0 tabular-nums text-muted-foreground">
+      {(schedule.etd ?? "").slice(0, 5)}/{(schedule.eta ?? "").slice(0, 5)}
+    </span>
+  );
+
+  const wxEl = (
+    <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+      {!worst.point ? (
+        <span>{t(NO_COORDS)}</span>
+      ) : isLoadingWx ? (
+        <Skeleton className="h-4 w-24" />
+      ) : worst.wx ? (
+        <>
+          <span className="font-medium text-foreground/70">
+            {t(SIDE_LABEL[worstSide])}
+          </span>
+          <span className="flex items-center gap-0.5">
+            <Wind className="h-3 w-3" />
+            <span className={metricTextClass(windLevel)}>
+              {Math.round(worst.wx.windSpeed)}kt
+              {showGust && `G${Math.round(worst.wx.windGust)}`}
+            </span>
+          </span>
+          <span className="flex items-center gap-0.5">
+            <CloudRain className="h-3 w-3" />
+            <span className={metricTextClass(precipLevel)}>
+              {Math.round(worst.wx.precipitation * 10) / 10}mm
+            </span>
+          </span>
+          <span className="flex items-center gap-0.5">
+            <Thermometer className="h-3 w-3" />
+            <span className={metricTextClass(tempLevel)}>
+              {Math.round(worst.wx.temperature)}°
+            </span>
+          </span>
+        </>
+      ) : null}
+    </span>
+  );
+
+  const statusBadgeEl = schedule.status && (
+    <StatusBadge
+      config={SCHEDULE_STATUS}
+      value={schedule.status.toUpperCase()}
+      className="h-5 shrink-0 px-1.5"
+    />
+  );
+
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-3 rounded-md px-2 py-2 text-left text-xs hover:bg-muted/50"
+      className="block w-full rounded-md px-2 py-2 text-left text-xs hover:bg-muted/50"
     >
-      <span
-        className={cn(
-          "flex h-5 w-16 shrink-0 items-center justify-center rounded-md border text-xs font-medium",
-          IMPACT_BADGE[overall]
-        )}
-      >
-        {overall === "unknown" ? "—" : t(impactLabel(overall))}
-      </span>
-
-      <span className="flex shrink-0 items-center gap-1">
-        <span
-          className={cn(
-            "h-1.5 w-1.5 rounded-full",
-            departure.impact
-              ? impactDotClass(departure.impact.overall)
-              : "bg-muted-foreground/30"
-          )}
-        />
-        <span className="h-px w-1 bg-border" />
-        <span
-          className={cn(
-            "h-1.5 w-1.5 rounded-full",
-            enroute.impact
-              ? impactDotClass(enroute.impact.overall)
-              : "bg-muted-foreground/30"
-          )}
-        />
-        <span className="h-px w-1 bg-border" />
-        <span
-          className={cn(
-            "h-1.5 w-1.5 rounded-full",
-            arrival.impact
-              ? impactDotClass(arrival.impact.overall)
-              : "bg-muted-foreground/30"
-          )}
-        />
-      </span>
-
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="font-mono font-medium">
-          {schedule.callsign || "—"}
+      {/* sm 이상: 데스크톱 1행 레이아웃 (기존과 동일) */}
+      <div className="hidden items-center gap-3 sm:flex">
+        {badgeEl}
+        {dotsEl}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          {routeEl}
+          {timeEl}
         </span>
-        <span className="truncate text-muted-foreground">
-          {schedule.departureHeliportId ?? "?"}→
-          {schedule.arrivalHeliportId ?? "?"}
+        {wxEl}
+        {statusBadgeEl}
+      </div>
+
+      {/* sm 미만: 모바일 2행 레이아웃 — 겹침 방지 */}
+      <div className="flex flex-col gap-1.5 sm:hidden">
+        <span className="flex items-center gap-2">
+          {badgeEl}
+          <span className="min-w-0 flex-1">{routeEl}</span>
+          {statusBadgeEl}
         </span>
-        <span className="tabular-nums text-muted-foreground">
-          {(schedule.etd ?? "").slice(0, 5)}/{(schedule.eta ?? "").slice(0, 5)}
+        <span className="flex items-center gap-2">
+          {dotsEl}
+          {wxEl}
         </span>
-      </span>
-
-      <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-        {!worst.point ? (
-          <span>{t(NO_COORDS)}</span>
-        ) : isLoadingWx ? (
-          <Skeleton className="h-4 w-24" />
-        ) : worst.wx ? (
-          <>
-            <span className="font-medium text-foreground/70">
-              {t(SIDE_LABEL[worstSide])}
-            </span>
-            <span className="flex items-center gap-0.5">
-              <Wind className="h-3 w-3" />
-              <span className={metricTextClass(windLevel)}>
-                {Math.round(worst.wx.windSpeed)}kt
-                {showGust && `G${Math.round(worst.wx.windGust)}`}
-              </span>
-            </span>
-            <span className="flex items-center gap-0.5">
-              <CloudRain className="h-3 w-3" />
-              <span className={metricTextClass(precipLevel)}>
-                {Math.round(worst.wx.precipitation * 10) / 10}mm
-              </span>
-            </span>
-            <span className="flex items-center gap-0.5">
-              <Thermometer className="h-3 w-3" />
-              <span className={metricTextClass(tempLevel)}>
-                {Math.round(worst.wx.temperature)}°
-              </span>
-            </span>
-          </>
-        ) : null}
-      </span>
-
-      {schedule.status && (
-        <StatusBadge
-          config={SCHEDULE_STATUS}
-          value={schedule.status.toUpperCase()}
-          className="h-5 shrink-0 px-1.5"
-        />
-      )}
-
+      </div>
     </button>
   );
 }

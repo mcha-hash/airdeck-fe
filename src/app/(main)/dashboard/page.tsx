@@ -35,7 +35,7 @@ export default function DashboardPage() {
           모바일: height auto, 페이지 스크롤. overflow visible.
           태블릿·데스크톱(md+): flex 컬럼 + 내부 스크롤. overflow-y-auto.
         */}
-        <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto">
+        <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto md:scrollbar-thin-themed">
           {/*
             flex-basis:0% 인 flex-[3] 는 부모(좌측 컬럼)가 확정 높이일 때만 동작한다.
             모바일(단일 컬럼)에서는 컬럼 높이가 auto 라 타임라인이 0 으로 붕괴해
@@ -59,7 +59,7 @@ export default function DashboardPage() {
           태블릿·데스크톱(md+): flex 컬럼 + 내부 패널별 높이 제어.
           DashboardPanelSwitcher: 모바일에서 flex-1 min-h-0 붕괴 방지 → 확정 높이(50vh) 부여.
         */}
-        <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto">
+        <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto md:scrollbar-thin-themed">
           <div className="shrink-0">
             <ActionRequiredPanel />
           </div>
