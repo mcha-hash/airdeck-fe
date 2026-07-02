@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.9.1      |
+| 버전        | 1.9.2      |
 | 작성일      | 2026-04-17 |
-| 최종 수정일 | 2026-06-04 |
+| 최종 수정일 | 2026-07-02 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -29,6 +29,7 @@
 | 1.8.1 | 2026-05-20 | junghoon | §7 공통 규칙 — sticky thead + border wrapper 조합 패턴 명문화: table wrapper div 에 `isolate` 필수. tbody DOM 순서 문제로 z-index 단독으로는 불충분하며 격리된 stacking context 로 해결. schedule-list-panel grid viewMode 적용 사례 반영 |
 | 1.8.2 | 2026-05-21 | junghoon | §7 Tooltip — **TooltipContent 톤을 라이트 카드 톤으로 표준화**. shadcn 기본 `bg-foreground text-background` 는 라이트 모드에서도 어두운 콘트라스트가 강해 카드/패널 위에서 시각 부조화. 모든 TooltipContent 에 `bg-popover text-popover-foreground border border-border shadow-md` + `hideArrow` 적용. Arrow 가 컴포넌트 내부에서 `fill-foreground` 하드코딩이라 background override 와 색 불일치 → hideArrow 필수. 에러 보조 텍스트 색도 라이트 카드 톤 가정으로 `text-red-700 dark:text-red-300` 으로 변경. fleet-schedule-timeline ATD/ATA 마커, session-countdown, backend-status 적용 사례 반영 |
 | 1.9.0 | 2026-05-21 | junghoon | §7 "다이얼로그 (Dialog)" 신설 — shadcn 기본 `bg-background border shadow-lg` + `bg-black/50` overlay 는 다크모드에서 다이얼로그가 페이지 main(`bg-muted/40` 합성색) 보다 어두워 "구멍" 처럼 묻히고 검정 overlay 가 다크 네이비 다이얼로그와 색상 분리 안 되는 문제. **Content** 는 `bg-popover text-popover-foreground border dark:border-white/15 shadow-lg dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)]`, **Overlay** 는 `bg-black/5 backdrop-blur-xs dark:bg-primary/5` 표준화. 검정 강한 dim 대신 frosted glass + 브랜드 보라 미세 틴트로 chromatic 분리. Tooltip §7 정책과 톤 계열 통일. dialog/alert-dialog 프리미티브 반영, Sheet 는 별도 정책 (사이드 드로어 특성) |
+| 1.9.2 | 2026-07-02 | junghoon | §2 다크 모드 표면 토큰을 **blue-purple-black 정체성**으로 재설계 — 앱 색 통일 목적. 뉴트럴 표면(`--background`/`--card`/`--popover`/`--secondary`/`--muted`/`--accent`/`--border`/`--input`/`--sidebar*`)의 **hue 를 240(순파랑)→275(보라 쪽) 로 이동 + chroma 를 L 에 비례해 복원**(어두운 background/sidebar 는 절제, card~accent 는 0.02~0.03). 기준 표면 `--card = oklch(0.21 0.024 275) = #151723`. `--card` 명도 0.16→0.21 로 elevation 도 강화. 텍스트 토큰(foreground/muted-foreground, hue240)·시맨틱(success/warning/destructive/info)·brand(primary hue256)·KEEP 색은 불변. Playwright 스왓치+대비 계산으로 전 페어 AA 유지 검증(foreground≥13:1, muted-foreground≥6.3:1, 시맨틱 배지 텍스트≥5.9:1) + prod 실화면 A/B 캡처로 정체성·시인성 확인 |
 | 1.9.1 | 2026-06-04 | junghoon | §7 ScrollArea — **동적 폭/줌 콘텐츠 예외 패턴 신설**: 콘텐츠 폭이 인라인 `style.width` 로 런타임에 바뀌는 스크롤(줌·애니메이션·JS 계산 폭)은 Radix `<ScrollArea>` 금지. Radix 는 thumb 를 내부 ResizeObserver 로만 갱신해 style.width 변경을 **resize 이벤트 전까지 반영 못 함**("정지 시 thumb 가 트랙 전체로 꽉참 → 패널 미세 이동 시에만 비례") + `[data-slot=scroll-area-viewport] > div { min-width: max-content }` override 가 absolute-only 자식 오버플로 계산 방해. → 네이티브 `overflow-x-auto` + **정의된** `scrollbar-thin-themed` 유틸 사용(브라우저가 폭 변경 동기 반영, override 무관). reservation-timeline-view 확대 오버레이 디버깅 사례 반영 |
 
 ---
@@ -107,23 +108,23 @@
 
 | CSS 변수                    | OKLCH 값                        |
 | --------------------------- | -------------------------------- |
-| `--background`              | `oklch(0.1 0.015 240)`           |
+| `--background`              | `oklch(0.11 0.013 275)`          |
 | `--foreground`              | `oklch(0.98 0.01 240)`           |
-| `--card`                    | `oklch(0.16 0.02 240)`           |
-| `--popover`                 | `oklch(0.16 0.02 240)`           |
+| `--card`                    | `oklch(0.21 0.024 275)` (=#151723) |
+| `--popover`                 | `oklch(0.21 0.024 275)`          |
 | `--primary`                 | `oklch(0.58 0.11 240)`           |
-| `--secondary`               | `oklch(0.22 0.02 240)`           |
-| `--muted`                   | `oklch(0.22 0.02 240)`           |
+| `--secondary`               | `oklch(0.23 0.026 275)`          |
+| `--muted`                   | `oklch(0.23 0.026 275)`          |
 | `--muted-foreground`        | `oklch(0.7 0.015 240)`           |
-| `--accent`                  | `oklch(0.28 0.03 240)`           |
+| `--accent`                  | `oklch(0.28 0.03 275)`           |
 | `--destructive`             | `oklch(0.58 0.22 25)`            |
 | `--warning`                 | `oklch(0.7 0.18 80)`             |
 | `--success`                 | `oklch(0.6 0.2 150)`             |
-| `--border`                  | `oklch(0.25 0.02 240)`           |
-| `--input`                   | `oklch(0.25 0.02 240)`           |
-| `--sidebar`                 | `oklch(0.08 0.015 240)`          |
-| `--sidebar-accent`          | `oklch(0.22 0.02 240)`           |
-| `--sidebar-border`          | `oklch(0.2 0.02 240)`            |
+| `--border`                  | `oklch(0.25 0.022 275)`          |
+| `--input`                   | `oklch(0.25 0.022 275)`          |
+| `--sidebar`                 | `oklch(0.08 0.01 275)`           |
+| `--sidebar-accent`          | `oklch(0.23 0.026 275)`          |
+| `--sidebar-border`          | `oklch(0.2 0.02 275)`            |
 
 ### 투명도 활용 패턴
 

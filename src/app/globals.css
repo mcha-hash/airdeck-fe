@@ -361,13 +361,15 @@
 /* Dark Mode */
 .dark {
   /* Base - Much Darker */
-  --background: oklch(0.1 0.015 240);
+  /* 다크 표면 정체성: blue-purple-black (hue 275, chroma 는 L 에 비례). 기준 #151723 = card.
+     텍스트 토큰(foreground/muted-foreground)은 hue 240 저채도 유지 — 대비 불변. */
+  --background: oklch(0.11 0.013 275);
   --foreground: oklch(0.98 0.01 240);
 
   /* Surfaces */
-  --card: oklch(0.16 0.02 240);
+  --card: oklch(0.21 0.024 275); /* = #151723 : blue-purple-black 기준 표면 */
   --card-foreground: var(--foreground);
-  --popover: oklch(0.16 0.02 240);
+  --popover: oklch(0.21 0.024 275);
   --popover-foreground: var(--foreground);
 
   /* Primary Action (User Defined) */
@@ -375,15 +377,15 @@
   --primary-foreground: oklch(0.99 0.005 240);
 
   /* Secondary Action */
-  --secondary: oklch(0.22 0.02 240);
+  --secondary: oklch(0.23 0.026 275);
   --secondary-foreground: var(--foreground);
 
   /* Muted / Subtle — 0.55 → 0.7 (보조 텍스트 대비 강화, WCAG AA ≈ 5:1) */
-  --muted: oklch(0.22 0.02 240);
+  --muted: oklch(0.23 0.026 275);
   --muted-foreground: oklch(0.7 0.015 240);
 
   /* Accent / Hover */
-  --accent: oklch(0.28 0.03 240);
+  --accent: oklch(0.28 0.03 275); /* hover 최상단 레이어 — 정체성 가장 짙게 */
   --accent-foreground: var(--foreground);
 
   /* Semantic Colors — 다크 배경 위 text/badge/dot 가독을 위해 명도 상향(-400 계열).
@@ -398,8 +400,8 @@
   --info-foreground: oklch(0.18 0.03 256);
 
   /* Borders and Inputs */
-  --border: oklch(0.25 0.02 240);
-  --input: oklch(0.25 0.02 240);
+  --border: oklch(0.25 0.022 275); /* 그리드라인: chroma 는 muted 보다 낮춰 '면' 아닌 '선'으로 유지 */
+  --input: oklch(0.25 0.022 275);
   --ring: var(--primary);
 
   /* Charts - make them lighter for dark bg */
@@ -410,13 +412,13 @@
   --chart-5: oklch(0.8 0.15 60);
 
   /* Sidebar - Darkest */
-  --sidebar: oklch(0.08 0.015 240);
+  --sidebar: oklch(0.08 0.01 275); /* 최암 표면 — chroma 절제(과채도 시 탁함) */
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.22 0.02 240);
+  --sidebar-accent: oklch(0.23 0.026 275);
   --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: oklch(0.2 0.02 240);
+  --sidebar-border: oklch(0.2 0.02 275);
   --sidebar-ring: var(--ring);
 }
 
