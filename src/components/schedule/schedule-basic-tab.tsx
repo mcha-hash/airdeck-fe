@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Aircraft } from "@/services/aircraft";
 import type { Heliport } from "@/services/heliport";
-import type { RoutePoint } from "./route-map";
+import { toRoutePoint } from "@/lib/route-point";
 import { FormGrid } from "@/components/common/form-grid";
 
 // mapbox-gl + three.js 가 무거워 지도를 안 보는 사용자도 비용을 지불하므로 client-only 지연 로딩.
@@ -63,20 +63,8 @@ export function ScheduleBasicTab({
   const { t } = useLanguage();
 
   // 선택된 출발/도착 헬리포트를 좌표가 있는 RoutePoint 로 변환 (없으면 null → 지도에서 생략).
-  const toRoutePoint = (code: string): RoutePoint | null => {
-    if (!code) return null;
-    const h = heliports.find((hp) => hp.heliportCode === code);
-    if (!h || typeof h.latitude !== "number" || typeof h.longitude !== "number")
-      return null;
-    return {
-      code: h.heliportCode,
-      name: h.heliportName ?? undefined,
-      lat: h.latitude,
-      lon: h.longitude,
-    };
-  };
-  const departurePoint = toRoutePoint(form.departureHeliportId);
-  const arrivalPoint = toRoutePoint(form.arrivalHeliportId);
+  const departurePoint = toRoutePoint(form.departureHeliportId, heliports);
+  const arrivalPoint = toRoutePoint(form.arrivalHeliportId, heliports);
 
   return (
     <TabsContent value="basic" className="space-y-4 mt-0">

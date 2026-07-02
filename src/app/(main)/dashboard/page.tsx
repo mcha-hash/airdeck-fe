@@ -3,7 +3,7 @@ import { KpiRow } from "@/components/dashboard/kpi-row";
 import { TodayTimelineWidget } from "@/components/dashboard/today-timeline-widget";
 import { DispatchSummaryCard } from "@/components/dashboard/dispatch-summary-card";
 import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart-lazy";
-import { AircraftStatusPanel } from "@/components/dashboard/aircraft-status-panel";
+import { DashboardPanelSwitcher } from "@/components/dashboard/dashboard-panel-switcher";
 import { QuickActionPanel } from "@/components/dashboard/quick-action-panel";
 import { ActionRequiredPanel } from "@/components/dashboard/action-required-panel";
 import { DashboardRefreshBar } from "@/components/dashboard/dashboard-refresh-bar";
@@ -57,14 +57,14 @@ export default function DashboardPage() {
         {/*
           모바일: 단일 컬럼으로 스택. 높이 auto, 페이지 스크롤.
           태블릿·데스크톱(md+): flex 컬럼 + 내부 패널별 높이 제어.
-          AircraftStatusPanel: 모바일에서 flex-1 min-h-0 붕괴 방지 → 확정 높이(50vh) 부여.
+          DashboardPanelSwitcher: 모바일에서 flex-1 min-h-0 붕괴 방지 → 확정 높이(50vh) 부여.
         */}
         <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto">
           <div className="shrink-0">
             <ActionRequiredPanel />
           </div>
           <div className="h-[50vh] min-h-0 md:h-auto md:min-h-[200px] md:flex-1">
-            <AircraftStatusPanel />
+            <DashboardPanelSwitcher />
           </div>
           <div className="shrink-0">
             <QuickActionPanel />

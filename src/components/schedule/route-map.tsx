@@ -127,6 +127,11 @@ interface RouteMapProps {
   lineOnly?: boolean;
   /** 초기 지도 높이(px). 기본 452. 하단 핸들로 드래그 조절 가능. */
   initialHeight?: number;
+  /**
+   * true 면 루트 컨테이너 높이를 고정 px 대신 부모를 100% 채우도록 하고 하단 드래그
+   * 리사이즈 핸들을 숨긴다. 미지정(false) 시 기존 동작(initialHeight px + 핸들) 그대로.
+   */
+  fill?: boolean;
   className?: string;
 }
 
@@ -388,6 +393,7 @@ export function RouteMap({
   waypoints,
   lineOnly = false,
   initialHeight = 452,
+  fill = false,
   className,
 }: RouteMapProps) {
   const { t } = useLanguage();
@@ -1260,9 +1266,10 @@ export function RouteMap({
         // 오버레이(버튼·글자·레전드)를 앱 테마가 아닌 선택된 맵 타일 명도에 맞춤.
         // 밝은 맵(streets/light) → 라이트 토큰, 어두운 맵(satellite/dark) → 다크 토큰 강제.
         lightBasemap ? "map-overlay-light" : "dark",
+        fill && "h-full",
         className,
       )}
-      style={{ height }}
+      style={fill ? undefined : { height }}
     >
       {mapError ? (
         <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
@@ -1648,14 +1655,16 @@ export function RouteMap({
         </>
       )}
 
-      {/* 하단 세로 리사이즈 핸들 — 드래그로 지도 높이 조절 */}
-      <div
-        onPointerDown={onResizeStart}
-        className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
-        title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
-      >
-        <div className="h-1 w-10 rounded-full bg-foreground/30" />
-      </div>
+      {/* 하단 세로 리사이즈 핸들 — 드래그로 지도 높이 조절. fill 모드에선 숨김. */}
+      {!fill && (
+        <div
+          onPointerDown={onResizeStart}
+          className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
+          title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
+        >
+          <div className="h-1 w-10 rounded-full bg-foreground/30" />
+        </div>
+      )}
     </div>
   );
 }

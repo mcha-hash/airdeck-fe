@@ -12,7 +12,6 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -31,10 +30,10 @@ import {
   type ServiceDueKind,
 } from "./expiry-helpers";
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
+import { findInFlight, findNextDeparture } from "./_schedule-select";
 
 type LangMap = { ko: string; en: string };
 
-const TITLE: LangMap = { ko: "항공기 현황", en: "Aircraft Status" };
 const EMPTY: LangMap = {
   ko: "등록된 항공기가 없습니다",
   en: "No aircraft registered",
@@ -137,25 +136,6 @@ function schedulesForAircraft(
   return all.filter((s) => s.aircraftId === reg);
 }
 
-function findInFlight(list: Schedule[]): Schedule | undefined {
-  return list.find((s) => (s.status ?? "").toUpperCase() === "IN_FLIGHT");
-}
-
-function findNextDeparture(
-  list: Schedule[],
-  nowMin: number
-): Schedule | undefined {
-  const TODO = new Set(["PENDING", "PLANNED", "CONFIRMED"]);
-  let best: { sch: Schedule; etd: number } | null = null;
-  for (const s of list) {
-    if (!TODO.has((s.status ?? "").toUpperCase())) continue;
-    const etd = localTimeToMinutes(s.etd);
-    if (etd === undefined || etd < nowMin) continue;
-    if (best === null || etd < best.etd) best = { sch: s, etd };
-  }
-  return best?.sch;
-}
-
 function utilizationOf(list: Schedule[]): { flights: number; totalMin: number } {
   let flights = 0;
   let totalMin = 0;
@@ -183,7 +163,8 @@ function formatHM(min: number): string {
 
 // ── 컴포넌트 ────────────────────────────────────────────────────────────────
 
-export function AircraftStatusPanel() {
+/** Card 없이 내용만 렌더 — Card/CardHeader/CardContent 는 DashboardPanelSwitcher 가 소유. */
+export function AircraftStatusView() {
   const { t } = useLanguage();
   const { data: aircrafts, isLoading, isError } = useAircraftList({});
 
@@ -287,149 +268,142 @@ export function AircraftStatusPanel() {
   };
 
   return (
-    <Card className="flex h-full flex-col gap-0 overflow-hidden">
-      <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
-        <CardTitle className="text-sm font-semibold">{t(TITLE)}</CardTitle>
-      </CardHeader>
-      <CardContent className="min-h-0 flex-1 p-0">
-        <ScrollArea className="h-full">
-          <div className="px-4 pb-4">
-            {isLoading ? (
-              <div className="flex flex-col gap-2 pt-2">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="h-9 w-full" />
-                ))}
-              </div>
-            ) : isError ? (
-              <p className="py-4 text-center text-sm text-destructive">
-                {t(ERROR)}
-              </p>
-            ) : (aircrafts ?? []).length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                {t(EMPTY)}
-              </p>
-            ) : (
-              <div className="flex flex-col">
-                {GROUP_ORDER.map((key) => {
-                  const list = grouped[key];
-                  const meta = GROUP_META[key];
-                  const Icon = meta.icon;
-                  const isEmpty = list.length === 0;
-                  const isOpen = !collapsed.has(key);
-                  return (
-                    <section key={key}>
-                      <button
-                        type="button"
-                        onClick={() => !isEmpty && toggleGroup(key)}
-                        aria-expanded={isOpen}
-                        aria-controls={`aircraft-group-${key}`}
-                        disabled={isEmpty}
-                        className={cn(
-                          "flex w-full items-center justify-between px-1 pt-3 pb-1.5 first:pt-1 text-left transition-colors rounded-sm",
-                          isEmpty
-                            ? "cursor-default opacity-50"
-                            : "hover:bg-muted/30"
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "flex items-center gap-1.5 text-sm font-semibold",
-                            meta.iconClass
-                          )}
-                        >
-                          {!isEmpty && (
-                            <ChevronDown
-                              className={cn(
-                                "h-3.5 w-3.5 shrink-0 transition-transform duration-200 text-muted-foreground",
-                                !isOpen && "-rotate-90"
-                              )}
-                            />
-                          )}
-                          <Icon className="h-3.5 w-3.5" />
-                          {t(meta.label)}
-                        </span>
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          {list.length}
-                        </span>
-                      </button>
-                      {/* grid-rows 0fr↔1fr 트릭으로 높이 측정 없이 부드러운 전개·접힘 */}
-                      {!isEmpty && (
-                      <div
-                        id={`aircraft-group-${key}`}
-                        className={cn(
-                          "grid transition-[grid-template-rows] duration-200 ease-out",
-                          isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                        )}
-                      >
-                        <div className="overflow-hidden">
-                          <ul className="flex flex-col divide-y divide-border">
-                                {list.map((ac, idx) => {
-                              const schs = schedulesForAircraft(
-                                ac.registrationNo,
-                                allSchedules
-                              );
-                              const href = ac.registrationNo
-                                ? `/resource/fleet?id=${encodeURIComponent(ac.registrationNo)}`
-                                : "/resource/fleet";
-                              const isDown =
-                                key === "MAINTENANCE" || key === "GROUNDED";
-                              const due = isDown ? dueBadgeFor(ac) : null;
-                              return (
-                                <li key={ac.registrationNo ?? `${key}-${idx}`}>
-                                  <Link
-                                    href={href}
-                                    tabIndex={isOpen ? 0 : -1}
-                                    className="flex items-center gap-2 py-2 px-1 text-sm transition-colors hover:bg-muted/50"
-                                  >
-                                    <span className="flex min-w-0 flex-col">
-                                      <span className="font-medium truncate">
-                                        {ac.registrationNo ?? "—"}
-                                      </span>
-                                      {ac.aircraftType && (
-                                        <span className="text-xs text-muted-foreground truncate">
-                                          {ac.aircraftType}
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span className="flex-1 truncate text-xs text-muted-foreground">
-                                      {liveTextFor(ac, schs)}
-                                    </span>
-                                    {isDown ? (
-                                      due && (
-                                        <Badge
-                                          variant="outline"
-                                          className={cn(
-                                            "shrink-0 h-5 px-1.5 text-xs tabular-nums",
-                                            DUE_TONE_CLASS[due.tone]
-                                          )}
-                                        >
-                                          {due.text}
-                                        </Badge>
-                                      )
-                                    ) : (
-                                      <Badge
-                                        variant="secondary"
-                                        className="shrink-0 h-5 px-1.5 text-xs font-mono tabular-nums"
-                                      >
-                                        {utilTextFor(schs)}
-                                      </Badge>
-                                    )}
-                                  </Link>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      </div>
-                      )}
-                    </section>
-                  );
-                })}
-              </div>
-            )}
+    <ScrollArea className="h-full">
+      <div className="px-4 pb-4">
+        {isLoading ? (
+          <div className="flex flex-col gap-2 pt-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-9 w-full" />
+            ))}
           </div>
-        </ScrollArea>
-      </CardContent>
-    </Card>
+        ) : isError ? (
+          <p className="py-4 text-center text-sm text-destructive">
+            {t(ERROR)}
+          </p>
+        ) : (aircrafts ?? []).length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted-foreground">
+            {t(EMPTY)}
+          </p>
+        ) : (
+          <div className="flex flex-col">
+            {GROUP_ORDER.map((key) => {
+              const list = grouped[key];
+              const meta = GROUP_META[key];
+              const Icon = meta.icon;
+              const isEmpty = list.length === 0;
+              const isOpen = !collapsed.has(key);
+              return (
+                <section key={key}>
+                  <button
+                    type="button"
+                    onClick={() => !isEmpty && toggleGroup(key)}
+                    aria-expanded={isOpen}
+                    aria-controls={`aircraft-group-${key}`}
+                    disabled={isEmpty}
+                    className={cn(
+                      "flex w-full items-center justify-between px-1 pt-3 pb-1.5 first:pt-1 text-left transition-colors rounded-sm",
+                      isEmpty
+                        ? "cursor-default opacity-50"
+                        : "hover:bg-muted/30"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex items-center gap-1.5 text-sm font-semibold",
+                        meta.iconClass
+                      )}
+                    >
+                      {!isEmpty && (
+                        <ChevronDown
+                          className={cn(
+                            "h-3.5 w-3.5 shrink-0 transition-transform duration-200 text-muted-foreground",
+                            !isOpen && "-rotate-90"
+                          )}
+                        />
+                      )}
+                      <Icon className="h-3.5 w-3.5" />
+                      {t(meta.label)}
+                    </span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {list.length}
+                    </span>
+                  </button>
+                  {/* grid-rows 0fr↔1fr 트릭으로 높이 측정 없이 부드러운 전개·접힘 */}
+                  {!isEmpty && (
+                  <div
+                    id={`aircraft-group-${key}`}
+                    className={cn(
+                      "grid transition-[grid-template-rows] duration-200 ease-out",
+                      isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                    )}
+                  >
+                    <div className="overflow-hidden">
+                      <ul className="flex flex-col divide-y divide-border">
+                            {list.map((ac, idx) => {
+                          const schs = schedulesForAircraft(
+                            ac.registrationNo,
+                            allSchedules
+                          );
+                          const href = ac.registrationNo
+                            ? `/resource/fleet?id=${encodeURIComponent(ac.registrationNo)}`
+                            : "/resource/fleet";
+                          const isDown =
+                            key === "MAINTENANCE" || key === "GROUNDED";
+                          const due = isDown ? dueBadgeFor(ac) : null;
+                          return (
+                            <li key={ac.registrationNo ?? `${key}-${idx}`}>
+                              <Link
+                                href={href}
+                                tabIndex={isOpen ? 0 : -1}
+                                className="flex items-center gap-2 py-2 px-1 text-sm transition-colors hover:bg-muted/50"
+                              >
+                                <span className="flex min-w-0 flex-col">
+                                  <span className="font-medium truncate">
+                                    {ac.registrationNo ?? "—"}
+                                  </span>
+                                  {ac.aircraftType && (
+                                    <span className="text-xs text-muted-foreground truncate">
+                                      {ac.aircraftType}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="flex-1 truncate text-xs text-muted-foreground">
+                                  {liveTextFor(ac, schs)}
+                                </span>
+                                {isDown ? (
+                                  due && (
+                                    <Badge
+                                      variant="outline"
+                                      className={cn(
+                                        "shrink-0 h-5 px-1.5 text-xs tabular-nums",
+                                        DUE_TONE_CLASS[due.tone]
+                                      )}
+                                    >
+                                      {due.text}
+                                    </Badge>
+                                  )
+                                ) : (
+                                  <Badge
+                                    variant="secondary"
+                                    className="shrink-0 h-5 px-1.5 text-xs font-mono tabular-nums"
+                                  >
+                                    {utilTextFor(schs)}
+                                  </Badge>
+                                )}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </ScrollArea>
   );
 }

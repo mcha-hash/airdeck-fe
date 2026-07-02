@@ -38,6 +38,9 @@ export const weatherKeys = {
   all: ["weather"] as const,
   point: (lat: number, lon: number, date: string) =>
     [...weatherKeys.all, lat, lon, date] as const,
+  // 여러 지점을 한 요청(다중좌표)으로 조회할 때의 키 — 코드 집합(순서 무관)+날짜.
+  batch: (codes: string[], date: string) =>
+    [...weatherKeys.all, "batch", [...codes].sort().join(","), date] as const,
 };
 
 // Open-Meteo daily.sunrise/sunset 은 timezone 파라미터가 명시된 경우
@@ -49,29 +52,8 @@ function extractClockTime(iso?: string): string | null {
   return time.slice(0, 5);
 }
 
-async function fetchHourly(
-  lat: number,
-  lon: number,
-  date: string
-): Promise<HourlyWeatherResult> {
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.searchParams.set("latitude", String(lat));
-  url.searchParams.set("longitude", String(lon));
-  url.searchParams.set(
-    "hourly",
-    "temperature_2m,precipitation,windspeed_10m,winddirection_10m,windgusts_10m"
-  );
-  url.searchParams.set("daily", "sunrise,sunset");
-  url.searchParams.set("timezone", TZ);
-  // 풍속/돌풍을 항공 표준 knots 로 직접 수신 (수동 변환 불필요).
-  url.searchParams.set("wind_speed_unit", "kn");
-  url.searchParams.set("start_date", date);
-  url.searchParams.set("end_date", date);
-
-  const res = await fetch(url.toString());
-  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-  const data = (await res.json()) as OpenMeteoResponse;
-
+// Open-Meteo forecast 응답(단일 위치) → HourlyWeatherResult 파싱. 단일/배치 fetch 공용.
+function toHourlyResult(data: OpenMeteoResponse): HourlyWeatherResult {
   const times = data.hourly?.time ?? [];
   const temps = data.hourly?.temperature_2m ?? [];
   const precs = data.hourly?.precipitation ?? [];
@@ -97,6 +79,66 @@ async function fetchHourly(
     sunrise: extractClockTime(data.daily?.sunrise?.[0]),
     sunset: extractClockTime(data.daily?.sunset?.[0]),
   };
+}
+
+// 공통 hourly 변수 (단일/배치 동일).
+const HOURLY_VARS =
+  "temperature_2m,precipitation,windspeed_10m,winddirection_10m,windgusts_10m";
+
+// 단일 지점 hourly 조회 (useHourlyWeather 가 사용).
+export async function fetchHourly(
+  lat: number,
+  lon: number,
+  date: string
+): Promise<HourlyWeatherResult> {
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", String(lat));
+  url.searchParams.set("longitude", String(lon));
+  url.searchParams.set("hourly", HOURLY_VARS);
+  url.searchParams.set("daily", "sunrise,sunset");
+  url.searchParams.set("timezone", TZ);
+  // 풍속/돌풍을 항공 표준 knots 로 직접 수신 (수동 변환 불필요).
+  url.searchParams.set("wind_speed_unit", "kn");
+  url.searchParams.set("start_date", date);
+  url.searchParams.set("end_date", date);
+
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  const data = (await res.json()) as OpenMeteoResponse;
+  return toHourlyResult(data);
+}
+
+// 여러 지점을 한 요청(다중좌표)으로 조회 — Open-Meteo 는 다중좌표 시 위치 배열을 응답한다.
+// 요청 순서 = 응답 순서. 각 지점 code 로 매핑해 반환 (호출 수 N→1, 지점별 정확도는 동일).
+export async function fetchHourlyBatch(
+  points: { code: string; lat: number; lon: number }[],
+  date: string
+): Promise<Record<string, HourlyWeatherResult>> {
+  if (points.length === 0) return {};
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", points.map((p) => p.lat.toFixed(4)).join(","));
+  url.searchParams.set(
+    "longitude",
+    points.map((p) => p.lon.toFixed(4)).join(",")
+  );
+  url.searchParams.set("hourly", HOURLY_VARS);
+  url.searchParams.set("daily", "sunrise,sunset");
+  url.searchParams.set("timezone", TZ);
+  url.searchParams.set("wind_speed_unit", "kn");
+  url.searchParams.set("start_date", date);
+  url.searchParams.set("end_date", date);
+
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  const json = (await res.json()) as OpenMeteoResponse | OpenMeteoResponse[];
+  const arr = Array.isArray(json) ? json : [json];
+
+  const out: Record<string, HourlyWeatherResult> = {};
+  points.forEach((p, i) => {
+    const loc = arr[i];
+    if (loc) out[p.code] = toHourlyResult(loc);
+  });
+  return out;
 }
 
 export function useHourlyWeather(
