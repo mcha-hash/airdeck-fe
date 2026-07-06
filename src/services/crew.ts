@@ -11,8 +11,13 @@ import {
   uploadPhoto,
 } from "@/lib/api/photo";
 import type { components } from "@/types/api";
+import {
+  fromApiCrewCurrency,
+  type CrewCurrencyResponse as CrewCurrencyView,
+} from "@/lib/crew-currency";
 
 export type Crew = components["schemas"]["CrewMemberResponse"];
+export type CrewCurrency = components["schemas"]["CrewCurrencyResponse"];
 export type CrewRequest = components["schemas"]["CrewMemberRequest"];
 export type FlightHours = components["schemas"]["FlightHoursResponse"];
 export type DutyLimit = components["schemas"]["DutyLimitResponse"];
@@ -42,6 +47,7 @@ export const crewKeys = {
   flightHours: (id: string, period?: string) =>
     [...crewKeys.detail(id), "flight-hours", period ?? "all"] as const,
   dutyLimits: (id: string) => [...crewKeys.detail(id), "duty-limits"] as const,
+  currency: (id: string) => [...crewKeys.detail(id), "currency"] as const,
   dutyTime: (id: string) => [...crewKeys.detail(id), "duty-time"] as const,
   airborneFlightTime: (id: string) =>
     [...crewKeys.detail(id), "airborne-flight-time"] as const,
@@ -118,6 +124,12 @@ export async function fetchDutyLimits(id: string): Promise<DutyLimit> {
 
 export async function fetchCrewDutyTime(id: string): Promise<CrewDutyTime> {
   return apiClient.get<CrewDutyTime>(`${BASE}/${id}/duty-time`);
+}
+
+// 법정 자격유지(Currency/Recency) 3요건 판정 — BE 가 야간·계기(일출/일몰·IFR 실적)를
+// 산출해 반환. 응답은 요건별 met(current)·카운트·lastFlightDate (만료일 currentUntil 은 미제공).
+export async function fetchCrewCurrency(id: string): Promise<CrewCurrency> {
+  return apiClient.get<CrewCurrency>(`${BASE}/${id}/currency`);
 }
 
 export async function fetchAirborneFlightTime(
@@ -220,6 +232,17 @@ export function useDutyLimits(id: string | null | undefined) {
   return useQuery<DutyLimit>({
     queryKey: crewKeys.dutyLimits(id ?? ""),
     queryFn: () => fetchDutyLimits(id as string),
+    enabled: Boolean(id),
+    staleTime: 5 * 60_000,
+  });
+}
+
+// 자격유지 조회 — BE 응답을 FE 표시 계약(CrewCurrencyView)으로 select 매핑.
+export function useCrewCurrency(id: string | null | undefined) {
+  return useQuery<CrewCurrency, Error, CrewCurrencyView>({
+    queryKey: crewKeys.currency(id ?? ""),
+    queryFn: () => fetchCrewCurrency(id as string),
+    select: fromApiCrewCurrency,
     enabled: Boolean(id),
     staleTime: 5 * 60_000,
   });

@@ -22,7 +22,8 @@ export type DocumentType =
   | "takeoff-landing-permit"
   | "flight-experience-certificate"
   | "flight-career-certificate"
-  | "flight-experience-retention";
+  | "flight-experience-retention"
+  | "ofp";
 
 // crew(직원) 단위 도큐먼트 — BE upload query key="employeeNo".
 const EMPLOYEE_NO_TYPES: ReadonlySet<DocumentType> = new Set([
@@ -39,7 +40,8 @@ const REGISTRATION_NO_TYPES: ReadonlySet<DocumentType> = new Set([
 
 export function getDocumentKeyField(
   type: DocumentType
-): "date" | "employeeNo" | "registrationNo" | "scheduleId" {
+): "date" | "employeeNo" | "registrationNo" | "scheduleId" | "ofpId" {
+  if (type === "ofp") return "ofpId";
   if (type === "daily-flight-log") return "date";
   if (REGISTRATION_NO_TYPES.has(type)) return "registrationNo";
   if (EMPLOYEE_NO_TYPES.has(type)) return "employeeNo";

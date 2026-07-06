@@ -17,7 +17,15 @@ export type LocalTime = string;
 // crew/passengers 는 BE 가 ScheduleResponse 에 직접 내려주므로 별도 fetch 불필요.
 export type Schedule = Omit<
   components["schemas"]["ScheduleResponse"],
-  "etd" | "eta" | "atd" | "ata" | "engineOn" | "engineOff" | "dutyReportTime"
+  | "etd"
+  | "eta"
+  | "atd"
+  | "ata"
+  | "engineOn"
+  | "engineOff"
+  | "dutyReportTime"
+  | "restStartAt"
+  | "restEndAt"
 > & {
   etd?: LocalTime;
   eta?: LocalTime;
@@ -26,6 +34,9 @@ export type Schedule = Omit<
   engineOn?: LocalTime;
   engineOff?: LocalTime;
   dutyReportTime?: LocalTime;
+  // trip(OFP) 단위 누진 휴식 창 — BE 가 leg 별로 산출. 다른 LocalTime 과 동일하게 "HH:mm:ss" 문자열.
+  restStartAt?: LocalTime;
+  restEndAt?: LocalTime;
 };
 // BE 가 ScheduleDetailResponse 를 ScheduleResponse 로 통합 (sync 2026-04-28).
 // 새 ScheduleResponse 가 fplId/wbId/briefingId/versionNo 등 detail 필드를 모두 포함.
@@ -221,6 +232,11 @@ export async function deleteSchedule(id: string): Promise<void> {
   await apiClient.delete<void>(`${BASE}/${id}`);
 }
 
+// 다중 스케줄 원자 삭제. DELETE with body 회피용 POST /bulk-delete (body { scheduleIds[] }).
+export async function bulkDeleteSchedules(scheduleIds: string[]): Promise<void> {
+  await apiClient.post<void>(`${BASE}/bulk-delete`, { scheduleIds });
+}
+
 export async function changeScheduleStatus(
   id: string,
   body: StatusChangeRequest
@@ -394,6 +410,16 @@ export function useDeleteSchedule() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteSchedule(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+    },
+  });
+}
+
+export function useBulkDeleteSchedules() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (scheduleIds: string[]) => bulkDeleteSchedules(scheduleIds),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
     },

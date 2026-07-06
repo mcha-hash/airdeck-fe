@@ -10,8 +10,14 @@ import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel
 import { DailyFlightLogOverlay } from "@/components/schedule/daily-flight-log-overlay";
 import { DailyLogFlyGhost } from "@/components/schedule/daily-log-fly-ghost";
 import { OfpOverlay } from "@/components/schedule/ofp-overlay";
-import { useScheduleList, type Schedule } from "@/services/schedule";
+import {
+  useScheduleList,
+  useBulkDeleteSchedules,
+  type Schedule,
+} from "@/services/schedule";
 import { type DailyFlightLog } from "@/services/daily-flight-log";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { toast } from "sonner";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
@@ -274,6 +280,26 @@ function SchedulePageInner() {
     setOfpSchedules(picked);
   };
 
+  const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
+  const bulkDeleteMutation = useBulkDeleteSchedules();
+
+  const confirmBulkDelete = () => {
+    const ids = Array.from(ofpSelection);
+    if (ids.length === 0) return;
+    bulkDeleteMutation.mutate(ids, {
+      onSuccess: () => {
+        toast.success(
+          t({
+            ko: `${ids.length}건의 스케줄을 삭제했습니다.`,
+            en: `Deleted ${ids.length} schedule(s).`,
+          }),
+        );
+        setOfpSelection(new Set());
+        if (selectedId && ofpSelection.has(selectedId)) setSelectedId(null);
+      },
+    });
+  };
+
   const showDetail = selectedId !== null || isCreating;
 
   // detail 응답에 일부 필드(aircraftId/heliportId 등) 가 누락되어 와도 list 응답으로 보강하기 위함.
@@ -306,6 +332,7 @@ function SchedulePageInner() {
       ofpSelection={ofpSelection}
       onToggleOfp={toggleOfp}
       onCreateOfp={handleCreateOfp}
+      onBulkDelete={() => setBulkDeleteOpen(true)}
     />
   );
 
@@ -444,6 +471,19 @@ function SchedulePageInner() {
           />
         )}
       </div>
+      <ConfirmationModal
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        type="danger"
+        title={t({ ko: "스케줄 일괄 삭제", en: "Delete schedules" })}
+        description={t({
+          ko: `선택한 ${ofpSelection.size}건의 스케줄을 삭제합니다. 이 작업은 되돌릴 수 없습니다.`,
+          en: `Delete ${ofpSelection.size} selected schedule(s). This cannot be undone.`,
+        })}
+        confirmText={t({ ko: "삭제", en: "Delete" })}
+        cancelText={t({ ko: "취소", en: "Cancel" })}
+        onConfirm={confirmBulkDelete}
+      />
     </div>
   );
 }

@@ -17,9 +17,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { X, FileText, AlertTriangle, Info } from "lucide-react";
+import { X, FileText, AlertTriangle, Info, Save, Check } from "lucide-react";
+import { toast } from "sonner";
 import { useLanguage } from "@/components/layout/language-provider";
 import { type Schedule } from "@/services/schedule";
+import { useCreateOfp } from "@/services/ofp";
+import { useUploadDocument } from "@/services/documents";
 import {
   buildOfpDraft,
   draftToCalcInput,
@@ -282,6 +285,12 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
 
   const [pdfOpen, setPdfOpen] = React.useState(false);
 
+  // BE 저장 — 계약대로 scheduleIds+header 만 저장하고, 계산 스냅샷은 업로드 PDF 에 freeze.
+  const createOfp = useCreateOfp();
+  const uploadOfpDoc = useUploadDocument("ofp");
+  const [savedOfpNo, setSavedOfpNo] = React.useState<string | null>(null);
+  const saving = createOfp.isPending || uploadOfpDoc.isPending;
+
   let result: { legs: OfpLegResult[] } | null = null;
   let calcError: string | null = null;
   try {
@@ -289,6 +298,35 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
   } catch (e) {
     calcError = e instanceof Error ? e.message : String(e);
   }
+
+  const handleSave = async () => {
+    const scheduleIds = draft.legs
+      .map((l) => l.scheduleId)
+      .filter((id): id is string => !!id);
+    if (scheduleIds.length === 0 || mixedAircraft || calcError) return;
+    try {
+      // POST /ofps 가 검증(A/B/C) 후 생성 + leg_sequence 채번. 위반 시 4xx → apiClient 토스트.
+      const ofp = await createOfp.mutateAsync({ scheduleIds });
+      // 계산 스냅샷을 PDF 로 freeze 해 문서로 첨부.
+      if (ofp.id) {
+        const { generateOfpPdfBlob } = await import("@/lib/ofp-pdf");
+        const blob = await generateOfpPdfBlob({
+          draft,
+          result: calculateOfp(draftToCalcInput(draft)),
+        });
+        const file = new File([blob], `${pdfFilename}.pdf`, {
+          type: "application/pdf",
+        });
+        await uploadOfpDoc.mutateAsync({ key: ofp.id, file });
+      }
+      setSavedOfpNo(ofp.ofpNo ?? ofp.id ?? "OFP");
+      toast.success(
+        t({ ko: "OFP 를 저장했습니다.", en: "OFP saved." }),
+      );
+    } catch {
+      // 검증/네트워크 실패 — apiClient 가 이미 사유 토스트를 표시.
+    }
+  };
 
   const pdfFilename = safePdfFilename({
     prefix: "OFP",
@@ -337,6 +375,52 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {savedOfpNo ? (
+              <Badge
+                variant="outline"
+                className="h-8 gap-1.5 border-success/30 bg-success/10 px-2.5 text-success"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {t({ ko: `저장됨 · ${savedOfpNo}`, en: `Saved · ${savedOfpNo}` })}
+              </Badge>
+            ) : (
+              (() => {
+                const saveDisabled = !!calcError || mixedAircraft || saving;
+                const saveReason = mixedAircraft
+                  ? t({
+                      ko: "기체가 서로 다른 스케줄이 섞여 있습니다. OFP는 단일 기체만 지원합니다.",
+                      en: "Selected schedules use different aircraft. An OFP covers a single aircraft.",
+                    })
+                  : calcError
+                    ? t({ ko: "계산 오류로 저장할 수 없습니다.", en: "Cannot save due to a calculation error." })
+                    : null;
+                const saveBtn = (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="h-8"
+                    onClick={handleSave}
+                    disabled={saveDisabled}
+                    data-testid="ofp-save-button"
+                  >
+                    <Save className="mr-1.5 h-4 w-4" />
+                    {saving
+                      ? t({ ko: "저장 중…", en: "Saving…" })
+                      : t({ ko: "OFP 저장", en: "Save OFP" })}
+                  </Button>
+                );
+                return saveDisabled && saveReason ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">{saveBtn}</span>
+                    </TooltipTrigger>
+                    <TooltipContent {...tip}>{saveReason}</TooltipContent>
+                  </Tooltip>
+                ) : (
+                  saveBtn
+                );
+              })()
+            )}
             {(() => {
               const pdfDisabled = !!calcError || mixedAircraft;
               const reason = mixedAircraft
@@ -477,7 +561,13 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
                     </th>
                     {legs.map((l, i) => (
                       <th key={i} className={dHead}>
-                        {l.label}
+                        <div>{l.label}</div>
+                        {/* leg_sequence 1..N (배열 순서 = BE 채번) + 최종 leg 표시 */}
+                        <div className="text-[10px] font-normal text-muted-foreground">
+                          {i === legs.length - 1
+                            ? t({ ko: `Leg ${i + 1} · 최종`, en: `Leg ${i + 1} · Final` })
+                            : `Leg ${i + 1}`}
+                        </div>
                       </th>
                     ))}
                   </tr>

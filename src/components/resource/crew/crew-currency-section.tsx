@@ -16,13 +16,14 @@ import {
 } from "@/lib/crew-currency";
 
 // 운항승무원 자격유지(Currency) — 법적 3요건 신호등 + 충족 카운트 + D-N.
-// 순수 표시 컴포넌트: data 가 있으면 렌더, 없으면 "BE 연동 대기" 빈 상태.
-// 데이터 소스(엔드포인트)는 BE 미반영 — docs/crew-currency-be-fields.md.
+// 순수 표시 컴포넌트: data 가 있으면 렌더, 없으면 로딩/빈 상태.
+// 데이터 소스: GET /crew-members/{id}/currency (useCrewCurrency → fromApiCrewCurrency 매핑).
+// BE 는 만료일(currentUntil)을 주지 않아 현재 VALID/EXPIRED 2단계 — WARNING/D-N 은 만료일 확보 시 자동 활성.
 
 type LangMap = { ko: string; en: string };
 
 interface CrewCurrencySectionProps {
-  /** BE /crew-members/{employeeNo}/currency 응답. 미연동/미조회면 undefined → 대기 상태. */
+  /** GET /crew-members/{id}/currency 응답을 표시 계약으로 매핑한 값. 미조회면 undefined. */
   data?: CrewCurrencyResponse;
   loading?: boolean;
 }

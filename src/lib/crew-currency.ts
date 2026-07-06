@@ -8,6 +8,8 @@
 // 응답 타입은 아직 swagger 미반영(docs/crew-currency-be-fields.md). BE 머지 후
 // `npm run gen:api` 로 생성되는 타입으로 아래 인터페이스를 교체한다(임시 상수/타입 도입 패턴).
 
+import type { components } from "@/types/api";
+
 /** currentUntil 이 N일 이내로 임박하면 WARNING. 규정 변경 대비 FE 상수(문서 초안 15일). */
 export const CURRENCY_WARN_DAYS = 15;
 
@@ -58,6 +60,50 @@ export interface CrewCurrencySummaryItem {
   recentFlight: CrewCurrencySummaryRequirement;
   nightFlight: CrewCurrencySummaryRequirement;
   instrument: CrewCurrencySummaryRequirement;
+}
+
+/**
+ * BE 응답(swagger `CrewCurrencyResponse`) → FE 표시 계약 매핑.
+ * BE 는 요건별 met(`current`)·카운트·`lastFlightDate` 만 제공하고 만료일은 없다
+ * → `currentUntil=null` 로 두면 상태가 VALID/EXPIRED 2단계로 degrade 된다
+ *   (WARNING/D-N 은 BE 가 만료일을 내려주면 기존 로직이 자동 활성).
+ * 참고: instrument 는 `windowMonths`(개월) 단위라 windowDays 로 근사(표시엔 미사용).
+ */
+export function fromApiCrewCurrency(
+  api: components["schemas"]["CrewCurrencyResponse"],
+): CrewCurrencyResponse {
+  const recent = api.recentExperience ?? {};
+  const night = api.nightExperience ?? {};
+  const inst = api.instrumentExperience ?? {};
+  return {
+    employeeNo: api.employeeNo ?? "",
+    asOf: api.asOfDate ?? "",
+    recentFlight: {
+      windowDays: recent.windowDays ?? 90,
+      met: recent.current ?? false,
+      currentUntil: null,
+      lastDate: recent.lastFlightDate ?? null,
+      required: recent.requiredLandings ?? 0,
+      count: recent.actualLandings ?? 0,
+    },
+    nightFlight: {
+      windowDays: night.windowDays ?? 90,
+      met: night.current ?? false,
+      currentUntil: null,
+      lastDate: night.lastFlightDate ?? null,
+      required: night.requiredLandings ?? 0,
+      count: night.actualLandings ?? 0,
+    },
+    instrument: {
+      windowDays: (inst.windowMonths ?? 6) * 30,
+      met: inst.current ?? false,
+      currentUntil: null,
+      requiredHours: inst.requiredHours ?? 0,
+      requiredApproaches: inst.requiredApproaches ?? 0,
+      hours: inst.actualHours ?? 0,
+      approaches: inst.actualApproaches ?? 0,
+    },
+  };
 }
 
 export type CurrencyStatus = "VALID" | "WARNING" | "EXPIRED";

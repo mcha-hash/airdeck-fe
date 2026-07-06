@@ -1440,6 +1440,9 @@ export function ScheduleDetailPanel({
 
                 <ScheduleOpsTab
                   isCreating={isCreating}
+                  tripId={schedule?.tripId}
+                  legSequence={schedule?.legSequence}
+                  isTerminalLeg={schedule?.isTerminalLeg}
                   atd={atd}
                   ata={ata}
                   onAtdChange={setAtd}

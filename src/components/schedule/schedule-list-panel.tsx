@@ -27,6 +27,9 @@ import {
   Navigation,
   Plane,
   Filter,
+  Trash2,
+  CheckCheck,
+  Loader2,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -37,6 +40,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { PromptDialog } from "@/components/common/prompt-dialog";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { ScheduleFilters } from "@/components/schedule/schedule-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { ScheduleStatusCards } from "@/components/schedule/schedule-status-cards";
@@ -248,6 +252,8 @@ interface ScheduleListPanelProps {
   onToggleOfp?: (id: string) => void;
   /** 선택된 스케줄들로 OFP 생성 */
   onCreateOfp?: () => void;
+  /** 선택된 스케줄들 일괄 삭제 (동일 다중선택 집합 대상) */
+  onBulkDelete?: () => void;
 }
 
 export function ScheduleListPanel({
@@ -269,6 +275,7 @@ export function ScheduleListPanel({
   ofpSelection,
   onToggleOfp,
   onCreateOfp,
+  onBulkDelete,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
   // OFP 체크박스 컬럼은 grid/date 테이블 뷰에서만, 토글 핸들러가 있을 때 노출.
@@ -389,6 +396,71 @@ export function ScheduleListPanel({
         to: "CANCELED",
         error: err,
       });
+    }
+  };
+
+  // 날짜 그룹 일괄 확정 — 그날 '계획(PLANNED)' 스케줄을 모두 CONFIRMED 로 전이.
+  // BE 일괄 상태 endpoint 가 없어 스케줄별 순차 fan-out(전이 룰은 BE 강제).
+  const [bulkConfirmTarget, setBulkConfirmTarget] = React.useState<{
+    label: string;
+    schedules: Schedule[];
+  } | null>(null);
+  const [bulkConfirming, setBulkConfirming] = React.useState(false);
+
+  const runBulkConfirm = async () => {
+    const targets = (bulkConfirmTarget?.schedules ?? []).filter((s) => s.id);
+    setBulkConfirmTarget(null);
+    if (targets.length === 0) return;
+    const total = targets.length;
+    // 단일 토스트를 같은 id 로 in-place 업데이트해 진행 카운트(n/N)를 실시간 노출.
+    const toastId = "schedule-bulk-confirm";
+    setBulkConfirming(true);
+    toast.loading(
+      t({ ko: `확정 중… (0/${total})`, en: `Confirming… (0/${total})` }),
+      { id: toastId },
+    );
+    let ok = 0;
+    let fail = 0;
+    for (const s of targets) {
+      try {
+        await statusMutation.mutateAsync({
+          id: s.id as string,
+          body: { status: "CONFIRMED" },
+        });
+        ok += 1;
+      } catch {
+        fail += 1;
+      }
+      const done = ok + fail;
+      if (done < total) {
+        toast.loading(
+          t({ ko: `확정 중… (${done}/${total})`, en: `Confirming… (${done}/${total})` }),
+          { id: toastId },
+        );
+      }
+    }
+    setBulkConfirming(false);
+    if (fail === 0) {
+      toast.success(
+        t({ ko: `${ok}건을 확정했습니다.`, en: `Confirmed ${ok} schedule(s).` }),
+        { id: toastId },
+      );
+    } else if (ok === 0) {
+      toast.error(
+        t({
+          ko: `${fail}건 모두 확정하지 못했습니다.`,
+          en: `Failed to confirm all ${fail} schedule(s).`,
+        }),
+        { id: toastId },
+      );
+    } else {
+      toast.warning(
+        t({
+          ko: `${ok}건 확정 · ${fail}건 실패`,
+          en: `${ok} confirmed · ${fail} failed`,
+        }),
+        { id: toastId },
+      );
     }
   };
 
@@ -947,6 +1019,15 @@ export function ScheduleListPanel({
                     activeDailyLogDate != null &&
                     viewMode === "date" &&
                     group.groupKey !== activeDailyLogDate;
+                  // 그날 '계획(PLANNED)' 스케줄 — 일괄 확정(→CONFIRMED) 대상.
+                  const plannedInGroup =
+                    viewMode === "date" && !isPlaceholder
+                      ? group.schedules.filter(
+                          (s) =>
+                            s.status?.toUpperCase().replace(/-/g, "_") ===
+                            "PLANNED",
+                        )
+                      : [];
 
                   /** 그룹의 모든 행 rect 를 union 해 하나의 DOMRect 반환 */
                   function getGroupSourceRect(): DOMRect | undefined {
@@ -1037,6 +1118,48 @@ export function ScheduleListPanel({
                               {group.schedules.length}{" "}
                               {t({ ko: "운항", en: "flights" })}
                             </Badge>
+                            {plannedInGroup.length > 0 &&
+                              canWrite("schedule") && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      type="button"
+                                      className="inline-flex items-center gap-1 rounded-md border border-info/30 bg-info/5 px-2 h-6 text-xs text-info hover:bg-info/10 transition-colors shrink-0"
+                                      data-testid="bulk-confirm-day-button"
+                                      disabled={bulkConfirming}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setBulkConfirmTarget({
+                                          label: group.groupLabel,
+                                          schedules: plannedInGroup,
+                                        });
+                                      }}
+                                    >
+                                      {bulkConfirming ? (
+                                        <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                                      ) : (
+                                        <CheckCheck className="h-3 w-3 shrink-0" />
+                                      )}
+                                      {bulkConfirming
+                                        ? t({ ko: "확정 중…", en: "Confirming…" })
+                                        : t({
+                                            ko: `일괄 확정 (${plannedInGroup.length})`,
+                                            en: `Confirm all (${plannedInGroup.length})`,
+                                          })}
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent
+                                    side="top"
+                                    hideArrow
+                                    className="bg-popover text-popover-foreground border border-border shadow-md"
+                                  >
+                                    {t({
+                                      ko: "그날 계획(PLANNED) 스케줄을 모두 확정(CONFIRMED)합니다.",
+                                      en: "Confirm all PLANNED schedules of this day.",
+                                    })}
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
                             {dailyLogTarget &&
                               (existingDailyLog ? (
                                 <button
@@ -1617,6 +1740,22 @@ export function ScheduleListPanel({
         cancelText={t({ ko: "닫기", en: "Close" })}
         onConfirm={confirmCancel}
       />
+      {/* 날짜 그룹 일괄 확정 (PLANNED → CONFIRMED) */}
+      <ConfirmationModal
+        open={bulkConfirmTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setBulkConfirmTarget(null);
+        }}
+        type="info"
+        title={t({ ko: "스케줄 일괄 확정", en: "Confirm schedules" })}
+        description={t({
+          ko: `${bulkConfirmTarget?.label ?? ""} 의 계획(PLANNED) 스케줄 ${bulkConfirmTarget?.schedules.length ?? 0}건을 확정(CONFIRMED)합니다.`,
+          en: `Confirm ${bulkConfirmTarget?.schedules.length ?? 0} PLANNED schedule(s) on ${bulkConfirmTarget?.label ?? ""}.`,
+        })}
+        confirmText={t({ ko: "일괄 확정", en: "Confirm all" })}
+        cancelText={t({ ko: "취소", en: "Cancel" })}
+        onConfirm={runBulkConfirm}
+      />
       <div className="flex-none space-y-4">
         <ScheduleFilters onFilter={onFilter} valueOverrides={filterOverrides} />
         <ScheduleStatusCards
@@ -1625,6 +1764,17 @@ export function ScheduleListPanel({
           onStatusClick={onStatusClick}
         />
         <div className="flex justify-end items-center gap-2">
+          {selectable && ofpCount > 0 && canWrite("schedule") && onBulkDelete && (
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={onBulkDelete}
+              data-testid="bulk-delete-button"
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              {t({ ko: `삭제 (${ofpCount})`, en: `Delete (${ofpCount})` })}
+            </Button>
+          )}
           {selectable && ofpCount > 0 && (
             <Button
               size="sm"

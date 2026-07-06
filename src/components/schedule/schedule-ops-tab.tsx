@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
-import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge } from "lucide-react";
+import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge, Link2 } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
 import { timeToMinutes, minutesToTimeStr } from "@/components/common/timeline-primitives";
@@ -87,6 +88,12 @@ interface ScheduleOpsTabProps {
   onRecordEngineTime: () => void;
   isEnginePending: boolean;
   engineChanged: boolean;
+  /** 연결편(trip) 소속 정보 — 값 있을 때만 표시. tripId 없으면(단독 스케줄) 렌더 안 함. */
+  tripId?: string;
+  /** trip 내 leg 순번 (1..N) */
+  legSequence?: number;
+  /** trip 내 마지막 leg 여부 */
+  isTerminalLeg?: boolean;
   /** BE 산출 4종 시간(분) + 간트 차트용 마일스톤 시각 ("HH:mm") — 표시용. 없으면 undefined */
   durations?: {
     flightDurationMin?: number;
@@ -157,6 +164,9 @@ export function ScheduleOpsTab({
   onRecordEngineTime,
   isEnginePending,
   engineChanged,
+  tripId,
+  legSequence,
+  isTerminalLeg,
   durations,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
@@ -234,6 +244,26 @@ export function ScheduleOpsTab({
         </div>
       ) : (
         <>
+          {/* 연결편(trip) 소속 정보 — tripId 있을 때만 표시. N(총 leg 수)은 이 탭에서 알 수 없어 생략. */}
+          {tripId && (
+            <div
+              className="flex items-center gap-2 text-xs text-muted-foreground"
+              data-testid="schedule-trip-leg-info"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              {typeof legSequence === "number"
+                ? t({ ko: `연결편 ${legSequence}편째`, en: `Leg ${legSequence}` })
+                : t({ ko: "연결편", en: "Connected trip" })}
+              {isTerminalLeg === true && (
+                <Badge
+                  variant="outline"
+                  className="border-info/20 bg-info/10 text-info"
+                >
+                  {t({ ko: "최종 leg", en: "FINAL LEG" })}
+                </Badge>
+              )}
+            </div>
+          )}
           {durations && <ScheduleOpsDurationGantt durations={durations} />}
           <div className="rounded-lg border p-3 space-y-3 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">

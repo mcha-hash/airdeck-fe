@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import {
   useActivateCrew,
   useAirborneFlightTime,
+  useCrewCurrency,
   useCrewList,
   useCrewPhoto,
   useDeactivateCrew,
@@ -141,6 +142,7 @@ export function CrewDetailPanel({
   // 비행 이력 조회 — 이력이 있으면 삭제 불가
   const flightHoursQuery = useFlightHours(crewMember?.id);
   const airborneQuery = useAirborneFlightTime(crewMember?.id);
+  const currencyQuery = useCrewCurrency(crewMember?.id);
   const loggedHours = flightHoursQuery.data?.totalHours ?? 0;
   const hasFlightHistory = loggedHours > 0;
 
@@ -778,8 +780,13 @@ export function CrewDetailPanel({
                   )}
                 </div>
 
-                {/* Currency — 법정 자격유지 3요건. BE 산출 엔드포인트 미반영이라 현재 대기 상태. */}
-                {!isCreating && <CrewCurrencySection />}
+                {/* Currency — 법정 자격유지 3요건. GET /crew-members/{id}/currency 연동. */}
+                {!isCreating && (
+                  <CrewCurrencySection
+                    data={currencyQuery.data}
+                    loading={currencyQuery.isLoading}
+                  />
+                )}
 
                 {/* Stats */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">

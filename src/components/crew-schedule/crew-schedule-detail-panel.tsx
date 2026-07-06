@@ -29,12 +29,13 @@ import {
   ChevronLeft,
   ExternalLink,
   EyeOff,
+  Moon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { REST_MINUTES, REST_HOURS } from "@/lib/crew-rest";
 import type { Crew } from "@/services/crew";
-import { useCrewDetail, useCrewDutyTime, useCrewPhoto, useDutyLimits } from "@/services/crew";
+import { useCrewCurrency, useCrewDetail, useCrewDutyTime, useCrewPhoto, useDutyLimits } from "@/services/crew";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
 import {
@@ -345,6 +346,8 @@ export function CrewScheduleDetailPanel({
   const dutyLimitsQuery = useDutyLimits(empNo);
   // 실적 집계 — 승무/비행근무/근무 시간 (전체 누적). CrewDutyLimitsSection 과 프로필 탭 공유.
   const crewDutyTimeQuery = useCrewDutyTime(empNo);
+  // 법정 자격유지 3요건 (GET /crew-members/{id}/currency).
+  const currencyQuery = useCrewCurrency(empNo);
 
   // 라벨 부제 (referenceDate 기준 실제 기간)
   const formatMD = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
@@ -1402,9 +1405,12 @@ export function CrewScheduleDetailPanel({
             </SectionCard>
           </TabsContent>
 
-          {/* Tab: Currency — 법정 자격유지 3요건. BE 산출 엔드포인트 미반영이라 현재 대기 상태. */}
+          {/* Tab: Currency — 법정 자격유지 3요건. GET /crew-members/{id}/currency 연동. */}
           <TabsContent value="currency" className="p-4 mt-0">
-            <CrewCurrencySection />
+            <CrewCurrencySection
+              data={currencyQuery.data}
+              loading={currencyQuery.isLoading}
+            />
           </TabsContent>
 
           {/* Tab: Schedules */}
@@ -1602,6 +1608,9 @@ export function CrewScheduleDetailPanel({
                             const etdText = formatLocalTime(s.etd);
                             const etaText = formatLocalTime(s.eta);
                             const dur = formatScheduleDuration(etdText, etaText);
+                            // trip 단위 누진 휴식 창 — 다른 LocalTime 과 동일하게 "HH:mm:ss" 문자열.
+                            const restStartText = formatLocalTime(s.restStartAt);
+                            const restEndText = formatLocalTime(s.restEndAt);
                             // 새 탭의 /schedule 리스트가 이 스케줄과 동일하게 보이도록
                             // 해당 운항일(flightDate)로 필터링(date 쿼리 → dateRange from=to).
                             const openInSchedule = () =>
@@ -1670,6 +1679,15 @@ export function CrewScheduleDetailPanel({
                                       </span>
                                     ) : null}
                                   </div>
+                                  {restStartText && restEndText && (
+                                    <div className="flex items-center justify-center gap-1 mt-0.5 text-xs text-muted-foreground">
+                                      <Moon className="h-3.5 w-3.5" />
+                                      {t({
+                                        ko: `휴식 ${restStartText}–${restEndText}`,
+                                        en: `Rest ${restStartText}–${restEndText}`,
+                                      })}
+                                    </div>
+                                  )}
                                 </td>
                                 {/* 기체 */}
                                 <td className="px-3 py-2 whitespace-nowrap align-middle text-center">
