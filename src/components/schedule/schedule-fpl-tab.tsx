@@ -157,6 +157,8 @@ const SECTIONS: Array<{
     duration?: boolean;
     /** ICAO 인코딩 값(N0165/A025) 디코딩 단위 힌트 — 입력 하단에 kt/ft + 변환값 표기. */
     unitHint?: "speed" | "level";
+    /** 읽기전용 파생 필드 — 값을 스케줄(basic 탭 flightRule)에서 미러링, 편집 불가. */
+    derived?: boolean;
   }>;
 }> = [
   {
@@ -167,6 +169,7 @@ const SECTIONS: Array<{
         key: "flightRules",
         label: { ko: "비행 규칙", en: "Flight Rules" },
         options: FLIGHT_RULES_OPTIONS,
+        derived: true,
       },
       {
         key: "flightType",
@@ -391,9 +394,6 @@ export function ScheduleFplTab({
   // PDF 미리보기 통합 다이얼로그 — open 만 부모가 추적, 나머지는 PdfPreviewDialog 내부에서.
   const [previewOpen, setPreviewOpen] = React.useState(false);
 
-  // PDF 출력 양식 토글 — "form"(라벨식, 기본) | "ats"(ICAO ATS 전문).
-  const [pdfMode, setPdfMode] = React.useState<"form" | "ats">("form");
-
   // 사용자가 이력에서 명시적으로 선택한 version (없으면 versionProp 또는 최신)
   const [selectedVersion, setSelectedVersion] = React.useState<
     number | undefined
@@ -546,15 +546,22 @@ export function ScheduleFplTab({
     const isHistoricalView =
       readOnly ||
       (effectiveVersion !== undefined && effectiveVersion !== latestVersion);
-    const liveCrewOverlay = isHistoricalView
+    // 편집 컨텍스트(최신·비 readOnly)에서 PIC·비행규칙을 스케줄(basic 탭)에서 live 미러.
+    // 비행규칙은 읽기전용 파생 필드라 항상 schedule.flightRule 을 정본으로 덮는다.
+    const liveOverlay: Partial<FlightplanRequest> = isHistoricalView
       ? {}
-      : derivePilotInCommand(scheduleQuery.data?.crew, crewListQuery.data);
+      : {
+          ...derivePilotInCommand(scheduleQuery.data?.crew, crewListQuery.data),
+          ...(scheduleQuery.data?.flightRule
+            ? { flightRules: scheduleQuery.data.flightRule }
+            : {}),
+        };
 
     if (selectedFplRow) {
       setForm({
         ...FLIGHTPLAN_DEFAULTS,
         ...toFlightplanRequest(selectedFplRow as Record<string, unknown>),
-        ...liveCrewOverlay,
+        ...liveOverlay,
       });
     } else if (versionsQuery.isFetching && Object.keys(formRef.current).length > 0) {
       // save 직후 refetch 진행 중인데 새 row 가 아직 캐시에 없는 race window —
@@ -589,6 +596,7 @@ export function ScheduleFplTab({
     // PIC live overlay 의존성 — schedule.crew 가 바뀌면 form 도 갱신되어야 함
     scheduleQuery.dataUpdatedAt,
     scheduleQuery.data?.crew,
+    scheduleQuery.data?.flightRule,
     crewListQuery.dataUpdatedAt,
     crewListQuery.data,
   ]);
@@ -918,9 +926,9 @@ export function ScheduleFplTab({
       form.personsOnBoard ??
       (schedule?.crew?.length ?? 0) + (schedule?.passengers?.length ?? 0);
 
-    // ATS 전문 모드 전용 — 트립 레그 조립 + AtsFplInput. mode="form" 이면 계산 스킵.
+    // FPL PDF 는 항상 ATS 전문 출력 — 트립 레그 조립 + AtsFplInput.
     let atsParts: FlightplanPdfDocumentProps["atsParts"];
-    if (pdfMode === "ats") {
+    {
       // ICAO 4-letter 비행장 코드 판정 — 매칭 실패 시 ZZZZ(미지정/좌표 운항) placeholder.
       const isIcaoCode = (code: string | null | undefined): boolean =>
         !!code && /^RK[A-Z]{2}$/.test(code);
@@ -1012,7 +1020,7 @@ export function ScheduleFplTab({
     }
 
     return {
-      mode: pdfMode,
+      mode: "ats",
       atsParts,
       schedule: {
         scheduleNo: schedule?.scheduleNo,
@@ -1041,7 +1049,6 @@ export function ScheduleFplTab({
     heliports,
     crewListQuery.data,
     form,
-    pdfMode,
     dayLegsQuery.data,
   ]);
 
@@ -1111,7 +1118,7 @@ export function ScheduleFplTab({
           return generateFlightplanPdfBlob(buildFplPdfProps());
         }}
         filename={safePdfFilename({
-          prefix: pdfMode === "ats" ? "ATS-FPL" : "FPL",
+          prefix: "FPL",
           scheduleNo: scheduleQuery.data?.scheduleNo,
           flightDate: scheduleQuery.data?.flightDate,
           suffix: nextPdfIndex,
@@ -1356,27 +1363,6 @@ export function ScheduleFplTab({
               )}
             </PopoverContent>
           </Popover>
-
-          {/* PDF 출력 양식 토글 — 폼(라벨식) / ATS 전문. readOnly 여도 미리보기용으로 노출. */}
-          <Select
-            value={pdfMode}
-            onValueChange={(v) => setPdfMode(v as "form" | "ats")}
-          >
-            <SelectTrigger
-              className="h-8 text-sm w-auto min-w-[110px]"
-              data-testid="fpl-pdf-mode-select-trigger"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="form">
-                {t({ ko: "폼 양식", en: "Form" })}
-              </SelectItem>
-              <SelectItem value="ats">
-                {t({ ko: "ATS 전문", en: "ATS Telegram" })}
-              </SelectItem>
-            </SelectContent>
-          </Select>
 
           {!readOnly && (
             <Button
@@ -1623,7 +1609,7 @@ export function ScheduleFplTab({
                                         : v) as FlightplanRequest[typeof field.key],
                                     )
                                   }
-                                  disabled={readOnly}
+                                  disabled={readOnly || field.derived}
                                 >
                                   <SelectTrigger className="h-9 text-sm">
                                     {/* SelectValue children — Radix 의 ItemText 자동 추출이
@@ -1725,6 +1711,14 @@ export function ScheduleFplTab({
                                 </p>
                               ) : null;
                             })()}
+                          {field.derived && (
+                            <p className="text-[11px] text-muted-foreground">
+                              {t({
+                                ko: "기본 탭의 비행 규칙과 동기화됨 (여기선 편집 불가)",
+                                en: "Synced from Basic tab (read-only here)",
+                              })}
+                            </p>
+                          )}
                         </div>
                       );
                     })}
@@ -1734,7 +1728,6 @@ export function ScheduleFplTab({
             })}
           </div>
         )}
-
       </div>
     </div>
   );

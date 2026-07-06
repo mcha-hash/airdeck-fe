@@ -32,6 +32,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 import {
   assignCrew,
+  removeCrew,
   useAssignCrew,
   useRemoveCrew,
   formatLocalTime,
@@ -40,6 +41,7 @@ import {
   type CrewAssignRequest,
 } from "@/services/schedule";
 import { useCrewList, type Crew } from "@/services/crew";
+import { computeConnectedFlights } from "@/lib/connected-flights";
 import { useQueryClient } from "@tanstack/react-query";
 
 // C/F 는 한 스케줄당 최대 1명만 배정. DISP 는 복수 허용.
@@ -463,6 +465,34 @@ export function CrewAssignMiniDialog({
   // schedule.crew 사용 — invalidate 후 list 가 재fetch 되어 최신 반영
   const crews = schedule?.crew ?? [];
 
+  // 연결편(멀티레그) 체인 — 같은 기체가 하루 안에 이어 운항하는 편들.
+  // 배정/해제/자동배정/추천확정을 체인 전체 레그에 전파한다(배지는 timeline 이 대표 편 1개로 통합).
+  // 표시(현재 배정)는 대표(열린) 편 기준 — 이 흐름에서 배정은 항상 전 레그 동기화되므로 정합.
+  const chainLegs: Schedule[] = (() => {
+    if (!open || !schedule?.id) return [];
+    const chains = computeConnectedFlights(allSchedules, {
+      keyOf: (s) => [s.aircraftId ?? ""],
+    });
+    const chain = chains.find((c) =>
+      c.legs.some((l) => l.id === schedule.id),
+    );
+    return chain?.isMultiLeg ? chain.legs : [];
+  })();
+  const chainIds = chainLegs
+    .map((l) => l.id)
+    .filter((id): id is string => !!id);
+  const isChain = chainIds.length > 1;
+
+  // 체인(또는 단일) 대상 편들의 crew/detail 캐시 + lists 무효화.
+  const invalidateChain = () => {
+    const ids = isChain ? chainIds : scheduleId ? [scheduleId] : [];
+    for (const id of ids) {
+      qc.invalidateQueries({ queryKey: scheduleKeys.crews(id) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(id) });
+    }
+    qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+  };
+
   // 수동 추가 폼 — mission(좌석) 기반. role 은 선택된 승무원 crewRole 로 자동 전송.
   const [mission, setMission] = React.useState<string>("C");
   const [crewId, setCrewId] = React.useState<string>("");
@@ -644,12 +674,25 @@ export function CrewAssignMiniDialog({
         }
         if (!assigned) rejectedRoles.push(r);
       }
+      // 연결편이면 대표 편에 배정된 승무원을 나머지 레그에도 동일 배정 전파 (best-effort).
+      if (isChain && picked.length > 0) {
+        const otherIds = chainIds.filter((id) => id !== scheduleId);
+        await Promise.allSettled(
+          picked.flatMap((p) =>
+            otherIds.map((id) =>
+              assignCrew(
+                id,
+                { crewId: p.crewId, role: p.role, mission: p.seat },
+                { skipErrorToast: true },
+              ),
+            ),
+          ),
+        );
+      }
     } finally {
       setAutoAssigning(false);
       // mutation hook 우회로 직접 호출 — react-query cache 수동 invalidate.
-      qc.invalidateQueries({ queryKey: scheduleKeys.crews(scheduleId) });
-      qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
-      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      invalidateChain();
     }
 
     // 결과 요약 toast
@@ -711,6 +754,38 @@ export function CrewAssignMiniDialog({
       mission,
     };
     try {
+      if (isChain) {
+        const results = await Promise.allSettled(
+          chainIds.map((id) =>
+            assignCrew(id, body, { skipErrorToast: true }),
+          ),
+        );
+        invalidateChain();
+        const ok = results.filter((r) => r.status === "fulfilled").length;
+        const fail = results.length - ok;
+        if (ok > 0) {
+          toast.success(
+            fail === 0
+              ? t({
+                  ko: `연결편 ${ok}개 편에 승무원이 배정되었습니다.`,
+                  en: `Crew assigned to ${ok} connected legs.`,
+                })
+              : t({
+                  ko: `${ok}개 편 배정, ${fail}개 편 실패.`,
+                  en: `${ok} legs assigned, ${fail} failed.`,
+                }),
+          );
+          setCrewId("");
+        } else {
+          toast.error(
+            t({
+              ko: "연결편 승무원 배정에 실패했습니다.",
+              en: "Failed to assign crew to connected legs.",
+            }),
+          );
+        }
+        return;
+      }
       await assignMutation.mutateAsync(body);
       toast.success(
         t({ ko: "승무원이 배정되었습니다.", en: "Crew assigned." }),
@@ -723,6 +798,19 @@ export function CrewAssignMiniDialog({
 
   const handleRemove = async (targetCrewId: string) => {
     try {
+      if (isChain) {
+        await Promise.allSettled(
+          chainIds.map((id) => removeCrew(id, targetCrewId)),
+        );
+        invalidateChain();
+        toast.success(
+          t({
+            ko: "연결편 승무원이 해제되었습니다.",
+            en: "Crew unassigned from connected legs.",
+          }),
+        );
+        return;
+      }
       await removeMutation.mutateAsync(targetCrewId);
       toast.success(
         t({ ko: "승무원이 해제되었습니다.", en: "Crew unassigned." }),
@@ -766,10 +854,26 @@ export function CrewAssignMiniDialog({
         role: crewRole,
         mission: recommendMission,
       });
+      // 연결편이면 나머지 레그에도 동일 배정 전파 (best-effort).
+      if (isChain) {
+        await Promise.allSettled(
+          chainIds
+            .filter((id) => id !== scheduleId)
+            .map((id) =>
+              assignCrew(
+                id,
+                {
+                  crewId: selectedRecommend,
+                  role: crewRole,
+                  mission: recommendMission,
+                },
+                { skipErrorToast: true },
+              ),
+            ),
+        );
+      }
       setSelectedRecommend("");
-      qc.invalidateQueries({ queryKey: scheduleKeys.crews(scheduleId) });
-      qc.invalidateQueries({ queryKey: scheduleKeys.detail(scheduleId) });
-      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      invalidateChain();
       toast.success(t({ ko: "배정 완료", en: "Assigned" }));
     } catch (err) {
       console.error(

@@ -353,7 +353,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** OFP 조회 — 헤더 + 멤버(leg 순서, 파생 필드 포함) */
+        /**
+         * OFP 조회 — 헤더 + 멤버(leg 순서, 파생 필드 포함). ?version=N 스냅샷 조회
+         * @description version 미지정 = 최신(live). version=N = 저장 시점 스냅샷 (append-only, reverse 불가).
+         */
         get: operations["get_6"];
         /**
          * OFP 수정 — 헤더 partial + scheduleIds 제공 시 멤버 재편성
@@ -1070,6 +1073,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ofps/{ofpId}/pdf/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFP 확정 — 서버가 최신 OFP 데이터로 PDF 재생성 후 document_file 에 직접 저장 (FE 업로드 불필요)
+         * @description POST /api/v1/ofps/{ofpId}/pdf/confirm. body 없음 — 저장된 OFP 최신(live) 데이터 기준. 재계산 invalid 또는 aircraftRegNo/legs 미저장 시 400. 응답 = 저장 문서 메타(version++, append-only).
+         */
+        post: operations["confirmPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ofps/validate": {
         parameters: {
             query?: never;
@@ -1084,6 +1107,46 @@ export interface paths {
          * @description POST /api/v1/ofps/validate. body { scheduleIds[] }. 200 + {valid, code, message}.
          */
         post: operations["validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ofps/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFP PDF 미리보기 — 헤더+legs 전체를 받아 재계산 후 PDF bytes 반환 (저장 없음)
+         * @description POST /api/v1/ofps/pdf. 포맷 = 기존 OFP 파일 포맷(xlsx PDF 출력화면). 계산 검증 실패(음수·한계초과) 시 400. 확정 저장은 /ofps/{ofpId}/pdf/confirm (FE 업로드 불필요).
+         */
+        post: operations["pdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ofps/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFP 연료·중량 계산 — INPUT(9필드)만 보내면 PLAN SUMMARY+DETAIL 전 항목 응답
+         * @description POST /api/v1/ofps/calculate. body { aircraftRegNo, legs[INPUT] }. 저장 없음(순수 계산). 공식 정본 = 운항 서류.xlsx (Performance DB 2단 보간 + leg 연쇄). 음수/한계초과 → valid=false + errors[].
+         */
+        post: operations["calculate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1717,7 +1780,7 @@ export interface paths {
         put?: never;
         /**
          * 수동 수집 1회 (ADMIN)
-         * @description 좌표 보유 헬리포트 전체 즉시 수집
+         * @description ICAO 지점(enum 공항 ∪ 헬리포트 ICAO) 전체 즉시 수집
          */
         post: operations["collectNow"];
         delete?: never;
@@ -3805,7 +3868,7 @@ export interface paths {
         };
         /**
          * 저장본 시간예보 (드릴다운 상세)
-         * @description DB 저장본만 — 과거·미래(예보) 무관. heliportCode(=pointKey) + date.
+         * @description DB 저장본만 — 과거·미래(예보) 무관. icao(=pointKey) + date.
          */
         get: operations["stored"];
         put?: never;
@@ -3825,7 +3888,7 @@ export interface paths {
         };
         /**
          * 날짜별 지점 요약 (드릴다운)
-         * @description 해당 날짜 저장된 지점·시간수 리스트. 대시보드 세부 항목.
+         * @description 해당 날짜 저장된 지점(ICAO)·시간수 리스트. 대시보드 세부 항목.
          */
         get: operations["records"];
         put?: never;
@@ -3862,7 +3925,7 @@ export interface paths {
         };
         /**
          * 지점 시간예보 — 과거=저장본(history), 오늘/미래=라이브 예보
-         * @description 단일 좌표 24h. timezone Asia/Seoul, 풍속 kt. heliportCode 또는 lat/lon. date 미지정=오늘. 과거 날짜는 저장 history(영구), 오늘·미래는 매번 최신 예보(미저장, 최대 16일).
+         * @description 단일 ICAO 지점 24h. timezone Asia/Seoul, 풍속 kt. icao 또는 lat/lon. date 미지정=오늘. 과거 날짜는 저장 history, 오늘·미래는 매번 최신 예보(미저장, 최대 16일).
          */
         get: operations["hourly"];
         put?: never;
@@ -5605,6 +5668,76 @@ export interface components {
             /** @description 스케줄 항목 목록 */
             items?: components["schemas"]["ScheduleRequest"][];
         };
+        /** @description OFP leg 입력값 — INPUT 9필드 + 연결/표시용. 계산·PDF·저장 공용 */
+        OfpLeg: {
+            /**
+             * Format: uuid
+             * @description 연결 운항 스케줄 id (선택 — 저장 시 flight_rule 동기화 대상)
+             */
+            scheduleId?: string;
+            /**
+             * @description 표시용 구간명
+             * @example RKSS - RKSW
+             */
+            sector?: string;
+            /**
+             * @description 비행 방식 (V 시계 | I 계기). 기본 V
+             * @example V
+             */
+            rule?: string;
+            /**
+             * @description 급유량 FUELING (kg). 통상 첫 leg 에서 전 구간 탑재
+             * @example 1150
+             */
+            refuelKg?: number;
+            /**
+             * Format: int32
+             * @description 운항 고도 (ft, 1000 단위). 기본 3000
+             * @example 3000
+             */
+            altitudeFt?: number;
+            /**
+             * @description 출발지 지상 기온 (℃)
+             * @example 15
+             */
+            groundTempC?: number;
+            /**
+             * @description Ground Speed (kt). 기본 130
+             * @example 130
+             */
+            groundSpeedKt?: number;
+            /**
+             * @description 구간 거리 (NM)
+             * @example 30
+             */
+            distanceNm?: number;
+            /**
+             * Format: int32
+             * @description 승객 수 (명)
+             * @example 0
+             */
+            pax?: number;
+            /**
+             * @description 화물 중량 (kg)
+             * @example 0
+             */
+            cargoKg?: number;
+            /**
+             * @description TAXI 연료 (kg) — 계산 없이 그대로 echo, RAMP OUT 파생에만 가산. 미지정 시 기체 기본값
+             * @example 45
+             */
+            taxiFuelKg?: number;
+            /**
+             * @description 교체공항 명칭 (선택)
+             * @example RKSM
+             */
+            altn?: string;
+            /**
+             * @description 목적지→교체지 거리 (NM, 선택). ALTERNATE 연료 산출
+             * @example 0
+             */
+            toAltnNm?: number;
+        };
         /** @description OFP(Trip) 요청 — scheduleIds(순서=leg 순번) + 헤더(선택) */
         OfpRequest: {
             /** @description 묶을 운항 스케줄 id 목록 (순서대로 leg_sequence 1..N 채번) */
@@ -5639,6 +5772,19 @@ export interface components {
              * @example PIC-2019-001
              */
             picId?: string;
+            /**
+             * @description 기체 등록번호 (선택)
+             * @example HL2100
+             */
+            aircraftRegNo?: string;
+            /** @description PIC 확인 여부 (선택) */
+            picConfirmed?: boolean;
+            /** @description MEL/CDL (선택, 사용자 직접 입력) */
+            mel?: string;
+            /** @description REMARKS (선택, 사용자 직접 입력) */
+            remarks?: string;
+            /** @description leg 별 비행계획 입력값 (선택) — INPUT 9필드. rule 은 스케줄 flight_rule 로 동기화 */
+            legs?: components["schemas"]["OfpLeg"][];
         };
         /** @description OFP(Trip) 응답 — 헤더 + scheduleIds + members(leg 순서) + 검증 결과(code/valid/message) */
         OfpResponse: {
@@ -5653,6 +5799,22 @@ export interface components {
             dispatcherId?: string;
             picId?: string;
             scheduleIds?: string[];
+            aircraftRegNo?: string;
+            picConfirmed?: boolean;
+            mel?: string;
+            remarks?: string;
+            /** @description leg 별 비행계획 입력값 (INPUT 9필드) */
+            legs?: components["schemas"]["OfpLeg"][];
+            /**
+             * Format: int32
+             * @description 본 응답이 나타내는 버전 (스냅샷 번호). 미지정 조회 = 최신
+             */
+            version?: number;
+            /**
+             * Format: int32
+             * @description 최신 버전 번호 (저장 횟수). reverse 불가 — append-only
+             */
+            latestVersion?: number;
             /** @description Trip 멤버 스케줄 (leg 순서, tripId/legSequence/isTerminalLeg/restStartAt 파생 포함) */
             members?: components["schemas"]["ScheduleResponse"][];
             /** @description 결과 코드 — GROUP_OK 또는 (validate 실패 시) GROUP_TIME_OVERLAP 등 */
@@ -6784,6 +6946,21 @@ export interface components {
              * @example 정기 점검 완료 2026-04
              */
             memo?: string;
+            /**
+             * @description FCR 연료보정율 — 최종 FF = 성능표 FF × (1+FCR)
+             * @example 0.04
+             */
+            fcr?: number;
+            /**
+             * @description 연료 탑재 한계 (kg) — RAMP OUT 초과 시 에러
+             * @example 1650
+             */
+            fuelCapacityKg?: number;
+            /**
+             * @description 기본 TAXI 연료 (kg) — OFP leg 입력 미지정 시 기본값
+             * @example 45
+             */
+            taxiFuelKg?: number;
         };
         /** @description 항공기 응답 — PK=registrationNo 자연키 + id shim 호환 + DB aircraft_info 1:1 mirror */
         AircraftResponse: {
@@ -6827,6 +7004,9 @@ export interface components {
             status?: string;
             totalFlightHours?: number;
             memo?: string;
+            fcr?: number;
+            fuelCapacityKg?: number;
+            taxiFuelKg?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -6909,6 +7089,141 @@ export interface components {
         BulkDeleteRequest: {
             /** @description 삭제 대상 스케줄 ID 목록 */
             scheduleIds?: string[];
+        };
+        /** @description OFP PDF 생성 요청 — 헤더 + 기체 + legs[INPUT]. 서버 재계산 후 PDF bytes 반환(저장 없음) */
+        OfpPdfRequest: {
+            /**
+             * @description OFP 번호
+             * @example OFP-20260706-001
+             */
+            ofpNo?: string;
+            /**
+             * @description 개정 (REVISION)
+             * @example 0
+             */
+            revision?: string;
+            /**
+             * @description RELEASED 표기 (예: 260706 1100)
+             * @example 260706 1100
+             */
+            released?: string;
+            /**
+             * @description CONFIRMED 표기 (예: 260706 1200)
+             * @example 260706 1200
+             */
+            confirmed?: string;
+            /**
+             * @description 디스패처 표기명
+             * @example BY DISPATCHER NAME
+             */
+            dispatcherName?: string;
+            /**
+             * @description PIC 표기명
+             * @example BY PIC NAME
+             */
+            picName?: string;
+            /** @description MEL/CDL — 사용자 직접 입력 */
+            mel?: string;
+            /** @description REMARKS — 사용자 직접 입력 */
+            remarks?: string;
+            /** @description leg 별 SKD 표기 (선택, legs 순서 일치. 예: '260706 / 1000 - 1120') */
+            skds?: string[];
+            /**
+             * @description 기체 등록번호
+             * @example HL2100
+             */
+            aircraftRegNo: string;
+            legs: components["schemas"]["OfpLeg"][];
+        };
+        /** @description OFP 계산 요청 — aircraftRegNo + legs[INPUT 9필드]. 저장 없음(순수 계산) */
+        OfpCalcRequest: {
+            /**
+             * @description 기체 등록번호 — 제원/성능표 로드 기준
+             * @example HL2100
+             */
+            aircraftRegNo: string;
+            /** @description leg 입력 목록 (순서 = leg 순번, 연쇄 계산 순서) */
+            legs: components["schemas"]["OfpLeg"][];
+        };
+        /** @description PLAN DETAIL — 12항목 {fuel,min}. taxi=입력 echo(fuel만) */
+        Detail: {
+            trip?: components["schemas"]["FuelMin"];
+            cont10?: components["schemas"]["FuelMin"];
+            vfr?: components["schemas"]["FuelMin"];
+            alternate?: components["schemas"]["FuelMin"];
+            finalRes?: components["schemas"]["FuelMin"];
+            reserve?: components["schemas"]["FuelMin"];
+            reqd?: components["schemas"]["FuelMin"];
+            disc?: components["schemas"]["FuelMin"];
+            plnTakeoff?: components["schemas"]["FuelMin"];
+            /**
+             * Format: int64
+             * @description TAXI — 입력값 그대로 echo (fuel 만, 계산 없음)
+             */
+            taxi?: number;
+            rampOut?: components["schemas"]["FuelMin"];
+            fod?: components["schemas"]["FuelMin"];
+        };
+        /** @description 연료(kg)·시간(min) 쌍 */
+        FuelMin: {
+            /** Format: int64 */
+            fuel?: number;
+            /** Format: int64 */
+            min?: number;
+        };
+        /** @description 기체 제원 echo — REG/TYPE/DEW/SOW/MTOW/units */
+        Header: {
+            reg?: string;
+            type?: string;
+            /** Format: double */
+            dew?: number;
+            /** Format: double */
+            sow?: number;
+            /** Format: double */
+            mtow?: number;
+            /** Format: double */
+            mzfw?: number;
+            /** Format: double */
+            mldw?: number;
+            /** Format: double */
+            fcr?: number;
+            units?: string;
+        };
+        /** @description leg 계산 결과 — sector + PLAN SUMMARY + PLAN DETAIL */
+        LegResult: {
+            sector?: string;
+            summary?: components["schemas"]["Summary"];
+            detail?: components["schemas"]["Detail"];
+        };
+        /** @description OFP 계산 응답 — header(기체 echo) + legs[SUMMARY+DETAIL] + valid/errors */
+        OfpCalcResponse: {
+            header?: components["schemas"]["Header"];
+            legs?: components["schemas"]["LegResult"][];
+            /** @description 전 leg 검증 통과 여부 — 음수/한계 초과 시 false */
+            valid?: boolean;
+            /** @description 에러 목록 (xlsx 규정: 중량한계·탑재한계·음수) */
+            errors?: string[];
+            /** @description 경고 목록 (성능표 범위 밖 clamp 등 — 계산은 진행) */
+            warnings?: string[];
+        };
+        /** @description PLAN SUMMARY — pld/zfw/tof/tow/trip/ldw + ff·tas */
+        Summary: {
+            /** Format: double */
+            pld?: number;
+            /** Format: double */
+            zfw?: number;
+            /** Format: double */
+            tof?: number;
+            /** Format: double */
+            tow?: number;
+            /** Format: double */
+            trip?: number;
+            /** Format: double */
+            ldw?: number;
+            /** Format: double */
+            ff?: number;
+            /** Format: double */
+            tas?: number;
         };
         /** @description 서버 설정 카테고리 초기화 요청 — POST /server-settings/reset (category 지정 + confirmReset=true 필수) */
         SettingsResetRequest: {
@@ -7176,10 +7491,10 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
             pageable?: components["schemas"]["PageableObject"];
-            first?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
             last?: boolean;
+            first?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["SystemEventLog"][];
@@ -7189,9 +7504,9 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
+            unpaged?: boolean;
             /** Format: int32 */
             pageNumber?: number;
-            unpaged?: boolean;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
@@ -7661,6 +7976,12 @@ export interface components {
              * @example true
              */
             current?: boolean;
+            /**
+             * Format: date
+             * @description 요건 유지 마지막 날 (시간·접근 만료 중 이른 것) — 미충족 시 null
+             * @example 2026-11-15
+             */
+            currentUntil?: string | null;
         };
         /** @description 횟수 기반 자격유지 판정 (최근비행경험·야간 공용) */
         RecencyStatus: {
@@ -7692,6 +8013,12 @@ export interface components {
              * @description 창 내 마지막 (야간)비행일 — 없으면 null
              */
             lastFlightDate?: string | null;
+            /**
+             * Format: date
+             * @description 요건 유지 마지막 날 (이 날까지 current) — 미충족 시 null
+             * @example 2026-09-30
+             */
+            currentUntil?: string | null;
         };
         /** @description 사용자 정보 응답 — GET /auth/me 결과 (Keycloak ID + loginId + roles + JWT 클레임) */
         UserInfoResponse: {
@@ -9296,7 +9623,10 @@ export interface operations {
     };
     get_6: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 버전 번호 (1..latest, 미지정=최신) */
+                version?: number;
+            };
             header?: never;
             path: {
                 /** @description OFP id (UUID) */
@@ -11328,6 +11658,29 @@ export interface operations {
             };
         };
     };
+    confirmPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description OFP id (UUID) */
+                ofpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentResponse"];
+                };
+            };
+        };
+    };
     validate: {
         parameters: {
             query?: never;
@@ -11348,6 +11701,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OfpResponse"];
+                };
+            };
+        };
+    };
+    pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfpPdfRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    calculate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfpCalcRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OfpCalcResponse"];
                 };
             };
         };
@@ -15687,7 +16088,7 @@ export interface operations {
     stored: {
         parameters: {
             query: {
-                heliportCode: string;
+                icao: string;
                 date: string;
             };
             header?: never;
@@ -15752,8 +16153,11 @@ export interface operations {
     hourly: {
         parameters: {
             query?: {
-                /** @description 헬리포트 코드(지점) */
-                heliportCode?: string;
+                /**
+                 * @description ICAO 코드(지점)
+                 * @example RKSI
+                 */
+                icao?: string;
                 /** @description 위도 */
                 latitude?: number;
                 /** @description 경도 */
@@ -15822,7 +16226,7 @@ export interface operations {
     current: {
         parameters: {
             query?: {
-                heliportCode?: string;
+                icao?: string;
                 latitude?: number;
                 longitude?: number;
             };

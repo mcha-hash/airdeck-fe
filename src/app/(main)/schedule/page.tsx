@@ -9,7 +9,6 @@ import { ScheduleListPanel } from "@/components/schedule/schedule-list-panel";
 import { ScheduleDetailPanel } from "@/components/schedule/schedule-detail-panel";
 import { DailyFlightLogOverlay } from "@/components/schedule/daily-flight-log-overlay";
 import { DailyLogFlyGhost } from "@/components/schedule/daily-log-fly-ghost";
-import { OfpOverlay } from "@/components/schedule/ofp-overlay";
 import {
   useScheduleList,
   useBulkDeleteSchedules,
@@ -259,12 +258,9 @@ function SchedulePageInner() {
     setDflClosing(false);
   };
 
-  // OFP 다중선택 — 체크된 스케줄 id 집합 + OFP 오버레이 대상.
+  // OFP 다중선택 — 체크된 스케줄 id 집합(연결편 확정/해제·일괄삭제 대상).
   const [ofpSelection, setOfpSelection] = React.useState<Set<string>>(
     new Set(),
-  );
-  const [ofpSchedules, setOfpSchedules] = React.useState<Schedule[] | null>(
-    null,
   );
 
   const toggleOfp = (id: string) =>
@@ -274,12 +270,6 @@ function SchedulePageInner() {
       else next.add(id);
       return next;
     });
-
-  const handleCreateOfp = () => {
-    const picked = schedules.filter((s) => s.id && ofpSelection.has(s.id));
-    if (picked.length === 0) return;
-    setOfpSchedules(picked);
-  };
 
   // 연결편 확정 — POST /ofps 로 선택 스케줄을 trip 으로 묶음(BE 가 검증 + leg_sequence 채번).
   // 순서 = flightDate·etd 오름차순 (buildOfpDraft 정렬과 동일 규칙).
@@ -392,7 +382,6 @@ function SchedulePageInner() {
       activeDailyLogDate={activeDailyLogDate}
       ofpSelection={ofpSelection}
       onToggleOfp={toggleOfp}
-      onCreateOfp={handleCreateOfp}
       onConfirmTrip={handleConfirmTrip}
       onReleaseTrip={() => setReleaseTripOpen(true)}
       isTripMutating={createOfpMutation.isPending || deleteOfpMutation.isPending}
@@ -466,16 +455,6 @@ function SchedulePageInner() {
     </div>
   ) : null;
 
-  // OFP 오버레이 — 데스크톱·모바일 공통 (absolute inset-0).
-  const ofpOverlayJsx = ofpSchedules ? (
-    <div className="absolute inset-0 z-20 bg-background animate-in fade-in slide-in-from-left-8 duration-300 motion-reduce:animate-none">
-      <OfpOverlay
-        schedules={ofpSchedules}
-        onClose={() => setOfpSchedules(null)}
-      />
-    </div>
-  ) : null;
-
   // 데스크톱 전용 rightPanel — rightRegionRef 는 이 경로에서만 부착.
   // DailyLogFlyGhost 는 rightRegionRef 타겟 좌표가 필요하므로 데스크톱 전용.
   const rightRegionJsx = (
@@ -489,7 +468,6 @@ function SchedulePageInner() {
           onDone={() => setFlyGhost(null)}
         />
       )}
-      {ofpOverlayJsx}
     </div>
   );
 
@@ -520,7 +498,6 @@ function SchedulePageInner() {
               </div>
             )}
             {dailyLogOverlayJsx}
-            {ofpOverlayJsx}
           </div>
         ) : (
           // 데스크톱(undefined=SSR 기본 포함): 기존 ResizablePanel 레이아웃 그대로.

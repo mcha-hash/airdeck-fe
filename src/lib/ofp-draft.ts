@@ -52,6 +52,14 @@ export interface OfpDraft {
   legs: OfpLegDraft[];
 }
 
+/**
+ * 스케줄 flight rule(I·V·Y·Z) → OFP leg rule(V·I) 매핑.
+ * OFP 연료계산은 VFR/IFR 2분류만 — 순수 VFR(또는 미지정) 외(I·Y·Z)는 보수적으로 IFR(ALTERNATE·FINAL 반영).
+ */
+function toOfpRule(rule: string | undefined | null): FlightRule {
+  return rule === "V" || !rule ? "V" : "I";
+}
+
 function sortSchedules(schedules: Schedule[]): Schedule[] {
   return [...schedules].sort((a, b) => {
     const da = a.flightDate ?? "9999-99-99";
@@ -92,7 +100,8 @@ export function buildOfpDraft(schedules: Schedule[]): OfpDraft {
     pax: s.passengerCount ?? 0,
     cargoKg: 0,
     refuelKg: 0,
-    flightRule: "V",
+    // 비행 규칙 정본 = 스케줄(basic 탭). leg rule 은 이를 미러링(읽기전용, V/I 매핑).
+    flightRule: toOfpRule(s.flightRule),
     // 첫 출발 레그만 기종 기본 TAXI, 이후 0 (사용자 편집 가능)
     taxiFuelKg: i === 0 ? perf?.taxiFuelKg ?? DEFAULT_TAXI_FUEL_KG : 0,
   }));

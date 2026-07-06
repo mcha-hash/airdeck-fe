@@ -1899,6 +1899,28 @@ export function FleetScheduleTimelineView({
                       const daySchedules =
                         schedulesByAircraft[regNo]?.[dateStr] ?? [];
                       const hourMarkers = getHourMarkers(durationDays);
+                      // 연결편 체인 — 커넥터 렌더 + 승무원 배지 통합에 공용.
+                      const cellChains = computeConnectedFlights(
+                        daySchedules,
+                        CELL_CONNECTOR_OPTS,
+                      );
+                      // 멀티레그 체인의 승무원 배지는 첫(대표) 편에만 1개 표시하고,
+                      // 배정 시 전체 레그로 전파한다(다이얼로그가 체인을 재계산). 나머지 레그 배지는 억제.
+                      const suppressedCrewBadgeIds = new Set<string>();
+                      const crewChainLegsByLeadId = new Map<
+                        string,
+                        Schedule[]
+                      >();
+                      for (const chain of cellChains) {
+                        if (!chain.isMultiLeg) continue;
+                        const leadId = chain.legs[0]?.id;
+                        if (leadId)
+                          crewChainLegsByLeadId.set(leadId, chain.legs);
+                        for (let i = 1; i < chain.legs.length; i++) {
+                          const legId = chain.legs[i]?.id;
+                          if (legId) suppressedCrewBadgeIds.add(legId);
+                        }
+                      }
 
                       // 드롭 타깃 시각 단서 — hover 셀이 이 셀이면서 원본 셀과 다른 경우
                       // (같은 행 다른 날짜 / 다른 행 같은 날짜 / 다른 행 다른 날짜 모두 포함)
@@ -2024,7 +2046,7 @@ export function FleetScheduleTimelineView({
                           {/* 연결편 커넥터 — 같은 기체가 이어 운항(이전 편 도착 = 다음 편 출발)하는
                               편들 사이를 중립 점선으로 잇는다. bar 는 overflow-hidden 이라 셀 직속 absolute.
                               바 세로중심(top-1/2)에 정렬, pointer-events-none, 바(z-10)보다 아래(z-[7]). */}
-                          {computeConnectedFlights(daySchedules, CELL_CONNECTOR_OPTS)
+                          {cellChains
                             .filter((chain) => chain.isMultiLeg)
                             .flatMap((chain) =>
                               chain.legs.slice(0, -1).map((leg, i) => {
@@ -2086,18 +2108,40 @@ export function FleetScheduleTimelineView({
                               drag.hoverDateStr === drag.dayDateStr;
                             const isDragging = sameCell;
 
-                            // ③ PIC/SIC 결손 배지 — 단계화: PIC 결손=빨강(위급) / PIC 있고 SIC 결손=주황(경고)
-                            const crewList = schedule.crew ?? [];
-                            const hasPic = crewList.some(
-                              (c) => (c.role ?? "").toUpperCase() === "C",
-                            );
-                            const hasSic = crewList.some(
-                              (c) => (c.role ?? "").toUpperCase() === "F",
-                            );
-                            const missingPic = !hasPic && status !== "CANCELED";
+                            // ③ PIC/SIC 결손 배지 — 연결편(멀티레그)은 대표 편 1개로 통합.
+                            // 대표 편이면 체인 전체 레그를, 아니면 자기 자신만 집계.
+                            const badgeLegs = schedule.id
+                              ? crewChainLegsByLeadId.get(schedule.id)
+                              : undefined;
+                            const badgeScope = badgeLegs ?? [schedule];
+                            const legMissesPic = (leg: Schedule) =>
+                              !(leg.crew ?? []).some(
+                                (c) => (c.role ?? "").toUpperCase() === "C",
+                              ) &&
+                              (leg.status ?? "").toUpperCase() !== "CANCELED";
+                            const legMissesSic = (leg: Schedule) => {
+                              const cl = leg.crew ?? [];
+                              const legHasPic = cl.some(
+                                (c) => (c.role ?? "").toUpperCase() === "C",
+                              );
+                              const legHasSic = cl.some(
+                                (c) => (c.role ?? "").toUpperCase() === "F",
+                              );
+                              return (
+                                legHasPic &&
+                                !legHasSic &&
+                                (leg.status ?? "").toUpperCase() !== "CANCELED"
+                              );
+                            };
+                            const missingPic = badgeScope.some(legMissesPic);
                             const missingSic =
-                              hasPic && !hasSic && status !== "CANCELED";
-                            const showCrewBadge = missingPic || missingSic;
+                              !missingPic && badgeScope.some(legMissesSic);
+                            // 억제된 비대표 레그는 배지 미표시.
+                            const showCrewBadge =
+                              (missingPic || missingSic) &&
+                              !(schedule.id
+                                ? suppressedCrewBadgeIds.has(schedule.id)
+                                : false);
 
                             // ① ATD/ATA 마커 — 계획(ETD/ETA) 대비 실제(ATD/ATA) 가 다르면 위치에 ▼ 표시
                             // 늦음=빨강, 빠름=파랑. 드래그 중에는 시각 위치가 변하므로 숨김

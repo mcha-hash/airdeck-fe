@@ -18,7 +18,6 @@ import {
   LayoutList,
   TableOfContents,
   FileText,
-  FileCheck,
   ChevronRight,
   AlertTriangle,
   ClipboardList,
@@ -226,6 +225,65 @@ function getAircraftSubgroups(
   return { subgroups, singles: singleSchedules };
 }
 
+/** 렌더 배열 내 앞/뒤 원소의 tripId 를 비교해 연결편 런(run)에서의 위치를 판정.
+ * 배열 인접 기반이라 grid 뷰처럼 leg 가 흩어져 렌더되면 자동으로 단독 취급되어 레일이 안 그려진다(안전 degrade). */
+function getTripRun(
+  list: Schedule[],
+  i: number,
+): { inTrip: boolean; isStart: boolean; isEnd: boolean } {
+  const s = list[i];
+  if (!s?.tripId) return { inTrip: false, isStart: false, isEnd: false };
+  return {
+    inTrip: true,
+    isStart: list[i - 1]?.tripId !== s.tripId,
+    isEnd: list[i + 1]?.tripId !== s.tripId,
+  };
+}
+
+/** 연결편 이티너러리 레일 — 하나의 연속된 여정 척추(spine).
+ * 콜사인 <td> 직속(relative)으로 렌더해야 border-collapse gap=0 특성으로 위/아래 행 레일과 맞닿아 하나의 연속선처럼 보인다.
+ * (col.cell 내부 overflow-hidden 접기 div 안에 두면 클리핑되어 끊김)
+ * 노드는 원형 하나로 통일(시작=채운 원 / 종료=속 빈 원 / 중간=옅은 원)해 이음매마다 별도 모양(마름모)을
+ * 넣지 않는다 — 세로선이 끊기지 않고 그대로 이어져 "하나의 여정"으로 읽힌다. */
+function TripRail({
+  pos,
+  visible,
+}: {
+  pos: { inTrip: boolean; isStart: boolean; isEnd: boolean };
+  visible: boolean;
+}) {
+  // 단독 leg(앞뒤 모두 다른 trip) 는 이을 대상이 없어 레일 생략 — 기존 트립칩만 노출.
+  if (!pos.inTrip || !visible || (pos.isStart && pos.isEnd)) return null;
+  const isMiddle = !pos.isStart && !pos.isEnd;
+  return (
+    <>
+      {/* 세로 레일 — 시작 leg 는 중앙부터 아래로, 종료 leg 는 위에서 중앙까지, 중간 leg 는 관통.
+          인접 행과 border-collapse gap=0 으로 맞닿아 끊김 없이 하나의 선으로 이어진다. */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute left-2 w-px -translate-x-1/2 bg-info/50",
+          pos.isStart
+            ? "top-1/2 bottom-0"
+            : pos.isEnd
+              ? "top-0 bottom-1/2"
+              : "top-0 bottom-0",
+        )}
+      />
+      {/* 노드 — 행 중앙에 원형 하나로 통일. 시작=채운 원, 종료=속 빈 원(링), 중간=옅은 원. */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute left-2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full",
+          pos.isStart && "size-1.5 bg-info",
+          pos.isEnd && "size-1.5 border border-info bg-background",
+          isMiddle && "size-1 bg-info/50",
+        )}
+      />
+    </>
+  );
+}
+
 interface ScheduleListPanelProps {
   schedules: Schedule[];
   selectedId: string | null;
@@ -252,8 +310,6 @@ interface ScheduleListPanelProps {
   ofpSelection?: Set<string>;
   /** OFP 체크박스 토글 */
   onToggleOfp?: (id: string) => void;
-  /** 선택된 스케줄들로 OFP 생성 */
-  onCreateOfp?: () => void;
   /** 선택된 스케줄들을 연결편(trip)으로 확정 — POST /ofps */
   onConfirmTrip?: () => void;
   /** 선택된 스케줄이 속한 연결편 해제 — DELETE /ofps/{tripId} */
@@ -282,7 +338,6 @@ export function ScheduleListPanel({
   activeDailyLogDate,
   ofpSelection,
   onToggleOfp,
-  onCreateOfp,
   onConfirmTrip,
   onReleaseTrip,
   isTripMutating = false,
@@ -479,19 +534,24 @@ export function ScheduleListPanel({
     }
   };
 
-  // PDF(파일) 보유 여부 — 타입별 전사 문서 목록 1회씩(총 3회) 조회 후 scheduleId Set 으로 매핑.
+  // PDF(파일) 보유 여부 — 타입별 전사 문서 목록 1회씩(총 4회) 조회 후 키 Set 으로 매핑.
   // 행마다 조회하지 않고, Documentation 패널과 react-query 캐시 공유라 추가 부하 최소.
-  // 배지 색 = 데이터 저장(fplId/wbId/briefingSheetId), PDF 아이콘 = 아래 Set 보유 여부.
+  // 배지 색 = 데이터 저장(fplId/tripId/wbId/briefingSheetId), PDF 아이콘 = 아래 Set 보유 여부.
+  // 키: FPL/W&B/BRIEF 는 scheduleId, OFP 는 ofpId(=schedule.tripId) 로 매핑됨.
   const fplDocsQuery = useDocumentGlobalList("fpl");
+  const ofpDocsQuery = useDocumentGlobalList("ofp");
   const wbDocsQuery = useDocumentGlobalList("wb");
   const briefDocsQuery = useDocumentGlobalList("briefing-sheet");
   const pdfByLabel: Record<string, Set<string>> = {
     FPL: new Set(),
+    OFP: new Set(),
     "W&B": new Set(),
     BRIEF: new Set(),
   };
   for (const d of fplDocsQuery.data ?? [])
     if (d.scheduleId) pdfByLabel.FPL.add(d.scheduleId);
+  for (const d of ofpDocsQuery.data ?? [])
+    if (d.ofpId) pdfByLabel.OFP.add(d.ofpId);
   for (const d of wbDocsQuery.data ?? [])
     if (d.scheduleId) pdfByLabel["W&B"].add(d.scheduleId);
   for (const d of briefDocsQuery.data ?? [])
@@ -810,34 +870,39 @@ export function ScheduleListPanel({
     {
       header: t({ ko: "문서", en: "Docs" }),
       cell: (schedule) => {
-        // done = 데이터 저장(합성 id) → 배지 색. hasPdf = 생성/업로드된 PDF 존재 → 파일체크 아이콘.
+        // done = 데이터 저장 → 배지 색. hasPdf = 생성/업로드된 PDF 존재 → 파일체크 아이콘.
+        // pdfKey = PDF Set 조회 키: OFP 는 tripId(=ofpId), 나머지는 scheduleId.
         const docs = [
-          { label: "FPL", done: !!schedule.fplId },
-          { label: "W&B", done: !!schedule.wbId },
-          { label: "BRIEF", done: !!schedule.briefingSheetId },
+          { label: "FPL", initial: "F", done: !!schedule.fplId, pdfKey: schedule.id },
+          { label: "OFP", initial: "O", done: !!schedule.tripId, pdfKey: schedule.tripId },
+          { label: "W&B", initial: "W", done: !!schedule.wbId, pdfKey: schedule.id },
+          { label: "BRIEF", initial: "B", done: !!schedule.briefingSheetId, pdfKey: schedule.id },
         ].map((d) => ({
           ...d,
-          hasPdf: schedule.id ? pdfByLabel[d.label].has(schedule.id) : false,
+          hasPdf: d.pdfKey ? pdfByLabel[d.label].has(d.pdfKey) : false,
         }));
         return (
           <div className="flex items-center justify-center gap-1">
             {docs.map((d) => (
               <Tooltip key={d.label}>
                 <TooltipTrigger asChild>
-                  {/* Badge 는 forwardRef 미지원 span 이라 span 으로 감싸 트리거 ref 안정화 */}
-                  <span className="inline-flex">
-                    <Badge
-                      variant="outline"
+                  {/* 이니셜 칩(20×20 고정폭) — 라벨 텍스트를 단일 이니셜로 축약해 컬럼 폭 절약.
+                      전체명·상태는 툴팁으로. done = 데이터 저장 → success 톤. */}
+                  <span className="relative inline-flex cursor-default">
+                    <span
                       className={cn(
-                        "text-[10px] h-5 px-1.5 font-mono inline-flex items-center gap-0.5 cursor-default",
+                        "flex size-5 items-center justify-center rounded-sm border text-[10px] font-mono font-semibold",
                         d.done
-                          ? "bg-success/15 text-success border-success/40" // 문서 완료 → success
+                          ? "bg-success/15 text-success border-success/40"
                           : "bg-muted text-muted-foreground border-border",
                       )}
                     >
-                      {d.label}
-                      {d.hasPdf && <FileCheck className="h-3 w-3 shrink-0" />}
-                    </Badge>
+                      {d.initial}
+                    </span>
+                    {/* hasPdf = PDF 생성됨 → 우상단 녹색 체크. */}
+                    {d.hasPdf && (
+                      <Check className="absolute -top-1 -right-1 size-3 text-success" />
+                    )}
                   </span>
                 </TooltipTrigger>
                 <TooltipContent
@@ -1419,8 +1484,12 @@ export function ScheduleListPanel({
                                   </td>
                                 </tr>
                                 {/* 레벨3: 기체별 schedule 행 */}
-                                {sub.schedules.map((schedule) => {
+                                {sub.schedules.map((schedule, legIdx) => {
                                   const isSelected = selectedId === schedule.id;
+                                  const tripRun = getTripRun(
+                                    sub.schedules,
+                                    legIdx,
+                                  );
                                   return (
                                     <tr
                                       key={schedule.id}
@@ -1481,6 +1550,7 @@ export function ScheduleListPanel({
                                           key={idx}
                                           className={cn(
                                             "px-3 text-center align-middle",
+                                            idx === 0 && "relative",
                                             isSubExpanded &&
                                               "border-b border-border",
                                             isSelected &&
@@ -1489,6 +1559,12 @@ export function ScheduleListPanel({
                                             col.cellClassName,
                                           )}
                                         >
+                                          {idx === 0 && (
+                                            <TripRail
+                                              pos={tripRun}
+                                              visible={isSubExpanded}
+                                            />
+                                          )}
                                           <div
                                             className={cn(
                                               "grid transition-[grid-template-rows] duration-200 ease-out",
@@ -1562,8 +1638,12 @@ export function ScheduleListPanel({
                             )}
                           {/* 단독 편 (= 1 편): 서브헤더 없이 날짜 직속 평면 행.
                               date 헤더 접힘(isExpanded)에 따라 함께 숨겨진다. */}
-                          {aircraftSplit.singles.map((schedule) => {
+                          {aircraftSplit.singles.map((schedule, legIdx) => {
                             const isSelected = selectedId === schedule.id;
+                            const tripRun = getTripRun(
+                              aircraftSplit.singles,
+                              legIdx,
+                            );
                             return (
                               <tr
                                 key={schedule.id}
@@ -1623,6 +1703,7 @@ export function ScheduleListPanel({
                                     key={idx}
                                     className={cn(
                                       "px-3 text-center align-middle",
+                                      idx === 0 && "relative",
                                       isExpanded && "border-b border-border",
                                       isSelected &&
                                         isExpanded &&
@@ -1630,6 +1711,12 @@ export function ScheduleListPanel({
                                       col.cellClassName,
                                     )}
                                   >
+                                    {idx === 0 && (
+                                      <TripRail
+                                        pos={tripRun}
+                                        visible={isExpanded}
+                                      />
+                                    )}
                                     <div
                                       className={cn(
                                         "grid transition-[grid-template-rows] duration-200 ease-out",
@@ -1662,8 +1749,12 @@ export function ScheduleListPanel({
                         </>
                       ) : (
                         // grid 뷰 또는 date 뷰 + groupByAircraft=false: 단일 계층 schedule 행
-                        group.schedules.map((schedule) => {
+                        group.schedules.map((schedule, legIdx) => {
                           const isSelected = selectedId === schedule.id;
+                          const tripRun = getTripRun(
+                            group.schedules,
+                            legIdx,
+                          );
                           return (
                             <tr
                               key={schedule.id}
@@ -1728,6 +1819,7 @@ export function ScheduleListPanel({
                                   key={idx}
                                   className={cn(
                                     "px-3 text-center align-middle",
+                                    idx === 0 && "relative",
                                     isExpanded && "border-b border-border",
                                     isSelected &&
                                       isExpanded &&
@@ -1735,6 +1827,9 @@ export function ScheduleListPanel({
                                     col.cellClassName,
                                   )}
                                 >
+                                  {idx === 0 && (
+                                    <TripRail pos={tripRun} visible={isExpanded} />
+                                  )}
                                   {/* grid-rows 0fr↔1fr 트릭으로 셀 콘텐츠 높이를 부드럽게 접고 편다. */}
                                   <div
                                     className={cn(
@@ -1871,17 +1966,6 @@ export function ScheduleListPanel({
                 {t({ ko: `연결편 확정 (${ofpCount})`, en: `Confirm trip (${ofpCount})` })}
               </Button>
             )}
-          {selectable && ofpCount > 0 && (
-            <Button
-              size="sm"
-              variant="default"
-              onClick={onCreateOfp}
-              data-testid="create-ofp-button"
-            >
-              <FileText className="mr-2 h-4 w-4" />
-              {t({ ko: `OFP 생성 (${ofpCount})`, en: `Create OFP (${ofpCount})` })}
-            </Button>
-          )}
           {/* 기체별 묶기 토글 — date 뷰일 때만 노출.
               fleet-schedule "운항 있는 기체" 토글과 동일 컨벤션(Filter 아이콘 + 라벨 + Switch). */}
           {viewMode === "date" && (

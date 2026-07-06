@@ -111,6 +111,10 @@ const ScheduleFplTab = dynamic(
   () => import("./schedule-fpl-tab").then((m) => m.ScheduleFplTab),
   { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
 );
+const ScheduleOfpTab = dynamic(
+  () => import("./schedule-ofp-tab").then((m) => m.ScheduleOfpTab),
+  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+);
 const ScheduleWbTab = dynamic(
   () => import("./schedule-wb-tab").then((m) => m.ScheduleWbTab),
   { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
@@ -1335,10 +1339,10 @@ export function ScheduleDetailPanel({
           onValueChange={setActiveTab}
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
-          <div className="px-4 mt-4 mb-4 flex-none">
+          <div className="px-4 mt-4 mb-4 flex-none min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:h-0 md:[scrollbar-width:thin] md:[&::-webkit-scrollbar]:h-1.5 md:[&::-webkit-scrollbar-thumb]:rounded-full md:[&::-webkit-scrollbar-thumb]:bg-border">
             <TabsList
               ref={tabsListRef}
-              className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] gap-1 [&>button]:shrink-0 md:grid md:grid-cols-7 md:overflow-visible"
+              className="flex w-max min-w-full gap-1 [&>button]:grow [&>button]:shrink-0"
             >
               <TabsTrigger value="basic">
                 {t({ ko: "기본", en: "Basic" })}
@@ -1399,6 +1403,9 @@ export function ScheduleDetailPanel({
                     })}
                   />
                 )}
+              </TabsTrigger>
+              <TabsTrigger value="ofp" disabled={isCreating}>
+                {t({ ko: "OFP", en: "OFP" })}
               </TabsTrigger>
               <TabsTrigger value="wb" disabled={isCreating}>
                 {t({ ko: "W&B", en: "W&B" })} (
@@ -1597,6 +1604,19 @@ export function ScheduleDetailPanel({
                       {t({
                         ko: "스케줄 저장 후 FPL을 작성할 수 있습니다.",
                         en: "FPL is available after saving the schedule.",
+                      })}
+                    </p>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="ofp" className="mt-0">
+                  {scheduleId ? (
+                    <ScheduleOfpTab key={scheduleId} scheduleId={scheduleId} />
+                  ) : (
+                    <p className="py-6 text-center text-sm text-muted-foreground">
+                      {t({
+                        ko: "스케줄 저장 후 OFP를 작성할 수 있습니다.",
+                        en: "OFP is available after saving the schedule.",
                       })}
                     </p>
                   )}

@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./theme-toggle";
+import { useTheme } from "./theme-provider";
 import { LanguageToggle } from "./language-toggle";
 import { useLanguage } from "./language-provider";
 import { BackendStatus } from "./backend-status";
@@ -33,6 +34,7 @@ export function AppHeader() {
   const { user, logout } = useAuth();
   const { canRead } = usePermissions();
   const { lang, t } = useLanguage();
+  const { toggleTheme } = useTheme();
   const hasUnseen = useWhatsNewStore((s) => s.hasUnseen);
   const openWhatsNew = useWhatsNewStore((s) => s.openDialog);
   // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
@@ -142,6 +144,11 @@ export function AppHeader() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {/* 테마 전환 — 모바일 전용 (데스크톱은 헤더의 ThemeToggle 아이콘 사용) */}
+              <DropdownMenuItem className="sm:hidden" onClick={toggleTheme}>
+                {t({ ko: "테마 전환", en: "Toggle theme" })}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="sm:hidden" />
               {canRead("setting") ? (
                 <>
                   <DropdownMenuItem onClick={handleProfile}>

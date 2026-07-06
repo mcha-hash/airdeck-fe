@@ -44,6 +44,8 @@ export function deriveFromSchedule(
   if (schedule.etd) result.departureTime = schedule.etd;
   if (schedule.flightDate) result.dof = schedule.flightDate;
   if (schedule.aircraftId) result.regMark = schedule.aircraftId;
+  // 비행 규칙 정본 = 스케줄(basic 탭). FPL flightRules 는 이를 미러링(읽기전용).
+  if (schedule.flightRule) result.flightRules = schedule.flightRule;
   const eet = minutesToHHmm(schedule.flightTimeMinutes);
   if (eet !== undefined) result.totalEet = eet;
   const personsOnBoard =
