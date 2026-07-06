@@ -2,6 +2,34 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.5](https://github.com/JH2305/AirDeck/compare/v0.1.4...v0.1.5) (2026-07-06)
+
+
+### 새 기능
+
+* fleet·crew 타임라인에 연결편(연속 운항) 커넥터 시각화 ([3c9f748](https://github.com/JH2305/AirDeck/commit/3c9f74892221d0fdade476345ef3f69cf95e8753))
+* sync-api 후속 BE 신규 능력 UI 반영 (자격유지·OFP·일괄삭제/확정·연결편) ([3989686](https://github.com/JH2305/AirDeck/commit/39896867520887c63190b987398a462003fe4431))
+* 대시보드 우측 패널 뷰 전환 + 그날 노선 날씨 보드(지도 드릴다운) ([d218506](https://github.com/JH2305/AirDeck/commit/d2185065572c0aee29793025ac2d84537c769d5e))
+* 확인 다이얼로그 Enter=확인·Esc=취소 단축키 + 키보드 힌트 표시 ([cd5aa2a](https://github.com/JH2305/AirDeck/commit/cd5aa2a61f8af347c4ebce9824154154c78b7c37))
+
+
+### 버그 수정
+
+* FE 컨테이너 hang 자동복구(HEALTHCHECK+health-on-failure) + 미처리 예외 로깅 ([8580381](https://github.com/JH2305/AirDeck/commit/85803810c833270dd074b1ac51e086047c4d4684))
+* instrumentation-node isolatedModules 빌드 오류 복구 — export {} 추가 ([1d36e4c](https://github.com/JH2305/AirDeck/commit/1d36e4c629bc67e1278de06d68746bf4c0e0bf9d))
+* What's New 다이얼로그 자동 오픈 제거 — 헤더 버전 클릭 시에만 표시 ([9268d4f](https://github.com/JH2305/AirDeck/commit/9268d4f776b7e5db322c6d77e8a398f9165d7a24))
+* What's New 중복 버전 key 경고 — version+idx 로 유니크화 ([7ce3b5a](https://github.com/JH2305/AirDeck/commit/7ce3b5a0f12dca6babccf87ce0b427d0a18460b8))
+* 노선 날씨 보드 모바일 겹침 해소 + 대시보드 스크롤바 가장자리 정렬 ([9cd1897](https://github.com/JH2305/AirDeck/commit/9cd18972f78ef2c6d9375ab0015d1bd644b8426e))
+* 대시보드 근무시간 한도 KPI fan-out 제거(승무원별 duty-limits N콜) ([435268d](https://github.com/JH2305/AirDeck/commit/435268d50ce98fd42645d4603682f546d5484989))
+* 스케줄 상세 문서상태 칩 행 한 줄화 + 헤더 전체 폭 배치 ([2baee74](https://github.com/JH2305/AirDeck/commit/2baee7431813f285d0d35d7ad767527b2991d5ec))
+
+
+### 성능 개선
+
+* 네트워크 폴링·자동 무효화 위생 — 스테디 트래픽 완화 ([2b11304](https://github.com/JH2305/AirDeck/commit/2b11304dc3afa205ca4125687eeb8d73beb9879b))
+* 저사양 PC 대응 P0 최적화 — 코드분할·타임라인 tick 격리·마스터 캐시 ([680aee4](https://github.com/JH2305/AirDeck/commit/680aee47d2d8d7a9d22f032674221b837065cf9d))
+* 저사양 PC 대응 P1 코드분할 — 지도·차트·PDF 지연 로딩 ([7f7d390](https://github.com/JH2305/AirDeck/commit/7f7d390807fed4f91d683c40c0beb1b3e678ca12))
+
 ## [0.1.4](https://github.com/JH2305/AirDeck/compare/v0.1.3...v0.1.4) (2026-06-30)
 
 
