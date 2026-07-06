@@ -200,3 +200,241 @@ export function buildIcaoFplMessage(input: IcaoFplInput): string {
   const lines = [`(FPL-${f7}-${f8}`, ...rest.map((f) => `-${f}`)];
   return `${lines.join("\n")} )`;
 }
+
+// ── ATS 전문(제출용) 조립 — 다중레그 + AFTN 헤더 ────────────────────────────
+// ICAO Doc 4444 App 2 전문에 사내 제출 헤더(제목·Input Time·AFTN 라우팅)와
+// 다중착륙(연결편) Field 15 구간 EET·Field 18 지점설명/구간 PAX 를 더한 전체 문서.
+// buildIcaoFplMessage(단일레그 본문)는 그대로 두고 이 함수가 상위에서 조립한다.
+
+/** ATS 전문 Field 15 continuation 및 Field 18 PAX 산출용 leg. */
+export interface AtsFplLeg {
+  /** 이 구간의 도착 지점 ICAO 코드(없으면 ZZZZ). */
+  toCode?: string | null;
+  /** 이 구간의 출발 지점 ICAO 코드 — Field 18 PAX 라인용. */
+  fromCode?: string | null;
+  /** 구간 소요(비행)시간 "HHmm" — ETD→ETA 파생. */
+  segmentEet?: string | null;
+  /** 트립 시작부터 누적 EET "HHmm". */
+  cumulativeEet?: string | null;
+  /** 이 구간 탑승 승객 수 — Field 18 PAX/ 라인용. */
+  paxCount?: number | null;
+}
+
+/** 사내 제출 헤더(전문 상단). 값 없으면 해당 줄 생략. */
+export interface AtsFplHeader {
+  /** 문서 제목. 기본 "ATS 비행계획서". */
+  title?: string | null;
+  /** 작성/입력 시각 "YYYY-MM-DD HH:mm:ss". */
+  inputTime?: string | null;
+  /** 전송 채널/식별(예: 콜사인 라인 CVA5391). */
+  channelId?: string | null;
+  /** AFTN 우선순위(예: FF). addresses 와 함께 있을 때만 출력. */
+  aftnPriority?: string | null;
+  /** AFTN 8-letter 수신지시자 목록. */
+  aftnAddresses?: string[] | null;
+  /** 제출 DTG "DDHHmm"(예: 182234). */
+  filingDtg?: string | null;
+  /** AFTN 발신지시자(예: RKSSKAAO). */
+  originator?: string | null;
+}
+
+export interface AtsFplInput extends IcaoFplInput {
+  header?: AtsFplHeader | null;
+  /** 다중레그(연결편) 구간. 2건 이상이면 Field 15 를 구간별로 조립. 비거나 1건이면 단일레그. */
+  legs?: AtsFplLeg[] | null;
+  /** Field 18 ZZZZ/평문 지점설명(ZZZZ 사용 시 ICAO 의무). code→평문. */
+  pointDescriptions?: { code: string; text: string }[] | null;
+  /** 구간 EET 가 ETD→ETA 파생값이라 SOP 미확정 → true 면 "EET 확인필요" 주석 표기. */
+  eetUncertain?: boolean;
+}
+
+/** ETD·ETA("HH:mm[:ss]") → 구간 소요시간 "HHmm". 음수/파싱불가면 "". 익일 도착(eta<etd) 보정. */
+export function eetFromEtdEta(
+  etd: string | null | undefined,
+  eta: string | null | undefined,
+): string {
+  const toMin = (t: string | null | undefined): number | null => {
+    if (!t) return null;
+    const d = t.replace(/[^0-9]/g, "");
+    if (d.length < 4) return null;
+    const h = Number.parseInt(d.slice(0, 2), 10);
+    const m = Number.parseInt(d.slice(2, 4), 10);
+    if (Number.isNaN(h) || Number.isNaN(m)) return null;
+    return h * 60 + m;
+  };
+  const a = toMin(etd);
+  const b = toMin(eta);
+  if (a === null || b === null) return "";
+  let diff = b - a;
+  if (diff < 0) diff += 24 * 60; // 자정 넘김
+  return minutesToHHmm(diff);
+}
+
+/** 분 → "HHmm" (4자리). */
+export function minutesToHHmm(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}`;
+}
+
+const ATS_INDENT = "     "; // Field 15/18 continuation 5칸 들여쓰기 (샘플 정렬)
+
+/**
+ * ATS 비행계획서 전문(제출용) 전체 문서 문자열 생성.
+ * - header: 제목/Input Time/AFTN 라우팅(있는 값만).
+ * - legs 2건 이상: Field 15 를 `<speed><level> DCT <wp><seg>/<cum>` 구간줄로 조립.
+ * - pointDescriptions: Field 18 에 `CODE/평문` 다중줄.
+ * 반환은 여러 줄 문자열(모노스페이스 렌더용).
+ */
+export function buildAtsFplTelegram(input: AtsFplInput): string {
+  const out: string[] = [];
+  const h = input.header ?? {};
+
+  // ── 헤더 ──
+  out.push(h.title?.trim() || "ATS 비행계획서");
+  out.push("");
+  if (h.inputTime?.trim()) out.push(`Input Time : ${h.inputTime.trim()}`);
+  if (h.channelId?.trim()) out.push(h.channelId.trim());
+  const addrs = (h.aftnAddresses ?? []).map((a) => a.trim()).filter(Boolean);
+  if (h.aftnPriority?.trim() && addrs.length > 0)
+    out.push(`${h.aftnPriority.trim()} ${addrs.join(" ")}`);
+  const dtgLine = [h.filingDtg?.trim(), h.originator?.trim()]
+    .filter(Boolean)
+    .join(" ");
+  if (dtgLine) out.push(dtgLine);
+
+  // ── (FPL 본문 ──
+  const legs = (input.legs ?? []).filter(Boolean);
+  const isMultiLeg = legs.length >= 2;
+
+  // Item 7·8·9·10·13 은 단일/다중 공통 — 기존 로직 재사용을 위해 부분 조립.
+  const f7 = trimOrEmpty(input.callsign) || trimOrEmpty(input.regMark) || ZZZZ;
+  const f8 = `${trimOrEmpty(input.flightRules)}${trimOrEmpty(input.flightType)}` || "VG";
+  const model = trimOrEmpty(input.aircraftModel) || ZZZZ;
+  const wtc = trimOrEmpty(input.wakeTurbulence);
+  const item9 = wtc ? `${model}/${wtc}` : model;
+  const item10 = trimOrEmpty(input.equipment);
+  const f910 = item10 ? `${item9}-${item10}` : item9;
+  const depAd = trimOrEmpty(input.departureAerodrome) || ZZZZ;
+  const f13 = `${depAd}${toHHmm(input.departureTime)}`;
+
+  out.push(` (FPL-${f7}-${f8}`);
+  out.push(`-${f910}`);
+  out.push(`-${f13}`);
+
+  // Item 15 — 순항속도/고도 + 경로
+  const speedLevel = `${trimOrEmpty(input.cruisingSpeed)}${trimOrEmpty(input.cruisingLevel)}`;
+  if (isMultiLeg) {
+    // 첫 줄: <speed><level> DCT <첫구간 도착지><seg>/<cum>, 이후 구간은 들여쓰기 DCT 줄.
+    // 마지막 구간(목적지 복귀)은 Field 16 에 들어가므로 route 끝은 DCT 로 닫는다.
+    const seg = (l: AtsFplLeg): string => {
+      const to = trimOrEmpty(l.toCode) || ZZZZ;
+      const s = trimOrEmpty(l.segmentEet);
+      const c = trimOrEmpty(l.cumulativeEet);
+      const eet = s || c ? `${s}/${c}` : "";
+      return `DCT ${to}${eet}`.trim();
+    };
+    // 마지막 leg 는 목적지(Field16) 이므로 Field15 구간에서 제외, 대신 끝에 DCT.
+    const routeLegs = legs.slice(0, -1);
+    const first = routeLegs[0];
+    const firstLine = `${speedLevel} ${first ? seg(first) : "DCT"}`.trim();
+    out.push(`-${firstLine}`);
+    for (const l of routeLegs.slice(1)) out.push(`${ATS_INDENT}${seg(l)}`);
+    out.push(`${ATS_INDENT}DCT`);
+  } else {
+    const route = trimOrEmpty(input.route) || "DCT";
+    out.push(`-${`${speedLevel} ${route}`.trim()}`);
+  }
+
+  // Item 16 — 도착 + 총 EET (+ 교체)
+  const lastLeg = legs[legs.length - 1];
+  const destAd =
+    trimOrEmpty(input.destinationAerodrome) ||
+    trimOrEmpty(lastLeg?.toCode) ||
+    ZZZZ;
+  const totalEet =
+    trimOrEmpty(input.totalEet) || trimOrEmpty(lastLeg?.cumulativeEet);
+  const alts = [
+    trimOrEmpty(input.alternateAerodrome),
+    trimOrEmpty(input.secondAlternate),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  out.push(`-${destAd}${totalEet}${alts ? ` ${alts}` : ""}`);
+
+  // Item 18 — 기타 (REG/OPR + 지점설명 + PAX 구간 + otherInfo)
+  const f18: string[] = [];
+  const inline: string[] = [];
+  if (trimOrEmpty(input.regMark)) inline.push(`REG/${trimOrEmpty(input.regMark)}`);
+  if (trimOrEmpty(input.operator)) inline.push(`OPR/${trimOrEmpty(input.operator)}`);
+  const dof = toDofYYMMDD(input.dof);
+  if (dof) inline.push(`DOF/${dof}`);
+  if (trimOrEmpty(input.selcalCode)) inline.push(`SEL/${trimOrEmpty(input.selcalCode)}`);
+  if (inline.length) f18.push(inline.join(" "));
+  // 지점 평문설명 (ZZZZ 사용 시 의무)
+  for (const p of input.pointDescriptions ?? []) {
+    if (p.code && p.text) f18.push(`${p.code}/${p.text}`.trim());
+  }
+  // 구간별 PAX — "PAX/RKBE-RKTV 7RKTV-RKBE 1" 형태
+  const paxSegs = legs
+    .filter((l) => typeof l.paxCount === "number")
+    .map((l) => `${trimOrEmpty(l.fromCode)}-${trimOrEmpty(l.toCode)} ${l.paxCount}`)
+    .filter((s) => s.trim() !== "-");
+  if (paxSegs.length) f18.push(`PAX/${paxSegs.join("")}`);
+  if (trimOrEmpty(input.otherInfo)) f18.push(trimOrEmpty(input.otherInfo));
+  const f18Body =
+    f18.length > 0
+      ? f18
+          .map((line, i) => (i === 0 ? line : `${ATS_INDENT}${line}`))
+          .join("\n")
+      : "0";
+  out.push(`-${f18Body}`);
+
+  // Item 19 — 보충 (E/ P/ 3자리 zero-pad + emergency + C/)
+  const f19: string[] = [];
+  if (trimOrEmpty(input.endurance)) f19.push(`E/${trimOrEmpty(input.endurance)}`);
+  if (typeof input.personsOnBoard === "number" && input.personsOnBoard >= 0)
+    f19.push(`P/${String(input.personsOnBoard).padStart(3, "0")}`);
+  if (trimOrEmpty(input.emergencyEquipment))
+    f19.push(trimOrEmpty(input.emergencyEquipment));
+  if (trimOrEmpty(input.pilotInCommand))
+    f19.push(`C/${trimOrEmpty(input.pilotInCommand)}`);
+  const f19Body = f19.join(" ");
+  out.push(`-${f19Body})`);
+
+  // 구간 EET 가 파생값이라 SOP 미확정 주석.
+  if (input.eetUncertain && isMultiLeg) {
+    out.push("");
+    out.push(ATS_EET_NOTE);
+  }
+
+  return out.join("\n");
+}
+
+/** 구간 EET 파생 주석 문구(한글 — PDF 에선 Pretendard 로 분리 렌더). */
+const ATS_EET_NOTE = "* 구간 EET 는 ETD→ETA 파생 자동계산값 — SOP 확인 필요";
+
+/**
+ * ATS 전문을 폰트 분리 렌더용 파트로 분해.
+ * PDF 에서 제목·주석(한글)은 Pretendard, 본문(ASCII 전문)은 Courier(모노스페이스)로
+ * 나눠 그리기 위함. buildAtsFplTelegram 결과를 마커 기준으로 분할(로직 중복 없음).
+ */
+export function buildAtsFplParts(input: AtsFplInput): {
+  title: string;
+  mono: string;
+  note?: string;
+} {
+  const full = buildAtsFplTelegram(input);
+  const lines = full.split("\n");
+  const title = lines[0] ?? "";
+  const noteIdx = lines.findIndex((l) => l.startsWith("* "));
+  const note =
+    noteIdx >= 0 ? lines.slice(noteIdx).join("\n").trim() : undefined;
+  const monoEnd = noteIdx >= 0 ? noteIdx : lines.length;
+  const mono = lines
+    .slice(1, monoEnd)
+    .join("\n")
+    .replace(/^\n+/, "")
+    .replace(/\n+$/, "");
+  return { title, mono, note };
+}

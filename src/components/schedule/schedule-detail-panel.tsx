@@ -141,6 +141,7 @@ type FormState = {
   etd: string;
   eta: string;
   callsign: string;
+  flightRule: string;
   routeDescription: string;
   memo: string;
   passengerCount: number;
@@ -163,6 +164,7 @@ const emptyForm: FormState = {
   etd: "",
   eta: "",
   callsign: "",
+  flightRule: "",
   routeDescription: "",
   memo: "",
   passengerCount: 0,
@@ -349,6 +351,7 @@ export function ScheduleDetailPanel({
         etd: formatLocalTime(schedule?.etd ?? fb?.etd),
         eta: formatLocalTime(schedule?.eta ?? fb?.eta),
         callsign: schedule?.callsign ?? fb?.callsign ?? "",
+        flightRule: schedule?.flightRule ?? fb?.flightRule ?? "",
         routeDescription:
           schedule?.routeDescription ?? fb?.routeDescription ?? "",
         memo: schedule?.memo ?? fb?.memo ?? "",
@@ -423,6 +426,7 @@ export function ScheduleDetailPanel({
           form.etd === formatLocalTime(schedule?.etd) &&
           form.eta === formatLocalTime(schedule?.eta) &&
           form.callsign === (schedule?.callsign ?? "") &&
+          form.flightRule === (schedule?.flightRule ?? "") &&
           form.routeDescription === (schedule?.routeDescription ?? "") &&
           form.memo === (schedule?.memo ?? "");
 
@@ -476,6 +480,7 @@ export function ScheduleDetailPanel({
           etd: parseLocalTime(form.etd),
           eta: parseLocalTime(form.eta),
           callsign: form.callsign || undefined,
+          flightRule: form.flightRule || undefined,
           routeDescription: form.routeDescription || undefined,
           memo: form.memo || undefined,
           departureFuel: form.departureFuel || undefined,
@@ -499,6 +504,7 @@ export function ScheduleDetailPanel({
           etd: parseLocalTime(form.etd),
           eta: parseLocalTime(form.eta),
           callsign: form.callsign || undefined,
+          flightRule: form.flightRule || undefined,
           routeDescription: form.routeDescription || undefined,
           memo: form.memo || undefined,
           // 기존 예약 계약 연결 보존 — PUT 시 누락하면 BE 가 unlink 시도해 500 가능성.

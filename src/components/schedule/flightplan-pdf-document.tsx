@@ -82,6 +82,10 @@ export interface FlightplanPdfDocumentProps {
   printedAt?: string;
   /** 다국어 t 함수 호출 결과를 PDF 컴포넌트로 전달하기 위한 label 번역기. ko 만 사용. */
   lang?: "ko" | "en";
+  /** 출력 양식 — "form"(라벨식, 기본) | "ats"(ICAO ATS 전문). */
+  mode?: "form" | "ats";
+  /** ATS 전문 파트(제목 한글·본문 ASCII·주석). mode="ats" 일 때 사용. buildAtsFplParts 산출. */
+  atsParts?: { title: string; mono: string; note?: string };
 }
 
 function fmtString(v: string | undefined | null): string {
@@ -235,6 +239,32 @@ const styles = StyleSheet.create({
   fieldValue: { fontSize: 9 },
   mono: { fontFamily: "Pretendard" }, // PDF 에 monospaced 폰트 미등록 — Pretendard 유지
 
+  // ATS 전문 모드 — 제목/주석은 Pretendard(한글), 본문은 Courier(내장 모노스페이스, ASCII)
+  atsTitle: {
+    fontFamily: "Pretendard",
+    fontSize: 13,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 18,
+  },
+  atsMono: {
+    fontFamily: "Courier",
+    fontSize: 10,
+    lineHeight: 1.5,
+  },
+  atsNote: {
+    fontFamily: "Pretendard",
+    fontSize: 8,
+    color: "#b45309", // amber-700 — 확인필요 경고
+    marginTop: 14,
+  },
+  atsFooter: {
+    fontFamily: "Pretendard",
+    fontSize: 7,
+    color: "#6b7280",
+    marginTop: 24,
+  },
+
   // row (PrintRow 대응)
   row: {
     flexDirection: "row",
@@ -368,8 +398,28 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
     personsOnBoard,
     printedAt: printedAtProp,
     lang = "ko",
+    mode = "form",
+    atsParts,
   } = props;
   const printedAt = printedAtProp ?? nowKst();
+
+  // ── ATS 전문 모드 — 제목/주석(한글)=Pretendard, 본문(ASCII 전문)=Courier(모노스페이스) ──
+  if (mode === "ats" && atsParts) {
+    return (
+      <Document>
+        <Page size="A4" style={styles.page}>
+          <Text style={styles.atsTitle}>{atsParts.title}</Text>
+          <Text style={styles.atsMono}>{atsParts.mono}</Text>
+          {atsParts.note ? (
+            <Text style={styles.atsNote}>{atsParts.note}</Text>
+          ) : null}
+          <Text style={styles.atsFooter}>
+            {lang === "ko" ? "생성" : "Generated"}: {printedAt}
+          </Text>
+        </Page>
+      </Document>
+    );
+  }
 
   const flightRulesValue = fpl.flightRules
     ? fpl.flightRulesLabel

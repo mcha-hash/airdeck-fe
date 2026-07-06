@@ -6,6 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { FLIGHT_RULES_OPTIONS } from "@/lib/flightplan-options";
 import { TabsContent } from "@/components/ui/tabs";
 import { Plane, Info } from "lucide-react";
 import { DatePickerHybrid } from "../ui/custom/date-picker-hybrid";
@@ -36,6 +44,7 @@ type FormState = {
   etd: string;
   eta: string;
   callsign: string;
+  flightRule: string;
   routeDescription: string;
   memo: string;
   passengerCount: number;
@@ -247,6 +256,33 @@ export function ScheduleBasicTab({
               onChange={(e) => onUpdate({ callsign: e.target.value })}
               className="h-9 text-sm"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium text-muted-foreground">
+              {t({ ko: "비행 규칙", en: "Flight Rules" })}
+            </Label>
+            {/* value 에 undefined 를 넘기면 Radix 가 uncontrolled 로 전환해 이전 스케줄 선택이
+                잔상으로 남는다 — 빈 문자열을 controlled 로 유지해 placeholder 로 복귀시킨다. */}
+            <Select
+              value={form.flightRule}
+              onValueChange={(v) => onUpdate({ flightRule: v })}
+            >
+              <SelectTrigger className="h-9 text-sm">
+                <SelectValue
+                  placeholder={t({ ko: "선택 안 함", en: "Not set" })}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {FLIGHT_RULES_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    <span className="font-mono">{o.value}</span>
+                    <span className="ml-2 text-muted-foreground">
+                      {t(o.label)}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">

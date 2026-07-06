@@ -15,6 +15,7 @@ import {
   useBulkDeleteSchedules,
   type Schedule,
 } from "@/services/schedule";
+import { useCreateOfp, useDeleteOfp } from "@/services/ofp";
 import { type DailyFlightLog } from "@/services/daily-flight-log";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { toast } from "sonner";
@@ -280,6 +281,66 @@ function SchedulePageInner() {
     setOfpSchedules(picked);
   };
 
+  // 연결편 확정 — POST /ofps 로 선택 스케줄을 trip 으로 묶음(BE 가 검증 + leg_sequence 채번).
+  // 순서 = flightDate·etd 오름차순 (buildOfpDraft 정렬과 동일 규칙).
+  const createOfpMutation = useCreateOfp();
+  const handleConfirmTrip = async () => {
+    const picked = schedules
+      .filter((s) => s.id && ofpSelection.has(s.id))
+      .sort((a, b) => {
+        const d = (a.flightDate ?? "").localeCompare(b.flightDate ?? "");
+        if (d !== 0) return d;
+        return String(a.etd ?? "").localeCompare(String(b.etd ?? ""));
+      });
+    if (picked.length === 0) return;
+    try {
+      await createOfpMutation.mutateAsync({
+        scheduleIds: picked.map((s) => s.id as string),
+      });
+      toast.success(
+        t({
+          ko: `${picked.length}개 레그를 연결편으로 확정했습니다.`,
+          en: `Confirmed ${picked.length} leg(s) as a trip.`,
+        }),
+      );
+      setOfpSelection(new Set());
+    } catch {
+      // 검증 실패(시간 겹침 등) 사유 토스트는 apiClient 가 표시.
+    }
+  };
+
+  // 연결편 해제 — 선택 스케줄이 속한 trip(들)을 DELETE /ofps/{tripId} 로 해제.
+  const deleteOfpMutation = useDeleteOfp();
+  const [releaseTripOpen, setReleaseTripOpen] = React.useState(false);
+  const selectedTripIds = Array.from(
+    new Set(
+      schedules
+        .filter((s) => s.id && ofpSelection.has(s.id) && s.tripId)
+        .map((s) => s.tripId as string),
+    ),
+  );
+  const confirmReleaseTrips = async () => {
+    if (selectedTripIds.length === 0) return;
+    let ok = 0;
+    for (const id of selectedTripIds) {
+      try {
+        await deleteOfpMutation.mutateAsync(id);
+        ok += 1;
+      } catch {
+        // 사유 토스트는 apiClient 가 표시.
+      }
+    }
+    if (ok > 0) {
+      toast.success(
+        t({
+          ko: `연결편 ${ok}건을 해제했습니다.`,
+          en: `Released ${ok} trip(s).`,
+        }),
+      );
+      setOfpSelection(new Set());
+    }
+  };
+
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
   const bulkDeleteMutation = useBulkDeleteSchedules();
 
@@ -332,6 +393,9 @@ function SchedulePageInner() {
       ofpSelection={ofpSelection}
       onToggleOfp={toggleOfp}
       onCreateOfp={handleCreateOfp}
+      onConfirmTrip={handleConfirmTrip}
+      onReleaseTrip={() => setReleaseTripOpen(true)}
+      isTripMutating={createOfpMutation.isPending || deleteOfpMutation.isPending}
       onBulkDelete={() => setBulkDeleteOpen(true)}
     />
   );
@@ -483,6 +547,20 @@ function SchedulePageInner() {
         confirmText={t({ ko: "삭제", en: "Delete" })}
         cancelText={t({ ko: "취소", en: "Cancel" })}
         onConfirm={confirmBulkDelete}
+      />
+      <ConfirmationModal
+        open={releaseTripOpen}
+        onOpenChange={setReleaseTripOpen}
+        type="danger"
+        title={t({ ko: "연결편 해제", en: "Release trip" })}
+        description={t({
+          ko: `선택한 스케줄이 속한 연결편 ${selectedTripIds.length}건을 해제합니다. 묶인 모든 레그의 연결이 풀리고 OFP 문서도 함께 삭제됩니다.`,
+          en: `Release ${selectedTripIds.length} trip(s) containing the selected schedules. All linked legs will be unlinked and the OFP document deleted.`,
+        })}
+        confirmText={t({ ko: "해제", en: "Release" })}
+        cancelText={t({ ko: "취소", en: "Cancel" })}
+        confirmKey="r"
+        onConfirm={confirmReleaseTrips}
       />
     </div>
   );

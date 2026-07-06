@@ -17,11 +17,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { X, FileText, AlertTriangle, Info, Save, Check } from "lucide-react";
+import { X, FileText, AlertTriangle, Info, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/layout/language-provider";
 import { type Schedule } from "@/services/schedule";
-import { useCreateOfp } from "@/services/ofp";
 import { useUploadDocument } from "@/services/documents";
 import {
   buildOfpDraft,
@@ -285,11 +284,11 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
 
   const [pdfOpen, setPdfOpen] = React.useState(false);
 
-  // BE 저장 — 계약대로 scheduleIds+header 만 저장하고, 계산 스냅샷은 업로드 PDF 에 freeze.
-  const createOfp = useCreateOfp();
+  // 연결편(trip) 확정은 스케줄 리스트의 "연결편 확정" 버튼(POST /ofps)으로 이동 —
+  // 오버레이는 계산·PDF 도구. 확정된 trip(tripId=ofpId)이면 계산 스냅샷 PDF 를
+  // /documents/ofp (key=ofpId) 에 업로드(freeze)할 수 있다.
+  const tripId = schedules.find((s) => s.tripId)?.tripId;
   const uploadOfpDoc = useUploadDocument("ofp");
-  const [savedOfpNo, setSavedOfpNo] = React.useState<string | null>(null);
-  const saving = createOfp.isPending || uploadOfpDoc.isPending;
 
   let result: { legs: OfpLegResult[] } | null = null;
   let calcError: string | null = null;
@@ -298,35 +297,6 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
   } catch (e) {
     calcError = e instanceof Error ? e.message : String(e);
   }
-
-  const handleSave = async () => {
-    const scheduleIds = draft.legs
-      .map((l) => l.scheduleId)
-      .filter((id): id is string => !!id);
-    if (scheduleIds.length === 0 || mixedAircraft || calcError) return;
-    try {
-      // POST /ofps 가 검증(A/B/C) 후 생성 + leg_sequence 채번. 위반 시 4xx → apiClient 토스트.
-      const ofp = await createOfp.mutateAsync({ scheduleIds });
-      // 계산 스냅샷을 PDF 로 freeze 해 문서로 첨부.
-      if (ofp.id) {
-        const { generateOfpPdfBlob } = await import("@/lib/ofp-pdf");
-        const blob = await generateOfpPdfBlob({
-          draft,
-          result: calculateOfp(draftToCalcInput(draft)),
-        });
-        const file = new File([blob], `${pdfFilename}.pdf`, {
-          type: "application/pdf",
-        });
-        await uploadOfpDoc.mutateAsync({ key: ofp.id, file });
-      }
-      setSavedOfpNo(ofp.ofpNo ?? ofp.id ?? "OFP");
-      toast.success(
-        t({ ko: "OFP 를 저장했습니다.", en: "OFP saved." }),
-      );
-    } catch {
-      // 검증/네트워크 실패 — apiClient 가 이미 사유 토스트를 표시.
-    }
-  };
 
   const pdfFilename = safePdfFilename({
     prefix: "OFP",
@@ -375,51 +345,25 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {savedOfpNo ? (
+            {/* 연결편 확정 여부 — 확정(POST /ofps)은 리스트의 "연결편 확정" 버튼에서 수행 */}
+            {tripId ? (
               <Badge
                 variant="outline"
-                className="h-8 gap-1.5 border-success/30 bg-success/10 px-2.5 text-success"
+                className="h-8 gap-1.5 border-info/20 bg-info/10 px-2.5 text-info"
               >
                 <Check className="h-3.5 w-3.5" />
-                {t({ ko: `저장됨 · ${savedOfpNo}`, en: `Saved · ${savedOfpNo}` })}
+                {t({ ko: "연결편 확정됨", en: "Trip confirmed" })}
+                <span className="font-mono text-info/70">
+                  #{tripId.slice(0, 8)}
+                </span>
               </Badge>
             ) : (
-              (() => {
-                const saveDisabled = !!calcError || mixedAircraft || saving;
-                const saveReason = mixedAircraft
-                  ? t({
-                      ko: "기체가 서로 다른 스케줄이 섞여 있습니다. OFP는 단일 기체만 지원합니다.",
-                      en: "Selected schedules use different aircraft. An OFP covers a single aircraft.",
-                    })
-                  : calcError
-                    ? t({ ko: "계산 오류로 저장할 수 없습니다.", en: "Cannot save due to a calculation error." })
-                    : null;
-                const saveBtn = (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="h-8"
-                    onClick={handleSave}
-                    disabled={saveDisabled}
-                    data-testid="ofp-save-button"
-                  >
-                    <Save className="mr-1.5 h-4 w-4" />
-                    {saving
-                      ? t({ ko: "저장 중…", en: "Saving…" })
-                      : t({ ko: "OFP 저장", en: "Save OFP" })}
-                  </Button>
-                );
-                return saveDisabled && saveReason ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex">{saveBtn}</span>
-                    </TooltipTrigger>
-                    <TooltipContent {...tip}>{saveReason}</TooltipContent>
-                  </Tooltip>
-                ) : (
-                  saveBtn
-                );
-              })()
+              <span className="text-xs text-muted-foreground">
+                {t({
+                  ko: "미확정 — 리스트의 '연결편 확정'으로 확정",
+                  en: "Not confirmed — use 'Confirm trip' in the list",
+                })}
+              </span>
             )}
             {(() => {
               const pdfDisabled = !!calcError || mixedAircraft;
@@ -870,8 +814,8 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
 
           <p className="mt-3 text-xs text-muted-foreground">
             {t({
-              ko: "※ FF/TAS는 현재 기종 기준값 고정(실측 성능표 연동 예정). 저장·PDF는 다음 단계.",
-              en: "Note: FF/TAS uses the aircraft baseline (perf table pending). Save/PDF coming next.",
+              ko: "※ FF/TAS는 현재 기종 기준값 고정(실측 성능표 연동 예정). 연결편 확정은 스케줄 리스트에서.",
+              en: "Note: FF/TAS uses the aircraft baseline (perf table pending). Confirm the trip from the schedule list.",
             })}
           </p>
         </div>
@@ -889,6 +833,25 @@ export function OfpOverlay({ schedules, onClose }: OfpOverlayProps) {
           });
         }}
         filename={pdfFilename}
+        // 확정된 연결편(tripId=ofpId)에만 계산 스냅샷 PDF 업로드(freeze) 허용.
+        onUpload={
+          tripId
+            ? async (file) => {
+                try {
+                  await uploadOfpDoc.mutateAsync({ key: tripId, file });
+                  toast.success(
+                    t({ ko: `${file.name} 업로드 완료`, en: `Uploaded ${file.name}` }),
+                  );
+                  setPdfOpen(false);
+                } catch {
+                  toast.error(
+                    t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+                  );
+                }
+              }
+            : undefined
+        }
+        uploadPending={uploadOfpDoc.isPending}
         testIdPrefix="ofp-pdf"
       />
     </div>

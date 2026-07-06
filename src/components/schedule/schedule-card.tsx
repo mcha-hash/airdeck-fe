@@ -16,7 +16,13 @@ import {
   AlertTriangle,
   FileText,
   Navigation,
+  Link2,
 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
 import { type Schedule, formatLocalTime } from "@/services/schedule";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -86,6 +92,20 @@ export function ScheduleCard({
   const depId = schedule.departureHeliportId ?? "-";
   const arrId = schedule.arrivalHeliportId ?? "-";
 
+  // 연결편(trip) 소속 정보 — tripId 있을 때만 컴팩트 칩 + 상세 툴팁 (schedule-list-panel 칩과 동일 컨벤션)
+  const tripId = schedule.tripId;
+  const legSequence = schedule.legSequence;
+  const isFirstLeg = legSequence === 1;
+  const isFinalLeg = schedule.isTerminalLeg === true;
+  const legEdgeLabel =
+    isFirstLeg && isFinalLeg
+      ? { ko: "단독 leg", en: "SINGLE LEG" }
+      : isFinalLeg
+        ? { ko: "최종 leg", en: "FINAL LEG" }
+        : isFirstLeg
+          ? { ko: "첫 leg", en: "FIRST LEG" }
+          : null;
+
   return (
     <Card
       data-testid={`schedule-card-${schedule.id ?? ""}`}
@@ -109,6 +129,39 @@ export function ScheduleCard({
                   {schedule.scheduleNo}
                 </span>
               ) : null}
+              {tripId && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Badge
+                      variant="outline"
+                      data-testid="schedule-row-trip-chip"
+                      className="h-5 gap-0.5 px-1 text-xs cursor-default border-info/20 bg-info/10 text-info"
+                    >
+                      <Link2 className="h-3 w-3 shrink-0" />
+                      {typeof legSequence === "number" ? `L${legSequence}` : null}
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="top"
+                    hideArrow
+                    className="bg-popover text-popover-foreground border border-border shadow-md"
+                  >
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        {typeof legSequence === "number"
+                          ? t({ ko: `연결편 ${legSequence}편째`, en: `Leg ${legSequence}` })
+                          : t({ ko: "연결편", en: "Connected trip" })}
+                      </p>
+                      <p className="font-mono text-xs opacity-80">
+                        · #{tripId.slice(0, 8)}
+                      </p>
+                      {legEdgeLabel && (
+                        <p className="text-xs opacity-70">{t(legEdgeLabel)}</p>
+                      )}
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
+              )}
               <span className="flex items-center gap-1 text-sm text-foreground bg-secondary/60 border border-border/80 rounded-md px-2 py-0.5">
                 <span className="font-mono">{depId}</span>
                 <ArrowRight className="h-3 w-3 text-muted-foreground" />

@@ -25,6 +25,8 @@ interface ConfirmationModalProps {
   type?: ConfirmationType;
   confirmText?: string;
   cancelText?: string;
+  /** danger 확인 단축키 (기본 "d"). 액션 의미에 맞는 이니셜로 재지정 가능 — 예: Release="r". */
+  confirmKey?: string;
   onConfirm: () => void;
   onCancel?: () => void;
 }
@@ -64,6 +66,7 @@ export function ConfirmationModal({
   type = "info",
   confirmText,
   cancelText,
+  confirmKey = "d",
   onConfirm,
   onCancel,
 }: ConfirmationModalProps) {
@@ -86,7 +89,7 @@ export function ConfirmationModal({
     onOpenChange(false);
   };
 
-  // 단축키 — danger(삭제) 다이얼로그에 한해 `d` 키 = confirm.
+  // 단축키 — danger 다이얼로그에 한해 confirmKey(기본 `d`) = confirm.
   // input/textarea/contenteditable 또는 modifier 동시 입력 시 무시.
   React.useEffect(() => {
     if (!open || type !== "danger") return;
@@ -96,7 +99,7 @@ export function ConfirmationModal({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (target?.isContentEditable) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "d" || e.key === "D") {
+      if (e.key.toLowerCase() === confirmKey.toLowerCase()) {
         e.preventDefault();
         onConfirm();
         onOpenChange(false);
@@ -104,7 +107,7 @@ export function ConfirmationModal({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, type, onConfirm, onOpenChange]);
+  }, [open, type, confirmKey, onConfirm, onOpenChange]);
 
   // 단축키 — non-danger 다이얼로그에 한해 Enter 키 = confirm.
   // danger 는 안전을 위해 Enter 대신 위 `d` 키를 의도적으로 요구(정책 유지).
@@ -168,7 +171,7 @@ export function ConfirmationModal({
             {resolvedConfirmText}
             {type === "danger" && (
               <kbd className="ml-2 inline-flex items-center rounded-sm border border-destructive-foreground/30 bg-destructive-foreground/10 px-1.5 py-0.5 text-xs font-mono text-destructive-foreground/90">
-                D
+                {confirmKey.toUpperCase()}
               </kbd>
             )}
           </AlertDialogAction>

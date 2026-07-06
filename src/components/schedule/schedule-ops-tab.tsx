@@ -6,6 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { toast } from "sonner";
+import { useDeleteOfp } from "@/services/ofp";
+import { usePermissions } from "@/hooks/use-permissions";
 import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge, Link2 } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
@@ -170,6 +179,22 @@ export function ScheduleOpsTab({
   durations,
 }: ScheduleOpsTabProps) {
   const { t } = useLanguage();
+  const { canWrite } = usePermissions();
+
+  // 연결편 해제 — DELETE /ofps/{tripId}(tripId=ofpId) 로 OFP 삭제 → 멤버 전체 trip 소속 소거.
+  const deleteOfpMutation = useDeleteOfp();
+  const [releaseOpen, setReleaseOpen] = React.useState(false);
+  const confirmReleaseTrip = async () => {
+    if (!tripId) return;
+    try {
+      await deleteOfpMutation.mutateAsync(tripId);
+      toast.success(
+        t({ ko: "연결편을 해제했습니다.", en: "Trip released." }),
+      );
+    } catch {
+      // 실패 사유 토스트는 apiClient 가 표시.
+    }
+  };
 
   // 시각 입력 기본값(baseValue) — 비어있을 때 표시·편집 기준. 엔진시동=ATD, 엔진정지=ATA,
   // 출두=(엔진시동‖ATD)−1h, 브리핑=(엔진정지‖ATA)+30m. 포커스 시 그 값이 실제로 커밋됨.
@@ -233,6 +258,18 @@ export function ScheduleOpsTab({
       })
     : undefined;
 
+  // 연결편 leg 위치 배지 — 첫/최종이 동시(1레그 단독 트립)면 "단독 leg" 로 통합, 아니면 각각 표시
+  const isFirstLeg = legSequence === 1;
+  const isFinalLeg = isTerminalLeg === true;
+  const legEdgeLabel =
+    isFirstLeg && isFinalLeg
+      ? { ko: "단독 leg", en: "SINGLE LEG" }
+      : isFinalLeg
+        ? { ko: "최종 leg", en: "FINAL LEG" }
+        : isFirstLeg
+          ? { ko: "첫 leg", en: "FIRST LEG" }
+          : null;
+
   return (
     <TabsContent value="ops" className="space-y-4 mt-0">
       {isCreating ? (
@@ -247,23 +284,83 @@ export function ScheduleOpsTab({
           {/* 연결편(trip) 소속 정보 — tripId 있을 때만 표시. N(총 leg 수)은 이 탭에서 알 수 없어 생략. */}
           {tripId && (
             <div
-              className="flex items-center gap-2 text-xs text-muted-foreground"
+              className={cn(
+                "inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
+                "border-info/20 bg-info/10 text-info"
+              )}
               data-testid="schedule-trip-leg-info"
             >
-              <Link2 className="h-3.5 w-3.5" />
-              {typeof legSequence === "number"
-                ? t({ ko: `연결편 ${legSequence}편째`, en: `Leg ${legSequence}` })
-                : t({ ko: "연결편", en: "Connected trip" })}
-              {isTerminalLeg === true && (
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {typeof legSequence === "number"
+                  ? t({ ko: `연결편 ${legSequence}편째`, en: `Leg ${legSequence}` })
+                  : t({ ko: "연결편", en: "Connected trip" })}
+              </span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="cursor-help font-mono text-info/70">
+                    · #{tripId.slice(0, 8)}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  hideArrow
+                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                >
+                  <span className="font-mono text-xs">{tripId}</span>
+                </TooltipContent>
+              </Tooltip>
+              {legEdgeLabel && (
                 <Badge
                   variant="outline"
-                  className="border-info/20 bg-info/10 text-info"
+                  className="h-5 rounded-full border-info/30 bg-info px-1.5 py-0 text-xs font-semibold text-info-foreground"
                 >
-                  {t({ ko: "최종 leg", en: "FINAL LEG" })}
+                  {t(legEdgeLabel)}
                 </Badge>
+              )}
+              {canWrite("schedule") && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      className="ml-0.5 rounded-full p-0.5 text-info/60 transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                      aria-label={t({ ko: "연결편 해제", en: "Release trip" })}
+                      data-testid="schedule-trip-release-button"
+                      disabled={deleteOfpMutation.isPending}
+                      onClick={() => setReleaseOpen(true)}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="top"
+                    hideArrow
+                    className="bg-popover text-popover-foreground border border-border shadow-md"
+                  >
+                    {t({
+                      ko: "연결편 해제 — 묶인 모든 레그의 연결이 풀립니다.",
+                      en: "Release trip — unlinks all legs.",
+                    })}
+                  </TooltipContent>
+                </Tooltip>
               )}
             </div>
           )}
+          {/* 연결편 해제 확인 — 전 레그에 영향 + OFP 문서 삭제라 danger 컨펌 필수 */}
+          <ConfirmationModal
+            open={releaseOpen}
+            onOpenChange={setReleaseOpen}
+            type="danger"
+            title={t({ ko: "연결편 해제", en: "Release trip" })}
+            description={t({
+              ko: "이 연결편에 묶인 모든 레그의 연결(trip)이 해제되고 OFP 문서도 함께 삭제됩니다. 되돌리려면 다시 OFP 를 생성해야 합니다.",
+              en: "All legs in this trip will be unlinked and the OFP document will be deleted. To undo, create the OFP again.",
+            })}
+            confirmText={t({ ko: "해제", en: "Release" })}
+            cancelText={t({ ko: "취소", en: "Cancel" })}
+            confirmKey="r"
+            onConfirm={confirmReleaseTrip}
+          />
           {durations && <ScheduleOpsDurationGantt durations={durations} />}
           <div className="rounded-lg border p-3 space-y-3 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">

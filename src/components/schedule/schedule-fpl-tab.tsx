@@ -48,6 +48,7 @@ import {
   formatLocalTime,
   parseLocalTime,
   useScheduleDetail,
+  useScheduleList,
 } from "@/services/schedule";
 import { useCrewList } from "@/services/crew";
 import { useWeightBalance } from "@/services/weight-balance";
@@ -75,7 +76,13 @@ import type { FlightplanPdfDocumentProps } from "@/components/schedule/flightpla
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { FLIGHTPLAN_DEFAULTS } from "@/lib/flightplan-defaults";
-import { fplUnitHint } from "@/lib/flightplan-icao";
+import {
+  fplUnitHint,
+  buildAtsFplParts,
+  eetFromEtdEta,
+  type AtsFplInput,
+  type AtsFplLeg,
+} from "@/lib/flightplan-icao";
 import { findCrewBySeat } from "@/lib/crew-seat";
 import {
   deriveFromSchedule,
@@ -384,6 +391,9 @@ export function ScheduleFplTab({
   // PDF 미리보기 통합 다이얼로그 — open 만 부모가 추적, 나머지는 PdfPreviewDialog 내부에서.
   const [previewOpen, setPreviewOpen] = React.useState(false);
 
+  // PDF 출력 양식 토글 — "form"(라벨식, 기본) | "ats"(ICAO ATS 전문).
+  const [pdfMode, setPdfMode] = React.useState<"form" | "ats">("form");
+
   // 사용자가 이력에서 명시적으로 선택한 version (없으면 versionProp 또는 최신)
   const [selectedVersion, setSelectedVersion] = React.useState<
     number | undefined
@@ -408,6 +418,14 @@ export function ScheduleFplTab({
 
   // 자동 채우기 source — schedule / crew master / W&B. 캐시 공유로 추가 비용 최소.
   const scheduleQuery = useScheduleDetail(scheduleId);
+  const sched = scheduleQuery.data;
+  // ATS 전문 모드용 트립(OFP) 연결편 레그 수집 — tripId 있으면 그 날 같은 트립 스케줄 전체 조회.
+  // tripId 없으면(단일 레그) 결과 미사용.
+  const dayLegsQuery = useScheduleList(
+    sched?.tripId && sched?.flightDate
+      ? { startDate: sched.flightDate, endDate: sched.flightDate, aircraftId: sched.aircraftId }
+      : {},
+  );
   const crewListQuery = useCrewList({});
   // W&B 는 handleAutofill / handleCreate 의 derive source 전용.
   // readOnly 컨텍스트(documentation detail panel)에서는 두 핸들러가 호출되지 않으므로 fetch 불필요.
@@ -900,7 +918,102 @@ export function ScheduleFplTab({
       form.personsOnBoard ??
       (schedule?.crew?.length ?? 0) + (schedule?.passengers?.length ?? 0);
 
+    // ATS 전문 모드 전용 — 트립 레그 조립 + AtsFplInput. mode="form" 이면 계산 스킵.
+    let atsParts: FlightplanPdfDocumentProps["atsParts"];
+    if (pdfMode === "ats") {
+      // ICAO 4-letter 비행장 코드 판정 — 매칭 실패 시 ZZZZ(미지정/좌표 운항) placeholder.
+      const isIcaoCode = (code: string | null | undefined): boolean =>
+        !!code && /^RK[A-Z]{2}$/.test(code);
+      const icaoOrZzzz = (code: string | null | undefined): string =>
+        isIcaoCode(code) ? (code as string) : "ZZZZ";
+
+      const legs = schedule?.tripId
+        ? (dayLegsQuery.data ?? [])
+            .filter((s) => s.tripId === schedule.tripId)
+            .sort((a, b) => (a.legSequence ?? 0) - (b.legSequence ?? 0))
+        : schedule
+          ? [schedule]
+          : [];
+
+      const firstLeg = legs[0];
+      const lastLeg = legs[legs.length - 1];
+      const firstEtd = firstLeg?.etd;
+
+      const atsLegs: AtsFplLeg[] = legs.map((leg) => ({
+        fromCode: leg.departureHeliportId,
+        toCode: leg.arrivalHeliportId,
+        segmentEet: eetFromEtdEta(leg.etd, leg.eta),
+        cumulativeEet: eetFromEtdEta(firstEtd, leg.eta),
+        paxCount: leg.passengers?.length,
+      }));
+
+      // Field 18 지점 평문설명(ZZZZ 사용 시 의무) — legs 내 unique 비행장 코드 → {code,text}.
+      // code 는 ICAO 판정값(ZZZZ 포함)이라 서로 다른 heliportCode 가 모두 비-ICAO 이면
+      // ZZZZ 로 겹칠 수 있음 — 그 경우 첫 항목만 유지(중복 code 제거).
+      const uniqueHeliportCodes = Array.from(
+        new Set(
+          legs
+            .flatMap((leg) => [leg.departureHeliportId, leg.arrivalHeliportId])
+            .filter((c): c is string => Boolean(c)),
+        ),
+      );
+      const seenPointCodes = new Set<string>();
+      const pointDescriptions = uniqueHeliportCodes
+        .map((code) => ({
+          code: icaoOrZzzz(code),
+          text: heliportByCode[code] ?? code,
+        }))
+        .filter((p) => {
+          if (seenPointCodes.has(p.code)) return false;
+          seenPointCodes.add(p.code);
+          return true;
+        });
+
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const inputTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+        now.getDate(),
+      )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+      const atsInput: AtsFplInput = {
+        callsign: schedule?.callsign,
+        flightRules: schedule?.flightRule ?? form.flightRules,
+        flightType: form.flightType,
+        aircraftModel: aircraft?.aircraftModel,
+        departureAerodrome: icaoOrZzzz(firstLeg?.departureHeliportId),
+        departureTime: firstEtd,
+        cruisingSpeed: form.cruisingSpeed,
+        cruisingLevel: form.cruisingLevel,
+        route: form.route,
+        destinationAerodrome: icaoOrZzzz(lastLeg?.arrivalHeliportId),
+        alternateAerodrome: form.alternateAerodrome,
+        secondAlternate: form.secondAlternate,
+        dof: form.dof,
+        operator: form.operator,
+        regMark: form.regMark,
+        selcalCode: form.selcalCode,
+        departureAlternate: form.departureAlternate,
+        otherInfo: form.otherInfo,
+        endurance: form.endurance,
+        personsOnBoard,
+        emergencyEquipment: form.emergencyEquipment,
+        pilotInCommand: crewByRole["C"],
+        supplementaryInfo: form.supplementaryInfo,
+        header: {
+          title: "ATS 비행계획서",
+          inputTime,
+          channelId: schedule?.callsign,
+        },
+        legs: atsLegs,
+        pointDescriptions,
+        eetUncertain: legs.length >= 2,
+      };
+      atsParts = buildAtsFplParts(atsInput);
+    }
+
     return {
+      mode: pdfMode,
+      atsParts,
       schedule: {
         scheduleNo: schedule?.scheduleNo,
         flightDate: schedule?.flightDate,
@@ -928,6 +1041,8 @@ export function ScheduleFplTab({
     heliports,
     crewListQuery.data,
     form,
+    pdfMode,
+    dayLegsQuery.data,
   ]);
 
   const handleOpenPreview = () => {
@@ -996,7 +1111,7 @@ export function ScheduleFplTab({
           return generateFlightplanPdfBlob(buildFplPdfProps());
         }}
         filename={safePdfFilename({
-          prefix: "FPL",
+          prefix: pdfMode === "ats" ? "ATS-FPL" : "FPL",
           scheduleNo: scheduleQuery.data?.scheduleNo,
           flightDate: scheduleQuery.data?.flightDate,
           suffix: nextPdfIndex,
@@ -1241,6 +1356,27 @@ export function ScheduleFplTab({
               )}
             </PopoverContent>
           </Popover>
+
+          {/* PDF 출력 양식 토글 — 폼(라벨식) / ATS 전문. readOnly 여도 미리보기용으로 노출. */}
+          <Select
+            value={pdfMode}
+            onValueChange={(v) => setPdfMode(v as "form" | "ats")}
+          >
+            <SelectTrigger
+              className="h-8 text-sm w-auto min-w-[110px]"
+              data-testid="fpl-pdf-mode-select-trigger"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="form">
+                {t({ ko: "폼 양식", en: "Form" })}
+              </SelectItem>
+              <SelectItem value="ats">
+                {t({ ko: "ATS 전문", en: "ATS Telegram" })}
+              </SelectItem>
+            </SelectContent>
+          </Select>
 
           {!readOnly && (
             <Button

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { scheduleKeys } from "./schedule";
 import type { components } from "@/types/api";
 
 export type Ofp = components["schemas"]["OfpResponse"];
@@ -51,6 +52,8 @@ export function useCreateOfp() {
     mutationFn: (body: OfpRequestBody) => createOfp(body),
     onSuccess: (data) => {
       if (data.id) qc.invalidateQueries({ queryKey: ofpKeys.detail(data.id) });
+      // trip_id/leg_sequence 채번이 멤버 스케줄에 파생 반영 — 리스트/상세/타임라인 갱신.
+      qc.invalidateQueries({ queryKey: scheduleKeys.all });
     },
   });
 }
@@ -62,6 +65,8 @@ export function useUpdateOfp() {
       updateOfp(id, body),
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: ofpKeys.detail(v.id) });
+      // 재편성(빠진 멤버 해제) 도 스케줄 파생 필드에 반영.
+      qc.invalidateQueries({ queryKey: scheduleKeys.all });
     },
   });
 }
@@ -72,6 +77,8 @@ export function useDeleteOfp() {
     mutationFn: (id: string) => deleteOfp(id),
     onSuccess: (_data, id) => {
       qc.invalidateQueries({ queryKey: ofpKeys.detail(id) });
+      // 연결편 해제 — 멤버 스케줄의 trip_id/leg_sequence 소거 반영.
+      qc.invalidateQueries({ queryKey: scheduleKeys.all });
     },
   });
 }

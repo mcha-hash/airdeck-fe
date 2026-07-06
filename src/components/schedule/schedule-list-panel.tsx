@@ -30,6 +30,8 @@ import {
   Trash2,
   CheckCheck,
   Loader2,
+  Link2,
+  Link2Off,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -252,6 +254,12 @@ interface ScheduleListPanelProps {
   onToggleOfp?: (id: string) => void;
   /** 선택된 스케줄들로 OFP 생성 */
   onCreateOfp?: () => void;
+  /** 선택된 스케줄들을 연결편(trip)으로 확정 — POST /ofps */
+  onConfirmTrip?: () => void;
+  /** 선택된 스케줄이 속한 연결편 해제 — DELETE /ofps/{tripId} */
+  onReleaseTrip?: () => void;
+  /** 연결편 확정/해제 진행 중 — 버튼 disable */
+  isTripMutating?: boolean;
   /** 선택된 스케줄들 일괄 삭제 (동일 다중선택 집합 대상) */
   onBulkDelete?: () => void;
 }
@@ -275,12 +283,19 @@ export function ScheduleListPanel({
   ofpSelection,
   onToggleOfp,
   onCreateOfp,
+  onConfirmTrip,
+  onReleaseTrip,
+  isTripMutating = false,
   onBulkDelete,
 }: ScheduleListPanelProps) {
   const { t } = useLanguage();
   // OFP 체크박스 컬럼은 grid/date 테이블 뷰에서만, 토글 핸들러가 있을 때 노출.
   const selectable = !!onToggleOfp;
   const ofpCount = ofpSelection?.size ?? 0;
+  // 선택 집합에 이미 연결편(trip) 소속 레그가 있으면 "연결편 해제" 버튼 노출.
+  const hasSelectedTrip = schedules.some(
+    (s) => s.id && ofpSelection?.has(s.id) && s.tripId,
+  );
   const { canWrite } = usePermissions();
   // 실제 시간 기준 "출발 미기록(ETD 경과)" 경고를 자동 반영하기 위한 60초 tick.
   const now = useNow();
@@ -585,6 +600,54 @@ export function ScheduleListPanel({
             ) : (
               <span className="text-muted-foreground">-</span>
             )}
+            {schedule.tripId &&
+              (() => {
+                const tripId = schedule.tripId as string;
+                const legSequence = schedule.legSequence;
+                const isFirstLeg = legSequence === 1;
+                const isFinalLeg = schedule.isTerminalLeg === true;
+                const legEdgeLabel =
+                  isFirstLeg && isFinalLeg
+                    ? { ko: "단독 leg", en: "SINGLE LEG" }
+                    : isFinalLeg
+                      ? { ko: "최종 leg", en: "FINAL LEG" }
+                      : isFirstLeg
+                        ? { ko: "첫 leg", en: "FIRST LEG" }
+                        : null;
+                return (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge
+                        variant="outline"
+                        data-testid="schedule-row-trip-chip"
+                        className="h-5 gap-0.5 px-1 text-xs cursor-default border-info/20 bg-info/10 text-info"
+                      >
+                        <Link2 className="h-3 w-3 shrink-0" />
+                        {typeof legSequence === "number" ? `L${legSequence}` : null}
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      hideArrow
+                      className="bg-popover text-popover-foreground border border-border shadow-md"
+                    >
+                      <div className="space-y-1">
+                        <p className="font-semibold">
+                          {typeof legSequence === "number"
+                            ? t({ ko: `연결편 ${legSequence}편째`, en: `Leg ${legSequence}` })
+                            : t({ ko: "연결편", en: "Connected trip" })}
+                        </p>
+                        <p className="font-mono text-xs opacity-80">
+                          · #{tripId.slice(0, 8)}
+                        </p>
+                        {legEdgeLabel && (
+                          <p className="text-xs opacity-70">{t(legEdgeLabel)}</p>
+                        )}
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                );
+              })()}
           </span>
         );
       },
@@ -1775,6 +1838,39 @@ export function ScheduleListPanel({
               {t({ ko: `삭제 (${ofpCount})`, en: `Delete (${ofpCount})` })}
             </Button>
           )}
+          {selectable &&
+            ofpCount > 0 &&
+            canWrite("schedule") &&
+            hasSelectedTrip &&
+            onReleaseTrip && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={onReleaseTrip}
+                disabled={isTripMutating}
+                data-testid="release-trip-button"
+              >
+                <Link2Off className="mr-2 h-4 w-4" />
+                {t({ ko: "연결편 해제", en: "Release trip" })}
+              </Button>
+            )}
+          {selectable &&
+            ofpCount > 0 &&
+            canWrite("schedule") &&
+            onConfirmTrip && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-info/30 text-info hover:bg-info/10 hover:text-info"
+                onClick={onConfirmTrip}
+                disabled={isTripMutating || hasSelectedTrip}
+                data-testid="confirm-trip-button"
+              >
+                <Link2 className="mr-2 h-4 w-4" />
+                {t({ ko: `연결편 확정 (${ofpCount})`, en: `Confirm trip (${ofpCount})` })}
+              </Button>
+            )}
           {selectable && ofpCount > 0 && (
             <Button
               size="sm"
