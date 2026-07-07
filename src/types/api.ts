@@ -1073,6 +1073,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ofps/{ofpId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFP 반려 — 최신 temp 폐기 + 반려 사유 기록 (confirm 대칭, 문서 미저장)
+         * @description POST /api/v1/ofps/{ofpId}/reject. body { reason }. OFP 미존재 404, reason 누락 400. 응답 = 반려 반영된 OFP(rejectedAt/rejectReason 포함, 스냅샷 v++).
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ofps/{ofpId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFP PDF 제작 — 계산완료 body 로 렌더 후 최신 temp 보관 + 미리보기 PDF 반환 (확정 전 미저장)
+         * @description POST /api/v1/ofps/{ofpId}/pdf. body = header+legs+results. OFP 미존재 404, 구조 invalid 400. 응답 헤더 X-Ofp-Id·X-Ofp-Version(확정 시 붙을 번호). 저장은 /pdf/confirm(최신 temp 저장), 폐기는 /reject.
+         */
+        post: operations["pdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ofps/{ofpId}/pdf/confirm": {
         parameters: {
             query?: never;
@@ -1083,8 +1123,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * OFP 확정 — 서버가 최신 OFP 데이터로 PDF 재생성 후 document_file 에 직접 저장 (FE 업로드 불필요)
-         * @description POST /api/v1/ofps/{ofpId}/pdf/confirm. body 없음 — 저장된 OFP 최신(live) 데이터 기준. 재계산 invalid 또는 aircraftRegNo/legs 미저장 시 400. 응답 = 저장 문서 메타(version++, append-only).
+         * OFP 확정 — 최신 temp PDF 를 document_file 에 저장 (body 없음, version++ append-only)
+         * @description POST /api/v1/ofps/{ofpId}/pdf/confirm. body 없음. 먼저 /pdf 로 제작 필수(temp 없으면 400). 응답 = 저장 문서 메타(version=기존최대+1).
          */
         post: operations["confirmPdf"];
         delete?: never;
@@ -1107,46 +1147,6 @@ export interface paths {
          * @description POST /api/v1/ofps/validate. body { scheduleIds[] }. 200 + {valid, code, message}.
          */
         post: operations["validate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ofps/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * OFP PDF 미리보기 — 헤더+legs 전체를 받아 재계산 후 PDF bytes 반환 (저장 없음)
-         * @description POST /api/v1/ofps/pdf. 포맷 = 기존 OFP 파일 포맷(xlsx PDF 출력화면). 계산 검증 실패(음수·한계초과) 시 400. 확정 저장은 /ofps/{ofpId}/pdf/confirm (FE 업로드 불필요).
-         */
-        post: operations["pdf"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ofps/calculate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * OFP 연료·중량 계산 — INPUT(9필드)만 보내면 PLAN SUMMARY+DETAIL 전 항목 응답
-         * @description POST /api/v1/ofps/calculate. body { aircraftRegNo, legs[INPUT] }. 저장 없음(순수 계산). 공식 정본 = 운항 서류.xlsx (Performance DB 2단 보간 + leg 연쇄). 음수/한계초과 → valid=false + errors[].
-         */
-        post: operations["calculate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5815,6 +5815,15 @@ export interface components {
              * @description 최신 버전 번호 (저장 횟수). reverse 불가 — append-only
              */
             latestVersion?: number;
+            /**
+             * Format: date-time
+             * @description 반려 시각 (미반려 시 null)
+             */
+            rejectedAt?: string;
+            /** @description 반려 사유 (미반려 시 null) */
+            rejectReason?: string;
+            /** @description 반려 처리자 (미반려 시 null) */
+            rejectedBy?: string;
             /** @description Trip 멤버 스케줄 (leg 순서, tripId/legSequence/isTerminalLeg/restStartAt 파생 포함) */
             members?: components["schemas"]["ScheduleResponse"][];
             /** @description 결과 코드 — GROUP_OK 또는 (validate 실패 시) GROUP_TIME_OVERLAP 등 */
@@ -7090,7 +7099,65 @@ export interface components {
             /** @description 삭제 대상 스케줄 ID 목록 */
             scheduleIds?: string[];
         };
-        /** @description OFP PDF 생성 요청 — 헤더 + 기체 + legs[INPUT]. 서버 재계산 후 PDF bytes 반환(저장 없음) */
+        /** @description OFP 반려 요청 — 반려 사유 */
+        OfpRejectRequest: {
+            /**
+             * @description 반려 사유
+             * @example 연료 계획 재검토 필요
+             */
+            reason: string;
+        };
+        /** @description PLAN DETAIL — 12항목 {fuel,min}. taxi=fuel만(시간은 서버가 ff 로 파생) */
+        Detail: {
+            trip?: components["schemas"]["FuelMin"];
+            cont10?: components["schemas"]["FuelMin"];
+            vfr?: components["schemas"]["FuelMin"];
+            alternate?: components["schemas"]["FuelMin"];
+            finalRes?: components["schemas"]["FuelMin"];
+            reserve?: components["schemas"]["FuelMin"];
+            reqd?: components["schemas"]["FuelMin"];
+            disc?: components["schemas"]["FuelMin"];
+            plnTakeoff?: components["schemas"]["FuelMin"];
+            /**
+             * Format: int64
+             * @description TAXI — fuel 만 (시간은 fuel/FF×60 서버 파생)
+             */
+            taxi?: number;
+            rampOut?: components["schemas"]["FuelMin"];
+            fod?: components["schemas"]["FuelMin"];
+        };
+        /** @description 연료(kg)·시간(min) 쌍 */
+        FuelMin: {
+            /** Format: int64 */
+            fuel?: number;
+            /** Format: int64 */
+            min?: number;
+        };
+        /** @description 기체 제원 echo — REG/TYPE/DEW/SOW/MZFW/MTOW/MLDW/FCR/units */
+        Header: {
+            reg?: string;
+            type?: string;
+            /** Format: double */
+            dew?: number;
+            /** Format: double */
+            sow?: number;
+            /** Format: double */
+            mtow?: number;
+            /** Format: double */
+            mzfw?: number;
+            /** Format: double */
+            mldw?: number;
+            /** Format: double */
+            fcr?: number;
+            units?: string;
+        };
+        /** @description leg 계산 결과 — sector + PLAN SUMMARY + PLAN DETAIL */
+        LegResult: {
+            sector?: string;
+            summary?: components["schemas"]["Summary"];
+            detail?: components["schemas"]["Detail"];
+        };
+        /** @description OFP PDF 생성 요청 — header(기체제원) + legs[INPUT] + results[계산완료]. 서버는 재계산 없이 렌더만 */
         OfpPdfRequest: {
             /**
              * @description OFP 번호
@@ -7129,82 +7196,15 @@ export interface components {
             /** @description leg 별 SKD 표기 (선택, legs 순서 일치. 예: '260706 / 1000 - 1120') */
             skds?: string[];
             /**
-             * @description 기체 등록번호
-             * @example HL2100
+             * @description 기체 등록번호 (선택, 로깅·참조)
+             * @example HL9610
              */
-            aircraftRegNo: string;
+            aircraftRegNo?: string;
+            header: components["schemas"]["Header"];
+            /** @description leg 입력값(INPUT) — SUMMARY 입력행 원천. results 와 순서·개수 일치 */
             legs: components["schemas"]["OfpLeg"][];
-        };
-        /** @description OFP 계산 요청 — aircraftRegNo + legs[INPUT 9필드]. 저장 없음(순수 계산) */
-        OfpCalcRequest: {
-            /**
-             * @description 기체 등록번호 — 제원/성능표 로드 기준
-             * @example HL2100
-             */
-            aircraftRegNo: string;
-            /** @description leg 입력 목록 (순서 = leg 순번, 연쇄 계산 순서) */
-            legs: components["schemas"]["OfpLeg"][];
-        };
-        /** @description PLAN DETAIL — 12항목 {fuel,min}. taxi=입력 echo(fuel만) */
-        Detail: {
-            trip?: components["schemas"]["FuelMin"];
-            cont10?: components["schemas"]["FuelMin"];
-            vfr?: components["schemas"]["FuelMin"];
-            alternate?: components["schemas"]["FuelMin"];
-            finalRes?: components["schemas"]["FuelMin"];
-            reserve?: components["schemas"]["FuelMin"];
-            reqd?: components["schemas"]["FuelMin"];
-            disc?: components["schemas"]["FuelMin"];
-            plnTakeoff?: components["schemas"]["FuelMin"];
-            /**
-             * Format: int64
-             * @description TAXI — 입력값 그대로 echo (fuel 만, 계산 없음)
-             */
-            taxi?: number;
-            rampOut?: components["schemas"]["FuelMin"];
-            fod?: components["schemas"]["FuelMin"];
-        };
-        /** @description 연료(kg)·시간(min) 쌍 */
-        FuelMin: {
-            /** Format: int64 */
-            fuel?: number;
-            /** Format: int64 */
-            min?: number;
-        };
-        /** @description 기체 제원 echo — REG/TYPE/DEW/SOW/MTOW/units */
-        Header: {
-            reg?: string;
-            type?: string;
-            /** Format: double */
-            dew?: number;
-            /** Format: double */
-            sow?: number;
-            /** Format: double */
-            mtow?: number;
-            /** Format: double */
-            mzfw?: number;
-            /** Format: double */
-            mldw?: number;
-            /** Format: double */
-            fcr?: number;
-            units?: string;
-        };
-        /** @description leg 계산 결과 — sector + PLAN SUMMARY + PLAN DETAIL */
-        LegResult: {
-            sector?: string;
-            summary?: components["schemas"]["Summary"];
-            detail?: components["schemas"]["Detail"];
-        };
-        /** @description OFP 계산 응답 — header(기체 echo) + legs[SUMMARY+DETAIL] + valid/errors */
-        OfpCalcResponse: {
-            header?: components["schemas"]["Header"];
-            legs?: components["schemas"]["LegResult"][];
-            /** @description 전 leg 검증 통과 여부 — 음수/한계 초과 시 false */
-            valid?: boolean;
-            /** @description 에러 목록 (xlsx 규정: 중량한계·탑재한계·음수) */
-            errors?: string[];
-            /** @description 경고 목록 (성능표 범위 밖 clamp 등 — 계산은 진행) */
-            warnings?: string[];
+            /** @description leg 계산결과(SUMMARY+DETAIL) — legs 와 순서·개수 일치 */
+            results: components["schemas"]["LegResult"][];
         };
         /** @description PLAN SUMMARY — pld/zfw/tof/tow/trip/ldw + ff·tas */
         Summary: {
@@ -7505,11 +7505,11 @@ export interface components {
         };
         PageableObject: {
             unpaged?: boolean;
-            /** Format: int32 */
-            pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
+            /** Format: int32 */
+            pageNumber?: number;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
@@ -11658,6 +11658,60 @@ export interface operations {
             };
         };
     };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description OFP id (UUID) */
+                ofpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfpRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OfpResponse"];
+                };
+            };
+        };
+    };
+    pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description OFP id (UUID) */
+                ofpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfpPdfRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     confirmPdf: {
         parameters: {
             query?: never;
@@ -11701,54 +11755,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OfpResponse"];
-                };
-            };
-        };
-    };
-    pdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OfpPdfRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    calculate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OfpCalcRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["OfpCalcResponse"];
                 };
             };
         };

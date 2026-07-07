@@ -204,12 +204,12 @@ async function requestBlob(
 ): Promise<Blob> {
   const {
     query,
+    body,
+    method = "GET",
     skipErrorToast = false,
     headers: initHeaders,
     signal,
-    // body, _retry 등 fetch RequestInit 에 불필요한 필드는 추출해 제외.
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    body: _body,
+    // _retry 는 fetch RequestInit 에 불필요 — 추출해 제외.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _retry: _retryFlag,
     ...restFetchInit
@@ -218,12 +218,26 @@ async function requestBlob(
   const headers = new Headers(initHeaders);
   attachCsrfHeader(headers);
 
+  // JSON body(POST /pdf 등) 직렬화 — request<T> 와 동일 규칙.
+  let fetchBody: BodyInit | undefined;
+  if (body !== undefined && body !== null) {
+    if (body instanceof FormData) {
+      fetchBody = body;
+    } else {
+      if (!headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/json");
+      }
+      fetchBody = typeof body === "string" ? body : JSON.stringify(body);
+    }
+  }
+
   const response = await fetch(buildUrl(path, query), {
     ...restFetchInit,
-    method: "GET",
+    method,
     credentials: "include",
     headers,
     signal,
+    body: fetchBody,
   });
 
   // 401: refresh 시도 → 실패 시 로그인 이동 (request<T> 와 동일 정책).
@@ -270,4 +284,13 @@ export const apiClient = {
     path: string,
     init?: ApiRequestInit & { signal?: AbortSignal }
   ): Promise<Blob> => requestBlob(path, init),
+  /**
+   * Binary 파일(PDF 등)을 POST 로 생성·수신하는 헬퍼 (OFP `/pdf` 처럼 계산 body 를 보내고 PDF bytes 를 받는 경우).
+   * getBlob 과 동일한 401 자동 refresh + redirectToLogin 흐름을 공유.
+   */
+  postBlob: (
+    path: string,
+    body?: unknown,
+    init?: ApiRequestInit & { signal?: AbortSignal }
+  ): Promise<Blob> => requestBlob(path, { ...init, method: "POST", body }),
 };
