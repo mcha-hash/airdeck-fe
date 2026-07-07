@@ -2,6 +2,15 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.6](https://github.com/JH2305/AirDeck/compare/v0.1.5...v0.1.6) (2026-07-07)
+
+
+### 새 기능
+
+* FPL ATS 전문 양식 + 연결편(trip) 확정·해제·시각화 + 스케줄 비행규칙 ([25414fe](https://github.com/JH2305/AirDeck/commit/25414fe0e4770f89b3d335258ef72a928e4e20d8))
+* OFP PDF 서버 렌더 배선 (미리보기·확정·반려) + sync-api ([65b069e](https://github.com/JH2305/AirDeck/commit/65b069e2ee7f7228079286f6095a244aaa701061))
+* OFP 전용 탭 분리 + 비행규칙 basic 탭 동기화 + 모바일 테마 토글 ([c9f60b9](https://github.com/JH2305/AirDeck/commit/c9f60b95d66e433832d60445041a2b42a2da290e))
+
 ## [0.1.5](https://github.com/JH2305/AirDeck/compare/v0.1.4...v0.1.5) (2026-07-06)
 
 
