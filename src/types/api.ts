@@ -1073,26 +1073,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/ofps/{ofpId}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * OFP 반려 — 최신 temp 폐기 + 반려 사유 기록 (confirm 대칭, 문서 미저장)
-         * @description POST /api/v1/ofps/{ofpId}/reject. body { reason }. OFP 미존재 404, reason 누락 400. 응답 = 반려 반영된 OFP(rejectedAt/rejectReason 포함, 스냅샷 v++).
-         */
-        post: operations["reject"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/ofps/{ofpId}/pdf": {
         parameters: {
             query?: never;
@@ -1103,10 +1083,34 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * OFP PDF 제작 — 계산완료 body 로 렌더 후 최신 temp 보관 + 미리보기 PDF 반환 (확정 전 미저장)
-         * @description POST /api/v1/ofps/{ofpId}/pdf. body = header+legs+results. OFP 미존재 404, 구조 invalid 400. 응답 헤더 X-Ofp-Id·X-Ofp-Version(확정 시 붙을 번호). 저장은 /pdf/confirm(최신 temp 저장), 폐기는 /reject.
+         * OFP PDF 제작 — 계산완료 body 로 렌더 후 최신 temp 보관 + 미리보기 링크(URL) 반환 (확정 전 미저장)
+         * @description POST /api/v1/ofps/{ofpId}/pdf. body = header+legs+results. OFP 미존재 404, 구조 invalid 400. 응답 = { ofpId, previewUrl(절대 URL·일회용 token 포함), sizeBytes }. version 은 확정 시 서버가 자동 채번. previewUrl 은 브라우저에서 바로 열림(permitAll+token). 저장은 /pdf/confirm(previewUrl), 취소는 DELETE /pdf.
          */
         post: operations["pdf"];
+        /**
+         * OFP PDF 미리보기 취소 — 임시 PDF 삭제 (이력 미기록, 멱등)
+         * @description DELETE /api/v1/ofps/{ofpId}/pdf. 미리보기 temp 를 삭제한다. 이미 없어도 204. 사유·스냅샷을 남기는 정식 반려는 POST /reject 사용.
+         */
+        delete: operations["deletePdf"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ofps/{ofpId}/pdf/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OFP 반려 — 최신 temp 폐기 + 반려 사유 기록 (confirm 과 나란한 /pdf/reject, 문서 미저장)
+         * @description POST /api/v1/ofps/{ofpId}/pdf/reject. body { reason }. OFP 미존재 404, reason 누락 400. 응답 = 반려 반영된 OFP(rejectedAt/rejectReason 포함, 스냅샷 v++).
+         */
+        post: operations["reject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1123,8 +1127,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * OFP 확정 — 최신 temp PDF 를 document_file 에 저장 (body 없음, version++ append-only)
-         * @description POST /api/v1/ofps/{ofpId}/pdf/confirm. body 없음. 먼저 /pdf 로 제작 필수(temp 없으면 400). 응답 = 저장 문서 메타(version=기존최대+1).
+         * OFP 확정 — previewUrl 만 body 로 받아 최신 미리보기 temp 저장 (version 서버 자동채번)
+         * @description POST /api/v1/ofps/{ofpId}/pdf/confirm. body = { previewUrl }(=/pdf 응답의 previewUrl). 서버가 previewUrl 이 이 OFP 미리보기인지 확인 후 보관 temp 를 저장. previewUrl 불일치/누락 400, temp 소실 404, OFP 미존재 404. 응답 = 저장 문서 메타(version=서버 채번).
          */
         post: operations["confirmPdf"];
         delete?: never;
@@ -2336,6 +2340,26 @@ export interface paths {
         };
         /** 캘린더 조회 */
         get: operations["getCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ofps/{ofpId}/pdf/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OFP PDF 미리보기 — token 일치 시 최신 temp PDF 인라인 표시 (permitAll)
+         * @description GET /api/v1/ofps/{ofpId}/pdf/preview?token=. POST /pdf 응답 previewUrl 을 그대로 연다. temp 미존재 404, token 불일치/누락 400.
+         */
+        get: operations["previewPdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7099,14 +7123,6 @@ export interface components {
             /** @description 삭제 대상 스케줄 ID 목록 */
             scheduleIds?: string[];
         };
-        /** @description OFP 반려 요청 — 반려 사유 */
-        OfpRejectRequest: {
-            /**
-             * @description 반려 사유
-             * @example 연료 계획 재검토 필요
-             */
-            reason: string;
-        };
         /** @description PLAN DETAIL — 12항목 {fuel,min}. taxi=fuel만(시간은 서버가 ff 로 파생) */
         Detail: {
             trip?: components["schemas"]["FuelMin"];
@@ -7224,6 +7240,42 @@ export interface components {
             ff?: number;
             /** Format: double */
             tas?: number;
+        };
+        /** @description OFP PDF 미리보기 응답 — 최신 temp PDF 열람 링크(previewUrl). version 은 확정 시 서버 자동 채번 */
+        OfpPdfPreviewResponse: {
+            /**
+             * Format: uuid
+             * @description OFP id (UUID)
+             * @example 9c1b7e40-0000-0000-0000-000000000000
+             */
+            ofpId?: string;
+            /**
+             * @description 미리보기 PDF 링크 (GET, 절대 URL + 일회용 token). 브라우저에서 바로 열림(permitAll). 확인 후 확정/취소
+             * @example https://airdeck-be.pullsky.com/api/v1/ofps/9c1b7e40-.../pdf/preview?token=xYz...
+             */
+            previewUrl?: string;
+            /**
+             * Format: int32
+             * @description 렌더된 PDF 바이트 크기
+             * @example 48213
+             */
+            sizeBytes?: number;
+        };
+        /** @description OFP 반려 요청 — 반려 사유 */
+        OfpRejectRequest: {
+            /**
+             * @description 반려 사유
+             * @example 연료 계획 재검토 필요
+             */
+            reason: string;
+        };
+        /** @description OFP 확정 요청 — POST /pdf 응답으로 받은 previewUrl 만 전달 */
+        OfpPdfConfirmRequest: {
+            /**
+             * @description POST /pdf 응답의 previewUrl (이 OFP 미리보기 경로)
+             * @example /api/v1/ofps/9c1b7e40-0000-0000-0000-000000000000/pdf/preview
+             */
+            previewUrl: string;
         };
         /** @description 서버 설정 카테고리 초기화 요청 — POST /server-settings/reset (category 지정 + confirmReset=true 필수) */
         SettingsResetRequest: {
@@ -7504,19 +7556,19 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
-            unpaged?: boolean;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
             /** Format: int32 */
             pageNumber?: number;
+            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
         };
         SortObject: {
-            unsorted?: boolean;
             sorted?: boolean;
+            unsorted?: boolean;
             empty?: boolean;
         };
         /** @description 운항 스케줄 목록 조회 요청 — GET /operational-schedules?startDate=...&status=... 필터 + page/size */
@@ -11658,6 +11710,54 @@ export interface operations {
             };
         };
     };
+    pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description OFP id (UUID) */
+                ofpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfpPdfRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OfpPdfPreviewResponse"];
+                };
+            };
+        };
+    };
+    deletePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description OFP id (UUID) */
+                ofpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     reject: {
         parameters: {
             query?: never;
@@ -11685,7 +11785,7 @@ export interface operations {
             };
         };
     };
-    pdf: {
+    confirmPdf: {
         parameters: {
             query?: never;
             header?: never;
@@ -11697,32 +11797,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OfpPdfRequest"];
+                "application/json": components["schemas"]["OfpPdfConfirmRequest"];
             };
         };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    confirmPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description OFP id (UUID) */
-                ofpId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Created */
             201: {
@@ -13834,6 +13911,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CalendarResponse"][];
+                };
+            };
+        };
+    };
+    previewPdf: {
+        parameters: {
+            query?: {
+                /** @description 제작 시 발급된 일회용 열람 토큰 */
+                token?: string;
+            };
+            header?: never;
+            path: {
+                /** @description OFP id (UUID) */
+                ofpId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };

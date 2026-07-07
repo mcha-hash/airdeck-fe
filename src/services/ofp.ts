@@ -7,6 +7,7 @@ import type { components } from "@/types/api";
 export type Ofp = components["schemas"]["OfpResponse"];
 export type OfpRequestBody = components["schemas"]["OfpRequest"];
 export type OfpPdfRequestBody = components["schemas"]["OfpPdfRequest"];
+export type OfpPdfPreview = components["schemas"]["OfpPdfPreviewResponse"];
 
 const BASE = "/api/v1/ofps";
 
@@ -40,24 +41,39 @@ export async function validateOfp(body: OfpRequestBody): Promise<Ofp> {
   return apiClient.post<Ofp>(`${BASE}/validate`, body);
 }
 
-// PDF 미리보기 — header+legs+results(FE 계산완료본) 전송 → BE 가 재계산 없이 렌더 후
-// 최신 temp 보관 + PDF bytes 반환. 저장 아님. 확정(confirmOfpPdf) 전 필수 선행 호출.
-export async function previewOfpPdf(
+// PDF 제작 — header+legs+results(FE 계산완료본) 전송 → BE 가 재계산 없이 렌더 후
+// 최신 temp 보관 + 미리보기 링크 메타({ previewUrl, sizeBytes }) 반환. 저장 아님.
+export async function createOfpPdfPreview(
   ofpId: string,
   body: OfpPdfRequestBody,
-): Promise<Blob> {
-  return apiClient.postBlob(`${BASE}/${ofpId}/pdf`, body);
+): Promise<OfpPdfPreview> {
+  return apiClient.post<OfpPdfPreview>(`${BASE}/${ofpId}/pdf`, body);
 }
 
-// 확정 — 최신 temp PDF 를 document_file 에 저장 (body 없음, version++ append-only).
-// previewOfpPdf 로 temp 가 먼저 만들어져 있어야 함 (없으면 400).
-export async function confirmOfpPdf(ofpId: string): Promise<Document> {
-  return apiClient.post<Document>(`${BASE}/${ofpId}/pdf/confirm`);
+// previewUrl(절대 URL + 일회용 token, permitAll) → PDF blob.
+// host 불일치 회피를 위해 path+token 만 추출해 apiClient(NEXT_PUBLIC_API_BASE_URL) 로 재요청.
+export async function fetchOfpPdfPreviewBlob(previewUrl: string): Promise<Blob> {
+  const u = new URL(previewUrl, "http://_");
+  const token = u.searchParams.get("token") ?? undefined;
+  return apiClient.getBlob(u.pathname, {
+    query: token ? { token } : undefined,
+    skipErrorToast: true,
+  });
 }
 
-// 반려 — 최신 temp 폐기 + 반려 사유 기록 (confirm 대칭, 문서 미저장).
+// 확정 — previewUrl 을 보내 최신 미리보기 temp 를 document_file 에 저장 (version 서버 채번).
+export async function confirmOfpPdf(
+  ofpId: string,
+  previewUrl: string,
+): Promise<Document> {
+  return apiClient.post<Document>(`${BASE}/${ofpId}/pdf/confirm`, {
+    previewUrl,
+  });
+}
+
+// 반려 — 최신 temp 폐기 + 반려 사유 기록 (confirm 과 나란한 /pdf/reject, 문서 미저장).
 export async function rejectOfp(ofpId: string, reason: string): Promise<Ofp> {
-  return apiClient.post<Ofp>(`${BASE}/${ofpId}/reject`, { reason });
+  return apiClient.post<Ofp>(`${BASE}/${ofpId}/pdf/reject`, { reason });
 }
 
 export function useOfp(id: string | null | undefined) {
@@ -114,9 +130,11 @@ export function useValidateOfp() {
 export function useConfirmOfpPdf() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (ofpId: string) => confirmOfpPdf(ofpId),
-    onSuccess: (_doc, ofpId) => {
-      // 저장 문서(type=ofp, key=ofpId) 이력/전사 목록 + OFP 상세 갱신.
+    mutationFn: ({ ofpId, previewUrl }: { ofpId: string; previewUrl: string }) =>
+      confirmOfpPdf(ofpId, previewUrl),
+    onSuccess: (_doc, { ofpId }) => {
+      // 저장 문서(type=ofp, key=ofpId) 단건/이력/전사 목록 + OFP 상세 갱신.
+      qc.invalidateQueries({ queryKey: documentsKeys.single("ofp", ofpId) });
       qc.invalidateQueries({ queryKey: documentsKeys.list("ofp", ofpId) });
       qc.invalidateQueries({ queryKey: documentsKeys.globalList("ofp") });
       qc.invalidateQueries({ queryKey: ofpKeys.detail(ofpId) });

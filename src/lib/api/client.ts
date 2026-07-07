@@ -284,13 +284,4 @@ export const apiClient = {
     path: string,
     init?: ApiRequestInit & { signal?: AbortSignal }
   ): Promise<Blob> => requestBlob(path, init),
-  /**
-   * Binary 파일(PDF 등)을 POST 로 생성·수신하는 헬퍼 (OFP `/pdf` 처럼 계산 body 를 보내고 PDF bytes 를 받는 경우).
-   * getBlob 과 동일한 401 자동 refresh + redirectToLogin 흐름을 공유.
-   */
-  postBlob: (
-    path: string,
-    body?: unknown,
-    init?: ApiRequestInit & { signal?: AbortSignal }
-  ): Promise<Blob> => requestBlob(path, { ...init, method: "POST", body }),
 };

@@ -10,20 +10,31 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
-import { FileText, AlertTriangle, Check, Loader2, XCircle } from "lucide-react";
+import {
+  FileText,
+  AlertTriangle,
+  Check,
+  Loader2,
+  XCircle,
+  Eye,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
+import { apiClient } from "@/lib/api/client";
 import {
   useScheduleDetail,
   useScheduleList,
   type Schedule,
 } from "@/services/schedule";
+import { useDocumentSingle } from "@/services/documents";
 import {
   useOfp,
+  useCreateOfp,
   useConfirmOfpPdf,
   useRejectOfp,
-  previewOfpPdf,
+  createOfpPdfPreview,
+  fetchOfpPdfPreviewBlob,
 } from "@/services/ofp";
 import {
   buildOfpDraft,
@@ -108,18 +119,32 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   );
   const mixedAircraft = distinctAircraft.size > 1;
 
-  // 연결편(trip) 확정은 스케줄 리스트의 "연결편 확정" 버튼(POST /ofps)으로 수행.
-  // 확정된 tripId = ofpId. PDF 미리보기/확정/반려는 모두 이 ofpId 를 요구한다 (서버 렌더).
-  const ofpId = legs.find((s) => s.tripId)?.tripId;
+  // 확정된 연결편의 tripId = ofpId. 다편(trip)은 리스트의 "연결편 확정"으로만 묶는다.
+  const tripOfpId = legs.find((s) => s.tripId)?.tripId;
+  // 단독 운항: 확정 없이 'PDF 작성' 시 즉석 생성한 OFP id (스케줄 trip refetch 전까지의 브릿지).
+  // no-ofpId 케이스는 탭 구조상 항상 단독편(legs=[sched]) 이므로 1-leg 자동 생성이 안전하다.
+  const [createdOfpId, setCreatedOfpId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setCreatedOfpId(null);
+  }, [scheduleId]);
+  const ofpId = tripOfpId ?? createdOfpId ?? undefined;
+  const createOfp = useCreateOfp();
   const ofpQuery = useOfp(ofpId);
   const ofp = ofpQuery.data;
   const confirmOfp = useConfirmOfpPdf();
   const rejectOfp = useRejectOfp();
 
+  // 확정·저장된 문서 존재 여부 — "저장본 보기" 버튼 노출 가드.
+  const savedDocQuery = useDocumentSingle("ofp", ofpId);
+  const hasSavedDoc = !!savedDocQuery.data;
+
   const [pdfOpen, setPdfOpen] = React.useState(false);
   // 미리보기(POST /pdf)가 성공해 temp 가 만들어졌는지 — 확정/반려 활성 가드.
   const [previewReady, setPreviewReady] = React.useState(false);
+  // /pdf 응답의 previewUrl — 확정(confirm) body 로 전달. 미리보기 성공 시 세팅.
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [rejectReason, setRejectReason] = React.useState("");
+  const [savedOpen, setSavedOpen] = React.useState(false);
 
   const pdfBusy = confirmOfp.isPending || rejectOfp.isPending;
 
@@ -131,19 +156,20 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
 
   const isEmptyState = legs.length === 0;
 
-  // 확정 — 미리보기(POST /pdf)로 만들어진 최신 temp 를 document_file 에 저장.
+  // 확정 — 미리보기(POST /pdf)로 만들어진 최신 temp 를 previewUrl 로 지정해 document_file 에 저장.
   const handleConfirmPdf = async () => {
-    if (!ofpId) return;
+    if (!ofpId || !previewUrl) return;
     try {
-      await confirmOfp.mutateAsync(ofpId);
+      await confirmOfp.mutateAsync({ ofpId, previewUrl });
       toast.success(
         t({ ko: "OFP 확정 저장 완료", en: "OFP confirmed and saved" }),
       );
       setRejectReason("");
       setPreviewReady(false);
+      setPreviewUrl(null);
       setPdfOpen(false);
     } catch (err) {
-      // 에러 메시지는 apiClient 가 toast 로 노출 (temp 미생성 400 등).
+      // 에러 메시지는 apiClient 가 toast 로 노출 (previewUrl 불일치·temp 소실 등).
       console.error(err);
     }
   };
@@ -156,6 +182,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
       toast.success(t({ ko: "OFP 반려 처리 완료", en: "OFP rejected" }));
       setRejectReason("");
       setPreviewReady(false);
+      setPreviewUrl(null);
       setPdfOpen(false);
     } catch (err) {
       console.error(err);
@@ -180,7 +207,9 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
               className="h-8 gap-1.5 border-info/20 bg-info/10 px-2.5 text-info"
             >
               <Check className="h-3.5 w-3.5" />
-              {t({ ko: "연결편 확정됨", en: "Trip confirmed" })}
+              {legs.length > 1
+                ? t({ ko: "연결편 확정됨", en: "Trip confirmed" })
+                : t({ ko: "OFP 생성됨", en: "OFP created" })}
               <span className="font-mono text-info/70">
                 #{ofpId.slice(0, 8)}
               </span>
@@ -188,8 +217,8 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
           ) : (
             <span className="text-xs text-muted-foreground">
               {t({
-                ko: "미확정 — 리스트의 '연결편 확정'으로 확정",
-                en: "Not confirmed — use 'Confirm trip' in the list",
+                ko: "단독 운항 — 'PDF 작성' 시 OFP가 생성됩니다",
+                en: "Single flight — an OFP is created when you author the PDF",
               })}
             </span>
           )}
@@ -231,53 +260,63 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
           )}
         </div>
 
-        {!readOnly &&
-          (() => {
-            // 서버 렌더 미리보기는 확정된 OFP(ofpId) 필수 — 미확정이면 비활성.
-            const pdfDisabled =
-              !!calcError || mixedAircraft || isEmptyState || !ofpId;
-            const reason = mixedAircraft
-              ? t({
-                  ko: "기체가 서로 다른 스케줄이 섞여 있습니다. OFP는 단일 기체만 지원합니다.",
-                  en: "Selected schedules use different aircraft. An OFP covers a single aircraft.",
-                })
-              : calcError
+        {!readOnly && !isEmptyState && (
+          <div className="flex items-center gap-2">
+            {(() => {
+              const pdfDisabled =
+                !!calcError || mixedAircraft || isEmptyState || !draft;
+              const reason = mixedAircraft
                 ? t({
-                    ko: "계산 오류로 생성할 수 없습니다.",
-                    en: "Cannot generate due to a calculation error.",
+                    ko: "기체가 서로 다른 스케줄이 섞여 있습니다. OFP는 단일 기체만 지원합니다.",
+                    en: "Selected schedules use different aircraft. An OFP covers a single aircraft.",
                   })
-                : !ofpId
+                : calcError
                   ? t({
-                      ko: "먼저 리스트의 '연결편 확정'으로 OFP를 확정하세요.",
-                      en: "Confirm the trip first via 'Confirm trip' in the list.",
+                      ko: "계산 오류로 생성할 수 없습니다.",
+                      en: "Cannot generate due to a calculation error.",
                     })
                   : null;
-            const btn = (
+              const btn = (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  onClick={() => setPdfOpen(true)}
+                  disabled={pdfDisabled}
+                  data-testid="ofp-pdf-button"
+                >
+                  <FileText className="mr-1.5 h-4 w-4" />
+                  {t({ ko: "PDF 작성", en: "Create PDF" })}
+                </Button>
+              );
+              // disabled 버튼은 hover 이벤트가 없어 span 으로 감싸 사유 툴팁 노출.
+              return pdfDisabled && reason ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">{btn}</span>
+                  </TooltipTrigger>
+                  <TooltipContent {...tip}>{reason}</TooltipContent>
+                </Tooltip>
+              ) : (
+                btn
+              );
+            })()}
+            {hasSavedDoc && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="h-8"
-                onClick={() => setPdfOpen(true)}
-                disabled={pdfDisabled}
-                data-testid="ofp-pdf-button"
+                onClick={() => setSavedOpen(true)}
+                data-testid="ofp-saved-pdf-button"
               >
-                <FileText className="mr-1.5 h-4 w-4" />
-                {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+                <Eye className="mr-1.5 h-4 w-4" />
+                {t({ ko: "저장본 보기", en: "View saved" })}
               </Button>
-            );
-            // disabled 버튼은 hover 이벤트가 없어 span 으로 감싸 사유 툴팁 노출.
-            return pdfDisabled && reason ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex">{btn}</span>
-                </TooltipTrigger>
-                <TooltipContent {...tip}>{reason}</TooltipContent>
-              </Tooltip>
-            ) : (
-              btn
-            );
-          })()}
+            )}
+          </div>
+        )}
       </div>
 
       {/* sticky 헤더 아래 스크롤 본문 */}
@@ -333,6 +372,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
           setPdfOpen(o);
           if (!o) {
             setPreviewReady(false);
+            setPreviewUrl(null);
             setRejectReason("");
           }
         }}
@@ -341,9 +381,25 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
           ko: "서버가 렌더한 미리보기입니다. 확정하면 문서로 저장되고, 반려하면 폐기됩니다.",
           en: "Server-rendered preview. Confirm to save as a document, or reject to discard.",
         })}
-        // 서버 렌더: header+legs+results 를 POST /pdf 로 보내 PDF bytes 수신 + temp 보관.
+        // 서버 렌더: POST /pdf 로 header+legs+results 전송 → { previewUrl } 수신(temp 보관) →
+        // previewUrl 을 blob 으로 받아 뷰어에 표시. previewUrl 은 확정 body 에 재사용.
+        // 단독 운항으로 아직 OFP 가 없으면 확정 없이 1-leg OFP 를 즉석 생성해 ofpId 를 확보한다.
         generateBlob={async () => {
           setPreviewReady(false);
+          setPreviewUrl(null);
+          let id = ofpId;
+          if (!id) {
+            const created = await createOfp.mutateAsync({
+              scheduleIds: [scheduleId],
+            });
+            id = created.id ?? undefined;
+            if (!id) {
+              throw new Error(
+                t({ ko: "OFP 생성에 실패했습니다.", en: "Failed to create OFP." }),
+              );
+            }
+            setCreatedOfpId(id);
+          }
           const calc = calculateOfp(draftToCalcInput(draft!));
           const body = buildOfpPdfRequest(draft!, calc, {
             ofpNo: ofp?.ofpNo,
@@ -351,7 +407,17 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
             mel: ofp?.mel,
             remarks: ofp?.remarks,
           });
-          const blob = await previewOfpPdf(ofpId!, body);
+          const preview = await createOfpPdfPreview(id, body);
+          if (!preview.previewUrl) {
+            throw new Error(
+              t({
+                ko: "미리보기 링크를 받지 못했습니다.",
+                en: "No preview link returned.",
+              }),
+            );
+          }
+          const blob = await fetchOfpPdfPreviewBlob(preview.previewUrl);
+          setPreviewUrl(preview.previewUrl);
           setPreviewReady(true);
           return blob;
         }}
@@ -418,6 +484,21 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
             </div>
           </div>
         }
+      />
+
+      <PdfPreviewDialog
+        open={savedOpen}
+        onOpenChange={setSavedOpen}
+        title={t({ ko: "OFP 저장본", en: "Saved OFP" })}
+        description={t({
+          ko: "마지막으로 확정·저장된 PDF입니다.",
+          en: "The last confirmed and saved PDF.",
+        })}
+        generateBlob={async () =>
+          apiClient.getBlob(`/api/v1/documents/ofp/${ofpId}/file`)
+        }
+        filename={pdfFilename}
+        testIdPrefix="ofp-saved-pdf"
       />
     </div>
   );
