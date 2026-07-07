@@ -31,6 +31,7 @@ import {
   Loader2,
   Link2,
   Link2Off,
+  ChevronDown,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -243,8 +244,8 @@ function getTripRun(
 /** 연결편 이티너러리 레일 — 하나의 연속된 여정 척추(spine).
  * 콜사인 <td> 직속(relative)으로 렌더해야 border-collapse gap=0 특성으로 위/아래 행 레일과 맞닿아 하나의 연속선처럼 보인다.
  * (col.cell 내부 overflow-hidden 접기 div 안에 두면 클리핑되어 끊김)
- * 노드는 원형 하나로 통일(시작=채운 원 / 종료=속 빈 원 / 중간=옅은 원)해 이음매마다 별도 모양(마름모)을
- * 넣지 않는다 — 세로선이 끊기지 않고 그대로 이어져 "하나의 여정"으로 읽힌다. */
+ * 노드는 시작=채운 원 / 종료=속 빈 원 / 중간=아래 화살표(∨)로, 중간 노드가 여정의 진행 방향(아래로)을
+ * 가리켜 "하나의 여정 + 흐름"으로 읽힌다 — 세로선은 노드 사이에서 끊기지 않고 그대로 이어진다. */
 function TripRail({
   pos,
   visible,
@@ -270,16 +271,23 @@ function TripRail({
               : "top-0 bottom-0",
         )}
       />
-      {/* 노드 — 행 중앙에 원형 하나로 통일. 시작=채운 원, 종료=속 빈 원(링), 중간=옅은 원. */}
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute left-2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full",
-          pos.isStart && "size-1.5 bg-info",
-          pos.isEnd && "size-1.5 border border-info bg-background",
-          isMiddle && "size-1 bg-info/50",
-        )}
-      />
+      {/* 노드 — 행 중앙. 시작=채운 원, 종료=속 빈 원(링), 중간=아래 화살표(진행 방향). */}
+      {isMiddle ? (
+        <ChevronDown
+          aria-hidden
+          className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-info"
+          strokeWidth={2.5}
+        />
+      ) : (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute left-2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full",
+            pos.isStart && "size-2 bg-info",
+            pos.isEnd && "size-2 border border-info bg-background",
+          )}
+        />
+      )}
     </>
   );
 }
@@ -1971,7 +1979,7 @@ export function ScheduleListPanel({
           {viewMode === "date" && (
             <label
               htmlFor="schedule-group-by-aircraft"
-              className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-input bg-background hover:bg-accent transition-colors text-xs font-medium cursor-pointer select-none"
+              className="flex items-center gap-2 h-8 px-2.5 rounded-lg border border-input bg-background hover:bg-accent transition-colors text-xs font-medium cursor-pointer select-none"
               title={t({ ko: "기체별 묶기", en: "Group by aircraft" })}
             >
               <Filter className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1986,13 +1994,13 @@ export function ScheduleListPanel({
               />
             </label>
           )}
-          <div className="flex items-center gap-1 border border-border rounded-lg p-0.5">
+          <div className="flex items-center gap-1 h-8 border border-border rounded-lg p-0.5">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant={viewMode === "card" ? "secondary" : "ghost"}
                   size="sm"
-                  className="h-8 sm:h-7 px-2"
+                  className="h-7 px-2"
                   onClick={() => onViewModeChange("card")}
                   aria-label={t({ ko: "카드 보기", en: "Card view" })}
                 >
@@ -2012,7 +2020,7 @@ export function ScheduleListPanel({
                 <Button
                   variant={viewMode === "grid" ? "secondary" : "ghost"}
                   size="sm"
-                  className="h-8 sm:h-7 px-2"
+                  className="h-7 px-2"
                   onClick={() => onViewModeChange("grid")}
                   aria-label={t({ ko: "계약 그룹", en: "Group by contract" })}
                 >
@@ -2032,7 +2040,7 @@ export function ScheduleListPanel({
                 <Button
                   variant={viewMode === "date" ? "secondary" : "ghost"}
                   size="sm"
-                  className="h-8 sm:h-7 px-2"
+                  className="h-7 px-2"
                   onClick={() => onViewModeChange("date")}
                   aria-label={t({ ko: "날짜 그룹", en: "Group by date" })}
                 >
