@@ -48,7 +48,7 @@ FPL(Flight Plan) 의 ICAO Doc 4444 Appendix 2 양식 데이터를 BE 에서 영�
 |---|---|---|---|
 | `departureAerodrome` | Item 13a | `^[A-Z]{4}$` | ICAO 4-letter (예: RKSS). `heliport_info.heliportCode` 참조 |
 | `departureTime` | Item 13b | `HH:mm[:ss]` | EOBT. LocalTime. `operation_schedule.etd` 에서 derive |
-| `departureAlternate` | Item 18 DEP/ | `^[A-Z]{4}$` | 이륙 직후 회항 가능 비행장 |
+| `departureAlternate` | Item 18 TALT/ | `^[A-Z]{4}$` | 이륙 교체 비행장(take-off alternate). ICAO 지시자는 `TALT/` (구 문서 `DEP/` 오기 정정). `DEP/` 는 ZZZZ 출발지 평문 전용 |
 
 ### 3.3 Item 15 — 순항 및 경로
 
@@ -239,26 +239,23 @@ Field 15:   <speed><level> DCT <첫구간도착><seg1>/<cum1>
 
 > **EET 불확정 신호**: 구간 EET 가 실제 ETD/ETA 파생값이라 SOP 미확정 시 주석 표기 권장 (eetUncertain=true)
 
-### 8.3 Field 18 — 지점 평문설명 + 구간별 탑승객 (ZZZZ 처리)
+### 8.3 Field 18 — ZZZZ 출발·목적지 평문설명 (DEP/·DEST/)
 
-Field 18 에 다중레그 구간의 특수 정보 추가:
+ICAO Doc 4444 Appendix 2 는 코드 없는 비행장(ZZZZ)의 평문설명을 **출발지 `DEP/`·목적지 `DEST/`** 두 지시자로만 표기한다(중간 경유지점용 지시자는 없음).
 
-1. **ZZZZ 사용 시 의무 평문설명**:
+1. **ZZZZ 사용 시 의무 평문설명 — `DEP/`(출발)·`DEST/`(목적)**:
    ```
-   CODE/평문설명
-   RKBE/Incheon International Airport
-   ZZZZ/Coordinate Operations
+   -DEP/GIMPO KOREANAIR OC RAMP
+    DEST/SAMSUNG SUWON ELECTRONICS HELIPAD
    ```
-   - Legs 내 모든 unique 비행장 코드를 iterate → ICAO 4-letter 판정
-   - 비-ICAO 코드 (`/^RK[A-Z]{2}$/` 미매칭) → ZZZZ 로 변환
-   - 중복 코드 제거 (첫 등장만 유지)
+   - 출발지/목적지가 ZZZZ 로 판정될 때만 각각 `DEP/`·`DEST/` 로 평문 출력
+   - ICAO 코드 판정: `heliport_info.icaoCode` 우선(4-letter 유효), 미확보 시 PK 정규식(`/^RK[A-Z]{2}$/`) 폴백, 둘 다 실패 시 ZZZZ
+   - 평문은 **ASCII(영문) 만** — 한글명은 생략(ATS 전문은 IA-5/ASCII 전용). 영문명 컬럼 `heliportNameEn` 은 BE 대기
+   - **구 방식(중간 지점마다 `CODE/평문` 다중줄)은 ICAO 비표준 → 폐기**
 
-2. **구간별 탑승객** (다중레그일 때만):
-   ```
-   PAX/<출발>-<도착> <수>·<출발2>-<도착2> <수2>...
-   ```
-   - 각 구간 fromCode / toCode / paxCount 조합
-   - 빈 필드는 "-" 대체, 0 개수도 포함
+2. **이륙 교체 비행장 — `TALT/`** (`departureAlternate`. 구 `DEP/` 오기 정정)
+
+> **승객 정보(구 `PAX/…` 라인)는 ATS 전문에서 제거됨.** ICAO Doc 4444 Item 18 에 `PAX/` 지시자는 없고 승객 수는 ATS FPL 소속 정보가 아니므로 **OFP(운항계획서) 전용**으로 관리한다.
 
 ### 8.4 Item 19 — personsOnBoard 3자리 zero-pad
 
@@ -286,18 +283,16 @@ CVA5391
 (FPL-CVA5391-VG
 -H160/M
 -RKSS1430
--N0130A025 DCT RKBE0045/0045
+-N0130VFR DCT RKBE0045/0045
      DCT RKTV0100/0145
      DCT
 -RKPC0145 RKPK RKTU
--REG/HL1234 OPR/AIRDECK DOF/260707 SEL/ABCD
- RKBE/Incheon
- RKPC/Pohang
- PAX/RKSS-RKBE 3·RKBE-RKTV 5·RKTV-RKPC 2
- STS/MEDEVAC
--E0200 P/010 RV
--C/JohnDoe )
+-DOF/260707 REG/HL1234 SEL/ABCD OPR/AIRDECK
+     STS/MEDEVAC
+-E/0200 P/010 RV C/JohnDoe)
 ```
+
+> 위 샘플 반영 규칙(2026-07-07 Doc 4444 준수 Phase 1a): Item 15b 는 VFR 편이라 고도가 `VFR`(숫자 아님) · Item 18 지시자 순서 `DEP DEST DOF REG SEL OPR TALT` + otherInfo 마지막 · 승객(`PAX/`)·중간 지점 `CODE/평문` 라인 제거. 출발/목적지가 ZZZZ 면 `DEP/`·`DEST/` 평문줄이 Item 18 선두에 추가된다. 기종(`-H160/M`)·Item 10 장비는 BE 마스터 확장(Phase 2) 후 정확 표기.
 
 ## 9. 후속 조정 안건
 

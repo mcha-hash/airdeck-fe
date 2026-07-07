@@ -95,6 +95,10 @@ import {
 // file-metadata entityType: BE 합의 후 정식 enum 으로 이전 권장.
 const FPL_FILE_ENTITY_TYPE = "FPL";
 
+// ICAO ATS 전문은 IA-5/ASCII 전용 — 한글 등 비ASCII 는 전문 본문에 들어가면 안 되고,
+// PDF 본문 폰트(Courier)에도 글리프가 없어 깨진다. 지점 설명·조종사명은 ASCII 일 때만 사용한다.
+const isAscii = (s: string): boolean => /^[\x20-\x7E]*$/.test(s);
+
 // BE FPL 응답을 FlightplanRequest 형태로 변환.
 // - audit/서버 전용 필드 제거
 // - null/undefined/"" 값도 함께 제거 → spread 합성 시 FLIGHTPLAN_DEFAULTS 가 살아남도록
@@ -883,9 +887,12 @@ export function ScheduleFplTab({
       : undefined;
 
     const heliportByCode: Record<string, string> = {};
+    const heliportIcaoByCode: Record<string, string> = {};
     for (const h of heliports) {
       if (h.heliportCode && h.heliportName)
         heliportByCode[h.heliportCode] = h.heliportName;
+      if (h.heliportCode && h.icaoCode)
+        heliportIcaoByCode[h.heliportCode] = h.icaoCode;
     }
 
     // BE response 의 crew 항목은 CrewResponse 기반 — runtime 에 crewName 이 enrich 되어 들어오므로
@@ -901,7 +908,12 @@ export function ScheduleFplTab({
       const e = findCrewBySeat(scheduleCrews, seat);
       if (!e?.crewId) continue;
       const master = (crewListQuery.data ?? []).find((m) => m.employeeNo === e.crewId);
-      crewByRole[seat] = e.crewName ?? master?.crewName ?? e.crewId;
+      // ATS 전문(ASCII 전용) → 로마자 nameEn 우선, 없으면 ASCII 인 crewName, 최후엔 사번(ASCII).
+      const romanized =
+        master?.nameEn?.trim() ||
+        (e.crewName && isAscii(e.crewName) ? e.crewName : "") ||
+        (master?.crewName && isAscii(master.crewName) ? master.crewName : "");
+      crewByRole[seat] = romanized || e.crewId;
     }
 
     const flightRulesLabel = form.flightRules
@@ -929,11 +941,15 @@ export function ScheduleFplTab({
     // FPL PDF 는 항상 ATS 전문 출력 — 트립 레그 조립 + AtsFplInput.
     let atsParts: FlightplanPdfDocumentProps["atsParts"];
     {
-      // ICAO 4-letter 비행장 코드 판정 — 매칭 실패 시 ZZZZ(미지정/좌표 운항) placeholder.
-      const isIcaoCode = (code: string | null | undefined): boolean =>
-        !!code && /^RK[A-Z]{2}$/.test(code);
-      const icaoOrZzzz = (code: string | null | undefined): string =>
-        isIcaoCode(code) ? (code as string) : "ZZZZ";
+      // ICAO 4-letter 비행장 코드 판정 — heliport master 의 icaoCode 우선, 미확보 시
+      // 기존 PK 정규식(/^RK[A-Z]{2}$/) 로 폴백, 둘 다 실패하면 ZZZZ(미지정/좌표 운항) placeholder.
+      const icaoOrZzzz = (code: string | null | undefined): string => {
+        if (!code) return "ZZZZ";
+        const icao = heliportIcaoByCode[code];
+        if (icao && /^[A-Z]{4}$/.test(icao)) return icao;
+        if (/^RK[A-Z]{2}$/.test(code)) return code;
+        return "ZZZZ";
+      };
 
       const legs = schedule?.tripId
         ? (dayLegsQuery.data ?? [])
@@ -948,34 +964,34 @@ export function ScheduleFplTab({
       const firstEtd = firstLeg?.etd;
 
       const atsLegs: AtsFplLeg[] = legs.map((leg) => ({
-        fromCode: leg.departureHeliportId,
         toCode: leg.arrivalHeliportId,
         segmentEet: eetFromEtdEta(leg.etd, leg.eta),
         cumulativeEet: eetFromEtdEta(firstEtd, leg.eta),
-        paxCount: leg.passengers?.length,
       }));
 
-      // Field 18 지점 평문설명(ZZZZ 사용 시 의무) — legs 내 unique 비행장 코드 → {code,text}.
-      // code 는 ICAO 판정값(ZZZZ 포함)이라 서로 다른 heliportCode 가 모두 비-ICAO 이면
-      // ZZZZ 로 겹칠 수 있음 — 그 경우 첫 항목만 유지(중복 code 제거).
-      const uniqueHeliportCodes = Array.from(
-        new Set(
-          legs
-            .flatMap((leg) => [leg.departureHeliportId, leg.arrivalHeliportId])
-            .filter((c): c is string => Boolean(c)),
-        ),
-      );
-      const seenPointCodes = new Set<string>();
-      const pointDescriptions = uniqueHeliportCodes
-        .map((code) => ({
-          code: icaoOrZzzz(code),
-          text: heliportByCode[code] ?? code,
-        }))
-        .filter((p) => {
-          if (seenPointCodes.has(p.code)) return false;
-          seenPointCodes.add(p.code);
-          return true;
-        });
+      // Item 18 DEP/DEST 평문설명(ZZZZ 사용 시 의무) — 출발지/목적지가 ZZZZ 로 판정될 때만
+      // 채운다. 영문(ASCII) 헬리포트명일 때만 노출 — 한글명은 undefined 로 두면 빌더가
+      // 해당 라인을 생략한다(비ASCII 전문 오염·PDF 깨짐 방지). 영문명은 BE 대기.
+      const departureCode = firstLeg?.departureHeliportId;
+      const destinationCode = lastLeg?.arrivalHeliportId;
+      const departureNameRaw = departureCode
+        ? heliportByCode[departureCode]
+        : undefined;
+      const destinationNameRaw = destinationCode
+        ? heliportByCode[destinationCode]
+        : undefined;
+      const departureName =
+        icaoOrZzzz(departureCode) === "ZZZZ" &&
+        departureNameRaw &&
+        isAscii(departureNameRaw)
+          ? departureNameRaw
+          : undefined;
+      const destinationName =
+        icaoOrZzzz(destinationCode) === "ZZZZ" &&
+        destinationNameRaw &&
+        isAscii(destinationNameRaw)
+          ? destinationNameRaw
+          : undefined;
 
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, "0");
@@ -1013,7 +1029,8 @@ export function ScheduleFplTab({
           channelId: schedule?.callsign,
         },
         legs: atsLegs,
-        pointDescriptions,
+        departureName,
+        destinationName,
         eetUncertain: legs.length >= 2,
       };
       atsParts = buildAtsFplParts(atsInput);

@@ -203,21 +203,17 @@ export function buildIcaoFplMessage(input: IcaoFplInput): string {
 
 // ── ATS 전문(제출용) 조립 — 다중레그 + AFTN 헤더 ────────────────────────────
 // ICAO Doc 4444 App 2 전문에 사내 제출 헤더(제목·Input Time·AFTN 라우팅)와
-// 다중착륙(연결편) Field 15 구간 EET·Field 18 지점설명/구간 PAX 를 더한 전체 문서.
+// 다중착륙(연결편) Field 15 구간 EET·Field 18 DEP/DEST 평문설명을 더한 전체 문서.
 // buildIcaoFplMessage(단일레그 본문)는 그대로 두고 이 함수가 상위에서 조립한다.
 
-/** ATS 전문 Field 15 continuation 및 Field 18 PAX 산출용 leg. */
+/** ATS 전문 Field 15 continuation 산출용 leg. */
 export interface AtsFplLeg {
   /** 이 구간의 도착 지점 ICAO 코드(없으면 ZZZZ). */
   toCode?: string | null;
-  /** 이 구간의 출발 지점 ICAO 코드 — Field 18 PAX 라인용. */
-  fromCode?: string | null;
   /** 구간 소요(비행)시간 "HHmm" — ETD→ETA 파생. */
   segmentEet?: string | null;
   /** 트립 시작부터 누적 EET "HHmm". */
   cumulativeEet?: string | null;
-  /** 이 구간 탑승 승객 수 — Field 18 PAX/ 라인용. */
-  paxCount?: number | null;
 }
 
 /** 사내 제출 헤더(전문 상단). 값 없으면 해당 줄 생략. */
@@ -242,8 +238,10 @@ export interface AtsFplInput extends IcaoFplInput {
   header?: AtsFplHeader | null;
   /** 다중레그(연결편) 구간. 2건 이상이면 Field 15 를 구간별로 조립. 비거나 1건이면 단일레그. */
   legs?: AtsFplLeg[] | null;
-  /** Field 18 ZZZZ/평문 지점설명(ZZZZ 사용 시 ICAO 의무). code→평문. */
-  pointDescriptions?: { code: string; text: string }[] | null;
+  /** Item 18 DEP/ — ZZZZ 출발 비행장 평문설명(ASCII). 출발지가 ZZZZ 일 때만 출력. */
+  departureName?: string | null;
+  /** Item 18 DEST/ — ZZZZ 목적지 평문설명(ASCII). 목적지가 ZZZZ 일 때만 출력. */
+  destinationName?: string | null;
   /** 구간 EET 가 ETD→ETA 파생값이라 SOP 미확정 → true 면 "EET 확인필요" 주석 표기. */
   eetUncertain?: boolean;
 }
@@ -283,7 +281,7 @@ const ATS_INDENT = "     "; // Field 15/18 continuation 5칸 들여쓰기 (샘�
  * ATS 비행계획서 전문(제출용) 전체 문서 문자열 생성.
  * - header: 제목/Input Time/AFTN 라우팅(있는 값만).
  * - legs 2건 이상: Field 15 를 `<speed><level> DCT <wp><seg>/<cum>` 구간줄로 조립.
- * - pointDescriptions: Field 18 에 `CODE/평문` 다중줄.
+ * - departureName/destinationName: 출발·목적지가 ZZZZ 일 때만 Field 18 `DEP/`·`DEST/` 로 평문 출력.
  * 반환은 여러 줄 문자열(모노스페이스 렌더용).
  */
 export function buildAtsFplTelegram(input: AtsFplInput): string {
@@ -323,7 +321,12 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
   out.push(`-${f13}`);
 
   // Item 15 — 순항속도/고도 + 경로
-  const speedLevel = `${trimOrEmpty(input.cruisingSpeed)}${trimOrEmpty(input.cruisingLevel)}`;
+  // 순수 VFR(flightRules="V") 은 고도 요소가 저장값 대신 리터럴 "VFR" (I/Y/Z 는 저장값 유지).
+  const level =
+    trimOrEmpty(input.flightRules).toUpperCase() === "V"
+      ? "VFR"
+      : trimOrEmpty(input.cruisingLevel);
+  const speedLevel = `${trimOrEmpty(input.cruisingSpeed)}${level}`;
   if (isMultiLeg) {
     // 첫 줄: <speed><level> DCT <첫구간 도착지><seg>/<cum>, 이후 구간은 들여쓰기 DCT 줄.
     // 마지막 구간(목적지 복귀)은 Field 16 에 들어가므로 route 끝은 DCT 로 닫는다.
@@ -362,25 +365,22 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
     .join(" ");
   out.push(`-${destAd}${totalEet}${alts ? ` ${alts}` : ""}`);
 
-  // Item 18 — 기타 (REG/OPR + 지점설명 + PAX 구간 + otherInfo)
+  // Item 18 — 기타. ICAO Doc 4444 Appendix 2 지시자 순서: DEP, DEST, DOF, REG, SEL, OPR, TALT, otherInfo.
+  // DEP/DEST 는 평문(공백 포함)이라 각자 독립 줄, 나머지 단축 지시자는 한 줄에 묶는다.
   const f18: string[] = [];
+  if (depAd === ZZZZ && trimOrEmpty(input.departureName))
+    f18.push(`DEP/${trimOrEmpty(input.departureName)}`);
+  if (destAd === ZZZZ && trimOrEmpty(input.destinationName))
+    f18.push(`DEST/${trimOrEmpty(input.destinationName)}`);
   const inline: string[] = [];
-  if (trimOrEmpty(input.regMark)) inline.push(`REG/${trimOrEmpty(input.regMark)}`);
-  if (trimOrEmpty(input.operator)) inline.push(`OPR/${trimOrEmpty(input.operator)}`);
   const dof = toDofYYMMDD(input.dof);
   if (dof) inline.push(`DOF/${dof}`);
+  if (trimOrEmpty(input.regMark)) inline.push(`REG/${trimOrEmpty(input.regMark)}`);
   if (trimOrEmpty(input.selcalCode)) inline.push(`SEL/${trimOrEmpty(input.selcalCode)}`);
+  if (trimOrEmpty(input.operator)) inline.push(`OPR/${trimOrEmpty(input.operator)}`);
+  if (trimOrEmpty(input.departureAlternate))
+    inline.push(`TALT/${trimOrEmpty(input.departureAlternate)}`);
   if (inline.length) f18.push(inline.join(" "));
-  // 지점 평문설명 (ZZZZ 사용 시 의무)
-  for (const p of input.pointDescriptions ?? []) {
-    if (p.code && p.text) f18.push(`${p.code}/${p.text}`.trim());
-  }
-  // 구간별 PAX — "PAX/RKBE-RKTV 7RKTV-RKBE 1" 형태
-  const paxSegs = legs
-    .filter((l) => typeof l.paxCount === "number")
-    .map((l) => `${trimOrEmpty(l.fromCode)}-${trimOrEmpty(l.toCode)} ${l.paxCount}`)
-    .filter((s) => s.trim() !== "-");
-  if (paxSegs.length) f18.push(`PAX/${paxSegs.join("")}`);
   if (trimOrEmpty(input.otherInfo)) f18.push(trimOrEmpty(input.otherInfo));
   const f18Body =
     f18.length > 0

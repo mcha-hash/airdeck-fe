@@ -102,16 +102,13 @@ describe("buildAtsFplTelegram — 다중레그 (샘플 재현)", () => {
     regMark: "HL9609",
     operator: "K-AVIATION",
     legs: [
-      { fromCode: "ZZZZ", toCode: "RKBE", segmentEet: "0015", cumulativeEet: "0040", paxCount: undefined },
-      { fromCode: "RKBE", toCode: "RKTV", segmentEet: "0045", cumulativeEet: "0130", paxCount: 7 },
-      { fromCode: "RKTV", toCode: "RKBE", segmentEet: "0045", cumulativeEet: "0220", paxCount: 1 },
-      { fromCode: "RKBE", toCode: "ZZZZ", segmentEet: "0000", cumulativeEet: "0220", paxCount: undefined },
+      { toCode: "RKBE", segmentEet: "0015", cumulativeEet: "0040" },
+      { toCode: "RKTV", segmentEet: "0045", cumulativeEet: "0130" },
+      { toCode: "RKBE", segmentEet: "0045", cumulativeEet: "0220" },
+      { toCode: "ZZZZ", segmentEet: "0000", cumulativeEet: "0220" },
     ],
-    pointDescriptions: [
-      { code: "ZZZZ", text: "GIMPO KOREANAIR OC RAMP" },
-      { code: "RKBE", text: "SAMSUNG SUWON ELECTRONICS HELIPAD" },
-      { code: "RKTV", text: "SAMSUNG ELECTRONICS GUMI 2ND CLASS D HELIPAD" },
-    ],
+    departureName: "GIMPO KOREANAIR OC RAMP",
+    destinationName: "GIMPO KOREANAIR OC RAMP",
     endurance: "0300",
     personsOnBoard: 2,
     eetUncertain: true,
@@ -130,15 +127,63 @@ describe("buildAtsFplTelegram — 다중레그 (샘플 재현)", () => {
     expect(t).toContain("-ZZZZ0220");
   });
 
-  test("Field 18 지점설명 다중줄 + 구간 PAX", () => {
+  test("Field 18 DEP/DEST 평문설명 — PAX/구지점설명 라인 없음", () => {
     const t = buildAtsFplTelegram(multi);
-    expect(t).toContain("ZZZZ/GIMPO KOREANAIR OC RAMP");
-    expect(t).toContain("RKBE/SAMSUNG SUWON ELECTRONICS HELIPAD");
-    expect(t).toContain("PAX/RKBE-RKTV 7RKTV-RKBE 1");
+    expect(t).toContain("DEP/GIMPO KOREANAIR OC RAMP");
+    expect(t).toContain("DEST/GIMPO KOREANAIR OC RAMP");
+    expect(t).not.toContain("PAX/");
+    expect(t).not.toContain("RKBE/SAMSUNG");
   });
 
   test("구간 EET 파생 주석(확인필요)", () => {
     const t = buildAtsFplTelegram(multi);
     expect(t).toContain("SOP 확인 필요");
+  });
+});
+
+describe("buildAtsFplTelegram — Item 15b VFR 강제 치환", () => {
+  test('flightRules="V" 는 저장된 cruisingLevel 대신 리터럴 VFR', () => {
+    const t = buildAtsFplTelegram({
+      callsign: "HL9609",
+      flightRules: "V",
+      flightType: "G",
+      cruisingSpeed: "N0130",
+      cruisingLevel: "A025",
+      departureAerodrome: "RKSS",
+      destinationAerodrome: "RKPC",
+    });
+    expect(t).toContain("N0130VFR");
+    expect(t).not.toContain("A025");
+  });
+
+  test('flightRules="I" 는 저장된 cruisingLevel 유지', () => {
+    const t = buildAtsFplTelegram({
+      callsign: "HL9609",
+      flightRules: "I",
+      flightType: "S",
+      cruisingSpeed: "N0130",
+      cruisingLevel: "A025",
+      departureAerodrome: "RKSS",
+      destinationAerodrome: "RKPC",
+    });
+    expect(t).toContain("N0130A025");
+    expect(t).not.toContain("VFR");
+  });
+});
+
+describe("buildAtsFplTelegram — Item 18 TALT (이륙 교체비행장)", () => {
+  test("departureAlternate → TALT/, DEP/ 로는 출력되지 않음", () => {
+    const t = buildAtsFplTelegram({
+      callsign: "HL9609",
+      flightRules: "V",
+      flightType: "G",
+      cruisingSpeed: "N0130",
+      cruisingLevel: "VFR",
+      departureAerodrome: "RKSS",
+      destinationAerodrome: "RKPC",
+      departureAlternate: "RKSI",
+    });
+    expect(t).toContain("TALT/RKSI");
+    expect(t).not.toContain("DEP/RKSI");
   });
 });

@@ -41,7 +41,7 @@
     "departureAlternate": {
       "type": "string",
       "pattern": "^[A-Z]{4}$",
-      "description": "Item 18 DEP/ — 이륙 교체 비행장 (출발 직후 회항 가능 비행장). heliport_info.heliportCode 참조."
+      "description": "Item 18 TALT/ — 이륙 교체 비행장(take-off alternate). ICAO Doc 4444 지시자는 TALT/ (구 DEP/ 표기 정정 — DEP/ 는 ZZZZ 출발지 평문 전용). heliport_info.heliportCode 참조."
     },
     "cruisingSpeed": {
       "type": "string",
