@@ -24,7 +24,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { REST_MINUTES, REST_HOURS } from "@/lib/crew-rest";
+import {
+  REST_MINUTES,
+  restWindowMinutes,
+  restHoursLabel,
+  type RestWindowMin,
+} from "@/lib/crew-rest";
 import {
   Popover,
   PopoverContent,
@@ -133,6 +138,19 @@ function getBarStyles(schedule: Schedule) {
   return computeBarPosition(
     formatLocalTime(schedule.etd),
     formatLocalTime(schedule.eta),
+  );
+}
+
+// 스케줄(연결편 마지막 leg)의 휴식창 — BE restStartAt/restEndAt(누진창) 우선, 없으면 REST_MINUTES 폴백.
+// 시각화·충돌검사·호버 툴팁이 모두 이 단일 함수를 참조해 "보이는 휴식"과 "막히는 휴식"을 일치시킨다.
+function restWinOf(s: Schedule): RestWindowMin {
+  const etaMin = timeToMinutes(formatLocalTime(s.eta));
+  const rs = formatLocalTime(s.restStartAt);
+  const re = formatLocalTime(s.restEndAt);
+  return restWindowMinutes(
+    etaMin,
+    rs ? timeToMinutes(rs) : null,
+    re ? timeToMinutes(re) : null,
   );
 }
 
@@ -406,8 +424,11 @@ export function CrewScheduleTimelineView({
       const sEnd = timeToMinutes(formatLocalTime(sch.eta));
       const prevDay = shiftDateStr(date, -1);
       const nextDay = shiftDateStr(date, 1);
-      const newRestEnd = Math.min(sEnd + REST_MINUTES, 1440);
-      const newRestOverflow = Math.max(0, sEnd + REST_MINUTES - 1440);
+      // sch 자신의 휴식창(누진) — 다음 운항/휴식과의 충돌 판정 기준.
+      const schRest = restWinOf(sch);
+      const newRestStart = schRest.startMin;
+      const newRestEnd = Math.min(schRest.endMin, 1440);
+      const newRestOverflow = Math.max(0, schRest.endMin - 1440);
       let hard = false;
       let warn = false;
 
@@ -420,9 +441,10 @@ export function CrewScheduleTimelineView({
         const etd = timeToMinutes(formatLocalTime(s.etd));
         const eta = timeToMinutes(formatLocalTime(s.eta));
         if (overlaps(sStart, sEnd, etd, eta)) hard = true; // 실제 비행시간 겹침
-        const restEnd = Math.min(eta + REST_MINUTES, 1440);
-        if (overlaps(sStart, sEnd, eta, restEnd)) warn = true; // 휴식 겹침 → 경고
-        if (overlaps(sEnd, newRestEnd, etd, eta)) warn = true;
+        const w = restWinOf(s);
+        if (overlaps(sStart, sEnd, w.startMin, Math.min(w.endMin, 1440)))
+          warn = true; // 휴식 겹침 → 경고
+        if (overlaps(newRestStart, newRestEnd, etd, eta)) warn = true;
       }
       // 이전 일자 운항의 rest overflow
       const prevSchedules = schedulesByCrew[cid]?.[prevDay] ?? [];
@@ -430,8 +452,7 @@ export function CrewScheduleTimelineView({
         if (s.id === excludeId) continue;
         if (s.id === sch.id) continue;
         if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
-        const eta = timeToMinutes(formatLocalTime(s.eta));
-        const overflow = eta + REST_MINUTES - 1440;
+        const overflow = restWinOf(s).endMin - 1440;
         if (overflow <= 0) continue;
         if (overlaps(sStart, sEnd, 0, overflow)) warn = true;
       }
@@ -642,10 +663,13 @@ export function CrewScheduleTimelineView({
 
       const prevDay = shiftDateStr(hoverDateStr, -1);
       const nextDay = shiftDateStr(hoverDateStr, 1);
-      // 드래그 중인 schedule 의 새 rest 영역 — newEnd 부터 최소 휴식(REST_MINUTES), 자정에서 cap.
-      // overflow > 0 이면 다음 날 [0, overflow) 까지 이어짐.
-      const newRestEnd = Math.min(newEndMin + REST_MINUTES, 1440);
-      const newRestOverflow = Math.max(0, newEndMin + REST_MINUTES - 1440);
+      // 드래그 중인 schedule 의 새 rest 영역 — 이동해도 비행근무 길이는 불변이므로 휴식 길이(누진)도 유지.
+      // newEnd 부터 그 길이만큼, 자정에서 cap. overflow > 0 이면 다음 날 [0, overflow) 로 이어짐.
+      const draggedRestDur = draggedSchedule
+        ? restWinOf(draggedSchedule).durationMin
+        : REST_MINUTES;
+      const newRestEnd = Math.min(newEndMin + draggedRestDur, 1440);
+      const newRestOverflow = Math.max(0, newEndMin + draggedRestDur - 1440);
       // 휴식(REST_MINUTES) 겹침은 차단하지 않고 경고만 수집 — 연결편(연속편) 배정을 막지 않기 위함.
       // 실제 비행시간 겹침(이중배정)만 invalid 로 차단한다.
       let restWarn = "";
@@ -667,8 +691,16 @@ export function CrewScheduleTimelineView({
               swapTargetId: null,
             };
           }
-          const restEnd = Math.min(eta + REST_MINUTES, 1440);
-          if (overlaps(newStartMin, newEndMin, eta, restEnd) && !restWarn) {
+          const w = restWinOf(s);
+          if (
+            overlaps(
+              newStartMin,
+              newEndMin,
+              w.startMin,
+              Math.min(w.endMin, 1440),
+            ) &&
+            !restWarn
+          ) {
             restWarn = t({
               ko: `${crewNameOf(crewId)} 의 다른 운항 휴식 시간과 겹칩니다.`,
               en: `Overlaps rest period on ${crewNameOf(crewId)}.`,
@@ -688,8 +720,7 @@ export function CrewScheduleTimelineView({
         for (const s of prevSchedules) {
           if (s.id === drag.scheduleId) continue;
           if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
-          const eta = timeToMinutes(formatLocalTime(s.eta));
-          const overflow = eta + REST_MINUTES - 1440;
+          const overflow = restWinOf(s).endMin - 1440;
           if (overflow <= 0) continue;
           if (overlaps(newStartMin, newEndMin, 0, overflow) && !restWarn) {
             restWarn = t({
@@ -1375,7 +1406,7 @@ export function CrewScheduleTimelineView({
                   "repeating-linear-gradient(45deg, rgba(148,163,184,0.4) 0 3px, rgba(148,163,184,0.1) 3px 6px)",
               }}
             />
-            <span>{t({ ko: `${REST_HOURS}h 휴식`, en: `${REST_HOURS}h Rest` })}</span>
+            <span>{t({ ko: "휴식", en: "Rest" })}</span>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-0.5 bg-red-500/70 shrink-0" />
@@ -1629,8 +1660,9 @@ export function CrewScheduleTimelineView({
                                 {/* 현재 시각 vertical line — 오늘 셀에만, 바보다 아래(z-5) 에 배치해 클릭 방해 안 함 */}
                                 {dateStr === todayStr && <NowIndicatorLine />}
 
-                                {/* Rest block — 운항 ETA 부터 최소 휴식(REST_MINUTES) 영역 (자정 넘으면 다음 셀에서 이어 그림).
-                                    연결편(이어 운항)은 마지막 편 종료 후에만 휴식 → 각 체인의 terminal leg 에만 렌더. */}
+                                {/* Rest block — 운항 종료 후 휴식창(BE 누진 restStartAt/restEndAt, 없으면 12h 폴백).
+                                    자정 넘으면 다음 셀에서 이어 그림. 연결편은 마지막 편 종료 후에만 휴식 → 각 체인 terminal leg 에만 렌더.
+                                    호버 시 휴식 시간(누진) 툴팁 노출. */}
                                 {computeConnectedFlights(
                                   daySchedules,
                                   CELL_CONNECTOR_OPTS,
@@ -1640,34 +1672,39 @@ export function CrewScheduleTimelineView({
                                       chain.legs[chain.legs.length - 1],
                                   )
                                   .map((s) => {
-                                    const etaHhmm = formatLocalTime(s.eta);
-                                    if (!etaHhmm) return null;
-                                    const etaMin = timeToMinutes(etaHhmm);
-                                    const restEnd = Math.min(
-                                      etaMin + REST_MINUTES,
-                                      1440,
-                                    );
-                                    const widthMin = restEnd - etaMin;
+                                    if (!formatLocalTime(s.eta)) return null;
+                                    const win = restWinOf(s);
+                                    const endInCell = Math.min(win.endMin, 1440);
+                                    const widthMin = endInCell - win.startMin;
                                     if (widthMin <= 0) return null;
+                                    const hours = restHoursLabel(win.durationMin);
+                                    // 블록 가운데에 휴식 시간 상시 표시 (좁은 셀·좁은 조각에서는 생략).
+                                    const showLabel =
+                                      durationDays <= 7 && widthMin >= 90;
                                     return (
                                       <div
                                         key={`rest-${s.id ?? Math.random()}`}
-                                        className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border"
+                                        className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border flex items-center justify-center overflow-hidden"
                                         style={{
-                                          left: `${(etaMin / 1440) * 100}%`,
+                                          left: `${(win.startMin / 1440) * 100}%`,
                                           width: `${(widthMin / 1440) * 100}%`,
                                           backgroundImage:
                                             "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                         }}
-                                        title={t({
-                                          ko: `${REST_HOURS}시간 휴식 (이동 불가)`,
-                                          en: `${REST_HOURS}h rest (locked)`,
-                                        })}
-                                      />
+                                      >
+                                        {showLabel && (
+                                          <span className="text-[10px] font-medium text-muted-foreground/80 whitespace-nowrap px-1">
+                                            {t({
+                                              ko: `${hours}시간 휴식`,
+                                              en: `${hours}h rest`,
+                                            })}
+                                          </span>
+                                        )}
+                                      </div>
                                     );
                                   })}
 
-                                {/* 이전 날 운항의 rest overflow — 이 셀 0:00 부터 (ETA+REST_MINUTES-1440) 까지 */}
+                                {/* 이전 날 운항의 rest overflow — 이 셀 0:00 부터 (휴식창 endMin - 1440) 까지 */}
                                 {(() => {
                                   const prevDay = format(
                                     addDays(day, -1),
@@ -1685,26 +1722,35 @@ export function CrewScheduleTimelineView({
                                         chain.legs[chain.legs.length - 1],
                                     )
                                     .map((s) => {
-                                      const etaHhmm = formatLocalTime(s.eta);
-                                      if (!etaHhmm) return null;
-                                      const etaMin = timeToMinutes(etaHhmm);
-                                      const overflow = etaMin + REST_MINUTES - 1440;
+                                      if (!formatLocalTime(s.eta)) return null;
+                                      const win = restWinOf(s);
+                                      const overflow = win.endMin - 1440;
                                       if (overflow <= 0) return null;
+                                      const hours = restHoursLabel(
+                                        win.durationMin,
+                                      );
+                                      const showLabel =
+                                        durationDays <= 7 && overflow >= 90;
                                       return (
                                         <div
                                           key={`rest-overflow-${s.id ?? Math.random()}`}
-                                          className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border"
+                                          className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border flex items-center justify-center overflow-hidden"
                                           style={{
                                             left: "0%",
                                             width: `${(overflow / 1440) * 100}%`,
                                             backgroundImage:
                                               "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
                                           }}
-                                          title={t({
-                                            ko: `이전 운항의 ${REST_HOURS}시간 휴식 (이동 불가)`,
-                                            en: `${REST_HOURS}h rest (locked)`,
-                                          })}
-                                        />
+                                        >
+                                          {showLabel && (
+                                            <span className="text-[10px] font-medium text-muted-foreground/80 whitespace-nowrap px-1">
+                                              {t({
+                                                ko: `${hours}시간 휴식`,
+                                                en: `${hours}h rest`,
+                                              })}
+                                            </span>
+                                          )}
+                                        </div>
                                       );
                                     });
                                 })()}
