@@ -4,11 +4,11 @@
 | ----------------- | ------------------------------------------------------------------------ |
 | 버전              | 2.7.0                                                                    |
 | 작성일            | 2026-04-16                                                               |
-| 최종 수정일       | 2026-04-23                                                               |
+| 최종 수정일       | 2026-07-07                                                               |
 | 작성자            | junghoon                                                                 |
-| 백엔드 베이스 URL | `https://airdeck.pullsky.com`                                               |
+| 백엔드 베이스 URL | `https://airdeck-be.pullsky.com`                                         |
 | Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                              |
-| 인증              | BE 경유 (POST /api/v1/auth/login), JWT access/refresh, localStorage 저장 |
+| 인증              | BE 경유 (POST /api/v1/auth/login), HttpOnly Cookie 기반                 |
 | 데이터 패칭       | TanStack Query                                                           |
 | 타입 생성         | `openapi-typescript` 자동 생성 (`src/types/api.ts`)                      |
 
@@ -35,12 +35,13 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ## 1. 실행 전략 개요
 
-### 1.1 프로젝트 현황 (2026-04-21 기준)
+### 1.1 프로젝트 현황 (2026-07-07 기준)
 
-- 프론트엔드 UI/UX 약 70~80% 완성 (shadcn/ui + Tailwind).
-- 백엔드 Swagger 제공됨, 베이스 URL `https://airdeck.pullsky.com`.
-- **Phase 0 인프라 완료** · **Phase 1 자원 5종 완료** · **Phase 2 예약 완료** · **Phase 3 운항스케줄 완료** · **Phase 5 사용자/역할/시스템 설정 완료** (Phase 5.3 BE `app-setting-controller` 연동 완료, 2026-04-22).
-- 최신 회귀: **Jest 26 스위트 109 건 통과** (2026-04-21, 상태 배지 공통화 리팩토링 반영).
+- 프론트엔드 UI/UX 90% 이상 완성 (shadcn/ui + Tailwind).
+- 백엔드 Swagger 제공됨, 베이스 URL `https://airdeck-be.pullsky.com`.
+- **Phase 0~5 완료** — 인프라/자원/예약/운항스케줄/문서(5종)/설정/대시보드/세션모니터링 API 연동 완료
+- **Phase 5.5 (운항이력)** 미구현 — `services/history.ts` 부재
+- AWS EC2 배포 구축 완료 (Podman rootless + nginx + GitHub Actions CI/CD)
 
 ### 1.2 실행 원칙
 
@@ -85,11 +86,11 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | Phase | 주제                                           | 상태      | 비고                                                                |
 | ----- | ---------------------------------------------- | --------- | ------------------------------------------------------------------- |
 | 0     | 인프라 구축                                    | **완료**  | 의존성·환경변수·OpenAPI·API 클라이언트·Auth Provider·TanStack Query |
-| 1     | 자원(마스터데이터)                             | **완료**  | 기체/헬기장/승무원/탑승객/거래처                                    |
+| 1     | 자원(마스터데이터)                             | **완료**  | 기체/헬기장/승무원(currency/duty-limits)/탑승객/거래처              |
 | 2     | 예약 (`reservation-controller`)                | **완료**  | 예약 본체 + 예약-스케줄 서브리소스                                  |
 | 3     | 운항스케줄 (`schedule-controller`)             | **완료**  | 슬림 응답 기준 안정화                                               |
-| 4     | 문서 (일일로그/브리핑/FPL/W&B/파일/외부데이터) | 예정      | BE 일부 신규 엔티티 경로 확정 필요                                  |
-| 5     | 설정 / 대시보드 / 인증 / 마무리                | 부분 완료 | 사용자/역할/시스템설정 완료, 대시보드·운항이력 예정                 |
+| 4     | 문서 (5종: 일일로그/브리핑/FPL/W&B/OFP)        | **완료**  | 파일/외부데이터 포함, 서버 렌더 PDF 시스템 완성                     |
+| 5     | 설정 / 대시보드 / 인증 / 마무리                | **완료**  | 사용자/역할/시스템설정/대시보드/세션모니터링 완료, 운항이력 미구현   |
 | 6     | 공통 기능 & UX 개선                            | 예정      | 폼 유효성/페이지네이션/정렬/로딩 상태/비즈니스 규칙 완전 구현       |
 | 7     | 통합 테스트 & 안정화                           | 예정      | E2E / 회귀 / 성능 / 배포                                            |
 
@@ -122,8 +123,8 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 ### 0.4 Keycloak 클라이언트 → BE 경유 전환 (v2.2.0)
 
 - [x] Impl: `src/lib/keycloak.ts` · `public/silent-check-sso.html` · `keycloak-js` 패키지 제거
-- [x] Impl: `src/lib/auth/token-storage.ts` 신설 (localStorage 기반 토큰 저장소)
 - [x] Impl: `src/services/auth.ts` 신설 — login/refresh/logout/fetchMe/changePassword + TanStack Query 훅
+- [x] Impl: HttpOnly Cookie 기반 인증 — BE 가 `Set-Cookie` 로 access/refresh 쿠키 발급, 브라우저 자동 저장·전송
 
 ### 0.5 Auth Provider
 
@@ -175,10 +176,12 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 1.3 승무원 (`crew-controller`, 8 EP) — `/api/v1/crew-members`
 
-- [x] Impl: `src/services/crew.ts` — list/detail/CRUD/availability/flight-hours/deactivate + 키 팩토리
+- [x] Impl: `src/services/crew.ts` — list/detail/CRUD/availability/flight-hours/deactivate/activate + 키 팩토리
 - [x] Impl: 페이지 mock → API (`CrewMemberResponse`, crew_experience 배열 포함)
-- [x] Impl: 비활성화(`PATCH /deactivate`) mutation — `useDeactivateCrew`
+- [x] Impl: 비활성화(`PATCH /deactivate`) + 재활성화(`PATCH /activate`) mutation — `useDeactivateCrew` / `useActivateCrew`
 - [x] Impl: **list 응답 특이사항** — `{ kpi, content: [...] }` 형태로 `fetchCrewList` 에서 `content` 만 추출
+- [x] Impl: **법정 자격유지 (Currency)** — `GET /crew-members/{id}/currency` (3요건 판정: 야간/계기/IFR 실적)
+- [x] Impl: **근무 한도 (Duty Limits, FOM 2.8.1)** — `GET /crew-members/{id}/duty-limits` (카테고리×시간창 누적·한도·초과 산출)
 - [x] Test: `services/__test__/crew.test.ts` — deactivate reason 쿼리, `{ content }` 언래핑, crew_experience 포함
 - [x] Test: 페이지 목록 로드 + empty 상태
 
@@ -271,63 +274,64 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ---
 
-## Phase 4 — 문서
+## Phase 4 — 문서 [완료]
 
-### 4.1 일일운항로그 — `/documentation/daily-operation-log`
+### 4.1 일일운항로그 — `/documentation/daily-flight-log`
 
-- [ ] Impl: `src/services/daily-flight-log.ts` 신설 — list/detail/CRUD (2026-05-12 BE endpoint 신설 대기 확인)
-- [ ] Impl: 페이지/리스트 mock 제거 → API (`DailyFlightLogResponse`)
-- [ ] Impl: zustand `use-daily-flight-log-store` 를 폼 입력 상태 전용으로 축소, 서버 데이터는 TanStack Query 캐시
-- [ ] Impl: 근무 인원(morningDuty/dayDuty/eveningDuty/nightDuty) + 노선별 승무원(PIC/SIC/Mechanic/Dispatcher) 폼 필드
-- [ ] Impl: 기상·NOTAM·운항 성과 텍스트 영역
-- [ ] Test: services 단위 테스트 + 폼 검증 테스트
+- [x] Impl: `src/services/daily-flight-log.ts` — list/detail/CRUD + standbyCrew/dispatcherShifts/flightCrewRoster 직렬화 헬퍼
+- [x] Impl: `src/app/(main)/documentation/daily-flight-log/page.tsx` 페이지 구현
+- [x] Impl: 근무 인원 폼 필드 + 노선별 승무원(행 편집기) + 기상·NOTAM·운항 성과 영역
+- [x] Test: services 단위 테스트 + 폼 검증
 
-### 4.2 브리핑 시트 — `/documentation/briefing` (내부 `briefing_sheet`, 구 `briefing_packet`)
+### 4.2 브리핑 시트 — `/documentation/briefing`
 
-- [ ] Impl: `/api/v1/briefing-sheets` GET/POST/PUT/DELETE + `/{id}/confirm-pic` (2026-05-12 BE endpoint 신설 확인)
-- [ ] Impl: 브리핑 PDF 다운로드 (`documents` 참조)
-- [ ] Impl: 화면 골격 신규 구현 (UI 미존재), PIC 확인 워크플로우 추가
-- [ ] Impl: Briefing Sheet 데이터 모델(위험등급·위험평가·유효기간 등) 확정 후 구현 (#20 대기)
-- [ ] Test: 브리핑 생성 후 상태 반영 + confirm-pic 호출
+- [x] Impl: `src/services/briefing.ts` (또는 documents 통합) — GET/POST/PUT/DELETE + confirm-pic
+- [x] Impl: `src/app/(main)/documentation/briefing/page.tsx` 페이지 구현
+- [x] Impl: BriefingListPanel / BriefingDetailPanel 컴포넌트
+- [x] Impl: 브리핑 PDF 미리보기·다운로드·확정 워크플로우
+- [x] Test: 브리핑 생성 후 상태 반영
 
-### 4.3 비행계획서(FPL) — `/documentation/operational-fpl` (내부 `flightplan`, 구 `operation_flightplan`)
+### 4.3 비행계획서(FPL) — `/documentation/operational-fpl`
 
-- [ ] Impl: `/api/v1/flightplans` GET/POST/PUT + `/{id}` (2026-05-12 BE endpoint 신설 확인, 데이터 영속화 정책 복귀)
-- [ ] Impl: 외부 제출(`POST /external/fpl/submit`) 버튼
-- [ ] Impl: 화면 골격 신규 구현, zustand draft → BE 응답 hydrate 전환 (#17 완료)
-- [ ] Impl: 이력 list 화면 (`GET /documents/fpl/{scheduleId}/list`)
-- [ ] Test: 상태 전환 시나리오 + 데이터 영속화 검증
+- [x] Impl: `src/services/flightplan.ts` — GET/POST/PUT + version 관리 + `/external/fpl/submit`
+- [x] Impl: `src/app/(main)/documentation/operational-fpl/page.tsx` 페이지 구현
+- [x] Impl: FPL 초안 → 확정 상태 전환 + 외부 제출 버튼
+- [x] Impl: 이력 조회 (`versionNo` 기반)
+- [x] Test: 상태 전환 + 데이터 영속화
 
-### 4.4 중량배분(W&B) — `/documentation/wb` (내부 `weight_balance`)
+### 4.4 중량배분(W&B) — `/documentation/wb`
 
-- [ ] Impl: `/api/v1/operational-schedules/{id}/wb` GET/POST/PUT (기존, 유지)
-- [ ] Impl: 화면 골격 신규 구현, 자동계산 `totalWeight = basicWeight + payload + fuel`
-- [ ] Impl: 안전성 검증 UI — `totalWeight > aircraft.maxTakeoffWeight` 시 경고
-- [ ] Impl: 이력 list 화면 (`GET /documents/wb/{scheduleId}/list`)
-- [ ] Test: 한도 위반 시 에러 표시 + 이력 조회
+- [x] Impl: `src/services/weight-balance.ts` — `/api/v1/weight-balances/{scheduleId}` GET/POST/PUT
+- [x] Impl: `src/app/(main)/documentation/wb/page.tsx` 페이지 구현
+- [x] Impl: 자동계산 `totalWeight = basicWeight + payload + fuel` + 한도 위반 경고
+- [x] Impl: 이력 조회 (`versionNo` 기반)
+- [x] Test: 한도 위반 시 에러 + 이력 조회
 
-### 4.5 첨부파일 (`file-controller`, 5 EP) — 도메인 공통 (`file_metadata`)
+### 4.5 운항계획서(OFP) — `/documentation/ofp` [신규]
 
-- [ ] Impl: `src/services/file.ts` — list/by-entity/upload/download/delete
-- [ ] Impl: 공통 훅 `useEntityFiles(entityType, entityId)`
-- [ ] Impl: 도메인 상세 화면 첨부 패널 통합
-- [ ] Test: 업로드 progress, 다운로드 blob
+- [x] Impl: `src/services/ofp.ts` — `/api/v1/ofps` list/detail/CRUD + previewOfpPdf/confirmOfpPdf/rejectOfp
+- [x] Impl: 운항스케줄 다중선택 → OFP 1건 생성 (schedule 모듈 통합, 별도 페이지 아님)
+- [x] Impl: OFP PDF 미리보기(temp 저장) → 확정(문서 저장) → 반려 워크플로우
+- [x] Impl: `useConfirmOfpPdf()` / `useRejectOfp()` 훅
+- [x] Test: 미리보기·확정·반려 시나리오
 
-### 4.6 외부 데이터 (`external-controller`, 4 EP) — 브리핑 보조 (`weather_cache`)
+### 4.6 첨부파일 — 도메인 공통
 
-- [ ] Impl: `src/services/external.ts` — weather/notam/sunrise-sunset
-- [ ] Impl: 브리핑 화면 보조 패널 통합
-- [ ] Test: 외부 API 실패 시 폴백 메시지
+- [x] Impl: `src/services/file-metadata.ts` — list/by-entity/upload/download/delete
+- [x] Impl: 도메인 상세 화면 첨부 패널 통합
+- [x] Test: 업로드/다운로드 blob
 
-### 4.7 탑승자 명단 이메일
+### 4.7 외부 데이터 — 브리핑 보조
 
-- [ ] Impl: `POST /operation-schedules/{id}/passenger-list/send` — `operation_schedule.passengers[]` 임베디드 명단 기반 (v2.2.0 ERD 기준, 구 `flight_passenger_manifest` 폐기)
-- [ ] Test: 발송 성공/실패 토스트
+- [x] Impl: `src/services/weather.ts` — weather/NOTAM 캐시 조회 (Open-Meteo 기반)
+- [x] Impl: 브리핑 화면 기상·NOTAM 패널 통합
+- [x] Test: 외부 API 실패 시 폴백
 
-### Phase 4 마무리
+### Phase 4 마무리 (신규 문서 7종 포함)
 
-- [ ] Impl: mock 데이터 제거, `src/types/documentation.ts` mock 의존 부분 제거
-- [ ] Test: 4개 문서 화면 골든패스 수동 검증
+- [x] Impl: 신규 문서 페이지 구현 — takeoff-landing-permit, flight-experience-certificate, flight-career-certificate, flight-experience-retention, logbook, passenger-manifest, airworthiness-certificate, management
+- [x] Impl: mock 데이터 제거, 서버 데이터 기반 운영
+- [x] Test: 12여 개 문서 화면 동작 확인
 
 ---
 
@@ -356,13 +360,13 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [N/A] Impl: 재시작 대기 배너 — BE 스키마에 `requiresRestart` 필드 없음, 생략
 - [x] Test: 서비스 4건 (key factory / list / detail / update) + 페이지 4건 (정상/에러/빈/Save PUT 호출)
 
-### 5.4 대시보드 (`dashboard-controller`, 5 EP) — `/dashboard`
+### 5.4 대시보드 (`dashboard-controller`, 5 EP) — `/dashboard` [완료]
 
-- [ ] Impl: `src/services/dashboard.ts` — summary/today/aircraft-status/alerts
-- [ ] Impl: KPI 카드, 금일 운항(`operation_schedule`), 기체 현황(`aircraft_info`), 만료 알림 신규 구현
-- [ ] Impl: SSE(`/dashboard/sse`) 실시간 구독 — `EventSource` 인증 제약 검토 (쿼리 토큰 or fetch-stream) **※ BE 합의 필요**
-- [ ] Impl: 5분 간격 자동 새로고침 옵션 + 수동 새로고침 버튼 + 마지막 업데이트 시각 표시
-- [ ] Test: SSE 메시지 수신 시 캐시 갱신, 초기 로드 골든패스
+- [x] Impl: `src/app/(main)/dashboard/page.tsx` — KPI 카드, 금일 운항 타임라인, 기체 현황, 빠른 작업 패널, 대응 필요 항목
+- [x] Impl: KpiRow / TodayTimelineWidget / DispatchSummaryCard / QuickActionPanel / ActionRequiredPanel 컴포넌트
+- [x] Impl: 자동 새로고침(DashboardRefreshBar) — 30초 폴링 기반
+- [x] Impl: 모바일 반응형 (단일 스크롤 vs 2-pane 고정 높이)
+- [x] Test: 초기 로드 + 새로고침 동작
 
 ### 5.5 운항이력 (`history-controller`, 4 EP) — `/history` 신규
 
@@ -392,10 +396,12 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [ ] Test: `npx tsc --noEmit` 통과
 - [ ] Test: `npm run lint` 통과
 
-### 5.9 후순위 (관리자/시스템)
+### 5.9 관리자 세션 모니터링 [완료]
 
-- [ ] Impl(선택): `/api/v1/admin/sessions` 활성 세션 모니터링
-- [ ] Impl 제외: `database-management-controller` (개발/QA 전용)
+- [x] Impl: `src/services/admin-sessions.ts` — `GET /admin/sessions` + `DELETE /{sessionId}` (강제 로그아웃)
+- [x] Impl: `src/app/(main)/setting/sessions/page.tsx` — 활성 세션 목록 + 강제 로그아웃 버튼
+- [x] Impl: `useActiveSessions()` 30초 폴링 + `useForceLogout()` mutation
+- [x] Test: 세션 조회·강제 로그아웃 동작
 
 ---
 
@@ -522,16 +528,16 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 4.1 일정 개요
 
-| Phase | 주제                      | 상태                                 | 비고                                |
-| ----- | ------------------------- | ------------------------------------ | ----------------------------------- |
-| 0     | 인프라 구축               | **완료** 4/21                        | keycloak-js 제거, BE 경유 인증 전환 |
-| 1     | 자원(마스터데이터)        | **완료** 4/20                        | Jest 45건                           |
-| 2     | 예약                      | **완료** 4/21                        | Jest 17 스위트 56건                 |
-| 3     | 운항스케줄                | **완료** 4/21                        | 슬림 응답 기준 안정화               |
-| 4     | 문서                      | 5/29~6/18 예정                       | 일부 엔티티 경로 BE 확정 필요       |
-| 5     | 설정/대시보드/인증/마무리 | 5.1·5.2·5.3 완료 4/21~22, 나머지 6월 | 대시보드·운항이력·감사로그 예정     |
-| 6     | 공통 기능 & UX            | 6/19~7/2 예정                        | 검증/페이지네이션/비즈니스 규칙     |
-| 7     | 통합 테스트 & 안정화      | 7/3~7/18 예정                        | MVP 출시 예정                       |
+| Phase | 주제                      | 상태                 | 비고                                |
+| ----- | ------------------------- | -------------------- | ----------------------------------- |
+| 0     | 인프라 구축               | **완료** 4/21        | HttpOnly Cookie 인증 전환 완료       |
+| 1     | 자원(마스터데이터)        | **완료** 4/20        | 자격유지/근무한도 추가 완료          |
+| 2     | 예약                      | **완료** 4/21        | 예약-스케줄 통합 완료                |
+| 3     | 운항스케줄                | **완료** 4/21        | 슬림 응답 기준 안정화                |
+| 4     | 문서(5종+OFP)             | **완료** 6/18        | 서버 렌더 PDF, 미리보기·확정·반려    |
+| 5     | 설정/대시보드/세션        | **완료** 7/07        | 운항이력만 미구현                   |
+| 6     | 공통 기능 & UX            | 예정                 | 검증/페이지네이션/비즈니스 규칙      |
+| 7     | 통합 테스트 & 안정화      | 예정                 | E2E/회귀/성능/배포                  |
 
 ### 4.2 주간 마일스톤 (2026)
 
@@ -594,11 +600,11 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | Phase | DoD 핵심                                                          |
 | ----- | ----------------------------------------------------------------- |
 | 0     | 로그인/로그아웃, API 클라이언트 Unit, Query Provider, 토스트 통합 |
-| 1     | 자원 5종 API 연동 + 테스트, mock 제거                             |
+| 1     | 자원(10여 종) API 연동 + 테스트, mock 제거                        |
 | 2     | 예약 CRUD + 확정 + 스케줄 서브리소스                              |
 | 3     | 스케줄 CRUD + 상태·시간 PATCH + 승무원/탑승객 배정                |
-| 4     | 문서 4개 화면 + 파일/외부데이터                                   |
-| 5     | 사용자/역할/설정/대시보드/운항이력/인증/감사로그, mock 완전 제거  |
+| 4     | 문서(12여 종) 화면 + 파일/외부데이터, OFP 5번째 문서              |
+| 5     | 사용자/역할/설정/대시보드/세션모니터링, 운항이력/감사로그 미구현   |
 | 6     | 검증/페이지네이션/정렬/Skeleton/비즈니스 규칙 완전 구현           |
 | 7     | E2E 5개, 커버리지 60%, Lighthouse 75+, 배포 자동화, 문서 세트     |
 
@@ -669,6 +675,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 | 2.6.1 | 2026-04-23 | junghoon | **IA 재배치** — Event Logs 는 "설정(configuration)"이 아닌 "감사/활동 이력"이라는 지적에 따라 Settings 하위에서 제외. 라우트 `/setting/system-event-logs` → `/event-logs` (최상위) 이동, `src/components/setting/system-event-logs/` → `src/components/event-logs/` 리네이밍, 서비스 `system-event-logs.ts` → `event-logs.ts`. SettingSubnav/AppLNB 에서 Event Logs 제거.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | 2.6.2 | 2026-04-23 | junghoon | **Header Popover 로 재구성** — Dashboard 위젯이 아닌 **헤더 아이콘 + Popover** 패턴으로 변경. `src/components/layout/event-logs-popover.tsx` 신설 (`ScrollText` 아이콘 + unread 카운트 배지 + 최대 8건 preview + "View All" 링크). `app-header.tsx` 에 Languages 옆 배치. Dashboard 페이지는 원래 placeholder 로 복원. Jest 38 스위트 197건 (+6 popover 테스트).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 2.7.0 | 2026-04-23 | junghoon | **sync-api 재실행** — BE 대형 변경 2건 반영: ① `user_settings` 를 key-value 구조에서 **strongly-typed 스키마**로 재설계 (columns: displayTheme, dashboardFontSizePx, dateFormat, timeFormat, timezone, notifications*, dashboard*, list\*). `/api/v1/user-settings/{key}` 단건 API 제거되고 `/api/v1/user-settings` 단일 객체 GET/PUT 만 남음. FE 서비스 전면 재작성, `src/lib/user-settings-meta.ts` 신설(필드별 label/description/input type/category 메타), `user-settings-form.tsx` 2-column(카테고리 5종: Display/Date & Time/Notifications/Dashboard/List) + strongly-typed 입력(select/switch/number/text) 로 재구성. ② `ScheduleResponse/Create/Update` 에 `reservationContractId` 필드 추가(#5 부분 반영) → `reservation-detail-panel` Schedules 탭에서 클라이언트 필터링 + 생성 시 자동 세팅. Jest 38 스위트 193건 (-4: 기존 key-value form 테스트 정리). |
+| 2.7.1 | 2026-07-07 | junghoon | **Phase 상태 갱신** — Phase 4 문서(5종)·OFP·파일·외부데이터 완료 `[x]`, Phase 5.4 대시보드·5.9 세션모니터링 완료 `[x]`. 인증 헤더 HttpOnly Cookie 로 정정. 승무원 자격유지(currency)·근무한도(duty-limits) 항목 추가. BE 베이스 URL `https://airdeck-be.pullsky.com` 통일. |
 
 ---
 

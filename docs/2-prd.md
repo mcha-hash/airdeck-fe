@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.6.0      |
+| 버전        | 1.7.0      |
 | 작성일      | 2026-04-16 |
-| 최종 수정일 | 2026-04-21 |
+| 최종 수정일 | 2026-07-07 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -24,6 +24,7 @@
 | 1.4.0 | 2026-04-16 | junghoon | 코드베이스 대비 구현 상태 반영 — 모듈별 구현 완료/미구현 표시, 뷰 모드·필터·데이터 소스 현황 업데이트                          |
 | 1.5.0 | 2026-04-16 | junghoon | 코딩 컨벤션 추가 — React Compiler, Tailwind CSS 시맨틱 색상 매핑, Naming Convention                                            |
 | 1.6.0 | 2026-04-21 | junghoon | ERD v2.0.0 기반 도메인/필드 네이밍 정렬 (TitleCase/camelCase), 예약 상태 5단계로 통일, BE 응답 슬림화(v2.1.0) 및 Keycloak 제거(v2.2.0) 반영 |
+| 1.7.0 | 2026-07-07 | junghoon | 기술 스택 현행화 (React Query 5, PDF 라이브러리, next-themes), 인증 HttpOnly 쿠키로 정정, 배포 systemd 서비스 반영, 모듈 확장 (fleet-schedule, event-logs, transaction-logs), Documentation 11개 문서 명시, Resource 10개→ 권한 매핑 확장, Setting 5개 페이지 완성 |
 
 ---
 
@@ -34,7 +35,7 @@
 - **제품명**: ACROSS AIRDECK
 - **회사**: K-Aviation
 - **도메인**: 헬리콥터 전세(차터) 운항 관리 시스템
-- **기술 스택**: Next.js App Router (React Compiler), TypeScript, Tailwind CSS v4, shadcn/ui (New York), Zustand
+- **기술 스택**: Next.js App Router (React Compiler), TypeScript, Tailwind CSS v4, shadcn/ui (New York), Zustand 5, React Query 5 (서버 상태), PDF (@react-pdf/renderer 4.5, react-pdf 10.4)
 - **참조 문서**: [도메인 정의서](./1-domain-definition.md)
 
 ### 1.2 제품 목표
@@ -43,7 +44,7 @@
 
 ### 1.3 릴리즈 범위
 
-- **구현 범위**: 전체 7개 모듈 (Dashboard, Charter Reservation, Schedule, Crew Schedule, Documentation, Resource, Setting)
+- **구현 범위**: 전체 10개 모듈 (Dashboard, Charter Reservation, Schedule, Fleet Schedule, Crew Schedule, Documentation, Resource, Event Logs, Transaction Logs, Setting) 및 11개 문서, 10개 리소스, 5개 설정 페이지
 - **MVP 기준**: 모든 모듈의 핵심 기능이 동작해야 출시 가능
 
 ---
@@ -70,9 +71,9 @@
 ```
 1. 사용자가 로그인 페이지 접근
 2. 로그인 ID/비밀번호를 입력하고 POST /api/v1/auth/login 호출
-3. 백엔드 인증 서버가 Access Token + Refresh Token 발급
-4. 토큰이 localStorage에 저장되고, 사용자 정보(fullName, loginId, roles) 로드
-5. Access Token을 Authorization 헤더에 포함하여 API 호출
+3. 백엔드 인증 서버가 Access Token + Refresh Token을 HttpOnly 쿠키로 발급
+4. 쿠키가 자동 저장되고, 사용자 정보(fullName, loginId, roles) 로드
+5. 모든 API 호출 시 HttpOnly 쿠키가 자동으로 포함됨 (FE 코드에서 토큰 직접 접근 불가)
 6. Token 만료 시 POST /api/v1/auth/refresh로 자동 갱신
 7. Refresh Token 만료 시 로그인 페이지로 리다이렉트
 ```
@@ -88,7 +89,7 @@
 | Keycloak | `https://keycloak.pullsky.com` | BE 경유 인증이라 FE 코드는 직접 참조 안 함 |
 
 - **FE↔BE 는 same-origin**: 앱은 자기 도메인의 `/api` 를 호출하고 nginx 가 BE 로 프록시 → CORS 불필요. 따라서 `NEXT_PUBLIC_API_BASE_URL = https://airdeck.pullsky.com`.
-- **CI/CD**: GitHub Actions(build) → GHCR → self-hosted runner(deploy, Podman). 상세 절차는 `deploy/README.md` 참조.
+- **CI/CD**: GitHub Actions(build) → GHCR → self-hosted runner(deploy, Podman). 2026-07-01 이후 FE 배포는 systemd user 서비스(`airdeck-fe.service`)로 관리되며 `systemctl restart airdeck-fe`로 갱신. 상세 절차는 `deploy/README.md` 참조.
 
 ---
 
@@ -223,53 +224,9 @@
 
 **경로**: `/documentation`
 
-**구현 상태**: Documentation 모듈은 공통 레이아웃(DocumentSubnav + ResizablePanel) 구현 완료, 우측 패널은 useDocumentationStore(Zustand)로 관리
+**구현 상태**: Documentation 모듈은 공통 레이아웃(DocumentSubnav + ResizablePanel) 구현 완료, 우측 패널은 useDocumentationStore(Zustand)로 관리. 총 11개 문서 페이지 + 관리 페이지.
 
-#### 3.6.1 Briefing (브리핑)
-
-**경로**: `/documentation/briefing`
-**구현 상태**: 🔴 플레이스홀더만 존재
-
-| 기능             | 우선순위 | 구현 | 설명                                   |
-| ---------------- | -------- | ---- | -------------------------------------- |
-| 브리핑 자료 조회 | P0       | ❌   | 운항편별 브리핑 자료 목록 및 상세 조회 |
-| 브리핑 자료 작성 | P0       | ❌   | 기상, NOTAM, 운항 계획 정보 입력       |
-
-#### 3.6.2 Management (문서 관리)
-
-**경로**: `/documentation/management`
-**구현 상태**: 🔴 플레이스홀더만 존재
-
-| 기능           | 우선순위 | 구현 | 설명                          |
-| -------------- | -------- | ---- | ----------------------------- |
-| 문서 목록 조회 | P0       | ❌   | 운항 관련 문서 목록 표시      |
-| 문서 업로드    | P0       | ❌   | 파일 업로드 및 메타 정보 입력 |
-| 문서 다운로드  | P0       | ❌   | 문서 파일 다운로드            |
-| 문서 검색      | P1       | ❌   | 문서명, 유형 기준 검색        |
-
-#### 3.6.3 Operational FPL (운항 비행계획서)
-
-**경로**: `/documentation/operational-fpl`
-**구현 상태**: 🔴 플레이스홀더만 존재
-
-| 기능          | 우선순위 | 구현 | 설명                                    |
-| ------------- | -------- | ---- | --------------------------------------- |
-| FPL 목록 조회 | P0       | ❌   | 비행계획서 목록 표시                    |
-| FPL 작성      | P0       | ❌   | 항로, 고도, 예상 시간 등 기술 정보 입력 |
-| FPL 상세 조회 | P0       | ❌   | 비행계획서 상세 내용 표시               |
-
-#### 3.6.4 Weight & Balance (중량 및 균형)
-
-**경로**: `/documentation/wb`
-**구현 상태**: 🔴 플레이스홀더만 존재
-
-| 기능             | 우선순위 | 구현 | 설명                          |
-| ---------------- | -------- | ---- | ----------------------------- |
-| W&B 목록 조회    | P0       | ❌   | 중량 및 균형 기록 목록 표시   |
-| W&B 계산 작성    | P0       | ❌   | 탑재 중량, 무게중심 계산 입력 |
-| 안전성 검증 표시 | P1       | ❌   | 허용 범위 초과 시 경고 표시   |
-
-#### 3.6.5 Daily Flight Log (일일 운항 일지)
+#### 3.6.1 Daily Flight Log (일일 운항 일지)
 
 **경로**: `/documentation/daily-flight-log`
 **구현 상태**: 🟡 부분 구현 — ListPanel/DetailPanel 기본 구조, useDailyFlightLogStore(Zustand) 적용
@@ -283,15 +240,111 @@
 | 기상 정보 기록     | P1       | ❌   | 미구현                                              |
 | NOTAM 기록         | P1       | ❌   | 미구현                                              |
 
+#### 3.6.2 Operational FPL (운항 비행계획서)
+
+**경로**: `/documentation/operational-fpl`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+| 기능          | 우선순위 | 구현 | 설명                                    |
+| ------------- | -------- | ---- | --------------------------------------- |
+| FPL 목록 조회 | P0       | ❌   | 비행계획서 목록 표시                    |
+| FPL 작성      | P0       | ❌   | 항로, 고도, 예상 시간 등 기술 정보 입력 |
+| FPL 상세 조회 | P0       | ❌   | 비행계획서 상세 내용 표시               |
+
+#### 3.6.3 Weight & Balance (중량 및 균형)
+
+**경로**: `/documentation/wb`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+| 기능             | 우선순위 | 구현 | 설명                          |
+| ---------------- | -------- | ---- | ----------------------------- |
+| W&B 목록 조회    | P0       | ❌   | 중량 및 균형 기록 목록 표시   |
+| W&B 계산 작성    | P0       | ❌   | 탑재 중량, 무게중심 계산 입력 |
+| 안전성 검증 표시 | P1       | ❌   | 허용 범위 초과 시 경고 표시   |
+
+#### 3.6.4 Briefing (브리핑)
+
+**경로**: `/documentation/briefing`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+| 기능             | 우선순위 | 구현 | 설명                                   |
+| ---------------- | -------- | ---- | -------------------------------------- |
+| 브리핑 자료 조회 | P0       | ❌   | 운항편별 브리핑 자료 목록 및 상세 조회 |
+| 브리핑 자료 작성 | P0       | ❌   | 기상, NOTAM, 운항 계획 정보 입력       |
+
+#### 3.6.5 Logbook (로그북)
+
+**경로**: `/documentation/logbook`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+| 기능          | 우선순위 | 구현 | 설명           |
+| ------------- | -------- | ---- | -------------- |
+| 로그북 조회   | P0       | ❌   | 누적 비행시간 기록 |
+| 로그북 기록   | P0       | ❌   | 비행 정보 입력 |
+
+#### 3.6.6 Passenger Manifest (탑승객 명단)
+
+**경로**: `/documentation/passenger-manifest`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+| 기능             | 우선순위 | 구현 | 설명                     |
+| ---------------- | -------- | ---- | ------------------------ |
+| 탑승객 명단 조회 | P0       | ❌   | 운항편별 탑승객 목록 표시 |
+| 탑승객 명단 작성 | P0       | ❌   | 탑승객 정보 입력          |
+
+#### 3.6.7 Takeoff/Landing Permit (이착륙 허가)
+
+**경로**: `/documentation/takeoff-landing-permit`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+| 기능           | 우선순위 | 구현 | 설명          |
+| -------------- | -------- | ---- | ------------- |
+| 허가서 조회    | P0       | ❌   | 이착륙 허가서 |
+| 허가서 발급    | P0       | ❌   | 신청 및 발급  |
+
+#### 3.6.8 Flight Experience Certificate (비행 경험 증명)
+
+**경로**: `/documentation/flight-experience-certificate`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+#### 3.6.9 Flight Career Certificate (비행 경력 증명)
+
+**경로**: `/documentation/flight-career-certificate`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+#### 3.6.10 Flight Experience Retention (비행 경험 보유)
+
+**경로**: `/documentation/flight-experience-retention`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+#### 3.6.11 Airworthiness Certificate (감항증명)
+
+**경로**: `/documentation/airworthiness-certificate`
+**구현 상태**: 🟡 부분 구현 — 플레이스홀더
+
+#### 3.6.12 Management (문서 관리)
+
+**경로**: `/documentation/management`
+**구현 상태**: 🔴 기본 구조만 존재
+
+| 기능           | 우선순위 | 구현 | 설명                          |
+| -------------- | -------- | ---- | ----------------------------- |
+| 문서 목록 조회 | P0       | ❌   | 운항 관련 문서 목록 표시      |
+| 문서 업로드    | P0       | ❌   | 파일 업로드 및 메타 정보 입력 |
+| 문서 다운로드  | P0       | ❌   | 문서 파일 다운로드            |
+| 문서 검색      | P1       | ❌   | 문서명, 유형 기준 검색        |
+
 **권한**: P007 (`manage_documents`) — Administrator, Dispatcher, Pilot
 
-> **참고**: Briefing, Operational FPL, W&B는 문서 출력물 형태로, 엔티티 구조는 백엔드 API 스펙 확정 후 정의 예정
+> **참고**: Briefing, Operational FPL, W&B는 문서 출력물 형태로, 엔티티 구조는 백엔드 API 스펙 확정 후 정의 예정. OFP(Operational Flight Plan)는 별도 운항 스케줄 모듈 내 탭(`/schedule` OFP 탭)으로 통합되어 있으며, 스케줄 다중선택 후 단일 OFP 생성 방식
 
 ---
 
 ### 3.7 Resource (리소스 관리)
 
 **경로**: `/resource`
+
+총 10개 리소스 관리 페이지를 제공한다.
 
 #### 3.7.1 Fleet (항공기 관리)
 
@@ -363,15 +416,76 @@
 | 탑승객 수정      | P0       | ✅   | DetailPanel에서 편집                     |
 | 탑승객 삭제      | P0       | ❌   | soft delete (deleted_at) 미구현         |
 
-#### 3.7.6 Resource 권한 매핑
+#### 3.7.6 Waypoints (웨이포인트 관리)
 
-| 서브 모듈  | 조회 가능 역할                       | 관리 가능 역할            |
-| ---------- | ------------------------------------ | ------------------------- |
-| Fleet      | Administrator, Dispatcher, Pilot     | Administrator, Dispatcher |
-| Crew       | Administrator, Dispatcher            | Administrator, Dispatcher |
-| Clients    | Administrator, Dispatcher, Sales Rep | Administrator, Sales Rep  |
-| Heliports  | Administrator, Dispatcher, Pilot     | Administrator, Dispatcher |
-| Passengers | Administrator, Dispatcher            | Administrator, Dispatcher |
+**경로**: `/resource/waypoints`
+**구현 상태**: 🟡 부분 구현 — List-Detail 패널 기본 구조
+
+| 기능             | 우선순위 | 구현 | 설명                               |
+| ---------------- | -------- | ---- | ---------------------------------- |
+| 웨이포인트 목록  | P0       | ✅   | Card/Grid 뷰                       |
+| 웨이포인트 등록  | P0       | ✅   | DetailPanel에서 신규 생성         |
+| 웨이포인트 수정  | P0       | ✅   | DetailPanel에서 편집               |
+
+#### 3.7.7 Military Permits (군 허가)
+
+**경로**: `/resource/military-permits`
+**구현 상태**: 🟡 부분 구현 — List-Detail 패널 기본 구조
+
+| 기능           | 우선순위 | 구현 | 설명                         |
+| -------------- | -------- | ---- | ---------------------------- |
+| 허가서 목록    | P0       | ✅   | Card/Grid 뷰                 |
+| 허가서 등록    | P0       | ✅   | DetailPanel에서 신규 생성   |
+| 허가서 수정    | P0       | ✅   | DetailPanel에서 편집         |
+| 만료 상태 표시 | P1       | ✅   | ACTIVE/EXPIRED 상태 배지     |
+
+#### 3.7.8 Ops Clearances (운항 허가)
+
+**경로**: `/resource/ops-clearances`
+**구현 상태**: 🟡 부분 구현 — List-Detail 패널 기본 구조
+
+| 기능           | 우선순위 | 구현 | 설명                         |
+| -------------- | -------- | ---- | ---------------------------- |
+| 허가서 목록    | P0       | ✅   | Card/Grid 뷰                 |
+| 허가서 등록    | P0       | ✅   | DetailPanel에서 신규 생성   |
+| 허가서 수정    | P0       | ✅   | DetailPanel에서 편집         |
+| 상태 표시      | P1       | ✅   | DRAFT/APPROVED/EXPIRED 상태  |
+
+#### 3.7.9 VIP Types (VIP 유형)
+
+**경로**: `/resource/vip-types`
+**구현 상태**: 🟡 부분 구현 — List-Detail 패널 기본 구조
+
+| 기능          | 우선순위 | 구현 | 설명                   |
+| ------------- | -------- | ---- | ---------------------- |
+| VIP 유형 목록 | P0       | ✅   | Card/Grid 뷰           |
+| VIP 유형 등록 | P0       | ✅   | DetailPanel에서 신규 생성 |
+| VIP 유형 수정 | P0       | ✅   | DetailPanel에서 편집   |
+
+#### 3.7.10 Fuel Defaults (연료 기본값)
+
+**경로**: `/resource/fuel-defaults`
+**구현 상태**: 🟡 부분 구현 — 노선별 연료 기본값 관리
+
+| 기능               | 우선순위 | 구현 | 설명                                       |
+| ------------------ | -------- | ---- | ------------------------------------------ |
+| 연료 기본값 목록   | P0       | ✅   | 노선별 departureFuel 기본값 조회          |
+| 연료 기본값 수정   | P0       | ✅   | 운항 스케줄 생성 시 auto-fill 소스        |
+
+#### 3.7.11 Resource 권한 매핑
+
+| 서브 모듈        | 조회 가능 역할                       | 관리 가능 역할            |
+| ---------------- | ------------------------------------ | ------------------------- |
+| Fleet            | Administrator, Dispatcher, Pilot     | Administrator, Dispatcher |
+| Crew             | Administrator, Dispatcher            | Administrator, Dispatcher |
+| Clients          | Administrator, Dispatcher, Sales Rep | Administrator, Sales Rep  |
+| Heliports        | Administrator, Dispatcher, Pilot     | Administrator, Dispatcher |
+| Passengers       | Administrator, Dispatcher            | Administrator, Dispatcher |
+| Waypoints        | Administrator, Dispatcher, Pilot     | Administrator, Dispatcher |
+| Military Permits | Administrator, Dispatcher            | Administrator, Dispatcher |
+| Ops Clearances   | Administrator, Dispatcher            | Administrator, Dispatcher |
+| VIP Types        | Administrator, Dispatcher            | Administrator, Dispatcher |
+| Fuel Defaults    | Administrator, Dispatcher            | Administrator, Dispatcher |
 
 > **참고**: Resource 모듈의 권한은 기존 Permission ID(P002~P004)를 활용하여 매핑하며, 필요 시 별도 Permission 추가를 백엔드와 협의
 
@@ -380,6 +494,8 @@
 ### 3.8 Setting (시스템 설정)
 
 **경로**: `/setting`
+
+총 5개 설정 페이지를 제공한다.
 
 #### 3.8.1 Users (사용자 관리)
 
@@ -422,6 +538,33 @@
 | 유지보수 모드    | P1       | ❌   | 미구현 |
 
 **권한**: P006 (`system_settings`) — Administrator
+
+#### 3.8.4 User Settings (사용자 설정)
+
+**경로**: `/setting/user-settings`
+**구현 상태**: 🟡 부분 구현 — BE 13필드 고정, FE 선반영 중
+
+| 기능             | 우선순위 | 구현 | 설명                                     |
+| ---------------- | -------- | ---- | ---------------------------------------- |
+| 사용자 설정 조회 | P0       | ✅   | 개인화 설정 항목 조회                    |
+| 사용자 설정 수정 | P0       | ✅   | 글자 크기, 테마 등 개인 설정 저장       |
+
+> **참고**: 신규 사용자 설정 추가 시 BE 컬럼 + Swagger 갱신 선행 필수
+
+**권한**: 로그인 사용자 본인만 접근
+
+#### 3.8.5 Sessions (세션 모니터링)
+
+**경로**: `/setting/sessions`
+**구현 상태**: 🟡 부분 구현 — 2026-07-01 BE 구현완료, FE 연동 완료
+
+| 기능             | 우선순위 | 구현 | 설명                      |
+| ---------------- | -------- | ---- | ------------------------- |
+| 세션 목록 조회   | P0       | ✅   | GET /admin/sessions 조회  |
+| 세션 모니터링    | P0       | ✅   | 활성 세션 실시간 표시     |
+| 강제 로그아웃    | P1       | ❌   | DELETE 세션 미구현        |
+
+**권한**: P005 (`manage_users`) — Administrator
 
 ---
 
@@ -522,12 +665,12 @@
 
 | 항목          | 현재 상태                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------- |
-| 데이터 소스   | 전체 mock 데이터 (`src/data/mock-data.ts`) — API 미연동                                     |
-| 상태 관리     | 대부분 컴포넌트 로컬 `useState` 사용                                                        |
-| Zustand Store | `useDocumentationStore` (우측 패널 관리), `useDailyFlightLogStore` (일지 CRUD) — 2개만 적용 |
-| 타입 정의     | `src/types/mock-types.ts` (전체), `src/types/documentation.ts` (문서)                       |
+| 데이터 소스   | REST API + React Query 5 (`@tanstack/react-query`) — 40+ 서비스 레이어 (`src/services/`) 운영 |
+| 상태 관리     | 서버 상태: React Query (자동 캐싱, 동기화) / UI 상태: 컴포넌트 `useState` 또는 Zustand      |
+| Zustand Store | 17개 스토어 운영 (문서, 폼 draft, 토스트 등)                                              |
+| 타입 정의     | `src/types/api.ts` (swagger 자동 생성, `gen:api` 명령, 직접 편집 금지)                      |
 
-> **참고**: API 연동 시 mock 데이터를 API 호출로 전환하고, 주요 리소스에 Zustand Store 적용 예정
+> **참고**: API 타입은 `npm run gen:api`로 BE swagger에서 자동 생성. BE swagger 업데이트 후 명령 재실행으로 FE 타입 동기화
 
 ---
 
@@ -580,7 +723,7 @@
 | 아이콘              | Lucide React v0.554                                                |
 | 색상 시스템         | OKLCH 색상 공간 기반 CSS 커스텀 변수                               |
 | 폰트                | Pretendard Variable (가변 폰트, weight 45~920)                     |
-| 테마                | 라이트/다크 모드 구현 완료 (커스텀 Context API, localStorage 저장) |
+| 테마                | 라이트/다크 모드 구현 완료 (next-themes 0.4, localStorage 저장)   |
 | 기본 Radius         | 0.5rem (8px)                                                       |
 
 #### 테마 색상 체계

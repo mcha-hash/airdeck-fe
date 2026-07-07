@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.9.0      |
+| 버전        | 2.0.0      |
 | 작성일      | 2026-04-16 |
-| 최종 수정일 | 2026-05-13 |
+| 최종 수정일 | 2026-07-07 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -31,6 +31,7 @@
 | 1.8.0 | 2026-05-13 | junghoon | §16 데이터 hydration·표시 검증 컨벤션 추가 (spread overlay 분기 매핑, 필드-레벨 전수 검증) |
 | 1.9.0 | 2026-05-13 | junghoon | §16.5 readOnly prop 패턴 가이드 추가 (schedule 탭 재사용 시 편집 전용 누수 점검: hook enabled, 폼 컨트롤 disabled, 자동 보정 로직 분기) |
 | 1.10.0 | 2026-05-18 | junghoon | §13.2 도메인 옵션(B부류) 통합 — 컴포넌트 내부에 분산되어 있던 9종(`COMPANY_CATEGORY` / `AIRCRAFT_TYPE` / `PASSENGER_GENDER` / `PASSENGER_INTERNAL_EXTERNAL` / `PASSENGER_ID_TYPE` / `CREW_ROLE` / `RISK_LEVEL` / `MILITARY_PERMIT_STATUS` / `OPS_CLEARANCE_STATUS`)을 `src/lib/status.ts` 로 일원화 + `statusLabel(t, label)` 헬퍼 신설. `StatusConfig.label` 타입을 `string | LangMap` 으로 정정 (다국어 대응) |
+| 2.0.0 | 2026-07-07 | junghoon | 기술 스택 현행화 (React Query 5, @react-pdf/renderer 4.5, next-themes 0.4, Zod 4.3, Recharts 3.8, Three.js 0.184), 라우트 트리 전수 갱신 (11개 문서, 10개 리소스, 5개 설정, 신규 fleet-schedule/event-logs/transaction-logs), 공통 컴포넌트 20+종 추가 (pdf-preview-dialog, form-grid, paginated-*, photo-*, etc.), 스토어 17개 일원화, 모바일 반응형 시스템 §4.7 신설, 데이터 레이어 API 연동 완료 반영, 환경 변수 NEXT_PUBLIC_APP_VERSION/BUILD_TIME 추가, CREW_ROLE C/F/DISP 정정 (PIC/SIC/MECHANIC 폐기), 인증 HttpOnly 쿠키 명시 |
 
 ---
 
@@ -42,14 +43,19 @@
 | 언어          | TypeScript (Strict mode)           |                                 |
 | 스타일링      | Tailwind CSS v4                    | PostCSS, OKLCH 색상 체계        |
 | UI 라이브러리 | shadcn/ui (New York)               | Radix UI 기반                   |
-| 상태 관리     | Zustand 5                          |                                 |
-| 아이콘        | Lucide React                       |                                 |
+| 상태 관리     | Zustand 5 (클라이언트) + React Query 5 (서버) | @tanstack/react-query 5.99     |
+| 아이콘        | Lucide React 0.554                 |                                 |
 | 폰트          | Pretendard Variable                | 가변 폰트, weight 45~920        |
-| 지도          | Mapbox GL                          | 헬기장 위치 표시                |
-| 날짜 처리     | date-fns                           |                                 |
-| 알림          | Sonner                             | 토스트 알림                     |
+| 지도          | Mapbox GL 3.19                     | 헬기장 위치 표시                |
+| 날짜 처리     | date-fns 4.1                       |                                 |
+| 알림          | Sonner 2.0                         | 토스트 알림                     |
+| PDF           | @react-pdf/renderer 4.5 + react-pdf 10.4 | 문서 표준 렌더링, 이미지 뷰어 |
+| 검증          | Zod 4.3                            | 런타임 스키마 검증              |
+| 차트          | Recharts 3.8                       | 시각화                          |
+| 3D            | Three.js 0.184                     | 3D 렌더링 (선택)                |
+| 테마          | next-themes 0.4                    | 라이트/다크 모드                |
 | 린트          | ESLint 9                           | React Compiler 플러그인 포함    |
-| 데이터 소스   | Mock Data (현재) → REST API (목표) |                                 |
+| 데이터 소스   | REST API + React Query 5           | 40+ 서비스 레이어 운영          |
 
 ---
 
@@ -103,29 +109,48 @@ src/app/
 │
 └── (main)/                     # 메인 라우트 그룹 (Header + LNB + Content)
     ├── layout.tsx              # 메인 레이아웃 (SidebarProvider, Header, LNB)
-    ├── dashboard/
-    ├── charter-reservation/
-    ├── schedule/
-    ├── crew-schedule/
+    ├── dashboard/page.tsx      # 대시보드
+    ├── charter-reservation/page.tsx
+    ├── schedule/page.tsx       # 운항 스케줄 (OFP 탭 포함)
+    ├── fleet-schedule/page.tsx # 기단 스케줄
+    ├── crew-schedule/page.tsx  # 승무원 스케줄
     ├── documentation/          # 서브 레이아웃 보유
     │   ├── layout.tsx
-    │   ├── briefing/
-    │   ├── management/
-    │   ├── operational-fpl/
-    │   ├── wb/
-    │   └── daily-flight-log/
+    │   ├── daily-flight-log/page.tsx
+    │   ├── operational-fpl/page.tsx
+    │   ├── wb/page.tsx
+    │   ├── briefing/page.tsx
+    │   ├── logbook/page.tsx
+    │   ├── passenger-manifest/page.tsx
+    │   ├── takeoff-landing-permit/page.tsx
+    │   ├── flight-experience-certificate/page.tsx
+    │   ├── flight-career-certificate/page.tsx
+    │   ├── flight-experience-retention/page.tsx
+    │   ├── airworthiness-certificate/page.tsx
+    │   └── management/page.tsx
     ├── resource/               # 서브 레이아웃 보유
     │   ├── layout.tsx
-    │   ├── fleet/
-    │   ├── crew/
-    │   ├── clients/
-    │   ├── heliports/
-    │   └── passengers/
-    └── setting/                # 서브 레이아웃 보유
-        ├── layout.tsx
-        ├── users/
-        ├── roles/
-        └── system/
+    │   ├── clients/page.tsx
+    │   ├── crew/page.tsx
+    │   ├── fleet/page.tsx
+    │   ├── heliports/page.tsx
+    │   ├── waypoints/page.tsx
+    │   ├── military-permits/page.tsx
+    │   ├── ops-clearances/page.tsx
+    │   ├── passengers/page.tsx
+    │   ├── vip-types/page.tsx
+    │   └── fuel-defaults/page.tsx
+    ├── event-logs/page.tsx     # 이벤트 로그
+    ├── transaction-logs/page.tsx # 트랜잭션 로그
+    ├── setting/                # 서브 레이아웃 보유
+    │   ├── layout.tsx
+    │   ├── users/page.tsx
+    │   ├── roles/page.tsx
+    │   ├── system/page.tsx
+    │   ├── user-settings/page.tsx
+    │   └── sessions/page.tsx
+    └── dev/                    # 개발용 페이지 (LNB 미노출)
+        └── toast-test/page.tsx
 ```
 
 ### 3.2 라우트 그룹 설계 원칙
@@ -193,36 +218,61 @@ components/<feature>/
 
 **현재 적용 현황**:
 
-| 모듈                | card | list-panel | detail-panel | filters | timeline |
-| ------------------- | ---- | ---------- | ------------ | ------- | -------- |
-| charter-reservation | O    | O          | O            | O       | -        |
-| schedule            | O    | O          | O            | O       | O        |
-| crew-schedule       | O    | O          | O            | O       | O        |
-| daily-flight-log    | O    | O          | O            | O       | -        |
-| resource/fleet      | O    | O          | O            | O       | -        |
-| resource/crew       | O    | O          | O            | O       | -        |
-| resource/clients    | O    | O          | O            | O       | -        |
-| resource/heliports  | O    | O          | O            | O       | -        |
-| resource/passengers | O    | O          | O            | O       | -        |
-| setting/users       | O    | O          | O            | O       | -        |
-| setting/roles       | O    | O          | O            | -       | -        |
-| resource/military-permits | O | O        | O            | O       | -        |
-| resource/ops-clearances   | O | O        | O            | O       | -        |
-| resource/waypoints  | O    | O          | O            | O       | -        |
-| event-logs          | O    | O          | O            | O       | -        |
-| transaction-logs    | O    | O          | O            | O       | -        |
+| 모듈                            | card | list-panel | detail-panel | filters | timeline |
+| ------------------------------- | ---- | ---------- | ------------ | ------- | -------- |
+| charter-reservation             | O    | O          | O            | O       | -        |
+| schedule                        | O    | O          | O            | O       | O        |
+| crew-schedule                   | O    | O          | O            | O       | O        |
+| daily-flight-log                | O    | O          | O            | O       | -        |
+| resource/fleet                  | O    | O          | O            | O       | -        |
+| resource/crew                   | O    | O          | O            | O       | -        |
+| resource/clients                | O    | O          | O            | O       | -        |
+| resource/heliports              | O    | O          | O            | O       | -        |
+| resource/passengers             | O    | O          | O            | O       | -        |
+| resource/waypoints              | O    | O          | O            | O       | -        |
+| resource/military-permits       | O    | O          | O            | O       | -        |
+| resource/ops-clearances         | O    | O          | O            | O       | -        |
+| resource/vip-types              | O    | O          | O            | O       | -        |
+| resource/fuel-defaults          | -    | O          | O            | -       | -        |
+| setting/users                   | O    | O          | O            | O       | -        |
+| setting/roles                   | O    | O          | O            | -       | -        |
+| setting/user-settings           | -    | -          | O            | -       | -        |
+| setting/sessions                | O    | O          | O            | -       | -        |
+| event-logs                      | O    | O          | O            | O       | -        |
+| transaction-logs                | O    | O          | O            | O       | -        |
 
 ### 4.4 공통 컴포넌트 목록
 
-| 컴포넌트       | 파일                                | 용도                                                                                       |
-| -------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
-| DynamicFilters | `common/dynamic-filters.tsx`        | 필터 UI 통합 컴포넌트 (text, select, date-range)                                           |
-| PageHeader     | `common/page-header.tsx`            | 페이지 상단 헤더 (제목 + 액션 버튼)                                                        |
-| StatusBadge    | `common/status-badge.tsx`           | 도메인 상태 배지 — `config` prop 으로 `@/lib/status` 상수 주입. 자세한 내용은 섹션 13 참조 |
-| ConfirmDialog  | `common/confirm-dialog.tsx`         | 확인/취소 다이얼로그                                                                       |
-| DataTable      | `common/data-table.tsx`             | 데이터 테이블 (Grid 뷰)                                                                    |
-| SearchableCombobox | `common/searchable-combobox.tsx` | 범용 검색 가능 콤보박스 — 마스터 PK 참조의 기반. 일반 마스터는 아래 도메인 래퍼 우선 사용  |
-| 도메인 콤보박스 5종 | `common/domain-comboboxes.tsx`  | `CompanyCombobox`/`HeliportCombobox`/`AircraftCombobox`/`CrewCombobox`/`PassengerCombobox` — 마스터 PK 참조 필드 한 줄 구현. 내부에 `useXxxList` + `SearchableCombobox` 캡슐화. shadcn `Select` 의 hydration sync 이슈 회피 목적. 상세 §9-style-guide §7 참조 |
+| 컴포넌트           | 파일                                    | 용도                                                                                       |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| DynamicFilters     | `common/dynamic-filters.tsx`            | 필터 UI 통합 컴포넌트 (text, select, date-range)                                           |
+| PageHeader         | `common/page-header.tsx`                | 페이지 상단 헤더 (제목 + 액션 버튼)                                                        |
+| StatusBadge        | `common/status-badge.tsx`               | 도메인 상태 배지 — `config` prop 으로 `@/lib/status` 상수 주입. 자세한 내용은 섹션 13 참조 |
+| ConfirmDialog      | `common/confirm-dialog.tsx`             | 확인/취소 다이얼로그                                                                       |
+| PromptDialog       | `common/prompt-dialog.tsx`              | 텍스트 입력 다이얼로그                                                                     |
+| DataTable          | `common/data-table.tsx`                 | 데이터 테이블 (Grid 뷰)                                                                    |
+| PaginatedList      | `common/paginated-list.tsx`             | 페이지네이션 목록 (리스트 항목 + 페이지네이션)                                             |
+| PaginatedDataTable | `common/paginated-data-table.tsx`       | 페이지네이션 데이터 테이블                                                                 |
+| SearchableCombobox | `common/searchable-combobox.tsx`        | 범용 검색 가능 콤보박스 — 마스터 PK 참조의 기반. 일반 마스터는 아래 도메인 래퍼 우선 사용  |
+| 도메인 콤보박스 5종 | `common/domain-comboboxes.tsx`         | `CompanyCombobox`/`HeliportCombobox`/`AircraftCombobox`/`CrewCombobox`/`PassengerCombobox` — 마스터 PK 참조 필드 한 줄 구현. 내부에 `useXxxList` + `SearchableCombobox` 캡슐화. shadcn `Select` 의 hydration sync 이슈 회피 목적. 상세 §9-style-guide §7 참조 |
+| PdfPreviewDialog    | `common/pdf-preview-dialog.tsx`         | PDF 미리보기 표준 컴포넌트 — `@react-pdf/renderer` Blob 생성기 + react-pdf 뷰어 통합. 모든 문서 타입에서 의무 사용 |
+| FormGrid           | `common/form-grid.tsx`                  | 모바일 반응형 폼 그리드 — 자동 1단 / 데스크톱 2단 레이아웃                                 |
+| PhotoUploader      | `common/photo-uploader.tsx`             | 사진 업로드 (드래그&드롭, 파일 선택)                                                       |
+| PhotoAvatar        | `common/photo-avatar.tsx`               | 프로필 사진 아바타                                                                         |
+| PhotoLightbox      | `common/photo-lightbox.tsx`             | 사진 라이트박스 뷰어                                                                       |
+| ExpiryCell         | `common/expiry-cell.tsx`                | 만료일 셀 렌더 (회차 남은 날짜 표시)                                                       |
+| DualUnit           | `common/dual-unit.tsx`                  | 이중 단위 표시 (예: 거리를 nm과 km으로 동시 표시)                                          |
+| NationalityFlag    | `common/nationality-flag.tsx`           | 국적 플래그 아이콘                                                                         |
+| RequirePermission  | `common/require-permission.tsx`         | 권한 기반 조건부 렌더 (권한 없으면 숨김)                                                   |
+| WeekdayFlightTimeChart | `common/weekday-flight-time-chart.tsx` | 평일별 비행시간 차트                                                                       |
+| WeekdayFlightTimeChartLazy | `common/weekday-flight-time-chart-lazy.tsx` | 비행시간 차트 Lazy 로딩 버전                                                          |
+| WhatsNewDialog     | `common/whats-new-dialog.tsx`           | "What's New" 정보 다이얼로그                                                               |
+| TimelinePrimitives | `common/timeline-primitives.tsx`        | 타임라인/간트 차트 기초 요소                                                               |
+| BrandMark          | `common/brand-mark.tsx`                 | 로고 마크                                                                                  |
+| SkeletonCard       | `common/skeleton-card.tsx`              | 카드 로딩 스켈레톤                                                                         |
+| SkeletonTable      | `common/skeleton-table.tsx`             | 테이블 로딩 스켈레톤                                                                       |
+| PageSkeleton       | `common/page-skeleton.tsx`              | 페이지 전체 로딩 스켈레톤                                                                  |
+| PersistentToastBadge | `common/persistent-toast-badge.tsx`   | 영구 토스트 배지 (섹션 12 참조)                                                            |
 
 ### 4.5 확장 UI 컴포넌트 (`ui/custom/`)
 
@@ -244,6 +294,27 @@ components/<feature>/
 4. 유사 UI가 필요하면 먼저 `ui/custom/` 을 탐색 → 신규 추가 전에 기존 확장으로 충족되는지 확인.
 5. 신규 확장이 필요한 경우 `ui/custom/` 에 추가하고, 이 섹션 표에 한 줄 등록.
 
+### 4.7 모바일 반응형 시스템
+
+**개요**: Phase 0 ~ 4 진행 중. 모바일(`<768px`)에서 세부 페이지의 핵심 조회 기능을 지원한다.
+
+**핵심 도구**:
+
+| 도구                | 파일                        | 용도                                                                  |
+| ------------------- | --------------------------- | --------------------------------------------------------------------- |
+| `useIsMobileView`   | `src/hooks/use-mobile.tsx`  | 모바일 판정 훅 (`viewport < 768px`)                                   |
+| `FormGrid`          | `common/form-grid.tsx`      | 반응형 폼 그리드 (자동 1단 모바일 / 2단 데스크톱)                     |
+| `ResizablePanel`    | shadcn/ui                   | 좌우 분할 패널 (데스크톱 고정 비율, 모바일 접기 opt-in)              |
+
+**적용 원칙**:
+
+1. **List-Detail 분할 패널 페이지** (`Schedule`, `Crew Schedule`, 등)는 모바일에서 리스트만 표시. 상세 보기는 `ResizablePanel mobileShow` prop으로 opt-in 토글.
+2. **폼 필드**는 `FormGrid` 로 감싸기. 자동으로 모바일 1단, 데스크톱 2단 레이아웃.
+3. **스타일 조건**은 Tailwind `md:` breakpoint (768px) 기준. 기본값(모바일) → `md:` (데스크톱) 순서.
+4. **데스크톱 기능은 불변**. 모바일 조회 기능만 제거하되, 핵심 서비스 로직 변경 금지.
+
+**현황**: 16개 세부 페이지 단일 패널 적용 완료 (2026-06-30 기준).
+
 ---
 
 ## 5. 상태 관리
@@ -259,15 +330,26 @@ components/<feature>/
 
 ### 5.2 현재 스토어
 
-| 스토어                  | 파일                                  | 역할                                                                       |
-| ----------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
-| useBriefingStore        | `store/use-briefing-store.ts`         | 브리핑 시트 작성·편집 draft                                                |
-| useDailyFlightLogStore  | `store/use-daily-flight-log-store.ts` | 일일 운항 일지 CRUD 상태                                                   |
-| useDocumentationStore   | `store/use-documentation-store.ts`    | Documentation 우측 패널 상태                                               |
-| useFlightplanDraftStore | `store/use-flightplan-draft-store.ts` | FPL form 화면단 draft (scheduleId 별 격리, persist 미사용 — 세션 내 휘발) |
-| useFplStore             | `store/use-fpl-store.ts`              | FPL 양식 상태                                                              |
-| usePersistentToastStore | `store/use-persistent-toast-store.ts` | 영구 토스트 알림 상태                                                      |
-| useWbStore              | `store/use-wb-store.ts`               | Weight & Balance 양식 상태                                                 |
+| 스토어                              | 파일                                          | 역할                                                                       |
+| ----------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------- |
+| useBriefingStore                    | `store/use-briefing-store.ts`                 | 브리핑 시트 작성·편집 draft                                                |
+| useDailyFlightLogStore              | `store/use-daily-flight-log-store.ts`         | 일일 운항 일지 CRUD 상태                                                   |
+| useDocumentationStore               | `store/use-documentation-store.ts`            | Documentation 우측 패널 상태                                               |
+| useFlightplanDraftStore             | `store/use-flightplan-draft-store.ts`         | FPL form 화면단 draft (scheduleId 별 격리, persist 미사용 — 세션 내 휘발) |
+| useFplStore                         | `store/use-fpl-store.ts`                      | FPL 양식 상태                                                              |
+| usePersistentToastStore             | `store/use-persistent-toast-store.ts`         | 영구 토스트 알림 상태                                                      |
+| useWbStore                          | `store/use-wb-store.ts`                       | Weight & Balance 양식 상태                                                 |
+| useTakeoffLandingPermitStore        | `store/use-takeoff-landing-permit-store.ts`   | 이착륙 허가 양식 상태                                                       |
+| useFlightExperienceCertificateStore | `store/use-flight-experience-certificate-store.ts` | 비행 경험 증명 양식 상태                                                  |
+| useFlightCareerCertificateStore     | `store/use-flight-career-certificate-store.ts` | 비행 경력 증명 양식 상태                                                   |
+| useFlightExperienceRetentionStore   | `store/use-flight-experience-retention-store.ts` | 비행 경험 보유 양식 상태                                                   |
+| useLogbookStore                     | `store/use-logbook-store.ts`                  | 로그북 상태                                                                 |
+| usePassengerManifestStore           | `store/use-passenger-manifest-store.ts`       | 탑승객 명단 상태                                                            |
+| useDashboardDateStore               | `store/use-dashboard-date-store.ts`           | 대시보드 날짜 필터 상태                                                     |
+| useAirworthinessStore               | `store/use-airworthiness-store.ts`            | 감항증명 양식 상태                                                          |
+| useToastHistoryStore                | `store/use-toast-history-store.ts`            | 토스트 히스토리 추적                                                        |
+| useWhatsNewStore                    | `store/use-whats-new-store.ts`                | What's New 상태 (빌드 타임 추적)                                           |
+| useManagementStore                  | `store/use-management-store.ts`               | 문서 관리 상태                                                              |
 
 ### 5.3 스토어 네이밍 규칙
 
@@ -303,31 +385,56 @@ export const useScheduleStore = create<ScheduleStore>((set) => ({
 
 ## 6. 데이터 레이어
 
-### 6.1 현재 구조 (Mock 데이터)
+### 6.1 현재 구조 (API 연동 완료)
 
 ```
-src/data/
-├── mock-data.ts                # 전체 모듈 Mock 데이터
-└── mock-daily-flight-log.ts    # 일일 운항 일지 Mock 데이터
+src/
+├── lib/api/
+│   ├── client.ts               # API 클라이언트 (베이스 URL, 인증, 에러 처리)
+│   ├── types.ts                # API 공용 타입
+│   └── photo.ts                # 사진 업로드 특화
+│
+├── services/                   # 40+ API 서비스 레이어
+│   ├── auth.ts
+│   ├── schedule.ts
+│   ├── ofp.ts
+│   ├── crew.ts
+│   ├── aircraft.ts
+│   ├── passenger.ts
+│   ├── heliport.ts
+│   ├── waypoint.ts
+│   ├── vip-type.ts
+│   ├── military-permit.ts
+│   ├── ops-clearance.ts
+│   ├── route-segment-default.ts
+│   ├── daily-flight-log.ts
+│   ├── documents.ts
+│   ├── file-metadata.ts
+│   ├── weather.ts
+│   ├── event-logs.ts
+│   ├── transaction-logs.ts
+│   ├── user-settings.ts
+│   ├── admin-sessions.ts
+│   ├── role.ts
+│   └── ... (총 30+)
+│
+└── types/
+    └── api.ts                  # swagger 자동 생성 (npm run gen:api)
 ```
 
-- 컴포넌트에서 `mock-data.ts`를 직접 import하여 사용 중
-- API 연동 시 service 레이어로 전환 예정
+- 모든 API 호출은 `src/services/` 를 경유
+- React Query 5 로 캐싱 및 동기화
+- Mock 데이터는 제거됨 (이전 `src/data/`)
 
-### 6.2 목표 구조 (API 연동 시)
+### 6.2 API 클라이언트 구조
 
-```
-src/services/
-├── api-client.ts               # Axios/Fetch 인스턴스 (베이스 URL, 인증 토큰)
-├── reservation-service.ts      # 예약 API
-├── schedule-service.ts         # 스케줄 API
-├── crew-service.ts             # 승무원 API
-├── fleet-service.ts            # 항공기 API
-├── client-service.ts           # 고객사 API
-├── heliport-service.ts         # 헬기장 API
-├── passenger-service.ts        # 탑승객 API
-├── document-service.ts         # 문서 API
-└── auth-service.ts             # 인증 API
+`src/lib/api/client.ts` 의 `apiClient` 인스턴스:
+
+```typescript
+- 베이스 URL: NEXT_PUBLIC_API_BASE_URL 환경 변수
+- 인증: HttpOnly 쿠키 자동 포함 (FE 코드 접근 불가)
+- 에러 처리: HTTP 실패 시 toast.error 자동 호출 (토스트 중복 호출 금지)
+- Timeout: 30초
 ```
 
 ### 6.3 서비스 레이어 원칙
@@ -347,17 +454,26 @@ src/services/
 
 ```
 src/types/
-├── mock-types.ts               # 전체 모듈 타입 (Mock 데이터 기준)
-└── documentation.ts            # 문서 관련 타입
+├── api.ts                      # swagger 자동 생성 (npm run gen:api, 직접 편집 금지)
+└── (도메인별 타입은 상황에 따라 필요시 생성)
 ```
+
+**중요**: `src/types/api.ts` 는 **백엔드 Swagger로부터 자동 생성**되는 파일이다. 직접 편집 금지.
 
 ### 7.2 타입 배치 원칙
 
 | 범위               | 위치                              | 예시                               |
 | ------------------ | --------------------------------- | ---------------------------------- |
-| 여러 모듈에서 공유 | `types/<domain>.ts`               | `AircraftInfo`, `ReservationContract` |
+| API 응답 타입      | `types/api.ts` (자동 생성)        | `OperationSchedule`, `ReservationContract` |
+| 도메인 보조 타입   | 서비스 파일 내부 또는 같은 폴더   | API 변환 로직 내부                 |
 | 특정 컴포넌트 전용 | 컴포넌트 파일 내부 또는 같은 폴더 | Props 타입 등                      |
-| API 응답 타입      | `types/` 또는 `services/`         | API 연동 시 확정                   |
+
+**타입 동기화 절차**:
+
+1. BE 개발자가 Swagger 업데이트
+2. FE 개발자가 `npm run gen:api` 실행
+3. `src/types/api.ts` 자동 갱신
+4. 타입 오류 반영 및 테스트
 
 ---
 
@@ -418,10 +534,12 @@ public/                             # Next.js 정적 파일 서빙
 
 | 키                                | 용도                                                                          | 예시 / 비고                                 |
 | --------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL                                                    | `https://airdeck.pullsky.com`                  |
+| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL                                                    | `https://airdeck.pullsky.com`               |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링)                               | Mapbox 계정에서 발급                        |
+| `NEXT_PUBLIC_APP_VERSION`         | 앱 버전 (package.json에서 자동 주입)                                          | `0.1.5` (next.config.ts에서 설정)           |
+| `NEXT_PUBLIC_BUILD_TIME`          | 빌드 시각 (ISO format, 각 배포마다 갱신)                                     | `2026-07-07T...Z` (next.config.ts에서 설정) |
 
-> ※ v2.2.0 에서 `keycloak-js` 가 제거되고 BE 경유 인증으로 전환되면서 `NEXT_PUBLIC_AUTH_DISABLED` · `NEXT_PUBLIC_KEYCLOAK_*` 환경변수는 모두 삭제되었다. 토큰은 `src/lib/auth/token-storage.ts` 가 localStorage 로 관리한다.
+> ※ v2.2.0 에서 `keycloak-js` 가 제거되고 BE 경유 인증으로 전환되면서 `NEXT_PUBLIC_AUTH_DISABLED` · `NEXT_PUBLIC_KEYCLOAK_*` 환경변수는 모두 삭제되었다. 토큰은 HttpOnly 쿠키로 자동 관리된다.
 
 **신규 변수 추가 절차**
 
@@ -602,7 +720,7 @@ export interface StatusConfig {
 | `PASSENGER_GENDER`              | `MALE` / `FEMALE` / `OTHER`                                                                                            | -                                          |
 | `PASSENGER_INTERNAL_EXTERNAL`   | `INTERNAL` / `EXTERNAL`                                                                                                | -                                          |
 | `PASSENGER_ID_TYPE`             | `RRN` / `PASSPORT` / `DRIVER_LICENSE` / `OTHER`                                                                        | -                                          |
-| `CREW_ROLE`                     | `PIC` / `SIC` / `MECHANIC`                                                                                             | BE 허용: UPPERCASE only. `CABIN` 사용 금지 |
+| `CREW_ROLE`                     | `C` (Captain) / `F` (First Officer) / `DISP` (Dispatcher)                                                               | BE 허용: UPPERCASE only. 이전 `PIC`/`SIC`/`MECHANIC` 폐기. MISSION_TYPE(`S`/`T`/`H`/`O`) 와 구분. `CABIN` 사용 금지 |
 | `EVENT_TYPE`                    | `SCHEDULE_STATUS_CHANGE` / `FLIGHT_HOURS_ACCRUED` / `FLIGHT_HOURS_REVERSED` / `CREW_LICENSE_EXPIRED_WARN` / `CREW_MEDICAL_EXPIRED_WARN` / `SCHEDULE_OVERDUE_WARN` | SystemEventLog audit |
 | `TRANSACTION_ACTION`            | `POST` / `PUT` / `PATCH` / `DELETE`                                                                                    | TransactionLog raw HTTP                    |
 
@@ -677,7 +795,7 @@ import { COMPANY_CATEGORY } from "@/lib/status";
 - `color` 문자열 순서(`bg-` → `text-` → `border-`, 공백 분리)는 `getTimelineBarClass` 가 의존하므로 **반드시 유지**.
 - 같은 값을 의미적으로 공유하더라도(예: `ACTIVE`/`INACTIVE` 가 Heliport/Passenger 공통) **도메인별 상수로 분리**. 향후 도메인별 색상·아이콘 분기가 쉬움.
 - 구형 `statusColors`/`statusInfo` 로컬 매핑 패턴 및 컴포넌트 내부 `*_OPTIONS as const` 배열은 전 도메인에서 제거됨. 신규 도입 금지 — status.ts 의 `Record<string, StatusConfig>` 로만 추가한다.
-- **`CREW_ROLE` 의 `CABIN` 값은 금지** — BE 는 `MECHANIC` 만 수용. v1.10.0 통합 시 옛 하드코딩 (`<SelectItem value="CABIN">`) 일괄 제거.
+- **`CREW_ROLE` 의 `CABIN` 값은 금지** — BE 는 `C` / `F` / `DISP` 만 수용. v0.104 이후 옛 `PIC`/`SIC`/`MECHANIC` 폐기. 하드코딩 SelectItem 일괄 제거. 신규 추가 금지.
 
 ---
 

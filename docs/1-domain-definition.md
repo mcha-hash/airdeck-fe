@@ -3,9 +3,9 @@
 
 | 항목     | 내용         |
 | ------ | ---------- |
-| 버전     | 2.3.0      |
+| 버전     | 2.5.0      |
 | 작성일    | 2026-04-20 |
-| 최종 수정일 | 2026-05-12 |
+| 최종 수정일 | 2026-07-07 |
 | 작성자    | junghoon   |
 
 ### 참조 문서
@@ -28,6 +28,7 @@
 | 2.2.0 | 2026-04-28 | junghoon | reservation_schedule / flight_passenger_manifest / operation_crew 엔티티 제거 — reservation_contract → operation_schedule 직결 (1:N), 탑승객·승무원 리스트를 operation_schedule.passengers[] / crew_assignments[] 임베디드 리스트로 통합 (B-016 스냅샷 의미는 name_snapshot/contact_snapshot 복사로 보존) |
 | 2.3.0 | 2026-05-12 | junghoon | §2.5 Documentation 보강 — 4종 출력 문서(FPL · W&B · Briefing Sheet · Daily Flight Log) 의 PK 전략(scheduleID+version 3종, operation_date 1종)·PDF 컨트롤러 분리·단일 file_metadata 통합 보관 명시. Management 페이지의 후속 admin 기능 TODO 연결 |
 | 2.4.0 | 2026-05-21 | junghoon | `system_event_log` 정의를 BE swagger `SystemEventLog` (2026-04-23 wide schema 확장본) 기준으로 정합 갱신 — audit-only(event_type/entity_type/entity_id/action/changes/user_id/user_ip/event_time/created_at 9필드) → audit+notification 통합 17필드 (event_category/severity/source_table/source_id/title/description/old_value/new_value/ip_address/user_agent/action_by/action_at/is_read/read_at/target_users/is_deleted). §2.7.2 감사 로그 화면 설명·§3.4 표 동시 갱신 |
+| 2.5.0 | 2026-07-07 | junghoon | 승무원 역할 모델 재편(role=C/F/DISP 3종 + mission 7종 별축), 문서 12종 정의·PK 전략·OFP 개념, 연결편(trip), heliport 3축 필드, aircraft RETIRED status, currency/duty-limits/cabin-zone 도메인 추가, 인증 HttpOnly 쿠키 재서술. BE crewRole enum 정정 대기 명시. |
 
 
 ---
@@ -130,16 +131,25 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 **핵심 엔티티**:
 
-- operation_schedule: 개별 운항편 (출발지, 목적지, 시간, 항공기) — 승무원 배정(`crew_assignments[]`) 과 탑승객 명단(`passengers[]`) 을 임베디드 리스트로 보유
+- operation_schedule: 개별 운항편 (출발지, 목적지, 시간, 항공기) — 승무원 배정(`crew_assignments[]`), 탑승객 명단(`passengers[]`), 연결편 그룹 지시자(`tripId`, `legSequence`, `isTerminalLeg`, `restStartAt`) 을 보유
 - operation_flightplan: 비행계획서 (ICAO FPL 양식 기반)
 - briefing_sheet: 운항 브리핑 자료 (기상, NOTAM, 지도)
-- weight_balance: 중량 및 평형 계산 문서
+- weight_balance: 중량 및 평형 계산 문서 (이력 1:N)
+- ofp: 운항계획서 (다중 레그, 연료·중량 FE 계산) — operation_schedule N:M 연결
 - weather_cache: 외부 기상 API 캐시 (briefing_sheet에 참조)
+
+**연결편(Trip) 개념 (2026-07-07)**:
+
+하루 같은 승무원·기체로 공간 연속(이전 편 도착 = 다음 편 출발) 운항이 이어지는 다중 편을 "trip"으로 묶는다. operation_schedule 필드로 관리:
+- `tripId` (UUID): 같은 trip에 속한 편들이 공유하는 식별자
+- `legSequence` (정수): trip 내 순서 (1, 2, 3, ...)
+- `isTerminalLeg` (boolean): trip 마지막 편 표시 (crew 휴식 블록 한정)
+- `restStartAt` (datetime): 마지막 편 도착 후 휴식 시작 시각 (B-009 승무원 휴식 누진 적용)
 
 **주요 기능**:
 
 - 운항 기본 정보 입력 (출발지, 목적지, 시간)
-- 항공기 및 승무원 배정 — `crew_assignments[]` 에 PIC/SIC/Crew 추가 (기종별 자격 검증)
+- 항공기 및 승무원 배정 — `crew_assignments[]` 에 기장(C)/부기장(F)/운항관리사(DISP) 추가 (기종별 자격 검증). 승무원 임무(mission)는 기장/부기장/학생/교관/심사관/관찰자/운항관리사 7종 별도 축.
 - 예정 시간(ETD/ETA) 및 예상 비행 시간(ETE) 관리
 - 실제 시간(ATD/ATA) 기록
 - 연료 관리 (출발 연료, 도착 연료, 소비량)
@@ -179,14 +189,27 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 **목적**: 운항과 관련된 필수 문서를 중앙에서 생성, 저장, 배포
 
-#### 문서 종류 및 PK 전략 (2026-05-12)
+#### 문서 종류 및 PK 전략 (2026-07-07)
 
-| 출력 문서 | PK | 개정 처리 | Data 엔티티 |
-|---|---|---|---|
-| FPL (Flight Plan) | `scheduleId` (UUID, operation_schedule FK) | `version` 필드 +1 | `operation_flightplan` ※ BE 데이터 저장은 폐기, PDF 첨부 only |
-| Weight & Balance | `scheduleId` (UUID) | `version` 필드 +1 (1:N 이력 보존) | `weight_balance` |
-| Briefing Sheet | `scheduleId` (UUID) | `version` 필드 +1 | `briefing_sheet` ※ Data 모델 관계 확정 필요 |
-| Daily Flight Log | `operation_date` (DATE) | 날짜당 1건(B-021 UNIQUE) — 수정만 가능 | `daily_operation_log` |
+| 문서 | PK | 개정 | 엔티티 | 용도 |
+|---|---|---|---|---|
+| **운항 기본 문서** | | | | |
+| FPL (Flight Plan) | `scheduleId` | version +1 | `operation_flightplan` | ICAO 양식 비행계획 |
+| Weight & Balance | `scheduleId` | version +1 (1:N) | `weight_balance` | 중량·평형 계산 이력 |
+| Briefing Sheet | `scheduleId` | version +1 | `briefing_sheet` | 운항 전 브리핑 |
+| Daily Flight Log | `operation_date` | 날짜당 1건 | `daily_operation_log` | 일일 운항 기록 |
+| OFP (Operational FPL) | `ofpId` | version +1 | `ofp`¹ | 다중 레그 운항계획서 |
+| **승무원 자격 문서** | | | | |
+| Logbook (비행기록부) | `registrationNo` (기단) | 누적 이력 | `logbook` | 항공기 비행 기록 |
+| Flight Career Certificate | `employeeNo` | 누적 이력 | `flight-career-certificate` | 승무원 경력 증명 |
+| Flight Experience Certificate | `employeeNo` | 누적 이력 | `flight-experience-certificate` | 승무원 자격 실적 |
+| Flight Experience Retention | `employeeNo` | 누적 이력 | `flight-experience-retention` | 승무원 자격유지 증명 |
+| **기타 문서** | | | | |
+| Airworthiness Certificate | `registrationNo` (기단) | 누적 이력 | `airworthiness-certificate` | 항공기 감항증명서 |
+| Passenger Manifest | `scheduleId` | version +1 | `passenger-manifest` | 탑승객 명단 |
+| Takeoff/Landing Permit | `scheduleId` | version +1 | `takeoff-landing-permit` | 이착륙 허가 |
+
+> ¹ 2026-07-07 OFP 신규: operation_schedule N개 다중선택 → OFP 1건으로 통합. `operation_schedule.tripId = ofp.ofpId` (N:1 FK, tripId 채번). PK = ofpId (UUID). 다중 레그 연료·중량 FE 계산 지원. 서버렌더 pdf, confirm, reject 엔드포인트 제공. 확정/반려는 `confirmedAt`/`rejectedAt`·`rejectReason` 타임스탬프 기반(별도 status enum 없음).
 
 #### Endpoint 분리 원칙
 
@@ -227,8 +250,10 @@ CANCELED (취소) ← 어느 단계에서든 가능
 
 **경로**: `/documentation/wb`
 
-- weight_balance 엔티티로 W&B 계산 이력 저장
+- weight_balance 엔티티로 W&B 계산 이력 저장 (operation_schedule 1:N)
 - 항공기 탑재 중량 및 무게중심 기록
+- 승객 객실 존(Cabin Zone) 기반 CG 분배: FWD(전방)/MID(중앙)/AFT(후방)
+- operation_schedule.passengers[].cabinZone 에서 승객 존 배정 후 자동 집계
 - 안전성 검증 상태 추적 (`DRAFT` / `CALCULATED` / `APPROVED` / `EXECUTED`)
 
 #### 2.5.5 Daily Flight Log (일일 운항 일지)
@@ -270,9 +295,43 @@ CANCELED (취소) ← 어느 단계에서든 가능
 - 승무원 기본 정보 관리 (사원번호, 면허, 생년월일)
 - 기종별 자격 및 경력 관리 (crew_experience)
 - 누적 비행시간 자동 관리
-- 역할: PIC (Pilot in Command), SIC (Second in Command), Crew
+- 역할: C(기장), F(부기장), DISP(운항관리사) + 임무(mission): C/F/S/T/H/O/DISP
 
 **핵심 엔티티**: `CrewMember`, `CrewExperience` (DB: `crew_member`, `crew_experience`)
+
+**자격유지(Currency) (2026-07-07)**:
+
+법정 3요건을 추적하는 API 엔드포인트 `GET /crew-members/{employeeNo}/currency` 제공:
+- ①최근비행경험(Recent Flight): 90일 내 이착륙 3회 충족 여부
+- ②야간비행(Night Flight): 90일 내 야간 이착륙 1회 충족 여부  
+- ③계기비행(Instrument): 180일 내 계기 6시간 AND 계기접근 6회 충족 여부
+
+각 요건당 충족·미충족, 자격유지 기한(currentUntil), 최근 실적 일자 포함. 승무원 상세 페이지와 대시보드 위젯에서 표시.
+
+**근무한도(Duty Limits) (2026-07-07)**:
+
+FOM 2.8.1 규정 준수를 위한 누적 한도 추적. API 엔드포인트 `GET /crew-members/{employeeNo}/duty-limits` 제공:
+- 카테고리별(예: 승무시간 28일, 연속 근무 7일 등) 사용량(used), 한도(limit), 잔여(remaining) 추적
+- exceeded 플래그로 한도 초과 표시
+- 대시보드 위젯과 상세 섹션에서 진행 막대로 시각화
+
+**승무원 역할 분류 (2026-07-07)**:
+
+| 축 | 코드 | 설명 | 선택 시점 |
+|---|---|---|---|
+| **role** (역할) | C | 기장 (Captain) — 운항 책임자 | 운항 배정 시 |
+| | F | 부기장 (First Officer) | 운항 배정 시 |
+| | DISP | 운항관리사 (Dispatcher) | 운항 배정 시 |
+| **mission** (임무) | C | 기장 (normal duty) | 승무원 가용 임무로 설정 |
+| | F | 부기장 (normal duty) | 승무원 가용 임무로 설정 |
+| | S | 학생 (Student) — 교육 중 | 승무원 가용 임무로 설정 |
+| | T | 교관 (Instructor) — 훈련 담당 | 승무원 가용 임무로 설정 |
+| | H | 심사관 (Examiner) — 검정 담당 | 승무원 가용 임무로 설정 |
+| | O | 관찰자 (Observer) — 승무원 아님 | 승무원 가용 임무로 설정 |
+| | DISP | 운항관리사 (Dispatcher) | 승무원 가용 임무로 설정 |
+
+> **FE 모델**: role=C/F/DISP 3종만 사용 (`src/lib/status.ts:CREW_ROLE`). mission 7종은 별도 축으로 승무원별 availableMission 으로 관리.
+> **BE swagger 상태**: crewRole enum 이 아직 C/F/S/T/H/O/DISP 7종으로 정의되어 있음. FE role C/F/DISP + mission 7종 모델로의 정정 대기 (docs/10-domain-relations.md §9 참조).
 
 #### 2.6.3 Clients (고객사 관리)
 
@@ -289,7 +348,10 @@ CANCELED (취소) ← 어느 단계에서든 가능
 **경로**: `/resource/heliports`
 
 - 운항 가능 헬기장 정보 관리 (위치, 좌표, 운영시간)
-- 헬기장 유형: heliport, hospital, private, offshore
+- 헬기장 필드 3축 분류 (2026-07-07):
+  - **heliportType** (REGISTERED/OFF_AIRPORT): 항공청 등록 여부
+  - **heliportSubtype** (PUBLIC/PRIVATE/HOSPITAL/MILITARY): 운영 목적
+  - **heliportForm** (SURFACE/ROOFTOP/OFFSHORE): 물리 형태
 - 헬기장 상태: ACTIVE (운영 중), INACTIVE (비활성)
 - 이·착륙 허가 이력 관리 (`HeliportClearance`)
 
@@ -392,13 +454,17 @@ operation_schedule (운항 스케줄)
 ├─ status (PENDING→PLANNED→CONFIRMED→IN_FLIGHT→FINISHED / CANCELED)
 ├─ fuel_departure, fuel_arrival, fuel_consumption
 ├─ delay_reason, passenger_count, notes
+├─ tripId, legSequence, isTerminalLeg, restStartAt (연결편 속성)   ※ 2026-07-07 추가
 ├─ crew_assignments[] (임베디드 리스트, 승무원 배정)
 │    ├─ crew_member_id (FK)
-│    ├─ role (pic/sic/crew)   ※ pic 1건 필수, sic 0~1건
+│    ├─ role (C/F/DISP)   ※ C 1건 필수, F/DISP 선택. mission 별도
+│    ├─ mission (C/F/S/T/H/O/DISP, 임무 분류)   ※ 2026-07-07 추가
 │    └─ duty_notes
 └─ passengers[] (임베디드 리스트, 운항 시점 스냅샷)
      ├─ customer_passenger_id (FK)
      ├─ name_snapshot, contact_snapshot   ※ 운항 당시 값 복사 보존
+     ├─ cabinZone (FWD/MID/AFT)   ※ 2026-07-07 추가
+     ├─ boardingStatus (BOOKED/CHECKED_IN/BOARDED/NO_SHOW/CANCELED)
      ├─ seat_number
      └─ notes
 
@@ -426,6 +492,16 @@ operation_schedule → weight_balance (1:*)
     ├─ calculated_at
     └─ file_metadata_id (파일 링크)
 
+operation_schedule ↘ ofp (N:1, 2026-07-07)   ※ operation_schedule.tripId = ofp.ofpId (FK)
+    ofp (운항계획서, 다중 레그 = Trip)
+    ├─ ofpId (UUID, = 멤버 스케줄의 tripId)
+    ├─ scheduleIds[] (N개 operation_schedule, leg 순번=배열 순서)
+    ├─ version / latestVersion (개정 스냅샷)
+    ├─ totalFuelKg, totalWeightKg (FE 계산 결과)
+    ├─ picConfirmed (PIC 확인 플래그)
+    ├─ confirmedAt (확정 시각) / rejectedAt·rejectReason (반려)
+    └─ file_metadata_id (pdf 링크, server-render)
+
 operation_schedule → daily_operation_log (*:1)
     daily_operation_log (일일 운항 로그)
     ├─ operation_date (UNIQUE)
@@ -451,7 +527,7 @@ aircraft_info (기체)
 ├─ manufacturer, year_of_manufacture
 ├─ max_passengers, max_takeoff_weight
 ├─ home_base_heliport_id (정박지)
-├─ status (AVAILABLE/IN_FLIGHT/MAINTENANCE/GROUNDED)
+├─ status (AVAILABLE/IN_FLIGHT/MAINTENANCE/GROUNDED/RETIRED)   ※ 2026-07-07 RETIRED 추가
 ├─ fuel_type, fuel_capacity
 ├─ last_maintenance_date, next_maintenance_date
 └─ notes
@@ -479,10 +555,13 @@ crew_member → crew_experience (1:*)
 crew_member ↘ operation_schedule.crew_assignments[].crew_member_id (참조)
     (여러 운항에 배정, 동일 시간대 중복 금지)
 
-heliport_info (헬리포트)
+heliport_info (헬리포트, 2026-07-07)
 ├─ heliport_code (UNIQUE, IATA 또는 자체)
-├─ heliport_name, heliport_type (heliport/hospital/private/offshore)
-├─ status (active/inactive)
+├─ heliport_name
+├─ heliportType (REGISTERED/OFF_AIRPORT) — 등록 여부
+├─ heliportSubtype (PUBLIC/PRIVATE/HOSPITAL/MILITARY) — 운영 목적
+├─ heliportForm (SURFACE/ROOFTOP/OFFSHORE) — 물리 형태 (신규)
+├─ status (ACTIVE/INACTIVE)
 ├─ address, latitude, longitude, elevation
 ├─ operating_hours, contact_phone, contact_email
 ├─ remarks
@@ -609,6 +688,8 @@ MAINTENANCE (정비 중) → AVAILABLE (완료)
 GROUNDED (운항 금지) ← 중대 결함
     ↓ (수리 완료)
 AVAILABLE (가용)
+
+RETIRED (퇴역) ← operation_schedule 배정 불가
 ```
 
 **상태별 의미**:
@@ -617,6 +698,9 @@ AVAILABLE (가용)
 - `IN_FLIGHT`: 현재 운행 중
 - `MAINTENANCE`: 정기/비정기 정비 중
 - `GROUNDED`: 안전상 이유로 운항 금지 상태
+- `RETIRED`: 퇴역 항공기 (영구 미배정)¹
+
+> ¹ 2026-07-07 추가. FE 코드 상수(`src/lib/status.ts:FLEET_STATUS`)에는 RETIRED 포함. BE swagger enum 지원 확인 필요.
 
 ### 4.4 customer_company Status (거래처 상태)
 
@@ -647,9 +731,9 @@ INACTIVE (비활성)
 **B-002: 시간대별 중복 배정 금지**
 - 동일 시간대(겹치는 estimated_departure ~ estimated_arrival)에 한 crew_member 가 여러 operation_schedule 의 crew_assignments[] 에 동시 등장할 수 없음
 
-**B-003: PIC 필수, SIC 선택**
-- operation_schedule.crew_assignments[].role 이 'pic' 인 항목은 운항마다 정확히 1건 필수
-- operation_schedule.crew_assignments[].role 이 'sic' 인 항목은 선택 (0~1건)
+**B-003: 기장(C) 필수, 부기장(F)/운항관리사(DISP) 선택**
+- operation_schedule.crew_assignments[].role 이 'C' 인 항목은 운항마다 정확히 1건 필수
+- operation_schedule.crew_assignments[].role 이 'F', 'DISP' 인 항목은 선택 (각 0~1건)
 
 ### 5.2 항공기 배정 규칙 (B-004 ~ B-005)
 
@@ -679,7 +763,7 @@ INACTIVE (비활성)
 
 **B-010: Pending → Planned 자동 전환**
 - operation_schedule 생성 직후 상태는 `PENDING`
-- aircraft_info_id 와 PIC(`crew_assignments[].role='pic'` 항목 1건) 가 모두 배정되면 자동으로 `PLANNED` 로 전환
+- aircraft_info_id 와 기장(C, `crew_assignments[].role='C'` 항목 1건) 가 모두 배정되면 자동으로 `PLANNED` 로 전환
 
 **B-011: Planned → Confirmed 조건부 전환**
 - `PLANNED`에서 `CONFIRMED`로 전환하려면 운항 허가(비행계획서 승인 등)가 완료되어야 함
@@ -689,7 +773,7 @@ INACTIVE (비활성)
 
 **B-013: ATA 기록 시 Finished 전환**
 - operation_schedule.actual_arrival (ATA) 가 기록되면 status 는 자동으로 `FINISHED` 로 전환
-- 이때 crew_assignments[] 에 포함된 PIC 및 SIC 의 crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
+- 이때 crew_assignments[] 에 포함된 기장(C) 및 부기장(F) 의 crew_member.total_flight_hours 자동 갱신 (실제 비행시간 = ATA - ATD)
 
 **B-014: 취소 상태 전환**
 - operation_schedule은 `IN_FLIGHT` 상태를 제외한 모든 상태에서 `CANCELED`로 전환 가능
@@ -721,7 +805,7 @@ INACTIVE (비활성)
 ### 5.7 데이터 무결성 규칙 (B-020 ~ B-022)
 
 **B-020: 비행시간 자동 갱신**
-- operation_schedule.status 가 `FINISHED` 가 되면, crew_assignments[] 에 포함된 PIC 및 SIC 의 crew_member.total_flight_hours 에 실제 비행시간(actual_arrival - actual_departure) 을 추가
+- operation_schedule.status 가 `FINISHED` 가 되면, crew_assignments[] 에 포함된 기장(C) 및 부기장(F) 의 crew_member.total_flight_hours 에 실제 비행시간(actual_arrival - actual_departure) 을 추가
 
 **B-021: 일일 운항 로그 중복 방지**
 - daily_operation_log는 operation_date 필드가 UNIQUE
@@ -750,13 +834,13 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 | Sales Rep | 예약 및 고객사 정보 관리 |
 | Viewer | 대시보드 및 스케줄 조회 (읽기 전용) |
 
-### 6.2 BE 경유 인증 흐름
+### 6.2 BE 경유 인증 흐름 (HttpOnly 쿠키 기반, 2026-07-07)
 
 1. **로그인**: 사용자가 FE 로그인 폼에서 자격증명 제출
-2. **토큰 발급**: 백엔드 `POST /api/v1/auth/login` 에서 JWT 토큰(액세스 토큰, 리프레시 토큰) 반환
-3. **토큰 저장**: FE가 localStorage에 토큰 저장
-4. **토큰 검증**: 모든 API 요청 시 `Authorization: Bearer <token>` 헤더에 포함
-5. **권한 확인**: BE가 토큰의 roles/permissionLevel에서 접근 제어 수행
+2. **토큰 발급**: 백엔드 `POST /api/v1/auth/login` 에서 HttpOnly 쿠키로 JWT 토큰 발급 (`Set-Cookie` 응답 헤더)
+3. **자동 저장**: 브라우저가 HttpOnly 쿠키 자동 저장 (FE JavaScript 접근 불가, XSS 방지)
+4. **자동 전송**: 모든 API 요청 시 쿠키가 자동으로 포함됨 (Bearer 헤더 불필요)
+5. **권한 확인**: BE가 쿠키의 JWT 토큰에서 roles/permissionLevel 확인 후 접근 제어 수행
 
 ### 6.3 권한 관리 원칙
 
@@ -773,8 +857,9 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 
 | 용어       | 영문                                | 설명 | 데이터베이스 매핑 |
 | -------- | --------------------------------- | ----- | --- |
-| 기장       | PIC (Pilot in Command)            | 운항 책임자, 최고 책임 조종사 | operation_schedule.crew_assignments[].role='pic' |
-| 부기장      | SIC (Second in Command)           | 기장을 보조하는 조종사 | operation_schedule.crew_assignments[].role='sic' |
+| 기장       | Captain (C)                       | 운항 책임자, 최고 책임 조종사 | operation_schedule.crew_assignments[].role='C' |
+| 부기장      | First Officer (F)                 | 기장을 보조하는 조종사 | operation_schedule.crew_assignments[].role='F' |
+| 운항관리사   | Dispatcher (DISP)                 | 운항 통제·계획 담당 | operation_schedule.crew_assignments[].role='DISP' |
 | 탑승객      | Passenger (customer_passenger)    | 항공편에 탑승하는 사람 | customer_passenger |
 | 운항 명단    | Flight Manifest                   | 특정 운항의 탑승객 명단 (스냅샷 임베디드) | operation_schedule.passengers[] |
 | 운항편수     | Flight (operation_schedule)       | 출발지에서 목적지까지의 단일 구간 운항 | operation_schedule |
@@ -824,16 +909,30 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 
 ※ aircraft_info.aircraft_type에 저장됨
 
-### 헬기장 유형
+### 헬기장 필드 분류 (2026-07-07)
 
-| 유형 | heliport_type | 설명 | 용도 |
-| --- | --- | --- | --- |
-| 공식 헬기장 | heliport | 공항, 항공사 시설 등 공식 이착륙 시설 | 정기 운항 |
-| 의료 시설 | hospital | 병원, 응급의료센터 헬기장 | 의료 수송, 응급 후송 |
-| 민간 시설 | private | 기업, 호텔, 개인 소유 헬기장 | VIP 운송, 특별 운항 |
-| 해상 플랫폼 | offshore | 석유, 가스 시설 해상 플랫폼 | 해양 작업 인력 운송 |
+헬기장은 3개 독립 축으로 분류됩니다.
 
-※ heliport_info.heliport_type에 저장됨
+**heliportType** (항공청 등록 여부):
+| 값 | 설명 |
+|---|---|
+| REGISTERED | 항공청 등록 정식 헬기장 (Type A) |
+| OFF_AIRPORT | 비정식 이착륙지 (Type B) |
+
+**heliportSubtype** (운영 목적):
+| 값 | 설명 |
+|---|---|
+| PUBLIC | 공공 공항 |
+| PRIVATE | 민간 시설 (기업, 호텔 등) |
+| HOSPITAL | 의료 시설 |
+| MILITARY | 군 시설 |
+
+**heliportForm** (물리 형태, 2026-07-07 신규):
+| 값 | 설명 |
+|---|---|
+| SURFACE | 지표(도로변, 광장, 잔디밭) |
+| ROOFTOP | 옥상 (건물·병원) |
+| OFFSHORE | 해상(석유 플랫폼, 해양 조사) |
 
 
 ---
@@ -857,7 +956,7 @@ AirDeck의 사용자 인증 및 권한 관리는 **백엔드 인증 서버**를 
 ### 8.3 접근 제어 (백엔드 인증 서버 기반)
 
 - 역할 기반 접근 제어 (RBAC): 백엔드가 발급한 JWT 토큰의 `roles[]` / `permissionLevel` 로 인가
-- 인증 흐름: `POST /api/v1/auth/login` → access/refresh 토큰 → FE localStorage → `GET /api/v1/auth/me` 로 `UserInfoResponse` 조회
+- **인증 흐름 (2026-07-07 HttpOnly 쿠키 기반)**: `POST /api/v1/auth/login` → BE가 `Set-Cookie` 헤더로 HttpOnly 쿠키 발급 (자동 저장·전송) → `GET /api/v1/auth/me` 로 `UserInfoResponse` 조회. FE는 localStorage 토큰 사용 금지, 쿠키가 자동으로 API 요청에 포함됨.
 - Pilot: 자신의 operation_schedule 조회만 가능 (생성/수정/삭제 불가)
 - Sales Rep: reservation_contract, customer_company 관리 가능
 - Dispatcher: operation_schedule (crew_assignments[], passengers[] 포함), operation_flightplan 등 운항 관리

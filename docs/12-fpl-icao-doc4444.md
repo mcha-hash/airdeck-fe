@@ -2,17 +2,18 @@
 
 | 항목 | 내용 |
 |---|---|
-| 버전 | 1.0.0 |
+| 버전 | 1.0.1 |
 | 작성일 | 2026-05-12 |
+| 최종 수정일 | 2026-07-07 |
 | 작성자 | junghoon |
-| 대상 독자 | 백엔드 개발자 |
+| 대상 독자 | 백엔드·프론트엔드 개발자 |
 | 관련 자료 | [JSON Schema](./fpl-icao-doc4444.schema.json) |
 
 ## 1. 목적
 
-지금까지 FPL(Flight Plan) 은 BE 가 데이터 저장을 폐기하고 FE 가 zustand draft + PDF 첨부 only 흐름으로 운영해 왔다. **2026-05-12 정책 전환**: FPL 의 ICAO Doc 4444 양식 항목들을 BE 에 영속화하기로 결정. 본 문서는 그 데이터 스키마를 JSON 형식으로 정의해 BE 에 전달한다.
+FPL(Flight Plan) 의 ICAO Doc 4444 Appendix 2 양식 데이터를 BE 에서 영속화하고, **FE 가 생성하는 ATS 비행계획 전문(telegram)** 을 표준화하는 문서. 
 
-스키마 본체는 `docs/fpl-icao-doc4444.schema.json` (JSON Schema draft-07). 본 마크다운은 ICAO 매핑·검증 규칙·자동 채우기 derive 로직·샘플 페이로드를 사람이 읽기 좋게 정리한 보조 문서.
+본 마크다운은 ICAO 매핑·검증 규칙·자동 채우기 derive 로직·단일/다중레그 Field 15/18 조립·샘플 페이로드를 정리한 보조 문서. 스키마 본체는 `docs/fpl-icao-doc4444.schema.json` (JSON Schema draft-07).
 
 ## 2. PK / 라이프사이클
 
@@ -32,10 +33,14 @@
 
 | JSON 키 | ICAO | 값 | 비고 |
 |---|---|---|---|
-| `flightRules` | Item 8a | `I` / `V` / `Y` / `Z` | I:IFR, V:VFR, Y:IFR→VFR, Z:VFR→IFR. 헬기 기본값 `V` |
+| `flightRules` | Item 8a | `I` / `V` / `Y` / `Z` | I:IFR, V:VFR, Y:IFR→VFR, Z:VFR→IFR. 헬기 기본값 `V`. ⚠️ FPL 폼에서는 derived=true 읽기전용, schedule.flightRule 정본 라이브 미러 |
 | `flightType` | Item 8b | `S` / `N` / `G` / `M` / `X` | S:정기, N:비정기, G:일반항공, M:군용, X:기타. 기본값 `G` |
 
-> Item 7 (Aircraft Identification, callsign) 과 Item 9 (Aircraft Type/Number/WTC), Item 10 (Equipment) 은 항공기 마스터(`aircraft_info`) 에서 derive 되므로 폼·스키마 미포함. BE 출력 시 항공기 마스터에서 lookup.
+> **Item 7·9·10 한계**: 
+> - Item 7 (Aircraft Identification, callsign): operation_schedule.callsign 에서 derive
+> - Item 9 (Aircraft Type/Number): operation_schedule.aircraftId 및 aircraft_info.aircraftModel 에서 derive. **WTC(Wake Turbulence) 및 등록기호는 현재 aircraft_info 컬럼 부재** — 항공기 마스터 모델에 추가 필요
+> - Item 10 (Equipment): **현재 aircraft_info 컬럼 부재** — 항공기 마스터 모델에 추가 필요
+> - BE 출력 시 lookup; FE FPL 폼에는 미포함 (향후 aircraft_info 확장 시 추가)
 
 ### 3.2 Item 13 — 출발
 
@@ -80,8 +85,8 @@
 | `personsOnBoard` | Item 19b | int ≥ 0 | crew + passenger 합. `operation_schedule.crew.length + passengers.length` 에서 derive |
 | `emergencyEquipment` | Item 19c~h | 자유 (예: `RV`) | R/U/V/E/S/P/D/M/J/L/F 단일 문자 조합. 기본 `RV` |
 | `pilotInCommand` | Item 19l | 자유 | 기장 이름. `crew_assignments[].role='pic'.crew_member.crewName` 에서 derive |
-| `sarTime` | Item 19a 부속 | `^\d{4}$` | SAR 발동 대기시간. 기본 `0030` (30분) |
-| `remarks` | Item 19k | 자유 | 비고 |
+| `sarTime` | Item 19a 부속 | `^\d{4}$` | SAR 발동 대기시간. 기본 `0030` (30분). ⚠️ **폼 저장만, ATS 전문 미출력** |
+| `remarks` | Item 19k | 자유 | 비고. ⚠️ **폼 저장만, ATS 전문 미출력** |
 | `supplementaryInfo` | Item 19 raw | 자유 | 위 구조화 외 추가 보관 |
 
 ### 3.7 운항 부가 (ICAO 표준 외)
@@ -102,11 +107,11 @@ FE 의 "자동 채우기(Auto-fill)" 버튼은 다음 소스에서 빈 필드만
 
 | Source | 채워지는 필드 |
 |---|---|
-| `operation_schedule` | `departureAerodrome` / `destinationAerodrome` / `departureTime` / `dof` / `regMark` / `totalEet` (flightTimeMinutes → HHmm) / `personsOnBoard` (crew + passenger 합) |
+| `operation_schedule` | `flightRules` (derived, schedule.flightRule 라이브 미러) / `departureAerodrome` / `destinationAerodrome` / `departureTime` / `dof` / `regMark` / `totalEet` (flightTimeMinutes → HHmm) / `personsOnBoard` (crew + passenger 합) |
 | `aircraft_info` | `cruisingSpeed` (cruiseSpeedKt → `N0XXX`) |
 | `operation_schedule.crew_assignments[]` | `pilotInCommand` (role='pic' 의 crew_member.crewName) |
 | `weight_balance` | `takeoffFuel` (fuelWeight) |
-| 운영자 기본값 (`FLIGHTPLAN_DEFAULTS`) | `flightRules='V'` / `flightType='G'` / `cruisingLevel='A025'` / `route='DCT'` / `emergencyEquipment='RV'` / `operator='AIRDECK'` / `sarTime='0030'` |
+| 운영자 기본값 (`FLIGHTPLAN_DEFAULTS`) | `flightType='G'` / `cruisingLevel='A025'` / `route='DCT'` / `emergencyEquipment='RV'` / `operator='AIRDECK'` / `sarTime='0030'` |
 
 ## 5. 검증 규칙 요약
 
@@ -193,8 +198,111 @@ FE 의 "자동 채우기(Auto-fill)" 버튼은 다음 소스에서 빈 필드만
 - FE 가 데이터 영속화 + PDF 첨부 별도 워크플로우 (현재 FPL 파일 첨부는 `file_metadata.entityType="FPL"` 로 운영 중)
 - BE 가 데이터 기반 PDF 자동 생성도 가능 — Doc 4444 양식 그대로 인쇄용 템플릿 채우기
 
-## 8. 후속 조정 안건
+## 8. ATS 비행계획 전문(telegram) 조립
 
+FPL PDF 는 항상 **ICAO Doc 4444 Appendix 2 전문(telegram)** 을 출력한다. 단일 스케줄은 기존 `buildIcaoFplMessage()` 로직 재사용. 다중레그(연결편)일 때는 아래 확장 규칙 적용.
+
+### 8.1 기본 구조 — AFTN 헤더 + FPL 본문
+
+ATS 제출용 전체 문서는 다음 부분으로 구성:
+
+1. **사내 제출 헤더** (선택사항):
+   - 제목 (기본 "ATS 비행계획서")
+   - Input Time (YYYY-MM-DD HH:mm:ss)
+   - 채널 ID / 콜사인
+   - AFTN 우선순위 / 주소 / DTG / 발신지시자
+
+2. **FPL 본문** (ICAO 표준):
+   - Item 7~19 (기존 `buildIcaoFplMessage` 로직)
+   - **다중레그 확장**:
+     - Item 13: 첫 출발지 (tripStart)
+     - Item 15: 순항속도/고도 + 다중 구간 Field 15 continuation
+     - Item 16: 최종 목적지 + totalEet (마지막 leg 누적)
+     - Item 18: ZZZZ 평문설명 + 구간별 PAX 라인
+     - Item 19: personsOnBoard/endurance/emergencyEquipment
+
+### 8.2 다중레그 (연결편) Field 15 조립 규칙
+
+다중레그 스케줄(tripId ≠ null, legs.length ≥ 2) 인 경우:
+
+```
+Field 15:   <speed><level> DCT <첫구간도착><seg1>/<cum1>
+            <ATS_INDENT>DCT <두번째도착><seg2>/<cum2>
+            ...
+            <ATS_INDENT>DCT <마지막목적지 없음 (Field16 처리)>
+```
+
+- **Segment EET** (`segmentEet`): 해당 구간 ETD → ETA 파생 (분 → HHmm)
+- **Cumulative EET** (`cumulativeEet`): 트립 최초 ETD → 현재 ETA 누적 (분 → HHmm)
+- **마지막 leg 는 Field 16 에 들어가므로 Field 15 계속줄에서 제외, 끝에 DCT** 로 닫음
+- 들여쓰기는 5칸 (`ATS_INDENT = "     "`)
+
+> **EET 불확정 신호**: 구간 EET 가 실제 ETD/ETA 파생값이라 SOP 미확정 시 주석 표기 권장 (eetUncertain=true)
+
+### 8.3 Field 18 — 지점 평문설명 + 구간별 탑승객 (ZZZZ 처리)
+
+Field 18 에 다중레그 구간의 특수 정보 추가:
+
+1. **ZZZZ 사용 시 의무 평문설명**:
+   ```
+   CODE/평문설명
+   RKBE/Incheon International Airport
+   ZZZZ/Coordinate Operations
+   ```
+   - Legs 내 모든 unique 비행장 코드를 iterate → ICAO 4-letter 판정
+   - 비-ICAO 코드 (`/^RK[A-Z]{2}$/` 미매칭) → ZZZZ 로 변환
+   - 중복 코드 제거 (첫 등장만 유지)
+
+2. **구간별 탑승객** (다중레그일 때만):
+   ```
+   PAX/<출발>-<도착> <수>·<출발2>-<도착2> <수2>...
+   ```
+   - 각 구간 fromCode / toCode / paxCount 조합
+   - 빈 필드는 "-" 대체, 0 개수도 포함
+
+### 8.4 Item 19 — personsOnBoard 3자리 zero-pad
+
+```
+P/007
+```
+
+- `personsOnBoard` 값을 정확히 3자리 숫자로 패딩 (crew + passenger 합)
+- BE가 derived createdBy 제공 가능 시 P/ 업데이트 (현재는 FE 계산)
+
+### 8.5 FPL PDF 렌더링 규칙
+
+- **항상 ATS 전문 포함**: FPL 문서 다운로드 시 PDF 헤더에 telegram 전체 문자 출력
+- **모노스페이스 폰트**: 전문은 고정폭 (monospace) 로 렌더 (AFTN 표준)
+- **sarTime / remarks 미출력**: 폼에 저장되지만 전문 본문에는 포함 안 됨 (향후 Item 19 raw 로 가능)
+
+### 8.6 샘플: 다중레그 ATS 전문
+
+```
+ATS 비행계획서
+
+Input Time : 2026-07-07 14:30:00
+CVA5391
+
+(FPL-CVA5391-VG
+-H160/M
+-RKSS1430
+-N0130A025 DCT RKBE0045/0045
+     DCT RKTV0100/0145
+     DCT
+-RKPC0145 RKPK RKTU
+-REG/HL1234 OPR/AIRDECK DOF/260707 SEL/ABCD
+ RKBE/Incheon
+ RKPC/Pohang
+ PAX/RKSS-RKBE 3·RKBE-RKTV 5·RKTV-RKPC 2
+ STS/MEDEVAC
+-E0200 P/010 RV
+-C/JohnDoe )
+```
+
+## 9. 후속 조정 안건
+
+- **WTC / Equipment 컬럼**: aircraft_info 에 Item 9 WTC (L/M/H/J) 및 Item 10 Equipment 필드 추가 시 IcaoFplInput 에도 포함 → 전문 자동 조립 가능.
+- **sarTime / remarks 전문 포함**: 현재는 저장만 하고 ATS 전문에는 미출력. 향후 Item 19 raw 섹션에 추가할지 검토.
 - **status 컬럼 추가 여부**: 현재 본 스키마는 FPL status (DRAFT/FILED/APPROVED/ACTIVE/CLOSED) 를 미포함. BE 가 별도 컬럼/state machine 으로 관리할지, 본 스키마 안에 `status` 추가할지 합의.
 - **version 충돌 정책**: 동시 편집 시 409 + `FPL_VERSION_CONFLICT` 권장 (낙관적 락).
 - **자동채우기 helper 의 server-side 재구현**: 클라이언트가 derive 한 값을 보낸 후, 서버가 schedule/aircraft 최신값으로 재계산해 검증할지 결정.

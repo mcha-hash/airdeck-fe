@@ -2,11 +2,11 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.1.0      |
+| 버전        | 1.2.0      |
 | 작성일      | 2026-04-22 |
-| 최종 수정일 | 2026-04-28 |
+| 최종 수정일 | 2026-07-07 |
 | 작성자      | junghoon   |
-| 기준 ERD    | v2.2.0     |
+| 기준 ERD    | v2.2.0 +   |
 
 ### 참조 문서
 
@@ -61,10 +61,10 @@ customer_company  1 ── *  reservation_contract
 | ----- | ----------------------------------------------------- | -------------------------------------------------------------------- |
 | B-008 | contract CANCELED                                     | 하위 모든 operation_schedule → CANCELED                              |
 | B-009 | 계약 내 모든 operation_schedule FINISHED              | contract → COMPLETED 자동                                            |
-| B-010 | 기체 + PIC(`crew_assignments[].role='pic'`) 배정 완료 | operation PENDING → PLANNED                                          |
+| B-010 | 기체 + 기장(C, `crew_assignments[].role='C'`) 배정 완료 | operation PENDING → PLANNED                                          |
 | B-011 | FPL 승인 완료                                         | PLANNED → CONFIRMED                                                  |
 | B-012 | actual_departure(ATD) 기록                            | CONFIRMED → IN_FLIGHT                                                |
-| B-013 | actual_arrival(ATA) 기록                              | IN_FLIGHT → FINISHED + crew_assignments[] PIC/SIC 비행시간 자동 갱신 |
+| B-013 | actual_arrival(ATA) 기록                              | IN_FLIGHT → FINISHED + crew_assignments[] C/F 비행시간 자동 갱신     |
 | B-014 | (제약) IN_FLIGHT 상태                                 | CANCELED 전환 불가. 그 외 상태에서만 취소 가능                       |
 
 ---
@@ -90,8 +90,10 @@ crew_member  1:N  crew_experience (기종별 자격 보유 이력)
 crew_member  ↘  operation_schedule.crew_assignments[].crew_member_id (임베디드 참조)
 ```
 
-- `operation_schedule.crew_assignments[]` 임베디드 리스트의 `role` 으로 PIC/SIC/CREW 구분
-- **B-003**: `crew_assignments[].role='pic'` 1건 필수 (SIC 는 0~1 선택)
+- `operation_schedule.crew_assignments[]` 임베디드 리스트의 2축 분류:
+  - `role`: C(기장)/F(부기장)/DISP(운항관리사) 3종
+  - `mission`: C/F/S(학생)/T(교관)/H(심사관)/O(관찰자)/DISP 7종 (승무원별 availableMission으로 제한)
+- **B-003**: `crew_assignments[].role='C'` 1건 필수 (F/DISP 는 각 0~1 선택)
 - **B-001**: 배정할 기체의 `aircraft_type` 에 대한 `crew_experience.qualification_status = QUALIFIED` 필수
 - **B-002**: 동일 시간대 한 crew_member 가 여러 operation_schedule 의 crew_assignments[] 에 동시 등장 금지
 
@@ -116,6 +118,7 @@ customer_passenger  ↘  operation_schedule.passengers[].customer_passenger_id (
 | `operation_flightplan` | 1:1                       | FPL. DRAFT→FILED→APPROVED→ACTIVE→CLOSED              |
 | `briefing_sheet`      | 1:1                       | 기상/NOTAM 요약. `weather_cache` 참조(N:0..1)        |
 | `weight_balance`       | **1:N**                   | 재계산 이력 누적. DRAFT→CALCULATED→APPROVED→EXECUTED |
+| `ofp`                 | **N:1** (2026-07-07)      | 운항계획서(Trip). N개 schedule 선택 → 1 OFP (`schedule.tripId = ofp.ofpId` FK). 연료·중량 FE 계산. 확정/반려는 `confirmedAt`/`rejectedAt` 타임스탬프 기반. 서버렌더 pdf 제공 |
 | `daily_operation_log`  | N:1                       | 날짜당 1건(`operation_date` UNIQUE, **B-021**)       |
 | `file_metadata`        | 각 문서와 1:1             | 실파일 메타, `document_type` enum 구분               |
 | `weather_cache`        | briefing_sheet 경유 참조 | 외부 기상 API 캐시, `valid_until`로 유효성 제어      |
@@ -142,16 +145,18 @@ reservation_contract  [DRAFT → CONFIRMED]
   ▼
 operation_schedule  [PENDING]
     ├─ 기체(aircraft_info) 배정 ─┐
-    ├─ crew_assignments[] 에 PIC 추가 ─┴─→ [PLANNED]  (B-010)
-    ├─ crew_assignments[] 에 SIC/Crew 추가 (선택)
-    ├─ passengers[] 에 탑승객 스냅샷 임베디드 (name/contact 복사)
+    ├─ crew_assignments[] 에 기장(C, role='C') 추가 ─┴─→ [PLANNED]  (B-010)
+    ├─ crew_assignments[] 에 부기장(F), 운항관리사(DISP) 추가 (선택)
+    ├─ 각 승무원에 mission 지정 (C/F/S/T/H/O/DISP 중 availableMission)
+    ├─ passengers[] 에 탑승객 스냅샷 임베디드 (name/contact/cabinZone 복사)
     ├─ 헬리포트 인가 검증 (B-019)
     ├─ FPL 승인              → [CONFIRMED] (B-011)
     ├─ briefing_sheet / weight_balance / operation_flightplan 작성
+    │ (선택) operation_schedule N개 선택 → OFP 1개 생성 + 연료·중량 FE 계산
     │
     │ ATD 기록               → [IN_FLIGHT] (B-012)
     │ ATA 기록               → [FINISHED]  (B-013)
-    │     └─ crew_assignments[] PIC/SIC 비행시간 자동 갱신 (B-020)
+    │     └─ crew_assignments[] C/F 비행시간 자동 갱신 (B-020)
     │     └─ daily_operation_log 에 귀속
     │
     ▼ (계약 내 모든 편 FINISHED)
@@ -203,7 +208,13 @@ reservation_contract → [COMPLETED] 자동 전환 (B-009)
 | 헬리포트    | `src/components/resource/heliports/heliports-detail-panel.tsx`    |
 | 승무원      | `src/components/resource/crew/crew-detail-panel.tsx`              |
 | 승무원 경력 | `src/components/resource/crew/crew-experience-section.tsx`        |
+| 승무원 자격유지 (신규 2026-07-07) | `src/lib/crew-currency.ts` |
+| 승무원 근무한도 (신규 2026-07-07) | `src/lib/crew-duty-limit.ts` |
 | 탑승객      | `src/components/resource/passengers/passengers-detail-panel.tsx`  |
+| 운항계획서(OFP) (신규 2026-07-07) | `src/lib/ofp-calc.ts`, `src/lib/ofp-draft.ts`, `src/lib/ofp-pdf.ts` |
+| 연결편(Trip) (신규 2026-07-07) | `src/lib/connected-flights.ts` |
+| 객실 존(CabinZone) (신규 2026-07-07) | `src/lib/cabin-zone.ts` |
+| 문서 관리 (확장 2026-07-07) | `src/services/documents.ts` (12종 문서 타입 + PK 전략) |
 
 서비스 레이어는 모두 `src/services/{도메인}.ts`에 위치하며, TanStack Query 훅과 에러 처리(`ApiError`, `apiClient`) 규약을 따른다.
 
@@ -213,6 +224,6 @@ reservation_contract → [COMPLETED] 자동 전환 (B-009)
 
 | 항목        | 내용                                                                    |
 | ----------- | ----------------------------------------------------------------------- |
-| 최종 검토일 | 2026-04-28                                                              |
+| 최종 검토일 | 2026-07-07                                                              |
 | 갱신 트리거 | ERD 버전 변경, 비즈니스 규칙(B-00x) 추가/변경, 새 도메인 엔티티 추가 시 |
 | 담당자      | junghoon                                                                |

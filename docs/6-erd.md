@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 2.6.0      |
+| 버전        | 2.8.0      |
 | 작성일      | 2026-04-20 |
-| 최종 수정일 | 2026-06-11 |
+| 최종 수정일 | 2026-07-07 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -28,6 +28,7 @@
 | 2.5.0 | 2026-06-11 | junghoon | **전면 갱신** — PK 비즈니스 키 완성(registration_no/employee_no/business_no/email/heliport_code/contract_no), operation_schedule → `operational_schedule` 테이블명, crew_assignments/passengers → JSONB embed (CrewResponse/SchedulePassengerEntry), crew role PIC/SIC/MECHANIC (소문자 폐기), 문서 엔티티 1:N+version 이력(fplId/wbId/briefingSheetId는 합성 필드), daily_operation_log 필드 전면 갱신(morning/day/evening/night_duty_summary 폐기, totalFlights/completedFlights/cancelledFlights/delayedFlights/totalFlightTime/totalPassengers/totalFuelConsumed/weatherSummary/issues/remarks/dutyDispatcher/dutyManager/standbyCrew/notamInfo/handoverNotes 신설). 신규 엔티티 추가: military_permit(permitNo PK)/waypoint(waypointCode PK)/ops_clearance(clearanceNo PK)/project_issue(UUID PK). SchedulePassengerEntry 필드 정합(passengerId/passengerName/passengerWeight/baggageWeight/seatNo/boardingStatus), CrewResponse 역할 enum 정합(PIC/SIC/MECHANIC). |
 | 2.6.0 | 2026-06-11 | junghoon | BE swagger sync (2026-06-11) — project_issue 엔티티 완전 제거, vip_type 신규 엔티티 추가(PK=code 자연키, customer_passenger FK), operational_schedule divert 필드 추가(divertedYn/divertReason, PATCH /operational-schedules/{id}/divert endpoint), customer_passenger vip_type FK 추가, document_type enum AIRWORTHINESS_CERTIFICATE 추가(감항증명서, 11종 합계). |
 | 2.7.0 | 2026-06-23 | junghoon | BE swagger sync (2026-06-23) — operational_schedule 에 `flight_rule`(I/V/Y/Z, ICAO FPL Field 8, flightplan.flight_rules 동기화 소유처)·`flight_type`(FERRY/NORMAL, W&B 수하물 기본값 기준) 신규, passenger_count 의미 명확화(passenger_list 자동 카운트 정본 + manual override). §3.10 표·mermaid 동시 갱신. 그 외(ERD 미모델링): enum 통합 카탈로그 endpoint(`/api/v1/enums`, 개별 flight-rules endpoint deprecated), crew duty-time/flight-duty-time/duty-limits(FDP) endpoint, route_segment_defaults 신규 엔티티(CRUD+lookup), heliports/types·crew-members/roles 옵션 endpoint — 후속 개정에서 §3.x 모델링 검토. tsc 0(non-breaking, 삭제 스키마 0). |
+| 2.8.0 | 2026-07-07 | junghoon | **BE swagger sync (2026-07-07)** — 신규 엔티티 2종: operational_flight_plan(OFP/Trip, id/ofpNo/revision/releasedAt/confirmedAt/dispatcherId/picId/aircraftRegNo/picConfirmed/mel/remarks/version/latestVersion/rejectedAt/rejectReason/rejectedBy/scheduleIds[]/legs[]/members[]), route_segment_defaults(id/departureHeliportCode/arrivalHeliportCode/defaultFuelKg/remark). operational_schedule 필드 추가: tripId/legSequence/isTerminalLeg/restStartAt/restEndAt/engineOn/engineOff/dutyReportTime/briefingTime/crewFlightMinutes/flightDutyMinutes/dutyMinutes. crew_member 필드 추가: availableMission[]/hatecrew[]/ratedAircraftTypes[]. crew_list JSONB 임베디드 필드: mission/dutyLimit(nested). daily_operation_log Tier1 필드 추가(총 7종): dispatcherShifts/flightCrewRoster/regularRouteNotes/trainingCheckNotes/charterNotes/departureWeather/enrouteDestWeather. heliport_info 필드 3종 신규: heliportType(enum), heliportSubtype(enum), heliportForm(enum). document_type enum OFP 추가(12종). DocumentResponse ofpId FK 추가. §3.x 표·mermaid·§6 enum 동시 갱신. |
 
 ---
 
@@ -43,6 +44,8 @@ erDiagram
     customer_passenger }o..o{ operational_schedule : "boards (passenger_list JSONB)"
 
     %% 운항 도메인
+    operational_flight_plan ||--o{ operational_schedule : "contains_legs (1:N)"
+    operational_schedule ||--o{ operational_flight_plan : "belongs_to_ofp (FK tripId, nullable)"
     operational_schedule ||--o{ flightplan : "has (1:N + version)"
     operational_schedule ||--o{ weight_balance : "documents (1:N + version)"
     operational_schedule ||--o{ briefing_sheet : "has (1:N + version)"
@@ -57,6 +60,8 @@ erDiagram
     heliport_info ||--o{ operational_schedule : "origin"
     heliport_info ||--o{ operational_schedule : "destination"
     heliport_info ||--o{ military_permit : "permits"
+    heliport_info ||--o{ route_segment_defaults : "departure_point"
+    heliport_info ||--o{ route_segment_defaults : "arrival_point"
     waypoint ||--o{ military_permit : "sequence"
 
     %% 운항 허가
@@ -155,6 +160,8 @@ erDiagram
 
 ```mermaid
 erDiagram
+    operational_flight_plan ||--o{ operational_schedule : "contains_legs (1:N)"
+    operational_schedule ||--o{ operational_flight_plan : "belongs_to_ofp (FK tripId, nullable)"
     operational_schedule ||--o{ flightplan : "has (1:N + version)"
     operational_schedule ||--o{ weight_balance : "documents (1:N + version)"
     operational_schedule ||--o{ briefing_sheet : "has (1:N + version)"
@@ -162,12 +169,49 @@ erDiagram
     aircraft_info ||--o{ operational_schedule : "operates"
     heliport_info ||--o{ operational_schedule : "origin"
     heliport_info ||--o{ operational_schedule : "destination"
+    heliport_info ||--o{ route_segment_defaults : "departure_point"
+    heliport_info ||--o{ route_segment_defaults : "arrival_point"
     reservation_contract ||--o{ operational_schedule : "produces"
     weather_cache ||--o{ briefing_sheet : "references"
+
+    operational_flight_plan {
+        uuid id PK
+        string ofp_no
+        string revision
+        datetime released_at
+        datetime confirmed_at
+        string dispatcher_id
+        string pic_id
+        string aircraft_reg_no
+        boolean pic_confirmed
+        string mel
+        string remarks
+        int version
+        int latest_version
+        datetime rejected_at
+        string reject_reason
+        string rejected_by
+        string created_by
+        datetime created_at
+        datetime updated_at
+    }
+
+    route_segment_defaults {
+        uuid id PK
+        string departure_heliport_code FK "heliportCode"
+        string arrival_heliport_code FK "heliportCode"
+        int default_fuel_kg
+        string remark
+        datetime created_at
+        datetime updated_at
+    }
 
     operational_schedule {
         uuid id PK
         string schedule_no
+        uuid trip_id FK "operational_flight_plan (nullable)"
+        int leg_sequence "Trip 내 순번 (nullable)"
+        boolean is_terminal_leg "Trip 마지막 leg 여부"
         string aircraft_id FK "registrationNo"
         string departure_heliport_id FK "heliportCode"
         string arrival_heliport_id FK "heliportCode"
@@ -177,7 +221,14 @@ erDiagram
         time eta
         time atd
         time ata
+        time engine_on
+        time engine_off
+        time duty_report_time
+        time briefing_time
         int flight_time_minutes
+        int crew_flight_minutes
+        int flight_duty_minutes
+        int duty_minutes
         string status
         string cancel_reason
         decimal departure_fuel
@@ -193,8 +244,8 @@ erDiagram
         string callsign
         string route_description
         string memo
-        jsonb crew_list "임베디드: CrewResponse[]"
-        jsonb passenger_list "임베디드: SchedulePassengerEntry[]"
+        jsonb crew_list "임베디드: CrewResponse[]. role/mission/dutyLimit 포함"
+        jsonb passenger_list "임베디드: SchedulePassengerEntry[]. cabinZone(FWD/MID/AFT) 추가"
         string created_by
         int version_no
         datetime created_at
@@ -303,6 +354,13 @@ erDiagram
         string standby_crew
         string notam_info
         string handover_notes
+        string dispatcher_shifts "신규 Tier1"
+        string flight_crew_roster "신규 Tier1"
+        string regular_route_notes "신규 Tier1"
+        string training_check_notes "신규 Tier1"
+        string charter_notes "신규 Tier1"
+        string departure_weather "신규 Tier1"
+        string enroute_dest_weather "신규 Tier1"
         string created_by
         string updated_by
         datetime created_at
@@ -320,6 +378,8 @@ erDiagram
     heliport_info ||--o{ clearance : "grants"
     heliport_info ||--o{ operational_schedule : "serves"
     heliport_info ||--o{ military_permit : "permits"
+    heliport_info ||--o{ route_segment_defaults : "departure_point"
+    heliport_info ||--o{ route_segment_defaults : "arrival_point"
     waypoint ||--o{ military_permit : "sequence"
 
     aircraft_info {
@@ -359,6 +419,9 @@ erDiagram
         string crew_name
         string name_en
         string crew_role
+        string[] available_mission "수행 가능 임무 목록"
+        string[] hate_crew "언매칭 승무원 employee_no[]"
+        string[] rated_aircraft_types "담당 기종 목록"
         string license_type
         string license_no
         date license_expiry
@@ -402,8 +465,9 @@ erDiagram
         string heliport_code PK
         string id "호환 shim (= heliport_code)"
         string heliport_name
-        string heliport_type
-        string category
+        string heliport_type "enum: REGISTERED/OFF_AIRPORT"
+        string heliport_subtype "enum: PUBLIC/PRIVATE/HOSPITAL/MILITARY (신규)"
+        string heliport_form "enum: SURFACE/ROOFTOP/OFFSHORE (신규)"
         string icao_code
         string region
         string address
@@ -675,7 +739,10 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | id              | String       | -                | 호환 shim (= employee_no)            |
 | crew_name       | String       | NOT NULL         | 성명                                 |
 | name_en         | String       | -                | 영문명                               |
-| crew_role       | String       | -                | 직급                                 |
+| crew_role       | String       | -                | 직급 (⚠️ BE api.ts: C/F/S/T/H/O/DISP 7종. FE는 role 3종+mission 축으로 사용, BE swagger 정정 대기) |
+| available_mission | String[]   | -                | 수행 가능 임무 목록 (MEDEVAC/CARGO 등) (신규 v2.8.0) |
+| hate_crew       | String[]     | -                | 함께 운항 배정되면 안 되는 상대 승무원 employee_no[] (언매칭) (신규 v2.8.0) |
+| rated_aircraft_types | String[] | -                | 담당 기종 목록 (AW139/EC225 등) (신규 v2.8.0) |
 | license_type    | String(Enum) | NOT NULL         | 면허 종류 (ATPL, CPL, PPL 등)       |
 | license_no      | String       | NOT NULL         | 면허 번호                            |
 | license_expiry  | Date         | NOT NULL         | 면허 만료일                          |
@@ -727,8 +794,9 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | heliport_code   | String       | PK, UNIQUE       | 헬리포트 코드 (자연키, ICAO/IATA/내부)   |
 | id              | String       | -                | 호환 shim (= heliport_code)              |
 | heliport_name   | String       | NOT NULL         | 헬리포트명                               |
-| heliport_type   | String(Enum) | -                | 유형 (PUBLIC, PRIVATE, HOSPITAL, MILITARY 등) |
-| category        | String(Enum) | -                | 분류 (REGISTERED=Type A·정규/ICAO, OFF_AIRPORT=Type B·장외) |
+| heliport_type   | String(Enum) | -                | 등록 분류 (REGISTERED=Type A·정규/ICAO, OFF_AIRPORT=Type B·장외) (신규 v2.8.0 네이밍 정정, 구 category) |
+| heliport_subtype | String(Enum)| -                | 운영 목적 (PUBLIC, PRIVATE, HOSPITAL, MILITARY 등) (신규 v2.8.0) |
+| heliport_form   | String(Enum) | -                | 형태 (SURFACE, ROOFTOP, OFFSHORE) (신규 v2.8.0) |
 | icao_code       | String       | -                | ICAO 4-Letter Code (Type A 전용)        |
 | region          | String       | -                | 지역                                     |
 | address         | String       | -                | 주소                                     |
@@ -777,6 +845,11 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | ----------------------- | ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | id                      | UUID         | PK                           | 운항 스케줄 고유 ID                                                                                                |
 | schedule_no            | String       | -                            | 스케줄 번호                                                                                                        |
+| trip_id                | UUID         | FK → operational_flight_plan | OFP(Trip) 연결 ID (nullable, 단독 운항 시 null)                                                                  |
+| leg_sequence           | Int          | -                            | Trip 내 leg 순번 (1-based). null=미편성 (신규 v2.8.0)                                                            |
+| is_terminal_leg        | Boolean      | -                            | Trip 내 마지막 leg 여부 (= max legSequence) (신규 v2.8.0)                                                        |
+| rest_start_at          | LocalTime    | -                            | Trip 연결편 휴식 시작 시각 (신규 v2.8.0)                                                                        |
+| rest_end_at            | LocalTime    | -                            | Trip 연결편 휴식 종료 시각 (신규 v2.8.0)                                                                        |
 | aircraft_id            | String       | FK → aircraft_info, NOT NULL | 기체 자연키 (registration_no)                                                                                     |
 | departure_heliport_id  | String       | FK → heliport_info, NOT NULL | 출발지 헬리포트 코드                                                                                               |
 | arrival_heliport_id    | String       | FK → heliport_info, NOT NULL | 목적지 헬리포트 코드                                                                                               |
@@ -786,7 +859,14 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | eta                    | LocalTime    | NOT NULL                     | 예정 도착 시각                                                                                                     |
 | atd                    | LocalTime    | -                            | 실제 출발 시각 (ATD)                                                                                               |
 | ata                    | LocalTime    | -                            | 실제 도착 시각 (ATA)                                                                                               |
+| engine_on              | LocalTime    | -                            | 엔진 시작 시각 (신규 v2.8.0)                                                                                     |
+| engine_off             | LocalTime    | -                            | 엔진 정지 시각 (신규 v2.8.0)                                                                                     |
+| duty_report_time       | LocalTime    | -                            | 출두 시각 (신규 v2.8.0)                                                                                          |
+| briefing_time          | LocalTime    | -                            | 브리핑 시각 (신규 v2.8.0)                                                                                        |
 | flight_time_minutes    | Int          | -                            | 예정 비행 시간 (분)                                                                                                |
+| crew_flight_minutes    | Int          | -                            | 승무원 비행 시간 (분) (신규 v2.8.0)                                                                              |
+| flight_duty_minutes    | Int          | -                            | 비행근무 시간 (분) (신규 v2.8.0)                                                                                 |
+| duty_minutes           | Int          | -                            | 전체 근무 시간 (분) (신규 v2.8.0)                                                                                |
 | status                 | String(Enum) | NOT NULL                     | 운항 상태 (PENDING, PLANNED, CONFIRMED, IN_FLIGHT, FINISHED, CANCELED)                                            |
 | flight_rule            | String(Enum) | nullable                     | 비행 규칙 (I/V/Y/Z = IFR/VFR/IFR→VFR/VFR→IFR). ICAO FPL Field 8. flightplan.flight_rules 동기화 소유처 (신규 v2.7.0) |
 | flight_type            | String(Enum) | nullable / 미지정 시 NORMAL  | 운항 유형 (FERRY/NORMAL). W&B 수하물 기본값 자동 선택 기준 (신규 v2.7.0)                                          |
@@ -802,7 +882,7 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | callsign               | String       | -                            | 콜사인                                                                                                             |
 | route_description      | String       | -                            | 경로 설명                                                                                                          |
 | memo                   | String       | -                            | 운항 기록 메모                                                                                                     |
-| crew_list              | JSONB Array  | -                            | 임베디드 승무원 배정 리스트. 항목: CrewResponse (crewId/role/assignedAt/assignedBy). PIC 1건 필수(B-003), SIC 0~1건. |
+| crew_list              | JSONB Array  | -                            | 임베디드 승무원 배정 리스트. 항목: CrewResponse (crewId/role/mission/dutyLimit/assignedAt/assignedBy). mission=수행 임무 선택(nullable). dutyLimit=DutyLimitResponse nested (신규 v2.8.0). |
 | passenger_list         | JSONB Array  | -                            | 임베디드 탑승객 리스트. 항목: SchedulePassengerEntry (passengerId/passengerName/passengerWeight/baggageWeight/seatNo/cabinZone/boardingStatus). cabinZone: FWD\|MID\|AFT\|null (W&B 객실 구역). B-016 스냅샷 보존. |
 | created_by             | String       | -                            | 최초 등록자                                                                                                        |
 | version_no             | Int          | -                            | 낙관적 락 버전 (PUT 수정 시 동봉하여 충돌 감지)                                                                     |
@@ -816,8 +896,12 @@ VIP 승객 카테고리 (신규 v2.6.0).
 - `crew` (CrewResponse[]): crew_list JSONB 합성 응답
 - `passengers` (SchedulePassengerEntry[]): passenger_list JSONB 합성 응답
 
-**비고 (v2.6.0)**:
+**비고 (v2.8.0)**:
 - `diverted_yn` / `divert_reason` 는 회항(목적지 변경) 정보. PATCH `/operational-schedules/{id}/divert` endpoint 로만 갱신. delayReason endpoint 와 동일 패턴으로 상태 무관 (어느 상태에서든 허용).
+- `tripId` / `leg_sequence` / `is_terminal_leg` / `rest_start_at` / `rest_end_at` 는 OFP(Trip) 편성 시 자동 채번/설정. Trip 없는 단독 운항은 tripId=null, leg_sequence=null.
+- `engine_on`, `engine_off`, `duty_report_time`, `briefing_time` 는 운항 실적 기록. PATCH `/operational-schedules/{id}/engine-times` endpoint 로 저장 (신규 v2.8.0).
+- `crew_flight_minutes`, `flight_duty_minutes`, `duty_minutes` 는 파생 필드로 crew_list 기반 누적 계산 (FOM 2.8.1 적용).
+- `crew_list` 의 CrewResponse에 `mission` (수행 임무, nullable) 과 `dutyLimit` (근무시간 한도 검증, nested) 추가 (신규 v2.8.0).
 
 ### 3.11 flightplan (비행 계획서)
 
@@ -938,6 +1022,13 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | standby_crew         | String   | -                  | 대기 승무원 (JSON) |
 | notam_info           | String   | -                  | NOTAM 정보 요약    |
 | handover_notes       | String   | -                  | 인수인계 메모      |
+| dispatcher_shifts    | String   | -                  | 디스패처 교대조 (신규 v2.8.0 Tier1) |
+| flight_crew_roster   | String   | -                  | 편조·비행승무원 배정 현황 (신규 v2.8.0 Tier1) |
+| regular_route_notes  | String   | -                  | 노선별 특이사항 (신규 v2.8.0 Tier1) |
+| training_check_notes | String   | -                  | 훈련/정기검사 항목 (신규 v2.8.0 Tier1) |
+| charter_notes        | String   | -                  | 전세운송 현황 (신규 v2.8.0 Tier1) |
+| departure_weather    | String   | -                  | 출발지 기상 (신규 v2.8.0 Tier1) |
+| enroute_dest_weather | String   | -                  | 경로/도착지 기상 (신규 v2.8.0 Tier1) |
 | created_by           | String   | -                  | 작성자             |
 | updated_by           | String   | -                  | 수정자             |
 | created_at           | DateTime | NOT NULL           | 생성 일시          |
@@ -1066,6 +1157,64 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 | time      | DateTime     | NOT NULL | 호출 시각                                     |
 | context   | JSON         | -        | 추가 컨텍스트 (자유 key/value)                |
 
+### 3.22 operational_flight_plan (운항 비행계획서 — OFP/Trip)
+
+**신규 v2.8.0**. 운항 스케줄 N건을 연결편(Trip)으로 묶은 운항비행계획서(OFP).
+
+| 필드명              | 타입         | 제약조건         | 설명                                                                                   |
+| ------------------- | ------------ | ---------------- | -------------------------------------------------------------------------------------- |
+| id                  | UUID         | PK               | OFP 고유 ID                                                                            |
+| ofp_no              | String       | -                | OFP 번호 (예: OFP-20260701-001)                                                       |
+| revision            | String       | -                | 개정판 (예: A, B)                                                                      |
+| released_at         | DateTime     | -                | 발행 시각                                                                              |
+| confirmed_at        | DateTime     | -                | 확정 시각 (PIC 승인)                                                                  |
+| dispatcher_id       | String       | -                | 담당 디스패처 사원번호                                                                |
+| pic_id              | String       | -                | PIC 사원번호                                                                           |
+| aircraft_reg_no     | String       | FK → aircraft_info | 항공기 등록번호                                                                        |
+| pic_confirmed       | Boolean      | -                | PIC 확인 여부                                                                         |
+| mel                 | String       | -                | MEL/CDL (Minimum Equipment List / Configuration Deviation List)                       |
+| remarks             | String       | -                | 특별 주의사항                                                                         |
+| version             | Int          | -                | 현재 스냅샷 버전 번호 (미지정 조회 = 최신)                                           |
+| latest_version      | Int          | -                | 최신 버전 번호 (저장 횟수, append-only)                                              |
+| rejected_at         | DateTime     | -                | 반려 시각 (미반려 시 null)                                                           |
+| reject_reason       | String       | -                | 반려 사유                                                                              |
+| rejected_by         | String       | -                | 반려 처리자                                                                            |
+| created_by          | String       | -                | 작성자                                                                                 |
+| created_at          | DateTime     | NOT NULL         | 생성 일시                                                                              |
+| updated_at          | DateTime     | NOT NULL         | 수정 일시                                                                              |
+
+**응답 합성 필드** (DB 컬럼 없음):
+- `scheduleIds` (UUID[]): 편성된 운항 스케줄 ID 목록 (leg 순서)
+- `legs` (OfpLeg[]): leg 별 비행계획 입력값 (9필드: rule/refuelKg/altitudeFt/groundTempC/groundSpeedKt/distanceNm/pax/cargoKg/taxiFuelKg)
+- `members` (ScheduleResponse[]): Trip 멤버 스케줄 (leg 순서, tripId/legSequence/isTerminalLeg/restStartAt 파생 포함)
+- `code` (String): 검증 결과 코드 (GROUP_OK 또는 GROUP_TIME_OVERLAP 등)
+- `valid` (Boolean): 유효 여부
+- `message` (String): 검증 실패 메시지 (valid=false 일 때)
+
+**비고**:
+- Trip 구성 운항들은 `operational_schedule.trip_id` FK로 연결, 같은 항공기 기체로 운항.
+- 저장 PATCH `/ofps/{id}` 시 새 버전 생성 (append-only, reverse 불가).
+- PDF 생성 GET `/ofps/{id}/pdf` (서버 렌더, 임시 보관).
+- Confirm/Reject는 전용 endpoint (PUT `/ofps/{id}/confirm`, `/ofps/{id}/reject`).
+
+### 3.23 route_segment_defaults (노선 연료 기본값)
+
+**신규 v2.8.0**. 출발지→도착지 노선별 연료 기본값 관리.
+
+| 필드명                   | 타입     | 제약조건         | 설명                                     |
+| ------------------------ | -------- | ---------------- | ---------------------------------------- |
+| id                       | UUID     | PK               | 기본값 ID                                |
+| departure_heliport_code  | String   | FK → heliport_info | 출발 헬리포트 코드 (자연키 구성요소)    |
+| arrival_heliport_code    | String   | FK → heliport_info | 도착 헬리포트 코드 (자연키 구성요소)    |
+| default_fuel_kg          | Int      | -                | 연료 기본값 (kg)                         |
+| remark                   | String   | -                | 비고 (노선명 등)                        |
+| created_at               | DateTime | NOT NULL         | 생성 일시                                |
+| updated_at               | DateTime | NOT NULL         | 수정 일시                                |
+
+**비고**:
+- CRUD + Lookup endpoint (`GET /route-segment-defaults/lookup?dep=RKSS&arr=RKSW`).
+- operational_schedule.departure_fuel 자동 입력값 (작성자가 수정 가능).
+
 ---
 
 ## 4. 관계 명세
@@ -1089,6 +1238,9 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 | heliport_info → military_permit                      | 1 : \*       | 헬리포트는 여러 군허가를 가질 수 있음 (신규 v2.5.0)                                                                           |
 | waypoint ↔ military_permit.waypoint_sequence         | _ : _        | 군허가 경로의 웨이포인트 시퀀스 참조 (신규 v2.5.0)                                                                            |
 | weather_cache → briefing_sheet                       | \* : 0..1    | 기상 캐시는 브리핑에 참조될 수 있음                                                                                           |
+| operational_flight_plan → operational_schedule       | 1 : \*       | **v2.8.0**: OFP(Trip) 1건이 여러 운항 편을 연결편 leg로 보유 (`operational_schedule.trip_id`, nullable, 단독 운항 허용)      |
+| heliport_info → route_segment_defaults (departure)   | 1 : \*       | **v2.8.0**: 헬리포트는 출발지로 여러 노선의 연료 기본값을 설정 가능                                                           |
+| heliport_info → route_segment_defaults (arrival)     | 1 : \*       | **v2.8.0**: 헬리포트는 도착지로 여러 노선의 연료 기본값을 설정 가능                                                           |
 
 ---
 
@@ -1221,11 +1373,17 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - 429-GX: Bell 429-GX
 - (조직에서 정의한 다른 기종 추가)
 
-**crew_role** (operational_schedule.crew_list[].role) — v2.5.0 대문자 정규화
+**crew_role** (CrewResponse.role, crew_member.crew_role) — v2.5.0 대문자 정규화
 
-- PIC: Pilot in Command (기장)
-- SIC: Second in Command (부기장)
-- MECHANIC: 정비사/기술진
+**⚠️ v2.8.0 API 현황**: BE api.ts는 7종 유지: C/F/S/T/H/O/DISP. FE는 3종 축소(C=기장/F=부기장/DISP=관리사) + mission 축 7종으로 사용. BE swagger 정정 대기.
+
+- C: 기장 (Pilot in Command)
+- F: 부기장 (First Officer)
+- S: 학생 (Student)
+- T: 교관 (Instructor)
+- H: 심사관 (Check Pilot)
+- O: 관찰자 (Observer)
+- DISP: 운항관리사 (Dispatcher)
 
 **license_type** (crew_member.license_type)
 
@@ -1255,14 +1413,30 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - COMPLETED: 완료
 - CANCELED: 취소
 
-**heliport_type**
+**heliport_type** (heliport_info.heliport_type) — v2.8.0 네이밍 정정
+
+등록 분류 (ICAO FPL Field 3 기준):
+
+- REGISTERED: Type A, 정규 헬리포트 (ICAO icao_code 보유)
+- OFF_AIRPORT: Type B, 장외 헬리포트 (임시/비정규)
+
+**heliport_subtype** (heliport_info.heliport_subtype) — 신규 v2.8.0
+
+운영 목적 (type과 독립 축):
 
 - PUBLIC: 공식 헬기장 (공항, 항공사 시설)
 - PRIVATE: 민간 시설 헬기장 (기업, 호텔)
 - HOSPITAL: 의료 시설 헬기장 (병원, 응급의료센터)
 - MILITARY: 군용 헬리포트
-- AIRPORT: 공항
 - (자유 분류 가능)
+
+**heliport_form** (heliport_info.heliport_form) — 신규 v2.8.0
+
+물리적 형태 (type/subtype과 독립 축):
+
+- SURFACE: 지표면 (평탄지 또는 확정 패드)
+- ROOFTOP: 건물 옥상
+- OFFSHORE: 해상 플랫폼
 
 **heliport_status**
 
@@ -1312,6 +1486,27 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - SUSPENDED: 거래 중단
 - INACTIVE: 비활성
 
+**flight_rule** (operational_schedule.flight_rule, flightplan.flight_rules) — v2.7.0 신규
+
+ICAO FPL Field 8 비행 규칙 (4자 단일값):
+
+- I: Instrument Flight Rules (계기 비행)
+- V: Visual Flight Rules (시계 비행)
+- Y: VFR→IFR transition (시계에서 계기로 전환)
+- Z: IFR→VFR transition (계기에서 시계로 전환)
+
+⚠️ **확인 필요**: crew-currency-be-fields에서는 VFR/IFR/SVFR로 표기. BE 명세 정합 필요.
+
+**mission** (CrewResponse.mission, crew_member.available_mission[]) — 신규 v2.8.0
+
+BE swagger(api.ts)는 `mission`/`availableMission`을 **자유 문자열**로 직렬화하며 고정 enum 을 정의하지 않는다(예시값 `MEDEVAC`, `CARGO`). FE 는 `src/lib/status.ts` `MISSION_TYPE` 로 다음 7종 분류 체계를 사용한다:
+
+- C: 기장 / F: 부기장 / S: 학생 / T: 교관 / H: 심사관 / O: 관찰자 / DISP: 운항관리사
+
+⚠️ **확인 필요**: BE swagger 예시(MEDEVAC/CARGO)와 FE 코드 분류(C/F/S/T/H/O/DISP)가 상충. mission 코드 체계 확정은 BE 정합 필요([crew-role-mission-be-fields.md] 참조).
+
+(조직에서 추가 정의 가능. `crew_member.available_mission[]` 선택 리스트로 관리)
+
 **boarding_status** (SchedulePassengerEntry.boardingStatus)
 
 - BOOKED: 예약됨
@@ -1325,7 +1520,7 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - INTERNAL: 내부 승무원
 - EXTERNAL: 외부 계약 승무원
 
-**document_type** (DocumentResponse.type) — v2.6.0 통합 11종
+**document_type** (DocumentResponse.type) — v2.8.0 통합 12종
 
 - FPL: 비행계획서
 - WB: 중량평형
@@ -1338,6 +1533,7 @@ HTTP 트랜잭션 단위의 raw 로그 (endpoint × action × targetId, 관계 �
 - FLIGHT_EXPERIENCE_RETENTION: 비행경험유지증명서
 - PASSENGER_MANIFEST: 탑승객 명단
 - AIRWORTHINESS_CERTIFICATE: 감항증명서 (신규 v2.6.0)
+- OFP: 운항 비행계획서 (신규 v2.8.0)
 
 **event_category** (system_event_log.event_category)
 

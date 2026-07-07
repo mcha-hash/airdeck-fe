@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.0.0      |
+| 버전        | 1.0.1      |
 | 작성일      | 2026-06-11 |
-| 최종 수정일 | 2026-06-11 |
+| 최종 수정일 | 2026-07-07 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -30,9 +30,9 @@ US-<MODULE>-<NNN>
 
 | 접두사     | 모듈           | 접두사     | 모듈                     |
 | ---------- | -------------- | ---------- | ------------------------ |
-| `US-AUTH`  | 인증/세션      | `US-RSC`   | 리소스 (8종 서브모듈)    |
-| `US-LAYOUT`| 전역 레이아웃  | `US-DOC`   | 문서 (11종 양식 + 관리)  |
-| `US-DASH`  | 대시보드       | `US-SET`   | 설정 (사용자/역할/시스템)|
+| `US-AUTH`  | 인증/세션      | `US-RSC`   | 리소스 (10종 서브모듈)   |
+| `US-LAYOUT`| 전역 레이아웃  | `US-DOC`   | 문서 (12종 양식 + 관리)  |
+| `US-DASH`  | 대시보드       | `US-SET`   | 설정 (사용자/역할/시스템) |
 | `US-RES`   | 전세 예약      | `US-LOG`   | 이벤트/트랜잭션 로그     |
 | `US-SCH`   | 운항 스케줄    | `US-CRW`   | 승무원 스케줄            |
 | `US-FLT`   | 기단 스케줄    |            |                          |
@@ -167,7 +167,7 @@ US-<MODULE>-<NNN>
 - **기대결과**:
   - 활성 경로는 파란 배경+텍스트 강조, Chevron 90도 회전
   - 권한 없는 모듈 메뉴는 숨김(`canRead`)
-  - 메뉴 트리: 대시보드 / 예약 / 운항 스케줄 / 기단 스케줄 / 승무원 스케줄 / 리소스(거래처·크루·기체·헬리포트·웨이포인트·군허가·운항허가·승객) / 문서(운항일지·FPL·W&B·브리핑·로그북·탑승객명단·이착륙허가·비행경험증명·비행경력증명·비행경험보유·관리) / 이벤트 로그 / 트랜잭션 로그 / 설정(사용자·역할·시스템·사용자설정·VIP유형)
+  - 메뉴 트리: 대시보드 / 전세 운송 / 운항 스케줄 / 기단 스케줄 / 승무원 스케줄 / 리소스(거래처·크루·기체·헬리포트·웨이포인트·군허가·운항허가·승객·VIP유형·연료기본값) / 문서(운항일지·운항FPL·W&B·브리핑·로그북·탑승객명단·이착륙허가·비행경험증명·비행경력증명·비행경험보유·관리) / 이벤트 로그 / 트랜잭션 로그 / 설정(사용자·역할·시스템·사용자설정·세션모니터링)
 
 ### US-LAYOUT-004 — 토스트 히스토리 팝오버
 
@@ -210,7 +210,7 @@ US-<MODULE>-<NNN>
 
 - **액터**: 전체
 - **전제조건**: 당일 운항/예약/기체 데이터 존재
-- **절차**: 7종 KPI 카드 확인 및 클릭
+- **절차**: 9종 KPI 카드 확인 및 클릭
 - **기대결과**:
   | KPI | 값/힌트 | 클릭 이동 |
   | --- | --- | --- |
@@ -221,6 +221,8 @@ US-<MODULE>-<NNN>
   | 기체 만료 임박 | "7일 N·30일 M" | Popover → `/resource/fleet?id=<등록번호>` |
   | 면허·신검 만료 임박 | "7일 N명·30일 M명" | Popover → `/resource/crew?id=<사번>` |
   | Clearance 만료 임박 | "7일 N·30일 M" | Popover → `/resource/heliports?id=<코드>` |
+  | 자격유지 주의 | "임박 N명·만료 M명" (VALID/EXPIRED/WARNING) | Popover → `/resource/crew?id=<사번>` |
+  | 근무시간 한도 | "초과 N명·임박 M명" (FOM 2.8.1 누적 한도) | Popover → `/resource/crew?id=<사번>` |
   - Tint: 정상/success/warning(주황)/destructive(빨강) 색상 규칙 적용
 
 ### US-DASH-003 — 운항 타임라인 위젯 (날씨 연동)
@@ -400,10 +402,30 @@ US-<MODULE>-<NNN>
 - **기대결과**: 출발↔도착 3D 아크 렌더, 바람/강수 오버레이(Open-Meteo), 전체화면·리사이즈 동작
 - **관련규칙**: 메모 project_route_weather (METAR/TAF 미적용)
 
-### US-SCH-009 — 문서 탭(FPL/W&B/Briefing) 연동
+### US-SCH-009 — 문서 탭(Basic/Ops/Crew/Pax + FPL/OFP/W&B/Briefing) 연동
 
-- **절차**: 상세에서 FPL/W&B/Briefing 탭 → document data 입력/저장, 탭 제목 카운트 확인
-- **기대결과**: 각 탭이 versionsQuery 캐시 공유, 목록 행에 FPL/W&B/BRIEF 배지(데이터 저장 여부 색상 + PDF 존재 체크마크)
+- **절차**: 상세에서 탭 그룹 확인 → (1) 기본정보/운항/승무원/탑승객 입력, (2) FPL/OFP/W&B/브리핑 문서 작성
+- **기대결과**: 
+  - Basic/Ops/Crew/Pax는 스케줄 정보 폼 탭
+  - FPL/OFP/W&B/Briefing은 별도 문서 탭(각각 versionsQuery 캐시 공유)
+  - 목록 행에 배지(FPL/OFP/W&B/BRIEF 데이터 저장 여부 색상 + PDF 존재 체크마크)
+  - OFP 탭: 다중레그 운항계획서 자동 조립, "미리보기 → 확정 → 반려" 워크플로우
+
+### US-SCH-009-A — 연결편(trip) 확정 및 해제
+
+- **액터**: Dispatcher
+- **전제조건**: 같은 날 같은 기체 복수 스케줄(N≥2개) 선택 가능, grid/date 뷰에서 체크박스 활성화
+- **절차**:
+  1. 목록 뷰(Grid/Date)에서 다중 스케줄 체크박스 선택 (같은 tripId 소속 또는 미소속)
+  2. 선택 헤더에 "연결편 확정" 버튼 노출 (tripId 없을 때) 또는 "연결편 해제" (이미 tripId 있을 때)
+  3. "연결편 확정" 클릭 → `POST /ofps` (scheduleIds 배열)
+  4. "연결편 해제" 클릭 → `DELETE /ofps/{tripId}` (현재 tripId 역정)
+- **기대결과**:
+  - 확정 시 BE가 새 tripId 채번, 선택된 스케줄들에 tripId/legSequence 파생 할당
+  - 목록의 trip 배지(`L1`, `L2`) 업데이트, 이티너러리 레일 시각화(진행방향 화살표)
+  - 해제 시 tripId 제거, 단독 스케줄로 복귀
+  - 성공/실패 토스트, 목록/상세 자동 갱신 (scheduleKeys invalidate)
+- **관련규칙**: 메모 project_ofp_multileg (BE 서버렌더 /ofps/{id}/pdf, FE 배선 complete)
 
 ### US-SCH-010 — 출발/도착 미기록 경고
 
@@ -460,7 +482,7 @@ US-<MODULE>-<NNN>
 
 ## 8. 리소스 (US-RSC)
 
-**경로**: `/resource/*` · **구현 상태**: 🟢 8종 서브모듈 모두 List-Detail + DynamicFilters
+**경로**: `/resource/*` · **구현 상태**: 🟢 10종 서브모듈 모두 List-Detail + DynamicFilters
 
 > 공통 동작은 §0.4 참조. 아래는 서브모듈 **고유 규칙**만 기술.
 
@@ -480,8 +502,8 @@ US-<MODULE>-<NNN>
 
 - **액터**: Administrator, Dispatcher
 - **필터**: 키워드(이름/사번) + 역할 + 상태(ACTIVE/INACTIVE)
-- **폼**: 기본(사번[필수]·성명한글[필수]·성명영문·로그인ID·생년월일·입사일·전화·이메일[필수]) / 역할·면허(역할·면허종류·면허번호·면허만료·신검만료) / 통계(비행시간 KPI·체중) / 경력 탭 / 시스템
-- **기대결과**: 면허/신검 만료 D-N 배지(≤30일 황색, 만료 적색)
+- **폼**: 기본(사번[필수]·성명한글[필수]·성명영문·로그인ID·생년월일·입사일·전화·이메일[필수]) / 역할·면허(역할·면허종류·면허번호·면허만료·신검만료) / **자격유지**(법정 3요건 신호등 + 충족카운트 + D-N, GET /crew-members/{id}/currency) / **근무한도**(FOM 2.8.1 누적 한도, GET /crew-members/{id}/duty-limits + /duty-time) / 통계(비행시간 KPI·체중) / 경력 탭 / 시스템
+- **기대결과**: 면허/신검 만료 D-N 배지(≤30일 황색, 만료 적색), 자격유지는 법정 요건(최근비행·야간비행·계기) 3자리 신호등(적록황) 표시, 근무한도는 초과/임박 상태 배지(적황)
 
 #### US-RSC-CREW-002 — 활성화/비활성화 상태 전이
 
@@ -557,11 +579,29 @@ US-<MODULE>-<NNN>
 - **폼**: 기본(허가번호[PK]·스케줄ID[`SearchableCombobox`, formatScheduleLabel]·승인자) / 유효기간 / 상태(OPS_CLEARANCE_STATUS, optional "—없음—") / 메모 / 시스템
 - **기대결과**: 스케줄 목록은 page에서 1회 로드 후 전달(중복 fetch 방지), `opsClearanceSchema`(clearanceNo 필수)
 
+### 8.9 VIP 유형 (VIP Types) — `/resource/vip-types`
+
+#### US-RSC-VIP-001 — VIP 유형 CRUD
+
+- **액터**: Administrator
+- **필터**: 키워드(코드/명칭)
+- **폼**: 기본(코드[PK, 대문자영숫자 `/^[A-Z0-9]+$/`]·명칭[필수]·설명) / 시스템
+- **기대결과**: `POST/PUT/DELETE /vip-types` (code 검증 실패 시 토스트), 삭제 시 "연결된 승객 데이터 영향" 경고
+
+### 8.10 연료 기본값 (Fuel Defaults) — `/resource/fuel-defaults`
+
+#### US-RSC-FUEL-001 — 연료 기본값 CRUD
+
+- **액터**: Administrator, Dispatcher
+- **필터**: 키워드(노선)
+- **폼**: 기본(노선[`SearchableCombobox`]·연료(kg)[필수]) / 시스템
+- **기대결과**: 스케줄 신규 생성 시 departureFuel auto-fill lookup, `POST/PUT/DELETE /route-segment-defaults`
+
 ---
 
 ## 9. 문서 (US-DOC)
 
-**경로**: `/documentation/*` · **구현 상태**: 🟢 11종 양식 + 관리(휴지통/아카이브)
+**경로**: `/documentation/*` · **구현 상태**: 🟢 12종 양식 + 관리(휴지통/아카이브)
 
 > **공통 동작**: 각 양식은 List-Detail + DynamicFilters(date-range/스케줄번호/공항/파일명) + PK별 그룹화(version DESC) + PDF 뷰어(`FplPdfViewer` 공유, blob URL fetch→display→revoke) + 다운로드 + 삭제(soft delete→휴지통). 아래는 양식별 **PK 스킴**과 고유 사항.
 
@@ -586,6 +626,7 @@ US-<MODULE>-<NNN>
 | --- | --- | --- | --- |
 | Briefing Sheet | `/documentation/briefing` | `scheduleId`+version | 스케줄 메타 조인 |
 | Operational FPL | `/documentation/operational-fpl` | `scheduleId`+version | 스케줄 상태 배지 |
+| Operational FPL (OFP) | `/documentation/operational-fpl` (탭) | `ofpId`(trip PK) | 다중레그 운항계획서, 서버렌더 PDF (미리보기→확정→반려) |
 | Weight & Balance | `/documentation/wb` | `scheduleId`+version | 매니페스트 계산기·CG 엔벨로프 차트 |
 | Daily Flight Log | `/documentation/daily-flight-log` | `docDate`(날짜) | 날짜별 그룹 |
 | Logbook | `/documentation/logbook` | `registrationNo`(기단) | 항공기 마스터 조인 |
@@ -594,7 +635,7 @@ US-<MODULE>-<NNN>
 | Flight Experience Cert. | `/documentation/flight-experience-certificate` | `employeeNo` | 크루 마스터 조인 |
 | Flight Career Cert. | `/documentation/flight-career-certificate` | `employeeNo` | 크루 마스터 조인 |
 | Flight Experience Retention | `/documentation/flight-experience-retention` | `employeeNo` | 크루 마스터 조인 |
-| Airworthiness Cert. | `/documentation/airworthiness-certificate` | `registrationNo` | 항공기 마스터 조인 |
+| Airworthiness Cert. | `/documentation/airworthiness-certificate` | `registrationNo` | 항공기 마스터 조인 (메뉴 미노출) |
 
 - **관련규칙**: 메모 project_documents_employeeno_field (logbook=registrationNo, FCC/FEC/FER=employeeNo, daily-flight-log=date, 나머지=scheduleId)
 
@@ -655,13 +696,21 @@ US-<MODULE>-<NNN>
 - **기대결과**: `GET /user-settings`(13필드), 카테고리별 편집, `PATCH /user-settings`(변경 필드만)
 - **관련규칙**: 메모 project_user_settings_wide_schema (BE 13필드 고정)
 
-### 10.5 VIP 유형 (VIP Types) — `/setting/vip-types`
+### 10.5 세션 모니터링 (Sessions) — `/setting/sessions`
 
-#### US-SET-VIP-001 — VIP 유형 CRUD (신규)
+#### US-SET-SESSIONS-001 — 활성 세션 조회 및 강제 로그아웃
 
 - **액터**: Administrator
-- **폼**: 기본(code[PK, 대문자 영숫자만 `/^[A-Z0-9]+$/`]·name[필수]·description) / 시스템
-- **기대결과**: `POST/PUT/DELETE /vip-types`, code 검증 실패 시 토스트, 삭제 시 "연결된 승객 데이터 영향" 경고
+- **절차**:
+  1. 세션 목록 로드 (30초 자동 폴링)
+  2. "새로고침" 수동 클릭
+  3. 대상 세션 우측 "강제 로그아웃" 클릭 → 확인 다이얼로그
+- **기대결과**:
+  - 테이블: employeeNo/fullName/loginId/IP/로그인 시각/마지막활동 컬럼
+  - `GET /admin/sessions` (AdminSessionResponse[]) 자동 폴링
+  - `DELETE /admin/sessions/{sessionId}` (강제 종료)
+  - 성공 토스트, 목록 즉시 갱신
+- **관련규칙**: 메모 project_admin_session_monitor
 
 ### 10.6 이벤트 로그 (Event Logs) — `/event-logs`
 
