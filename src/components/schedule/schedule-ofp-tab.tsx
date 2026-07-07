@@ -11,12 +11,19 @@ import {
 } from "@/components/ui/tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   FileText,
   AlertTriangle,
   Check,
   Loader2,
   XCircle,
   Eye,
+  ChevronDown,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -27,7 +34,7 @@ import {
   useScheduleList,
   type Schedule,
 } from "@/services/schedule";
-import { useDocumentSingle } from "@/services/documents";
+import { useDocumentList, getDocumentFileUrl } from "@/services/documents";
 import {
   useOfp,
   useCreateOfp,
@@ -134,9 +141,9 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   const confirmOfp = useConfirmOfpPdf();
   const rejectOfp = useRejectOfp();
 
-  // 확정·저장된 문서 존재 여부 — "저장본 보기" 버튼 노출 가드.
-  const savedDocQuery = useDocumentSingle("ofp", ofpId);
-  const hasSavedDoc = !!savedDocQuery.data;
+  // 확정·저장된 문서의 전 버전 이력 (revision DESC). "저장본 (N)" 이력 Popover 원천.
+  const savedListQuery = useDocumentList("ofp", ofpId);
+  const savedDocs = savedListQuery.data ?? [];
 
   const [pdfOpen, setPdfOpen] = React.useState(false);
   // 미리보기(POST /pdf)가 성공해 temp 가 만들어졌는지 — 확정/반려 활성 가드.
@@ -145,6 +152,10 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [rejectReason, setRejectReason] = React.useState("");
   const [savedOpen, setSavedOpen] = React.useState(false);
+  // 이력에서 선택해 인앱 뷰어로 여는 저장본 버전 (미지정=최신).
+  const [savedVersion, setSavedVersion] = React.useState<number | undefined>(
+    undefined,
+  );
 
   const pdfBusy = confirmOfp.isPending || rejectOfp.isPending;
 
@@ -302,18 +313,110 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                 btn
               );
             })()}
-            {hasSavedDoc && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8"
-                onClick={() => setSavedOpen(true)}
-                data-testid="ofp-saved-pdf-button"
-              >
-                <Eye className="mr-1.5 h-4 w-4" />
-                {t({ ko: "저장본 보기", en: "View saved" })}
-              </Button>
+            {(savedDocs.length > 0 || savedListQuery.isPending) && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5"
+                    disabled={
+                      savedDocs.length === 0 && !savedListQuery.isPending
+                    }
+                    data-testid="ofp-saved-pdf-button"
+                  >
+                    <Eye className="h-4 w-4 text-muted-foreground" />
+                    <span>
+                      {savedListQuery.isPending
+                        ? t({ ko: "저장본…", en: "Saved…" })
+                        : t({
+                            ko: `저장본 (${savedDocs.length})`,
+                            en: `Saved (${savedDocs.length})`,
+                          })}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-80 p-2 space-y-1"
+                  align="end"
+                  data-testid="ofp-saved-pdf-popover"
+                >
+                  {savedListQuery.isPending ? (
+                    <p className="text-xs text-muted-foreground px-2 py-1">
+                      {t({ ko: "불러오는 중...", en: "Loading..." })}
+                    </p>
+                  ) : savedListQuery.isError ? (
+                    <p className="text-xs text-destructive px-2 py-1">
+                      {t({
+                        ko: "이력을 불러오지 못했습니다.",
+                        en: "Failed to load history.",
+                      })}
+                    </p>
+                  ) : savedDocs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground px-2 py-1">
+                      {t({ ko: "저장된 PDF가 없습니다.", en: "No saved PDFs." })}
+                    </p>
+                  ) : (
+                    savedDocs.map((doc) => (
+                      <div
+                        key={`${doc.id ?? ""}-${doc.version ?? 0}`}
+                        className="flex items-center justify-between gap-2 text-xs bg-muted/40 rounded border border-border/60 p-2"
+                        data-testid={`ofp-saved-row-${doc.version ?? doc.id}`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-xs"
+                            >
+                              rev {doc.version ?? "-"}
+                            </Badge>
+                            <span className="font-medium truncate">
+                              {doc.originalFilename ?? "-"}
+                            </span>
+                          </div>
+                          <p className="text-muted-foreground font-mono text-xs mt-0.5 truncate">
+                            {doc.createdBy ?? "-"}
+                            {doc.createdAt ? ` · ${doc.createdAt}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2"
+                            onClick={() => {
+                              setSavedVersion(doc.version);
+                              setSavedOpen(true);
+                            }}
+                            aria-label={t({ ko: "보기", en: "View" })}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+                          {ofpId && (
+                            <a
+                              href={getDocumentFileUrl(
+                                "ofp",
+                                ofpId,
+                                doc.version,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                              aria-label={t({ ko: "다운로드", en: "Download" })}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </PopoverContent>
+              </Popover>
             )}
           </div>
         )}
@@ -427,7 +530,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
         rightPanel={
           <div className="flex flex-col gap-4">
             <div className="space-y-2">
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold text-foreground">
                 {t({ ko: "확정", en: "Confirm" })}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -452,13 +555,13 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
               </Button>
             </div>
             <div className="space-y-2 border-t border-border pt-4">
-              <p className="text-sm font-medium">
+              <p className="text-sm font-semibold text-foreground">
                 {t({ ko: "반려", en: "Reject" })}
               </p>
               <Textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                rows={3}
+                rows={4}
                 placeholder={t({
                   ko: "반려 사유를 입력하세요",
                   en: "Enter a reason for rejection",
@@ -468,8 +571,8 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
               />
               <Button
                 type="button"
-                variant="outline"
-                className="w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                variant="destructive"
+                className="w-full"
                 onClick={handleRejectPdf}
                 disabled={!previewReady || pdfBusy || !rejectReason.trim()}
                 data-testid="ofp-pdf-reject-button"
@@ -488,14 +591,27 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
 
       <PdfPreviewDialog
         open={savedOpen}
-        onOpenChange={setSavedOpen}
-        title={t({ ko: "OFP 저장본", en: "Saved OFP" })}
+        onOpenChange={(o) => {
+          setSavedOpen(o);
+          if (!o) setSavedVersion(undefined);
+        }}
+        title={
+          savedVersion != null
+            ? t({
+                ko: `OFP 저장본 (rev ${savedVersion})`,
+                en: `Saved OFP (rev ${savedVersion})`,
+              })
+            : t({ ko: "OFP 저장본", en: "Saved OFP" })
+        }
         description={t({
-          ko: "마지막으로 확정·저장된 PDF입니다.",
-          en: "The last confirmed and saved PDF.",
+          ko: "확정·저장된 PDF 저장본입니다.",
+          en: "A confirmed and saved PDF.",
         })}
+        // 이력에서 고른 버전(savedVersion) 을 열람. 미지정이면 최신본.
         generateBlob={async () =>
-          apiClient.getBlob(`/api/v1/documents/ofp/${ofpId}/file`)
+          apiClient.getBlob(`/api/v1/documents/ofp/${ofpId}/file`, {
+            query: savedVersion != null ? { version: savedVersion } : undefined,
+          })
         }
         filename={pdfFilename}
         testIdPrefix="ofp-saved-pdf"

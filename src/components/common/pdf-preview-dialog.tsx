@@ -219,7 +219,7 @@ export function PdfPreviewDialog({
 
           {/* 우측: 호출부가 전달한 컨트롤 (선택) */}
           {hasRightPanel ? (
-            <div className={`${isLandscapePdf ? "md:w-52" : "md:w-72"} flex-none flex flex-col gap-3 overflow-auto`}>
+            <div className={`${isLandscapePdf ? "md:w-52" : "md:w-72"} flex-none flex flex-col gap-3 overflow-auto p-1`}>
               {rightPanel}
             </div>
           ) : null}
