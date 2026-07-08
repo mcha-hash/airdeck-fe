@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirDeck 엣지 — Cloudflare → AWS EC2</title>
+<style>
+  :root {
+    --ground: #eef1f5; --surface: #ffffff; --surface-2: #f5f8fb;
+    --ink: #16222e; --ink-2: #46586a; --ink-3: #7a8a99;
+    --line: #d8dfe8; --line-strong: #c3cdd8;
+    --accent: #0f6e9e; --accent-ink: #0a5075; --accent-tint: #e5f1f7;
+    --cf: #c8641a; --cf-ink: #9a4d12; --cf-tint: #f7ecdf;
+    --good: #1f8a5b; --good-tint: #e4f3ec;
+    --warn: #a9701a; --warn-tint: #f6eeda;
+    --crit: #bd3a35; --crit-tint: #f7e6e5;
+    --shadow: 0 1px 2px rgba(22,34,46,.06), 0 8px 24px rgba(22,34,46,.05);
+    --mono: "Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace;
+    --sans: "Segoe UI",-apple-system,system-ui,"Malgun Gothic",sans-serif;
+    --display: "Segoe UI Variable Display","Segoe UI Semibold","Segoe UI",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0d141b; --surface: #151f2a; --surface-2: #1b2836;
+      --ink: #e7eef5; --ink-2: #a8b8c6; --ink-3: #6e8291;
+      --line: #29394a; --line-strong: #35485b;
+      --accent: #3aabd6; --accent-ink: #85d0ec; --accent-tint: #123040;
+      --cf: #e8913f; --cf-ink: #f0b072; --cf-tint: #3a2913;
+      --good: #46c188; --good-tint: #123528;
+      --warn: #e2a94e; --warn-tint: #3a2e13;
+      --crit: #e86f66; --crit-tint: #3a1e1c;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"] {
+    --ground: #eef1f5; --surface: #ffffff; --surface-2: #f5f8fb;
+    --ink: #16222e; --ink-2: #46586a; --ink-3: #7a8a99;
+    --line: #d8dfe8; --line-strong: #c3cdd8;
+    --accent: #0f6e9e; --accent-ink: #0a5075; --accent-tint: #e5f1f7;
+    --cf: #c8641a; --cf-ink: #9a4d12; --cf-tint: #f7ecdf;
+    --good: #1f8a5b; --good-tint: #e4f3ec; --warn: #a9701a; --warn-tint: #f6eeda;
+    --crit: #bd3a35; --crit-tint: #f7e6e5;
+    --shadow: 0 1px 2px rgba(22,34,46,.06), 0 8px 24px rgba(22,34,46,.05);
+  }
+  :root[data-theme="dark"] {
+    --ground: #0d141b; --surface: #151f2a; --surface-2: #1b2836;
+    --ink: #e7eef5; --ink-2: #a8b8c6; --ink-3: #6e8291;
+    --line: #29394a; --line-strong: #35485b;
+    --accent: #3aabd6; --accent-ink: #85d0ec; --accent-tint: #123040;
+    --cf: #e8913f; --cf-ink: #f0b072; --cf-tint: #3a2913;
+    --good: #46c188; --good-tint: #123528; --warn: #e2a94e; --warn-tint: #3a2e13;
+    --crit: #e86f66; --crit-tint: #3a1e1c;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(120% 80% at 100% -10%, color-mix(in srgb, var(--cf) 9%, transparent), transparent 55%),
+      var(--ground);
+    color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: clamp(28px,5vw,64px) clamp(18px,4vw,44px) 96px; }
+
+  .masthead { border-bottom: 2px solid var(--ink); padding-bottom: 22px; margin-bottom: 34px; }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--cf-ink); font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .eyebrow::before { content: ""; width: 26px; height: 2px; background: var(--cf); display: inline-block; }
+  h1 { font-family: var(--display); font-weight: 700; letter-spacing: -.02em; text-wrap: balance;
+    font-size: clamp(30px,5.2vw,46px); line-height: 1.08; margin: 14px 0 10px; }
+  .lede { color: var(--ink-2); font-size: clamp(15px,2vw,17px); max-width: 64ch; margin: 0; }
+  .metastrip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .chip { font-family: var(--mono); font-size: 12.5px; padding: 5px 11px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+    display: inline-flex; align-items: center; gap: 7px; }
+  .chip b { color: var(--ink); font-weight: 600; }
+  .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cf); }
+
+  section { margin-top: 52px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
+  .sec-num { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--cf-ink); letter-spacing: .05em; padding-top: 4px; }
+  h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.015em; font-size: clamp(21px,3vw,27px);
+    margin: 0; line-height: 1.2; text-wrap: balance; }
+  .sec-sub { color: var(--ink-3); font-size: 14px; margin: 4px 0 0; }
+
+  code, .mono { font-family: var(--mono); font-size: .88em; }
+  p code, td code, li code, .card code {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px;
+    padding: 1px 5px; color: var(--ink); white-space: nowrap; }
+
+  /* ---- request path ---- */
+  .pipe { position: relative; margin-left: 6px; padding-left: 40px; }
+  .pipe::before { content: ""; position: absolute; left: 15px; top: 8px; bottom: 18px; width: 2px;
+    background: linear-gradient(var(--cf), var(--accent)); }
+  .stage { position: relative; margin-bottom: 16px; }
+  .stage::before { content: attr(data-n); position: absolute; left: -40px; top: 0;
+    width: 32px; height: 32px; border-radius: 50%; background: var(--surface);
+    border: 2px solid var(--accent); color: var(--accent-ink);
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    display: grid; place-items: center; box-shadow: var(--shadow); }
+  .stage.edge::before { border-color: var(--cf); color: var(--cf-ink); content: attr(data-n); }
+  .stage.client::before { border-style: dashed; border-color: var(--ink-3); color: var(--ink-2); content: "◐"; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; box-shadow: var(--shadow); }
+  .card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .card-title { font-weight: 600; font-size: 16px; letter-spacing: -.01em; }
+  .tls { font-family: var(--mono); font-size: 11px; letter-spacing: .03em; padding: 3px 8px; border-radius: 6px;
+    border: 1px solid; }
+  .tls.valid { color: var(--good); background: var(--good-tint); border-color: color-mix(in srgb, var(--good) 30%, var(--line)); }
+  .tls.self { color: var(--warn); background: var(--warn-tint); border-color: color-mix(in srgb, var(--warn) 30%, var(--line)); }
+  .card p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+  .card ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; }
+  .card ul li { margin: 3px 0; }
+  .flow { text-align: center; color: var(--ink-3); font-family: var(--mono); font-size: 12px; margin: -6px 0 10px; }
+  .flow b { color: var(--accent-ink); }
+
+  /* ---- fan-out ---- */
+  .fan { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-top: 10px; }
+  .branch { border: 1px solid var(--line); border-radius: 10px; padding: 13px; background: var(--surface-2); }
+  .branch .path { font-family: var(--mono); font-weight: 700; font-size: 14px; color: var(--accent-ink); }
+  .branch .arrow { color: var(--ink-3); font-family: var(--mono); font-size: 12px; margin: 4px 0; }
+  .branch .dest { font-family: var(--mono); font-size: 13px; }
+  .branch .svc { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
+  .branch.self { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent) inset; }
+
+  /* ---- tables ---- */
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; background: var(--surface); min-width: 560px; }
+  thead th { text-align: left; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--ink-3); padding: 11px 14px; border-bottom: 2px solid var(--line-strong); background: var(--surface-2); }
+  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--line); color: var(--ink-2); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody td:first-child { color: var(--ink); font-family: var(--mono); }
+  .pill { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px; }
+  .pill.orange { background: var(--cf-tint); color: var(--cf-ink); border: 1px solid color-mix(in srgb, var(--cf) 32%, var(--line)); }
+  .pill.orange::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--cf); }
+  .err { font-family: var(--mono); font-weight: 700; }
+  .err.c502 { color: var(--warn); } .err.c522 { color: var(--crit); } .err.c526 { color: var(--accent-ink); }
+
+  /* ---- callout ---- */
+  .callout { border-radius: 12px; padding: 16px 18px; border: 1px solid; margin-bottom: 14px;
+    display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; }
+  .callout.info { background: var(--accent-tint); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .callout.warn { background: var(--warn-tint); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+  .callout .ico { font-family: var(--mono); font-weight: 700; font-size: 15px; width: 28px; height: 28px;
+    display: grid; place-items: center; border-radius: 7px; color: #fff; }
+  .callout.info .ico { background: var(--accent); } .callout.warn .ico { background: var(--warn); }
+  .callout h4 { margin: 2px 0 5px; font-size: 15px; }
+  .callout p { margin: 0; font-size: 14px; color: var(--ink-2); } .callout p + p { margin-top: 6px; }
+
+  /* ---- ssl modes ---- */
+  .modes { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .mode { border: 1px solid var(--line); border-radius: 12px; padding: 15px; background: var(--surface); box-shadow: var(--shadow); }
+  .mode.active { border-color: var(--good); box-shadow: 0 0 0 1px color-mix(in srgb, var(--good) 30%, transparent), var(--shadow); }
+  .mode .mname { font-family: var(--mono); font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .mode .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--good); color: #fff; letter-spacing: .04em; }
+  .mode .badge.off { background: var(--surface-2); color: var(--ink-3); border: 1px solid var(--line); }
+  .mode p { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+
+  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-3);
+    font-size: 12.5px; font-family: var(--mono); display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; }
+
+  @media (max-width: 660px) {
+    .fan, .modes { grid-template-columns: 1fr; }
+    .callout { grid-template-columns: 1fr; } .callout .ico { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="eyebrow">AirDeck 인프라 · 엣지 &amp; DNS</div>
+    <h1>Cloudflare 엣지 — 도메인에서 AWS EC2까지</h1>
+    <p class="lede">공개 도메인 <code>pullsky.com</code>은 Cloudflare가 프록시(orange-cloud)하고, 그 뒤 origin은 AWS EC2 단일 서버 하나입니다. 방문자는 Cloudflare 엣지에 접속하고, 엣지가 EC2의 nginx로 트래픽을 전달합니다.</p>
+    <div class="metastrip">
+      <span class="chip"><span class="dot"></span>등록 <b>가비아</b> · NS <b>Cloudflare</b></span>
+      <span class="chip">엣지 <b>Cloudflare Free · Proxied</b></span>
+      <span class="chip">SSL/TLS <b>Full</b></span>
+      <span class="chip">Origin <b>52.78.171.71</b> (은닉)</span>
+    </div>
+  </header>
+
+  <!-- 1. 요청 경로 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <div>
+        <h2>요청 경로 — 두 개의 TLS 구간</h2>
+        <p class="sec-sub">브라우저부터 FE 컨테이너까지, 두 번 암호화됩니다 (docs/13-cloud-ops-runbook §1.1 기준)</p>
+      </div>
+    </div>
+
+    <div class="pipe">
+      <div class="stage client" data-n="0">
+        <div class="card">
+          <div class="card-top"><span class="card-title">브라우저</span></div>
+          <p><code>https://airdeck.pullsky.com</code> 접속. DNS 조회 결과는 Cloudflare 엣지 IP (실제 EC2 IP는 보이지 않음).</p>
+        </div>
+      </div>
+      <div class="flow">↓ TLS 1 · <b>Cloudflare 정식 인증서</b> (브라우저 경고 없음)</div>
+
+      <div class="stage edge" data-n="1">
+        <div class="card">
+          <div class="card-top">
+            <span class="card-title">Cloudflare 엣지</span>
+            <span class="tls valid">CF 발급 인증서</span>
+          </div>
+          <ul>
+            <li><b>Proxied(orange)</b> — 트래픽이 Cloudflare를 통과 (DDoS 완화·캐시·origin IP 은닉)</li>
+            <li><b>SSL/TLS 모드 Full</b> — origin으로 재암호화하되 origin 인증서는 <em>검증하지 않음</em> → self-signed 허용</li>
+          </ul>
+        </div>
+      </div>
+      <div class="flow">↓ TLS 2 · <b>self-signed</b> (Full 모드라 검증 생략) · 52.78.171.71:443</div>
+
+      <div class="stage" data-n="2">
+        <div class="card">
+          <div class="card-top">
+            <span class="card-title">EC2 · nginx :443</span>
+            <span class="tls self">self-signed cert</span>
+          </div>
+          <p>TLS 종단 지점. <code>/etc/nginx/ssl/airdeck.crt</code> · <code>server_name _</code>. 경로별로 loopback 서비스에 프록시:</p>
+          <div class="fan">
+            <div class="branch self">
+              <div class="path">/</div><div class="arrow">└─▶</div>
+              <div class="dest">127.0.0.1:3000</div><div class="svc">FE (Podman airdeck-fe)</div>
+            </div>
+            <div class="branch">
+              <div class="path">/api · /swagger</div><div class="arrow">└─▶</div>
+              <div class="dest">127.0.0.1:8093</div><div class="svc">Backend (HTTPS)</div>
+            </div>
+            <div class="branch">
+              <div class="path">/keycloak</div><div class="arrow">└─▶</div>
+              <div class="dest">127.0.0.1:9099</div><div class="svc">Keycloak</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. DNS 레코드 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <div>
+        <h2>DNS 레코드 — 3개 서브도메인, 하나의 origin</h2>
+        <p class="sec-sub">pullsky.com 존(zone)을 Cloudflare가 관리 · 세 서브도메인 모두 같은 EC2를 가리킴</p>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>이름</th><th>타입</th><th>값 (origin)</th><th>프록시</th><th>용도</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>airdeck</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td>FE 진입점 · 앱 same-origin <code>/api</code></td></tr>
+          <tr><td>airdeck-be</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td>BE 직접 (swagger · <code>gen:api</code> · dev 프록시 타깃)</td></tr>
+          <tr><td>keycloak</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td>인증 (BE·nginx <code>/keycloak</code> 경유)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout info" style="margin-top:16px">
+      <div class="ico">i</div>
+      <div>
+        <h4>도메인이 있으니 origin IP가 바뀌어도 재빌드가 필요 없다</h4>
+        <p><code>NEXT_PUBLIC_API_BASE_URL=https://airdeck.pullsky.com</code>는 빌드 시점에 번들에 박히지만, <b>도메인은 불변</b>이라 EC2 IP가 바뀌어도 Cloudflare A 레코드만 수정하면 됩니다. (IP를 직접 박던 초기 방식은 IP 변경 시 매번 재빌드가 필요했음.)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SSL 모드 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <div>
+        <h2>SSL/TLS 모드 — 왜 <span style="color:var(--good)">Full</span>인가</h2>
+        <p class="sec-sub">origin이 self-signed 인증서라서, 모드 선택이 곧 접속 성공 여부를 가른다</p>
+      </div>
+    </div>
+    <div class="modes">
+      <div class="mode">
+        <div class="mname">Flexible <span class="badge off">미사용</span></div>
+        <p>CF→origin 구간이 평문 HTTP. origin이 443(HTTPS)이라 부적합.</p>
+      </div>
+      <div class="mode active">
+        <div class="mname">Full <span class="badge">현재</span></div>
+        <p>CF→origin 재암호화 + origin 인증서 <b>검증 생략</b>. self-signed를 그대로 써도 됨 → certbot 불필요.</p>
+      </div>
+      <div class="mode">
+        <div class="mname">Full (strict) <span class="badge off">미사용</span></div>
+        <p>origin 인증서까지 검증. 지금처럼 self-signed면 <b class="err c526">526</b> 에러로 차단됨.</p>
+      </div>
+    </div>
+    <div class="callout warn" style="margin-top:16px">
+      <div class="ico">!</div>
+      <div>
+        <h4>브라우저가 self-signed 경고를 안 보는 이유</h4>
+        <p>방문자가 보는 인증서는 <b>Cloudflare가 발급한 정식 인증서</b>(TLS 1 구간)입니다. self-signed 인증서는 CF↔origin(TLS 2) 구간에만 있고, Cloudflare는 "trusted origin"으로 취급해 통과시킵니다. 그래서 <code>airdeck.pullsky.com</code>은 경고 없이 열립니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 에러 진단 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <div>
+        <h2>Cloudflare 에러 코드로 장애 위치 특정</h2>
+        <p class="sec-sub">에러 페이지에 뜨는 5xx 번호가 어느 계층이 죽었는지 알려준다</p>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>코드</th><th>의미</th><th>원인 위치</th><th>다음 단계</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="err c502">502</td><td>CF→nginx 성공, nginx→Node 실패</td><td>컨테이너/서비스 문제 <b>(가장 흔함)</b></td><td><code>podman ps</code> · <code>systemctl --user status airdeck-fe</code></td></tr>
+          <tr><td class="err c522">522</td><td>CF가 origin TCP 연결 실패</td><td>보안그룹/방화벽 또는 nginx 다운</td><td>nginx 상태 + EC2 보안그룹 443 확인</td></tr>
+          <tr><td class="err c526">526</td><td>self-signed 인증서 거부</td><td>CF SSL 모드가 <b>Full strict</b>로 잘못 설정</td><td>Cloudflare SSL/TLS 모드를 <b>Full</b>로 되돌림</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5. 이점 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <div>
+        <h2>이 구성이 주는 것</h2>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>항목</th><th>효과</th></tr></thead>
+        <tbody>
+          <tr><td>정식 인증서</td><td>Cloudflare가 발급·갱신 → 브라우저 경고 제거, origin은 self-signed 유지 (certbot 불필요)</td></tr>
+          <tr><td>origin IP 은닉</td><td>Proxied라 실제 EC2 IP <code>52.78.171.71</code>이 외부에 노출되지 않음</td></tr>
+          <tr><td>IP 변경 내성</td><td>도메인 고정 → EC2 교체 시 A 레코드만 수정, FE 재빌드 불필요</td></tr>
+          <tr><td>DDoS·캐시</td><td>엣지가 악성 트래픽 완화 + 정적 자산 캐시</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span>AirDeck 엣지/DNS 구성 문서</span>
+    <span>근거: docs/13-cloud-ops-runbook.md · deploy/README.md · 메모 project_aws_ec2_fe_deploy</span>
+  </footer>
+</div>
+</body>
+</html>

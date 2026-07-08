@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirDeck — 프런트엔드 배포 경로 보고서</title>
+<style>
+  :root {
+    --ground: #eef1f5;
+    --surface: #ffffff;
+    --surface-2: #f5f8fb;
+    --ink: #16222e;
+    --ink-2: #46586a;
+    --ink-3: #7a8a99;
+    --line: #d8dfe8;
+    --line-strong: #c3cdd8;
+    --accent: #0f6e9e;
+    --accent-ink: #0a5075;
+    --accent-tint: #e5f1f7;
+    --good: #1f8a5b;
+    --good-tint: #e4f3ec;
+    --warn: #a9701a;
+    --warn-tint: #f6eeda;
+    --crit: #bd3a35;
+    --crit-tint: #f7e6e5;
+    --shadow: 0 1px 2px rgba(22, 34, 46, .06), 0 8px 24px rgba(22, 34, 46, .05);
+    --mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, "SFMono-Regular", monospace;
+    --sans: "Segoe UI", -apple-system, system-ui, "Malgun Gothic", sans-serif;
+    --display: "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0d141b;
+      --surface: #151f2a;
+      --surface-2: #1b2836;
+      --ink: #e7eef5;
+      --ink-2: #a8b8c6;
+      --ink-3: #6e8291;
+      --line: #29394a;
+      --line-strong: #35485b;
+      --accent: #3aabd6;
+      --accent-ink: #85d0ec;
+      --accent-tint: #123040;
+      --good: #46c188;
+      --good-tint: #123528;
+      --warn: #e2a94e;
+      --warn-tint: #3a2e13;
+      --crit: #e86f66;
+      --crit-tint: #3a1e1c;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px rgba(0, 0, 0, .35);
+    }
+  }
+  :root[data-theme="light"] {
+    --ground: #eef1f5; --surface: #ffffff; --surface-2: #f5f8fb;
+    --ink: #16222e; --ink-2: #46586a; --ink-3: #7a8a99;
+    --line: #d8dfe8; --line-strong: #c3cdd8;
+    --accent: #0f6e9e; --accent-ink: #0a5075; --accent-tint: #e5f1f7;
+    --good: #1f8a5b; --good-tint: #e4f3ec; --warn: #a9701a; --warn-tint: #f6eeda;
+    --crit: #bd3a35; --crit-tint: #f7e6e5;
+    --shadow: 0 1px 2px rgba(22,34,46,.06), 0 8px 24px rgba(22,34,46,.05);
+  }
+  :root[data-theme="dark"] {
+    --ground: #0d141b; --surface: #151f2a; --surface-2: #1b2836;
+    --ink: #e7eef5; --ink-2: #a8b8c6; --ink-3: #6e8291;
+    --line: #29394a; --line-strong: #35485b;
+    --accent: #3aabd6; --accent-ink: #85d0ec; --accent-tint: #123040;
+    --good: #46c188; --good-tint: #123528; --warn: #e2a94e; --warn-tint: #3a2e13;
+    --crit: #e86f66; --crit-tint: #3a1e1c;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(120% 80% at 100% -10%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 60%),
+      var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(18px, 4vw, 44px) 96px; }
+
+  /* ---- masthead ---- */
+  .masthead { border-bottom: 2px solid var(--ink); padding-bottom: 22px; margin-bottom: 34px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--accent-ink); font-weight: 600; display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::before { content: ""; width: 26px; height: 2px; background: var(--accent); display: inline-block; }
+  h1 {
+    font-family: var(--display); font-weight: 700; letter-spacing: -.02em; text-wrap: balance;
+    font-size: clamp(30px, 5.2vw, 46px); line-height: 1.08; margin: 14px 0 10px;
+  }
+  .lede { color: var(--ink-2); font-size: clamp(15px, 2vw, 17px); max-width: 62ch; margin: 0; }
+  .metastrip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .chip {
+    font-family: var(--mono); font-size: 12.5px; padding: 5px 11px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .chip b { color: var(--ink); font-weight: 600; }
+  .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+  /* ---- section ---- */
+  section { margin-top: 52px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
+  .sec-num {
+    font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--accent-ink);
+    letter-spacing: .05em; padding-top: 4px;
+  }
+  h2 {
+    font-family: var(--display); font-weight: 700; letter-spacing: -.015em; font-size: clamp(21px, 3vw, 27px);
+    margin: 0; line-height: 1.2; text-wrap: balance;
+  }
+  .sec-sub { color: var(--ink-3); font-size: 14px; margin: 4px 0 0; }
+
+  /* ---- pipeline ---- */
+  .pipe { position: relative; margin-left: 6px; padding-left: 40px; }
+  .pipe::before {
+    content: ""; position: absolute; left: 15px; top: 8px; bottom: 18px; width: 2px;
+    background: linear-gradient(var(--accent), var(--line-strong));
+  }
+  .stage { position: relative; margin-bottom: 16px; }
+  .stage::before {
+    content: attr(data-n); position: absolute; left: -40px; top: 0;
+    width: 32px; height: 32px; border-radius: 50%; background: var(--surface);
+    border: 2px solid var(--accent); color: var(--accent-ink);
+    font-family: var(--mono); font-size: 13px; font-weight: 700;
+    display: grid; place-items: center; box-shadow: var(--shadow);
+  }
+  .stage.trigger::before { border-color: var(--ink-3); color: var(--ink-2); border-style: dashed; content: "▶"; font-size: 11px; }
+  .stage.terminal::before { background: var(--accent); color: #fff; content: "◆"; }
+  :root[data-theme="dark"] .stage.terminal::before { color: #0d141b; }
+  @media (prefers-color-scheme: dark) { .stage.terminal::before { color: #0d141b; } }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .card-title { font-weight: 600; font-size: 16px; letter-spacing: -.01em; }
+  .runner {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 6px; background: var(--surface-2);
+    border: 1px solid var(--line); color: var(--ink-3);
+  }
+  .runner.gh { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--accent-tint); }
+  .runner.ec2 { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 32%, var(--line)); background: var(--warn-tint); }
+  .card p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+  .card ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; }
+  .card ul li { margin: 3px 0; }
+  code, .mono { font-family: var(--mono); font-size: .88em; }
+  .card code, li code, p code, td code {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px;
+    padding: 1px 5px; color: var(--ink); white-space: nowrap;
+  }
+  .flow-arrow { text-align: center; color: var(--accent); font-size: 14px; margin: -6px 0 10px; }
+
+  /* ---- nginx fan-out ---- */
+  .topo {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 22px; box-shadow: var(--shadow);
+  }
+  .node {
+    text-align: center; font-family: var(--mono); font-size: 13px; padding: 10px 14px;
+    border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line-strong);
+  }
+  .node.edge { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+  :root[data-theme="dark"] .node.edge { background: var(--accent); color: #0d141b; border-color: var(--accent); }
+  @media (prefers-color-scheme: dark) { .node.edge { background: var(--accent); color: #0d141b; } }
+  .node .n-label { display: block; font-family: var(--sans); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-bottom: 3px; }
+  .fan { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 6px; }
+  .branch { border: 1px solid var(--line); border-radius: 10px; padding: 13px; background: var(--surface-2); }
+  .branch .path { font-family: var(--mono); font-weight: 700; font-size: 14px; color: var(--accent-ink); }
+  .branch .arrow { color: var(--ink-3); font-family: var(--mono); font-size: 12px; margin: 4px 0; }
+  .branch .dest { font-family: var(--mono); font-size: 13px; }
+  .branch .svc { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
+  .topo-center { display: grid; place-items: center; color: var(--ink-3); font-family: var(--mono); font-size: 18px; margin: 8px 0; }
+  .branch.self { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent) inset; }
+
+  /* ---- generic grid cards ---- */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px; box-shadow: var(--shadow);
+  }
+  .panel h3 { margin: 0 0 4px; font-size: 15px; font-family: var(--display); font-weight: 700; letter-spacing: -.01em; }
+  .panel .tag { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+  .stagerow { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .stagerow:first-of-type { border-top: 0; }
+  .stagerow .k { font-family: var(--mono); font-size: 11px; color: var(--accent-ink); min-width: 62px; padding-top: 2px; text-transform: uppercase; letter-spacing: .05em; }
+  .stagerow .v { color: var(--ink-2); }
+  .stagerow .v b { color: var(--ink); font-weight: 600; }
+
+  /* ---- callouts ---- */
+  .callout {
+    border-radius: 12px; padding: 16px 18px; border: 1px solid; margin-bottom: 14px;
+    display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start;
+  }
+  .callout.warn { background: var(--warn-tint); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+  .callout.info { background: var(--accent-tint); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .callout .ico { font-family: var(--mono); font-weight: 700; font-size: 15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
+  .callout.warn .ico { background: var(--warn); color: #fff; }
+  .callout.info .ico { background: var(--accent); color: #fff; }
+  .callout h4 { margin: 2px 0 5px; font-size: 15px; }
+  .callout p { margin: 0; font-size: 14px; color: var(--ink-2); }
+  .callout p + p { margin-top: 6px; }
+
+  /* ---- table ---- */
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; background: var(--surface); min-width: 560px; }
+  thead th {
+    text-align: left; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--ink-3); padding: 11px 14px; border-bottom: 2px solid var(--line-strong); background: var(--surface-2);
+  }
+  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--line); color: var(--ink-2); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody td:first-child { color: var(--ink); }
+  .role { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 5px; white-space: nowrap; }
+  .role.ci { background: var(--accent-tint); color: var(--accent-ink); }
+  .role.doc { background: var(--surface-2); color: var(--ink-3); border: 1px solid var(--line); }
+  .role.legacy { background: var(--warn-tint); color: var(--warn); }
+
+  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; font-family: var(--mono); display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; }
+
+  @media (max-width: 640px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .fan { grid-template-columns: 1fr; }
+    .callout { grid-template-columns: 1fr; }
+    .callout .ico { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="eyebrow">AirDeck FE · 배포 경로 보고서</div>
+    <h1>프런트엔드 배포 파이프라인 전체 경로</h1>
+    <p class="lede">코드 푸시 한 번이 AWS EC2의 운영 컨테이너로 도달하기까지 — GitHub Actions 빌드, GHCR 레지스트리, self-hosted 러너, systemd, nginx까지 실제 리포 파일에 근거해 정리했습니다.</p>
+    <div class="metastrip">
+      <span class="chip"><span class="dot"></span>브랜치 <b>main</b></span>
+      <span class="chip">이미지 <b>ghcr.io/jh2305/airdeck:latest</b></span>
+      <span class="chip">엔드포인트 <b>airdeck.pullsky.com</b></span>
+      <span class="chip">조사일 <b>2026-07-08</b></span>
+    </div>
+  </header>
+
+  <!-- ===== 1. 표준 경로 ===== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <div>
+        <h2>표준 배포 경로 (CI/CD)</h2>
+        <p class="sec-sub">.github/workflows/deploy.yml · "Deploy FE to EC2" · <code>concurrency: deploy-ec2 (cancel-in-progress: false)</code></p>
+      </div>
+    </div>
+
+    <div class="pipe">
+      <div class="stage trigger" data-n="0">
+        <div class="card">
+          <div class="card-top"><span class="card-title">트리거</span></div>
+          <p><code>push → main</code> 또는 <code>workflow_dispatch</code> 수동 실행. 배포는 비원자적이므로 취소 대신 큐잉됩니다.</p>
+        </div>
+      </div>
+      <div class="flow-arrow">↓</div>
+
+      <div class="stage" data-n="1">
+        <div class="card">
+          <div class="card-top">
+            <span class="card-title">build 잡</span>
+            <span class="runner gh">GitHub-hosted · ubuntu-latest</span>
+          </div>
+          <ul>
+            <li><code>actions/checkout@v4</code> 체크아웃</li>
+            <li>릴리스 시각 맵 생성 → <code>release-times.json</code> (What's New 버전별 시각 표기, 실패 시 <code>{}</code> 폴백)</li>
+            <li><code>docker/setup-buildx-action@v3</code> + <code>docker/login-action@v3</code> → <code>ghcr.io</code> (<code>GITHUB_TOKEN</code>, packages:write)</li>
+            <li><code>docker/build-push-action@v6</code> — build-arg로 <code>NEXT_PUBLIC_API_BASE_URL</code>·<code>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN</code> 번들 주입, 캐시 <code>type=gha</code></li>
+          </ul>
+        </div>
+      </div>
+      <div class="flow-arrow">↓ push</div>
+
+      <div class="stage" data-n="2">
+        <div class="card">
+          <div class="card-top"><span class="card-title">GHCR 레지스트리</span></div>
+          <p>두 태그로 푸시: <code>ghcr.io/jh2305/airdeck:latest</code> + <code>:${{ github.sha }}</code> (커밋별 불변 태그)</p>
+        </div>
+      </div>
+      <div class="flow-arrow">↓ needs: build</div>
+
+      <div class="stage" data-n="3">
+        <div class="card">
+          <div class="card-top">
+            <span class="card-title">deploy 잡</span>
+            <span class="runner ec2">self-hosted · EC2</span>
+          </div>
+          <ul>
+            <li>rootless Podman + systemd --user 환경 설정 (<code>XDG_RUNTIME_DIR</code>, <code>DBUS_SESSION_BUS_ADDRESS</code>)</li>
+            <li><code>podman login ghcr.io</code> → <code>podman pull "$IMAGE"</code></li>
+            <li><code>systemctl --user restart airdeck-fe.service</code> — 컨테이너 교체는 systemd가 담당</li>
+            <li>헬스체크: <code>curl -fsS http://127.0.0.1:3000/</code>, 실패 시 <code>::error::</code> + <code>exit 1</code></li>
+            <li><code>podman image prune -f</code></li>
+          </ul>
+        </div>
+      </div>
+      <div class="flow-arrow">↓ restart</div>
+
+      <div class="stage" data-n="4">
+        <div class="card">
+          <div class="card-top">
+            <span class="card-title">systemd user 서비스</span>
+            <span class="runner ec2">airdeck-fe.service</span>
+          </div>
+          <p><code>podman run --network host --replace -e HOSTNAME=127.0.0.1 …:latest</code> · <code>Type=notify</code> · <code>Restart=always</code>. CI 잡 수명과 분리되어 "컨테이너 증발" 문제를 차단합니다. 앱은 <code>127.0.0.1:3000</code>에서 대기.</p>
+        </div>
+      </div>
+      <div class="flow-arrow">↓ 리버스 프록시</div>
+
+      <div class="stage" data-n="5">
+        <div class="card">
+          <div class="card-top"><span class="card-title">nginx :443 (TLS)</span></div>
+          <p>self-signed 인증서 · <code>server_name _</code> · <code>/</code> 요청을 <code>127.0.0.1:3000</code>으로 프록시 (경로 분기는 아래 토폴로지 참조).</p>
+        </div>
+      </div>
+      <div class="flow-arrow">↓ Cloudflare 엣지 경유</div>
+
+      <div class="stage terminal" data-n="6">
+        <div class="card">
+          <div class="card-top"><span class="card-title">사용자</span></div>
+          <p><code>https://airdeck.pullsky.com</code> 로 접속 (Cloudflare proxied → EC2 origin, 엣지 상세는 <code>cloudflare-edge.html</code>).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 2. 인프라 토폴로지 ===== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <div>
+        <h2>인프라 토폴로지 — nginx 경로 분기</h2>
+        <p class="sec-sub">단일 EC2 서버 · deploy/README.md 기준 (nginx conf 자체는 리포에 미포함)</p>
+      </div>
+    </div>
+
+    <div class="topo">
+      <div class="node edge"><span class="n-label">Cloudflare 엣지 → 인터넷</span>nginx :443 · TLS 종단</div>
+      <div class="topo-center">│</div>
+      <div class="fan">
+        <div class="branch self">
+          <div class="path">/</div>
+          <div class="arrow">└─▶</div>
+          <div class="dest">127.0.0.1:3000</div>
+          <div class="svc">이 FE 컨테이너 (Next standalone)</div>
+        </div>
+        <div class="branch">
+          <div class="path">/api · /swagger</div>
+          <div class="arrow">└─▶</div>
+          <div class="dest">127.0.0.1:8093</div>
+          <div class="svc">Backend (HTTPS)</div>
+        </div>
+        <div class="branch">
+          <div class="path">/keycloak</div>
+          <div class="arrow">└─▶</div>
+          <div class="dest">127.0.0.1:9099</div>
+          <div class="svc">Keycloak 인증</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 3. 빌드 산출물 + 환경 ===== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <div>
+        <h2>빌드 산출물 &amp; 환경변수</h2>
+        <p class="sec-sub">Dockerfile 멀티스테이지 · next.config.ts · GitHub Secrets</p>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h3>Dockerfile 멀티스테이지</h3>
+        <div class="tag">node:20-alpine · output: "standalone"</div>
+        <div class="stagerow"><span class="k">deps</span><span class="v"><code>npm ci</code> (package-lock 기준)</span></div>
+        <div class="stagerow"><span class="k">builder</span><span class="v"><b>build-arg → ENV 승격</b>으로 <code>NEXT_PUBLIC_*</code> 번들 주입 후 <code>npm run build</code></span></div>
+        <div class="stagerow"><span class="k">runner</span><span class="v">비루트 <code>nextjs(1001)</code> · <code>PORT=3000</code> · <code>KEEP_ALIVE_TIMEOUT=65000</code> (nginx 502 방지) · <code>CMD node server.js</code></span></div>
+      </div>
+
+      <div class="panel">
+        <h3>환경변수 · 시크릿</h3>
+        <div class="tag">빌드타임 주입 (NEXT_PUBLIC_ = 클라이언트 번들 고정)</div>
+        <div class="stagerow"><span class="k">API</span><span class="v"><code>NEXT_PUBLIC_API_BASE_URL</code> = <b>https://airdeck.pullsky.com</b> · <code>client.ts</code>가 미설정 시 throw</span></div>
+        <div class="stagerow"><span class="k">Map</span><span class="v"><code>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN</code> (GitHub Secret)</span></div>
+        <div class="stagerow"><span class="k">Auth</span><span class="v">GHCR 인증은 자동 <code>GITHUB_TOKEN</code> 사용 (별도 시크릿 불필요)</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 4. 대체 경로 ===== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <div>
+        <h2>대체(레거시) 경로 — 수동 SSH 배포</h2>
+        <p class="sec-sub"><code>npm run deploy</code> → scripts/deploy.sh · CI 경로와 독립 · README는 표준 아님으로 명시</p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="stagerow"><span class="k">1/4</span><span class="v"><code>podman build</code> (로컬, <code>.env.deploy</code> 필수)</span></div>
+      <div class="stagerow"><span class="k">2/4</span><span class="v"><code>podman save -o /tmp/airdeck-fe.tar</code></span></div>
+      <div class="stagerow"><span class="k">3/4</span><span class="v"><code>scp</code> → <code>${DEPLOY_USER}@${DEPLOY_HOST}</code></span></div>
+      <div class="stagerow"><span class="k">4/4</span><span class="v">SSH: <code>podman load</code> → <code>rm -f</code> → <code>run -d -p 3000:3000 --restart=always</code></span></div>
+    </div>
+  </section>
+
+  <!-- ===== 5. 유의사항 ===== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <div>
+        <h2>유의사항 · 경로상 주의점</h2>
+        <p class="sec-sub">실제 리포 파일 + 인프라 문서 대조 결과</p>
+      </div>
+    </div>
+
+    <div class="callout info">
+      <div class="ico">i</div>
+      <div>
+        <h4>공개 주소는 도메인, <code>52.78.171.71</code>은 그 뒤 origin</h4>
+        <p>공개 엔드포인트는 <code>airdeck.pullsky.com</code>이며, Cloudflare(proxied, SSL Full)가 이를 EC2 origin <code>52.78.171.71</code>로 프록시합니다. 리포의 빌드/배포 파일(env·deploy.yml·README)은 모두 <b>도메인</b>을 사용하고, IP는 인프라 문서(<code>docs/13-cloud-ops-runbook.md</code>)에 origin으로만 기록됩니다. 엣지·DNS 상세는 같은 폴더의 <code>cloudflare-edge.html</code> 참조.</p>
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <div class="ico">!</div>
+      <div>
+        <h4>배포 경로가 두 개 공존</h4>
+        <p><b>(A) 표준 CI</b> — deploy.yml의 GHCR + self-hosted 러너 + <code>systemctl --user restart</code>. README가 표준으로 명시.</p>
+        <p><b>(B) 레거시 수동</b> — scripts/deploy.sh의 <code>podman save/scp/ssh</code>. README 비고에서 SSH secrets(<code>EC2_HOST/USER/SSH_KEY</code>)는 "더 이상 불필요"로 기술됨.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 6. 파일 인덱스 ===== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">06</span>
+      <div>
+        <h2>파일 레퍼런스 인덱스</h2>
+        <p class="sec-sub">배포 경로에 관여하는 리포 파일</p>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>파일</th><th>역할</th><th>핵심</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>.github/workflows/deploy.yml</code></td><td><span class="role ci">CI 정본</span></td><td>build(GH-hosted) → GHCR → deploy(self-hosted) → systemctl restart</td></tr>
+          <tr><td><code>.github/workflows/release-please.yml</code></td><td><span class="role ci">릴리스</span></td><td>Conventional Commits → 릴리스 PR + CHANGELOG (배포와 독립)</td></tr>
+          <tr><td><code>Dockerfile</code></td><td><span class="role ci">빌드</span></td><td>node:20-alpine 멀티스테이지 · standalone · KEEP_ALIVE 65s</td></tr>
+          <tr><td><code>.dockerignore</code></td><td><span class="role ci">빌드</span></td><td>.env 제외 (env는 build-arg 주입)</td></tr>
+          <tr><td><code>next.config.ts</code></td><td><span class="role ci">빌드</span></td><td><code>output: "standalone"</code> · reactCompiler(prod)</td></tr>
+          <tr><td><code>deploy/airdeck-fe.service</code></td><td><span class="role doc">참조 사본</span></td><td>systemd user unit · <code>--network host</code> · Restart=always</td></tr>
+          <tr><td><code>deploy/README.md</code></td><td><span class="role doc">문서</span></td><td>러너 설치 · nginx 구성 · 롤백 절차 (nginx conf 원본은 서버에만)</td></tr>
+          <tr><td><code>.env.example</code> · <code>.env.deploy.example</code></td><td><span class="role doc">문서</span></td><td>API_BASE_URL·Mapbox·DEPLOY_HOST 템플릿</td></tr>
+          <tr><td><code>scripts/deploy.sh</code></td><td><span class="role legacy">레거시</span></td><td>로컬 build → save/scp/ssh 수동 배포 (대체 경로)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span>AirDeck 배포 경로 보고서</span>
+    <span>근거: 리포 실제 파일 · GHCR ghcr.io/jh2305/airdeck</span>
+  </footer>
+</div>
+</body>
+</html>
