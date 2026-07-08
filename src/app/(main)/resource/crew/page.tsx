@@ -29,6 +29,7 @@ function CrewPageInner() {
   const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
   const [selectedItem, setSelectedItem] = React.useState<Crew | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
+  const [copiedTemplate, setCopiedTemplate] = React.useState<Partial<CrewRequest> | null>(null);
   const [viewMode, setViewMode] = React.useState<"card" | "grid">("grid");
   const [keyword, setKeyword] = React.useState<string>("");
   const [status, setStatus] = React.useState<string | undefined>(undefined);
@@ -91,6 +92,7 @@ function CrewPageInner() {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
+        setCopiedTemplate(null);
         toast.success(t({ ko: "승무원이 등록되었습니다.", en: "Crew member registered successfully." }));
       }
     } catch {
@@ -150,6 +152,8 @@ function CrewPageInner() {
                 onDelete={handleDelete}
                 isSaving={createMutation.isPending || updateMutation.isPending}
                 isDeleting={deleteMutation.isPending}
+                onCopyTemplate={setCopiedTemplate}
+                createTemplate={copiedTemplate}
               />
             ) : (
               <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">

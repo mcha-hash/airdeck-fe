@@ -24,6 +24,7 @@ import {
   Ban,
   CheckCircle2,
   AlertTriangle,
+  Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -60,6 +61,8 @@ interface CrewDetailPanelProps {
   onDelete: (id: string) => Promise<void> | void;
   isSaving?: boolean;
   isDeleting?: boolean;
+  onCopyTemplate?: (template: Partial<CrewRequest>) => void;
+  createTemplate?: Partial<CrewRequest> | null;
 }
 
 function toRequest(c: Crew | null): CrewRequest {
@@ -105,6 +108,16 @@ function numberValue(s: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+// 복사 템플릿 — 개인 식별 필드 제외, 재사용 가능한 역할/자격 필드만
+function toCopyTemplate(c: CrewRequest): Partial<CrewRequest> {
+  return {
+    crewRole: c.crewRole,
+    licenseType: c.licenseType,
+    availableMission: c.availableMission ? [...c.availableMission] : undefined,
+    weightKg: c.weightKg,
+  };
+}
+
 export function CrewDetailPanel({
   crewMember,
   onClose,
@@ -112,10 +125,16 @@ export function CrewDetailPanel({
   onDelete,
   isSaving = false,
   isDeleting = false,
+  onCopyTemplate,
+  createTemplate,
 }: CrewDetailPanelProps) {
   const [formData, setFormData] = React.useState<CrewRequest>(() =>
     toRequest(crewMember)
   );
+  const createTemplateRef = React.useRef(createTemplate);
+  React.useEffect(() => {
+    createTemplateRef.current = createTemplate;
+  }, [createTemplate]);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [hatecrewPicker, setHatecrewPicker] = React.useState("");
   const { t } = useLanguage();
@@ -128,7 +147,12 @@ export function CrewDetailPanel({
   const crewListQuery = useCrewList({});
 
   React.useEffect(() => {
-    setFormData(toRequest(crewMember));
+    if (crewMember === null) {
+      const tpl = createTemplateRef.current;
+      setFormData(tpl ? { ...toRequest(null), ...tpl } : toRequest(null));
+    } else {
+      setFormData(toRequest(crewMember));
+    }
     setErrors({});
     setHatecrewPicker("");
   }, [crewMember]);
@@ -297,7 +321,9 @@ export function CrewDetailPanel({
             </div>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
-                ? t({ ko: "승무원 신규 등록", en: "Register new crew member" })
+                ? (createTemplate
+                    ? t({ ko: "복사된 값이 적용됨 · 신규 등록", en: "Copied values applied · New registration" })
+                    : t({ ko: "승무원 신규 등록", en: "Register new crew member" }))
                 : `Crew ID: ${crewMember?.id ?? "-"}`}
             </p>
           </div>
@@ -305,6 +331,29 @@ export function CrewDetailPanel({
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {!isCreating && crewMember?.id ? (
             <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="max-md:h-10 max-md:w-10"
+                disabled={isBusy || !canWrite("resource")}
+                onClick={() => {
+                  onCopyTemplate?.(toCopyTemplate(formData));
+                  toast.success(
+                    t({
+                      ko: "정보가 복사되었습니다. '새 크루' 등록 시 역할·면허 종류·임무·체중이 자동 입력됩니다.",
+                      en: "Copied. Role, license type, missions, and weight will be pre-filled when you add a new crew.",
+                    }),
+                  );
+                }}
+                title={t({
+                  ko: "이 승무원 정보 복사 (새 크루 등록 시 채워짐)",
+                  en: "Copy this crew's info (pre-fills a new crew form)",
+                })}
+                data-testid="crew-copy-button"
+              >
+                <Copy className="h-4 w-4" />
+              </Button>
               {isInactive ? (
                 <Button
                   type="button"
