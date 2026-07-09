@@ -2114,19 +2114,19 @@ export function FleetScheduleTimelineView({
                               ? crewChainLegsByLeadId.get(schedule.id)
                               : undefined;
                             const badgeScope = badgeLegs ?? [schedule];
+                            // 좌석 결손 판정은 mission(실제 배정 좌석)으로 한다.
+                            // role(승무원 자격 C/F/DISP)이 아님 — 기장 자격자(role=C)가
+                            // 부기장 좌석(mission=F)을 맡는 경우가 있어 role 로 판정하면 오탐.
+                            // mission 미제공(구 데이터)만 role 로 폴백.
+                            const crewSeat = (c: NonNullable<Schedule["crew"]>[number]) =>
+                              (c.mission || c.role || "").toUpperCase();
                             const legMissesPic = (leg: Schedule) =>
-                              !(leg.crew ?? []).some(
-                                (c) => (c.role ?? "").toUpperCase() === "C",
-                              ) &&
+                              !(leg.crew ?? []).some((c) => crewSeat(c) === "C") &&
                               (leg.status ?? "").toUpperCase() !== "CANCELED";
                             const legMissesSic = (leg: Schedule) => {
                               const cl = leg.crew ?? [];
-                              const legHasPic = cl.some(
-                                (c) => (c.role ?? "").toUpperCase() === "C",
-                              );
-                              const legHasSic = cl.some(
-                                (c) => (c.role ?? "").toUpperCase() === "F",
-                              );
+                              const legHasPic = cl.some((c) => crewSeat(c) === "C");
+                              const legHasSic = cl.some((c) => crewSeat(c) === "F");
                               return (
                                 legHasPic &&
                                 !legHasSic &&
