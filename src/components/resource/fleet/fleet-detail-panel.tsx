@@ -96,6 +96,14 @@ export function FleetDetailPanel({
   isSaving = false,
   isDeleting = false,
 }: FleetDetailPanelProps) {
+  // React Compiler(prod 전용, babel-plugin-react-compiler@1.0.0)가 nullable `aircraft` prop 의
+  // 옵셔널 체이닝 의존성을 메모 비교 코드에서 bare 접근(`aircraft.registrationNo`)으로 생성 →
+  // 신규 등록(aircraft=null) 시 "Cannot read properties of null" 로 크래시한다. 이 폼은 hot path
+  // 가 아니므로 컴파일러 opt-out 으로 회귀 없이 해결한다. eslint-plugin(19.1.0-rc.2)은 babel-plugin
+  // 과 버전 차로 이 directive 를 "unused" 로 오탐하므로 해당 룰만 억제한다(빌드가 authoritative).
+  // eslint-disable-next-line react-compiler/react-compiler
+  "use no memo";
+
   const [formData, setFormData] = React.useState<AircraftRequest>(() =>
     toRequest(aircraft)
   );
@@ -210,8 +218,8 @@ export function FleetDetailPanel({
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
-                ? "Register a new aircraft to the fleet"
-                : `Registration: ${aircraft?.registrationNo ?? "-"}`}
+                ? t({ ko: "새 항공기를 기체 목록에 등록합니다", en: "Register a new aircraft to the fleet" })
+                : t({ ko: `등록번호: ${aircraft?.registrationNo ?? "-"}`, en: `Registration: ${aircraft?.registrationNo ?? "-"}` })}
             </p>
           </div>
         </div>
@@ -279,7 +287,7 @@ export function FleetDetailPanel({
                           errors.registrationNo && "text-destructive"
                         )}
                       >
-                        Registration No *
+                        {t({ ko: "등록번호", en: "Registration No" })} *
                       </Label>
                       <Input
                         id="registrationNo"
@@ -306,7 +314,7 @@ export function FleetDetailPanel({
                     {/* aircraftType */}
                     <div className="space-y-1.5">
                       <Label htmlFor="aircraftType" className="text-xs font-medium text-muted-foreground">
-                        Aircraft Type
+                        {t({ ko: "기종", en: "Aircraft Type" })}
                       </Label>
                       {/* BE enum 확정 전 기본값 */}
                       <Select
@@ -329,7 +337,7 @@ export function FleetDetailPanel({
                     {/* aircraftModel */}
                     <div className="space-y-1.5">
                       <Label htmlFor="aircraftModel" className="text-xs font-medium text-muted-foreground">
-                        Aircraft Model
+                        {t({ ko: "모델", en: "Aircraft Model" })}
                       </Label>
                       <Input
                         id="aircraftModel"
@@ -345,7 +353,7 @@ export function FleetDetailPanel({
                     {/* manufacturer */}
                     <div className="space-y-1.5">
                       <Label htmlFor="manufacturer" className="text-xs font-medium text-muted-foreground">
-                        Manufacturer
+                        {t({ ko: "제조사", en: "Manufacturer" })}
                       </Label>
                       <Input
                         id="manufacturer"
@@ -360,7 +368,7 @@ export function FleetDetailPanel({
                     {/* serialNo */}
                     <div className="space-y-1.5">
                       <Label htmlFor="serialNo" className="text-xs font-medium text-muted-foreground">
-                        Serial No
+                        {t({ ko: "제조번호", en: "Serial No" })}
                       </Label>
                       <Input
                         id="serialNo"
@@ -375,7 +383,7 @@ export function FleetDetailPanel({
                     {/* manufactureDate */}
                     <div className="space-y-1.5">
                       <Label htmlFor="manufactureDate" className="text-xs font-medium text-muted-foreground">
-                        Manufacture Date
+                        {t({ ko: "제조일", en: "Manufacture Date" })}
                       </Label>
                       <DatePickerHybrid
                         value={formData.manufactureDate ?? ""}
@@ -387,7 +395,7 @@ export function FleetDetailPanel({
                     {/* status */}
                     <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">
-                        Status
+                        {t({ ko: "상태", en: "Status" })}
                       </Label>
                       <Select
                         value={currentStatus}
@@ -446,7 +454,7 @@ export function FleetDetailPanel({
                     {/* maxPassenger */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxPassenger" className="text-xs font-medium text-muted-foreground">
-                        Max Passenger
+                        {t({ ko: "최대 승객", en: "Max Passenger" })}
                       </Label>
                       <Input
                         id="maxPassenger"
@@ -464,7 +472,7 @@ export function FleetDetailPanel({
                     {/* maxWeightKg */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxWeightKg" className="text-xs font-medium text-muted-foreground">
-                        Max Weight (kg)
+                        {t({ ko: "최대 중량 (kg)", en: "Max Weight (kg)" })}
                       </Label>
                       <Input
                         id="maxWeightKg"
@@ -482,7 +490,7 @@ export function FleetDetailPanel({
                     {/* emptyWeightKg */}
                     <div className="space-y-1.5">
                       <Label htmlFor="emptyWeightKg" className="text-xs font-medium text-muted-foreground">
-                        Empty Weight (kg)
+                        {t({ ko: "자중 (kg)", en: "Empty Weight (kg)" })}
                       </Label>
                       <Input
                         id="emptyWeightKg"
@@ -500,7 +508,7 @@ export function FleetDetailPanel({
                     {/* maxZeroFuelWeight */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxZeroFuelWeight" className="text-xs font-medium text-muted-foreground">
-                        Max Zero Fuel Weight (kg)
+                        {t({ ko: "최대 무연료 중량 (kg)", en: "Max Zero Fuel Weight (kg)" })}
                       </Label>
                       <Input
                         id="maxZeroFuelWeight"
@@ -518,7 +526,7 @@ export function FleetDetailPanel({
                     {/* maxLandingWeight */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxLandingWeight" className="text-xs font-medium text-muted-foreground">
-                        Max Landing Weight (kg)
+                        {t({ ko: "최대 착륙 중량 (kg)", en: "Max Landing Weight (kg)" })}
                       </Label>
                       <Input
                         id="maxLandingWeight"
@@ -536,7 +544,7 @@ export function FleetDetailPanel({
                     {/* fuelCapacityLiter */}
                     <div className="space-y-1.5">
                       <Label htmlFor="fuelCapacityLiter" className="text-xs font-medium text-muted-foreground">
-                        Fuel Capacity (L)
+                        {t({ ko: "연료 용량 (L)", en: "Fuel Capacity (L)" })}
                       </Label>
                       <Input
                         id="fuelCapacityLiter"
@@ -554,7 +562,7 @@ export function FleetDetailPanel({
                     {/* cruiseSpeedKt */}
                     <div className="space-y-1.5">
                       <Label htmlFor="cruiseSpeedKt" className="text-xs font-medium text-muted-foreground">
-                        Cruise Speed (kt)
+                        {t({ ko: "순항 속도 (kt)", en: "Cruise Speed (kt)" })}
                       </Label>
                       <Input
                         id="cruiseSpeedKt"
@@ -578,7 +586,7 @@ export function FleetDetailPanel({
                     {/* rangeNm */}
                     <div className="space-y-1.5">
                       <Label htmlFor="rangeNm" className="text-xs font-medium text-muted-foreground">
-                        Range (NM)
+                        {t({ ko: "항속거리 (NM)", en: "Range (NM)" })}
                       </Label>
                       <Input
                         id="rangeNm"
@@ -596,7 +604,7 @@ export function FleetDetailPanel({
                     {/* emptyWeightCg */}
                     <div className="space-y-1.5">
                       <Label htmlFor="emptyWeightCg" className="text-xs font-medium text-muted-foreground">
-                        Empty Weight CG
+                        {t({ ko: "자중 무게중심", en: "Empty Weight CG" })}
                       </Label>
                       <Input
                         id="emptyWeightCg"
@@ -614,7 +622,7 @@ export function FleetDetailPanel({
                     {/* cgForwardLimit */}
                     <div className="space-y-1.5">
                       <Label htmlFor="cgForwardLimit" className="text-xs font-medium text-muted-foreground">
-                        CG Forward Limit
+                        {t({ ko: "무게중심 전방 한계", en: "CG Forward Limit" })}
                       </Label>
                       <Input
                         id="cgForwardLimit"
@@ -632,7 +640,7 @@ export function FleetDetailPanel({
                     {/* cgAftLimit */}
                     <div className="space-y-1.5">
                       <Label htmlFor="cgAftLimit" className="text-xs font-medium text-muted-foreground">
-                        CG Aft Limit
+                        {t({ ko: "무게중심 후방 한계", en: "CG Aft Limit" })}
                       </Label>
                       <Input
                         id="cgAftLimit"
@@ -650,7 +658,7 @@ export function FleetDetailPanel({
                     {/* totalFlightHours */}
                     <div className="space-y-1.5">
                       <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">
-                        Total Flight Hours
+                        {t({ ko: "총 비행시간", en: "Total Flight Hours" })}
                       </Label>
                       <Input
                         id="totalFlightHours"
@@ -676,7 +684,7 @@ export function FleetDetailPanel({
                     {/* registrationExpiry */}
                     <div className="space-y-1.5">
                       <Label htmlFor="registrationExpiry" className="text-xs font-medium text-muted-foreground">
-                        Registration Expiry
+                        {t({ ko: "등록 만료", en: "Registration Expiry" })}
                       </Label>
                       <DatePickerHybrid
                         value={formData.registrationExpiry ?? ""}
@@ -688,7 +696,7 @@ export function FleetDetailPanel({
                     {/* insuranceExpiry */}
                     <div className="space-y-1.5">
                       <Label htmlFor="insuranceExpiry" className="text-xs font-medium text-muted-foreground">
-                        Insurance Expiry
+                        {t({ ko: "보험 만료", en: "Insurance Expiry" })}
                       </Label>
                       <DatePickerHybrid
                         value={formData.insuranceExpiry ?? ""}
@@ -700,7 +708,7 @@ export function FleetDetailPanel({
                     {/* aocNo */}
                     <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="aocNo" className="text-xs font-medium text-muted-foreground">
-                        AOC No
+                        {t({ ko: "AOC 번호", en: "AOC No" })}
                       </Label>
                       <Input
                         id="aocNo"
@@ -715,7 +723,7 @@ export function FleetDetailPanel({
                     {/* memo */}
                     <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">
-                        Memo
+                        {t({ ko: "메모", en: "Memo" })}
                       </Label>
                       <Textarea
                         id="memo"
