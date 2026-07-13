@@ -2,6 +2,23 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.7](https://github.com/JH2305/AirDeck/compare/v0.1.6...v0.1.7) (2026-07-13)
+
+
+### 새 기능
+
+* FPL ATS 전문 ICAO Doc 4444 준수 (한글 깨짐 제거 + Item 18 표준화) ([06cfe02](https://github.com/JH2305/AirDeck/commit/06cfe02e1a5d3339537b262b1747e5bb3f34f49f))
+* OFP PDF 미리보기 링크 모델 배선 + 생성/저장본 분리 + 단독편 자동생성 ([38180a4](https://github.com/JH2305/AirDeck/commit/38180a46d09e96951b8abc293bde91ac2245ea13))
+* OFP 저장본 버전 이력 Popover + PDF 작성 다이얼로그 UI 정리 ([ec4be62](https://github.com/JH2305/AirDeck/commit/ec4be62a614e3d5db741d3b88d892b697b7f9499))
+* 승무원 복사 버튼 → 신규 등록 폼에 역할·자격 자동 입력 ([ffd270d](https://github.com/JH2305/AirDeck/commit/ffd270dd594776b8e3b1400989931a2813af6f23))
+* 승무원 타임라인 휴식시간 누진창 반영 + 블록 시간 표시 ([c0a60f4](https://github.com/JH2305/AirDeck/commit/c0a60f4eeafccd6ddfdb58594b1964d899d79d5c))
+
+
+### 버그 수정
+
+* 기체 상세 패널 신규 등록 크래시(React Compiler) 수정 + 필드 라벨 한영 변환 ([96a6056](https://github.com/JH2305/AirDeck/commit/96a6056cbb4bd546843c764133da3438cee5e0e1))
+* 승무원 결손 배지 판정을 role→mission(좌석) 기준으로 변경 ([fa98d88](https://github.com/JH2305/AirDeck/commit/fa98d88d9f1f374919d1903643756ddbf00cbd91))
+
 ## [0.1.6](https://github.com/JH2305/AirDeck/compare/v0.1.5...v0.1.6) (2026-07-07)
 
 
