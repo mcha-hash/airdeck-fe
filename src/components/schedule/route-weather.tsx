@@ -49,6 +49,7 @@ import {
 } from "@/services/weather";
 import {
   summarizeAipNotam,
+  inForceNotams,
   isNotamActive,
   notamActiveWindow,
   type NotamWindow,
@@ -770,7 +771,8 @@ function StationNotamList({
 }) {
   const { t } = useLanguage();
   const q = useAipNotamLocation(enabled ? station.code : null);
-  const items = (q.data ?? [])
+  // 현재 유효(in-force)분만 — 취소·교체 통지와 그 원본 제거 → active(etd~eta) 필터.
+  const items = inForceNotams(q.data ?? [])
     .filter(
       (n) =>
         !activeWindow ||

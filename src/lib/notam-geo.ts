@@ -160,6 +160,39 @@ export interface NotamItemSummary {
   level: "warn" | "info";
 }
 
+// NOTAM 유형 — N(신규)/R(교체)/C(취소).
+function notamKind(fullText: string): "N" | "R" | "C" | null {
+  const m = fullText.match(/NOTAM([NRC])\b/);
+  return m ? (m[1] as "N" | "R" | "C") : null;
+}
+
+// NOTAMR/NOTAMC 가 교체·취소하는 원본 번호(예 "NOTAMC G3995/26" → "G3995/26").
+function supersededRef(fullText: string): string | null {
+  const m = fullText.match(/NOTAM[RC]\s+([A-Z]\d{4}\/\d{2})/);
+  return m ? m[1] : null;
+}
+
+// 현재 유효(in-force) NOTAM 만 추림 — AIS 스트림은 취소(NOTAMC)·교체(NOTAMR) 통지와
+// 그 원본을 함께 흘려보내므로 소비 측에서 반드시 정리해야 한다.
+// 제거: (1) NOTAMC 취소 통지 자체, (2) 취소·교체된 원본 NOTAM 번호.
+export function inForceNotams(list: AipNotam[]): AipNotam[] {
+  const superseded = new Set<string>();
+  for (const n of list) {
+    const ft = n.fullText ?? "";
+    const kind = notamKind(ft);
+    if (kind === "C" || kind === "R") {
+      const ref = supersededRef(ft);
+      if (ref) superseded.add(ref);
+    }
+  }
+  return list.filter((n) => {
+    const ft = n.fullText ?? "";
+    if (notamKind(ft) === "C") return false; // 취소 통지 자체
+    if (n.notamNo && superseded.has(n.notamNo)) return false; // 취소·교체된 원본
+    return true;
+  });
+}
+
 // AipNotam 1건 → 요약. 좌표 없어도(원 못 그려도) 목록엔 표시 가능.
 export function summarizeAipNotam(n: AipNotam): NotamItemSummary {
   const g = parseQLine(n.fullText);
@@ -204,7 +237,7 @@ export function buildNotamFeatures(
       items: NotamItemSummary[];
     }
   >();
-  for (const n of list) {
+  for (const n of inForceNotams(list)) {
     const g = parseQLine(n.fullText);
     if (!g) continue;
     if (
