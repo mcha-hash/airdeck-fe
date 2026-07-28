@@ -963,24 +963,37 @@ export function RouteMap({
       type: "geojson",
       data: { type: "FeatureCollection", features },
     });
-    map.addLayer({
-      id: "notam-fill",
-      type: "fill",
-      source: "notam-src",
-      minzoom: 6,
-      paint: { "fill-color": ["get", "color"], "fill-opacity": 0.14 },
-    });
-    map.addLayer({
-      id: "notam-line",
-      type: "line",
-      source: "notam-src",
-      minzoom: 6,
-      paint: {
-        "line-color": ["get", "color"],
-        "line-width": 1.4,
-        "line-opacity": 0.6,
+    // 항로(라인·3D 튜브) 아래에 삽입 → NOTAM 원이 노선을 가리지 않게 한다.
+    const beforeId = map.getLayer("wp-line-layer")
+      ? "wp-line-layer"
+      : map.getLayer("route-3d")
+        ? "route-3d"
+        : undefined;
+    map.addLayer(
+      {
+        id: "notam-fill",
+        type: "fill",
+        source: "notam-src",
+        minzoom: 6,
+        // 옅은 fill — 큰 원/중첩이 맵·항로를 덮지 않게. 주 인지는 경계선(line).
+        paint: { "fill-color": ["get", "color"], "fill-opacity": 0.08 },
       },
-    });
+      beforeId,
+    );
+    map.addLayer(
+      {
+        id: "notam-line",
+        type: "line",
+        source: "notam-src",
+        minzoom: 6,
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 1.4,
+          "line-opacity": 0.7,
+        },
+      },
+      beforeId,
+    );
 
     // 클릭 → NOTAM 상세 팝업. mouseenter/leave 로 커서 피드백.
     const esc = (s: string) =>
@@ -993,23 +1006,44 @@ export function RouteMap({
       const f = e.features?.[0];
       if (!f) return;
       const p = (f.properties ?? {}) as Record<string, string>;
+      let items: Array<Record<string, string>> = [];
+      try {
+        items = JSON.parse(p.items ?? "[]");
+      } catch {
+        items = [];
+      }
       // 줄바꿈 가능한 라인(본문·분류·메타) — route-popup-name 은 nowrap 이라 인라인 오버라이드.
       const line = (s: string, muted: boolean) =>
         `<span style="display:block;white-space:normal;font-size:${muted ? "11px" : "12px"};line-height:1.35;color:var(--${muted ? "muted-foreground" : "foreground"});margin-top:1px;">${esc(s)}</span>`;
-      const head = `${esc(p.notamId ?? "")}${p.location ? ` · ${esc(p.location)}` : ""}`;
-      const meta = [p.altitude ? `ALT ${p.altitude}` : "", p.effective]
-        .filter(Boolean)
-        .join(" · ");
+      const block = (it: Record<string, string>, first: boolean) => {
+        const meta = [it.altitude ? `ALT ${it.altitude}` : "", it.effective]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          `<div style="${first ? "" : "border-top:1px solid var(--border);padding-top:4px;margin-top:4px;"}">` +
+          `<span class="route-popup-code">${esc(it.notamId ?? "")}</span>` +
+          (it.category ? line(it.category, true) : "") +
+          (it.text ? line(it.text, false) : "") +
+          (meta ? line(meta, true) : "") +
+          `</div>`
+        );
+      };
+      const MAX = 6;
+      const shown = items
+        .slice(0, MAX)
+        .map((it, i) => block(it, i === 0))
+        .join("");
+      const more =
+        items.length > MAX ? line(`+${items.length - MAX} more`, true) : "";
+      const header = `${esc(p.location ?? "")} · ${esc(p.count ?? String(items.length))} NOTAM`;
       const html =
-        `<span class="route-popup-code">${head}</span>` +
-        (p.category ? line(p.category, true) : "") +
-        (p.text ? line(p.text, false) : "") +
-        (meta ? line(meta, true) : "");
+        `<span class="route-popup-code" style="font-weight:600;">${header}</span>` +
+        `<div style="max-height:240px;overflow-y:auto;margin-top:2px;">${shown}${more}</div>`;
       new mapboxgl.Popup({
         offset: 8,
         closeButton: true,
         className: "route-popup",
-        maxWidth: "300px",
+        maxWidth: "320px",
       })
         .setLngLat(e.lngLat)
         .setHTML(html)

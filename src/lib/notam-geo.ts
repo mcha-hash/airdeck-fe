@@ -97,26 +97,37 @@ export function circleRing(
   return ring;
 }
 
+// 한 공역(원) 안에 묶인 개별 NOTAM 요약 (팝업 목록용).
+export interface NotamItemSummary {
+  notamId: string;
+  location: string;
+  category: string;
+  text: string;
+  altitude: string;
+  effective: string;
+}
+
 export interface NotamFeatureProps {
-  notamId: string; // notamNo (예 A1068/26)
-  location: string; // 공항/FIR 코드
-  category: string; // qcodeMean — Q코드 분류 의미
-  text: string; // ecode — 실제 NOTAM 본문(E라인)
-  altitude: string; // 고도대 "GND–UNL" 등
-  effective: string; // 유효기간 "MM-DD HH:mm ~ ..."
+  count: string; // 이 공역에 묶인 NOTAM 수 (string — mapbox properties)
+  location: string; // 대표 공항/FIR 코드
   level: "warn" | "info";
   color: string;
+  items: string; // JSON.stringify(NotamItemSummary[]) — 클릭 팝업에서 파싱
   [key: string]: string; // mapbox feature.properties 인덱스 접근 허용
 }
 
 export type NotamFeature = Feature<Polygon, NotamFeatureProps>;
 
 // AipNotam[] → 지도 원 Feature[]. 좌표 파싱 실패분 제외. bbox 주면 중심이 bbox 내인 것만.
+// 동일 좌표·반경 NOTAM(공항당 수십 건 중첩)은 원 하나로 합쳐 fill 불투명 누적을 막는다.
 export function buildNotamFeatures(
   list: AipNotam[],
   bbox: [number, number, number, number] | null,
 ): NotamFeature[] {
-  const out: NotamFeature[] = [];
+  const groups = new Map<
+    string,
+    { lat: number; lon: number; radiusM: number; warn: boolean; items: NotamItemSummary[] }
+  >();
   for (const n of list) {
     const g = parseQLine(n.fullText);
     if (!g) continue;
@@ -125,22 +136,37 @@ export function buildNotamFeatures(
       (g.lon < bbox[0] || g.lon > bbox[2] || g.lat < bbox[1] || g.lat > bbox[3])
     )
       continue;
-    const level = notamLevel(n.fullText ?? "");
+    // 중심(소수4)+반경(m) 이 같으면 같은 공역으로 간주.
+    const key = `${g.lat.toFixed(4)},${g.lon.toFixed(4)},${Math.round(g.radiusM)}`;
+    let grp = groups.get(key);
+    if (!grp) {
+      grp = { lat: g.lat, lon: g.lon, radiusM: g.radiusM, warn: false, items: [] };
+      groups.set(key, grp);
+    }
+    if (notamLevel(n.fullText ?? "") === "warn") grp.warn = true;
+    grp.items.push({
+      notamId: n.notamNo ?? "",
+      location: n.location ?? "",
+      category: n.qcodeMean ?? "",
+      text: n.ecode ?? "",
+      altitude: fmtAltitude(g.lowerFL, g.upperFL),
+      effective: fmtEffective(n.fullText ?? ""),
+    });
+  }
+  const out: NotamFeature[] = [];
+  for (const grp of groups.values()) {
     out.push({
       type: "Feature",
       geometry: {
         type: "Polygon",
-        coordinates: [circleRing(g.lat, g.lon, g.radiusM)],
+        coordinates: [circleRing(grp.lat, grp.lon, grp.radiusM)],
       },
       properties: {
-        notamId: n.notamNo ?? "",
-        location: n.location ?? "",
-        category: n.qcodeMean ?? "",
-        text: n.ecode ?? "",
-        altitude: fmtAltitude(g.lowerFL, g.upperFL),
-        effective: fmtEffective(n.fullText ?? ""),
-        level,
-        color: level === "warn" ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR,
+        count: String(grp.items.length),
+        location: grp.items[0]?.location ?? "",
+        level: grp.warn ? "warn" : "info",
+        color: grp.warn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR,
+        items: JSON.stringify(grp.items),
       },
     });
   }
