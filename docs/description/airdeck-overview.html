@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACROSS AIRDECK 임원 보고</title>
+<style>
+  :root{
+    --bg:#e9edf3; --stage:#f5f7fa; --surface:#ffffff; --surface-2:#eef1f6;
+    --ink:#16202e; --ink-soft:#47566b; --ink-faint:#7f8da2;
+    --line:#d7dde7; --line-soft:#e6eaf1;
+    --accent:#1f5fa8; --accent-ink:#154079; --accent-soft:#e7f0fb;
+    --success:#2f8f5b; --success-soft:#e3f3ea;
+    --warning:#b9770e; --warning-soft:#fbf0dc;
+    --critical:#c0392b; --critical-soft:#fbe6e3;
+    --font-sans:"Pretendard Variable",Pretendard,-apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+    --font-mono:"Cascadia Code",ui-monospace,"SFMono-Regular",Consolas,"Malgun Gothic",monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#070c13; --stage:#0d1723; --surface:#131f2d; --surface-2:#182634;
+      --ink:#e9eff7; --ink-soft:#a5b3c6; --ink-faint:#6b7c92;
+      --line:#26374a; --line-soft:#1d2c3c;
+      --accent:#5aa0e6; --accent-ink:#8cc0f5; --accent-soft:#152f4b;
+      --success:#4fb37e; --success-soft:#132b21;
+      --warning:#e0a53c; --warning-soft:#2e2313;
+      --critical:#e0685a; --critical-soft:#2e1815;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#e9edf3; --stage:#f5f7fa; --surface:#ffffff; --surface-2:#eef1f6;
+    --ink:#16202e; --ink-soft:#47566b; --ink-faint:#7f8da2;
+    --line:#d7dde7; --line-soft:#e6eaf1;
+    --accent:#1f5fa8; --accent-ink:#154079; --accent-soft:#e7f0fb;
+    --success:#2f8f5b; --success-soft:#e3f3ea;
+    --warning:#b9770e; --warning-soft:#fbf0dc;
+    --critical:#c0392b; --critical-soft:#fbe6e3;
+  }
+  :root[data-theme="dark"]{
+    --bg:#070c13; --stage:#0d1723; --surface:#131f2d; --surface-2:#182634;
+    --ink:#e9eff7; --ink-soft:#a5b3c6; --ink-faint:#6b7c92;
+    --line:#26374a; --line-soft:#1d2c3c;
+    --accent:#5aa0e6; --accent-ink:#8cc0f5; --accent-soft:#152f4b;
+    --success:#4fb37e; --success-soft:#132b21;
+    --warning:#e0a53c; --warning-soft:#2e2313;
+    --critical:#e0685a; --critical-soft:#2e1815;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--font-sans);
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+  }
+  .deck{height:100vh;width:100vw;display:grid;place-items:center;position:relative}
+
+  /* ---- Stage: 16:9 slide ---- */
+  .stage{
+    position:relative; background:var(--stage);
+    width:min(100vw, calc(100vh * 16 / 9));
+    height:min(100vh, calc(100vw * 9 / 16));
+    overflow:hidden; box-shadow:0 24px 60px -24px rgba(0,0,0,.45);
+  }
+  .slide{
+    position:absolute; inset:0; padding:4.2% 5.2% 4.6%;
+    display:flex; flex-direction:column; gap:0;
+    opacity:0; visibility:hidden; transform:translateX(24px);
+    transition:opacity .38s ease, transform .38s ease, visibility .38s;
+  }
+  .slide.active{opacity:1;visibility:visible;transform:none}
+  @media (prefers-reduced-motion:reduce){
+    .slide{transition:opacity .01s}
+    .slide:not(.active){transform:none}
+  }
+
+  /* ---- Avionics header rail ---- */
+  .rail{
+    display:flex;align-items:center;gap:12px;
+    font-family:var(--font-mono);font-size:.74rem;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-faint);
+    padding-bottom:1.1%;border-bottom:1px solid var(--line);margin-bottom:3%;
+  }
+  .rail .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .rail .eyebrow{color:var(--accent-ink);font-weight:600}
+  .rail .spacer{flex:1}
+  .rail .tag{color:var(--ink-faint)}
+
+  h1,h2,h3,p{margin:0;text-wrap:balance}
+  .h-kicker{font-family:var(--font-mono);font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink);font-weight:600;margin-bottom:1.4%}
+  h2.title{font-size:clamp(1.5rem,3.05vw,2.5rem);font-weight:800;line-height:1.08;letter-spacing:-.015em}
+  .lead{font-size:clamp(.86rem,1.28vw,1.08rem);color:var(--ink-soft);line-height:1.5;max-width:62ch;margin-top:1.4%}
+  .body-cols{flex:1;min-height:0}
+
+  ul.pts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2.1%}
+  ul.pts li{position:relative;padding-left:1.5em;font-size:clamp(.82rem,1.16vw,1rem);line-height:1.45;color:var(--ink-soft)}
+  ul.pts li::before{content:"";position:absolute;left:0;top:.55em;width:8px;height:8px;background:var(--accent);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+  ul.pts li strong{color:var(--ink);font-weight:700}
+
+  .grid{display:grid;gap:2.2%}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:10px;
+    padding:3.2% 3.4%;display:flex;flex-direction:column;gap:.5em;min-height:0;
+  }
+  .card .k{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint)}
+  .card h3{font-size:clamp(.86rem,1.18vw,1.04rem);font-weight:700;line-height:1.2}
+  .card p{font-size:clamp(.74rem,1.02vw,.9rem);color:var(--ink-soft);line-height:1.4}
+
+  .chip{display:inline-flex;align-items:center;gap:.4em;font-family:var(--font-mono);font-size:.66rem;letter-spacing:.06em;font-weight:600;padding:.28em .6em;border-radius:5px;text-transform:uppercase}
+  .chip.ok{background:var(--success-soft);color:var(--success)}
+  .chip.warn{background:var(--warning-soft);color:var(--warning)}
+  .chip.acc{background:var(--accent-soft);color:var(--accent-ink)}
+
+  /* cover */
+  .cover{justify-content:center;gap:0}
+  .cover .brand{font-family:var(--font-mono);font-size:clamp(.8rem,1.1vw,1rem);letter-spacing:.42em;text-transform:uppercase;color:var(--accent-ink);font-weight:600}
+  .cover h1{font-size:clamp(2.2rem,5.6vw,4.6rem);font-weight:800;line-height:.98;letter-spacing:-.02em;margin:2.4% 0 1.6%}
+  .cover .sub{font-size:clamp(.95rem,1.6vw,1.35rem);color:var(--ink-soft);line-height:1.4;max-width:52ch}
+  .cover .meta{margin-top:5%;display:flex;flex-wrap:wrap;gap:0 3.2%;font-family:var(--font-mono);font-size:.78rem;color:var(--ink-faint);letter-spacing:.04em;border-top:1px solid var(--line);padding-top:2.4%}
+  .cover .meta b{color:var(--ink);font-weight:600}
+  .horizon{position:absolute;right:-8%;top:0;bottom:0;width:46%;pointer-events:none;opacity:.5}
+
+  /* flow steps */
+  .flow{display:flex;flex-direction:column;gap:1.5%;flex:1;min-height:0;justify-content:center}
+  .step{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1.4%;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:1.5% 2.4%}
+  .step .n{font-family:var(--font-mono);font-weight:700;font-size:clamp(.9rem,1.5vw,1.25rem);color:var(--accent);width:1.6em;text-align:center}
+  .step .txt{min-width:0}
+  .step .txt h3{font-size:clamp(.82rem,1.14vw,1rem);font-weight:700;line-height:1.15}
+  .step .txt p{font-size:clamp(.72rem,.98vw,.86rem);color:var(--ink-soft);line-height:1.3;margin-top:.15em}
+  .step .actor{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.05em;color:var(--ink-faint);white-space:nowrap;text-transform:uppercase}
+  .auto{color:var(--accent-ink);font-weight:600}
+
+  /* layer diagram */
+  .layers{display:flex;flex-direction:column;gap:1.3%;flex:1;justify-content:center}
+  .layer{display:flex;align-items:center;gap:1.6%;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:1.9% 2.6%}
+  .layer .idx{font-family:var(--font-mono);font-size:.7rem;color:var(--ink-faint);width:2.2em}
+  .layer .name{font-weight:700;font-size:clamp(.84rem,1.16vw,1.02rem);width:34%}
+  .layer .desc{font-size:clamp(.74rem,1.02vw,.9rem);color:var(--ink-soft);line-height:1.35;flex:1}
+  .layer .arrow{color:var(--accent);font-family:var(--font-mono)}
+
+  /* KPI board */
+  .kpiboard{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6%;flex:1;min-height:0}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:1.9% 2.1%;display:flex;flex-direction:column;justify-content:center;gap:.25em}
+  .kpi .lbl{font-family:var(--font-mono);font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
+  .kpi .val{font-size:clamp(.82rem,1.28vw,1.1rem);font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .val small{font-weight:500;color:var(--ink-soft);font-size:.7em}
+
+  .two{display:grid;grid-template-columns:1.05fr .95fr;gap:3%;flex:1;min-height:0}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:2.6% 2.8%;display:flex;flex-direction:column;gap:1em}
+  .panel h3{font-size:clamp(.82rem,1.12vw,1rem);font-weight:700;display:flex;align-items:center;gap:.5em}
+  .panel .barrow{display:flex;align-items:center;gap:.8em;font-size:clamp(.74rem,1vw,.9rem);color:var(--ink-soft)}
+  .bar{flex:1;height:7px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+  .bar span{display:block;height:100%;background:var(--accent);border-radius:4px}
+  .bar span.ok{background:var(--success)}
+  .barrow .p{font-family:var(--font-mono);font-size:.72rem;color:var(--ink-faint);width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+
+  .emph{display:grid;grid-template-columns:repeat(3,1fr);gap:2.4%}
+  .emph .e{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:2.6% 2.4%;display:flex;flex-direction:column;gap:.5em}
+  .emph .e .q{font-size:clamp(.86rem,1.2vw,1.06rem);font-weight:800;line-height:1.2;color:var(--ink)}
+  .emph .e p{font-size:clamp(.72rem,.98vw,.86rem);color:var(--ink-soft);line-height:1.35}
+
+  /* ---- chrome: nav + progress ---- */
+  .chrome{position:fixed;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:14px;padding:0 20px;z-index:20}
+  .chrome button{
+    font-family:var(--font-mono);font-size:.78rem;background:var(--surface);color:var(--ink-soft);
+    border:1px solid var(--line);border-radius:6px;height:30px;min-width:34px;padding:0 8px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .chrome button:hover{border-color:var(--accent);color:var(--accent-ink)}
+  .chrome button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .counter{font-family:var(--font-mono);font-size:.78rem;color:var(--ink-faint);font-variant-numeric:tabular-nums;letter-spacing:.05em}
+  .counter b{color:var(--ink)}
+  .dots{display:flex;gap:6px;flex:1;justify-content:center}
+  .dots i{width:8px;height:8px;border-radius:50%;background:var(--line);cursor:pointer;transition:.2s}
+  .dots i.on{background:var(--accent);transform:scale(1.25)}
+  .progress{position:fixed;top:0;left:0;height:3px;background:var(--accent);z-index:30;transition:width .38s ease}
+  .themebtn{margin-left:auto}
+  .hint{position:fixed;bottom:54px;right:20px;font-family:var(--font-mono);font-size:.66rem;color:var(--ink-faint);letter-spacing:.05em;z-index:20;opacity:.7}
+
+  @media (max-width:640px){
+    .kpiboard{grid-template-columns:repeat(2,1fr)}
+    .two{grid-template-columns:1fr}
+    .emph{grid-template-columns:1fr}
+    .layer .name{width:40%}
+  }
+
+  @media print{
+    @page{size:landscape;margin:0}
+    html,body,.deck{height:auto;overflow:visible;background:#fff}
+    .stage{width:100%;height:100vh;box-shadow:none;page-break-after:always;break-after:page}
+    .slide{position:relative;opacity:1;visibility:visible;transform:none;height:100vh}
+    .chrome,.progress,.hint{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+<div class="deck">
+  <div class="stage" id="stage">
+
+    <!-- 1 · COVER -->
+    <section class="slide active cover">
+      <svg class="horizon" viewBox="0 0 400 600" fill="none" aria-hidden="true">
+        <g stroke="var(--accent)" stroke-width="1" opacity=".55">
+          <circle cx="230" cy="300" r="150"/><circle cx="230" cy="300" r="100"/><circle cx="230" cy="300" r="50"/>
+          <line x1="30" y1="300" x2="430" y2="300"/><line x1="230" y1="120" x2="230" y2="480"/>
+          <path d="M110 300 A120 120 0 0 1 350 300" stroke-dasharray="4 6"/>
+        </g>
+      </svg>
+      <div class="brand">K-AVIATION · FLIGHT OPERATIONS</div>
+      <h1>ACROSS<br>AIRDECK</h1>
+      <p class="sub">헬리콥터 전세운항의 예약 · 스케줄 · 승무원 · 문서 · 관제를 하나로 잇는 통합 운항 관리 플랫폼</p>
+      <div class="meta">
+        <span>보고 <b>2026.07.09</b></span>
+        <span>개발 <b>3인 팀 (기획·개발·품질)</b></span>
+        <span>배포 <b>airdeck.pullsky.com · 운영 중</b></span>
+      </div>
+    </section>
+
+    <!-- 2 · EXECUTIVE SUMMARY -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Executive Summary</span><span class="spacer"></span><span class="tag">한 장 요약</span></div>
+      <div class="h-kicker">왜 · 무엇을 · 어떻게 · 어디까지</div>
+      <h2 class="title">예약부터 운항 완료·문서화까지, 전 과정이 하나의 플랫폼에서 자동으로 연결됩니다</h2>
+      <div class="grid body-cols" style="grid-template-columns:repeat(4,1fr);margin-top:3.4%">
+        <div class="card"><span class="k">문제</span><h3>흩어진 업무</h3><p>예약·스케줄·승무원 배정·문서가 분산 관리되어 비효율과 규정 위반 리스크가 상존</p></div>
+        <div class="card"><span class="k">해결</span><h3>10개 모듈 통합</h3><p>핵심 운영 업무를 하나의 웹 플랫폼으로 통합 — 브라우저만 있으면 어디서든 접속</p></div>
+        <div class="card"><span class="k">차별점</span><h3>규제 자동 검증</h3><p>ICAO 국제표준 서식 자동 생성, 승무원 자격·근무시간·휴식 규정 시스템이 자동 확인</p></div>
+        <div class="card"><span class="k">현황</span><h3>실서버 운영 중</h3><p>핵심 화면 대부분 실사용 수준 완성·배포 완료. 2026년 7월 말 전체 완성 목표</p></div>
+      </div>
+    </section>
+
+    <!-- 3 · WHAT & VALUE -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Product & Value</span><span class="spacer"></span><span class="tag">개요</span></div>
+      <div class="h-kicker">AIRDECK이란 무엇이며, 무엇을 남기는가</div>
+      <h2 class="title">웹으로 접속하는 통합 운항 관리 시스템 — 세 가지 가치를 제공합니다</h2>
+      <div class="two" style="margin-top:3.2%;grid-template-columns:.82fr 1.18fr">
+        <div class="panel">
+          <h3>한눈에</h3>
+          <ul class="pts" style="gap:1.5%">
+            <li>별도 설치 없이 <strong>브라우저로 접속</strong>하는 사내 통합 플랫폼</li>
+            <li>사용자 <strong>5종 역할</strong> — 관리자·디스패처·조종사·영업담당·조회전용</li>
+            <li>동시 접속 약 10명 · <strong>한/영, 라이트/다크</strong> 전환</li>
+          </ul>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+          <div class="card"><span class="chip acc">효율화</span><h3>반복 입력 제거</h3><p>예약 1건 등록 시 반복 운항편이 자동 생성</p></div>
+          <div class="card"><span class="chip ok">리스크↓</span><h3>규정 자동 검증</h3><p>위반 가능성 있는 승무원 배정을 사전 차단</p></div>
+          <div class="card"><span class="chip acc">실시간</span><h3>즉시 의사결정</h3><p>당일 현황·조치 필요 항목을 대시보드로 파악</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · STRUCTURE ① MODULES -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Architecture · 구조 ①</span><span class="spacer"></span><span class="tag">소프트웨어 구조</span></div>
+      <div class="h-kicker">10개 업무 모듈이 유기적으로 연결</div>
+      <h2 class="title">운항 업무 전 과정을 담은 10개 핵심 모듈</h2>
+      <div class="grid body-cols" style="grid-template-columns:repeat(4,1fr);margin-top:3%;align-content:center">
+        <div class="card"><span class="k">관제</span><h3>대시보드</h3><p>당일 운항 종합 상황판</p></div>
+        <div class="card"><span class="k">영업</span><h3>전세 예약</h3><p>고객사 계약·예약 관리</p></div>
+        <div class="card"><span class="k">운항 ×3</span><h3>운항·기단·승무원 스케줄</h3><p>운항편·항공기·인력 배정 타임라인</p></div>
+        <div class="card"><span class="k">기록</span><h3>문서 (12종)</h3><p>항공 운항 문서 작성·관리</p></div>
+        <div class="card"><span class="k">기준정보</span><h3>리소스 (10종)</h3><p>항공기·승무원·고객사 등 마스터데이터</p></div>
+        <div class="card"><span class="k">감사</span><h3>이벤트·트랜잭션 로그</h3><p>시스템 사용·데이터 처리 이력 추적</p></div>
+        <div class="card"><span class="k">관리</span><h3>설정</h3><p>사용자 권한·시스템 환경·세션</p></div>
+        <div class="card" style="background:var(--accent-soft);border-color:var(--accent)"><span class="k" style="color:var(--accent-ink)">공통 패턴</span><h3>좌측 목록 + 우측 상세</h3><p>모든 화면 동일 구성 → 어디서든 쉽게 익숙</p></div>
+      </div>
+    </section>
+
+    <!-- 5 · STRUCTURE ② LAYERS + SECURITY -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Architecture · 구조 ②</span><span class="spacer"></span><span class="tag">기술 기반</span></div>
+      <div class="h-kicker">검증된 4단 계층 + 보안 설계</div>
+      <h2 class="title">화면부터 데이터베이스까지, 역할이 명확히 분리된 안정 구조</h2>
+      <div class="two" style="margin-top:2.6%;grid-template-columns:1.25fr .75fr">
+        <div class="layers">
+          <div class="layer"><span class="idx">01</span><span class="name">화면 (사용자 접점)</span><span class="desc">사용자가 보고 조작하는 부분</span><span class="arrow">▼</span></div>
+          <div class="layer"><span class="idx">02</span><span class="name">데이터 처리 계층</span><span class="desc">40여 개 단위 모듈이 서버와 화면 사이 중계</span><span class="arrow">▼</span></div>
+          <div class="layer"><span class="idx">03</span><span class="name">회사 서버 (API)</span><span class="desc">업무 로직·규정 검증 수행</span><span class="arrow">▼</span></div>
+          <div class="layer"><span class="idx">04</span><span class="name">데이터베이스</span><span class="desc">모든 운항 데이터 보관</span><span class="arrow" style="opacity:0">▼</span></div>
+        </div>
+        <div class="panel">
+          <h3>안전한 접속 · 사용성</h3>
+          <ul class="pts" style="gap:1.6%">
+            <li><strong>토큰 미노출 저장</strong>으로 정보 탈취 위험 최소화</li>
+            <li><strong>암호화(SSL) 접속</strong> · 세션 자동 연장</li>
+            <li><strong>역할별 메뉴·버튼 자동 제한</strong></li>
+            <li>화면↔서버 데이터 형식 <strong>자동 일치</strong>로 오류 사전 방지</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 · USER FLOW -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">User Journey · 사용자 흐름</span><span class="spacer"></span><span class="tag">end-to-end</span></div>
+      <div class="h-kicker">예약 접수 → 운항 완료·기록까지 한 흐름으로 자동 연결</div>
+      <h2 class="title">전체 운항 라이프사이클 · 7단계</h2>
+      <div class="flow" style="margin-top:2%">
+        <div class="step"><span class="n">1</span><div class="txt"><h3>전세 예약 접수</h3><p>고객사 계약·기간·반복 요일 지정</p></div><span class="actor">영업 · 관제</span></div>
+        <div class="step"><span class="n">2</span><div class="txt"><h3>운항 스케줄 등록</h3><p><span class="auto">반복 요일 지정 시 정기편 자동 생성</span> · 노선별 표준 연료 자동 채움</p></div><span class="actor">디스패처</span></div>
+        <div class="step"><span class="n">3</span><div class="txt"><h3>승무원 배정</h3><p>드래그 배정 · <span class="auto">자격·중복·휴식·근무한도 자동 검증</span></p></div><span class="actor">디스패처</span></div>
+        <div class="step"><span class="n">4</span><div class="txt"><h3>운항 문서 작성</h3><p>비행계획서·중량균형·브리핑을 스케줄 연동해 PDF 생성</p></div><span class="actor">조종사 · 관제</span></div>
+        <div class="step"><span class="n">5</span><div class="txt"><h3>실시간 운항 관리</h3><p><span class="auto">실제 출·도착 기록 시 상태 자동 전환</span> (운항중→완료) · 지연·회항·연료 기록</p></div><span class="actor">디스패처 · 조종사</span></div>
+        <div class="step"><span class="n">6</span><div class="txt"><h3>대시보드 모니터링</h3><p>당일 전체 현황·조치 필요 항목 실시간 확인</p></div><span class="actor">전원</span></div>
+        <div class="step"><span class="n">7</span><div class="txt"><h3>일일 운항일지 자동 집계</h3><p><span class="auto">하루 운항 종료 시 날짜별 일지 자동 정리</span></p></div><span class="actor">시스템</span></div>
+      </div>
+    </section>
+
+    <!-- 7 · REGULATION & SAFETY -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Compliance & Safety</span><span class="spacer"></span><span class="tag">핵심 차별화</span></div>
+      <div class="h-kicker">규정 위반을 사람이 아니라 시스템이 막는다</div>
+      <h2 class="title">항공 규제 준수 자동화 · 안전 이중장치</h2>
+      <div class="grid body-cols" style="grid-template-columns:repeat(3,1fr);margin-top:3%;align-content:center">
+        <div class="card"><span class="chip acc">ICAO</span><h3>비행계획서 자동 조립</h3><p>국제민간항공기구(ICAO) 표준 전문 형식에 맞춰 FPL 자동 생성</p></div>
+        <div class="card"><span class="chip warn">Currency</span><h3>승무원 자격유지 신호등</h3><p>최근비행·야간·계기 3개 법정 요건을 적/황/녹으로 표시, 만료 D-N 경고</p></div>
+        <div class="card"><span class="chip warn">FOM 2.8.1</span><h3>근무시간 한도 자동 판정</h3><p>사내 운항규정 누적 한도 자동 계산 (월 100h/연 1000h) · 초과·임박 경고</p></div>
+        <div class="card"><span class="chip ok">Rest</span><h3>법정 휴식 검증</h3><p>비행근무시간에 따른 최소 휴식시간 자동 검증</p></div>
+        <div class="card"><span class="chip ok">W&amp;B</span><h3>무게중심 안전 검증</h3><p>중량·균형을 엔벨로프 차트로 안전 범위 시각 검증</p></div>
+        <div class="card"><span class="chip warn">Block</span><h3>위험 배정 원천 차단</h3><p>정비·정지 기체, 무자격 승무원은 배정 자체가 불가 · 만료 임박 사전 경고</p></div>
+      </div>
+    </section>
+
+    <!-- 8 · DASHBOARD -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Control Board</span><span class="spacer"></span><span class="tag">실시간 관제</span></div>
+      <div class="h-kicker">오늘의 운항과 조치 필요 항목을 한 화면에서</div>
+      <h2 class="title">대시보드 — 실시간 관제 상황판</h2>
+      <div class="two" style="margin-top:2.6%;grid-template-columns:1.35fr .65fr">
+        <div class="kpiboard">
+          <div class="kpi"><span class="lbl">오늘 운항 진행</span><span class="val">8/12 <small>진행 3</small></span></div>
+          <div class="kpi"><span class="lbl">다음 출발</span><span class="val">14:20 <small>32분 후</small></span></div>
+          <div class="kpi"><span class="lbl">항공기 가용</span><span class="val">5/7 <small>정비 2</small></span></div>
+          <div class="kpi"><span class="lbl">활성 예약</span><span class="val">14</span></div>
+          <div class="kpi"><span class="lbl">기체 만료 임박</span><span class="val">7일 1 · 30일 3</span></div>
+          <div class="kpi"><span class="lbl">면허·신검 임박</span><span class="val">30일 2명</span></div>
+          <div class="kpi"><span class="lbl">운항허가 임박</span><span class="val">7일 1</span></div>
+          <div class="kpi"><span class="lbl">자격유지 주의</span><span class="val" style="color:var(--warning)">임박 2명</span></div>
+          <div class="kpi"><span class="lbl">근무시간 한도</span><span class="val" style="color:var(--critical)">초과 1명</span></div>
+        </div>
+        <div class="panel">
+          <h3>함께 제공</h3>
+          <ul class="pts" style="gap:1.7%">
+            <li>항공기별 <strong>시간축 간트차트</strong> + 일출·일몰 마커</li>
+            <li><strong>실시간 기상</strong> 스트립 (Open-Meteo)</li>
+            <li><strong>조치 필요 패널</strong> 우선순위순 정리</li>
+            <li>정시성(OTP) 통계 · <strong>60초 자동 갱신</strong></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9 · PROGRESS & INFRA -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Status & Infra</span><span class="spacer"></span><span class="tag">진행 현황</span></div>
+      <div class="h-kicker">핵심 화면 대부분 실사용 수준 · 실서버 배포 완료</div>
+      <h2 class="title">진행 현황과 운영 인프라</h2>
+      <div class="two" style="margin-top:2.6%">
+        <div class="panel">
+          <h3>모듈 완성도 <span class="chip ok" style="margin-left:.3em">2026.07.09</span></h3>
+          <div class="barrow">인증·대시보드 <span class="bar"><span class="ok" style="width:95%"></span></span><span class="p">95%</span></div>
+          <div class="barrow">예약·스케줄 <span class="bar"><span class="ok" style="width:92%"></span></span><span class="p">92%</span></div>
+          <div class="barrow">승무원·기단 <span class="bar"><span class="ok" style="width:88%"></span></span><span class="p">88%</span></div>
+          <div class="barrow">리소스 10종 <span class="bar"><span class="ok" style="width:90%"></span></span><span class="p">90%</span></div>
+          <div class="barrow">문서 12종 <span class="bar"><span style="width:85%"></span></span><span class="p">85%</span></div>
+          <div class="barrow">설정·로그 <span class="bar"><span class="ok" style="width:90%"></span></span><span class="p">90%</span></div>
+          <p style="font-size:.76rem;color:var(--ink-faint);line-height:1.4;margin-top:.3em">* 다수 화면 실제 백엔드 연동 완료, 일부 임시 데이터는 백엔드 릴리즈 후 순차 전환</p>
+        </div>
+        <div class="panel">
+          <h3>안정적인 운영 인프라</h3>
+          <ul class="pts" style="gap:1.7%">
+            <li>자체 도메인 <strong>airdeck.pullsky.com</strong> 실서버 운영</li>
+            <li><strong>암호화(SSL) 접속</strong>으로 접속 구간 보호</li>
+            <li>코드 푸시 → <strong>자동 빌드·배포 파이프라인</strong> 구축</li>
+            <li><strong>개발/운영 환경 분리</strong> · 장애 시 자동 재시작</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 · ROADMAP & CLOSING -->
+    <section class="slide">
+      <div class="rail"><span class="dot"></span><span class="eyebrow">Roadmap & Closing</span><span class="spacer"></span><span class="tag">맺음말</span></div>
+      <div class="h-kicker">2026년 7월 말 완성 목표 · 일정 조정 없이 진행</div>
+      <h2 class="title">발표 핵심 3가지</h2>
+      <div class="emph" style="margin:3% 0 auto">
+        <div class="e"><span class="q">"흩어진 업무가 하나로 연결됩니다"</span><p>예약 1건이 운항편·문서·상태 전환까지 자동으로 이어지는 end-to-end 자동화</p></div>
+        <div class="e"><span class="q">"규정 위반을 시스템이 막습니다"</span><p>자격·근무시간·휴식 미충족 배정을 사전 차단 — 안전·법규 리스크 감소</p></div>
+        <div class="e"><span class="q">"이미 실제 서버에서 돌아갑니다"</span><p>계획이 아니라 배포·자동배포 체계까지 갖춘 실체 있는 자산</p></div>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:2.6%">
+        <div class="card"><span class="k">잔여 작업</span><p style="color:var(--ink-soft)">임시 데이터의 실서버 전환 · 백엔드 최종 연동</p></div>
+        <div class="card"><span class="k">협의 항목</span><p style="color:var(--ink-soft)">기상·NOTAM 외부 연동, 문서 필수/선택 항목 확정</p></div>
+        <div class="card"><span class="k">다음 스텝</span><p style="color:var(--ink-soft)">7월 말 완성 → 실사용자 정식 도입·안정화</p></div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div class="hint">← → 방향키 · 클릭으로 이동</div>
+<div class="progress-spacer"></div>
+<div class="chrome">
+  <button id="prev" aria-label="이전 슬라이드">←</button>
+  <span class="counter"><b id="cur">1</b> / <span id="total">10</span></span>
+  <div class="dots" id="dots"></div>
+  <button id="next" aria-label="다음 슬라이드">→</button>
+  <button class="themebtn" id="theme" aria-label="테마 전환">◐</button>
+</div>
+
+<script>
+(function(){
+  var slides=[].slice.call(document.querySelectorAll('.slide'));
+  var i=0, n=slides.length;
+  var cur=document.getElementById('cur'), total=document.getElementById('total');
+  var progress=document.getElementById('progress'), dotsWrap=document.getElementById('dots');
+  total.textContent=n;
+  for(var d=0;d<n;d++){var s=document.createElement('i');s.dataset.idx=d;dotsWrap.appendChild(s);}
+  var dots=[].slice.call(dotsWrap.children);
+  function render(){
+    slides.forEach(function(s,idx){s.classList.toggle('active',idx===i);});
+    dots.forEach(function(dt,idx){dt.classList.toggle('on',idx===i);});
+    cur.textContent=i+1;
+    progress.style.width=((i+1)/n*100)+'%';
+  }
+  function go(x){i=Math.max(0,Math.min(n-1,x));render();}
+  document.getElementById('next').onclick=function(){go(i+1);};
+  document.getElementById('prev').onclick=function(){go(i-1);};
+  dots.forEach(function(dt){dt.onclick=function(){go(+dt.dataset.idx);};});
+  document.getElementById('stage').addEventListener('click',function(e){
+    if(e.target.closest('a,button')) return;
+    var r=this.getBoundingClientRect();
+    if(e.clientX-r.left > r.width*0.5) go(i+1); else go(i-1);
+  });
+  window.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(i+1);}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(i-1);}
+    else if(e.key==='Home'){go(0);} else if(e.key==='End'){go(n-1);}
+  });
+  // theme toggle
+  var root=document.documentElement;
+  document.getElementById('theme').onclick=function(){
+    var isDark = getComputedStyle(root).getPropertyValue('--bg').trim().indexOf('#07')===0
+      || root.getAttribute('data-theme')==='dark';
+    root.setAttribute('data-theme', isDark ? 'light':'dark');
+  };
+  render();
+})();
+</script>
+</body>
+</html>
