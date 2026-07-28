@@ -41,6 +41,7 @@ import {
 import { pickHourPoint, bearingDeg, windComponents } from "@/lib/weather-format";
 import {
   buildNotamFeatures,
+  notamActiveWindow,
   NOTAM_WARN_COLOR,
   NOTAM_INFO_COLOR,
 } from "@/lib/notam-geo";
@@ -957,7 +958,13 @@ export function RouteMap({
     removeNotamLayers();
 
     if (!notamOn || !weatherOpen) return;
-    const features = buildNotamFeatures(aipNotamQuery.data ?? [], windViewBbox);
+    // 운항일 etd~eta 구간에 유효(active)한 NOTAM 만 — 만료·미래분 제외.
+    const notamWin = notamActiveWindow(date, etd, eta);
+    const features = buildNotamFeatures(
+      aipNotamQuery.data ?? [],
+      windViewBbox,
+      notamWin,
+    );
     if (features.length === 0) return;
 
     map.addSource("notam-src", {
@@ -1120,7 +1127,16 @@ export function RouteMap({
       map.off("mouseleave", "notam-fill", onLeave);
       removeNotamLayers();
     };
-  }, [notamOn, weatherOpen, aipNotamQuery.data, windViewBbox, styleNonce]);
+  }, [
+    notamOn,
+    weatherOpen,
+    aipNotamQuery.data,
+    windViewBbox,
+    styleNonce,
+    date,
+    etd,
+    eta,
+  ]);
 
   // ── 앱 테마 변경 시 라이트/다크 스타일로 전환 ─────────────────────────────
   React.useEffect(() => {
@@ -1575,9 +1591,15 @@ export function RouteMap({
             {weatherOpen && (
               <RouteMetarTaf light={lightBasemap} stations={metarTafStations} />
             )}
-            {/* NOTAM 항행경보 (출발/도착 공항 기준) */}
+            {/* NOTAM 항행경보 (출발/도착 공항 기준) — 운항일 etd~eta 유효분만 */}
             {weatherOpen && (
-              <RouteNotam light={lightBasemap} stations={metarTafStations} />
+              <RouteNotam
+                light={lightBasemap}
+                stations={metarTafStations}
+                flightDate={date}
+                etd={etd}
+                eta={eta}
+              />
             )}
             {/* 강수 히트맵 (Open-Meteo 예보) 토글 */}
             <Tooltip>

@@ -83,6 +83,55 @@ export function notamLevel(fullText: string): "warn" | "info" {
 // 저고도 판정 기준 — 상한이 FL100(약 10,000ft) 미만이면 저고도 제한 공역(드론 등).
 export const LOW_ALT_FL = 100;
 
+// yyMMddhhmm(UTC) → UTC ms. EST 접미(추정) 무시. 파싱 실패 null.
+export function parseNotamDtUtc(s: string): number | null {
+  const m = s.replace(/EST$/i, "").match(/^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);
+  if (!m) return null;
+  return Date.UTC(2000 + +m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+}
+
+// NOTAM 유효구간 [B)시작, C)종료] 이 [fromMs, toMs] 와 겹치면 active.
+// C)PERM·종료없음 → ∞(계속 유효), B/C 파싱 실패 → -∞/∞(포함, 안전).
+export function isNotamActive(
+  fullText: string,
+  fromMs: number,
+  toMs: number,
+): boolean {
+  const b = fullText.match(/\bB\)([0-9A-Z]+)/);
+  const c = fullText.match(/\bC\)([0-9A-Z]+)/);
+  const start = b ? (parseNotamDtUtc(b[1]) ?? -Infinity) : -Infinity;
+  const end = !c
+    ? Infinity
+    : /PERM/i.test(c[1])
+      ? Infinity
+      : (parseNotamDtUtc(c[1]) ?? Infinity);
+  return start <= toMs && end >= fromMs;
+}
+
+export interface NotamWindow {
+  fromMs: number;
+  toMs: number;
+}
+
+// 운항일(KST) + etd/eta("HH:mm") → active 판정 UTC 구간. 누락 시 당일 전체로 폴백.
+// flightDate 없으면 null(필터 없음). eta < etd 면 익일로 간주.
+export function notamActiveWindow(
+  flightDate: string | undefined | null,
+  etd?: string,
+  eta?: string,
+): NotamWindow | null {
+  if (!flightDate) return null;
+  const toUtc = (hhmm: string): number | null => {
+    const ms = Date.parse(`${flightDate}T${hhmm}:00+09:00`); // KST 고정 오프셋
+    return Number.isNaN(ms) ? null : ms;
+  };
+  const from = toUtc(etd || "00:00");
+  let to = toUtc(eta || "23:59");
+  if (from == null || to == null) return null;
+  if (to < from) to += 86_400_000; // eta 익일
+  return { fromMs: from, toMs: to };
+}
+
 // 중심+반경(m) → GeoJSON Polygon 링. 위경도 등거리 근사(소반경이라 충분).
 export function circleRing(
   lat: number,
@@ -138,10 +187,11 @@ export interface NotamFeatureProps {
 export type NotamFeature = Feature<Polygon, NotamFeatureProps>;
 
 // AipNotam[] → 지도 원 Feature[]. 좌표 파싱 실패분 제외. bbox 주면 중심이 bbox 내인 것만.
-// 동일 좌표·반경 NOTAM(공항당 수십 건 중첩)은 원 하나로 합쳐 fill 불투명 누적을 막는다.
+// window 주면 유효구간이 겹치는(active) NOTAM 만. 동일 좌표·반경은 원 하나로 dedup.
 export function buildNotamFeatures(
   list: AipNotam[],
   bbox: [number, number, number, number] | null,
+  window: NotamWindow | null = null,
 ): NotamFeature[] {
   const groups = new Map<
     string,
@@ -161,6 +211,8 @@ export function buildNotamFeatures(
       bbox &&
       (g.lon < bbox[0] || g.lon > bbox[2] || g.lat < bbox[1] || g.lat > bbox[3])
     )
+      continue;
+    if (window && !isNotamActive(n.fullText ?? "", window.fromMs, window.toMs))
       continue;
     // 중심(소수4)+반경(m) 이 같으면 같은 공역으로 간주.
     const key = `${g.lat.toFixed(4)},${g.lon.toFixed(4)},${Math.round(g.radiusM)}`;

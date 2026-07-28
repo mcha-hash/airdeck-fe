@@ -47,7 +47,12 @@ import {
   type WindLevel,
   type WindLevelId,
 } from "@/services/weather";
-import { summarizeAipNotam } from "@/lib/notam-geo";
+import {
+  summarizeAipNotam,
+  isNotamActive,
+  notamActiveWindow,
+  type NotamWindow,
+} from "@/lib/notam-geo";
 import type { WindColorBand } from "@/lib/wind-particles";
 import type { PrecipBand } from "@/lib/precip";
 import {
@@ -753,16 +758,25 @@ export function RouteMetarTaf({
 // 다건 목록이라 ScrollArea 로 감싼다. (항로 구간/FIR NOTAM 은 BE 필터 엔드포인트 대기.)
 
 // 지점 1개의 NOTAM 목록 블록. enabled=팝오버 열림 시에만 fetch.
+// activeWindow 주면 유효(active)한 NOTAM 만 — 만료·미래분 제외.
 function StationNotamList({
   station,
   enabled,
+  activeWindow,
 }: {
   station: MetarTafStation;
   enabled: boolean;
+  activeWindow: NotamWindow | null;
 }) {
   const { t } = useLanguage();
   const q = useAipNotamLocation(enabled ? station.code : null);
-  const items = (q.data ?? []).map(summarizeAipNotam);
+  const items = (q.data ?? [])
+    .filter(
+      (n) =>
+        !activeWindow ||
+        isNotamActive(n.fullText ?? "", activeWindow.fromMs, activeWindow.toMs),
+    )
+    .map(summarizeAipNotam);
 
   return (
     <div className="space-y-1.5">
@@ -830,12 +844,20 @@ function StationNotamList({
 export function RouteNotam({
   stations,
   light = false,
+  flightDate,
+  etd,
+  eta,
 }: {
   stations: MetarTafStation[];
   light?: boolean;
+  /** 운항일·이착륙 예정시각 — active(유효) NOTAM 필터 구간 산출용. */
+  flightDate?: string;
+  etd?: string;
+  eta?: string;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = React.useState(false);
+  const activeWindow = notamActiveWindow(flightDate, etd, eta);
   if (stations.length === 0) return null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -865,7 +887,12 @@ export function RouteNotam({
         <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-72">
           <div className="space-y-2 pr-3">
             {stations.map((s) => (
-              <StationNotamList key={s.code} station={s} enabled={open} />
+              <StationNotamList
+                key={s.code}
+                station={s}
+                enabled={open}
+                activeWindow={activeWindow}
+              />
             ))}
           </div>
         </ScrollArea>
