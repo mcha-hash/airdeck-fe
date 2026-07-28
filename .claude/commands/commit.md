@@ -18,4 +18,7 @@
   - 빌드 로그에 `Running TypeScript ...` 다음 `Failed to type check` 가 없고 `Generating static pages (40/40)` 까지 가면 통과.
 - `git push` 로 현재 브랜치를 원격에 푸시한다.
 - 커밋 해시, 변경 파일 수, push 결과를 간결하게 보고한다.
-- push 후 배포가 트리거되므로, 가능하면 `gh run watch` 로 **Deploy 워크플로 성공까지 확인**하고 결과를 보고한다.
+- push 후 배포가 트리거되므로 Deploy 워크플로 성공 여부를 확인하되, **감시는 백그라운드로 돌려 사용자를 기다리게 하지 않는다.**
+  - `gh run watch <run-id> --exit-status` 를 **백그라운드(run_in_background)** 로 실행한다. 커밋 해시·변경 파일 수·push 결과는 감시 완료를 기다리지 말고 **즉시** 보고한다.
+  - run-id 는 push 직후 `gh run list --branch <branch> --limit 3` 으로 얻는다(방금 커밋 메시지와 매칭되는 in_progress 항목).
+  - 배포 워크플로가 끝나면 백그라운드 태스크 완료 알림이 오므로, 그때 **성공/실패 결과만 별도로 간결히 보고**한다. 실패 시 로그 tail 로 원인을 덧붙인다.
