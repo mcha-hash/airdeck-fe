@@ -42,12 +42,12 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { ktToKmh } from "@/lib/units";
 import {
   useAirportWeather,
-  useNotam,
+  useAipNotamLocation,
   type HourlyWeatherPoint,
-  type NotamItem,
   type WindLevel,
   type WindLevelId,
 } from "@/services/weather";
+import { summarizeAipNotam } from "@/lib/notam-geo";
 import type { WindColorBand } from "@/lib/wind-particles";
 import type { PrecipBand } from "@/lib/precip";
 import {
@@ -749,15 +749,8 @@ export function RouteMetarTaf({
 }
 
 // ── NOTAM(항행경보) 목록 팝오버 ───────────────────────────────────────────────
-// 출발/도착 공항의 NOTAM 원문을 지도 오버레이에 병기. 다건 목록이라 ScrollArea 로 감싼다.
-// (항로 구간/FIR NOTAM 은 BE 필터 엔드포인트 대기 — 현재는 공항 코드 기준.)
-
-// NOTAM 유효시각 — BE ISO datetime("2026-07-28T17:33:...") → "MM-DD HH:mm". 파싱 실패 시 원문.
-function fmtNotamTime(iso?: string | null): string {
-  if (!iso) return "-";
-  const m = iso.match(/^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-  return m ? `${m[1]}-${m[2]} ${m[3]}:${m[4]}` : iso;
-}
+// 출발/도착 공항의 수집 NOTAM(AIP — 원문·분류·고도·유효기간)을 지도 팝업과 동일 소스로 병기.
+// 다건 목록이라 ScrollArea 로 감싼다. (항로 구간/FIR NOTAM 은 BE 필터 엔드포인트 대기.)
 
 // 지점 1개의 NOTAM 목록 블록. enabled=팝오버 열림 시에만 fetch.
 function StationNotamList({
@@ -768,11 +761,8 @@ function StationNotamList({
   enabled: boolean;
 }) {
   const { t } = useLanguage();
-  const q = useNotam(enabled ? station.code : null);
-  // NotamItem 은 swagger 상 `... | null` 이라 null 요소 제거 후 사용.
-  const items = (q.data?.notams ?? []).filter(
-    (n): n is NonNullable<NotamItem> => n != null,
-  );
+  const q = useAipNotamLocation(enabled ? station.code : null);
+  const items = (q.data ?? []).map(summarizeAipNotam);
 
   return (
     <div className="space-y-1.5">
@@ -799,16 +789,19 @@ function StationNotamList({
         <ul className="space-y-2">
           {items.map((n, i) => (
             <li
-              key={n.notamId ?? i}
+              key={`${n.notamId}-${i}`}
               className={cn(i > 0 && "border-t border-border/50 pt-2")}
             >
-              {/* 번호(강조) + 분류(muted) */}
+              {/* 경고 아이콘(위험 공역) + 번호(강조) + 분류(muted) */}
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                {n.level === "warn" && (
+                  <AlertTriangle className="h-3 w-3 shrink-0 self-center text-destructive" />
+                )}
                 <span className="font-mono font-semibold text-foreground">
                   {n.notamId}
                 </span>
-                {n.type && (
-                  <span className="text-muted-foreground">{n.type}</span>
+                {n.category && (
+                  <span className="text-muted-foreground">{n.category}</span>
                 )}
               </div>
               {/* 본문(가독) */}
@@ -817,10 +810,12 @@ function StationNotamList({
                   {n.text.trim()}
                 </p>
               )}
-              {/* 유효기간(메타) */}
-              {(n.effectiveFrom || n.effectiveTo) && (
+              {/* 고도·유효기간(메타) */}
+              {(n.altitude || n.effective) && (
                 <p className="mt-0.5 text-muted-foreground">
-                  {fmtNotamTime(n.effectiveFrom)} ~ {fmtNotamTime(n.effectiveTo)}
+                  {[n.altitude ? `ALT ${n.altitude}` : "", n.effective]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               )}
             </li>

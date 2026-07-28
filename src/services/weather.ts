@@ -352,6 +352,7 @@ export type AipNotam = components["schemas"]["AipNotam"];
 export const aipNotamKeys = {
   all: ["aip-notam"] as const,
   fir: (fir: string) => [...aipNotamKeys.all, "fir", fir] as const,
+  location: (loc: string) => [...aipNotamKeys.all, "loc", loc] as const,
 };
 
 export async function fetchAipNotam(params: {
@@ -372,6 +373,17 @@ export function useAipNotamFir(fir: string, enabled: boolean) {
     enabled: enabled && Boolean(fir),
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,
+    retry: false,
+  });
+}
+
+/** 공항(location) 단위 수집 NOTAM — 목록 팝오버용. location 있을 때만 조회. */
+export function useAipNotamLocation(location: string | null | undefined) {
+  return useQuery<AipNotam[]>({
+    queryKey: aipNotamKeys.location(location ?? ""),
+    queryFn: () => fetchAipNotam({ location: location as string }),
+    enabled: Boolean(location),
+    staleTime: 30 * 60_000,
     retry: false,
   });
 }

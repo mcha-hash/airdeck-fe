@@ -949,6 +949,7 @@ export function RouteMap({
     if (!map || styleNonce === 0) return;
 
     const removeNotamLayers = () => {
+      if (map.getLayer("notam-line-lowalt")) map.removeLayer("notam-line-lowalt");
       if (map.getLayer("notam-line")) map.removeLayer("notam-line");
       if (map.getLayer("notam-fill")) map.removeLayer("notam-fill");
       if (map.getSource("notam-src")) map.removeSource("notam-src");
@@ -980,16 +981,35 @@ export function RouteMap({
       },
       beforeId,
     );
+    // 일반(전고도) 공역 — 실선. 저고도(lowAlt) 는 아래 점선 레이어로 분리.
     map.addLayer(
       {
         id: "notam-line",
         type: "line",
         source: "notam-src",
         minzoom: 6,
+        filter: ["!=", ["get", "lowAlt"], "1"],
         paint: {
           "line-color": ["get", "color"],
           "line-width": 1.4,
           "line-opacity": 0.7,
+        },
+      },
+      beforeId,
+    );
+    // 저고도 제한 공역(상한 < FL100, 드론 등) — 점선으로 구분 강조.
+    map.addLayer(
+      {
+        id: "notam-line-lowalt",
+        type: "line",
+        source: "notam-src",
+        minzoom: 6,
+        filter: ["==", ["get", "lowAlt"], "1"],
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 1.6,
+          "line-opacity": 0.85,
+          "line-dasharray": [2, 1.5],
         },
       },
       beforeId,
@@ -1003,15 +1023,32 @@ export function RouteMap({
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     const onClick = (e: mapboxgl.MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      if (!f) return;
-      const p = (f.properties ?? {}) as Record<string, string>;
-      let items: Array<Record<string, string>> = [];
-      try {
-        items = JSON.parse(p.items ?? "[]");
-      } catch {
-        items = [];
+      // 클릭 지점에 겹친 모든 원(feature)의 NOTAM 을 병합 — 맨 위 원만이 아니라 아래 원까지.
+      const feats = e.features ?? [];
+      if (feats.length === 0) return;
+      const seen = new Set<string>();
+      const items: Array<Record<string, string>> = [];
+      const locs = new Set<string>();
+      let anyWarn = false;
+      for (const f of feats) {
+        const props = (f.properties ?? {}) as Record<string, string>;
+        if (props.location) locs.add(props.location);
+        let arr: Array<Record<string, string>> = [];
+        try {
+          arr = JSON.parse(props.items ?? "[]");
+        } catch {
+          arr = [];
+        }
+        for (const it of arr) {
+          const key = it.notamId || JSON.stringify(it);
+          if (seen.has(key)) continue; // notamId 중복 제거
+          seen.add(key);
+          if (it.level === "warn") anyWarn = true;
+          items.push(it);
+        }
       }
+      if (items.length === 0) return;
+
       // 줄바꿈 가능한 라인(본문·메타) — route-popup-name 은 nowrap 이라 인라인 오버라이드.
       // 최소 폰트 12px 유지 — 위계는 크기 대신 foreground/muted-foreground 색으로만 구분.
       const line = (s: string, tone: "body" | "meta") =>
@@ -1020,9 +1057,14 @@ export function RouteMap({
         const meta = [it.altitude ? `ALT ${it.altitude}` : "", it.effective]
           .filter(Boolean)
           .join(" · ");
+        const warnDot =
+          it.level === "warn"
+            ? `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0;background:${NOTAM_WARN_COLOR};"></span>`
+            : "";
         return (
           `<div style="${first ? "" : "border-top:1px solid var(--border);padding-top:6px;margin-top:6px;"}">` +
-          `<div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">` +
+          `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
+          warnDot +
           `<span class="route-popup-code">${esc(it.notamId ?? "")}</span>` +
           (it.category
             ? `<span style="font-size:12px;color:var(--muted-foreground);">${esc(it.category)}</span>`
@@ -1033,18 +1075,22 @@ export function RouteMap({
           `</div>`
         );
       };
-      const MAX = 6;
+      const MAX = 8;
       const shown = items
         .slice(0, MAX)
         .map((it, i) => block(it, i === 0))
         .join("");
       const more =
         items.length > MAX ? line(`+${items.length - MAX} more`, "meta") : "";
-      const header = `${esc(p.location ?? "")} · ${esc(p.count ?? String(items.length))} NOTAM`;
-      // 경고(warn)/운용정보(info) 판정 색을 헤더 스와치로 병기 — 레전드·레이어 색과 동일 소스(p.color).
+      // 겹친 지점이 여러 공항이면 코드 생략(개수만), 단일이면 코드 병기.
+      const locLabel = locs.size === 1 ? `${esc([...locs][0])} · ` : "";
+      const header = `${locLabel}${items.length} NOTAM`;
+      // 헤더 스와치 — 병합 결과에 경고가 하나라도 있으면 경고색.
+      const swatch = anyWarn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR;
       const html =
-        `<div style="display:flex;align-items:center;gap:6px;">` +
-        `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;flex-shrink:0;background:${p.color ?? "var(--muted-foreground)"};"></span>` +
+        // 우측 여백(닫기 × 버튼 자리) 확보.
+        `<div style="display:flex;align-items:center;gap:6px;padding-right:16px;">` +
+        `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;flex-shrink:0;background:${swatch};"></span>` +
         `<span class="route-popup-code" style="font-size:13px;">${header}</span>` +
         `</div>` +
         `<div style="max-height:240px;overflow-y:auto;margin-top:4px;padding-right:4px;">${shown}${more}</div>`;
@@ -1729,6 +1775,10 @@ export function RouteMap({
                         style={{ backgroundColor: NOTAM_INFO_COLOR }}
                       />
                       {t({ ko: "운용정보", en: "Operational" })}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-muted-foreground" />
+                      {t({ ko: "저고도 제한 (점선)", en: "Low-alt (dashed)" })}
                     </span>
                   </div>
                 </div>

@@ -74,11 +74,14 @@ export function fmtEffective(fullText: string): string {
 }
 
 // Q라인 scope 필드(5번째)에 "W"(경고·위험 공역) 포함 여부 → 색 분류.
-function notamLevel(fullText: string): "warn" | "info" {
+export function notamLevel(fullText: string): "warn" | "info" {
   const q = fullText.match(/Q\)([^\r\n]+)/);
   const scope = q?.[1].split("/")[4] ?? "";
   return scope.includes("W") ? "warn" : "info";
 }
+
+// 저고도 판정 기준 — 상한이 FL100(약 10,000ft) 미만이면 저고도 제한 공역(드론 등).
+export const LOW_ALT_FL = 100;
 
 // 중심+반경(m) → GeoJSON Polygon 링. 위경도 등거리 근사(소반경이라 충분).
 export function circleRing(
@@ -97,14 +100,29 @@ export function circleRing(
   return ring;
 }
 
-// 한 공역(원) 안에 묶인 개별 NOTAM 요약 (팝업 목록용).
+// NOTAM 1건 요약 — 지도 팝업·목록 팝오버 공용.
 export interface NotamItemSummary {
   notamId: string;
   location: string;
-  category: string;
-  text: string;
-  altitude: string;
-  effective: string;
+  category: string; // qcodeMean
+  text: string; // ecode 본문
+  altitude: string; // "GND–UNL" 등
+  effective: string; // "MM-DD HH:mm ~ ..."
+  level: "warn" | "info";
+}
+
+// AipNotam 1건 → 요약. 좌표 없어도(원 못 그려도) 목록엔 표시 가능.
+export function summarizeAipNotam(n: AipNotam): NotamItemSummary {
+  const g = parseQLine(n.fullText);
+  return {
+    notamId: n.notamNo ?? "",
+    location: n.location ?? "",
+    category: n.qcodeMean ?? "",
+    text: n.ecode ?? "",
+    altitude: g ? fmtAltitude(g.lowerFL, g.upperFL) : "",
+    effective: fmtEffective(n.fullText ?? ""),
+    level: notamLevel(n.fullText ?? ""),
+  };
 }
 
 export interface NotamFeatureProps {
@@ -112,6 +130,7 @@ export interface NotamFeatureProps {
   location: string; // 대표 공항/FIR 코드
   level: "warn" | "info";
   color: string;
+  lowAlt: string; // "1"=저고도 제한 공역(상한 < FL100), else "0"
   items: string; // JSON.stringify(NotamItemSummary[]) — 클릭 팝업에서 파싱
   [key: string]: string; // mapbox feature.properties 인덱스 접근 허용
 }
@@ -126,7 +145,14 @@ export function buildNotamFeatures(
 ): NotamFeature[] {
   const groups = new Map<
     string,
-    { lat: number; lon: number; radiusM: number; warn: boolean; items: NotamItemSummary[] }
+    {
+      lat: number;
+      lon: number;
+      radiusM: number;
+      warn: boolean;
+      maxUpper: number; // 그룹 내 상한 FL 최댓값 (저고도 판정용)
+      items: NotamItemSummary[];
+    }
   >();
   for (const n of list) {
     const g = parseQLine(n.fullText);
@@ -140,18 +166,23 @@ export function buildNotamFeatures(
     const key = `${g.lat.toFixed(4)},${g.lon.toFixed(4)},${Math.round(g.radiusM)}`;
     let grp = groups.get(key);
     if (!grp) {
-      grp = { lat: g.lat, lon: g.lon, radiusM: g.radiusM, warn: false, items: [] };
+      grp = {
+        lat: g.lat,
+        lon: g.lon,
+        radiusM: g.radiusM,
+        warn: false,
+        maxUpper: 0,
+        items: [],
+      };
       groups.set(key, grp);
     }
-    if (notamLevel(n.fullText ?? "") === "warn") grp.warn = true;
-    grp.items.push({
-      notamId: n.notamNo ?? "",
-      location: n.location ?? "",
-      category: n.qcodeMean ?? "",
-      text: n.ecode ?? "",
-      altitude: fmtAltitude(g.lowerFL, g.upperFL),
-      effective: fmtEffective(n.fullText ?? ""),
-    });
+    const s = summarizeAipNotam(n);
+    if (s.level === "warn") grp.warn = true;
+    grp.maxUpper = Math.max(
+      grp.maxUpper,
+      Number.isFinite(g.upperFL) ? g.upperFL : 999,
+    );
+    grp.items.push(s);
   }
   const out: NotamFeature[] = [];
   for (const grp of groups.values()) {
@@ -166,6 +197,8 @@ export function buildNotamFeatures(
         location: grp.items[0]?.location ?? "",
         level: grp.warn ? "warn" : "info",
         color: grp.warn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR,
+        // 그룹 상한이 모두 FL100 미만이면 저고도 제한 공역(점선 강조).
+        lowAlt: grp.maxUpper < LOW_ALT_FL ? "1" : "0",
         items: JSON.stringify(grp.items),
       },
     });

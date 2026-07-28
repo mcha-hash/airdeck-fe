@@ -49,6 +49,36 @@
   white-space: nowrap;
 }
 
+/* 닫기(×) 버튼 — mapbox 기본 스타일이 카드 톤과 어긋나 재정의.
+   우상단 작은 아이콘 버튼(muted → hover foreground), 기본 파란 focus 링 제거. */
+.mapboxgl-popup.route-popup .mapboxgl-popup-close-button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-foreground);
+  transition:
+    color 0.12s ease,
+    background 0.12s ease;
+}
+.mapboxgl-popup.route-popup .mapboxgl-popup-close-button:hover {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+.mapboxgl-popup.route-popup .mapboxgl-popup-close-button:focus {
+  outline: none;
+}
+
 /* dark: variant — 조상에 .dark 가 있을 때 활성.
    단 .map-overlay-light 스코프(route-map 의 밝은 basemap 오버레이) 안에서는 비활성화한다.
    시스템 다크(html.dark)여도 밝은 맵 오버레이는 라이트 토큰을 쓰는데, dark: variant 까지
