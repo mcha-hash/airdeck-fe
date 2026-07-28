@@ -1012,19 +1012,24 @@ export function RouteMap({
       } catch {
         items = [];
       }
-      // 줄바꿈 가능한 라인(본문·분류·메타) — route-popup-name 은 nowrap 이라 인라인 오버라이드.
-      const line = (s: string, muted: boolean) =>
-        `<span style="display:block;white-space:normal;font-size:${muted ? "11px" : "12px"};line-height:1.35;color:var(--${muted ? "muted-foreground" : "foreground"});margin-top:1px;">${esc(s)}</span>`;
+      // 줄바꿈 가능한 라인(본문·메타) — route-popup-name 은 nowrap 이라 인라인 오버라이드.
+      // 최소 폰트 12px 유지 — 위계는 크기 대신 foreground/muted-foreground 색으로만 구분.
+      const line = (s: string, tone: "body" | "meta") =>
+        `<span style="display:block;white-space:normal;font-size:12px;line-height:1.35;color:var(--${tone === "body" ? "foreground" : "muted-foreground"});margin-top:2px;">${esc(s)}</span>`;
       const block = (it: Record<string, string>, first: boolean) => {
         const meta = [it.altitude ? `ALT ${it.altitude}` : "", it.effective]
           .filter(Boolean)
           .join(" · ");
         return (
-          `<div style="${first ? "" : "border-top:1px solid var(--border);padding-top:4px;margin-top:4px;"}">` +
+          `<div style="${first ? "" : "border-top:1px solid var(--border);padding-top:6px;margin-top:6px;"}">` +
+          `<div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">` +
           `<span class="route-popup-code">${esc(it.notamId ?? "")}</span>` +
-          (it.category ? line(it.category, true) : "") +
-          (it.text ? line(it.text, false) : "") +
-          (meta ? line(meta, true) : "") +
+          (it.category
+            ? `<span style="font-size:12px;color:var(--muted-foreground);">${esc(it.category)}</span>`
+            : "") +
+          `</div>` +
+          (it.text ? line(it.text, "body") : "") +
+          (meta ? line(meta, "meta") : "") +
           `</div>`
         );
       };
@@ -1034,11 +1039,15 @@ export function RouteMap({
         .map((it, i) => block(it, i === 0))
         .join("");
       const more =
-        items.length > MAX ? line(`+${items.length - MAX} more`, true) : "";
+        items.length > MAX ? line(`+${items.length - MAX} more`, "meta") : "";
       const header = `${esc(p.location ?? "")} · ${esc(p.count ?? String(items.length))} NOTAM`;
+      // 경고(warn)/운용정보(info) 판정 색을 헤더 스와치로 병기 — 레전드·레이어 색과 동일 소스(p.color).
       const html =
-        `<span class="route-popup-code" style="font-weight:600;">${header}</span>` +
-        `<div style="max-height:240px;overflow-y:auto;margin-top:2px;">${shown}${more}</div>`;
+        `<div style="display:flex;align-items:center;gap:6px;">` +
+        `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;flex-shrink:0;background:${p.color ?? "var(--muted-foreground)"};"></span>` +
+        `<span class="route-popup-code" style="font-size:13px;">${header}</span>` +
+        `</div>` +
+        `<div style="max-height:240px;overflow-y:auto;margin-top:4px;padding-right:4px;">${shown}${more}</div>`;
       new mapboxgl.Popup({
         offset: 8,
         closeButton: true,
@@ -1703,7 +1712,7 @@ export function RouteMap({
                     "rounded-md border border-border/50 bg-background/10 px-2 py-1.5 text-xs shadow-md backdrop-blur-sm",
                   )}
                 >
-                  <p className="mb-1 font-medium">
+                  <p className="mb-1 font-medium text-muted-foreground">
                     {t({ ko: "공역 NOTAM", en: "Airspace NOTAM" })}
                   </p>
                   <div className="flex flex-col gap-0.5">

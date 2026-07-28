@@ -775,12 +775,12 @@ function StationNotamList({
   );
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <p className="flex items-center gap-1.5 font-semibold">
         {station.label}{" "}
         <span className="font-mono text-muted-foreground">{station.code}</span>
         {!q.isLoading && (
-          <span className="ml-auto rounded bg-muted px-1.5 text-[0.7rem] font-normal text-muted-foreground">
+          <span className="ml-auto rounded bg-muted px-1.5 text-xs font-normal text-muted-foreground">
             {items.length}
             {t({ ko: "건", en: "" })}
           </span>
@@ -796,20 +796,31 @@ function StationNotamList({
           {t({ ko: "정보 없음", en: "No data" })}
         </span>
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="space-y-2">
           {items.map((n, i) => (
-            <li key={n.notamId ?? i} className="border-t border-border/40 pt-1">
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono">{n.notamId}</span>
-                {(n.effectiveFrom || n.effectiveTo) && (
-                  <span className="text-[0.7rem] text-muted-foreground">
-                    {fmtNotamTime(n.effectiveFrom)} ~ {fmtNotamTime(n.effectiveTo)}
-                  </span>
+            <li
+              key={n.notamId ?? i}
+              className={cn(i > 0 && "border-t border-border/50 pt-2")}
+            >
+              {/* 번호(강조) + 분류(muted) */}
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="font-mono font-semibold text-foreground">
+                  {n.notamId}
+                </span>
+                {n.type && (
+                  <span className="text-muted-foreground">{n.type}</span>
                 )}
               </div>
+              {/* 본문(가독) */}
               {n.text && (
-                <p className="whitespace-pre-wrap break-words leading-snug">
+                <p className="mt-0.5 whitespace-pre-wrap break-words leading-snug">
                   {n.text.trim()}
+                </p>
+              )}
+              {/* 유효기간(메타) */}
+              {(n.effectiveFrom || n.effectiveTo) && (
+                <p className="mt-0.5 text-muted-foreground">
+                  {fmtNotamTime(n.effectiveFrom)} ~ {fmtNotamTime(n.effectiveTo)}
                 </p>
               )}
             </li>
