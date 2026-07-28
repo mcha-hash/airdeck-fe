@@ -13,6 +13,7 @@ import {
   Wind,
   Maximize2,
   Minimize2,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -32,11 +33,17 @@ import { useTheme } from "@/components/layout/theme-provider";
 import {
   useHourlyWeather,
   useForecastGrid,
+  useAipNotamFir,
   WIND_LEVELS,
   type WindLevelId,
   type HourlyWeatherPoint,
 } from "@/services/weather";
 import { pickHourPoint, bearingDeg, windComponents } from "@/lib/weather-format";
+import {
+  buildNotamFeatures,
+  NOTAM_WARN_COLOR,
+  NOTAM_INFO_COLOR,
+} from "@/lib/notam-geo";
 import { assessPoint } from "@/lib/flight-weather-impact";
 import { localTimeToMinutes } from "@/lib/tz";
 import {
@@ -60,7 +67,10 @@ import {
   WindColorLegend,
   PrecipColorLegend,
   FlightImpactCriteria,
+  RouteMetarTaf,
+  RouteNotam,
   RouteImpactMatrix,
+  type MetarTafStation,
 } from "./route-weather";
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
@@ -432,6 +442,8 @@ export function RouteMap({
   // 면(field) 오버레이 토글 — 강수 히트맵 / 바람 파티클 (둘 다 Open-Meteo 예보 격자).
   const [rainOn, setRainOn] = React.useState(false);
   const [windOn, setWindOn] = React.useState(false);
+  // NOTAM 공역 원 오버레이 토글 (AIP 수집 NOTAM Q라인 좌표 → 지도 원). 켤 때만 fetch.
+  const [notamOn, setNotamOn] = React.useState(false);
   // 면 오버레이가 보여주는 예보 시각(0~23h, 로컬). null = ETD 기본값을 따름.
   const [displayHour, setDisplayHour] = React.useState<number | null>(null);
   // 바람 고도 레벨 (지상 10m ~ 700hPa).
@@ -513,6 +525,14 @@ export function RouteMap({
   const routeBearing =
     departure && arrival ? bearingDeg(departure, arrival) : null;
   const canWeather = !!date && (!!departure || !!arrival);
+  // METAR/TAF 원문 병기 대상 — 출발/도착 지점(코드 중복 제거). 항로 중점(ENR)은 ICAO 없어 제외.
+  const metarTafStations: MetarTafStation[] = [
+    departure && { code: departure.code, label: t({ ko: "출발", en: "Dep" }) },
+    arrival && { code: arrival.code, label: t({ ko: "도착", en: "Arr" }) },
+  ].filter(
+    (s, i, arr): s is MetarTafStation =>
+      !!s && arr.findIndex((x) => x && x.code === s.code) === i,
+  );
   // 지점 종합 판정 — 주의/경고일 때만 마커 카드 노출(정상은 좌하단 매트릭스에만).
   const overallOf = (p: HourlyWeatherPoint | null) =>
     p
@@ -563,6 +583,8 @@ export function RouteMap({
     gridN,
     gridActive && !!windViewBbox,
   );
+  // NOTAM 공역 원 — FIR(RKRR) 수집 NOTAM. notamOn + weatherOpen 시에만 fetch.
+  const aipNotamQuery = useAipNotamFir("RKRR", weatherOpen && notamOn);
   // 선택 시각의 격자 셀 → 바람 (u,v). (off 면 speed 빈 배열 → 0, wind effect 가 게이팅)
   const windCells: WindCell[] = (forecastGridQuery.data?.cells ?? []).map((c) => {
     const { u, v } = windToUV(
@@ -919,6 +941,92 @@ export function RouteMap({
     }
   }, [departure, arrival, waypoints, lineOnly, styleNonce, lightBasemap]);
 
+  // ── NOTAM 공역 원 오버레이 (GeoJSON fill+line) ────────────────────────────────
+  // AIP 수집 NOTAM Q라인 좌표 → 원 폴리곤. setStyle 시 소실되므로 styleNonce 마다 재적용.
+  // 화면 bbox(windViewBbox) 내 중심 NOTAM 만 그려 노이즈 억제, minzoom 으로 광역뷰 숨김.
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleNonce === 0) return;
+
+    const removeNotamLayers = () => {
+      if (map.getLayer("notam-line")) map.removeLayer("notam-line");
+      if (map.getLayer("notam-fill")) map.removeLayer("notam-fill");
+      if (map.getSource("notam-src")) map.removeSource("notam-src");
+    };
+    removeNotamLayers();
+
+    if (!notamOn || !weatherOpen) return;
+    const features = buildNotamFeatures(aipNotamQuery.data ?? [], windViewBbox);
+    if (features.length === 0) return;
+
+    map.addSource("notam-src", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features },
+    });
+    map.addLayer({
+      id: "notam-fill",
+      type: "fill",
+      source: "notam-src",
+      minzoom: 6,
+      paint: { "fill-color": ["get", "color"], "fill-opacity": 0.14 },
+    });
+    map.addLayer({
+      id: "notam-line",
+      type: "line",
+      source: "notam-src",
+      minzoom: 6,
+      paint: {
+        "line-color": ["get", "color"],
+        "line-width": 1.4,
+        "line-opacity": 0.6,
+      },
+    });
+
+    // 클릭 → NOTAM 상세 팝업. mouseenter/leave 로 커서 피드백.
+    const esc = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const onClick = (e: mapboxgl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const p = (f.properties ?? {}) as Record<string, string>;
+      const meta = [p.location, p.qcodeMean]
+        .filter(Boolean)
+        .map((s) => `<span class="route-popup-name">${esc(s)}</span>`)
+        .join("");
+      new mapboxgl.Popup({
+        offset: 8,
+        closeButton: true,
+        className: "route-popup",
+        maxWidth: "260px",
+      })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<span class="route-popup-code">${esc(p.notamId ?? "")}</span>${meta}`,
+        )
+        .addTo(map);
+    };
+    const onEnter = () => {
+      map.getCanvas().style.cursor = "pointer";
+    };
+    const onLeave = () => {
+      map.getCanvas().style.cursor = "";
+    };
+    map.on("click", "notam-fill", onClick);
+    map.on("mouseenter", "notam-fill", onEnter);
+    map.on("mouseleave", "notam-fill", onLeave);
+
+    return () => {
+      map.off("click", "notam-fill", onClick);
+      map.off("mouseenter", "notam-fill", onEnter);
+      map.off("mouseleave", "notam-fill", onLeave);
+      removeNotamLayers();
+    };
+  }, [notamOn, weatherOpen, aipNotamQuery.data, windViewBbox, styleNonce]);
+
   // ── 앱 테마 변경 시 라이트/다크 스타일로 전환 ─────────────────────────────
   React.useEffect(() => {
     const map = mapRef.current;
@@ -959,7 +1067,8 @@ export function RouteMap({
   // 작은 팬은 같은 양자화 bbox → query 캐시 hit(refetch 없음). 이동 종료 후에만 갱신.
   React.useEffect(() => {
     const map = mapRef.current;
-    if (!map || (!windOn && !rainOn)) {
+    // 바람/강수 격자 + NOTAM 원 모두 현재 화면 bbox 를 공유(격자 fetch·NOTAM 필터 겸용).
+    if (!map || (!windOn && !rainOn && !notamOn)) {
       setWindViewBbox(null);
       return;
     }
@@ -992,7 +1101,7 @@ export function RouteMap({
       if (timer) window.clearTimeout(timer);
       map.off("moveend", onMoveEnd);
     };
-  }, [windOn, rainOn]);
+  }, [windOn, rainOn, notamOn]);
 
   // ── 강수 히트맵 오버레이 (Open-Meteo 격자 → canvas 2D 라디얼 blob) ──────────
   // 격자 강수(mm)를 셀별 라디얼 그라데이션 blob 으로 그려 부드러운 히트맵. 매 프레임
@@ -1367,6 +1476,14 @@ export function RouteMap({
             </Tooltip>
             {/* 운항 영향 판정 기준 표 (Flight Weather 켜졌을 때) */}
             {weatherOpen && <FlightImpactCriteria light={lightBasemap} />}
+            {/* METAR/TAF 원문 (출발/도착 지점) — 권위 있는 공식 항공기상 병기 */}
+            {weatherOpen && (
+              <RouteMetarTaf light={lightBasemap} stations={metarTafStations} />
+            )}
+            {/* NOTAM 항행경보 (출발/도착 공항 기준) */}
+            {weatherOpen && (
+              <RouteNotam light={lightBasemap} stations={metarTafStations} />
+            )}
             {/* 강수 히트맵 (Open-Meteo 예보) 토글 */}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -1421,6 +1538,34 @@ export function RouteMap({
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
                 {t({ ko: "바람 파티클 (예보)", en: "Wind particles (forecast)" })}
+              </TooltipContent>
+            </Tooltip>
+            {/* NOTAM 공역 원 (AIP 수집) 토글 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant={notamOn ? "default" : "secondary"}
+                  size="icon"
+                  onClick={() => setNotamOn((v) => !v)}
+                  aria-label={t({ ko: "공역 정보(NOTAM)", en: "Airspace NOTAM" })}
+                  aria-pressed={notamOn}
+                  className={cn(
+                    "h-8 w-8 shadow-md backdrop-blur-sm border",
+                    notamOn
+                      ? "border-primary/50"
+                      : "bg-background/10 border-border/50",
+                  )}
+                >
+                  <AlertTriangle className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({ ko: "공역 정보 (NOTAM)", en: "Airspace NOTAM" })}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -1504,12 +1649,40 @@ export function RouteMap({
             </div>
           )}
 
-          {/* 좌측 상단 색 레전드 (강수/바람, 켜짐 시) */}
-          {(rainOn || windOn) && (
+          {/* 좌측 상단 색 레전드 (강수/바람/NOTAM, 켜짐 시) */}
+          {(rainOn || windOn || notamOn) && (
             <div className="absolute top-12 left-2 z-10 flex flex-col gap-1">
               {rainOn && <PrecipColorLegend bands={PRECIP_COLOR_BANDS} />}
               {windOn && (
                 <WindColorLegend bands={WIND_COLOR_BANDS} light={lightBasemap} />
+              )}
+              {notamOn && (
+                <div
+                  className={cn(
+                    lightBasemap ? "map-overlay-light" : "dark",
+                    "rounded-md border border-border/50 bg-background/10 px-2 py-1.5 text-xs shadow-md backdrop-blur-sm",
+                  )}
+                >
+                  <p className="mb-1 font-medium">
+                    {t({ ko: "공역 NOTAM", en: "Airspace NOTAM" })}
+                  </p>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="h-2.5 w-2.5 rounded-sm"
+                        style={{ backgroundColor: NOTAM_WARN_COLOR }}
+                      />
+                      {t({ ko: "경고·위험", en: "Warning" })}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="h-2.5 w-2.5 rounded-sm"
+                        style={{ backgroundColor: NOTAM_INFO_COLOR }}
+                      />
+                      {t({ ko: "운용정보", en: "Operational" })}
+                    </span>
+                  </div>
+                </div>
               )}
             </div>
           )}

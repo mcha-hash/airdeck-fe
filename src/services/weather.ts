@@ -2,8 +2,6 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { components } from "@/types/api";
 
-const TZ = "Asia/Seoul";
-
 export interface HourlyWeatherPoint {
   hour: number; // 0..23 (Asia/Seoul)
   temperature: number; // °C
@@ -19,21 +17,6 @@ export interface HourlyWeatherResult {
   sunset: string | null; // "HH:mm" (Asia/Seoul)
 }
 
-interface OpenMeteoResponse {
-  hourly?: {
-    time?: string[];
-    temperature_2m?: number[];
-    precipitation?: number[];
-    windspeed_10m?: number[];
-    winddirection_10m?: number[];
-    windgusts_10m?: number[];
-  };
-  daily?: {
-    sunrise?: string[];
-    sunset?: string[];
-  };
-}
-
 export const weatherKeys = {
   all: ["weather"] as const,
   point: (lat: number, lon: number, date: string) =>
@@ -43,100 +26,59 @@ export const weatherKeys = {
     [...weatherKeys.all, "batch", [...codes].sort().join(","), date] as const,
 };
 
-// Open-Meteo daily.sunrise/sunset 은 timezone 파라미터가 명시된 경우
-// "YYYY-MM-DDTHH:mm" 형식. 시각부만 떼서 "HH:mm" 반환.
-function extractClockTime(iso?: string): string | null {
-  if (!iso) return null;
-  const time = iso.split("T")[1];
-  if (!time) return null;
-  return time.slice(0, 5);
-}
-
-// Open-Meteo forecast 응답(단일 위치) → HourlyWeatherResult 파싱. 단일/배치 fetch 공용.
-function toHourlyResult(data: OpenMeteoResponse): HourlyWeatherResult {
-  const times = data.hourly?.time ?? [];
-  const temps = data.hourly?.temperature_2m ?? [];
-  const precs = data.hourly?.precipitation ?? [];
-  const windSpeeds = data.hourly?.windspeed_10m ?? [];
-  const windDirs = data.hourly?.winddirection_10m ?? [];
-  const windGusts = data.hourly?.windgusts_10m ?? [];
-
-  const points: HourlyWeatherPoint[] = times.map((t, i) => {
-    const time = t.split("T")[1] ?? "00:00";
-    const hour = Number.parseInt(time.slice(0, 2), 10) || 0;
+// BE /aip/weather/hourly 응답(HourlyWeatherResponse, 이미 파싱된 HourEntry[]) → HourlyWeatherResult.
+function beHourlyToResult(
+  data: components["schemas"]["HourlyWeatherResponse"]
+): HourlyWeatherResult {
+  const points: HourlyWeatherPoint[] = (data.hourly ?? []).map((h) => {
+    // time = "YYYY-MM-DDTHH:mm" (로컬) → 시각부만 떼어 hour 추출.
+    const hour = Number.parseInt(h.time?.split("T")[1]?.slice(0, 2) ?? "", 10);
     return {
-      hour,
-      temperature: temps[i] ?? 0,
-      precipitation: precs[i] ?? 0,
-      windSpeed: windSpeeds[i] ?? 0,
-      windDirection: windDirs[i] ?? 0,
-      windGust: windGusts[i] ?? 0,
+      hour: Number.isFinite(hour) ? hour : 0,
+      temperature: h.temperature ?? 0,
+      precipitation: h.precipitation ?? 0,
+      windSpeed: h.windSpeed ?? 0,
+      windDirection: h.windDirection ?? 0,
+      windGust: h.windGusts ?? 0,
     };
   });
-
   return {
     points,
-    sunrise: extractClockTime(data.daily?.sunrise?.[0]),
-    sunset: extractClockTime(data.daily?.sunset?.[0]),
+    // BE 는 이미 "HH:mm" (로컬) 로 내려줌.
+    sunrise: data.sunrise ?? null,
+    sunset: data.sunset ?? null,
   };
 }
 
-// 공통 hourly 변수 (단일/배치 동일).
-const HOURLY_VARS =
-  "temperature_2m,precipitation,windspeed_10m,winddirection_10m,windgusts_10m";
-
-// 단일 지점 hourly 조회 (useHourlyWeather 가 사용).
+// 단일 지점 hourly 조회 (useHourlyWeather 가 사용). BE /aip/weather/hourly 경유 (Open-Meteo 프록시).
 export async function fetchHourly(
   lat: number,
   lon: number,
   date: string
 ): Promise<HourlyWeatherResult> {
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.searchParams.set("latitude", String(lat));
-  url.searchParams.set("longitude", String(lon));
-  url.searchParams.set("hourly", HOURLY_VARS);
-  url.searchParams.set("daily", "sunrise,sunset");
-  url.searchParams.set("timezone", TZ);
-  // 풍속/돌풍을 항공 표준 knots 로 직접 수신 (수동 변환 불필요).
-  url.searchParams.set("wind_speed_unit", "kn");
-  url.searchParams.set("start_date", date);
-  url.searchParams.set("end_date", date);
-
-  const res = await fetch(url.toString());
-  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-  const data = (await res.json()) as OpenMeteoResponse;
-  return toHourlyResult(data);
+  const data = await apiClient.get<
+    components["schemas"]["HourlyWeatherResponse"]
+  >("/api/v1/aip/weather/hourly", {
+    query: { latitude: lat, longitude: lon, date },
+    skipErrorToast: true,
+  });
+  return beHourlyToResult(data);
 }
 
-// 여러 지점을 한 요청(다중좌표)으로 조회 — Open-Meteo 는 다중좌표 시 위치 배열을 응답한다.
-// 요청 순서 = 응답 순서. 각 지점 code 로 매핑해 반환 (호출 수 N→1, 지점별 정확도는 동일).
+// 여러 지점 hourly 를 지점별 BE /aip/weather/hourly 조회로 병렬 수집 (BE 단일지점 전용이라 N 회 호출).
+// allSettled 로 한 지점 실패가 보드 전체를 막지 않게 하고, 성공분만 code 로 매핑해 반환.
+// 지점 수 N 은 호출부에서 코드 dedup 되어 소수 + BE 캐시(same-origin)라 호출 부담 작음.
 export async function fetchHourlyBatch(
   points: { code: string; lat: number; lon: number }[],
   date: string
 ): Promise<Record<string, HourlyWeatherResult>> {
   if (points.length === 0) return {};
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.searchParams.set("latitude", points.map((p) => p.lat.toFixed(4)).join(","));
-  url.searchParams.set(
-    "longitude",
-    points.map((p) => p.lon.toFixed(4)).join(",")
+  const settled = await Promise.allSettled(
+    points.map((p) => fetchHourly(p.lat, p.lon, date))
   );
-  url.searchParams.set("hourly", HOURLY_VARS);
-  url.searchParams.set("daily", "sunrise,sunset");
-  url.searchParams.set("timezone", TZ);
-  url.searchParams.set("wind_speed_unit", "kn");
-  url.searchParams.set("start_date", date);
-  url.searchParams.set("end_date", date);
-
-  const res = await fetch(url.toString());
-  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-  const json = (await res.json()) as OpenMeteoResponse | OpenMeteoResponse[];
-  const arr = Array.isArray(json) ? json : [json];
-
   const out: Record<string, HourlyWeatherResult> = {};
-  points.forEach((p, i) => {
-    const loc = arr[i];
-    if (loc) out[p.code] = toHourlyResult(loc);
+  settled.forEach((r, i) => {
+    if (r.status === "fulfilled") out[points[i].code] = r.value;
   });
   return out;
 }
@@ -190,6 +132,9 @@ export const WIND_LEVELS: WindLevel[] = [
 const levelSuffix = (id: WindLevelId): string =>
   WIND_LEVELS.find((l) => l.id === id)?.suffix ?? "_10m";
 
+// BE /aip/weather/grid 의 level 파라미터 값 (선행 언더스코어 없는 형태: 10m/80m/.../850hPa).
+const levelParam = (id: WindLevelId): string => levelSuffix(id).replace(/^_/, "");
+
 export interface ForecastGridCellHourly {
   lat: number;
   lon: number;
@@ -212,6 +157,7 @@ interface OpenMeteoGridLoc {
 }
 
 // 바람(선택 고도) + 강수를 한 격자 요청으로 — 둘 다 켜지면 호출 1회(429 완화).
+// BE /aip/weather/grid 경유 (Open-Meteo raw 응답 passthrough → 아래 파서는 open-meteo 원본 키를 그대로 읽음).
 async function fetchForecastGrid(
   bbox: Bbox,
   date: string,
@@ -219,13 +165,11 @@ async function fetchForecastGrid(
   precip: boolean,
   gridN: number,
 ): Promise<ForecastGridResult> {
+  // passthrough 응답에서 읽을 open-meteo 원본 변수명 (요청이 아닌 파싱용).
   const suffix = level ? levelSuffix(level) : "";
   const speedVar = level ? `wind_speed${suffix}` : "";
   const dirVar = level ? `wind_direction${suffix}` : "";
-  const vars: string[] = [];
-  if (level) vars.push(speedVar, dirVar);
-  if (precip) vars.push("precipitation");
-  if (vars.length === 0) return { cells: [] };
+  if (!level && !precip) return { cells: [] };
 
   const [minLon, minLat, maxLon, maxLat] = bbox;
   const n = Math.max(2, Math.min(10, gridN));
@@ -238,18 +182,20 @@ async function fetchForecastGrid(
     }
   }
 
-  const url = new URL("https://api.open-meteo.com/v1/forecast");
-  url.searchParams.set("latitude", lats.map((v) => v.toFixed(4)).join(","));
-  url.searchParams.set("longitude", lons.map((v) => v.toFixed(4)).join(","));
-  url.searchParams.set("hourly", vars.join(","));
-  if (level) url.searchParams.set("wind_speed_unit", "ms");
-  url.searchParams.set("timezone", TZ);
-  url.searchParams.set("start_date", date);
-  url.searchParams.set("end_date", date);
-
-  const res = await fetch(url.toString());
-  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-  const json = (await res.json()) as OpenMeteoGridLoc | OpenMeteoGridLoc[];
+  const json = await apiClient.get<OpenMeteoGridLoc | OpenMeteoGridLoc[]>(
+    "/api/v1/aip/weather/grid",
+    {
+      query: {
+        latitude: lats.map((v) => v.toFixed(4)).join(","),
+        longitude: lons.map((v) => v.toFixed(4)).join(","),
+        date,
+        level: level ? levelParam(level) : undefined,
+        wind: Boolean(level),
+        precip,
+      },
+      skipErrorToast: true,
+    },
+  );
   const arr = Array.isArray(json) ? json : [json];
 
   const cells: ForecastGridCellHourly[] = arr
@@ -394,6 +340,38 @@ export function useNotam(icaoCode: string | null | undefined) {
     queryFn: () => fetchNotam(icaoCode as string),
     enabled: Boolean(icaoCode),
     staleTime: 10 * 60_000,
+    retry: false,
+  });
+}
+
+// ─── AIP 수집 NOTAM (구조화 — Q라인 좌표 포함, 지도 공역 오버레이용) ────────────
+// /external/notam(정제 텍스트, 좌표 없음)과 달리 fullText(Q라인)·qcode·location 을 담아
+// 좌표+반경 파싱이 가능하다. FIR(RKRR) 조회 시 공역 전체(공항 NOTAM 포함) 반환.
+export type AipNotam = components["schemas"]["AipNotam"];
+
+export const aipNotamKeys = {
+  all: ["aip-notam"] as const,
+  fir: (fir: string) => [...aipNotamKeys.all, "fir", fir] as const,
+};
+
+export async function fetchAipNotam(params: {
+  location?: string;
+  fir?: string;
+}): Promise<AipNotam[]> {
+  return apiClient.get<AipNotam[]>("/api/v1/aip/notam", {
+    query: params,
+    skipErrorToast: true,
+  });
+}
+
+/** FIR 단위 수집 NOTAM — 지도 공역 원 오버레이용. enabled 로 lazy 조회. */
+export function useAipNotamFir(fir: string, enabled: boolean) {
+  return useQuery<AipNotam[]>({
+    queryKey: aipNotamKeys.fir(fir),
+    queryFn: () => fetchAipNotam({ fir }),
+    enabled: enabled && Boolean(fir),
+    staleTime: 30 * 60_000,
+    gcTime: 60 * 60_000,
     retry: false,
   });
 }

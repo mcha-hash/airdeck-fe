@@ -15,6 +15,8 @@ import {
   PlaneTakeoff,
   PlaneLanding,
   Waypoints,
+  ScrollText,
+  Megaphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -30,6 +32,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Tooltip,
   TooltipContent,
@@ -37,10 +40,13 @@ import {
 } from "@/components/ui/tooltip";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ktToKmh } from "@/lib/units";
-import type {
-  HourlyWeatherPoint,
-  WindLevel,
-  WindLevelId,
+import {
+  useAirportWeather,
+  useNotam,
+  type HourlyWeatherPoint,
+  type NotamItem,
+  type WindLevel,
+  type WindLevelId,
 } from "@/services/weather";
 import type { WindColorBand } from "@/lib/wind-particles";
 import type { PrecipBand } from "@/lib/precip";
@@ -627,6 +633,240 @@ export function FlightImpactCriteria({
           {t({
             ko: "참고용 자동 판정 — 최종 운항 판단은 PIC/디스패처 책임. 공식 항공기상(METAR/TAF) 아님.",
             en: "Advisory only — final go/no-go is the PIC/dispatcher's responsibility. Not official aviation weather.",
+          })}
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ── METAR/TAF 원문 병기 팝오버 ────────────────────────────────────────────────
+// Open-Meteo 격자 예보(칩·매트릭스)는 "공식 항공기상 아님"이라, 권위 있는 관측/예보
+// 원문(기상청 KMA METAR/TAF)을 출발/도착 지점 기준으로 병기한다. 팝오버 열 때만 조회.
+export interface MetarTafStation {
+  code: string; // ICAO/헬리포트 코드
+  label: string; // 출발/도착 라벨
+}
+
+// 지점 1개의 METAR·TAF 원문 블록. enabled=팝오버 열림 시에만 fetch.
+function StationWeatherText({
+  station,
+  enabled,
+}: {
+  station: MetarTafStation;
+  enabled: boolean;
+}) {
+  const { t } = useLanguage();
+  const metar = useAirportWeather(enabled ? station.code : null, "METAR");
+  const taf = useAirportWeather(enabled ? station.code : null, "TAF");
+
+  const line = (
+    label: string,
+    q: ReturnType<typeof useAirportWeather>,
+  ) => {
+    const raw = q.data?.rawText?.trim();
+    return (
+      <div className="grid grid-cols-[2.6rem_1fr] gap-x-2">
+        <span className="pt-0.5 text-muted-foreground">{label}</span>
+        {q.isLoading ? (
+          <span className="inline-flex items-center gap-1 text-muted-foreground">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            {t({ ko: "조회 중", en: "Loading" })}
+          </span>
+        ) : raw ? (
+          <span className="whitespace-pre-wrap break-words font-mono leading-snug">
+            {raw}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">
+            {t({ ko: "정보 없음", en: "No data" })}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-1">
+      <p className="font-semibold">
+        {station.label}{" "}
+        <span className="font-mono text-muted-foreground">{station.code}</span>
+      </p>
+      {line("METAR", metar)}
+      {line("TAF", taf)}
+    </div>
+  );
+}
+
+/** 출발/도착 METAR·TAF 원문 팝오버 — 좌측 상단 컨트롤(FlightImpactCriteria 옆). */
+export function RouteMetarTaf({
+  stations,
+  light = false,
+}: {
+  stations: MetarTafStation[];
+  light?: boolean;
+}) {
+  const { t } = useLanguage();
+  const [open, setOpen] = React.useState(false);
+  if (stations.length === 0) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label={t({ ko: "METAR/TAF 원문", en: "METAR/TAF report" })}
+          className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
+        >
+          <ScrollText className="h-4 w-4" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        side="bottom"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className={cn(
+          light ? "map-overlay-light" : "dark",
+          "w-auto max-w-[24rem] space-y-2 bg-background/10 text-xs backdrop-blur-sm",
+        )}
+      >
+        <p className="font-semibold">
+          {t({ ko: "관측·예보 원문 (METAR/TAF)", en: "Observation & forecast (METAR/TAF)" })}
+        </p>
+        {stations.map((s) => (
+          <StationWeatherText key={s.code} station={s} enabled={open} />
+        ))}
+        <p className="max-w-[22rem] text-muted-foreground">
+          {t({
+            ko: "출처: 기상청(KMA) 항공기상. 공항 코드 기준 최신 관측/예보 원문.",
+            en: "Source: KMA aviation weather. Latest raw report by airport code.",
+          })}
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ── NOTAM(항행경보) 목록 팝오버 ───────────────────────────────────────────────
+// 출발/도착 공항의 NOTAM 원문을 지도 오버레이에 병기. 다건 목록이라 ScrollArea 로 감싼다.
+// (항로 구간/FIR NOTAM 은 BE 필터 엔드포인트 대기 — 현재는 공항 코드 기준.)
+
+// NOTAM 유효시각 — BE ISO datetime("2026-07-28T17:33:...") → "MM-DD HH:mm". 파싱 실패 시 원문.
+function fmtNotamTime(iso?: string | null): string {
+  if (!iso) return "-";
+  const m = iso.match(/^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  return m ? `${m[1]}-${m[2]} ${m[3]}:${m[4]}` : iso;
+}
+
+// 지점 1개의 NOTAM 목록 블록. enabled=팝오버 열림 시에만 fetch.
+function StationNotamList({
+  station,
+  enabled,
+}: {
+  station: MetarTafStation;
+  enabled: boolean;
+}) {
+  const { t } = useLanguage();
+  const q = useNotam(enabled ? station.code : null);
+  // NotamItem 은 swagger 상 `... | null` 이라 null 요소 제거 후 사용.
+  const items = (q.data?.notams ?? []).filter(
+    (n): n is NonNullable<NotamItem> => n != null,
+  );
+
+  return (
+    <div className="space-y-1">
+      <p className="flex items-center gap-1.5 font-semibold">
+        {station.label}{" "}
+        <span className="font-mono text-muted-foreground">{station.code}</span>
+        {!q.isLoading && (
+          <span className="ml-auto rounded bg-muted px-1.5 text-[0.7rem] font-normal text-muted-foreground">
+            {items.length}
+            {t({ ko: "건", en: "" })}
+          </span>
+        )}
+      </p>
+      {q.isLoading ? (
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          {t({ ko: "조회 중", en: "Loading" })}
+        </span>
+      ) : items.length === 0 ? (
+        <span className="text-muted-foreground">
+          {t({ ko: "정보 없음", en: "No data" })}
+        </span>
+      ) : (
+        <ul className="space-y-1.5">
+          {items.map((n, i) => (
+            <li key={n.notamId ?? i} className="border-t border-border/40 pt-1">
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono">{n.notamId}</span>
+                {(n.effectiveFrom || n.effectiveTo) && (
+                  <span className="text-[0.7rem] text-muted-foreground">
+                    {fmtNotamTime(n.effectiveFrom)} ~ {fmtNotamTime(n.effectiveTo)}
+                  </span>
+                )}
+              </div>
+              {n.text && (
+                <p className="whitespace-pre-wrap break-words leading-snug">
+                  {n.text.trim()}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** 출발/도착 NOTAM(항행경보) 팝오버 — METAR/TAF 팝오버 옆. 열 때만 조회. */
+export function RouteNotam({
+  stations,
+  light = false,
+}: {
+  stations: MetarTafStation[];
+  light?: boolean;
+}) {
+  const { t } = useLanguage();
+  const [open, setOpen] = React.useState(false);
+  if (stations.length === 0) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label={t({ ko: "NOTAM 항행경보", en: "NOTAM" })}
+          className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
+        >
+          <Megaphone className="h-4 w-4" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        side="bottom"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className={cn(
+          light ? "map-overlay-light" : "dark",
+          "w-[22rem] max-w-[calc(100vw-1rem)] bg-background/10 text-xs backdrop-blur-sm",
+        )}
+      >
+        <p className="mb-1.5 font-semibold">
+          {t({ ko: "항행경보 (NOTAM)", en: "NOTAM" })}
+        </p>
+        <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-72">
+          <div className="space-y-2 pr-3">
+            {stations.map((s) => (
+              <StationNotamList key={s.code} station={s} enabled={open} />
+            ))}
+          </div>
+        </ScrollArea>
+        <p className="mt-2 text-muted-foreground">
+          {t({
+            ko: "출처: 항공정보(AIS) NOTAM. 출발·도착 공항 기준. 참고용 — 공식 브리핑 대체 아님.",
+            en: "Source: AIS NOTAM by departure/arrival airport. Advisory — not an official briefing.",
           })}
         </p>
       </PopoverContent>
