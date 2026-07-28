@@ -993,20 +993,26 @@ export function RouteMap({
       const f = e.features?.[0];
       if (!f) return;
       const p = (f.properties ?? {}) as Record<string, string>;
-      const meta = [p.location, p.qcodeMean]
+      // 줄바꿈 가능한 라인(본문·분류·메타) — route-popup-name 은 nowrap 이라 인라인 오버라이드.
+      const line = (s: string, muted: boolean) =>
+        `<span style="display:block;white-space:normal;font-size:${muted ? "11px" : "12px"};line-height:1.35;color:var(--${muted ? "muted-foreground" : "foreground"});margin-top:1px;">${esc(s)}</span>`;
+      const head = `${esc(p.notamId ?? "")}${p.location ? ` · ${esc(p.location)}` : ""}`;
+      const meta = [p.altitude ? `ALT ${p.altitude}` : "", p.effective]
         .filter(Boolean)
-        .map((s) => `<span class="route-popup-name">${esc(s)}</span>`)
-        .join("");
+        .join(" · ");
+      const html =
+        `<span class="route-popup-code">${head}</span>` +
+        (p.category ? line(p.category, true) : "") +
+        (p.text ? line(p.text, false) : "") +
+        (meta ? line(meta, true) : "");
       new mapboxgl.Popup({
         offset: 8,
         closeButton: true,
         className: "route-popup",
-        maxWidth: "260px",
+        maxWidth: "300px",
       })
         .setLngLat(e.lngLat)
-        .setHTML(
-          `<span class="route-popup-code">${esc(p.notamId ?? "")}</span>${meta}`,
-        )
+        .setHTML(html)
         .addTo(map);
     };
     const onEnter = () => {
