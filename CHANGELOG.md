@@ -2,6 +2,26 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.8](https://github.com/JH2305/AirDeck/compare/v0.1.7...v0.1.8) (2026-07-29)
+
+
+### 새 기능
+
+* NOTAM 겹친 원 병합 팝업 + 저고도 점선 구분 + 목록 소스 통일 + 팝업 X 개선 ([6f6fd5e](https://github.com/JH2305/AirDeck/commit/6f6fd5e68455dc00af85a30bbc847c9fb4352013))
+* NOTAM 유효(active)분만 표시 — 운항일 etd~eta 구간 필터 ([b64089d](https://github.com/JH2305/AirDeck/commit/b64089d0834632cd37abe549198a0362b5bb41e7))
+* NOTAM 전용 조회 화면 신설 + 표시 결함 일괄 수정 ([f9ae0c1](https://github.com/JH2305/AirDeck/commit/f9ae0c1c016791a60104c1f92fb7e2fb87c9d159))
+* 공역 NOTAM 팝업에 실제 본문(E라인)·고도대·유효기간 표시 ([0bc4f19](https://github.com/JH2305/AirDeck/commit/0bc4f19b0712b0ce5251095b9a9ad83fd91136c3))
+* 노선 미리보기 날씨 소스 BE 이관 + METAR/TAF·NOTAM 병기 + 공역 NOTAM 오버레이 ([8690fcb](https://github.com/JH2305/AirDeck/commit/8690fcbeb9a0ea76f36ef7e6ca879a6e4ec6d71a))
+* 승객 이메일 선택항목화 + 장기전세 명단 양식 + 구간 통합 발송 ([5e39354](https://github.com/JH2305/AirDeck/commit/5e39354a41a3a427ffa549765e27cfbb786b93cd))
+* 승무원 배정 개편 — 연결편 일괄 적용·자동배정·후보 추천 패널 ([cc141d3](https://github.com/JH2305/AirDeck/commit/cc141d368db7010d9d3b8e6fcccdcbff7e1d400c))
+* 연결편 확정 시 사전 검증·상태 확정 연동 + 콜사인 자동 기입 ([92962b6](https://github.com/JH2305/AirDeck/commit/92962b6b45536eed42ded56bd28f887112e43a24))
+
+
+### 버그 수정
+
+* NOTAM 공역 원이 맵·항로를 가리는 불투명 blob 해소 ([197b12a](https://github.com/JH2305/AirDeck/commit/197b12a1024cfa57a2ced8d5715176a94c3792ab))
+* NOTAM 중복 제거 — 취소(NOTAMC)·교체된 원본 걸러 in-force 만 표시 ([415a0cd](https://github.com/JH2305/AirDeck/commit/415a0cd976dceee37e6c677fc2866840bf90f3be))
+
 ## [0.1.7](https://github.com/JH2305/AirDeck/compare/v0.1.6...v0.1.7) (2026-07-13)
 
 
