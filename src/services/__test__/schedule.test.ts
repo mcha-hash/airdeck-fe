@@ -257,7 +257,10 @@ describe("schedule services", () => {
 
     deleteApiMock.mockResolvedValue(undefined);
     await removeCrew("s1", "c1");
-    expect(deleteApiMock).toHaveBeenCalledWith("/api/v1/operational-schedules/s1/crew/c1");
+    expect(deleteApiMock).toHaveBeenCalledWith(
+      "/api/v1/operational-schedules/s1/crew/c1",
+      { skipErrorToast: undefined },
+    );
   });
 
   test("탑승객 추가/제거", async () => {

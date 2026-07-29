@@ -336,9 +336,12 @@ export async function assignCrew(
 // 자연키(직원번호) 기반으로 crew assignment 제거.
 export async function removeCrew(
   scheduleId: string,
-  employeeNo: string
+  employeeNo: string,
+  options?: { skipErrorToast?: boolean }
 ): Promise<void> {
-  await apiClient.delete<void>(`${BASE}/${scheduleId}/crew/${employeeNo}`);
+  await apiClient.delete<void>(`${BASE}/${scheduleId}/crew/${employeeNo}`, {
+    skipErrorToast: options?.skipErrorToast,
+  });
 }
 
 export async function fetchSchedulePassengers(
@@ -368,11 +371,15 @@ export async function removeSchedulePassenger(
   );
 }
 
-export function useScheduleList(params: ScheduleListParams) {
+export function useScheduleList(
+  params: ScheduleListParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery<Schedule[]>({
     queryKey: scheduleKeys.list(params),
     queryFn: () => fetchScheduleList(params),
     placeholderData: (prev) => prev,
+    enabled: options?.enabled ?? true,
   });
 }
 

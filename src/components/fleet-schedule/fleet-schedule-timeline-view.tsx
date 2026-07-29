@@ -82,6 +82,7 @@ import {
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
 import { computeConnectedFlights } from "@/lib/connected-flights";
+import { collectTripLegs } from "@/lib/trip-legs";
 
 // 연결편 커넥터 옵션 — 셀은 이미 (기체, 날짜) 단일 스코프라 그룹 키는 상수 하나면 충분.
 const CELL_CONNECTOR_OPTS = { keyOf: () => ["_"] } as const;
@@ -1904,20 +1905,24 @@ export function FleetScheduleTimelineView({
                         daySchedules,
                         CELL_CONNECTOR_OPTS,
                       );
-                      // 멀티레그 체인의 승무원 배지는 첫(대표) 편에만 1개 표시하고,
-                      // 배정 시 전체 레그로 전파한다(다이얼로그가 체인을 재계산). 나머지 레그 배지는 억제.
+                      // 연결편의 승무원 배지는 첫(대표) 편에만 1개 표시하고 나머지는 억제한다.
+                      // 판정 기준은 배정 전파 범위와 같은 tripId — 커넥터(cellChains)는 시각적
+                      // 연속성 기준이라 범위가 달라, 그걸 쓰면 trip 밖 레그의 결손 배지가 잘못 숨는다.
                       const suppressedCrewBadgeIds = new Set<string>();
                       const crewChainLegsByLeadId = new Map<
                         string,
                         Schedule[]
                       >();
-                      for (const chain of cellChains) {
-                        if (!chain.isMultiLeg) continue;
-                        const leadId = chain.legs[0]?.id;
-                        if (leadId)
-                          crewChainLegsByLeadId.set(leadId, chain.legs);
-                        for (let i = 1; i < chain.legs.length; i++) {
-                          const legId = chain.legs[i]?.id;
+                      const seenTripIds = new Set<string>();
+                      for (const s of daySchedules) {
+                        if (!s.tripId || seenTripIds.has(s.tripId)) continue;
+                        seenTripIds.add(s.tripId);
+                        const legs = collectTripLegs(daySchedules, s);
+                        if (legs.length < 2) continue;
+                        const leadId = legs[0]?.id;
+                        if (leadId) crewChainLegsByLeadId.set(leadId, legs);
+                        for (let i = 1; i < legs.length; i++) {
+                          const legId = legs[i]?.id;
                           if (legId) suppressedCrewBadgeIds.add(legId);
                         }
                       }

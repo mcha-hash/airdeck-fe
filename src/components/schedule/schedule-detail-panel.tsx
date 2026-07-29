@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,6 +56,9 @@ import {
   useRemoveSchedulePassenger,
   useBriefingVersions,
   fetchOperationExport,
+  assignCrew,
+  removeCrew,
+  scheduleKeys,
   formatLocalTime,
   parseLocalTime,
   type Schedule,
@@ -227,6 +231,8 @@ export function ScheduleDetailPanel({
   const fuelMutation = useUpdateFuel();
   const assignCrewMutation = useAssignCrew(scheduleId ?? "");
   const removeCrewMutation = useRemoveCrew(scheduleId ?? "");
+  // 연결편 일괄 배정·해제 시 나머지 레그 캐시를 직접 무효화(mutation 훅은 현재 편만 커버).
+  const qc = useQueryClient();
   const addPassengerMutation = useAddSchedulePassenger(scheduleId ?? "");
   const removePassengerMutation = useRemoveSchedulePassenger(
     scheduleId ?? ""
@@ -971,13 +977,77 @@ export function ScheduleDetailPanel({
     }
   };
 
-  const handleAssignCrew = async (body: CrewAssignRequest) => {
-    await assignCrewMutation.mutateAsync(body);
+  // 연결편 일괄 적용 — 현재 편은 mutation(캐시 무효화 포함)으로 먼저 처리하고,
+  // 나머지 레그는 BE 에 일괄 endpoint 가 없어 단건 fan-out 한다. 레그마다 좌석 점유 상황이
+  // 달라 일부만 실패(409)하는 것이 정상 시나리오라 allSettled 로 부분 성공을 허용한다.
+  const invalidateLegs = (legIds: string[]) => {
+    for (const id of legIds) {
+      qc.invalidateQueries({ queryKey: scheduleKeys.crews(id) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(id) });
+    }
+    qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
   };
 
-  const handleRemoveCrew = async (crewId: string) => {
+  const toastLegResult = (ok: number, fail: number, mode: "assign" | "remove") => {
+    if (fail === 0) {
+      toast.success(
+        mode === "assign"
+          ? t({
+              ko: `연결편 ${ok}개 구간에 승무원이 배정되었습니다.`,
+              en: `Crew assigned to ${ok} connected legs.`,
+            })
+          : t({
+              ko: `연결편 ${ok}개 구간에서 승무원이 해제되었습니다.`,
+              en: `Crew unassigned from ${ok} connected legs.`,
+            }),
+      );
+      return;
+    }
+    toast.warning(
+      mode === "assign"
+        ? t({
+            ko: `${ok}개 구간 배정 · ${fail}개 구간 실패`,
+            en: `${ok} legs assigned · ${fail} failed`,
+          })
+        : t({
+            ko: `${ok}개 구간 해제 · ${fail}개 구간 실패`,
+            en: `${ok} legs unassigned · ${fail} failed`,
+          }),
+    );
+  };
+
+  const handleAssignCrew = async (
+    body: CrewAssignRequest,
+    legIds?: string[],
+  ) => {
+    // 현재 편 먼저 — 여기서 실패하면 throw 되어 탭이 409 등을 처리하고 나머지는 건드리지 않는다.
+    await assignCrewMutation.mutateAsync(body);
+    const others = (legIds ?? []).filter((id) => id !== scheduleId);
+    if (others.length === 0) {
+      toast.success(t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." }));
+      return;
+    }
+    const results = await Promise.allSettled(
+      others.map((id) => assignCrew(id, body, { skipErrorToast: true })),
+    );
+    const fail = results.filter((r) => r.status === "rejected").length;
+    invalidateLegs(others);
+    toastLegResult(others.length - fail + 1, fail, "assign");
+  };
+
+  const handleRemoveCrew = async (crewId: string, legIds?: string[]) => {
     await removeCrewMutation.mutateAsync(crewId);
-    toast.success(t({ ko: "승무원이 해제되었습니다.", en: "Crew member unassigned." }));
+    const others = (legIds ?? []).filter((id) => id !== scheduleId);
+    if (others.length === 0) {
+      toast.success(t({ ko: "승무원이 해제되었습니다.", en: "Crew member unassigned." }));
+      return;
+    }
+    const results = await Promise.allSettled(
+      others.map((id) => removeCrew(id, crewId, { skipErrorToast: true })),
+    );
+    const fail = results.filter((r) => r.status === "rejected").length;
+    invalidateLegs(others);
+    toastLegResult(others.length - fail + 1, fail, "remove");
   };
 
   const handleAddPassenger = async (body: PassengerAddRequest) => {
@@ -1565,6 +1635,7 @@ export function ScheduleDetailPanel({
                   onRemove={handleRemoveCrew}
                   isAssignPending={assignCrewMutation.isPending}
                   isConfirmed={isConfirmed}
+                  schedule={isCreating ? null : (schedule ?? null)}
                 />
 
                 <SchedulePaxTab

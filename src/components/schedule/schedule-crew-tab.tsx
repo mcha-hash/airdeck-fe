@@ -26,30 +26,54 @@ import {
   Clock,
   BadgeCheck,
   AlertTriangle,
+  Link2,
+  Wand2,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { FormGrid } from "@/components/common/form-grid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
-import type { ScheduleCrew, CrewAssignRequest } from "@/services/schedule";
+import {
+  useScheduleList,
+  assignCrew,
+  scheduleKeys,
+  type Schedule,
+  type ScheduleCrew,
+  type CrewAssignRequest,
+} from "@/services/schedule";
 import type { Crew } from "@/services/crew";
+import { collectTripLegs } from "@/lib/trip-legs";
+import {
+  computeCandidatesByRole,
+  computeBusyEmployeeNos,
+  autoAssignSeats,
+  SINGLETON_MISSIONS,
+} from "@/lib/crew-candidates";
+import { CrewRecommendPanel } from "@/components/common/crew-recommend-panel";
+import { useQueryClient } from "@tanstack/react-query";
 import { CREW_ROLE, MISSION_TYPE, statusLabel, getStatusConfig } from "@/lib/status";
 
 // 좌석(임무) C/F 는 한 스케줄당 최대 1명만 배정. 그 외(DISP·S·T·H·O·미지정)는 복수 허용.
 // 제한은 신분(crewRole)이 아니라 임무(좌석)에 건다 — C-rank 기장이 별도 F 임무로 탑승 가능해야 함.
-const SINGLETON_MISSIONS = new Set<string>(["C", "F"]);
+// 상수는 crew-candidates 와 공유(타임라인 미니 다이얼로그와 동일 기준).
 
 interface ScheduleCrewTabProps {
   isCreating: boolean;
   crews: ScheduleCrew[];
   crewList: (Crew & { employeeNo: string })[];
   isCrewListPending: boolean;
-  onAssign: (body: CrewAssignRequest) => Promise<void>;
-  onRemove: (crewId: string) => void;
+  /** legIds — 연결편 일괄 적용 대상. 미전달/단일이면 현재 편에만 적용 */
+  onAssign: (body: CrewAssignRequest, legIds?: string[]) => Promise<void>;
+  onRemove: (crewId: string, legIds?: string[]) => void;
   isAssignPending: boolean;
   /** 스케줄이 CONFIRMED 상태인지 — 승무원 미배정 시 경고 UI 노출 판단에 사용 */
   isConfirmed: boolean;
+  /** 연결편 레그 수집(tripId·flightDate·aircraftId)용 — 신규 생성 중이면 null */
+  schedule: Schedule | null;
 }
 
 // 자격 만료 경고 — 30일 이내 또는 만료 시 반환.
@@ -78,8 +102,239 @@ export function ScheduleCrewTab({
   onRemove,
   isAssignPending,
   isConfirmed,
+  schedule,
 }: ScheduleCrewTabProps) {
   const { t } = useLanguage();
+
+  // 연결편 레그 — OFP·FPL·승객 탭과 동일한 쿼리 파라미터라 react-query 캐시를 공유한다(추가 네트워크 없음).
+  // tripId 가 없는 단독편이면 collectTripLegs 가 빈 배열을 반환해 아래 UI 가 통째로 숨는다.
+  const tripQuery = useScheduleList(
+    schedule?.tripId && schedule?.flightDate
+      ? {
+          startDate: schedule.flightDate,
+          endDate: schedule.flightDate,
+          aircraftId: schedule.aircraftId,
+        }
+      : {},
+    { enabled: Boolean(schedule?.tripId && schedule?.flightDate) },
+  );
+  const tripLegs = collectTripLegs(tripQuery.data ?? [], schedule);
+  const legIdsKey = tripLegs.map((l) => l.id).join(",");
+
+  // 포함 구간 체크 상태 — 기본은 전 구간 체크. 현재 편은 해제 불가.
+  const [includedLegIds, setIncludedLegIds] = React.useState<Set<string>>(
+    new Set(),
+  );
+  React.useEffect(() => {
+    setIncludedLegIds(
+      new Set(legIdsKey ? legIdsKey.split(",").filter(Boolean) : []),
+    );
+  }, [legIdsKey]);
+
+  const isTrip = tripLegs.length > 1;
+  const toggleLeg = (id: string) =>
+    setIncludedLegIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // 배정·해제에 넘길 대상 — 현재 편은 항상 포함. 연결편이 아니면 undefined(단건 경로).
+  const targetLegIds = isTrip
+    ? Array.from(
+        new Set(
+          [schedule?.id, ...includedLegIds].filter(
+            (id): id is string => !!id,
+          ),
+        ),
+      )
+    : undefined;
+
+  // 후보 랭킹·시간대 겹침 판정용 스케줄 — 겹침은 당일치면 되지만 "최근 30일 비행시간"에
+  // 30일치가 필요해 flightDate-30d ~ flightDate 를 조회한다. 승무원 탭이 열릴 때만
+  // 마운트되므로(Radix Tabs 는 비활성 탭 content 를 렌더하지 않음) 다른 탭에선 요청이 없다.
+  const rangeStart = (() => {
+    if (!schedule?.flightDate) return undefined;
+    const d = new Date(schedule.flightDate);
+    if (Number.isNaN(d.getTime())) return undefined;
+    d.setDate(d.getDate() - 30);
+    return d.toISOString().slice(0, 10);
+  })();
+  const candidateQuery = useScheduleList(
+    rangeStart && schedule?.flightDate
+      ? { startDate: rangeStart, endDate: schedule.flightDate }
+      : {},
+    { enabled: Boolean(rangeStart && schedule?.flightDate) },
+  );
+  const candidatePool = candidateQuery.data ?? [];
+
+  // 시간대 겹침 — 같은 날 겹치는 다른 운항에 이미 배정된 사번(좌석 무관). 차단이 아니라 경고.
+  const busyEmployeeNos = computeBusyEmployeeNos(candidatePool, schedule);
+
+  const qc = useQueryClient();
+  const [autoAssigning, setAutoAssigning] = React.useState(false);
+  const [showRecommend, setShowRecommend] = React.useState(false);
+  const [recommendMission, setRecommendMission] = React.useState<string>("C");
+  const [selectedRecommend, setSelectedRecommend] = React.useState<string>("");
+  const [confirmingRecommend, setConfirmingRecommend] = React.useState(false);
+
+  // 자동배정·추천확정은 배정 건수가 여럿이라 부모 onAssign(건별 토스트) 대신 서비스를 직접
+  // 호출하고 결과를 한 번에 요약한다. 캐시 무효화도 직접 처리(대상 = 체크한 구간 전체).
+  const invalidateTargets = () => {
+    const ids = targetLegIds ?? (schedule?.id ? [schedule.id] : []);
+    for (const id of ids) {
+      qc.invalidateQueries({ queryKey: scheduleKeys.crews(id) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(id) });
+    }
+    qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+  };
+
+  // 체크한 구간 전체에 같은 배정을 전파(현재 편 제외분은 best-effort).
+  const propagateToOtherLegs = async (body: CrewAssignRequest) => {
+    const others = (targetLegIds ?? []).filter((id) => id !== schedule?.id);
+    if (others.length === 0) return;
+    await Promise.allSettled(
+      others.map((id) => assignCrew(id, body, { skipErrorToast: true })),
+    );
+  };
+
+  const candidatesByMission =
+    schedule && showRecommend
+      ? computeCandidatesByRole({
+          crewMaster: crewList,
+          crews,
+          allSchedules: candidatePool,
+          schedule,
+          targetRoles: [recommendMission],
+        })
+      : {};
+
+  const handleAutoAssign = async () => {
+    if (!schedule?.id) return;
+    // 결손 좌석(C/F 중 빈 자리) — mission 기준
+    const targetMissions = (["C", "F"] as const).filter(
+      (m) => !crews.some((c) => (c.mission ?? "").toUpperCase() === m),
+    );
+    if (targetMissions.length === 0) {
+      toast.info(
+        t({
+          ko: "기장(C)/부기장(F) 이 모두 배정되어 있습니다.",
+          en: "Captain (C) and First Officer (F) are already assigned.",
+        }),
+      );
+      return;
+    }
+    const candidates = computeCandidatesByRole({
+      crewMaster: crewList,
+      crews,
+      allSchedules: candidatePool,
+      schedule,
+      targetRoles: [...targetMissions],
+    });
+    if (targetMissions.every((m) => (candidates[m] ?? []).length === 0)) {
+      toast.warning(
+        t({
+          ko: "배정 가능한 후보가 없습니다. (ACTIVE · 자격 매칭 · 면허/신검 유효)",
+          en: "No eligible candidates (ACTIVE · qualification match · license/medical valid).",
+        }),
+      );
+      return;
+    }
+
+    setAutoAssigning(true);
+    let picked: Awaited<ReturnType<typeof autoAssignSeats>>["picked"] = [];
+    let rejected: string[] = [];
+    try {
+      const outcome = await autoAssignSeats({
+        candidatesByMission: candidates,
+        crewMaster: crewList,
+        targetMissions: [...targetMissions],
+        assign: (body) =>
+          assignCrew(schedule.id as string, body, { skipErrorToast: true }),
+      });
+      picked = outcome.picked;
+      rejected = outcome.rejectedMissions;
+      for (const p of picked) {
+        await propagateToOtherLegs({
+          crewId: p.crewId,
+          role: p.role,
+          mission: p.seat,
+        });
+      }
+    } finally {
+      setAutoAssigning(false);
+      invalidateTargets();
+    }
+
+    if (picked.length === 0) {
+      toast.warning(
+        t({
+          ko: "자동 배정 실패 — 모든 후보가 BE 룰에 의해 거부되었습니다 (같은 날짜 중복 배정 등). 수동 배정으로 진행해 주세요.",
+          en: "Auto-assign failed — all candidates rejected by BE rules (e.g. same-day duplicate). Use manual assignment.",
+        }),
+      );
+      return;
+    }
+    const summary = picked
+      .map((p) => `${p.seat}=${p.name}(30d ${p.recentHours.toFixed(1)}h)`)
+      .join(", ");
+    if (rejected.length > 0) {
+      toast.warning(
+        t({
+          ko: `자동 배정: ${summary} (${rejected.join("/")} 후보 모두 BE 거부 — 수동 확인 필요)`,
+          en: `Auto-assigned: ${summary} (${rejected.join("/")} all rejected by BE — manual check needed)`,
+        }),
+      );
+    } else {
+      toast.success(
+        t({ ko: `자동 배정 완료: ${summary}`, en: `Auto-assigned: ${summary}` }),
+      );
+    }
+  };
+
+  // 추천 카드에서 고른 1명을 확정 배정.
+  const handleConfirmRecommend = async () => {
+    if (!schedule?.id || !selectedRecommend) return;
+    if (
+      SINGLETON_MISSIONS.has(recommendMission) &&
+      crews.some((c) => (c.mission ?? "").toUpperCase() === recommendMission)
+    ) {
+      toast.error(
+        t({
+          ko: `${recommendMission} 임무(좌석)는 이미 배정되어 있습니다.`,
+          en: `Mission ${recommendMission} (seat) is already assigned.`,
+        }),
+      );
+      return;
+    }
+    const body: CrewAssignRequest = {
+      crewId: selectedRecommend,
+      role: (
+        crewByEmployeeNo.get(selectedRecommend)?.crewRole ?? recommendMission
+      ).toUpperCase(),
+      mission: recommendMission,
+    };
+    setConfirmingRecommend(true);
+    try {
+      await assignCrew(schedule.id, body, { skipErrorToast: true });
+      await propagateToOtherLegs(body);
+      setSelectedRecommend("");
+      toast.success(
+        t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." }),
+      );
+    } catch {
+      toast.error(
+        t({
+          ko: "배정이 거부되었습니다 (중복 배정 등). 다른 후보를 선택해 주세요.",
+          en: "Assignment rejected (e.g. duplicate). Please pick another candidate.",
+        }),
+      );
+    } finally {
+      setConfirmingRecommend(false);
+      invalidateTargets();
+    }
+  };
 
   // 탭 전용 state — 배정 폼 및 해제 확인 모달 대상
   // role 은 선택된 승무원의 crewRole 로 자동 설정(별도 선택 UI 없음).
@@ -166,11 +421,9 @@ export function ScheduleCrewTab({
       return;
     }
     try {
-      await onAssign(crewForm);
+      // 성공 토스트는 부모가 처리 — 연결편 일괄 적용 시 결과 요약(성공·실패 구간 수)이 필요.
+      await onAssign(crewForm, targetLegIds);
       setCrewForm({ crewId: "", role: "", mission: null });
-      toast.success(
-        t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." })
-      );
     } catch (err: unknown) {
       const status = (err as { status?: number })?.status;
       if (status === 409) {
@@ -193,15 +446,22 @@ export function ScheduleCrewTab({
           if (!o) setUnassignTarget(null);
         }}
         title={t({ ko: "승무원 배정 해제", en: "Unassign Crew" })}
-        description={t({
-          ko: "이 승무원의 배정을 해제하시겠습니까?",
-          en: "Are you sure you want to unassign this crew member?",
-        })}
+        description={
+          targetLegIds && targetLegIds.length > 1
+            ? t({
+                ko: `체크한 ${targetLegIds.length}개 구간 전체에서 이 승무원의 배정을 해제하시겠습니까?`,
+                en: `Unassign this crew member from all ${targetLegIds.length} checked legs?`,
+              })
+            : t({
+                ko: "이 승무원의 배정을 해제하시겠습니까?",
+                en: "Are you sure you want to unassign this crew member?",
+              })
+        }
         type="warning"
         confirmText={t({ ko: "해제", en: "Unassign" })}
         onConfirm={async () => {
           if (!unassignTarget) return;
-          onRemove(unassignTarget);
+          onRemove(unassignTarget, targetLegIds);
         }}
       />
 
@@ -215,10 +475,56 @@ export function ScheduleCrewTab({
       ) : (
         <>
           <div className="rounded-lg border p-3 space-y-3 bg-card">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Users className="h-4 w-4 text-primary" />
-              {t({ ko: "승무원 배정", en: "Assign Crew" })}
-            </h3>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Users className="h-4 w-4 text-primary" />
+                {t({ ko: "승무원 배정", en: "Assign Crew" })}
+              </h3>
+              {/* 자동 배정 · 추천 — 타임라인 미니 다이얼로그와 동일 규칙(공용 헬퍼) */}
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={handleAutoAssign}
+                  disabled={autoAssigning || !schedule?.id}
+                  data-testid="crew-tab-auto-assign-button"
+                >
+                  {autoAssigning ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Wand2 className="h-3.5 w-3.5" />
+                  )}
+                  {t({ ko: "자동 배정", en: "Auto Assign" })}
+                </Button>
+                <Button
+                  type="button"
+                  variant={showRecommend ? "secondary" : "outline"}
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => setShowRecommend((v) => !v)}
+                  disabled={!schedule?.id}
+                  data-testid="crew-tab-recommend-button"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {t({ ko: "추천", en: "Recommend" })}
+                </Button>
+              </div>
+            </div>
+
+            {/* 연결편 고지 — 적용 범위를 먼저 알린다(구간 선택은 아래 "포함 구간"에서). */}
+            {isTrip && (
+              <div className="flex items-start gap-2 rounded-md border border-info/20 bg-info/10 px-2.5 py-2 text-xs text-info">
+                <Link2 className="h-3.5 w-3.5 shrink-0 mt-px" />
+                <span className="min-w-0">
+                  {t({
+                    ko: `연결편 ${tripLegs.length}개 구간 — 아래 "포함 구간"에서 체크한 구간에 배정·해제가 적용됩니다.`,
+                    en: `Connected trip with ${tripLegs.length} legs — assign and unassign apply to the legs checked below.`,
+                  })}
+                </span>
+              </div>
+            )}
             <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <Label className="text-sm">
@@ -281,6 +587,7 @@ export function ScheduleCrewTab({
                   }
                   renderItem={(c) => {
                     const conflict = hasHatecrewConflict(c.employeeNo);
+                    const busy = busyEmployeeNos.has(c.employeeNo);
                     return (
                       <span className="flex items-center gap-2 min-w-0">
                         <span className="truncate font-medium">
@@ -298,6 +605,15 @@ export function ScheduleCrewTab({
                             )}
                           >
                             {c.crewRole}
+                          </Badge>
+                        )}
+                        {/* 시간대 겹침 — 차단이 아니라 advisory(BE 가 최종 판단) */}
+                        {busy && (
+                          <Badge
+                            variant="outline"
+                            className="text-xs h-4 px-1 shrink-0 bg-warning/10 text-warning border-warning/20"
+                          >
+                            {t({ ko: "시간대 겹침", en: "Time conflict" })}
                           </Badge>
                         )}
                         {conflict && (
@@ -327,6 +643,15 @@ export function ScheduleCrewTab({
                 />
               </div>
             </FormGrid>
+            {crewForm.crewId && busyEmployeeNos.has(crewForm.crewId) && (
+              <p className="text-xs text-warning flex items-center gap-1">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                {t({
+                  ko: "이 승무원은 같은 시간대의 다른 운항에 이미 배정되어 있습니다.",
+                  en: "This crew member is already assigned to an overlapping flight.",
+                })}
+              </p>
+            )}
             {currentMissionTaken && (
               <p className="text-xs text-destructive flex items-center gap-1">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -345,6 +670,73 @@ export function ScheduleCrewTab({
                 })}
               </p>
             )}
+            {/* 포함 구간 — 연결편(tripId 동일 레그 2개 이상)일 때만 노출. 단독편 UX 는 그대로. */}
+            {isTrip && (
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  {t({ ko: "포함 구간", en: "Included Legs" })}
+                </Label>
+                <div className="space-y-1.5 rounded-md border border-border p-2">
+                  {tripLegs.map((l, idx) => {
+                    const legId = l.id as string;
+                    const isCurrent = legId === schedule?.id;
+                    return (
+                      <label
+                        key={legId}
+                        className={cn(
+                          "flex items-center gap-2 px-2 py-1.5 rounded text-sm transition-colors",
+                          isCurrent
+                            ? "cursor-default bg-accent/30"
+                            : "cursor-pointer hover:bg-accent/40",
+                        )}
+                      >
+                        <Checkbox
+                          checked={isCurrent || includedLegIds.has(legId)}
+                          disabled={isCurrent}
+                          onCheckedChange={() => {
+                            if (!isCurrent) toggleLeg(legId);
+                          }}
+                          data-testid={`crew-trip-leg-${idx + 1}`}
+                        />
+                        <Badge
+                          variant="outline"
+                          className="text-xs h-5 px-1.5 font-semibold shrink-0"
+                        >
+                          {l.legSequence ?? idx + 1}
+                        </Badge>
+                        <span className="text-sm font-mono truncate">
+                          {`${l.departureHeliportId || "?"} → ${l.arrivalHeliportId || "?"}`}
+                        </span>
+                        {l.etd && l.eta && (
+                          <span className="text-xs font-mono text-muted-foreground shrink-0">
+                            {`${l.etd}-${l.eta}`}
+                          </span>
+                        )}
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-xs h-5 px-1.5 shrink-0 ml-auto",
+                            (l.crew?.length ?? 0) === 0 &&
+                              "text-muted-foreground",
+                          )}
+                        >
+                          {t({
+                            ko: `크루 ${l.crew?.length ?? 0}`,
+                            en: `Crew ${l.crew?.length ?? 0}`,
+                          })}
+                        </Badge>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t({
+                    ko: "현재 열려 있는 구간은 항상 포함됩니다. 체크한 구간 전체에 배정·해제가 적용됩니다.",
+                    en: "The currently open leg is always included. Assign and unassign apply to all checked legs.",
+                  })}
+                </p>
+              </div>
+            )}
             <Button
               type="button"
               size="sm"
@@ -357,8 +749,82 @@ export function ScheduleCrewTab({
               }
               data-testid="assign-crew-button"
             >
-              {t({ ko: "승무원 배정", en: "Assign Crew" })}
+              {isTrip && targetLegIds
+                ? t({
+                    ko: `${targetLegIds.length}개 구간에 배정`,
+                    en: `Assign to ${targetLegIds.length} legs`,
+                  })
+                : t({ ko: "승무원 배정", en: "Assign Crew" })}
             </Button>
+
+            {/* 추천 패널 — 좌석별 후보를 순위·근거(30일 비행시간·겹침·자격)와 함께 제시 */}
+            {showRecommend && schedule && (
+              <div className="space-y-2 rounded-md border border-border p-2">
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide shrink-0">
+                    {t({ ko: "추천 좌석", en: "Seat" })}
+                  </Label>
+                  <Select
+                    value={recommendMission}
+                    onValueChange={(v) => {
+                      setRecommendMission(v);
+                      setSelectedRecommend("");
+                    }}
+                  >
+                    <SelectTrigger className="h-8 text-sm w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.keys(MISSION_TYPE).map((m) => (
+                        <SelectItem key={m} value={m}>
+                          {statusLabel(t, MISSION_TYPE[m].label)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {candidateQuery.isPending ? (
+                  <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {t({ ko: "후보를 계산하는 중...", en: "Computing candidates..." })}
+                  </p>
+                ) : (
+                  <CrewRecommendPanel
+                    candidates={candidatesByMission}
+                    crews={crews}
+                    crewMaster={crewList}
+                    flightDate={schedule.flightDate}
+                    mission={recommendMission}
+                    selected={selectedRecommend}
+                    onSelect={(empNo) =>
+                      setSelectedRecommend((prev) =>
+                        prev === empNo ? "" : empNo,
+                      )
+                    }
+                  />
+                )}
+                {selectedRecommend && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="w-full"
+                    onClick={handleConfirmRecommend}
+                    disabled={confirmingRecommend}
+                    data-testid="crew-tab-recommend-confirm-button"
+                  >
+                    {confirmingRecommend && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    {isTrip && targetLegIds
+                      ? t({
+                          ko: `선택 확정 — ${targetLegIds.length}개 구간`,
+                          en: `Confirm — ${targetLegIds.length} legs`,
+                        })
+                      : t({ ko: "선택 확정", en: "Confirm selection" })}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
 
           {crews.length === 0 ? (

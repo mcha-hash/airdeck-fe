@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Users, X, Wand2, Sparkles } from "lucide-react";
+import { Users, X, Wand2, Sparkles, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -35,17 +35,21 @@ import {
   removeCrew,
   useAssignCrew,
   useRemoveCrew,
-  formatLocalTime,
   scheduleKeys,
   type Schedule,
   type CrewAssignRequest,
 } from "@/services/schedule";
-import { useCrewList, type Crew } from "@/services/crew";
-import { computeConnectedFlights } from "@/lib/connected-flights";
+import { useCrewList } from "@/services/crew";
+import { collectTripLegs } from "@/lib/trip-legs";
+import {
+  computeCandidatesByRole,
+  autoAssignSeats,
+  SINGLETON_MISSIONS,
+  type CandidateInfo,
+  type PickedCrew,
+} from "@/lib/crew-candidates";
+import { CrewRecommendPanel } from "@/components/common/crew-recommend-panel";
 import { useQueryClient } from "@tanstack/react-query";
-
-// C/F 는 한 스케줄당 최대 1명만 배정. DISP 는 복수 허용.
-const SINGLETON_ROLES = new Set(["C", "F"]);
 
 interface CrewAssignMiniDialogProps {
   schedule: Schedule | null;
@@ -54,386 +58,6 @@ interface CrewAssignMiniDialogProps {
   /** 담당기종 매칭 advisory 배지용. 미제공 시 기종 배지 생략. */
   aircraftType?: string;
   onOpenChange: (open: boolean) => void;
-}
-
-// HH:mm 두 시각의 분 차이 — 자정 wrap 보정. invalid 면 null.
-function toMinutes(hhmm: string | undefined | null): number | null {
-  if (!hhmm) return null;
-  const m = hhmm.match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return null;
-  return Number.parseInt(m[1], 10) * 60 + Number.parseInt(m[2], 10);
-}
-
-/** 두 [s,e) 구간이 겹치는지 (반-개구간) — 자정 wrap 미고려 (운항 시간이 24h 미만 가정). */
-function overlaps(s1: number, e1: number, s2: number, e2: number): boolean {
-  return !(e1 <= s2 || s1 >= e2);
-}
-
-// ─── 공유 랭킹 헬퍼 ────────────────────────────────────────────────────────────
-// auto-assign 과 추천 패널이 동일한 후보 순서를 사용하도록 순수 함수로 분리.
-// 반환: role 별 CandidateInfo 배열 (정렬 완료, busy/recentHours 포함).
-export interface CandidateInfo {
-  employeeNo: string;
-  name: string;
-  recentHours: number;
-  busy: boolean;
-  /** 해당 승무원의 crewRole — 배정 요청 시 role 필드로 전송 */
-  role: string;
-}
-
-export function computeCandidatesByRole(params: {
-  crewMaster: Crew[];
-  crews: Schedule["crew"];
-  allSchedules: Schedule[];
-  schedule: Schedule;
-  targetRoles: string[];
-}): Record<string, CandidateInfo[]> {
-  const { crewMaster, crews, allSchedules, schedule, targetRoles } = params;
-  const flightDate = schedule.flightDate;
-  const myEtd = toMinutes(formatLocalTime(schedule.etd));
-  const myEta = toMinutes(formatLocalTime(schedule.eta));
-  const scheduleId = schedule.id;
-
-  // 시간대 충돌 lookup — 겹치는 운항에 배정된 승무원은 좌석 무관 모두 busy
-  const busyEmployeeNos = new Set<string>();
-  if (flightDate && myEtd != null && myEta != null) {
-    for (const other of allSchedules) {
-      if (!other.id || other.id === scheduleId) continue;
-      if (other.flightDate !== flightDate) continue;
-      if ((other.status ?? "").toUpperCase() === "CANCELED") continue;
-      const oEtd = toMinutes(formatLocalTime(other.etd));
-      const oEta = toMinutes(formatLocalTime(other.eta));
-      if (oEtd == null || oEta == null) continue;
-      if (!overlaps(myEtd, myEta, oEtd, oEta)) continue;
-      for (const c of other.crew ?? []) {
-        if (c.crewId) busyEmployeeNos.add(c.crewId);
-      }
-    }
-  }
-
-  // 이 schedule 에 이미 배정된 사람 제외
-  const selfAssigned = new Set(
-    (crews ?? []).map((c) => c.crewId).filter((k): k is string => !!k),
-  );
-
-  // 이미 배정된 crew 들의 hatecrew 합집합 — 양방향 배제용
-  const crewMasterByEmpNo = new Map<string, Crew>();
-  for (const c of crewMaster) {
-    if (c.employeeNo) crewMasterByEmpNo.set(c.employeeNo, c);
-  }
-  const assignedHatecrewUnion = new Set<string>();
-  for (const empNo of selfAssigned) {
-    const master = crewMasterByEmpNo.get(empNo);
-    for (const hc of master?.hatecrew ?? []) {
-      assignedHatecrewUnion.add(hc);
-    }
-  }
-
-  // 만료일 가드
-  const expiryOk = (expiry: string | undefined | null): boolean => {
-    if (!expiry || !flightDate) return true;
-    return expiry >= flightDate;
-  };
-
-  // 최근 30일 비행시간 계산 (호출 중복 방지용 내부 캐시)
-  const hoursCache = new Map<string, number>();
-  const calcRecent30dHours = (employeeNo: string): number => {
-    const cached = hoursCache.get(employeeNo);
-    if (cached != null) return cached;
-    if (!flightDate) {
-      hoursCache.set(employeeNo, 0);
-      return 0;
-    }
-    const ref = new Date(flightDate);
-    if (Number.isNaN(ref.getTime())) {
-      hoursCache.set(employeeNo, 0);
-      return 0;
-    }
-    const cutoff = new Date(ref);
-    cutoff.setDate(ref.getDate() - 30);
-    let mins = 0;
-    for (const s of allSchedules) {
-      if (!s.flightDate) continue;
-      if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
-      const d = new Date(s.flightDate);
-      if (Number.isNaN(d.getTime())) continue;
-      if (d < cutoff || d > ref) continue;
-      if (!(s.crew ?? []).some((c) => c.crewId === employeeNo)) continue;
-      const etdM = toMinutes(formatLocalTime(s.etd));
-      const etaM = toMinutes(formatLocalTime(s.eta));
-      if (etdM == null || etaM == null) continue;
-      let diff = etaM - etdM;
-      if (diff < 0) diff += 24 * 60;
-      mins += diff;
-    }
-    const h = mins / 60;
-    hoursCache.set(employeeNo, h);
-    return h;
-  };
-
-  const result: Record<string, CandidateInfo[]> = {};
-  for (const role of targetRoles) {
-    result[role] = [];
-  }
-
-  for (const role of targetRoles) {
-    // role 은 이제 좌석 코드(C/F)로 취급 — availableMission 으로 자격 판정
-    const seat = role.toUpperCase();
-    const eligible = crewMaster.filter((c) => {
-      if (!c.employeeNo) return false;
-      if (selfAssigned.has(c.employeeNo)) return false;
-      if ((c.status ?? "").toUpperCase() !== "ACTIVE") return false;
-      // 자격 필터: 해당 좌석을 수행할 수 있는 사람(crewRole 무관)
-      if (
-        !(c.availableMission ?? []).map((m) => m.toUpperCase()).includes(seat)
-      )
-        return false;
-      if (!expiryOk(c.licenseExpiry)) return false;
-      if (!expiryOk(c.medicalExpiry)) return false;
-      // hatecrew 양방향 배제
-      // 1) 후보 자신의 hatecrew 에 이미 배정된 사람 포함
-      if ((c.hatecrew ?? []).some((hc) => selfAssigned.has(hc))) return false;
-      // 2) 이미 배정된 누군가가 후보를 hate
-      if (assignedHatecrewUnion.has(c.employeeNo)) return false;
-      return true;
-    });
-
-    const sorted = [...eligible].sort((a, b) => {
-      // 1순위: busy(시간대 충돌) 아닌 사람 우선
-      const ba = busyEmployeeNos.has(a.employeeNo!) ? 1 : 0;
-      const bb = busyEmployeeNos.has(b.employeeNo!) ? 1 : 0;
-      if (ba !== bb) return ba - bb;
-      // 2순위: 최근 30일 비행시간 적은 순 (FDP 분산)
-      const ha = calcRecent30dHours(a.employeeNo!);
-      const hb = calcRecent30dHours(b.employeeNo!);
-      if (ha !== hb) return ha - hb;
-      // 3순위: 사번 asc (deterministic fallback)
-      return (a.employeeNo ?? "").localeCompare(b.employeeNo ?? "");
-    });
-
-    result[role] = sorted.map((c) => ({
-      employeeNo: c.employeeNo!,
-      name: c.crewName ?? c.employeeNo!,
-      recentHours: calcRecent30dHours(c.employeeNo!),
-      busy: busyEmployeeNos.has(c.employeeNo!),
-      role: (c.crewRole ?? "").toUpperCase(),
-    }));
-  }
-
-  return result;
-}
-
-// ─── 추천 패널 ────────────────────────────────────────────────────────────────
-// YYYY-MM-DD 파싱 후 일수 차이 반환. 잘못된 값이면 null.
-function daysDiff(from: string, to: string): number | null {
-  const f = new Date(from);
-  const t = new Date(to);
-  if (Number.isNaN(f.getTime()) || Number.isNaN(t.getTime())) return null;
-  return Math.round((t.getTime() - f.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-const RECOMMEND_CAP = 8;
-
-interface RecommendPanelProps {
-  candidates: Record<string, CandidateInfo[]>;
-  crews: Schedule["crew"];
-  crewMaster: Crew[];
-  flightDate: string | undefined;
-  mission: string;
-  selected: string;
-  onSelect: (employeeNo: string) => void;
-}
-
-function RecommendPanel({
-  candidates,
-  crews,
-  crewMaster,
-  flightDate,
-  mission,
-  selected,
-  onSelect,
-}: RecommendPanelProps) {
-  const { t } = useLanguage();
-
-  // 현재 배정된 crewId 집합 (동승금지 판정용)
-  const assignedCrewIds = new Set(
-    (crews ?? []).map((c) => c.crewId).filter((k): k is string => !!k),
-  );
-
-  // crewMaster 원본 lookup Map
-  const crewMasterMap = new Map<string, Crew>();
-  for (const c of crewMaster) {
-    if (c.employeeNo) crewMasterMap.set(c.employeeNo, c);
-  }
-
-  const list = candidates[mission] ?? [];
-  // singleton(C/F)일 때만 "이미 배정됨" 차단 표시. S/T/H/O/DISP 는 복수 허용.
-  const isSingleton = SINGLETON_ROLES.has(mission);
-  const isAlreadyAssigned =
-    isSingleton &&
-    (crews ?? []).some((c) => (c.mission ?? "").toUpperCase() === mission);
-  const capped = list.slice(0, RECOMMEND_CAP);
-  const overflow = list.length - RECOMMEND_CAP;
-
-  const missionLabel = MISSION_TYPE[mission]
-    ? statusLabel(t, MISSION_TYPE[mission].label)
-    : mission;
-
-  return (
-    <div className="space-y-3">
-      {/* 단일 섹션 (mission Select 는 ScrollArea 바깥 헤더에서 렌더 — 보더/링 클리핑 회피) */}
-      <div className="space-y-1.5 mx-1">
-        <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {t({
-            ko: `${missionLabel} 후보 (${list.length})`,
-            en: `${missionLabel} Candidates (${list.length})`,
-          })}
-        </h4>
-
-        {isAlreadyAssigned ? (
-          <p className="text-xs text-muted-foreground px-1">
-            {t({ ko: "이미 배정됨", en: "Already assigned" })}
-          </p>
-        ) : list.length === 0 ? (
-          <p className="text-xs text-muted-foreground px-1">
-            {t({ ko: "배정 가능한 후보 없음", en: "No eligible candidates" })}
-          </p>
-        ) : (
-          <ul className="space-y-1">
-            {capped.map((candidate, idx) => {
-              const master = crewMasterMap.get(candidate.employeeNo);
-              const isSelected = selected === candidate.employeeNo;
-
-              // advisory 배지 계산
-              const badges: React.ReactNode[] = [];
-
-              // 시간대 겹침
-              if (candidate.busy) {
-                badges.push(
-                  <span
-                    key="busy"
-                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
-                  >
-                    ⚠ {t({ ko: "시간대 겹침", en: "Time conflict" })}
-                  </span>,
-                );
-              }
-
-              // 면허 임박 (≤14일)
-              if (master?.licenseExpiry && flightDate) {
-                const diff = daysDiff(flightDate, master.licenseExpiry);
-                if (diff != null && diff <= 14 && diff >= 0) {
-                  badges.push(
-                    <span
-                      key="license"
-                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
-                    >
-                      ⚠ {t({ ko: "라이선스", en: "License" })} D-{diff}
-                    </span>,
-                  );
-                }
-              }
-
-              // 신검 임박 (≤14일)
-              if (master?.medicalExpiry && flightDate) {
-                const diff = daysDiff(flightDate, master.medicalExpiry);
-                if (diff != null && diff <= 14 && diff >= 0) {
-                  badges.push(
-                    <span
-                      key="medical"
-                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
-                    >
-                      ⚠ {t({ ko: "신검", en: "Medical" })} D-{diff}
-                    </span>,
-                  );
-                }
-              }
-
-              // 동승금지
-              const hasPairingBlock =
-                master?.hatecrew &&
-                master.hatecrew.some((hc) => assignedCrewIds.has(hc));
-              if (hasPairingBlock) {
-                badges.push(
-                  <span
-                    key="hatecrew"
-                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-destructive/10 text-destructive border border-destructive/20"
-                  >
-                    ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
-                  </span>,
-                );
-              }
-
-              return (
-                <li key={candidate.employeeNo}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(candidate.employeeNo)}
-                    className={cn(
-                      "w-full text-left rounded-lg border px-2.5 py-2 transition-all",
-                      "hover:bg-accent hover:border-primary/30 hover:shadow-sm",
-                      isSelected
-                        ? "bg-primary/5 border-primary shadow-md"
-                        : "bg-muted/20 border-border",
-                    )}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      {/* 순위 번호 */}
-                      <span className="text-xs font-mono text-muted-foreground shrink-0 w-4 text-right">
-                        {idx + 1}.
-                      </span>
-                      {/* 이름 */}
-                      <span className="text-sm font-medium flex-1 min-w-0 truncate">
-                        {master?.crewName ?? (
-                          <span className="font-mono text-muted-foreground">
-                            {candidate.employeeNo}
-                          </span>
-                        )}
-                      </span>
-                      {/* 최근 30일 비행시간 배지 */}
-                      <Badge
-                        variant="secondary"
-                        className="text-xs h-5 px-1.5 shrink-0 font-mono"
-                      >
-                        {candidate.recentHours.toFixed(1)}h
-                      </Badge>
-                    </div>
-                    {/* 사번 */}
-                    <div className="mt-0.5 pl-6 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-mono text-muted-foreground">
-                        {candidate.employeeNo}
-                      </span>
-                      {master?.availableMission &&
-                      master.availableMission.length > 0
-                        ? master.availableMission.map((code) => (
-                            <Badge
-                              key={`mission-${code}`}
-                              variant="outline"
-                              className={cn(
-                                "px-1.5 font-mono text-xs",
-                                getStatusConfig(MISSION_TYPE, code).color,
-                              )}
-                            >
-                              {code}
-                            </Badge>
-                          ))
-                        : null}
-                      {badges}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-            {overflow > 0 && (
-              <li className="px-1 text-xs text-muted-foreground">
-                {t({ ko: `+${overflow}명 더`, en: `+${overflow} more` })}
-              </li>
-            )}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export function CrewAssignMiniDialog({
@@ -465,19 +89,10 @@ export function CrewAssignMiniDialog({
   // schedule.crew 사용 — invalidate 후 list 가 재fetch 되어 최신 반영
   const crews = schedule?.crew ?? [];
 
-  // 연결편(멀티레그) 체인 — 같은 기체가 하루 안에 이어 운항하는 편들.
-  // 배정/해제/자동배정/추천확정을 체인 전체 레그에 전파한다(배지는 timeline 이 대표 편 1개로 통합).
+  // 연결편(멀티레그) 레그 — BE 정본 tripId 기준(스케줄 상세 승무원 탭과 동일 기준).
+  // 배정/해제/자동배정/추천확정을 전 레그에 전파한다(배지는 timeline 이 대표 편 1개로 통합).
   // 표시(현재 배정)는 대표(열린) 편 기준 — 이 흐름에서 배정은 항상 전 레그 동기화되므로 정합.
-  const chainLegs: Schedule[] = (() => {
-    if (!open || !schedule?.id) return [];
-    const chains = computeConnectedFlights(allSchedules, {
-      keyOf: (s) => [s.aircraftId ?? ""],
-    });
-    const chain = chains.find((c) =>
-      c.legs.some((l) => l.id === schedule.id),
-    );
-    return chain?.isMultiLeg ? chain.legs : [];
-  })();
+  const chainLegs: Schedule[] = open ? collectTripLegs(allSchedules, schedule) : [];
   const chainIds = chainLegs
     .map((l) => l.id)
     .filter((id): id is string => !!id);
@@ -553,7 +168,7 @@ export function CrewAssignMiniDialog({
 
   // 현재 좌석(mission)이 singleton(C/F)인데 이미 차있으면 disable
   const currentMissionTaken =
-    SINGLETON_ROLES.has(mission) &&
+    SINGLETON_MISSIONS.has(mission) &&
     crews.some((c) => (c.mission ?? "").toUpperCase() === mission);
 
   // 추천 패널용 후보 계산 (showRecommend 일 때만 유효하게 사용)
@@ -605,75 +220,20 @@ export function CrewAssignMiniDialog({
       return;
     }
 
-    // ─── Silent retry — BE 가 거부하면 다음 후보로 자동 fallback ──
-    const MAX_TRY_PER_ROLE = 10;
+    // ─── Silent retry — BE 가 거부하면 다음 후보로 자동 fallback (공용 규칙) ──
     setAutoAssigning(true);
-    const picked: {
-      crewId: string;
-      role: string;
-      seat: string;
-      name: string;
-      recentHours: number;
-    }[] = [];
-    const rejectedRoles: string[] = [];
-    const usedThisRun = new Set<string>();
+    let picked: PickedCrew[] = [];
+    let rejectedRoles: string[] = [];
     try {
-      for (const r of targetRoles) {
-        const sorted = candidatesByRole[r].filter(
-          (c) => !usedThisRun.has(c.employeeNo),
-        );
-        let assigned = false;
-        for (const candidate of sorted.slice(0, MAX_TRY_PER_ROLE)) {
-          const empNo = candidate.employeeNo;
-
-          // in-loop hatecrew 가드: 이번 run 에서 이미 pick 된 crew 와 충돌 여부 확인
-          const pickedHatecrewUnion = new Set<string>();
-          for (const p of picked) {
-            const pMaster = crewMaster.find((cm) => cm.employeeNo === p.crewId);
-            for (const hc of pMaster?.hatecrew ?? []) {
-              pickedHatecrewUnion.add(hc);
-            }
-          }
-          // 후보가 pick 된 누군가를 hate 하거나, pick 된 누군가가 후보를 hate 하면 skip
-          const candidateMaster = crewMaster.find(
-            (cm) => cm.employeeNo === empNo,
-          );
-          const candidateHatespicked = (candidateMaster?.hatecrew ?? []).some(
-            (hc) => picked.some((p) => p.crewId === hc),
-          );
-          if (candidateHatespicked || pickedHatecrewUnion.has(empNo)) {
-            console.warn(`[auto-assign] hatecrew conflict skip ${r}=${empNo}`);
-            continue;
-          }
-
-          try {
-            // mission=좌석(r), role=해당 승무원의 crewRole
-            await assignCrew(
-              scheduleId,
-              { crewId: empNo, role: candidate.role || r, mission: r },
-              { skipErrorToast: true },
-            );
-            picked.push({
-              crewId: empNo,
-              role: candidate.role || r,
-              seat: r,
-              name: candidate.name,
-              recentHours: candidate.recentHours,
-            });
-            usedThisRun.add(empNo);
-            assigned = true;
-            break;
-          } catch (err) {
-            // BE 거부 (같은 날짜 1배정 등). silent 로그 + 다음 후보 시도.
-            console.warn(
-              `[auto-assign] BE rejected ${r}=${empNo}, trying next`,
-              err,
-            );
-            continue;
-          }
-        }
-        if (!assigned) rejectedRoles.push(r);
-      }
+      const outcome = await autoAssignSeats({
+        candidatesByMission: candidatesByRole,
+        crewMaster,
+        targetMissions: [...targetRoles],
+        assign: (body) =>
+          assignCrew(scheduleId, body, { skipErrorToast: true }),
+      });
+      picked = outcome.picked;
+      rejectedRoles = outcome.rejectedMissions;
       // 연결편이면 대표 편에 배정된 승무원을 나머지 레그에도 동일 배정 전파 (best-effort).
       if (isChain && picked.length > 0) {
         const otherIds = chainIds.filter((id) => id !== scheduleId);
@@ -831,7 +391,7 @@ export function CrewAssignMiniDialog({
 
     // singleton(C/F)인데 이미 좌석 차있으면 차단
     if (
-      SINGLETON_ROLES.has(recommendMission) &&
+      SINGLETON_MISSIONS.has(recommendMission) &&
       crews.some((c) => (c.mission ?? "").toUpperCase() === recommendMission)
     ) {
       toast.error(
@@ -917,6 +477,20 @@ export function CrewAssignMiniDialog({
             </div>
           </div>
         </DialogHeader>
+
+        {/* 연결편 고지 — 이 다이얼로그의 배정·해제는 전 레그에 전파되므로 적용 범위를 먼저 알린다.
+            구간 선택이 필요하면 스케줄 상세의 승무원 탭(포함 구간 체크리스트)을 쓴다. */}
+        {isChain && (
+          <div className="flex items-start gap-2 rounded-md border border-info/20 bg-info/10 px-2.5 py-2 text-xs text-info">
+            <Link2 className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span className="min-w-0">
+              {t({
+                ko: `연결편 ${chainIds.length}개 구간 — 배정·해제가 전 구간에 적용됩니다.`,
+                en: `Connected trip with ${chainIds.length} legs — assign and unassign apply to all of them.`,
+              })}
+            </span>
+          </div>
+        )}
 
         {/* 본문: 좌측 = 기존 섹션, 우측 = 추천 패널 (showRecommend 시 가로 확장) */}
         <div className="flex flex-col md:flex-row gap-4 min-h-0">
@@ -1069,7 +643,7 @@ export function CrewAssignMiniDialog({
                   <SelectContent>
                     {Object.keys(MISSION_TYPE).map((k) => {
                       const taken =
-                        SINGLETON_ROLES.has(k) &&
+                        SINGLETON_MISSIONS.has(k) &&
                         crews.some(
                           (c) => (c.mission ?? "").toUpperCase() === k,
                         );
@@ -1151,7 +725,7 @@ export function CrewAssignMiniDialog({
                   <SelectContent>
                     {Object.keys(MISSION_TYPE).map((k) => {
                       const taken =
-                        SINGLETON_ROLES.has(k) &&
+                        SINGLETON_MISSIONS.has(k) &&
                         crews.some(
                           (c) => (c.mission ?? "").toUpperCase() === k,
                         );
@@ -1181,7 +755,7 @@ export function CrewAssignMiniDialog({
                 </Select>
               </div>
               <ScrollArea className="flex-1 min-h-0 -mr-2 pr-2">
-                <RecommendPanel
+                <CrewRecommendPanel
                   candidates={recommendCandidates}
                   crews={crews}
                   crewMaster={crewMaster}
