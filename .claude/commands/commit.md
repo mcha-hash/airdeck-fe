@@ -1,3 +1,8 @@
+---
+effort: medium
+disable-model-invocation: true
+---
+
 # 커밋 & Push Command
 
 현재 작업 중인 변경사항을 커밋하고 원격 저장소에 푸시한다.
