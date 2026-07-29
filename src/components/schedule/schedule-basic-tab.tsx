@@ -92,7 +92,15 @@ export function ScheduleBasicTab({
             <SearchableCombobox
               items={aircrafts}
               value={form.aircraftId}
-              onChange={(v) => onUpdate({ aircraftId: v })}
+              // 콜사인 미입력이거나 직전 기체의 기단번호 그대로면 새 기단번호로 동기화.
+              // 사용자가 직접 고쳐 쓴 콜사인은 기체를 바꿔도 보존한다.
+              onChange={(v) =>
+                onUpdate(
+                  !form.callsign || form.callsign === form.aircraftId
+                    ? { aircraftId: v, callsign: v }
+                    : { aircraftId: v },
+                )
+              }
               getKey={(a) => a.registrationNo}
               getSearchText={(a) => `${a.registrationNo} ${a.aircraftModel ?? ""}`}
               renderItem={(a) => (

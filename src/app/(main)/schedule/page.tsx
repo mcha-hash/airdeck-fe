@@ -12,9 +12,10 @@ import { DailyLogFlyGhost } from "@/components/schedule/daily-log-fly-ghost";
 import {
   useScheduleList,
   useBulkDeleteSchedules,
+  useChangeScheduleStatus,
   type Schedule,
 } from "@/services/schedule";
-import { useCreateOfp, useDeleteOfp } from "@/services/ofp";
+import { useCreateOfp, useDeleteOfp, useValidateOfp } from "@/services/ofp";
 import { type DailyFlightLog } from "@/services/daily-flight-log";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { toast } from "sonner";
@@ -271,9 +272,27 @@ function SchedulePageInner() {
       return next;
     });
 
-  // 연결편 확정 — POST /ofps 로 선택 스케줄을 trip 으로 묶음(BE 가 검증 + leg_sequence 채번).
+  // 상태 확정 자격 — BE 의 CONFIRMED 진입 조건(SCH_029: 항공기·출발/도착 헬리포트·ETD·ETA)
+  // 을 FE 가 선반영. 이미 CONFIRMED 이상이거나 CANCELED 인 레그는 대상에서 제외(역전이 방지).
+  const canConfirmStatus = (s: Schedule) => {
+    const status = (s.status ?? "").toUpperCase();
+    if (status !== "PENDING" && status !== "PLANNED") return false;
+    return Boolean(
+      s.aircraftId &&
+        s.departureHeliportId &&
+        s.arrivalHeliportId &&
+        s.etd &&
+        s.eta,
+    );
+  };
+
+  // 연결편 확정 — validate(게이트) → 상태 확정(best-effort) → POST /ofps(주 동작) 순.
+  // validate 는 저장하지 않는 dry-run 이라, 묶이지 않을 조합이면 아무것도 바꾸지 않고 중단한다.
+  // 상태 확정은 부수 동작이라 실패해도 연결편 확정을 막지 않는다(개별 사유 토스트는 apiClient).
   // 순서 = flightDate·etd 오름차순 (buildOfpDraft 정렬과 동일 규칙).
   const createOfpMutation = useCreateOfp();
+  const validateOfpMutation = useValidateOfp();
+  const tripStatusMutation = useChangeScheduleStatus();
   const handleConfirmTrip = async () => {
     const picked = schedules
       .filter((s) => s.id && ofpSelection.has(s.id))
@@ -283,16 +302,58 @@ function SchedulePageInner() {
         return String(a.etd ?? "").localeCompare(String(b.etd ?? ""));
       });
     if (picked.length === 0) return;
+    const scheduleIds = picked.map((s) => s.id as string);
+
+    // 1) dry-run 검증 — 시간 겹침 등 위반이면 여기서 끝(저장·상태 변경 없음).
     try {
-      await createOfpMutation.mutateAsync({
-        scheduleIds: picked.map((s) => s.id as string),
+      const verdict = await validateOfpMutation.mutateAsync({ scheduleIds });
+      if (verdict.valid === false) {
+        toast.error(
+          verdict.message ??
+            t({
+              ko: "선택한 레그를 연결편으로 묶을 수 없습니다.",
+              en: "Selected legs cannot be grouped into a trip.",
+            }),
+        );
+        return;
+      }
+    } catch {
+      // 검증 호출 실패 사유 토스트는 apiClient 가 표시.
+      return;
+    }
+
+    // 2) 상태 확정 — 자격 있는 레그만 순차 fan-out(BE 일괄 상태 endpoint 없음).
+    const statusTargets = picked.filter(canConfirmStatus);
+    let statusOk = 0;
+    let statusFail = 0;
+    for (const s of statusTargets) {
+      try {
+        await tripStatusMutation.mutateAsync({
+          id: s.id as string,
+          body: { status: "CONFIRMED" },
+        });
+        statusOk += 1;
+      } catch {
+        statusFail += 1;
+      }
+    }
+
+    // 3) 연결편 확정 — 상태 확정 결과와 무관하게 항상 실행.
+    try {
+      await createOfpMutation.mutateAsync({ scheduleIds });
+      const base = t({
+        ko: `${picked.length}개 레그를 연결편으로 확정했습니다.`,
+        en: `Confirmed ${picked.length} leg(s) as a trip.`,
       });
-      toast.success(
-        t({
-          ko: `${picked.length}개 레그를 연결편으로 확정했습니다.`,
-          en: `Confirmed ${picked.length} leg(s) as a trip.`,
-        }),
-      );
+      const detail =
+        statusOk > 0 || statusFail > 0
+          ? t({
+              ko: ` 상태 확정 ${statusOk}건${statusFail > 0 ? ` · ${statusFail}건 실패` : ""}.`,
+              en: ` ${statusOk} status confirmed${statusFail > 0 ? ` · ${statusFail} failed` : ""}.`,
+            })
+          : "";
+      if (statusFail > 0) toast.warning(base + detail);
+      else toast.success(base + detail);
       setOfpSelection(new Set());
     } catch {
       // 검증 실패(시간 겹침 등) 사유 토스트는 apiClient 가 표시.
@@ -384,7 +445,12 @@ function SchedulePageInner() {
       onToggleOfp={toggleOfp}
       onConfirmTrip={handleConfirmTrip}
       onReleaseTrip={() => setReleaseTripOpen(true)}
-      isTripMutating={createOfpMutation.isPending || deleteOfpMutation.isPending}
+      isTripMutating={
+        createOfpMutation.isPending ||
+        deleteOfpMutation.isPending ||
+        validateOfpMutation.isPending ||
+        tripStatusMutation.isPending
+      }
       onBulkDelete={() => setBulkDeleteOpen(true)}
     />
   );
