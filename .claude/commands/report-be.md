@@ -1,3 +1,9 @@
+---
+effort: medium
+disable-model-invocation: true
+argument-hint: [주제 (생략 시 직전 대화 맥락)]
+---
+
 # BE 요청 정리 Command
 
 FE 에서 발견한 BE 작업 필요사항(미구현 엔드포인트·누락 필드·스키마 불일치 등)을 이슈 트래킹 시스템에 올릴 수 있게 **제목 + 본문**으로 정리한다.

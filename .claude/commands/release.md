@@ -1,3 +1,8 @@
+---
+effort: medium
+disable-model-invocation: true
+---
+
 # 릴리스 Command
 
 release-please 가 생성한 릴리스 PR 을 머지해 새 버전을 정식 릴리스한다.

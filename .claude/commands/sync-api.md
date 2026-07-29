@@ -1,3 +1,8 @@
+---
+effort: high
+disable-model-invocation: true
+---
+
 # 백엔드 API 싱크 Command
 
 백엔드 Swagger API의 최신 변경을 FE 타입·코드·계약 문서에 반영한다.
