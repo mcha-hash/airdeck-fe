@@ -11,6 +11,7 @@ import { NationalityFlag } from "@/components/common/nationality-flag";
 import { useLanguage } from "@/components/layout/language-provider";
 import { getStatusConfig, PASSENGER_INTERNAL_EXTERNAL } from "@/lib/status";
 import { useLazyVisible } from "@/hooks/use-lazy-visible";
+import { displayPassengerEmail } from "@/lib/passenger-email";
 import { VipTypeBadge } from "./vip-type-badge";
 
 interface PassengerCardProps {
@@ -40,6 +41,8 @@ export function PassengerCard({
         cls: getStatusConfig(PASSENGER_INTERNAL_EXTERNAL, intExt).color,
       }
     : null;
+  // 이메일 미입력 승객의 합성 식별자(PK)는 표시하지 않는다.
+  const displayEmail = displayPassengerEmail(passenger.email);
   const { ref, visible } = useLazyVisible<HTMLDivElement>();
   const photoQuery = usePassengerPhoto(visible ? passenger.id : null);
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
@@ -102,10 +105,10 @@ export function PassengerCard({
 
               {/* 메타 행: 아이콘 prefix (기존 컴팩트 구조 유지) */}
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                {passenger.email ? (
+                {displayEmail ? (
                   <span className="flex items-center gap-1 min-w-0">
                     <Mail className="h-3 w-3 shrink-0" />
-                    <span className="font-mono truncate">{passenger.email}</span>
+                    <span className="font-mono truncate">{displayEmail}</span>
                   </span>
                 ) : null}
                 {passenger.phone ? (

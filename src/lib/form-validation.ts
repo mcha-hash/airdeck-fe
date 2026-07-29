@@ -97,14 +97,12 @@ export const crewSchema = z.object({
 });
 
 // Passenger — customer_passenger PK = email (스키마 개편 #8).
-// email 은 PK 이자 BE insert 에 필수.
+// email 은 PK 라 BE insert 에 값이 있어야 하지만, 사용자 입력은 선택 항목이다.
+// 미입력 시 저장 직전에 lib/passenger-email 의 합성 식별자를 발급해 PK 자리를 채운다.
+// 여기서는 "입력된 경우에만" 이메일 형식을 검증한다.
 export const passengerSchema = z.object({
   passengerName: nonEmptyString,
-  email: z
-    .string({ message: "필수 항목입니다." })
-    .trim()
-    .min(1, "필수 항목입니다.")
-    .email("이메일 형식이 아닙니다."),
+  email: optionalEmail,
   nameEn: z.string().nullish(),
   birthDate: optionalDate,
   gender: z.string().nullish(),

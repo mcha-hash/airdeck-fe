@@ -19,6 +19,7 @@ import {
   Download,
   Loader2,
   Pencil,
+  Copy,
 } from "lucide-react";
 import { ComboboxHybrid } from "@/components/ui/custom/combobox-hybrid";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
@@ -27,12 +28,27 @@ import { PASSENGER_BOARDING_STATUS, CABIN_ZONE, statusLabel } from "@/lib/status
 import { CABIN_ZONES, type CabinZone } from "@/lib/cabin-zone";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
-import type {
-  SchedulePassengerEntry,
-  PassengerAddRequest,
-  ScheduleCrew,
+import { useQueries } from "@tanstack/react-query";
+import {
+  fetchSchedulePassengers,
+  fetchScheduleCrews,
+  formatLocalTime,
+  scheduleKeys,
+  useScheduleList,
+  type Schedule,
+  type SchedulePassengerEntry,
+  type PassengerAddRequest,
+  type ScheduleCrew,
 } from "@/services/schedule";
+import { useHeliportList } from "@/services/heliport";
+import { computeConnectedFlights } from "@/lib/connected-flights";
+import { buildCharterLegs } from "@/lib/pax-charter-legs";
+import type { SchedulePaxPdfDocumentProps } from "@/components/schedule/schedule-pax-pdf-document";
 import { useCreatePassenger, type Passenger } from "@/services/passenger";
+import {
+  displayPassengerEmail,
+  synthesizePassengerEmail,
+} from "@/lib/passenger-email";
 import type { Crew } from "@/services/crew";
 import { useCompanyList } from "@/services/company";
 import {
@@ -69,6 +85,77 @@ import { safePdfFilename, downloadBlob } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useVipTypeList, type VipTypeResponse } from "@/services/vip-type";
+import {
+  buildAdaptivePaxMail,
+  GMAIL_URL_WARN_LEN,
+  type PaxMailLeg,
+} from "@/lib/pax-mail-body";
+
+// 장기전세 양식의 "경항공기 업체명" — 운항사/전세사 병기 (종이 양식 표기 그대로).
+const CHARTER_OPERATOR_LABEL = "케이에비에이션 ㈜/대한항공";
+
+/** 메일 통합 발송 후보 구간 1개 — 화면 렌더 + 본문 빌더 입력 공용 */
+interface MailLegView {
+  id: string;
+  /** 1-based 순번 — 배지·본문 "[N구간]" 표기에 사용 */
+  index: number;
+  departure: string;
+  arrival: string;
+  etd: string;
+  eta: string;
+  /** 현재 상세 패널에서 열려 있는 구간 — 항상 포함(체크 disabled) */
+  isCurrent: boolean;
+  crews: ScheduleCrew[];
+  passengers: SchedulePassengerEntry[];
+}
+
+/** 수신자 1행 — 같은 사람이 여러 구간에 배정돼도 1행으로 합친다 */
+interface MailRecipientRow {
+  empNo: string;
+  role: string;
+  name: string;
+  /** 마스터에 이메일이 없으면 "" (체크 disabled) */
+  email: string;
+  /** 이 사람이 배정된 구간 순번들 — 과잉 포함을 육안으로 잡는 방어선 */
+  legIndexes: number[];
+}
+
+/**
+ * 선택된 구간들의 승무원을 email(소문자 trim) 기준으로 dedupe 한 수신자 행 목록.
+ * email 이 없는 승무원은 empNo 로 dedupe 해 누락 사실을 화면에 남긴다.
+ * 렌더와 초기화 effect 양쪽에서 같은 결과를 얻으려고 순수 함수로 분리.
+ */
+function buildMailRecipientRows(
+  legViews: MailLegView[],
+  includedLegIds: Set<string>,
+  crewByEmpNo: Map<string, Crew & { employeeNo: string }>,
+): MailRecipientRow[] {
+  const byKey = new Map<string, MailRecipientRow>();
+  for (const leg of legViews) {
+    if (!includedLegIds.has(leg.id)) continue;
+    for (const c of leg.crews) {
+      const empNo = c.crewId ?? "";
+      if (!empNo) continue;
+      const master = crewByEmpNo.get(empNo);
+      const email = (master?.email ?? "").trim();
+      const key = email ? email.toLowerCase() : `emp:${empNo}`;
+      const existing = byKey.get(key);
+      if (existing) {
+        if (!existing.legIndexes.includes(leg.index))
+          existing.legIndexes.push(leg.index);
+        continue;
+      }
+      byKey.set(key, {
+        empNo,
+        role: (c.role ?? "").toUpperCase(),
+        name: master?.crewName ?? c.crewName ?? empNo,
+        email,
+        legIndexes: [leg.index],
+      });
+    }
+  }
+  return Array.from(byKey.values());
+}
 
 interface SchedulePaxTabProps {
   isCreating: boolean;
@@ -95,6 +182,9 @@ interface SchedulePaxTabProps {
     arrivalHeliportId?: string;
     etd?: string;
     eta?: string;
+    /** 다구간 통합 발송 후보 판정 축 — trip(OFP) 우선, 없으면 예약계약 */
+    tripId?: string;
+    reservationContractId?: string;
   };
   /** 탑승객 편집 핸들러 — remove+add 시퀀스. 미전달 시 편집 버튼 미노출(기존 호출처 호환). */
   onUpdate?: (body: PassengerAddRequest) => Promise<void>;
@@ -117,7 +207,7 @@ export function SchedulePaxTab({
   onUpdate,
   isUpdatePending,
 }: SchedulePaxTabProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // 탭 전용 state — 추가 폼 및 제거 확인 모달 대상
   // 폼 단계에서는 passengerId 가 picker 선택 전까지 비어있을 수 있어 Partial 로 운용,
@@ -136,8 +226,8 @@ export function SchedulePaxTab({
   );
 
   // 신규 탑승객 — 마스터 등록용 인라인 입력
-  // 마스터에 없는 이름을 콤보박스에 자유 입력하면 노출. 이메일은 PK(자연키)라 필수,
-  // 핸드폰/직책은 마스터 enrich 용 optional (PassengerRequest 스키마 일치).
+  // 마스터에 없는 이름을 콤보박스에 자유 입력하면 노출. 이메일은 PK(자연키)지만 입력은 선택
+  // (미입력 시 합성 식별자 발급), 핸드폰/직책은 마스터 enrich 용 optional (PassengerRequest 스키마 일치).
   const [newPassengerEmail, setNewPassengerEmail] = React.useState("");
   const [newPassengerPhone, setNewPassengerPhone] = React.useState("");
   const [newPassengerPosition, setNewPassengerPosition] = React.useState("");
@@ -157,6 +247,14 @@ export function SchedulePaxTab({
   // 승무원 외 직접 기입한 추가 수신자 목록 — 칩 형태로 누적
   const [extraEmails, setExtraEmails] = React.useState<string[]>([]);
   const [extraEmailInput, setExtraEmailInput] = React.useState("");
+  // 통합 발송에 포함할 구간 id — 현재 열려 있는 구간은 이 Set 과 무관하게 항상 포함.
+  const [selectedLegIds, setSelectedLegIds] = React.useState<Set<string>>(
+    new Set(),
+  );
+  // 사용자가 명시적으로 해제한 수신자 email — 구간 토글로 되살아나지 않게 별도 관리.
+  const [manuallyUnchecked, setManuallyUnchecked] = React.useState<Set<string>>(
+    new Set(),
+  );
 
   // PDF 다운로드/업로드 진행 표시 — @react-pdf/renderer Blob 생성 중 버튼 disable
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
@@ -206,16 +304,8 @@ export function SchedulePaxTab({
     let passengerId = passengerForm.passengerId;
     if (!passengerId) {
       const email = newPassengerEmail.trim();
-      if (!email) {
-        toast.error(
-          t({
-            ko: "신규 탑승객은 이메일이 필수입니다.",
-            en: "Email is required for a new passenger.",
-          }),
-        );
-        return;
-      }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      // 이메일은 선택 입력 — 값이 있을 때만 형식 검증한다.
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         toast.error(
           t({
             ko: "올바른 이메일 형식이 아닙니다.",
@@ -227,7 +317,8 @@ export function SchedulePaxTab({
       try {
         const created = await createPassengerMutation.mutateAsync({
           passengerName: name,
-          email,
+          // PK 자리는 비울 수 없어 미입력 시 합성 식별자를 발급한다.
+          email: email || synthesizePassengerEmail(),
           phone: newPassengerPhone.trim() || undefined,
           position: newPassengerPosition.trim() || undefined,
           vipType: newPassengerVipType.trim() || undefined,
@@ -293,8 +384,8 @@ export function SchedulePaxTab({
     if (c.employeeNo) crewByEmpNo.set(c.employeeNo, c);
   }
 
-  // schedule.crew[] → 수신자 후보 ({ empNo, name, role, email })
-  // email 없는 crew 도 표시(체크 disabled) 해서 누가 누락됐는지 알 수 있게 함.
+  // 현재 편의 승무원 배정 여부 — 메일 버튼 노출/활성 판단 전용.
+  // (다이얼로그 안의 수신자 목록은 선택 구간 합집합인 recipientRows 를 쓴다)
   const recipientCandidates = crews
     .map((c) => {
       const empNo = c.crewId ?? "";
@@ -308,32 +399,28 @@ export function SchedulePaxTab({
     })
     .filter((r) => r.empNo);
 
-  // 다이얼로그 오픈 시 — email 있는 recipients 전원 초기 체크.
-  // ref 가드로 dialog 가 열릴 때 한 번만 초기화 (사용자 토글 보존).
-  // recipientCandidatesRef 로 최신 목록 추적 — dep 은 mailDialogOpen 만 유지.
-  const recipientCandidatesRef = React.useRef(recipientCandidates);
-  React.useEffect(() => {
-    recipientCandidatesRef.current = recipientCandidates;
-  });
-  const prevDialogOpenRef = React.useRef(false);
-  React.useEffect(() => {
-    if (mailDialogOpen && !prevDialogOpenRef.current) {
-      const initial = new Set<string>();
-      for (const r of recipientCandidatesRef.current) {
-        if (r.email) initial.add(r.email);
-      }
-      setSelectedEmails(initial);
-      setExtraEmails([]);
-      setExtraEmailInput("");
-    }
-    prevDialogOpenRef.current = mailDialogOpen;
-  }, [mailDialogOpen]);
-
   const toggleRecipient = (email: string) => {
+    const willCheck = !selectedEmails.has(email);
     setSelectedEmails((prev) => {
       const next = new Set(prev);
-      if (next.has(email)) next.delete(email);
+      if (willCheck) next.add(email);
+      else next.delete(email);
+      return next;
+    });
+    // 규칙 ③ — 명시적으로 해제한 email 은 이후 구간 토글로 되살아나지 않는다.
+    setManuallyUnchecked((prev) => {
+      const next = new Set(prev);
+      if (willCheck) next.delete(email);
       else next.add(email);
+      return next;
+    });
+  };
+
+  const toggleLeg = (legId: string) => {
+    setSelectedLegIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(legId)) next.delete(legId);
+      else next.add(legId);
       return next;
     });
   };
@@ -364,96 +451,12 @@ export function SchedulePaxTab({
     setExtraEmails((prev) => prev.filter((e) => e !== email));
   };
 
-  // 메일 본문 (plain text) — 양식 PDF 와 동일한 컬럼 (구분 | 성명 | 생년월일 | 소속 | 비고).
-  // 첨부는 Gmail compose URL 이 자동화를 지원하지 않으므로, 사용자가 별도로 다운로드한
-  // PDF 양식을 Gmail 작성창에 드래그&드롭으로 첨부.
-  const buildMailBody = (): string => {
-    const SEP = "─".repeat(40);
-    const lines: string[] = [];
-    lines.push(t({ ko: "안녕하세요,", en: "Hello," }));
-    lines.push("");
-
-    // 운항 요약
-    if (flightSummary) {
-      const parts: string[] = [];
-      if (flightSummary.scheduleNo) parts.push(flightSummary.scheduleNo);
-      if (flightSummary.flightDate) parts.push(flightSummary.flightDate);
-      if (flightSummary.aircraftId) parts.push(flightSummary.aircraftId);
-      if (
-        flightSummary.departureHeliportId ||
-        flightSummary.arrivalHeliportId
-      ) {
-        parts.push(
-          `${flightSummary.departureHeliportId ?? "?"} → ${flightSummary.arrivalHeliportId ?? "?"}`,
-        );
-      }
-      if (flightSummary.etd && flightSummary.eta) {
-        parts.push(`${flightSummary.etd}-${flightSummary.eta}`);
-      }
-      lines.push(
-        t({
-          ko: `${parts.join(" · ")} 운항 탑승객 명단입니다.`,
-          en: `Passenger manifest — ${parts.join(" · ")}.`,
-        }),
-      );
-    } else {
-      lines.push(
-        t({
-          ko: "탑승객 명단입니다.",
-          en: "Passenger manifest.",
-        }),
-      );
-    }
-    lines.push("");
-
-    // 컬럼 헤더 — 양식 PDF 와 동일
-    lines.push(SEP);
-    lines.push(
-      t({
-        ko: "구분 | 성명 | 생년월일 | 소속 | 비고",
-        en: "Type | Name | Birth | Affiliation | Note",
-      }),
-    );
-    lines.push(SEP);
-
-    // 승무원 행 — PIC 우선 정렬 (양식 PDF 와 동일 순서)
-    let rowNo = 0;
-    for (const c of printCrewRows) {
-      rowNo += 1;
-      lines.push(
-        `${rowNo}. ${t({ ko: "승무원", en: "Crew" })} | ${c.name} | ${c.birthDate ?? "-"} | ${c.affiliation ?? "-"} | ${c.role}`,
-      );
-    }
-    // 승객 행
-    for (const p of printPassengerRows) {
-      rowNo += 1;
-      lines.push(
-        `${rowNo}. ${t({ ko: "승객", en: "Pax" })} | ${p.name || "-"} | ${p.birthDate ?? "-"} | ${p.affiliation || "-"} | ${p.note || "-"}`,
-      );
-    }
-    lines.push(SEP);
-
-    lines.push("");
-    lines.push(
-      t({
-        ko: `총 ${rowNo}명 (승무원 ${printCrewRows.length}, 승객 ${printPassengerRows.length})`,
-        en: `Total ${rowNo} (crew ${printCrewRows.length}, pax ${printPassengerRows.length})`,
-      }),
-    );
-    lines.push("");
-    lines.push(
-      t({
-        ko: "※ 첨부: 양식 PDF (경항공기 탑승객 명단) — 별도 다운로드 후 본 메일에 첨부 부탁드립니다.",
-        en: "※ Attachment: Passenger Manifest PDF — please attach the downloaded PDF to this email.",
-      }),
-    );
-    lines.push("");
-    lines.push(t({ ko: "감사합니다.", en: "Thank you." }));
-    return lines.join("\n");
-  };
-
   const handleOpenMail = () => {
-    if (passengers.length === 0) {
+    // 다구간(연결편 통합)에서는 현재 편이 페리(승객 0)여도 형제 구간에 승객이 있으면
+    // 발송할 수 있어야 한다. 형제 구간은 다이얼로그를 열어야 조회되므로 여기서는
+    // "통합 후보가 존재할 수 있는가"(trip/계약 보유)로만 완화하고,
+    // 실제 "승객 합 > 0" 검증은 다이얼로그 안(발송 버튼)에서 한다.
+    if (passengers.length === 0 && !hasMailGroupKey) {
       toast.error(
         t({
           ko: "탑승객이 배정되어 있지 않습니다.",
@@ -465,9 +468,15 @@ export function SchedulePaxTab({
     setMailDialogOpen(true);
   };
 
+  const handleCopyBody = () => {
+    navigator.clipboard.writeText(mailPayload.body);
+    toast.success(
+      t({ ko: "본문을 복사했습니다.", en: "Body copied to clipboard." }),
+    );
+  };
+
   const handleSendMail = () => {
-    const allRecipients = [...Array.from(selectedEmails), ...extraEmails];
-    if (allRecipients.length === 0) {
+    if (mailRecipients.length === 0) {
       toast.error(
         t({
           ko: "수신자를 1명 이상 선택하세요.",
@@ -476,20 +485,28 @@ export function SchedulePaxTab({
       );
       return;
     }
-    const to = allRecipients.join(",");
-    const subject = t({
-      ko: `[탑승객 명단] ${flightSummary?.scheduleNo ?? ""} ${flightSummary?.flightDate ?? ""}`.trim(),
-      en: `[Passenger Manifest] ${flightSummary?.scheduleNo ?? ""} ${flightSummary?.flightDate ?? ""}`.trim(),
-    });
-    const body = buildMailBody();
+    if (mailSelectablePaxTotal === 0) {
+      toast.error(
+        t({
+          ko: "탑승객이 배정되어 있지 않습니다.",
+          en: "No passengers assigned.",
+        }),
+      );
+      return;
+    }
+    const gmailUrl = mailPayload.url;
 
-    // Gmail 웹 compose URL — mailto: 는 Chrome 의 프로토콜 핸들러 등록이 필요해
-    // 미설정 환경에서 조용히 무시됨. https deeplink 는 핸들러 무관, 100% 동작.
-    const gmailUrl =
-      `https://mail.google.com/mail/?view=cm&fs=1` +
-      `&to=${encodeURIComponent(to)}` +
-      `&su=${encodeURIComponent(subject)}` +
-      `&body=${encodeURIComponent(body)}`;
+    // Gmail 은 compose URL 이 길면 본문을 오류 없이 잘라낸다 — 사용자는 명단 일부가
+    // 빠진 채 발송하고 나중에야 안다. 공식 한계치가 문서화돼 있지 않아 보수적 임계로
+    // 미리 경고한다. 실측: 승객 5명 1구간 기준 약 2,500자.
+    if (gmailUrl.length > GMAIL_URL_WARN_LEN) {
+      toast.warning(
+        t({
+          ko: "본문이 길어 Gmail 에서 일부가 잘릴 수 있습니다. 발송 전 작성창에서 명단이 온전한지 확인해주세요.",
+          en: "The body is long and Gmail may truncate it. Verify the manifest in the compose window before sending.",
+        }),
+      );
+    }
 
     // 별도 팝업 창 — 새 탭 전환 부담 없이 같은 화면 위에 작은 윈도우로 띄움.
     // features 에 width/height 지정 시 브라우저가 탭이 아닌 popup window 로 처리.
@@ -523,15 +540,29 @@ export function SchedulePaxTab({
 
   // ─── PDF 양식 props 빌더 — 미리보기 / 다운로드 / 업로드 공용 ──────────────
   // @react-pdf/renderer SchedulePaxPdfDocument 와 동일 시그니처. 한 곳에서 데이터 조립.
-  const buildPdfProps = () => ({
-    flightDate: flightSummary?.flightDate ?? "",
-    aircraftId: flightSummary?.aircraftId ?? "",
-    departure: flightSummary?.departureHeliportId ?? "",
-    arrival: flightSummary?.arrivalHeliportId ?? "",
-    pilotName,
-    crewRows: printCrewRows,
-    passengerRows: printPassengerRows,
-  });
+  // 양식 구분(paxUploadManifestType)에 따라 REGULAR / LONG_TERM_CHARTER 분기.
+  const buildPdfProps = (): SchedulePaxPdfDocumentProps => {
+    if (paxUploadManifestType === "LONG_TERM_CHARTER") {
+      return {
+        manifestType: "LONG_TERM_CHARTER",
+        flightDate: flightSummary?.flightDate ?? "",
+        aircraftId: flightSummary?.aircraftId ?? "",
+        routeChain: charterLegs.routeChain,
+        segmentPairs: charterLegs.segmentPairs,
+        operatorLabel: CHARTER_OPERATOR_LABEL,
+        lang: "ko",
+      };
+    }
+    return {
+      flightDate: flightSummary?.flightDate ?? "",
+      aircraftId: flightSummary?.aircraftId ?? "",
+      departure: flightSummary?.departureHeliportId ?? "",
+      arrival: flightSummary?.arrivalHeliportId ?? "",
+      pilotName,
+      crewRows: printCrewRows,
+      passengerRows: printPassengerRows,
+    };
+  };
 
   // ─── Passenger Manifest PDF 업로드 + 첨부 목록 ──────────────────────────
   // BE 시그니처: scheduleId + passengerId + manifestType 3개 query 모두 필수.
@@ -575,19 +606,283 @@ export function SchedulePaxTab({
       (p) => typeof p.passengerId === "string" && p.passengerId.length > 0,
     )?.passengerId;
     setPaxUploadPassengerId(firstId ?? "");
-    setPaxUploadManifestType("REGULAR");
-    // 다이얼로그 open/close 만 트리거. 데이터 변경 시 재생성하려면 사용자가 닫고 다시 열면 됨.
+    // 양식 구분(paxUploadManifestType)은 여기서 리셋하지 않는다 — 아래 스케줄 단위
+    // 기본값 effect 가 잡고, 그 뒤 사용자가 바꾼 선택은 다이얼로그를 다시 열어도 유지한다.
   }, [paxPreviewOpen]);
+
+  // 양식 기본값 — 스케줄에 전세 계약(reservationContractId)이 연결돼 있으면 장기전세다.
+  // 계약 연결 자체가 판정 기준이다(contractType 은 CHARTER/PERIOD 로 갈리지만 장기전세
+  // 계약도 CHARTER 로 들어와 구분이 안 된다 — 실데이터 63건 확인).
+  // dep 이 스케줄 단위라 사용자가 Select 로 바꾼 선택은 덮어쓰지 않는다.
+  const isContractSchedule = !!flightSummary?.reservationContractId;
+  React.useEffect(() => {
+    setPaxUploadManifestType(
+      isContractSchedule ? "LONG_TERM_CHARTER" : "REGULAR",
+    );
+  }, [scheduleId, isContractSchedule]);
+
+  // ─── 장기전세 양식 데이터 — 연결편 전 구간 + 구간별 탑승객 ────────────────
+  // 양식 구분이 LONG_TERM_CHARTER 일 때만 조회한다(REGULAR 은 추가 네트워크 0).
+  const isCharterManifest = paxUploadManifestType === "LONG_TERM_CHARTER";
+
+  // 다구간 통합 발송 후보 판정 축 — trip(OFP) 우선, 없으면 예약계약.
+  // 둘 다 없으면 구간을 신뢰할 수 없어 단일 구간으로 유지한다
+  // (무관한 자체·정기 운항이 섞여 승객 개인정보가 오발송되는 것보다 안전).
+  const mailGroupTripId = flightSummary?.tripId ?? "";
+  const mailGroupContractId = flightSummary?.reservationContractId ?? "";
+  const hasMailGroupKey = !!(mailGroupTripId || mailGroupContractId);
+  const mailChainEnabled =
+    mailDialogOpen &&
+    hasMailGroupKey &&
+    !!flightSummary?.flightDate &&
+    !!flightSummary?.aircraftId;
+
+  // 연결편 데이터가 필요한 상황 — 장기전세 PDF 양식 또는 메일 통합 발송 다이얼로그.
+  const needsChainData = isCharterManifest || mailChainEnabled;
+
+  // 같은 날 · 같은 기체의 스케줄 — OFP 탭과 동일한 쿼리 파라미터라 react-query 캐시 공유.
+  const dayLegsQuery = useScheduleList(
+    needsChainData && flightSummary?.flightDate && flightSummary?.aircraftId
+      ? {
+          startDate: flightSummary.flightDate,
+          endDate: flightSummary.flightDate,
+          aircraftId: flightSummary.aircraftId,
+        }
+      : {},
+  );
+
+  // 연결편 체인 — tripId 커버리지가 낮아 기체(aircraftId) 축 + 공간·시간 연속으로 묶는다.
+  const charterChainLegs: Schedule[] = (() => {
+    if (!needsChainData || !scheduleId) return [];
+    const all = dayLegsQuery.data ?? [];
+    if (all.length === 0) return [];
+    const chains = computeConnectedFlights(all, {
+      keyOf: (s) => [s.aircraftId ?? ""],
+    });
+    const chain = chains.find((c) => c.legs.some((l) => l.id === scheduleId));
+    return chain ? chain.legs : [];
+  })();
+
+  // leg 별 탑승객 fan-out — Schedule.passengers 는 list 응답이 채우는지 미검증이라 직접 조회.
+  const charterLegIds = charterChainLegs
+    .map((l) => l.id)
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
+  const charterPassengerQueries = useQueries({
+    queries: charterLegIds.map((id) => ({
+      queryKey: scheduleKeys.passengers(id),
+      queryFn: () => fetchSchedulePassengers(id),
+      enabled: needsChainData,
+    })),
+  });
+
+  // 구간 라벨용 헬리포트 한글 마스터명 (축약 매핑 없이 마스터 값 그대로)
+  const heliportsQuery = useHeliportList({});
+  const heliportNameByCode: Record<string, string> = {};
+  for (const h of heliportsQuery.data ?? []) {
+    if (h.heliportCode && h.heliportName)
+      heliportNameByCode[h.heliportCode] = h.heliportName;
+  }
+
+  const charterPassengersByLegId: Record<string, SchedulePassengerEntry[]> = {};
+  charterLegIds.forEach((id, i) => {
+    const q = charterPassengerQueries[i];
+    charterPassengersByLegId[id] = q && q.data ? q.data : [];
+  });
+
+  const charterLegs = buildCharterLegs({
+    legs: charterChainLegs.map((l) => ({
+      id: l.id,
+      departureHeliportId: l.departureHeliportId,
+      arrivalHeliportId: l.arrivalHeliportId,
+    })),
+    passengersByLegId: charterPassengersByLegId,
+    heliportNameByCode,
+  });
+
+  // 미리보기 재생성 트리거 — 양식 전환 및 구간·탑승객 데이터 도착 시 PDF 재생성.
+  const charterPreviewKey = `${paxUploadManifestType}|${charterLegs.routeChain}|${charterLegs.segmentPairs
+    .flat()
+    .map((s) => s.rows.length)
+    .join(",")}`;
+
+  // ─── 다구간 통합 발송 — 후보 구간 + 구간별 승무원 ─────────────────────────
+  // 연결편 체인(같은 기체·같은 날·공간 연속) 중 현재 편과 같은 trip/계약인 leg 만 후보.
+  // 자동 수집은 후보 제시까지고, 최종 포함은 사용자 체크로 확정한다.
+  const mailCandidateLegs: Schedule[] = mailChainEnabled
+    ? charterChainLegs.filter((l) =>
+        mailGroupTripId
+          ? l.tripId === mailGroupTripId
+          : l.reservationContractId === mailGroupContractId,
+      )
+    : [];
+  const mailCandidateIds = mailCandidateLegs
+    .map((l) => l.id)
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
+  const isMultiLegMail = mailCandidateIds.length > 1;
+
+  // leg 별 승무원 fan-out — 현재 편은 prop(crews)이 최신이라 그대로 쓰고 형제 편만 조회.
+  const mailCrewQueries = useQueries({
+    queries: mailCandidateIds.map((id) => ({
+      queryKey: scheduleKeys.crews(id),
+      queryFn: () => fetchScheduleCrews(id),
+      enabled: mailChainEnabled,
+    })),
+  });
+  const mailCrewsByLegId: Record<string, ScheduleCrew[]> = {};
+  mailCandidateIds.forEach((id, i) => {
+    const q = mailCrewQueries[i];
+    mailCrewsByLegId[id] = q && q.data ? q.data : [];
+  });
+
+  // 초기 체크 기본값("승객이 배정된 구간")을 정확히 잡으려면 구간 데이터가 도착해야 한다.
+  // 통합 후보가 애초에 없는 스케줄은 즉시 준비 완료 — 단일 구간 동작이 지연되지 않는다.
+  const mailDataReady =
+    !mailChainEnabled ||
+    (!dayLegsQuery.isPending &&
+      !charterPassengerQueries.some((q) => q.isPending) &&
+      !mailCrewQueries.some((q) => q.isPending));
+
+  const mailLegViews: MailLegView[] = isMultiLegMail
+    ? mailCandidateLegs.map((l, i) => {
+        const id = l.id ?? "";
+        const isCurrent = !!scheduleId && id === scheduleId;
+        return {
+          id,
+          index: i + 1,
+          departure: l.departureHeliportId ?? "",
+          arrival: l.arrivalHeliportId ?? "",
+          etd: formatLocalTime(l.etd),
+          eta: formatLocalTime(l.eta),
+          isCurrent,
+          // 현재 편은 화면과 메일 내용이 어긋나지 않도록 prop 데이터를 우선한다.
+          crews: isCurrent ? crews : (mailCrewsByLegId[id] ?? []),
+          passengers: isCurrent
+            ? passengers
+            : (charterPassengersByLegId[id] ?? []),
+        };
+      })
+    : [
+        {
+          id: scheduleId ?? "",
+          index: 1,
+          departure: flightSummary?.departureHeliportId ?? "",
+          arrival: flightSummary?.arrivalHeliportId ?? "",
+          etd: flightSummary?.etd ?? "",
+          eta: flightSummary?.eta ?? "",
+          isCurrent: true,
+          crews,
+          passengers,
+        },
+      ];
+
+  // 현재 열려 있는 구간은 체크 여부와 무관하게 항상 포함(화면·메일 불일치 방지).
+  const includedLegIds = new Set(
+    mailLegViews
+      .filter((l) => l.isCurrent || selectedLegIds.has(l.id))
+      .map((l) => l.id),
+  );
+  const mailSelectablePaxTotal = mailLegViews.reduce(
+    (n, l) => n + l.passengers.length,
+    0,
+  );
+
+  const recipientRows = buildMailRecipientRows(
+    mailLegViews,
+    includedLegIds,
+    crewByEmpNo,
+  );
+  const autoEmails = new Set<string>();
+  for (const r of recipientRows) if (r.email) autoEmails.add(r.email);
+  // 구간 토글 감지용 dep — Set 은 참조가 매 렌더 바뀌어 dep 으로 못 쓴다.
+  const autoEmailsKey = Array.from(autoEmails).sort().join(",");
+
+  // 최신 파생값을 effect 에 넘기는 ref (dep 은 오픈 상태·데이터 준비 여부만 유지)
+  const mailCtxRef = React.useRef({ legViews: mailLegViews, crewByEmpNo });
+  const autoEmailsRef = React.useRef(autoEmails);
+  const manuallyUncheckedRef = React.useRef(manuallyUnchecked);
+  React.useEffect(() => {
+    mailCtxRef.current = { legViews: mailLegViews, crewByEmpNo };
+    autoEmailsRef.current = autoEmails;
+    manuallyUncheckedRef.current = manuallyUnchecked;
+  });
+
+  // 다이얼로그 오픈 1회 초기화 — 구간 데이터가 준비된 뒤 한 번만 돈다.
+  const mailInitializedRef = React.useRef(false);
+  const prevAutoEmailsRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (!mailDialogOpen) {
+      mailInitializedRef.current = false;
+      return;
+    }
+    if (mailInitializedRef.current || !mailDataReady) return;
+    mailInitializedRef.current = true;
+
+    const { legViews, crewByEmpNo: masters } = mailCtxRef.current;
+    // 기본 체크 = 현재 구간 + 승객이 배정된 구간. 승객 0 구간은 목록엔 보이되 미체크.
+    const initialLegIds = new Set<string>();
+    for (const l of legViews) {
+      if (l.isCurrent || l.passengers.length > 0) initialLegIds.add(l.id);
+    }
+    const initialEmails = new Set<string>();
+    for (const r of buildMailRecipientRows(legViews, initialLegIds, masters)) {
+      if (r.email) initialEmails.add(r.email);
+    }
+    setSelectedLegIds(initialLegIds);
+    setSelectedEmails(initialEmails);
+    setManuallyUnchecked(new Set());
+    setExtraEmails([]);
+    setExtraEmailInput("");
+    // 이 시점의 autoEmails 는 아직 초기 구간 반영 전이라 그대로 baseline 으로 둔다.
+    // 다음 렌더에서 동기화 effect 가 차분만큼 추가한다(이미 initialEmails 에 있어 무변화).
+    prevAutoEmailsRef.current = autoEmailsRef.current;
+  }, [mailDialogOpen, mailDataReady]);
+
+  // 구간 체크 변화 → 수신자 자동 동기화 (①추가 ②제거 ③명시적 해제 보존)
+  React.useEffect(() => {
+    if (!mailDialogOpen || !mailInitializedRef.current) return;
+    const auto = autoEmailsRef.current;
+    const prev = prevAutoEmailsRef.current;
+    if (auto.size === prev.size && Array.from(auto).every((e) => prev.has(e)))
+      return;
+    const unchecked = manuallyUncheckedRef.current;
+    setSelectedEmails((cur) => {
+      const next = new Set(cur);
+      // ① 새로 체크된 구간의 승무원 email 자동 추가 — ③ 명시적 해제분은 제외
+      for (const e of auto)
+        if (!prev.has(e) && !unchecked.has(e)) next.add(e);
+      // ② 체크 해제된 구간에만 있던 email 자동 제거 (수동 추가분은 extraEmails 라 무관)
+      for (const e of prev) if (!auto.has(e)) next.delete(e);
+      return next;
+    });
+    prevAutoEmailsRef.current = auto;
+  }, [mailDialogOpen, autoEmailsKey]);
 
   // 메일 다이얼로그 "① PDF 다운로드" — 즉석 생성 후 다운로드 (미리보기 다이얼로그 외부 호출).
   const handleDownloadPdf = async () => {
+    // 다구간이면 채번 자리를 "{계약번호 또는 첫 스케줄번호}-{N}LEG" 로 바꾼다.
+    // trailing `_N` 채번 정규식과 충돌하지 않는 위치라 기존 suffix 스캔은 그대로 동작.
+    const multiLegScheduleNo = `${
+      flightSummary?.reservationContractId ||
+      mailCandidateLegs[0]?.scheduleNo ||
+      flightSummary?.scheduleNo ||
+      ""
+    }-${mailLegViews.length}LEG`;
     const fileName = safePdfFilename({
       prefix: "PAX",
-      scheduleNo: flightSummary?.scheduleNo,
+      scheduleNo: isMultiLegMail
+        ? multiLegScheduleNo
+        : flightSummary?.scheduleNo,
       flightDate: flightSummary?.flightDate,
       suffix: nextPaxPdfIndex,
     });
-    if (passengers.length === 0) {
+    // 장기전세 양식은 전 구간을 담으므로 현재 편이 페리(승객 0)여도 생성 가능.
+    const pdfHasPassengers =
+      passengers.length > 0 ||
+      (isCharterManifest &&
+        charterLegs.segmentPairs.some((pair) =>
+          pair.some((s) => s.rows.length > 0),
+        ));
+    if (!pdfHasPassengers) {
       toast.error(
         t({
           ko: "탑승객이 배정되어 있지 않습니다.",
@@ -637,6 +932,68 @@ export function SchedulePaxTab({
     findCrewBySeat(printCrewRows, "C")?.name ??
     findCrewBySeat(printCrewRows, "F")?.name ??
     "";
+
+  // ─── 메일 본문·제목·URL — 순수 빌더(@/lib/pax-mail-body)에 위임 ────────────
+  // 현재 편은 이미 만들어 둔 print row 를 재사용하고, 형제 편만 추가 매핑한다.
+  const mailBodyLegs: PaxMailLeg[] = mailLegViews.map((l) => {
+    const rows = l.isCurrent
+      ? { crewRows: printCrewRows, passengerRows: printPassengerRows }
+      : mapPaxPrintRows({
+          crews: l.crews,
+          crewMaster: crewMasterMap,
+          passengers: l.passengers,
+          passengerMaster: passengerMasterMap,
+          companyMap,
+        });
+    return {
+      departure: l.departure,
+      arrival: l.arrival,
+      etd: l.etd,
+      eta: l.eta,
+      crewRows: rows.crewRows.map((c) => ({
+        name: c.name,
+        birthDate: c.birthDate,
+        affiliation: c.affiliation,
+        note: c.role,
+      })),
+      passengerRows: rows.passengerRows.map((p) => ({
+        name: p.name,
+        birthDate: p.birthDate,
+        affiliation: p.affiliation,
+        note: p.note,
+      })),
+      included: includedLegIds.has(l.id),
+    };
+  });
+
+  const mailRecipients = [...Array.from(selectedEmails), ...extraEmails];
+  // Gmail 은 URL 이 길면 본문을 조용히 잘라내므로, 임계 초과 시 상세 명단을 빼고
+  // 여정 요약만 남긴다(상세는 첨부 PDF 에 전부 들어 있어 정보 손실 없음).
+  const mailPayload = buildAdaptivePaxMail({
+    to: mailRecipients.join(","),
+    legs: mailBodyLegs,
+    summary: flightSummary
+      ? {
+          scheduleNo: flightSummary.scheduleNo,
+          flightDate: flightSummary.flightDate,
+          aircraftId: flightSummary.aircraftId,
+        }
+      : undefined,
+    lang,
+  });
+  const mailUrlOverLimit = mailPayload.urlLength > GMAIL_URL_WARN_LEN;
+
+  // 첨부 PDF 안내 — 어떤 양식이 어느 범위로 받아지는지 명시 (선택 UI 는 미리보기 쪽에만 존재).
+  const manifestTypeLabel = isCharterManifest
+    ? t({ ko: "장기 전세", en: "Long-term charter" })
+    : t({ ko: "일반", en: "Regular" });
+  const pdfScopeLabel =
+    isCharterManifest && isMultiLegMail
+      ? t({
+          ko: `${mailLegViews.length}개 구간 통합`,
+          en: `${mailLegViews.length} legs combined`,
+        })
+      : t({ ko: "현재 구간", en: "current leg" });
 
   return (
     <TabsContent value="pax" className="space-y-3 mt-0">
@@ -788,7 +1145,7 @@ export function SchedulePaxTab({
             </div>
 
             {/* 신규 탑승객 — 마스터에 자동 등록할 필드.
-                이메일은 PK(자연키)라 필수, 핸드폰/직책은 enrich 용 optional. */}
+                이메일·핸드폰·직책 모두 선택 (이메일 미입력 시 합성 식별자로 PK 채움). */}
             {isNewPassenger && (
               <div className="rounded-md border border-dashed border-primary/40 bg-primary/5 p-3 space-y-3">
                 <div className="flex items-center gap-2">
@@ -804,7 +1161,7 @@ export function SchedulePaxTab({
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-muted-foreground">
-                    {t({ ko: "이메일 *", en: "Email *" })}
+                    {t({ ko: "이메일", en: "Email" })}
                   </Label>
                   <Input
                     type="email"
@@ -882,8 +1239,11 @@ export function SchedulePaxTab({
             </Button>
           </div>
 
-          {/* ── 명단 상단 액션 행 — PDF 인쇄 + 메일 발송 ── */}
-          {passengers.length > 0 && (
+          {/* ── 명단 상단 액션 행 — PDF 인쇄 + 메일 발송 ──
+              현재 편이 페리(승객 0)여도 통합 발송 후보(trip/계약)가 있고 승무원이
+              배정돼 있으면 메일 버튼에 도달할 수 있어야 한다. */}
+          {(passengers.length > 0 ||
+            (hasMailGroupKey && recipientCandidates.length > 0)) && (
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 {t({
@@ -1257,7 +1617,8 @@ export function SchedulePaxTab({
               {t({ ko: "탑승객 정보 편집", en: "Edit Passenger" })}
             </DialogTitle>
             <DialogDescription>
-              {editTarget?.passengerName ?? editTarget?.passengerId ?? "-"}
+              {editTarget?.passengerName ??
+                (displayPassengerEmail(editTarget?.passengerId) || "-")}
             </DialogDescription>
           </DialogHeader>
 
@@ -1407,6 +1768,7 @@ export function SchedulePaxTab({
           );
           return generatePaxManifestPdfBlob(buildPdfProps());
         }}
+        regenerateKey={charterPreviewKey}
         filename={safePdfFilename({
           prefix: "PAX",
           scheduleNo: flightSummary?.scheduleNo,
@@ -1575,6 +1937,14 @@ export function SchedulePaxTab({
               })}
             </DialogTitle>
             <DialogDescription className="space-y-1">
+              {isMultiLegMail && (
+                <span className="block font-medium text-foreground">
+                  {t({
+                    ko: `연결된 ${mailLegViews.length}개 구간 통합 — 수신자는 한 통만 받습니다.`,
+                    en: `${mailLegViews.length} connected legs combined — each recipient gets a single email.`,
+                  })}
+                </span>
+              )}
               <span className="block">
                 {t({
                   ko: "Gmail 의 첨부 자동화는 보안상 불가능합니다. 다음 순서로 진행하세요:",
@@ -1583,8 +1953,8 @@ export function SchedulePaxTab({
               </span>
               <span className="block pl-2 text-xs">
                 {t({
-                  ko: "① 'PDF 다운로드' 클릭 → 양식 PDF 저장",
-                  en: "① Click 'Download PDF' → save the manifest PDF",
+                  ko: `① 'PDF 다운로드' 클릭 → 양식 PDF 저장 (양식: ${manifestTypeLabel} / ${pdfScopeLabel})`,
+                  en: `① Click 'Download PDF' → save the manifest PDF (form: ${manifestTypeLabel} / ${pdfScopeLabel})`,
                 })}
               </span>
               <span className="block pl-2 text-xs">
@@ -1603,12 +1973,85 @@ export function SchedulePaxTab({
           </DialogHeader>
 
           <div className="flex-1 min-h-0 space-y-4 overflow-auto px-2">
-            {/* 수신자 섹션 */}
+            {!mailDataReady && (
+              <p className="text-sm text-muted-foreground py-2 flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t({
+                  ko: "연결 구간을 불러오는 중...",
+                  en: "Loading connected legs...",
+                })}
+              </p>
+            )}
+
+            {/* 포함 구간 — 후보가 2개 이상일 때만 노출 (단일 구간 UX 는 그대로) */}
+            {mailDataReady && isMultiLegMail && (
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  {t({ ko: "포함 구간", en: "Included Legs" })}
+                </Label>
+                <div className="space-y-1.5 rounded-md border border-border p-2">
+                  {mailLegViews.map((l) => (
+                    <label
+                      key={l.id}
+                      className={cn(
+                        "flex items-center gap-2 px-2 py-1.5 rounded text-sm transition-colors",
+                        l.isCurrent
+                          ? "cursor-default bg-accent/30"
+                          : "cursor-pointer hover:bg-accent/40",
+                      )}
+                    >
+                      <Checkbox
+                        checked={includedLegIds.has(l.id)}
+                        disabled={l.isCurrent}
+                        onCheckedChange={() => {
+                          if (!l.isCurrent) toggleLeg(l.id);
+                        }}
+                        data-testid={`pax-mail-leg-${l.index}`}
+                      />
+                      <Badge
+                        variant="outline"
+                        className="text-xs h-5 px-1.5 font-semibold shrink-0"
+                      >
+                        {l.index}
+                      </Badge>
+                      <span className="text-sm font-mono truncate">
+                        {`${l.departure || "?"} → ${l.arrival || "?"}`}
+                      </span>
+                      {l.etd && l.eta && (
+                        <span className="text-xs font-mono text-muted-foreground shrink-0">
+                          {`${l.etd}-${l.eta}`}
+                        </span>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-xs h-5 px-1.5 shrink-0 ml-auto",
+                          l.passengers.length === 0 && "text-muted-foreground",
+                        )}
+                      >
+                        {t({
+                          ko: `승객 ${l.passengers.length}`,
+                          en: `PAX ${l.passengers.length}`,
+                        })}
+                      </Badge>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t({
+                    ko: "현재 열려 있는 구간은 항상 포함됩니다. 체크한 구간의 승무원이 수신자에 자동 반영됩니다.",
+                    en: "The currently open leg is always included. Crew of checked legs are added to recipients automatically.",
+                  })}
+                </p>
+              </div>
+            )}
+
+            {/* 수신자 섹션 — 선택 구간 승무원의 합집합 (email 기준 dedupe) */}
             <div className="space-y-2">
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t({ ko: "수신자", en: "Recipients" })}
               </Label>
-              {recipientCandidates.length === 0 ? (
+              {recipientRows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-2">
                   {t({
                     ko: "배정된 승무원이 없습니다.",
@@ -1617,7 +2060,7 @@ export function SchedulePaxTab({
                 </p>
               ) : (
                 <div className="space-y-1.5 rounded-md border border-border p-2">
-                  {recipientCandidates.map((r) => {
+                  {recipientRows.map((r) => {
                     const checked = r.email
                       ? selectedEmails.has(r.email)
                       : false;
@@ -1643,6 +2086,18 @@ export function SchedulePaxTab({
                         >
                           {r.role || "-"}
                         </Badge>
+                        {isMultiLegMail && (
+                          <Badge
+                            variant="outline"
+                            className="text-xs h-5 px-1.5 font-mono shrink-0 bg-accent/40"
+                            title={t({
+                              ko: "배정된 구간",
+                              en: "Assigned legs",
+                            })}
+                          >
+                            {r.legIndexes.join("·")}
+                          </Badge>
+                        )}
                         <span className="text-sm font-medium truncate">
                           {r.name}
                         </span>
@@ -1718,14 +2173,39 @@ export function SchedulePaxTab({
 
             {/* 본문 미리보기 — 사용자가 메일 클라이언트에서 추가 편집 가능하므로 readonly */}
             <div className="space-y-2">
-              <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({ ko: "본문 미리보기", en: "Body Preview" })}
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  {t({ ko: "본문 미리보기", en: "Body Preview" })}
+                </Label>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-xs h-5 px-1.5 font-mono shrink-0",
+                    mailUrlOverLimit &&
+                      "bg-amber-500/10 text-amber-700 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
+                  )}
+                  data-testid="pax-mail-url-length"
+                >
+                  {t({
+                    ko: `${mailPayload.urlLength.toLocaleString()} / ${GMAIL_URL_WARN_LEN.toLocaleString()}자`,
+                    en: `${mailPayload.urlLength.toLocaleString()} / ${GMAIL_URL_WARN_LEN.toLocaleString()} chars`,
+                  })}
+                </Badge>
+              </div>
+              {mailPayload.summarized && (
+                <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+                  {t({
+                    ko: "구간이 많아 본문에는 여정 요약만 넣었습니다. 상세 명단은 첨부 PDF 를 확인하세요.",
+                    en: "Too many legs for one compose URL — the body carries the itinerary summary only. See the attached PDF for the full manifests.",
+                  })}
+                </div>
+              )}
               <Textarea
                 readOnly
-                value={buildMailBody()}
+                value={mailPayload.body}
                 rows={12}
                 className="font-mono text-xs resize-none"
+                data-testid="pax-mail-body-preview"
               />
               <p className="text-xs text-muted-foreground">
                 {t({
@@ -1745,8 +2225,8 @@ export function SchedulePaxTab({
               data-testid="pax-mail-download-pdf"
               className="sm:mr-auto"
               title={t({
-                ko: "양식 PDF 다운로드 (① 단계)",
-                en: "Download manifest PDF (step ①)",
+                ko: `양식 PDF 다운로드 (① 단계) — 양식: ${manifestTypeLabel} / ${pdfScopeLabel}`,
+                en: `Download manifest PDF (step ①) — form: ${manifestTypeLabel} / ${pdfScopeLabel}`,
               })}
             >
               {isGeneratingPdf ? (
@@ -1754,7 +2234,23 @@ export function SchedulePaxTab({
               ) : (
                 <Printer className="mr-1.5 h-4 w-4" />
               )}
-              {t({ ko: "① PDF 다운로드", en: "① Download PDF" })}
+              {t({
+                ko: `① PDF 다운로드 (${manifestTypeLabel})`,
+                en: `① Download PDF (${manifestTypeLabel})`,
+              })}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCopyBody}
+              data-testid="pax-mail-copy-body"
+              title={t({
+                ko: "본문을 클립보드에 복사 (Gmail 이 본문을 잘랐을 때 붙여넣기)",
+                en: "Copy the body to the clipboard (paste it if Gmail truncates it)",
+              })}
+            >
+              <Copy className="mr-1.5 h-4 w-4" />
+              {t({ ko: "본문 복사", en: "Copy Body" })}
             </Button>
             <Button
               type="button"
@@ -1766,13 +2262,23 @@ export function SchedulePaxTab({
             <Button
               type="button"
               onClick={handleSendMail}
-              disabled={selectedEmails.size + extraEmails.length === 0}
+              disabled={
+                mailRecipients.length === 0 || mailSelectablePaxTotal === 0
+              }
               data-testid="pax-send-mail-confirm"
+              title={
+                mailSelectablePaxTotal === 0
+                  ? t({
+                      ko: "선택 가능한 구간에 배정된 탑승객이 없습니다",
+                      en: "No passengers assigned across the selectable legs",
+                    })
+                  : undefined
+              }
             >
               <Mail className="mr-1.5 h-4 w-4" />
               {t({
-                ko: `② Gmail 열기 (${selectedEmails.size + extraEmails.length})`,
-                en: `② Open in Gmail (${selectedEmails.size + extraEmails.length})`,
+                ko: `② Gmail 열기 (${mailRecipients.length})`,
+                en: `② Open in Gmail (${mailRecipients.length})`,
               })}
             </Button>
           </DialogFooter>

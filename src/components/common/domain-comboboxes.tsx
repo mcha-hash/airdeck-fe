@@ -25,6 +25,7 @@ import {
 } from "@/services/aircraft";
 import { useCrewList, type Crew } from "@/services/crew";
 import { usePassengerList, type Passenger } from "@/services/passenger";
+import { displayPassengerEmail } from "@/lib/passenger-email";
 import { useLanguage } from "@/components/layout/language-provider";
 
 interface BaseProps {
@@ -326,16 +327,22 @@ export function PassengerCombobox({
       onChange={(key) => onChange(key)}
       getKey={(p) => p.id}
       getSearchText={(p) => `${p.passengerName ?? ""} ${p.id}`}
-      renderItem={(p) => (
-        <span className="flex items-center gap-2 min-w-0">
-          <span className="truncate font-medium">
-            {p.passengerName ?? "-"}
+      renderItem={(p) => {
+        // 이메일 미입력 승객의 합성 식별자(PK)는 표시하지 않는다.
+        const email = displayPassengerEmail(p.id);
+        return (
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="truncate font-medium">
+              {p.passengerName ?? "-"}
+            </span>
+            {email ? (
+              <span className="font-mono text-xs text-muted-foreground truncate">
+                ({email})
+              </span>
+            ) : null}
           </span>
-          <span className="font-mono text-xs text-muted-foreground truncate">
-            ({p.id})
-          </span>
-        </span>
-      )}
+        );
+      }}
       placeholder={
         query.isPending
           ? t({ ko: "불러오는 중...", en: "Loading..." })

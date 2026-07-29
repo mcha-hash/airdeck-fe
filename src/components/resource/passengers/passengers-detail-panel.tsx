@@ -30,6 +30,10 @@ import {
 import { useCompanyList } from "@/services/company";
 import { useVipTypeList } from "@/services/vip-type";
 import { passengerSchema, flattenIssues } from "@/lib/form-validation";
+import {
+  displayPassengerEmail,
+  synthesizePassengerEmail,
+} from "@/lib/passenger-email";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -79,7 +83,8 @@ function toRequest(p: Passenger | null): PassengerRequest {
     position: p.position ?? undefined,
     weightKg: p.weightKg ?? undefined,
     phone: p.phone ?? undefined,
-    email: p.email ?? "",
+    // 합성 식별자는 사용자에게 노출하지 않는다 — 빈 칸으로 두어 실제 주소를 입력할 수 있게 한다.
+    email: displayPassengerEmail(p.email),
     address: p.address ?? undefined,
     emergencyContact: p.emergencyContact ?? undefined,
     emergencyPhone: p.emergencyPhone ?? undefined,
@@ -154,7 +159,16 @@ export function PassengersDetailPanel({
     }
 
     setErrors({});
-    await onSave(formData, passenger?.id);
+    // 이메일은 선택 항목이지만 PK 자리는 비울 수 없다.
+    // 미입력 신규 → 합성 식별자 발급 / 미입력 수정 → 기존 PK 유지(PK 변경 금지).
+    const email = (formData.email ?? "").trim();
+    await onSave(
+      {
+        ...formData,
+        email: email || passenger?.email || synthesizePassengerEmail(),
+      },
+      passenger?.id,
+    );
   };
 
   const update = <K extends keyof PassengerRequest>(
@@ -231,7 +245,7 @@ export function PassengersDetailPanel({
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
                 ? "탑승객 신규 등록"
-                : `Passenger ID: ${passenger?.id ?? "-"}`}
+                : `Passenger ID: ${displayPassengerEmail(passenger?.id) || "-"}`}
             </p>
           </div>
         </div>
@@ -540,7 +554,7 @@ export function PassengersDetailPanel({
                         className="h-9 text-sm"
                       />
                     </div>
-                    {/* email (PK — #8 비즈니스 키 전환) */}
+                    {/* email (PK — #8 비즈니스 키 전환). 입력은 선택 — 미입력 시 합성 식별자 발급. */}
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="email"
@@ -549,14 +563,13 @@ export function PassengersDetailPanel({
                           errors.email && "text-destructive"
                         )}
                       >
-                        Email *
+                        Email
                       </Label>
                       <Input
                         id="email"
                         type="email"
                         value={formData.email ?? ""}
                         onChange={(e) => update("email", e.target.value)}
-                        required
                         aria-invalid={!!errors.email}
                         className={cn(
                           "h-9 text-sm",

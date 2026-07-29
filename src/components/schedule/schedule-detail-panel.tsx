@@ -1592,6 +1592,9 @@ export function ScheduleDetailPanel({
                     arrivalHeliportId: schedule?.arrivalHeliportId,
                     etd: formatLocalTime(schedule?.etd),
                     eta: formatLocalTime(schedule?.eta),
+                    // 다구간 통합 메일 발송 후보 판정 축
+                    tripId: schedule?.tripId,
+                    reservationContractId: schedule?.reservationContractId,
                   }}
                 />
 

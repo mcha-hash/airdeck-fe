@@ -64,6 +64,8 @@ export interface PdfPreviewDialogProps {
   testIdPrefix?: string;
   /** PDF 방향 — "landscape" 면 다이얼로그를 넓고 낮게 + rightPanel 슬림화(가로 페이지 최적). 기본 portrait. */
   pdfOrientation?: "portrait" | "landscape";
+  /** 값이 바뀌면 다이얼로그를 열어둔 채로 PDF 를 재생성한다 (양식 전환·데이터 도착 등). 미지정 시 open 시점에만 생성. */
+  regenerateKey?: string | number;
 }
 
 /** PAX / FPL / W&B 등 양식 PDF 의 미리보기·다운로드·업로드 통합 다이얼로그.
@@ -90,6 +92,7 @@ export function PdfPreviewDialog({
   rightPanel,
   testIdPrefix,
   pdfOrientation = "portrait",
+  regenerateKey,
 }: PdfPreviewDialogProps) {
   const { t } = useLanguage();
   const isLandscapePdf = pdfOrientation === "landscape";
@@ -135,9 +138,10 @@ export function PdfPreviewDialog({
       setError(null);
       setLoading(false);
     };
-    // 의도적으로 open 만 dep — 호출부가 새 데이터로 미리보기 갱신하려면 다이얼로그 닫고 다시 열기.
+    // 의도적으로 open + regenerateKey 만 dep — 호출부가 regenerateKey 를 주지 않으면
+    // 기존과 동일하게 다이얼로그 open 시점에만 생성된다.
     // generateRef 는 stable ref — dep 불필요.
-  }, [open]);
+  }, [open, regenerateKey]);
 
   const handleDownload = () => {
     if (!blob) return;

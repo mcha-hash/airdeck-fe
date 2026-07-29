@@ -169,22 +169,15 @@ describe("passengerSchema", () => {
     expect(passengerSchema.safeParse(valid).success).toBe(true);
   });
 
-  test("missing email fails (PK required)", () => {
+  // 이메일은 선택 항목 — PK 자리는 저장 직전 합성 식별자로 채운다(lib/passenger-email).
+  test("missing email passes (optional)", () => {
     const result = passengerSchema.safeParse({ passengerName: "홍길동" });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const flat = flattenIssues(result.error.issues);
-      expect(flat.email).toBeTruthy();
-    }
+    expect(result.success).toBe(true);
   });
 
-  test("empty email fails", () => {
+  test("empty email passes (optional)", () => {
     const result = passengerSchema.safeParse({ ...valid, email: "" });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const flat = flattenIssues(result.error.issues);
-      expect(flat.email).toBeTruthy();
-    }
+    expect(result.success).toBe(true);
   });
 
   test("invalid email format fails", () => {
