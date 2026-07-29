@@ -42,6 +42,7 @@ import {
   PersonStanding,
   Users,
   MonitorDot,
+  Megaphone,
 } from "lucide-react";
 import {
   Sidebar,
@@ -93,6 +94,11 @@ const navItems: NavItem[] = [
     title: { ko: "승무원 스케줄", en: "Crew Schedule" },
     href: "/crew-schedule",
     icon: <UserCheck className="w-5 h-5" />,
+  },
+  {
+    title: { ko: "항행경보 (NOTAM)", en: "NOTAM" },
+    href: "/notam",
+    icon: <Megaphone className="w-5 h-5" />,
   },
   {
     title: { ko: "리소스", en: "Resource" },

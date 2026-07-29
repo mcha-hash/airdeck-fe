@@ -37,6 +37,7 @@ import {
   WIND_LEVELS,
   type WindLevelId,
   type HourlyWeatherPoint,
+  type AipNotam,
 } from "@/services/weather";
 import { pickHourPoint, bearingDeg, windComponents } from "@/lib/weather-format";
 import {
@@ -45,6 +46,7 @@ import {
   NOTAM_WARN_COLOR,
   NOTAM_INFO_COLOR,
 } from "@/lib/notam-geo";
+import { decodeNotam, NOTAM_FIELD_LABELS } from "@/lib/notam-decode";
 import { assessPoint } from "@/lib/flight-weather-impact";
 import { localTimeToMinutes } from "@/lib/tz";
 import {
@@ -584,8 +586,8 @@ export function RouteMap({
     gridN,
     gridActive && !!windViewBbox,
   );
-  // NOTAM 공역 원 — FIR(RKRR) 수집 NOTAM. notamOn + weatherOpen 시에만 fetch.
-  const aipNotamQuery = useAipNotamFir("RKRR", weatherOpen && notamOn);
+  // NOTAM 공역 원 — FIR(RKRR) 수집 NOTAM. notamOn 만으로 fetch (Flight Weather 와 무관).
+  const aipNotamQuery = useAipNotamFir("RKRR", notamOn);
   // 선택 시각의 격자 셀 → 바람 (u,v). (off 면 speed 빈 배열 → 0, wind effect 가 게이팅)
   const windCells: WindCell[] = (forecastGridQuery.data?.cells ?? []).map((c) => {
     const { u, v } = windToUV(
@@ -944,12 +946,18 @@ export function RouteMap({
 
   // ── NOTAM 공역 원 오버레이 (GeoJSON fill+line) ────────────────────────────────
   // AIP 수집 NOTAM Q라인 좌표 → 원 폴리곤. setStyle 시 소실되므로 styleNonce 마다 재적용.
-  // 화면 bbox(windViewBbox) 내 중심 NOTAM 만 그려 노이즈 억제, minzoom 으로 광역뷰 숨김.
+  // 토글 즉시 전 공역을 그린다 — 유효(active)분만 남기면 원이 30개 이하라 bbox·minzoom
+  // 으로 추가로 숨길 이유가 없다. mapbox 가 화면 밖 지오메트리는 알아서 컬링한다.
   React.useEffect(() => {
     const map = mapRef.current;
     if (!map || styleNonce === 0) return;
 
     const removeNotamLayers = () => {
+      // 언마운트 시 지도 파괴 effect(선언 1번째) cleanup 이 먼저 돌아 map.remove() 가
+      // 끝난 뒤 이 cleanup 이 실행된다. 그때 map.style 은 undefined 라 getLayer 가
+      // style.getOwnLayer 접근에서 throw 한다. map 을 지역 변수로 캡처해 두므로
+      // mapRef.current = null 로도 걸러지지 않아 여기서 직접 생존 여부를 본다.
+      if (!mapRef.current || !map.style) return;
       if (map.getLayer("notam-line-lowalt")) map.removeLayer("notam-line-lowalt");
       if (map.getLayer("notam-line")) map.removeLayer("notam-line");
       if (map.getLayer("notam-fill")) map.removeLayer("notam-fill");
@@ -957,14 +965,12 @@ export function RouteMap({
     };
     removeNotamLayers();
 
-    if (!notamOn || !weatherOpen) return;
+    if (!notamOn) return;
     // 운항일 etd~eta 구간에 유효(active)한 NOTAM 만 — 만료·미래분 제외.
     const notamWin = notamActiveWindow(date, etd, eta);
-    const features = buildNotamFeatures(
-      aipNotamQuery.data ?? [],
-      windViewBbox,
-      notamWin,
-    );
+    // bbox 필터 없음 — 토글 즉시 전 공역을 그린다. 화면 bbox 로 거르면 지도를 한 번
+    // 움직여 bbox 가 갱신될 때까지 원이 안 보였다. 유효분 기준 원 30개 이하라 부담 없음.
+    const features = buildNotamFeatures(aipNotamQuery.data ?? [], null, notamWin);
     if (features.length === 0) return;
 
     map.addSource("notam-src", {
@@ -982,7 +988,6 @@ export function RouteMap({
         id: "notam-fill",
         type: "fill",
         source: "notam-src",
-        minzoom: 6,
         // 옅은 fill — 큰 원/중첩이 맵·항로를 덮지 않게. 주 인지는 경계선(line).
         paint: { "fill-color": ["get", "color"], "fill-opacity": 0.08 },
       },
@@ -994,7 +999,6 @@ export function RouteMap({
         id: "notam-line",
         type: "line",
         source: "notam-src",
-        minzoom: 6,
         filter: ["!=", ["get", "lowAlt"], "1"],
         paint: {
           "line-color": ["get", "color"],
@@ -1010,7 +1014,6 @@ export function RouteMap({
         id: "notam-line-lowalt",
         type: "line",
         source: "notam-src",
-        minzoom: 6,
         filter: ["==", ["get", "lowAlt"], "1"],
         paint: {
           "line-color": ["get", "color"],
@@ -1022,7 +1025,7 @@ export function RouteMap({
       beforeId,
     );
 
-    // 클릭 → NOTAM 상세 팝업. mouseenter/leave 로 커서 피드백.
+    // 클릭 → NOTAM 목록↔상세 2단계 팝업. mouseenter/leave 로 커서 피드백.
     const esc = (s: string) =>
       s
         .replace(/&/g, "&amp;")
@@ -1056,60 +1059,189 @@ export function RouteMap({
       }
       if (items.length === 0) return;
 
-      // 줄바꿈 가능한 라인(본문·메타) — route-popup-name 은 nowrap 이라 인라인 오버라이드.
-      // 최소 폰트 12px 유지 — 위계는 크기 대신 foreground/muted-foreground 색으로만 구분.
-      const line = (s: string, tone: "body" | "meta") =>
-        `<span style="display:block;white-space:normal;font-size:12px;line-height:1.35;color:var(--${tone === "body" ? "foreground" : "muted-foreground"});margin-top:2px;">${esc(s)}</span>`;
-      const block = (it: Record<string, string>, first: boolean) => {
-        const meta = [it.altitude ? `ALT ${it.altitude}` : "", it.effective]
-          .filter(Boolean)
-          .join(" · ");
-        const warnDot =
-          it.level === "warn"
-            ? `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0;background:${NOTAM_WARN_COLOR};"></span>`
-            : "";
+      // notamId → 원문(AipNotam) 역참조 — NotamItemSummary 엔 fullText 가 없어 상세표엔 필수.
+      const rawById = new Map<string, AipNotam>(
+        (aipNotamQuery.data ?? []).map((n) => [n.notamNo ?? "", n]),
+      );
+
+      const warnDotHtml = (level: string) =>
+        level === "warn"
+          ? `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0;background:${NOTAM_WARN_COLOR};"></span>`
+          : "";
+      const firstLine = (s: string) => (s.split(/\r?\n/)[0] ?? "").trim();
+
+      // 목록 뷰 — NOTAM 1건당 한 줄(번호+분류+본문 첫 줄) + 우측 › 어포던스. 클릭·키보드(Enter/Space) 가능.
+      // 실제 <button> 대신 role=button+tabindex 를 쓰는 이유는 내부에 span 레이아웃(flex)이
+      // 있어 button 기본 스타일 리셋보다 div 가 기존 마크업과 자연스럽게 맞기 때문 — 대신
+      // 키보드 활성화는 아래 onPopupKeydown 위임 리스너에서 직접 처리한다.
+      const listRow = (it: Record<string, string>) =>
+        `<div data-notam-id="${esc(it.notamId ?? "")}" role="button" tabindex="0" style="display:flex;align-items:center;gap:6px;padding:6px 2px;border-top:1px solid var(--border);cursor:pointer;">` +
+        warnDotHtml(it.level) +
+        `<div style="flex:1;min-width:0;">` +
+        `<div style="display:flex;align-items:baseline;gap:6px;">` +
+        `<span class="route-popup-code">${esc(it.notamId ?? "")}</span>` +
+        (it.category
+          ? `<span style="font-size:12px;color:var(--muted-foreground);">${esc(it.category)}</span>`
+          : "") +
+        `</div>` +
+        (it.text
+          ? `<span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--foreground);">${esc(firstLine(it.text))}</span>`
+          : "") +
+        `</div>` +
+        `<span style="color:var(--muted-foreground);flex-shrink:0;">›</span>` +
+        `</div>`;
+      const listHtml = () => {
+        // 겹친 지점이 여러 공항이면 코드 생략(개수만), 단일이면 코드 병기.
+        const locLabel = locs.size === 1 ? `${esc([...locs][0])} · ` : "";
+        const header = `${locLabel}${items.length} NOTAM`;
+        // 헤더 스와치 — 병합 결과에 경고가 하나라도 있으면 경고색.
+        const swatch = anyWarn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR;
         return (
-          `<div style="${first ? "" : "border-top:1px solid var(--border);padding-top:6px;margin-top:6px;"}">` +
-          `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
-          warnDot +
-          `<span class="route-popup-code">${esc(it.notamId ?? "")}</span>` +
+          // 행의 role=button 포커스 표시 — 팝업 스코프 내로 한정한 인라인 스타일 태그.
+          `<style>[data-notam-id]:focus-visible{outline:2px solid var(--ring);outline-offset:-2px;border-radius:2px;}</style>` +
+          // 우측 여백(닫기 × 버튼 자리) 확보.
+          `<div style="display:flex;align-items:center;gap:6px;padding-right:16px;">` +
+          `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;flex-shrink:0;background:${swatch};"></span>` +
+          `<span class="route-popup-code" style="font-size:13px;">${header}</span>` +
+          `</div>` +
+          // 스크롤바는 ScrollArea 와 시각 일치하는 공용 유틸(globals.css) 사용.
+          `<div class="scrollbar-thin-themed" style="max-height:240px;overflow-y:auto;margin-top:2px;padding-right:4px;">${items.map(listRow).join("")}</div>`
+        );
+      };
+
+      // 항목표 행 — 라벨 84px 고정, 값은 줄바꿈 허용. 값 없으면 행 생략.
+      const tableRow = (label: string, value: string) =>
+        value
+          ? `<tr><td style="padding:3px 6px 3px 0;font-size:12px;color:var(--muted-foreground);vertical-align:top;">${esc(label)}</td><td style="padding:3px 0;font-size:12px;color:var(--foreground);white-space:normal;word-break:break-word;vertical-align:top;">${value}</td></tr>`
+          : "";
+      // 상세 뷰 — 원문 blockquote(등폭·줄바꿈 유지) + 항목표(2열). items.length>1 이면 상단에 뒤로 버튼.
+      const detailHtml = (it: Record<string, string>) => {
+        const raw = rawById.get(it.notamId ?? "");
+        const decoded = decodeNotam(raw?.fullText, raw?.qcodeMean ?? it.category);
+        const backBtn =
+          items.length > 1
+            ? `<button type="button" data-notam-back style="display:flex;align-items:center;gap:2px;font-size:12px;color:var(--muted-foreground);background:none;border:0;padding:0 0 4px;margin:0;cursor:pointer;">‹ ${esc(t({ ko: "뒤로", en: "Back" }))}</button>`
+            : "";
+        const header =
+          `<div style="display:flex;align-items:center;gap:6px;padding-right:16px;">` +
+          warnDotHtml(it.level) +
+          `<span class="route-popup-code" style="font-size:13px;">${esc(decoded.notamNo || it.notamId || "")}</span>` +
           (it.category
             ? `<span style="font-size:12px;color:var(--muted-foreground);">${esc(it.category)}</span>`
             : "") +
-          `</div>` +
-          (it.text ? line(it.text, "body") : "") +
-          (meta ? line(meta, "meta") : "") +
-          `</div>`
+          `</div>`;
+        const blockquote = raw?.fullText
+          ? `<blockquote class="scrollbar-thin-themed" style="margin:6px 0 0;padding:6px;font-family:var(--font-mono),monospace;font-size:12px;line-height:1.4;color:var(--foreground);white-space:pre-wrap;word-break:break-word;background:color-mix(in oklab, var(--foreground) 5%, transparent);border-left:2px solid var(--border);border-radius:2px;max-height:160px;overflow-y:auto;">${esc(raw.fullText)}</blockquote>`
+          : "";
+        const validRange =
+          decoded.from || decoded.to
+            ? esc([decoded.from, decoded.to].filter(Boolean).join(" ~ "))
+            : "";
+        const rows =
+          tableRow(
+            t(NOTAM_FIELD_LABELS.notamNo),
+            decoded.notamNo
+              ? `${esc(decoded.notamNo)}${decoded.kind ? ` (${esc(t(decoded.kind))})` : ""}`
+              : "",
+          ) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.fir),
+            decoded.fir ? esc(t(decoded.fir)) : "",
+          ) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.qcode),
+            decoded.qcode
+              ? `${esc(decoded.qcode)}${decoded.qcodeMean ? ` (${esc(decoded.qcodeMean)})` : ""}`
+              : "",
+          ) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.traffic),
+            decoded.traffic ? esc(t(decoded.traffic)) : "",
+          ) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.purpose),
+            decoded.purpose ? esc(t(decoded.purpose)) : "",
+          ) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.scope),
+            decoded.scope ? esc(t(decoded.scope)) : "",
+          ) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.altitude),
+            decoded.altitude ? esc(decoded.altitude) : "",
+          ) +
+          tableRow(t(NOTAM_FIELD_LABELS.effective), validRange) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.schedule),
+            decoded.schedule ? esc(decoded.schedule) : "",
+          ) +
+          tableRow(
+            t(NOTAM_FIELD_LABELS.body),
+            decoded.body ? esc(decoded.body) : "",
+          );
+        const table = rows
+          ? `<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:84px;" /><col /></colgroup><tbody>${rows}</tbody></table>`
+          : "";
+        return (
+          backBtn +
+          header +
+          `<div class="scrollbar-thin-themed" style="max-height:260px;overflow-y:auto;margin-top:4px;padding-right:4px;">${blockquote}${table}</div>`
         );
       };
-      const MAX = 8;
-      const shown = items
-        .slice(0, MAX)
-        .map((it, i) => block(it, i === 0))
-        .join("");
-      const more =
-        items.length > MAX ? line(`+${items.length - MAX} more`, "meta") : "";
-      // 겹친 지점이 여러 공항이면 코드 생략(개수만), 단일이면 코드 병기.
-      const locLabel = locs.size === 1 ? `${esc([...locs][0])} · ` : "";
-      const header = `${locLabel}${items.length} NOTAM`;
-      // 헤더 스와치 — 병합 결과에 경고가 하나라도 있으면 경고색.
-      const swatch = anyWarn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR;
-      const html =
-        // 우측 여백(닫기 × 버튼 자리) 확보.
-        `<div style="display:flex;align-items:center;gap:6px;padding-right:16px;">` +
-        `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;flex-shrink:0;background:${swatch};"></span>` +
-        `<span class="route-popup-code" style="font-size:13px;">${header}</span>` +
-        `</div>` +
-        `<div style="max-height:240px;overflow-y:auto;margin-top:4px;padding-right:4px;">${shown}${more}</div>`;
-      new mapboxgl.Popup({
+
+      // NOTAM 1건뿐이면 목록을 건너뛰고 바로 상세를 보여준다.
+      let currentId: string | null = items.length === 1 ? (items[0].notamId ?? null) : null;
+      const render = (): string =>
+        currentId != null
+          ? detailHtml(items.find((it) => it.notamId === currentId) ?? items[0])
+          : listHtml();
+
+      const popup = new mapboxgl.Popup({
         offset: 8,
         closeButton: true,
         className: "route-popup",
         maxWidth: "320px",
       })
         .setLngLat(e.lngLat)
-        .setHTML(html)
+        .setHTML(render())
         .addTo(map);
+
+      // 뷰 전환은 setHTML 로 DOM 을 다시 그리므로, 팝업 루트 1개에 이벤트 위임한다
+      // (다시 그려도 루트 엘리먼트 자체는 유지되어 재부착이 필요 없다).
+      const root = popup.getElement();
+      if (root) {
+        const onPopupClick = (ev: MouseEvent) => {
+          const target = ev.target as HTMLElement;
+          if (target.closest("[data-notam-back]")) {
+            currentId = null;
+            popup.setHTML(render());
+            return;
+          }
+          const row = target.closest<HTMLElement>("[data-notam-id]");
+          if (row) {
+            currentId = row.getAttribute("data-notam-id");
+            popup.setHTML(render());
+          }
+        };
+        // 키보드(Enter/Space) 로도 목록 행을 열 수 있게 — role=button 행은 실제 <button>
+        // 이 아니라 네이티브 활성화가 없으므로 위임 리스너에서 직접 처리한다.
+        const onPopupKeydown = (ev: KeyboardEvent) => {
+          if (ev.key !== "Enter" && ev.key !== " " && ev.key !== "Spacebar") return;
+          const target = ev.target as HTMLElement;
+          const row = target.closest<HTMLElement>("[data-notam-id]");
+          if (row) {
+            ev.preventDefault();
+            currentId = row.getAttribute("data-notam-id");
+            popup.setHTML(render());
+          }
+        };
+        root.addEventListener("click", onPopupClick);
+        root.addEventListener("keydown", onPopupKeydown);
+        popup.on("close", () => {
+          root.removeEventListener("click", onPopupClick);
+          root.removeEventListener("keydown", onPopupKeydown);
+        });
+      }
     };
     const onEnter = () => {
       map.getCanvas().style.cursor = "pointer";
@@ -1127,16 +1259,7 @@ export function RouteMap({
       map.off("mouseleave", "notam-fill", onLeave);
       removeNotamLayers();
     };
-  }, [
-    notamOn,
-    weatherOpen,
-    aipNotamQuery.data,
-    windViewBbox,
-    styleNonce,
-    date,
-    etd,
-    eta,
-  ]);
+  }, [notamOn, aipNotamQuery.data, styleNonce, date, etd, eta, t]);
 
   // ── 앱 테마 변경 시 라이트/다크 스타일로 전환 ─────────────────────────────
   React.useEffect(() => {
@@ -1178,8 +1301,8 @@ export function RouteMap({
   // 작은 팬은 같은 양자화 bbox → query 캐시 hit(refetch 없음). 이동 종료 후에만 갱신.
   React.useEffect(() => {
     const map = mapRef.current;
-    // 바람/강수 격자 + NOTAM 원 모두 현재 화면 bbox 를 공유(격자 fetch·NOTAM 필터 겸용).
-    if (!map || (!windOn && !rainOn && !notamOn)) {
+    // 바람/강수 격자 fetch 전용 bbox (NOTAM 원은 bbox 로 거르지 않는다).
+    if (!map || (!windOn && !rainOn)) {
       setWindViewBbox(null);
       return;
     }
@@ -1212,7 +1335,7 @@ export function RouteMap({
       if (timer) window.clearTimeout(timer);
       map.off("moveend", onMoveEnd);
     };
-  }, [windOn, rainOn, notamOn]);
+  }, [windOn, rainOn]);
 
   // ── 강수 히트맵 오버레이 (Open-Meteo 격자 → canvas 2D 라디얼 blob) ──────────
   // 격자 강수(mm)를 셀별 라디얼 그라데이션 blob 으로 그려 부드러운 히트맵. 매 프레임
@@ -1665,7 +1788,10 @@ export function RouteMap({
                   variant={notamOn ? "default" : "secondary"}
                   size="icon"
                   onClick={() => setNotamOn((v) => !v)}
-                  aria-label={t({ ko: "공역 정보(NOTAM)", en: "Airspace NOTAM" })}
+                  aria-label={t({
+                    ko: "항로 공역 NOTAM 표시",
+                    en: "En-route airspace NOTAM",
+                  })}
                   aria-pressed={notamOn}
                   className={cn(
                     "h-8 w-8 shadow-md backdrop-blur-sm border",
@@ -1682,7 +1808,7 @@ export function RouteMap({
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "공역 정보 (NOTAM)", en: "Airspace NOTAM" })}
+                {t({ ko: "항로 공역 NOTAM 표시", en: "En-route airspace NOTAM" })}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -1781,7 +1907,7 @@ export function RouteMap({
                   )}
                 >
                   <p className="mb-1 font-medium text-muted-foreground">
-                    {t({ ko: "공역 NOTAM", en: "Airspace NOTAM" })}
+                    {t({ ko: "항로 공역 NOTAM", en: "En-route airspace NOTAM" })}
                   </p>
                   <div className="flex flex-col gap-0.5">
                     <span className="flex items-center gap-1.5">

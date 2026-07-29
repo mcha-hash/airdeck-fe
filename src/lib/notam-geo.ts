@@ -90,8 +90,100 @@ export function parseNotamDtUtc(s: string): number | null {
   return Date.UTC(2000 + +m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
 }
 
+const MONTHS = [
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AUG",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DEC",
+];
+
+// D) 일별 활동시간 1개 — 일(1~31)·월(0~11, 원문에 월명 있을 때만)·UTC 분 단위 구간.
+interface DaySlot {
+  day: number;
+  month: number | null;
+  fromMin: number;
+  toMin: number;
+}
+
+// D)(일별 활동시간) 파싱 — "29 0100-0900, 30 0000-0900" / "JUN 30 1100-1124, JUL 01 1055-1120".
+// 한 일자에 슬롯이 여럿인 "27 0848-0853 0907-0934" 형태도 모두 수집한다.
+// 지원 밖 문법(MON-FRI·SR-SS·H24 등)·역전 구간은 null → 호출부가 D) 없는 것으로 간주(표시 유지).
+function parseDaySlots(fullText: string): DaySlot[] | null {
+  const d = fullText.match(/\bD\)([\s\S]*?)(?=\b[EFG]\)|$)/);
+  if (!d) return null;
+  const slots: DaySlot[] = [];
+  for (const chunk of d[1].split(",")) {
+    // 각 항목: [월명] 일자 뒤로 HHMM-HHMM 이 1개 이상.
+    const head = chunk.match(/^\s*([A-Z]{3})?\s*(\d{1,2})\s+(?=\d{4}-\d{4})/);
+    if (!head) return null; // 미지원 문법 — 전체 폴백
+    const month = head[1] ? MONTHS.indexOf(head[1]) : null;
+    if (month === -1) return null;
+    const day = Number(head[2]);
+    if (day < 1 || day > 31) return null;
+    const rest = chunk.slice(head[0].length);
+    const ranges = rest.match(/\d{4}-\d{4}/g);
+    // HHMM-HHMM 외 잔여 토큰이 붙어 있으면(예 "0900-1700 EXC SAT") 해석 불가 → 폴백.
+    if (!ranges || rest.replace(/\d{4}-\d{4}|\s/g, "") !== "") return null;
+    for (const r of ranges) {
+      const fromMin = Number(r.slice(0, 2)) * 60 + Number(r.slice(2, 4));
+      const toMin = Number(r.slice(5, 7)) * 60 + Number(r.slice(7, 9));
+      // 자정 넘김(2200-0200)·역전은 실데이터에 없음. 잘못 계산하느니 폴백.
+      if (toMin <= fromMin) return null;
+      slots.push({ day, month, fromMin, toMin });
+    }
+  }
+  return slots.length ? slots : null;
+}
+
+// D) 슬롯이 [fromMs, toMs] 와 겹치는지 — [start, end] 안의 실제 날짜를 하루씩 훑어
+// 일자(월명 있으면 월까지) 가 맞는 날에 슬롯 시각을 얹어 판정한다.
+// 일자만 있는 D) 의 "어느 달인지" 모호성이 이 순회로 자동 해소된다.
+function slotsOverlap(
+  slots: DaySlot[],
+  start: number,
+  end: number,
+  fromMs: number,
+  toMs: number,
+): boolean {
+  // 순회 시작점 — B) 가 없으면(-∞) 조회 구간 앞부터. 하루 여유를 둬 경계일을 포함.
+  const scanFrom = Math.max(
+    Number.isFinite(start) ? start : fromMs,
+    fromMs - 86_400_000,
+  );
+  const scanTo = Math.min(Number.isFinite(end) ? end : toMs, toMs) + 86_400_000;
+  for (let t = scanFrom; t <= scanTo; t += 86_400_000) {
+    const d = new Date(t);
+    const dayStart = Date.UTC(
+      d.getUTCFullYear(),
+      d.getUTCMonth(),
+      d.getUTCDate(),
+    );
+    for (const s of slots) {
+      if (s.day !== new Date(dayStart).getUTCDate()) continue;
+      if (s.month !== null && s.month !== new Date(dayStart).getUTCMonth())
+        continue;
+      const sFrom = dayStart + s.fromMin * 60_000;
+      const sTo = dayStart + s.toMin * 60_000;
+      if (sFrom <= toMs && sTo >= fromMs && sFrom <= end && sTo >= start)
+        return true;
+    }
+  }
+  return false;
+}
+
 // NOTAM 유효구간 [B)시작, C)종료] 이 [fromMs, toMs] 와 겹치면 active.
 // C)PERM·종료없음 → ∞(계속 유효), B/C 파싱 실패 → -∞/∞(포함, 안전).
+// D)(일별 활동시간) 가 있으면 그 슬롯과도 겹쳐야 active — GPS RAIM 처럼 총 유효기간은
+// 며칠이지만 실제 활동은 하루 몇 분인 NOTAM 이 종일 표시되는 과다표출을 막는다.
+// D) 파싱 실패 시에는 B~C 판정만 적용(표시 유지) — NOTAM 은 누락이 과다표출보다 위험.
 export function isNotamActive(
   fullText: string,
   fromMs: number,
@@ -105,7 +197,10 @@ export function isNotamActive(
     : /PERM/i.test(c[1])
       ? Infinity
       : (parseNotamDtUtc(c[1]) ?? Infinity);
-  return start <= toMs && end >= fromMs;
+  if (!(start <= toMs && end >= fromMs)) return false;
+  const slots = parseDaySlots(fullText);
+  if (!slots) return true;
+  return slotsOverlap(slots, start, end, fromMs, toMs);
 }
 
 export interface NotamWindow {
@@ -121,8 +216,13 @@ export function notamActiveWindow(
   eta?: string,
 ): NotamWindow | null {
   if (!flightDate) return null;
-  const toUtc = (hhmm: string): number | null => {
-    const ms = Date.parse(`${flightDate}T${hhmm}:00+09:00`); // KST 고정 오프셋
+  const toUtc = (time: string): number | null => {
+    // BE 는 LocalTime 을 "HH:mm:ss" 로 직렬화하고 폼은 "HH:mm" 을 쓴다. 둘 다 받는다 —
+    // 예전엔 "HH:mm" 만 가정해 초가 붙으면 Date.parse 가 NaN → window null → 시간
+    // 필터가 통째로 꺼지고 만료 NOTAM 까지 노출됐다.
+    const m = time.match(/^(\d{2}):(\d{2})/);
+    if (!m) return null;
+    const ms = Date.parse(`${flightDate}T${m[1]}:${m[2]}:00+09:00`); // KST 고정 오프셋
     return Number.isNaN(ms) ? null : ms;
   };
   const from = toUtc(etd || "00:00");

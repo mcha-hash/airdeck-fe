@@ -52,9 +52,15 @@ import { useFlightplan } from "@/services/flightplan";
 import { useAircraftDetail } from "@/services/aircraft";
 import {
   fetchAirportWeather,
-  fetchNotam,
+  fetchAipNotam,
   ENROUTE_WEATHER_STATIONS,
 } from "@/services/weather";
+import {
+  inForceNotams,
+  isNotamActive,
+  notamActiveWindow,
+  summarizeAipNotam,
+} from "@/lib/notam-geo";
 import { buildIcaoFplMessage } from "@/lib/flightplan-icao";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
@@ -864,7 +870,8 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           for (const s of ENROUTE_WEATHER_STATIONS) pushStation(s.icao, s.label);
 
           // 기상(METAR/TAF)·NOTAM 외부 API 병렬 조회 — 실패해도 PDF 는 "-" 로 생성.
-          // NOTAM 도 기상과 동일하게 출발·도착·항로 공항 전체 조회(공항별 라벨 부착).
+          // NOTAM 은 화면(/notam, 노선 지도)과 동일하게 AIP NOTAM(/aip/notam) 을 출발·도착·
+          // 항로 공항 전체 조회(공항별 라벨 부착)한 뒤 화면과 같은 필터를 적용한다.
           const [weather, notamGroups] = await Promise.all([
             Promise.all(
               wxStations.map(async (s) => {
@@ -884,23 +891,28 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
               wxStations.map(async (s) => ({
                 icao: s.icao,
                 label: s.label,
-                res: await fetchNotam(s.icao).catch(() => null),
+                list: await fetchAipNotam({ location: s.icao }).catch(() => null),
               })),
             ),
           ]);
 
-          const notams = notamGroups.flatMap(({ icao, label, res }) =>
-            (res?.notams ?? [])
-              .filter((n): n is NonNullable<typeof n> => Boolean(n))
-              .map((n) => ({
-                icaoCode: icao,
-                label,
-                notamId: n.notamId,
-                text: n.text,
-                effectiveFrom: n.effectiveFrom,
-                effectiveTo: n.effectiveTo,
-              })),
-          );
+          // 화면과 동일한 필터 파이프라인 — 취소·교체된 원본 제거 → 운항구간(etd~eta)
+          // 유효분만 → 표시용 요약. 구간을 못 만들면(flightDate 없음) 화면과 동일하게
+          // 필터 없이 in-force 전체를 표시한다.
+          const notamWindow = notamActiveWindow(sched?.flightDate, sched?.etd, sched?.eta);
+          const notams = notamGroups.flatMap(({ icao, label, list }) => {
+            const inForce = inForceNotams(list ?? []);
+            const active = notamWindow
+              ? inForce.filter((n) =>
+                  isNotamActive(n.fullText ?? "", notamWindow.fromMs, notamWindow.toMs),
+                )
+              : inForce;
+            return active.map((n) => ({
+              icaoCode: icao,
+              label,
+              ...summarizeAipNotam(n),
+            }));
+          });
 
           // ATS FPL 전문(raw ICAO Doc4444) — FPL 데이터 + schedule + 항공기 모델 조립
           const fplMessage = buildIcaoFplMessage({

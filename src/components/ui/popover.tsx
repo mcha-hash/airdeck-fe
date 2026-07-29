@@ -21,10 +21,14 @@ function PopoverContent({
   className,
   align = 'center',
   sideOffset = 4,
+  container,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof PopoverPrimitive.Content> & {
+  /** 포털 대상. 미지정 시 body — 전체화면(requestFullscreen) 안에서는 그 요소를 넘겨야 보인다. */
+  container?: React.ComponentProps<typeof PopoverPrimitive.Portal>['container']
+}) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

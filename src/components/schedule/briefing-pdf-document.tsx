@@ -10,6 +10,7 @@ import {
   Font,
   Image,
 } from "@react-pdf/renderer";
+import { NOTAM_WARN_COLOR, NOTAM_INFO_COLOR } from "@/lib/notam-geo";
 
 // 한글 폰트 등록 — 모듈 로드 시 1회. FPL/PAX 와 동일한 Pretendard ttf 재사용.
 Font.register({
@@ -73,14 +74,19 @@ export interface BriefingPdfWeather {
   taf?: string | null;
 }
 
-/** NOTAM 항목 — BE /external/notam 응답 기반. icaoCode/label = 조회 공항(출발·도착·항로). */
+/** NOTAM 항목 — BE /aip/notam(AipNotam) 요약(NotamItemSummary) 기반. 화면(/notam, 노선 지도)과
+ * 동일한 필터(inForceNotams·isNotamActive)를 거친 뒤 넘어온다.
+ * icaoCode/label = 조회 공항(출발·도착·항로). */
 export interface BriefingPdfNotam {
   icaoCode?: string | null;
   label?: string | null;
-  notamId?: string | null;
-  text?: string | null;
-  effectiveFrom?: string | null;
-  effectiveTo?: string | null;
+  notamId: string;
+  location: string;
+  category: string;
+  text: string;
+  altitude: string;
+  effective: string;
+  level: "warn" | "info";
 }
 
 /** 첨부 차트 — 정부 항공기상·NOTAM 사이트에서 수동 캡처한 이미지(PNG/JPG data URL). */
@@ -154,6 +160,8 @@ const L = {
   notamSummary: { ko: "NOTAM 요약", en: "NOTAM Summary" },
   noData: { ko: "데이터 없음", en: "No data" },
   effective: { ko: "유효", en: "Effective" },
+  notamLevelWarn: { ko: "경고", en: "WARN" },
+  notamLevelInfo: { ko: "정보", en: "INFO" },
   picSign: { ko: "PIC 서명", en: "PIC Signature" },
   dispSign: { ko: "디스패처 서명", en: "Dispatcher Signature" },
   legal: {
@@ -309,9 +317,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 2,
   },
+  notamIdRow: { flexDirection: "row", alignItems: "center" },
   notamId: { fontSize: 8, fontWeight: "bold" },
-  notamPeriod: { fontSize: 7, color: C.textSoft },
+  notamCategory: { fontSize: 7, color: C.textSoft, marginLeft: 4 },
+  notamLevelBadge: { fontSize: 7, fontWeight: "bold" },
   notamText: { fontSize: 7, lineHeight: 1.3 },
+  notamFootRow: { fontSize: 7, color: C.textSoft, marginTop: 2 },
 
   // 서명
   signatureRow: { flexDirection: "row", marginTop: 18, paddingTop: 12 },
@@ -587,24 +598,46 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
           ) : (
             notams.map((n, i) => (
               <View
-                key={`${n.icaoCode ?? ""}-${n.notamId ?? i}`}
+                key={`${n.icaoCode ?? ""}-${n.notamId}-${i}`}
                 style={styles.notamItem}
                 wrap={false}
               >
                 <View style={styles.notamHead}>
-                  <Text style={styles.notamId}>
-                    {n.icaoCode ?? "-"}
-                    {n.label ? ` · ${n.label}` : ""}
-                    {n.notamId ? ` · ${n.notamId}` : ""}
-                  </Text>
-                  {(n.effectiveFrom || n.effectiveTo) && (
-                    <Text style={styles.notamPeriod}>
-                      {tr(lang, "effective")}: {fmtString(n.effectiveFrom)} ~{" "}
-                      {fmtString(n.effectiveTo)}
+                  <View style={styles.notamIdRow}>
+                    <Text style={styles.notamId}>
+                      {n.icaoCode ?? "-"}
+                      {n.label ? ` · ${n.label}` : ""}
+                      {n.notamId ? ` · ${n.notamId}` : ""}
                     </Text>
-                  )}
+                    {n.category ? (
+                      <Text style={styles.notamCategory}>{n.category}</Text>
+                    ) : null}
+                  </View>
+                  <Text
+                    style={[
+                      styles.notamLevelBadge,
+                      {
+                        color:
+                          n.level === "warn" ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR,
+                      },
+                    ]}
+                  >
+                    {n.level === "warn"
+                      ? tr(lang, "notamLevelWarn")
+                      : tr(lang, "notamLevelInfo")}
+                  </Text>
                 </View>
                 <Text style={styles.notamText}>{fmtString(n.text)}</Text>
+                {(n.altitude || n.effective) && (
+                  <Text style={styles.notamFootRow}>
+                    {[
+                      n.altitude ? `ALT ${n.altitude}` : "",
+                      n.effective ? `${tr(lang, "effective")}: ${n.effective}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                )}
               </View>
             ))
           )}

@@ -4,8 +4,10 @@
 // 데이터 소스: Open-Meteo 시간별 예보. 마커 위 기상 정보 카드(칩) + 예보 시각 바 + 색 레전드.
 
 import * as React from "react";
+import Link from "next/link";
 import {
   ArrowUp,
+  ArrowRight,
   AlertTriangle,
   Clock,
   Loader2,
@@ -868,7 +870,10 @@ export function RouteNotam({
           type="button"
           variant="secondary"
           size="icon"
-          aria-label={t({ ko: "NOTAM 항행경보", en: "NOTAM" })}
+          aria-label={t({
+            ko: "출발·도착 NOTAM 목록",
+            en: "Dep/Arr NOTAM list",
+          })}
           className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
         >
           <Megaphone className="h-4 w-4" />
@@ -878,16 +883,24 @@ export function RouteNotam({
         align="start"
         side="bottom"
         onOpenAutoFocus={(e) => e.preventDefault()}
+        // 지도 전체화면(requestFullscreen) 시 body 포털은 화면에 렌더되지 않는다 →
+        // 전체화면 요소 안으로 포털해야 팝오버가 보인다.
+        container={
+          typeof document !== "undefined"
+            ? (document.fullscreenElement ?? undefined)
+            : undefined
+        }
         className={cn(
           light ? "map-overlay-light" : "dark",
-          "w-[22rem] max-w-[calc(100vw-1rem)] bg-background/10 text-xs backdrop-blur-sm",
+          // 지도 컨트롤(z-10~20)·출발/도착 마커(inline z-index 10·11)·mapbox 팝업 위로 올린다.
+          "z-[100] w-[22rem] max-w-[calc(100vw-1rem)] bg-background/95 text-xs backdrop-blur-sm",
         )}
       >
         <p className="mb-1.5 font-semibold">
-          {t({ ko: "항행경보 (NOTAM)", en: "NOTAM" })}
+          {t({ ko: "출발·도착 NOTAM 목록", en: "Dep/Arr NOTAM list" })}
         </p>
-        <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-72">
-          <div className="space-y-2 pr-3">
+        <ScrollArea className="pr-3 [&>[data-slot=scroll-area-viewport]]:max-h-72">
+          <div className="space-y-2">
             {stations.map((s) => (
               <StationNotamList
                 key={s.code}
@@ -900,10 +913,22 @@ export function RouteNotam({
         </ScrollArea>
         <p className="mt-2 text-muted-foreground">
           {t({
-            ko: "출처: 항공정보(AIS) NOTAM. 출발·도착 공항 기준. 참고용 — 공식 브리핑 대체 아님.",
-            en: "Source: AIS NOTAM by departure/arrival airport. Advisory — not an official briefing.",
+            ko: "출처: 항공정보(AIS) NOTAM. 출발·도착 공항 기준. 수집 범위 2026-06-26 이후 약 39일치·14개 공항(PERM 누락 가능). 참고용 — 공식 브리핑 대체 아님.",
+            en: "Source: AIS NOTAM by departure/arrival airport. Coverage ~39 days since 2026-06-26, 14 airports (PERM may be missing). Advisory — not an official briefing.",
           })}
         </p>
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="mt-1 h-6 px-0 text-xs text-muted-foreground hover:text-foreground"
+          onClick={() => setOpen(false)}
+        >
+          <Link href="/notam">
+            {t({ ko: "NOTAM 전체 보기", en: "View all NOTAMs" })}
+            <ArrowRight className="ml-1 h-3 w-3" />
+          </Link>
+        </Button>
       </PopoverContent>
     </Popover>
   );
