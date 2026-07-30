@@ -13,19 +13,22 @@
   z-index: 20;
 }
 
-/* RouteMap 헬리포트 마커 팝업 — 기상 카드(RouteWeatherChip)와 동일한 frosted 형태.
+/* RouteMap 팝업(헬리포트·웨이포인트 마커 + NOTAM 공역) 공용 카드.
    className:"route-popup" 으로 스코프 한정. 전역 mapbox 팝업에는 영향 없음.
-   카드: rounded-md + border-border + bg-background/10 + backdrop-blur-sm + text-xs + shadow-sm. */
+   배경은 스타일 가이드 §7 툴팁·다이얼로그와 같은 불투명 popover 톤 — 지도 위 텍스트
+   카드라 반투명(frosted)으로는 지도가 비쳐 NOTAM 목록·원문표의 가독성이 떨어졌다.
+   불투명이라 backdrop blur 는 효과가 없어 두지 않는다.
+   카드: rounded-md + border-border + bg-popover + text-xs + shadow-md. */
 .mapboxgl-popup.route-popup .mapboxgl-popup-content {
   /* 앱 폰트(Pretendard)로 통일 — mapbox 기본 폰트 상속 방지 */
   font-family: var(--font-pretendard), system-ui, sans-serif;
-  background: color-mix(in oklab, var(--background) 10%, transparent);
-  color: var(--foreground);
+  background: var(--popover);
+  color: var(--popover-foreground);
   border: 1px solid var(--border);
   border-radius: 6px; /* rounded-md */
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); /* shadow-sm */
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px); /* backdrop-blur-sm */
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -2px rgba(0, 0, 0, 0.1); /* shadow-md */
   padding: 4px 6px; /* py-1 px-1.5 */
   display: flex;
   flex-direction: column;
@@ -36,6 +39,26 @@
 /* 카드처럼 화살표 tip 은 숨김(카드는 tip 없이 떠 있음). */
 .mapboxgl-popup.route-popup .mapboxgl-popup-tip {
   display: none;
+}
+
+/* RouteMap 기상 격자 로딩 — 상단 인디터미닛 바. 노출이 1초 안팎이라 방향성이 있는
+   sweep 이 pulse 보다 빨리 인지된다. 시작 위상 고정(무한 반복이라도 항상 왼쪽에서 시작). */
+@keyframes route-map-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+.route-map-sweep {
+  animation: route-map-sweep 1.1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-map-sweep {
+    animation: none;
+    width: 100%;
+  }
 }
 
 /* 팝업 내부 — 코드(mono 굵게) + 헬리포트명(muted 작게) */

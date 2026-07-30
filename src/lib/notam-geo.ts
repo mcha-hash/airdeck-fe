@@ -232,6 +232,32 @@ export function notamActiveWindow(
   return { fromMs: from, toMs: to };
 }
 
+// 공역 식별자 — 중심(소수4)+반경(m) 이 같으면 같은 공역. buildNotamFeatures 의 그룹 키이자
+// 지도 하이라이트 대상 지정에 쓴다. 목록 쪽에서도 같은 값을 계산해야 하므로 함수로 고정한다.
+function airspaceKey(lat: number, lon: number, radiusM: number): string {
+  return `${lat.toFixed(4)},${lon.toFixed(4)},${Math.round(radiusM)}`;
+}
+
+// AipNotam 1건이 그려지는 공역의 key. Q라인 좌표가 없으면(원을 못 그림) null.
+export function notamAirspaceKey(n: AipNotam): string | null {
+  const g = parseQLine(n.fullText);
+  return g ? airspaceKey(g.lat, g.lon, g.radiusM) : null;
+}
+
+// 공역 key → 중심·반경. 지도가 강조 대상 위치를 알아내는 역참조.
+export function parseAirspaceKey(
+  key: string,
+): { lat: number; lon: number; radiusM: number } | null {
+  const parts = key.split(",");
+  if (parts.length !== 3) return null;
+  const lat = Number(parts[0]);
+  const lon = Number(parts[1]);
+  const radiusM = Number(parts[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(radiusM))
+    return null;
+  return { lat, lon, radiusM };
+}
+
 // 중심+반경(m) → GeoJSON Polygon 링. 위경도 등거리 근사(소반경이라 충분).
 export function circleRing(
   lat: number,
@@ -308,6 +334,7 @@ export function summarizeAipNotam(n: AipNotam): NotamItemSummary {
 }
 
 export interface NotamFeatureProps {
+  key: string; // 공역 식별자 "lat,lon,radiusM" — 클릭 시 하이라이트 대상 지정에 사용
   count: string; // 이 공역에 묶인 NOTAM 수 (string — mapbox properties)
   location: string; // 대표 공항/FIR 코드
   level: "warn" | "info";
@@ -348,7 +375,7 @@ export function buildNotamFeatures(
     if (window && !isNotamActive(n.fullText ?? "", window.fromMs, window.toMs))
       continue;
     // 중심(소수4)+반경(m) 이 같으면 같은 공역으로 간주.
-    const key = `${g.lat.toFixed(4)},${g.lon.toFixed(4)},${Math.round(g.radiusM)}`;
+    const key = airspaceKey(g.lat, g.lon, g.radiusM);
     let grp = groups.get(key);
     if (!grp) {
       grp = {
@@ -370,7 +397,7 @@ export function buildNotamFeatures(
     grp.items.push(s);
   }
   const out: NotamFeature[] = [];
-  for (const grp of groups.values()) {
+  for (const [key, grp] of groups) {
     out.push({
       type: "Feature",
       geometry: {
@@ -378,6 +405,7 @@ export function buildNotamFeatures(
         coordinates: [circleRing(grp.lat, grp.lon, grp.radiusM)],
       },
       properties: {
+        key,
         count: String(grp.items.length),
         location: grp.items[0]?.location ?? "",
         level: grp.warn ? "warn" : "info",

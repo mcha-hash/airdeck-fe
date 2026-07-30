@@ -1,7 +1,6 @@
 import { screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/__test-utils__/render";
 import { NotamListPanel } from "@/components/notam/notam-list-panel";
-import type { NotamFilterValues } from "@/components/notam/notam-filters";
 import type { AipNotam } from "@/services/weather";
 
 // 실제 RKSI NOTAM 원문 형태 (BE /api/v1/aip/notam) — decodeNotam 이 파싱 가능한 최소 구성.
@@ -19,20 +18,11 @@ const ITEM: AipNotam = {
   fir: "RKRR",
 };
 
-const FILTERS: NotamFilterValues = {
-  effectiveMode: "now",
-  effectiveDate: "2026-07-29",
-  inForce: true,
-  search: "",
-};
-
 function renderPanel(props: Partial<React.ComponentProps<typeof NotamListPanel>> = {}) {
   return renderWithProviders(
     <NotamListPanel
       location="RKSI"
       items={[ITEM]}
-      filters={FILTERS}
-      onFilterChange={() => {}}
       onBack={() => {}}
       {...props}
     />,
@@ -83,13 +73,7 @@ describe("NotamListPanel — 목록 ↔ 상세 전환", () => {
     expect(screen.getByText("Back")).toBeInTheDocument();
 
     rerender(
-      <NotamListPanel
-        location="RKTU"
-        items={[]}
-        filters={FILTERS}
-        onFilterChange={() => {}}
-        onBack={() => {}}
-      />,
+      <NotamListPanel location="RKTU" items={[]} onBack={() => {}} />,
     );
 
     expect(screen.queryByText("Back")).not.toBeInTheDocument();

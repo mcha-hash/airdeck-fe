@@ -12,6 +12,8 @@ import { useLanguage } from "@/components/layout/language-provider";
 export interface NotamAirportEntry {
   location: string;
   count: number;
+  /** 필터 적용 결과 중 경고(scope W) 등급 건수 — 1건 이상이면 배지를 경고색으로. */
+  warnCount: number;
 }
 
 interface NotamAirportIndexProps {
@@ -34,14 +36,14 @@ export function NotamAirportIndex({
   const { t } = useLanguage();
 
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-2 overflow-hidden bg-card/30">
+    <div className="h-full min-h-0 flex flex-col p-4 gap-2 overflow-hidden bg-card/30">
       <div className="flex-none text-xs text-muted-foreground">
         {!isLoading && !isError
           ? t({ ko: `공항 ${airports.length}개`, en: `${airports.length} airports` })
           : ""}
       </div>
 
-      <ScrollArea className="flex-1 min-h-0 pr-4">
+      <ScrollArea className="flex-1 min-h-0 pr-4 [&>[data-slot=scroll-area-viewport]>div]:!block">
         <div className="space-y-1">
           {isLoading ? (
             <Card className="p-8">
@@ -101,7 +103,23 @@ export function NotamAirportIndex({
                   <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
                   {a.location}
                 </span>
-                <Badge variant="outline" className="text-xs h-5 px-1.5">
+                {/* 경고 등급이 섞여 있으면 배지만 보고도 알 수 있게 — NOTAM 카드 배지와 같은 톤. */}
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-xs h-5 px-1.5",
+                    a.warnCount > 0 &&
+                      "bg-destructive/10 text-destructive border-destructive/20",
+                  )}
+                  title={
+                    a.warnCount > 0
+                      ? t({
+                          ko: `경고 ${a.warnCount}건 포함`,
+                          en: `includes ${a.warnCount} warning`,
+                        })
+                      : undefined
+                  }
+                >
                   {a.count}
                 </Badge>
               </button>

@@ -10,6 +10,12 @@ jest.mock("@/lib/api/client", () => ({
   },
 }));
 
+// 지도는 mapbox(WebGL) 라 jsdom 에서 렌더할 수 없다. 이 파일은 필터·그룹핑·선택 로직을
+// 검증하므로 스텁으로 대체한다.
+jest.mock("@/components/schedule/route-map", () => ({
+  RouteMap: () => <div data-testid="route-map-stub" />,
+}));
+
 // 최소한의 유효 NOTAM 원문 — Q)/B)/C) 라인 포함해 notam-geo 파서가 in-force·active 로 판정하도록 구성.
 function notamFullText(notamNo: string, ecode: string) {
   return `(${notamNo} NOTAMN\nQ) RKRR/QWPLW/IV/M/W/000/999/3737N12727E005\nA) RKSI B) 2501010000 C) PERM\nE) ${ecode}`;

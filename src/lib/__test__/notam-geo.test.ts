@@ -1,4 +1,10 @@
-import { isNotamActive, notamActiveWindow } from "../notam-geo";
+import {
+  buildNotamFeatures,
+  isNotamActive,
+  notamActiveWindow,
+  notamAirspaceKey,
+  parseAirspaceKey,
+} from "../notam-geo";
 
 // 픽스처는 실제 RKSI AIP NOTAM 원문(BE /api/v1/aip/notam) 에서 발췌.
 const FLIGHT_DATE = "2026-07-29";
@@ -123,5 +129,62 @@ describe("isNotamActive — D) 일별 활동시간", () => {
     expect(
       isNotamActive(g4035, Date.parse("2026-08-15T08:40:00Z"), Date.parse("2026-08-15T08:46:00Z")),
     ).toBe(false);
+  });
+});
+
+describe("buildNotamFeatures — 공역 key", () => {
+  // 지도 클릭 시 이 key 로 하이라이트 대상 원을 지정하므로, 같은 공역이면 같아야 하고
+  // 다른 공역이면 달라야 한다.
+  const notam = (notamNo: string, coords: string) => ({
+    notamNo,
+    location: "RKSI",
+    // Q) 파싱은 줄 단위라 실제 원문처럼 필드를 줄바꿈으로 나눈다.
+    fullText:
+      `${notamNo} NOTAMN\nQ)RKRR/QCMAS/IV/M/A/000/999/${coords}\n` +
+      "A)RKSI B)2607010000 C)2607311500\nE)TEST",
+  });
+
+  test("좌표·반경이 같은 NOTAM 은 원 1개로 묶이고 key 도 1개", () => {
+    const feats = buildNotamFeatures(
+      [notam("A0001/26", "3733N12648E005"), notam("A0002/26", "3733N12648E005")],
+      null,
+    );
+    expect(feats).toHaveLength(1);
+    expect(feats[0].properties.count).toBe("2");
+    expect(feats[0].properties.key).toBeTruthy();
+  });
+
+  test("목록에서 계산한 key 가 지도 feature 의 key 와 일치한다", () => {
+    // 이 둘이 어긋나면 목록→지도 강조가 조용히 아무것도 안 하게 된다.
+    const n = notam("A0001/26", "3733N12648E005");
+    const feats = buildNotamFeatures([n], null);
+    expect(notamAirspaceKey(n)).toBe(feats[0].properties.key);
+  });
+
+  test("key 를 되돌리면 중심·반경이 나온다 (지도 카메라 이동용)", () => {
+    const key = notamAirspaceKey(notam("A0001/26", "3733N12648E005"))!;
+    const g = parseAirspaceKey(key)!;
+    expect(g.lat).toBeCloseTo(37 + 33 / 60, 3);
+    expect(g.lon).toBeCloseTo(126 + 48 / 60, 3);
+    expect(g.radiusM).toBe(5 * 1852);
+  });
+
+  test("Q라인 좌표가 없으면 key 가 null — 지도에 원이 없는 NOTAM", () => {
+    expect(
+      notamAirspaceKey({ notamNo: "X1/26", fullText: "X1/26 NOTAMN\nE)NO Q LINE" }),
+    ).toBeNull();
+  });
+
+  test("좌표나 반경이 다르면 key 가 서로 다르다", () => {
+    const feats = buildNotamFeatures(
+      [
+        notam("A0001/26", "3733N12648E005"),
+        notam("A0002/26", "3540N12820E010"), // 다른 좌표
+        notam("A0003/26", "3733N12648E010"), // 같은 좌표·다른 반경
+      ],
+      null,
+    );
+    const keys = feats.map((f) => f.properties.key);
+    expect(new Set(keys).size).toBe(3);
   });
 });

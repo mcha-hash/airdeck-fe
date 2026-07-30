@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import mapboxgl from "mapbox-gl";
+import mapboxgl, { type ExpressionSpecification } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import * as THREE from "three";
 import {
@@ -14,6 +14,7 @@ import {
   Maximize2,
   Minimize2,
   AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ import { pickHourPoint, bearingDeg, windComponents } from "@/lib/weather-format"
 import {
   buildNotamFeatures,
   notamActiveWindow,
+  parseAirspaceKey,
   NOTAM_WARN_COLOR,
   NOTAM_INFO_COLOR,
 } from "@/lib/notam-geo";
@@ -79,6 +81,8 @@ import {
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 // 선택 전 기본 중심 (대한민국 인근)
 const DEFAULT_CENTER: [number, number] = [127.5, 36.2];
+// 노선 없이 열렸을 때의 기본 줌 (한반도 전역). initialZoom 으로 재정의 가능.
+const DEFAULT_ZOOM = 5.5;
 // 3D 튜브가 아크로 보이도록 카메라를 기울이는 각도. fitBounds/easeTo 가 pitch 를
 // 명시하지 않으면 0(top-down)으로 리셋하므로 카메라 이동마다 이 값을 함께 지정한다.
 const DEFAULT_PITCH = 40;
@@ -145,6 +149,32 @@ interface RouteMapProps {
    * 리사이즈 핸들을 숨긴다. 미지정(false) 시 기존 동작(initialHeight px + 핸들) 그대로.
    */
   fill?: boolean;
+  /**
+   * 노선(출발·도착)이 없을 때의 초기 줌. 미지정 시 5.5(한반도 전역).
+   * 노선이 있으면 fitBounds 가 우선하므로 무시된다.
+   */
+  initialZoom?: number;
+  /** 초기 기울기(pitch, 도). 미지정 시 40. 0 이면 정사 뷰. */
+  initialPitch?: number;
+  /** NOTAM 공역 원 오버레이 초기 상태. 미지정 시 꺼진 채로 시작(기존 동작). */
+  defaultNotamOn?: boolean;
+  /**
+   * NOTAM 공역 원으로 그릴 목록을 외부에서 주입한다. 지정 시 지도는 자체 fetch·시간
+   * 필터를 하지 않고 이 배열만 그린다(호출부가 이미 필터링한 결과라는 전제).
+   * 미지정 시 기존 동작 — FIR 전체를 받아 운항일 etd~eta 유효분만 그린다.
+   * 매 렌더 새 배열을 넘기면 오버레이가 재생성되므로 호출부에서 메모이즈할 것.
+   */
+  notamItems?: AipNotam[];
+  /** NOTAM 공역 원 클릭 시 호출. 지도 팝업은 그대로 뜬다. */
+  onNotamSelect?: (payload: { location: string; notamIds: string[] }) => void;
+  /**
+   * 외부(목록)에서 확정 선택한 공역 key 목록 — 강조하고, 대상이 화면 밖이면 카메라를
+   * 그쪽으로 옮긴다. key 는 `notamAirspaceKey()` 로 계산한다.
+   * 매 렌더 새 배열이면 카메라가 계속 움직이므로 호출부에서 메모이즈할 것.
+   */
+  highlightKeys?: string[];
+  /** 외부 임시 미리보기(목록 호버) — 있으면 이걸 강조한다. 카메라는 움직이지 않는다. */
+  previewKeys?: string[];
   className?: string;
 }
 
@@ -407,6 +437,13 @@ export function RouteMap({
   lineOnly = false,
   initialHeight = 452,
   fill = false,
+  initialZoom = DEFAULT_ZOOM,
+  initialPitch = DEFAULT_PITCH,
+  defaultNotamOn = false,
+  notamItems,
+  onNotamSelect,
+  highlightKeys,
+  previewKeys,
   className,
 }: RouteMapProps) {
   const { t } = useLanguage();
@@ -415,6 +452,9 @@ export function RouteMap({
     theme === "dark" ? STYLE_DARK : STYLE_LIGHT,
   );
   const appliedThemeRef = React.useRef(theme);
+  // 지도 생성 시점에만 쓰는 값 — 이후 prop 이 바뀌어도 지도를 다시 만들지 않는다
+  // (initialStyleRef 와 같은 이유). 리셋 버튼은 현재 prop 값을 그대로 쓴다.
+  const initialViewRef = React.useRef({ zoom: initialZoom, pitch: initialPitch });
 
   const [mapContainer, setMapContainer] = React.useState<HTMLDivElement | null>(
     null,
@@ -439,14 +479,26 @@ export function RouteMap({
   // 사용자가 하단 핸들로 조절하는 지도 높이(px). 기본값은 initialHeight prop.
   const [height, setHeight] = React.useState(initialHeight);
   // 우측 하단 표시용 현재 카메라 zoom / pitch(각도).
-  const [view, setView] = React.useState({ zoom: 5.5, pitch: DEFAULT_PITCH });
+  const [view, setView] = React.useState({
+    zoom: initialZoom,
+    pitch: initialPitch,
+  });
   // 날씨 오버레이(칩 + 하단 패널) 토글. 열기 전에는 Open-Meteo fetch 안 함.
   const [weatherOpen, setWeatherOpen] = React.useState(false);
   // 면(field) 오버레이 토글 — 강수 히트맵 / 바람 파티클 (둘 다 Open-Meteo 예보 격자).
   const [rainOn, setRainOn] = React.useState(false);
   const [windOn, setWindOn] = React.useState(false);
   // NOTAM 공역 원 오버레이 토글 (AIP 수집 NOTAM Q라인 좌표 → 지도 원). 켤 때만 fetch.
-  const [notamOn, setNotamOn] = React.useState(false);
+  const [notamOn, setNotamOn] = React.useState(defaultNotamOn);
+  // 현재 강조 중인 NOTAM 공역 — 팝업이 가리키는 원을 굵게 표시한다.
+  // owner: 강조를 켠 팝업(다른 원을 연달아 클릭할 때 close 순서 경합 방지용).
+  // keys: 강조 대상 공역 key. 테마 전환으로 레이어가 재생성돼도 여기서 복원한다.
+  const notamHlRef = React.useRef<{
+    owner: mapboxgl.Popup | null;
+    keys: string[];
+  }>({ owner: null, keys: [] });
+  // 외부(목록) 확정 선택 — 팝업이 닫힐 때 여기로 되돌아간다(선택이 팝업보다 오래 산다).
+  const externalHlRef = React.useRef<string[]>([]);
   // 면 오버레이가 보여주는 예보 시각(0~23h, 로컬). null = ETD 기본값을 따름.
   const [displayHour, setDisplayHour] = React.useState<number | null>(null);
   // 바람 고도 레벨 (지상 10m ~ 700hPa).
@@ -586,8 +638,27 @@ export function RouteMap({
     gridN,
     gridActive && !!windViewBbox,
   );
+  // 격자 재조회는 지도 팬·줌(bbox 변경)으로도 일어난다. 탐색 중 매번 크게 알리면
+  // 깜빡임이 되므로, 사용자가 명시적으로 바꾼 조건(날짜·레이어·바람 고도)이 아직
+  // 반영되지 않은 동안만 강조한다. bbox 만 바뀐 재조회는 기존의 옅은 표시로 둔다.
+  const gridIntentKey = `${date}|${rainOn}|${windOn}|${windOn ? windLevel : ""}`;
+  const [loadedIntentKey, setLoadedIntentKey] = React.useState(gridIntentKey);
+  React.useEffect(() => {
+    if (!forecastGridQuery.isFetching) setLoadedIntentKey(gridIntentKey);
+  }, [forecastGridQuery.isFetching, gridIntentKey]);
+  const gridIntentPending =
+    forecastGridQuery.isFetching && loadedIntentKey !== gridIntentKey;
   // NOTAM 공역 원 — FIR(RKRR) 수집 NOTAM. notamOn 만으로 fetch (Flight Weather 와 무관).
-  const aipNotamQuery = useAipNotamFir("RKRR", notamOn);
+  // notamItems 주입 시엔 호출부가 이미 목록을 갖고 있으므로 자체 fetch 를 하지 않는다.
+  const aipNotamQuery = useAipNotamFir("RKRR", notamOn && !notamItems);
+  // 오버레이가 그릴 원본 목록 — 주입분 우선. 팝업의 원문(fullText) 역참조도 이걸 쓴다.
+  const notamSource = notamItems ?? aipNotamQuery.data;
+  // 클릭 콜백은 ref 로 잡아 오버레이 effect 의존성에서 뺀다. 호출부가 인라인 함수를
+  // 넘겨도 매 렌더 레이어가 재생성되지 않게 한다(dev 는 React Compiler 미적용).
+  const onNotamSelectRef = React.useRef(onNotamSelect);
+  React.useEffect(() => {
+    onNotamSelectRef.current = onNotamSelect;
+  });
   // 선택 시각의 격자 셀 → 바람 (u,v). (off 면 speed 빈 배열 → 0, wind effect 가 게이팅)
   const windCells: WindCell[] = (forecastGridQuery.data?.cells ?? []).map((c) => {
     const { u, v } = windToUV(
@@ -600,6 +671,15 @@ export function RouteMap({
   const precipCells: PrecipCell[] = (forecastGridQuery.data?.cells ?? []).map(
     (c) => ({ lat: c.lat, lon: c.lon, mm: c.precip[displayHourEff] ?? 0 }),
   );
+  // 격자는 받았는데 임계값 이상인 셀이 없는 상태 — 화면에 아무것도 안 그려진다.
+  // (로딩·실패와 구분해야 하므로 성공 응답 + 셀 존재를 함께 본다)
+  // 갱신 중에는 직전 격자가 남아 있으므로(keepPreviousData) 판정을 보류한다.
+  const noPrecipInView =
+    rainOn &&
+    forecastGridQuery.isSuccess &&
+    !forecastGridQuery.isFetching &&
+    precipCells.length > 0 &&
+    precipCells.every((c) => c.mm < PRECIP_MIN_MM);
 
   // three.js 커스텀 레이어 리소스.
   const rendererRef = React.useRef<THREE.WebGLRenderer | null>(null);
@@ -635,8 +715,8 @@ export function RouteMap({
         container: mapContainer,
         style: initialStyleRef.current.url,
         center: DEFAULT_CENTER,
-        zoom: 5.5,
-        pitch: DEFAULT_PITCH,
+        zoom: initialViewRef.current.zoom,
+        pitch: initialViewRef.current.pitch,
         // mapbox v3 는 낮은 줌에서 globe 투영을 쓰는데, three.js 튜브는 Mercator 좌표
         // 수학으로 위치를 잡으므로 globe 구간(낮은 줌)에서 좌표가 어긋나 사라진다.
         // mercator 로 고정해 모든 줌에서 커스텀 레이어 위치를 일관되게 유지.
@@ -958,6 +1038,8 @@ export function RouteMap({
       // style.getOwnLayer 접근에서 throw 한다. map 을 지역 변수로 캡처해 두므로
       // mapRef.current = null 로도 걸러지지 않아 여기서 직접 생존 여부를 본다.
       if (!mapRef.current || !map.style) return;
+      if (map.getLayer("notam-hl-line")) map.removeLayer("notam-hl-line");
+      if (map.getLayer("notam-hl-fill")) map.removeLayer("notam-hl-fill");
       if (map.getLayer("notam-line-lowalt")) map.removeLayer("notam-line-lowalt");
       if (map.getLayer("notam-line")) map.removeLayer("notam-line");
       if (map.getLayer("notam-fill")) map.removeLayer("notam-fill");
@@ -967,10 +1049,11 @@ export function RouteMap({
 
     if (!notamOn) return;
     // 운항일 etd~eta 구간에 유효(active)한 NOTAM 만 — 만료·미래분 제외.
-    const notamWin = notamActiveWindow(date, etd, eta);
+    // 주입분(notamItems)은 호출부가 이미 걸러 왔으므로 시간 필터를 이중으로 걸지 않는다.
+    const notamWin = notamItems ? null : notamActiveWindow(date, etd, eta);
     // bbox 필터 없음 — 토글 즉시 전 공역을 그린다. 화면 bbox 로 거르면 지도를 한 번
     // 움직여 bbox 가 갱신될 때까지 원이 안 보였다. 유효분 기준 원 30개 이하라 부담 없음.
-    const features = buildNotamFeatures(aipNotamQuery.data ?? [], null, notamWin);
+    const features = buildNotamFeatures(notamSource ?? [], null, notamWin);
     if (features.length === 0) return;
 
     map.addSource("notam-src", {
@@ -1024,6 +1107,53 @@ export function RouteMap({
       },
       beforeId,
     );
+    // 선택 공역 하이라이트 — 원본 원 위(항로 아래)에 덧그리는 굵은 실선 + 진한 fill.
+    // 같은 소스를 filter 로 걸러 쓴다. e.features 기하는 타일 클리핑된 사본이라 복제하면
+    // 원본과 어긋날 수 있어서다. 초기 filter 는 빈 배열 → 아무것도 그리지 않음.
+    const hlFilter = (keys: string[]) =>
+      ["in", ["get", "key"], ["literal", keys]] as unknown as ExpressionSpecification;
+    map.addLayer(
+      {
+        id: "notam-hl-fill",
+        type: "fill",
+        source: "notam-src",
+        filter: hlFilter([]),
+        // 아래 원본 fill(0.08) 위에 겹쳐져 합성 결과가 약 0.19 가 된다.
+        paint: { "fill-color": ["get", "color"], "fill-opacity": 0.12 },
+      },
+      beforeId,
+    );
+    map.addLayer(
+      {
+        id: "notam-hl-line",
+        type: "line",
+        source: "notam-src",
+        filter: hlFilter([]),
+        // 저고도 점선 구분은 아래 원본 레이어에 남으므로 강조선은 실선 하나로 충분.
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 3,
+          "line-opacity": 1,
+        },
+      },
+      beforeId,
+    );
+
+    // 강조 대상 갱신 — 레이어 filter 만 바꾼다(소스·기하 불변).
+    const applyHighlight = (keys: string[]) => {
+      if (!mapRef.current || !map.style) return;
+      if (map.getLayer("notam-hl-fill"))
+        map.setFilter("notam-hl-fill", hlFilter(keys));
+      if (map.getLayer("notam-hl-line"))
+        map.setFilter("notam-hl-line", hlFilter(keys));
+    };
+    // 팝업이 소유하는 강조 상태를 확정 — 호버 미리보기와 달리 ref 에도 기록한다.
+    const setHighlight = (owner: mapboxgl.Popup | null, keys: string[]) => {
+      notamHlRef.current = { owner, keys };
+      applyHighlight(keys);
+    };
+    // 테마 전환 등으로 레이어가 재생성된 경우, 열려 있던 팝업의 강조를 복원한다.
+    applyHighlight(notamHlRef.current.keys);
 
     // 클릭 → NOTAM 목록↔상세 2단계 팝업. mouseenter/leave 로 커서 피드백.
     const esc = (s: string) =>
@@ -1040,9 +1170,13 @@ export function RouteMap({
       const items: Array<Record<string, string>> = [];
       const locs = new Set<string>();
       let anyWarn = false;
+      // 클릭으로 걸린 공역 key(목록 뷰 강조 대상) + NOTAM 1건이 속한 공역(상세 뷰 강조 대상).
+      const hitKeys: string[] = [];
+      const keyByNotamId = new Map<string, string>();
       for (const f of feats) {
         const props = (f.properties ?? {}) as Record<string, string>;
         if (props.location) locs.add(props.location);
+        if (props.key && !hitKeys.includes(props.key)) hitKeys.push(props.key);
         let arr: Array<Record<string, string>> = [];
         try {
           arr = JSON.parse(props.items ?? "[]");
@@ -1054,6 +1188,7 @@ export function RouteMap({
           if (seen.has(key)) continue; // notamId 중복 제거
           seen.add(key);
           if (it.level === "warn") anyWarn = true;
+          if (it.notamId && props.key) keyByNotamId.set(it.notamId, props.key);
           items.push(it);
         }
       }
@@ -1061,8 +1196,14 @@ export function RouteMap({
 
       // notamId → 원문(AipNotam) 역참조 — NotamItemSummary 엔 fullText 가 없어 상세표엔 필수.
       const rawById = new Map<string, AipNotam>(
-        (aipNotamQuery.data ?? []).map((n) => [n.notamNo ?? "", n]),
+        (notamSource ?? []).map((n) => [n.notamNo ?? "", n]),
       );
+
+      // 호출부(NOTAM 화면)가 공항 선택을 따라오게 한다. 팝업은 그대로 띄운다.
+      onNotamSelectRef.current?.({
+        location: [...locs][0] ?? "",
+        notamIds: items.map((it) => it.notamId).filter(Boolean),
+      });
 
       const warnDotHtml = (level: string) =>
         level === "warn"
@@ -1195,6 +1336,12 @@ export function RouteMap({
         currentId != null
           ? detailHtml(items.find((it) => it.notamId === currentId) ?? items[0])
           : listHtml();
+      // 현재 뷰가 가리키는 공역 — 목록이면 걸린 원 전부, 상세면 그 NOTAM 의 원 하나.
+      const viewKeys = (): string[] => {
+        if (currentId == null) return hitKeys;
+        const k = keyByNotamId.get(currentId);
+        return k ? [k] : hitKeys;
+      };
 
       const popup = new mapboxgl.Popup({
         offset: 8,
@@ -1205,6 +1352,15 @@ export function RouteMap({
         .setLngLat(e.lngLat)
         .setHTML(render())
         .addTo(map);
+      setHighlight(popup, viewKeys());
+      // 다른 원을 연달아 클릭하면 새 팝업이 열린 뒤에 이전 팝업의 close 가 온다
+      // (closeOnClick 리스너가 우리 클릭 핸들러보다 늦게 등록된 탓). 방금 켠 강조가
+      // 지워지지 않도록 강조 소유자가 자기 자신일 때만 해제한다.
+      popup.on("close", () => {
+        // 목록에서 고른 선택은 팝업보다 오래 산다 — 팝업만 닫히면 그 강조로 되돌린다.
+        if (notamHlRef.current.owner === popup)
+          setHighlight(null, externalHlRef.current);
+      });
 
       // 뷰 전환은 setHTML 로 DOM 을 다시 그리므로, 팝업 루트 1개에 이벤트 위임한다
       // (다시 그려도 루트 엘리먼트 자체는 유지되어 재부착이 필요 없다).
@@ -1215,12 +1371,14 @@ export function RouteMap({
           if (target.closest("[data-notam-back]")) {
             currentId = null;
             popup.setHTML(render());
+            setHighlight(popup, viewKeys());
             return;
           }
           const row = target.closest<HTMLElement>("[data-notam-id]");
           if (row) {
             currentId = row.getAttribute("data-notam-id");
             popup.setHTML(render());
+            setHighlight(popup, viewKeys());
           }
         };
         // 키보드(Enter/Space) 로도 목록 행을 열 수 있게 — role=button 행은 실제 <button>
@@ -1233,13 +1391,31 @@ export function RouteMap({
             ev.preventDefault();
             currentId = row.getAttribute("data-notam-id");
             popup.setHTML(render());
+            setHighlight(popup, viewKeys());
           }
         };
+        // 목록 행 호버 → 그 NOTAM 의 공역만 미리 강조. 겹친 원이 여럿일 때 어느 항목이
+        // 어느 원인지 훑어볼 수 있다. 확정이 아니므로 ref 는 건드리지 않는다.
+        const onPopupOver = (ev: MouseEvent) => {
+          if (currentId != null) return; // 상세 뷰는 이미 원 1개만 강조 중
+          const row = (ev.target as HTMLElement).closest<HTMLElement>(
+            "[data-notam-id]",
+          );
+          const k = row
+            ? keyByNotamId.get(row.getAttribute("data-notam-id") ?? "")
+            : undefined;
+          applyHighlight(k ? [k] : hitKeys);
+        };
+        const onPopupOut = () => applyHighlight(viewKeys());
         root.addEventListener("click", onPopupClick);
         root.addEventListener("keydown", onPopupKeydown);
+        root.addEventListener("mouseover", onPopupOver);
+        root.addEventListener("mouseleave", onPopupOut);
         popup.on("close", () => {
           root.removeEventListener("click", onPopupClick);
           root.removeEventListener("keydown", onPopupKeydown);
+          root.removeEventListener("mouseover", onPopupOver);
+          root.removeEventListener("mouseleave", onPopupOut);
         });
       }
     };
@@ -1259,7 +1435,57 @@ export function RouteMap({
       map.off("mouseleave", "notam-fill", onLeave);
       removeNotamLayers();
     };
-  }, [notamOn, aipNotamQuery.data, styleNonce, date, etd, eta, t]);
+  }, [notamOn, notamSource, notamItems, styleNonce, date, etd, eta, t]);
+
+  // ── 외부(목록) 선택 → 공역 강조 + 화면 밖이면 카메라 이동 ────────────────────
+  // 위 오버레이 effect 가 만든 하이라이트 레이어를 공유한다. 지도 팝업과 같은 레이어를
+  // 쓰므로 나중에 일어난 쪽이 이긴다(팝업이 닫히면 여기 선택으로 복귀).
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.style || styleNonce === 0) return;
+    externalHlRef.current = highlightKeys ?? [];
+    if (!map.getLayer("notam-hl-fill")) return;
+
+    // 호버 미리보기가 있으면 그것만 그린다(확정 선택은 ref 에 남아 있다가 복귀).
+    const shown = previewKeys?.length ? previewKeys : (highlightKeys ?? []);
+    const filter = [
+      "in",
+      ["get", "key"],
+      ["literal", shown],
+    ] as unknown as ExpressionSpecification;
+    map.setFilter("notam-hl-fill", filter);
+    map.setFilter("notam-hl-line", filter);
+    // 팝업이 소유하던 강조를 외부 선택이 넘겨받는다(테마 전환 복원도 이 값을 쓴다).
+    if (!previewKeys?.length)
+      notamHlRef.current = { owner: null, keys: highlightKeys ?? [] };
+
+    // 카메라 — 확정 선택 대상이 현재 화면에 하나도 안 보일 때만 옮긴다.
+    // 미리보기(호버)로는 절대 움직이지 않는다.
+    if (previewKeys?.length || !highlightKeys?.length) return;
+    const targets = highlightKeys
+      .map(parseAirspaceKey)
+      .filter((g): g is NonNullable<typeof g> => g !== null);
+    if (targets.length === 0) return;
+    const viewBounds = map.getBounds();
+    const visible =
+      viewBounds != null &&
+      targets.some((g) => viewBounds.contains([g.lon, g.lat]));
+    if (visible) return;
+    const bounds = new mapboxgl.LngLatBounds();
+    for (const g of targets) {
+      const dLat = g.radiusM / 111_320;
+      const dLon = g.radiusM / (111_320 * Math.cos((g.lat * Math.PI) / 180));
+      bounds.extend([g.lon - dLon, g.lat - dLat]);
+      bounds.extend([g.lon + dLon, g.lat + dLat]);
+    }
+    map.fitBounds(bounds, {
+      padding: 80,
+      maxZoom: 10,
+      duration: 600,
+      pitch: map.getPitch(), // 현재 기울기 유지 — fitBounds 기본값은 0 이라 명시 필요
+      bearing: 0,
+    });
+  }, [highlightKeys, previewKeys, styleNonce, notamOn, notamSource]);
 
   // ── 앱 테마 변경 시 라이트/다크 스타일로 전환 ─────────────────────────────
   React.useEffect(() => {
@@ -1572,11 +1798,12 @@ export function RouteMap({
         bearing: 0,
       });
     } else {
+      // 노선이 없는 화면(NOTAM 조회 등) — 호출부가 지정한 초기 시점 그대로 복귀.
       map.easeTo({
         center: DEFAULT_CENTER,
-        zoom: 5.5,
+        zoom: initialZoom,
         duration: 600,
-        pitch: DEFAULT_PITCH,
+        pitch: initialPitch,
         bearing: 0,
       });
     }
@@ -1883,12 +2110,51 @@ export function RouteMap({
           </div>
 
           {/* 면 오버레이 출처 표기 — 둘 다 Open-Meteo */}
+          {/* 격자를 새로 받는 동안(날짜·시각·영역 변경)은 직전 격자가 그대로 남아 있어
+              갱신 여부를 알 수 없다 → 지도 상단 띠 + 칩으로 알린다. 응답이 1초 안팎이라
+              옅은 표시로는 놓치기 쉬워, 로딩 중에는 불투명 popover 톤으로 대비를 준다. */}
+          {(rainOn || windOn) &&
+            forecastGridQuery.isFetching &&
+            (gridIntentPending ? (
+              // 명시적 변경(날짜·레이어) — 좌→우 sweep 굵은 바로 확실히 알린다.
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-1 overflow-hidden bg-primary/20">
+                <div className="route-map-sweep h-full w-1/4 bg-primary" />
+              </div>
+            ) : (
+              // 지도 이동으로 인한 재조회 — 탐색을 방해하지 않게 얇고 조용하게.
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 animate-pulse bg-primary/60" />
+            ))}
           {(rainOn || windOn) && (
-            <div className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-md border border-border bg-background/10 px-2 py-0.5 text-xs text-muted-foreground/80 shadow-sm backdrop-blur-sm">
-              {t({
-                ko: "출처: Open-Meteo (예보)",
-                en: "Source: Open-Meteo (forecast)",
-              })}
+            <div
+              className={cn(
+                "pointer-events-none absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-md border shadow-sm backdrop-blur-sm",
+                gridIntentPending
+                  ? "border-primary/40 bg-popover px-2.5 py-1 text-sm font-medium text-popover-foreground shadow-md"
+                  : "border-border px-2 py-0.5 text-xs",
+                !gridIntentPending && forecastGridQuery.isFetching
+                  ? "bg-popover text-popover-foreground"
+                  : !gridIntentPending && "bg-background/10 text-muted-foreground/80",
+              )}
+            >
+              {forecastGridQuery.isFetching ? (
+                <>
+                  <Loader2
+                    className={cn(
+                      "animate-spin text-primary",
+                      gridIntentPending ? "h-4 w-4" : "h-3 w-3",
+                    )}
+                  />
+                  {t({
+                    ko: "기상 격자 불러오는 중…",
+                    en: "Loading weather grid…",
+                  })}
+                </>
+              ) : (
+                t({
+                  ko: "출처: Open-Meteo (예보)",
+                  en: "Source: Open-Meteo (forecast)",
+                })
+              )}
             </div>
           )}
 
@@ -1896,6 +2162,20 @@ export function RouteMap({
           {(rainOn || windOn || notamOn) && (
             <div className="absolute top-12 left-2 z-10 flex flex-col gap-1">
               {rainOn && <PrecipColorLegend bands={PRECIP_COLOR_BANDS} />}
+              {/* 강수를 켰는데 그릴 셀이 하나도 없으면 고장인지 무강수인지 알 수 없다 → 명시. */}
+              {noPrecipInView && (
+                <div
+                  className={cn(
+                    lightBasemap ? "map-overlay-light" : "dark",
+                    "rounded-md border border-border/50 bg-background/10 px-2 py-1 text-xs text-muted-foreground shadow-md backdrop-blur-sm",
+                  )}
+                >
+                  {t({
+                    ko: "이 시각 강수 없음",
+                    en: "No precipitation at this time",
+                  })}
+                </div>
+              )}
               {windOn && (
                 <WindColorLegend bands={WIND_COLOR_BANDS} light={lightBasemap} />
               )}
