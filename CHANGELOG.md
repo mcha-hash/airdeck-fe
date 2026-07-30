@@ -2,6 +2,13 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.9](https://github.com/JH2305/AirDeck/compare/v0.1.8...v0.1.9) (2026-07-30)
+
+
+### 새 기능
+
+* NOTAM 화면 3분할 개편 — 지도 신설·공역 하이라이트 양방향 연동·필터 상시화 ([8fcb28a](https://github.com/JH2305/AirDeck/commit/8fcb28acd0ae2c8a48bb94c3e9b3b707c826db8c))
+
 ## [0.1.8](https://github.com/JH2305/AirDeck/compare/v0.1.7...v0.1.8) (2026-07-29)
 
 
