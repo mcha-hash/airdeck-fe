@@ -4,6 +4,17 @@ import type { Feature, Polygon } from "geojson";
 import type { components } from "@/types/api";
 
 type AipNotam = components["schemas"]["AipNotam"];
+type NotamRouteItem = components["schemas"]["NotamRouteResponse"];
+
+/**
+ * 두 조회 경로를 함께 받는 소비 타입.
+ * - GET /aip/notam (목록·FIR) → AipNotam
+ * - POST /aip/notam/route (경로 저촉) → NotamRouteResponse = AipNotam 필드 + conflict 2종
+ *   (단 id·source 는 없다 — 소비처가 쓰지 않아 무해)
+ * conflict 계열은 route 응답에만 있으므로 optional 로 받는다.
+ */
+export type NotamLike = AipNotam &
+  Partial<Pick<NotamRouteItem, "conflict" | "conflictReason">>;
 
 const NM_TO_M = 1852;
 // 지도 표시 상한 — 과대 반경(FIR 전역 등)은 화면을 덮으므로 제외. 실측상 60NM 이 최대라 여유값.
@@ -238,8 +249,15 @@ function airspaceKey(lat: number, lon: number, radiusM: number): string {
   return `${lat.toFixed(4)},${lon.toFixed(4)},${Math.round(radiusM)}`;
 }
 
-// AipNotam 1건이 그려지는 공역의 key. Q라인 좌표가 없으면(원을 못 그림) null.
+// AipNotam 1건이 그려지는 공역의 key.
+// E) 본문에 다각형이 있으면 그 형상 기준(중심·외접반경), 없으면 Q라인 원 기준.
+// buildNotamFeatures 가 만드는 feature 의 key 와 반드시 같아야 목록→지도 강조가 동작한다.
 export function notamAirspaceKey(n: AipNotam): string | null {
+  const rings = parseBoundedPolygons(n.ecode || n.fullText);
+  if (rings.length > 0) {
+    const b = polygonBounds(rings[0]);
+    return airspaceKey(b.lat, b.lon, b.radiusM);
+  }
   const g = parseQLine(n.fullText);
   return g ? airspaceKey(g.lat, g.lon, g.radiusM) : null;
 }
@@ -255,6 +273,106 @@ export function parseAirspaceKey(
   const radiusM = Number(parts[2]);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(radiusM))
     return null;
+  return { lat, lon, radiusM };
+}
+
+// ── E) 본문 다각형 파싱 ──────────────────────────────────────────────────────
+// Q라인은 "중심+반경" 근사치만 준다(실측 1264건 중 92.8%가 5NM 고정값). 정확한 구역은
+// E) 본문에 "AREA BOUNDED BY <좌표…>" 로 적히는 경우가 있어 그걸 읽어 실제 형상을 그린다.
+//
+// 파싱은 보수적으로 — 조금이라도 확신이 없으면 null 을 돌려 Q라인 원으로 폴백한다.
+// 원은 항상 실제 구역보다 넓으므로(과다표출), 잘못된 다각형보다 안전하다.
+
+// 한국 FIR 대략 경계 — 본문의 고도·주파수·일자 숫자열을 좌표로 오인하는 것을 막는 방어선.
+const KR_LAT_MIN = 32;
+const KR_LAT_MAX = 40;
+const KR_LON_MIN = 123;
+const KR_LON_MAX = 133;
+// 다각형이 이보다 크면 파싱이 어긋난 것으로 보고 폐기(실측 최대 외접반경 385m).
+const MAX_POLY_RADIUS_M = 60 * NM_TO_M;
+
+// DDMMSS[.dd] → 도. 초 단위 표기(Q라인의 분 단위와 다르다).
+function dmsToDeg(v: string, degDigits: 2 | 3): number {
+  const d = Number(v.slice(0, degDigits));
+  const m = Number(v.slice(degDigits, degDigits + 2));
+  const s = Number(v.slice(degDigits + 2));
+  return d + m / 60 + s / 3600;
+}
+
+/**
+ * E) 본문에서 "BOUNDED BY" 다각형 링을 뽑는다. 없으면 빈 배열.
+ *
+ * 실데이터 함정 — 원문이 68자 근처에서 줄바꿈되며 좌표 토큰 한가운데를 쪼갠다
+ * ("345 843.76N", "37331 2N1264254E"). 그래서 공백을 모두 제거한 뒤 매칭한다.
+ * 대신 오인식 위험이 커지므로 (1) BOUNDED BY 이후 구간으로 범위를 좁히고
+ * (2) 6자리+N/S, 7자리+E/W 고정폭을 요구하고 (3) 한국 FIR 경계로 값을 검증한다.
+ *
+ * @returns GeoJSON 링 배열([lon,lat][] · 첫 점으로 닫힘). 링당 좌표 3개 이상만 남는다.
+ */
+export function parseBoundedPolygons(
+  text: string | undefined | null,
+): [number, number][][] {
+  if (!text) return [];
+  const upper = text.toUpperCase();
+  if (!upper.includes("BOUNDED BY")) return [];
+  const rings: [number, number][][] = [];
+  // "BOUNDED BY" 가 여러 번 나오면(구역 1·2…) 각각을 별도 링으로 본다.
+  const segments = upper.split("BOUNDED BY").slice(1);
+  for (const segRaw of segments) {
+    // 줄바꿈으로 쪼개진 토큰을 잇기 위해 공백 제거. 고정폭 + 경계검증이 오인식을 막는다.
+    const seg = segRaw.replace(/\s+/g, "");
+    const re = /(\d{6}(?:\.\d+)?)([NS])(\d{7}(?:\.\d+)?)([EW])/g;
+    const pts: [number, number][] = [];
+    let m: RegExpExecArray | null;
+    let bad = false;
+    while ((m = re.exec(seg)) !== null) {
+      const lat = dmsToDeg(m[1], 2) * (m[2] === "S" ? -1 : 1);
+      const lon = dmsToDeg(m[3], 3) * (m[4] === "W" ? -1 : 1);
+      if (
+        lat < KR_LAT_MIN ||
+        lat > KR_LAT_MAX ||
+        lon < KR_LON_MIN ||
+        lon > KR_LON_MAX
+      ) {
+        // 범위를 벗어난 값이 하나라도 섞이면 이 구간 전체를 신뢰하지 않는다.
+        bad = true;
+        break;
+      }
+      pts.push([lon, lat]);
+    }
+    if (bad || pts.length < 3) continue;
+    // 링 닫기 — 원문이 첫 점을 반복하지 않는 경우가 있다.
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) pts.push([first[0], first[1]]);
+    // 과대 다각형은 파싱이 어긋난 것으로 보고 버린다.
+    if (polygonBounds(pts).radiusM > MAX_POLY_RADIUS_M) continue;
+    rings.push(pts);
+  }
+  return rings;
+}
+
+/** 링의 중심(좌표 평균)과 외접반경(m) — 공역 key·카메라 이동에 쓴다. */
+export function polygonBounds(ring: [number, number][]): {
+  lat: number;
+  lon: number;
+  radiusM: number;
+} {
+  let sLat = 0;
+  let sLon = 0;
+  for (const [lon, lat] of ring) {
+    sLat += lat;
+    sLon += lon;
+  }
+  const lat = sLat / ring.length;
+  const lon = sLon / ring.length;
+  const mPerLon = 111_320 * Math.cos((lat * Math.PI) / 180);
+  let radiusM = 0;
+  for (const [plon, plat] of ring) {
+    const dy = (plat - lat) * 111_320;
+    const dx = (plon - lon) * mPerLon;
+    radiusM = Math.max(radiusM, Math.hypot(dx, dy));
+  }
   return { lat, lon, radiusM };
 }
 
@@ -279,11 +397,19 @@ export function circleRing(
 export interface NotamItemSummary {
   notamId: string;
   location: string;
-  category: string; // qcodeMean
-  text: string; // ecode 본문
+  /** 분류(qcodeMean). text 가 qcodeMean 으로 폴백된 경우엔 중복 표시를 막으려 빈 문자열. */
+  category: string;
+  /** 본문 — ecode 우선, 비어 있으면 qcodeMean 폴백 (BE 안내 2026-07-30). */
+  text: string;
   altitude: string; // "GND–UNL" 등
   effective: string; // "MM-DD HH:mm ~ ..."
   level: "warn" | "info";
+  /** 경로 저촉 조회에서만 채워진다. undefined = 저촉 판정 없는 목록 조회. */
+  conflict?: boolean;
+  /** BE 판정 사유. conflict=false 면 "참고 — " 로 시작한다. */
+  conflictReason?: string;
+  /** 같은 본문으로 묶인 총 건수(1이면 중복 없음). dedupeNotamBody 가 채운다. */
+  dupCount?: number;
 }
 
 // NOTAM 유형 — N(신규)/R(교체)/C(취소).
@@ -301,7 +427,8 @@ function supersededRef(fullText: string): string | null {
 // 현재 유효(in-force) NOTAM 만 추림 — AIS 스트림은 취소(NOTAMC)·교체(NOTAMR) 통지와
 // 그 원본을 함께 흘려보내므로 소비 측에서 반드시 정리해야 한다.
 // 제거: (1) NOTAMC 취소 통지 자체, (2) 취소·교체된 원본 NOTAM 번호.
-export function inForceNotams(list: AipNotam[]): AipNotam[] {
+// 제네릭 — route 응답의 conflict 필드가 필터를 거치며 소실되지 않게 입력 타입을 그대로 돌려준다.
+export function inForceNotams<T extends AipNotam>(list: T[]): T[] {
   const superseded = new Set<string>();
   for (const n of list) {
     const ft = n.fullText ?? "";
@@ -319,18 +446,102 @@ export function inForceNotams(list: AipNotam[]): AipNotam[] {
   });
 }
 
+/** 본문 표시용 문자열 — ecode 우선, 비어 있으면 qcodeMean. BE 안내(2026-07-30) 기준. */
+export function notamBodyText(n: AipNotam): string {
+  return (n.ecode ?? "").trim() || (n.qcodeMean ?? "").trim();
+}
+
 // AipNotam 1건 → 요약. 좌표 없어도(원 못 그려도) 목록엔 표시 가능.
-export function summarizeAipNotam(n: AipNotam): NotamItemSummary {
+export function summarizeAipNotam(n: NotamLike): NotamItemSummary {
   const g = parseQLine(n.fullText);
+  const category = (n.qcodeMean ?? "").trim();
+  const text = notamBodyText(n);
   return {
     notamId: n.notamNo ?? "",
     location: n.location ?? "",
-    category: n.qcodeMean ?? "",
-    text: n.ecode ?? "",
+    // text 가 qcodeMean 으로 폴백됐으면 분류 줄을 비운다 — 같은 문자열이 두 줄로 겹친다.
+    category: text === category ? "" : category,
+    text,
     altitude: g ? fmtAltitude(g.lowerFL, g.upperFL) : "",
     effective: fmtEffective(n.fullText ?? ""),
     level: notamLevel(n.fullText ?? ""),
+    conflict: n.conflict,
+    conflictReason: n.conflictReason,
   };
+}
+
+/**
+ * 경로 저촉 판정에서 "참고"(conflict=false)를 걷어낸다.
+ *
+ * BE 는 ①거리(회랑)로만 목록을 만들고 ②시각·③항목종류는 conflict 플래그로만 알려준다.
+ * 그래서 응답에는 시각·분류가 어긋난 건이 대량으로 섞여 온다(실측 RKSS→RKPC: 204건 중
+ * 참고가 114건). conflict 가 undefined 인 건은 판정 자체가 없는 목록/FIR 조회분이므로 남긴다.
+ */
+export function conflictingOnly<T extends NotamLike>(list: T[]): T[] {
+  return list.filter((n) => n.conflict !== false);
+}
+
+// 중복 비교 키 — 공항 + 본문(공백 정규화·대문자) + 공역(Q라인 중심·반경).
+// 공역까지 넣는 이유: 같은 문구라도 다른 공역이면 별개 사실이고, 지도에서 원 하나가
+// 통째로 사라지면 안 된다. 재발행분은 공항·본문·공역이 모두 같으므로 정상적으로 접힌다.
+function dedupeKey(n: NotamLike): string {
+  const body = notamBodyText(n).replace(/\s+/g, " ").trim().toUpperCase();
+  // 본문을 모르면(ecode·qcodeMean 둘 다 빔) 같은 내용인지 확인할 수 없다 → 접지 않는다.
+  // notamNo 를 키로 써서 각자 살려 둔다. "모름"을 "같음"으로 취급하면 안 된다.
+  if (!body) return `#${n.notamNo ?? Math.random()}`;
+  return [
+    (n.location ?? "").toUpperCase(),
+    body,
+    notamAirspaceKey(n) ?? "",
+  ].join("|");
+}
+
+export interface NotamDedupeResult<T> {
+  /** 본문 중복을 제거한 목록 — 같은 본문 중 유효개시가 가장 늦은 1건만 남는다. */
+  items: T[];
+  /** 남은 건의 notamNo → 같은 본문으로 묶인 총 건수(1이면 중복 없음). */
+  counts: Map<string, number>;
+}
+
+/**
+ * 같은 내용이 새 번호로 재발행된 NOTAM 을 1건으로 접는다.
+ *
+ * AIS 는 GPS RAIM 실효처럼 동일 문구를 매일 새 번호로 다시 낸다. 실측(RKSS→RKPC, 2026-08-04)
+ * 에서 저촉 90건 중 64건이 전부 "GPS RAIM OUTAGES NEW NOTAM TO FLW" 한 문구였고, 본문 기준
+ * 고유 건수는 23종이었다. 취소·교체분을 걷어내는 inForceNotams 와 같은 성격의 정리다.
+ */
+export function dedupeNotamBody<T extends NotamLike>(list: T[]): NotamDedupeResult<T> {
+  const keep = new Map<string, T>();
+  const counts = new Map<string, number>();
+  for (const n of list) {
+    const key = dedupeKey(n);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const prev = keep.get(key);
+    // 유효개시(YYMMDDhhmm 고정폭)가 늦은 쪽을 대표로 — 사전식 비교가 곧 시간순.
+    if (!prev || (n.effectiveStart ?? "") > (prev.effectiveStart ?? "")) {
+      keep.set(key, n);
+    }
+  }
+  const items = [...keep.values()];
+  const byNo = new Map<string, number>();
+  for (const [key, n] of keep) byNo.set(n.notamNo ?? "", counts.get(key) ?? 1);
+  return { items, counts: byNo };
+}
+
+/**
+ * 경로 저촉 NOTAM 표시 순서 — BE 가 정렬하지 않으므로 FE 가 정한다.
+ * 저촉(conflict=true) 우선 → 경고(warn) 우선 → 유효개시 빠른 순.
+ * effectiveStart 는 YYMMDDhhmm 고정폭이라 사전식 비교가 곧 시간순.
+ */
+export function compareNotamRoute(a: NotamLike, b: NotamLike): number {
+  const conflictRank = (n: NotamLike) => (n.conflict === false ? 1 : 0);
+  const d1 = conflictRank(a) - conflictRank(b);
+  if (d1 !== 0) return d1;
+  const levelRank = (n: NotamLike) =>
+    notamLevel(n.fullText ?? "") === "warn" ? 0 : 1;
+  const d2 = levelRank(a) - levelRank(b);
+  if (d2 !== 0) return d2;
+  return (a.effectiveStart ?? "").localeCompare(b.effectiveStart ?? "");
 }
 
 export interface NotamFeatureProps {
@@ -340,6 +551,12 @@ export interface NotamFeatureProps {
   level: "warn" | "info";
   color: string;
   lowAlt: string; // "1"=저고도 제한 공역(상한 < FL100), else "0"
+  /** "polygon"=E) 본문의 실제 구역, "circle"=Q라인 중심+반경 근사치 */
+  shape: string;
+  /** 공역 반경(m). 큰 원은 fill 을 옅게 해 배경 틴트처럼 읽히지 않게 하는 데 쓴다. */
+  radiusM: string;
+  /** 한 NOTAM 이 구역을 여럿 가질 때의 링 번호. 원은 항상 "0" */
+  ringIndex: string;
   items: string; // JSON.stringify(NotamItemSummary[]) — 클릭 팝업에서 파싱
   [key: string]: string; // mapbox feature.properties 인덱스 접근 허용
 }
@@ -349,7 +566,7 @@ export type NotamFeature = Feature<Polygon, NotamFeatureProps>;
 // AipNotam[] → 지도 원 Feature[]. 좌표 파싱 실패분 제외. bbox 주면 중심이 bbox 내인 것만.
 // window 주면 유효구간이 겹치는(active) NOTAM 만. 동일 좌표·반경은 원 하나로 dedup.
 export function buildNotamFeatures(
-  list: AipNotam[],
+  list: NotamLike[],
   bbox: [number, number, number, number] | null,
   window: NotamWindow | null = null,
 ): NotamFeature[] {
@@ -359,14 +576,22 @@ export function buildNotamFeatures(
       lat: number;
       lon: number;
       radiusM: number;
+      /** 실제 형상 링. 없으면 중심+반경으로 원을 그린다. */
+      rings: [number, number][][] | null;
       warn: boolean;
       maxUpper: number; // 그룹 내 상한 FL 최댓값 (저고도 판정용)
       items: NotamItemSummary[];
     }
   >();
-  for (const n of inForceNotams(list)) {
+  // 취소·교체분 제거 → 참고(저촉 아님) 제거 → 동일 본문 재발행분 접기.
+  // 셋 다 "같은 사실이 여러 건으로 보이는 것"을 정리하는 같은 성격의 단계다.
+  const deduped = dedupeNotamBody(conflictingOnly(inForceNotams(list)));
+  for (const n of deduped.items) {
     const g = parseQLine(n.fullText);
     if (!g) continue;
+    // E) 본문에 실제 구역이 적혀 있으면 그 형상으로 그린다(Q라인 원은 근사치).
+    // 파싱이 안 되면 rings 가 비고, 아래에서 Q라인 원으로 폴백한다.
+    const rings = parseBoundedPolygons(n.ecode || n.fullText);
     if (
       bbox &&
       (g.lon < bbox[0] || g.lon > bbox[2] || g.lat < bbox[1] || g.lat > bbox[3])
@@ -374,14 +599,19 @@ export function buildNotamFeatures(
       continue;
     if (window && !isNotamActive(n.fullText ?? "", window.fromMs, window.toMs))
       continue;
-    // 중심(소수4)+반경(m) 이 같으면 같은 공역으로 간주.
-    const key = airspaceKey(g.lat, g.lon, g.radiusM);
+    // 다각형이 있으면 그 형상 기준으로, 없으면 Q라인 원 기준으로 묶는다.
+    // (notamAirspaceKey 와 반드시 같은 규칙 — 어긋나면 목록→지도 강조가 조용히 죽는다)
+    // 다각형 건은 각자 자기 구역을 가지므로 원 그룹에 섞이지 않는다. 같은 원 안의
+    // 좌표 없는 NOTAM 들은 그대로 원으로 남아 누락되지 않는다.
+    const b = rings.length > 0 ? polygonBounds(rings[0]) : g;
+    const key = airspaceKey(b.lat, b.lon, b.radiusM);
     let grp = groups.get(key);
     if (!grp) {
       grp = {
-        lat: g.lat,
-        lon: g.lon,
-        radiusM: g.radiusM,
+        lat: b.lat,
+        lon: b.lon,
+        radiusM: b.radiusM,
+        rings: rings.length > 0 ? rings : null,
         warn: false,
         maxUpper: 0,
         items: [],
@@ -389,6 +619,7 @@ export function buildNotamFeatures(
       groups.set(key, grp);
     }
     const s = summarizeAipNotam(n);
+    s.dupCount = deduped.counts.get(n.notamNo ?? "") ?? 1;
     if (s.level === "warn") grp.warn = true;
     grp.maxUpper = Math.max(
       grp.maxUpper,
@@ -398,22 +629,32 @@ export function buildNotamFeatures(
   }
   const out: NotamFeature[] = [];
   for (const [key, grp] of groups) {
-    out.push({
-      type: "Feature",
-      geometry: {
-        type: "Polygon",
-        coordinates: [circleRing(grp.lat, grp.lon, grp.radiusM)],
-      },
-      properties: {
-        key,
-        count: String(grp.items.length),
-        location: grp.items[0]?.location ?? "",
-        level: grp.warn ? "warn" : "info",
-        color: grp.warn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR,
-        // 그룹 상한이 모두 FL100 미만이면 저고도 제한 공역(점선 강조).
-        lowAlt: grp.maxUpper < LOW_ALT_FL ? "1" : "0",
-        items: JSON.stringify(grp.items),
-      },
+    // 실제 구역(rings)이 있으면 그대로, 없으면 중심+반경 근사 원.
+    // 구역이 여러 개면 Polygon 여러 링이 아니라 MultiPolygon 이 맞지만, 소비처
+    // (mapbox fill/line, 하이라이트 필터)가 Polygon 하나를 전제하므로 링을 각각
+    // 별도 feature 로 낸다. key 는 같아 하이라이트는 함께 걸린다.
+    const shapes: [number, number][][] =
+      grp.rings ?? [circleRing(grp.lat, grp.lon, grp.radiusM)];
+    shapes.forEach((ring, i) => {
+      out.push({
+        type: "Feature",
+        geometry: { type: "Polygon", coordinates: [ring] },
+        properties: {
+          key,
+          count: String(grp.items.length),
+          location: grp.items[0]?.location ?? "",
+          level: grp.warn ? "warn" : "info",
+          color: grp.warn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR,
+          // 그룹 상한이 모두 FL100 미만이면 저고도 제한 공역(점선 강조).
+          lowAlt: grp.maxUpper < LOW_ALT_FL ? "1" : "0",
+          // "polygon" = E) 본문의 실제 구역, "circle" = Q라인 중심+반경 근사.
+          shape: grp.rings ? "polygon" : "circle",
+          radiusM: String(Math.round(grp.radiusM)),
+          // 같은 key 안에서 링을 구분(팝업 dedup 용). 원은 항상 0.
+          ringIndex: String(i),
+          items: JSON.stringify(grp.items),
+        },
+      });
     });
   }
   return out;

@@ -45,10 +45,14 @@ import { ktToKmh } from "@/lib/units";
 import {
   useAirportWeather,
   useAipNotamLocation,
+  useAipSources,
+  aipErrorReason,
   type HourlyWeatherPoint,
   type WindLevel,
   type WindLevelId,
 } from "@/services/weather";
+import { StatusBadge } from "@/components/common/status-badge";
+import { AIP_SOURCE_STATUS } from "@/lib/status";
 import {
   summarizeAipNotam,
   inForceNotams,
@@ -413,21 +417,27 @@ export function RouteForecastTimeBar({
           <span className="font-mono font-semibold tabular-nums">
             {date} {pad(hour)}:00
           </span>
-          {loading && (
-            <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-          )}
-          {!loading && error && (
-            <span
-              className="flex items-center gap-0.5 text-warning" // rate-limit 경고 → warning
-              title={t({
-                ko: "기상 데이터 일시 제한(요청 한도). 잠시 후 다시 시도됩니다.",
-                en: "Weather data rate-limited. Will retry shortly.",
-              })}
-            >
-              <AlertTriangle className="h-3 w-3" />
-              {t({ ko: "한도", en: "Limit" })}
-            </span>
-          )}
+          {/* 기상 격자 상태 — 지도 오버레이 로딩 표시 규약(아이콘 + 짧은 텍스트)에 맞춘다. */}
+          <span role="status" aria-live="polite" className="flex items-center">
+            {loading && (
+              <span className="flex items-center gap-1 text-muted-foreground">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                {t({ ko: "갱신 중", en: "Updating" })}
+              </span>
+            )}
+            {!loading && error && (
+              <span
+                className="flex items-center gap-0.5 text-warning" // rate-limit 경고 → warning
+                title={t({
+                  ko: "기상 데이터 일시 제한(요청 한도). 잠시 후 다시 시도됩니다.",
+                  en: "Weather data rate-limited. Will retry shortly.",
+                })}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                {t({ ko: "한도", en: "Limit" })}
+              </span>
+            )}
+          </span>
         </div>
         {/* 고도 레벨 선택 (바람 전용) */}
         {showLevel && (
@@ -673,6 +683,11 @@ function StationWeatherText({
     q: ReturnType<typeof useAirportWeather>,
   ) => {
     const raw = q.data?.rawText?.trim();
+    // BE 는 수집본이 없으면 200+null 이 아니라 503(AIP_503) + 사유 문장으로 응답한다
+    // (sync-api 2026-07-30). 사유를 버리지 않고 "정보 없음" 옆에 병기해 소스 장애인지
+    // '해당 공항 미발행'인지 화면에서 구분되게 한다.
+    // ApiError.message 는 503 에서 게이트웨이 고정 문구로 덮이므로 body 에서 읽는다.
+    const reason = aipErrorReason(q.error);
     return (
       <div className="grid grid-cols-[2.6rem_1fr] gap-x-2">
         <span className="pt-0.5 text-muted-foreground">{label}</span>
@@ -688,6 +703,11 @@ function StationWeatherText({
         ) : (
           <span className="text-muted-foreground">
             {t({ ko: "정보 없음", en: "No data" })}
+            {reason && (
+              <span className="mt-0.5 block break-words text-xs leading-snug text-warning">
+                {reason}
+              </span>
+            )}
           </span>
         )}
       </div>
@@ -702,6 +722,50 @@ function StationWeatherText({
       </p>
       {line("METAR", metar)}
       {line("TAF", taf)}
+    </div>
+  );
+}
+
+/**
+ * 외부 수집원(KMA/NOAA) 상태 — 기상 원문이 비었을 때 "코드 문제 vs 소스 장애" 를 가르는 진단 블록.
+ * 팝오버가 열릴 때만 조회한다. 조회 실패/빈 목록이면 구분선까지 통째로 감춘다.
+ */
+function AipSourceHealthBlock({ enabled }: { enabled: boolean }) {
+  const { t } = useLanguage();
+  const { data: sources = [], isLoading } = useAipSources(enabled);
+
+  if (isLoading) {
+    return (
+      <p className="inline-flex items-center gap-1 border-t border-border/50 pt-2 text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin" />
+        {t({ ko: "수집원 상태 확인 중", en: "Checking sources" })}
+      </p>
+    );
+  }
+  if (sources.length === 0) return null;
+
+  return (
+    <div className="space-y-1 border-t border-border/50 pt-2">
+      <p className="font-semibold">
+        {t({ ko: "수집원 상태", en: "Source status" })}
+      </p>
+      {sources.map((s, i) => (
+        <div key={s.source ?? i} className="flex items-center gap-1.5">
+          <StatusBadge
+            config={AIP_SOURCE_STATUS}
+            value={s.status}
+            className="h-5 px-1.5"
+          />
+          <span className="font-mono text-muted-foreground">
+            {s.source ?? "-"}
+          </span>
+          {s.status === "DOWN" && s.lastFailureReason && (
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              {s.lastFailureReason}
+            </span>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -745,6 +809,7 @@ export function RouteMetarTaf({
         {stations.map((s) => (
           <StationWeatherText key={s.code} station={s} enabled={open} />
         ))}
+        <AipSourceHealthBlock enabled={open} />
         <p className="max-w-[22rem] text-muted-foreground">
           {t({
             ko: "출처: 기상청(KMA) 항공기상. 공항 코드 기준 최신 관측/예보 원문.",

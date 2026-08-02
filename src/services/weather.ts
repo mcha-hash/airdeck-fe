@@ -1,5 +1,6 @@
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/types";
 import type { components } from "@/types/api";
 
 export interface HourlyWeatherPoint {
@@ -271,16 +272,77 @@ export function useForecastGrid(
   });
 }
 
-// ─── BE 외부 항공기상 / NOTAM (KMA 캐시) ──────────────────────────────────────
-// 위 Open-Meteo (시간별 기온·바람) 와 별개. 브리핑 시트의 METAR/TAF·NOTAM 섹션용.
-// BE: GET /api/v1/external/weather?icaoCode&dataType, GET /api/v1/external/notam?icaoCode.
-// 외부 API 실패 시 rawText/notams=null 로 응답 → 404 아님, skipErrorToast 로 toast 억제.
+// ─── BE 수집 METAR / TAF (AIP) ────────────────────────────────────────────────
+// 위 Open-Meteo (시간별 기온·바람) 와 별개. 브리핑 시트의 METAR/TAF 섹션용.
+// sync-api 2026-07-30: /external/weather (통합 WeatherResponse) 폐기 → 종류별 AIP endpoint
+// 로 분리. GET /api/v1/aip/metar/{icao} (AipMetar), GET /api/v1/aip/taf/{icao} (AipTaf) — 각각
+// 수집본 최신 1건. 원문 필드명이 비대칭(METAR=msgText, TAF=rawText) 이라 아래에서 정규화한다.
+// 값이 없으면 200+null 이 아니라 503 (AIP_503, 소스 실패 사유 포함) → skipErrorToast 로 억제하고
+// 호출부는 data 부재(= "정보 없음") 로 처리한다.
 
-export type WeatherResponse = components["schemas"]["WeatherResponse"];
-export type NotamResponse = components["schemas"]["NotamResponse"];
-export type NotamItem = components["schemas"]["NotamItem"];
+export type AipMetar = components["schemas"]["AipMetar"];
+export type AipTaf = components["schemas"]["AipTaf"];
 
 export type WeatherDataType = "METAR" | "TAF";
+
+/** METAR/TAF 원문 정규화 결과 — 두 AIP DTO 의 공통 표시 항목만 추린 것. */
+export interface AirportWeatherText {
+  icaoCode: string;
+  dataType: WeatherDataType;
+  rawText: string | null;
+  observedAt: string | null; // issueTime (발행/관측 시각)
+}
+
+/**
+ * AIP 503(AIP_503) 응답에 담긴 실패 사유 문장 추출.
+ *
+ * 주의: `ApiError.message` 를 쓰면 안 된다. `lib/api/client.ts` 의 `extractErrorMessage` 가
+ * 502/503/504 를 "앞단 프록시 게이트웨이 장애" 로 간주해 **body 를 파싱하기도 전에**
+ * "서버에 연결할 수 없습니다..." 고정 문구로 치환하기 때문이다. BE 가 보낸 실제 사유
+ * (어느 소스가 죽었는지 / '해당 공항 TAF 미발행')는 `ApiError.body` 에만 보존된다.
+ */
+export function aipErrorReason(err: unknown): string | undefined {
+  if (!(err instanceof ApiError)) return undefined;
+  const body = err.body;
+  if (typeof body === "string") return body.trim() || undefined;
+  if (!body || typeof body !== "object") return undefined;
+
+  const b = body as Record<string, unknown>;
+  if (typeof b.message === "string" && b.message.trim()) return b.message.trim();
+  if (b.error && typeof b.error === "object") {
+    const inner = (b.error as Record<string, unknown>).message;
+    if (typeof inner === "string" && inner.trim()) return inner.trim();
+  }
+  if (typeof b.error === "string" && b.error.trim()) return b.error.trim();
+  return undefined;
+}
+
+// ─── AIP 외부 수집원 상태 (진단) ──────────────────────────────────────────────
+// GET /api/v1/aip/sources — 소스별 UP/DOWN/UNKNOWN + 마지막 성공·실패 시각 + 실패 사유.
+// METAR/TAF 가 안 보일 때 "코드 버그 vs 외부 소스 장애" 를 화면에서 가르는 용도.
+// UNKNOWN 은 장애가 아니라 '기동 후 아직 시도 기록 없음'. 상태는 BE 메모리 보관이라 재기동 시 초기화된다.
+export type AipSourceHealth = components["schemas"]["AipSourceHealthResponse"];
+
+export const aipSourceKeys = {
+  all: ["aip-sources"] as const,
+};
+
+export async function fetchAipSources(): Promise<AipSourceHealth[]> {
+  return apiClient.get<AipSourceHealth[]>("/api/v1/aip/sources", {
+    skipErrorToast: true,
+  });
+}
+
+/** 수집원 상태 목록 — 진단 패널에서 열릴 때만(enabled) 조회. */
+export function useAipSources(enabled: boolean) {
+  return useQuery<AipSourceHealth[]>({
+    queryKey: aipSourceKeys.all,
+    queryFn: fetchAipSources,
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
 
 // 항로 기상 고정 인근 공항 세트 (수도권 운항 기준). 출발/도착 외 항로상 METAR 표시용.
 // 추후 운영자 설정화 가능 — 현재는 상수. 출발/도착과 중복되는 코드는 호출부에서 제외.
@@ -298,18 +360,33 @@ export const externalWeatherKeys = {
   all: ["external-weather"] as const,
   metarTaf: (icaoCode: string, dataType: WeatherDataType) =>
     [...externalWeatherKeys.all, icaoCode, dataType] as const,
-  notam: (icaoCode: string) =>
-    ["external-notam", icaoCode] as const,
 };
 
 export async function fetchAirportWeather(
   icaoCode: string,
   dataType: WeatherDataType
-): Promise<WeatherResponse> {
-  return apiClient.get<WeatherResponse>("/api/v1/external/weather", {
-    query: { icaoCode, dataType },
+): Promise<AirportWeatherText> {
+  const icao = encodeURIComponent(icaoCode);
+  if (dataType === "TAF") {
+    const taf = await apiClient.get<AipTaf>(`/api/v1/aip/taf/${icao}`, {
+      skipErrorToast: true,
+    });
+    return {
+      icaoCode,
+      dataType,
+      rawText: taf.rawText ?? null,
+      observedAt: taf.issueTime ?? null,
+    };
+  }
+  const metar = await apiClient.get<AipMetar>(`/api/v1/aip/metar/${icao}`, {
     skipErrorToast: true,
   });
+  return {
+    icaoCode,
+    dataType,
+    rawText: metar.msgText ?? null,
+    observedAt: metar.issueTime ?? null,
+  };
 }
 
 /** 공항 METAR/TAF 조회 — icaoCode (헬리포트 자연키) + dataType. */
@@ -317,7 +394,7 @@ export function useAirportWeather(
   icaoCode: string | null | undefined,
   dataType: WeatherDataType
 ) {
-  return useQuery<WeatherResponse>({
+  return useQuery<AirportWeatherText>({
     queryKey: externalWeatherKeys.metarTaf(icaoCode ?? "", dataType),
     queryFn: () => fetchAirportWeather(icaoCode as string, dataType),
     enabled: Boolean(icaoCode),
@@ -326,27 +403,9 @@ export function useAirportWeather(
   });
 }
 
-export async function fetchNotam(icaoCode: string): Promise<NotamResponse> {
-  return apiClient.get<NotamResponse>("/api/v1/external/notam", {
-    query: { icaoCode },
-    skipErrorToast: true,
-  });
-}
-
-/** NOTAM 조회 — icaoCode (공항/FIR 코드, 예: RKRR). */
-export function useNotam(icaoCode: string | null | undefined) {
-  return useQuery<NotamResponse>({
-    queryKey: externalWeatherKeys.notam(icaoCode ?? ""),
-    queryFn: () => fetchNotam(icaoCode as string),
-    enabled: Boolean(icaoCode),
-    staleTime: 10 * 60_000,
-    retry: false,
-  });
-}
-
 // ─── AIP 수집 NOTAM (구조화 — Q라인 좌표 포함, 지도 공역 오버레이용) ────────────
-// /external/notam(정제 텍스트, 좌표 없음)과 달리 fullText(Q라인)·qcode·location 을 담아
-// 좌표+반경 파싱이 가능하다. FIR(RKRR) 조회 시 공역 전체(공항 NOTAM 포함) 반환.
+// fullText(Q라인)·qcode·location 을 담아 좌표+반경 파싱이 가능하다.
+// FIR(RKRR) 조회 시 공역 전체(공항 NOTAM 포함) 반환.
 export type AipNotam = components["schemas"]["AipNotam"];
 
 export const aipNotamKeys = {
@@ -371,6 +430,79 @@ export function useAipNotamFir(fir: string, enabled: boolean) {
     queryKey: aipNotamKeys.fir(fir),
     queryFn: () => fetchAipNotam({ fir }),
     enabled: enabled && Boolean(fir),
+    staleTime: 30 * 60_000,
+    gcTime: 60 * 60_000,
+    retry: false,
+  });
+}
+
+// ─── 경로 저촉 NOTAM (POST /aip/notam/route) ─────────────────────────────────
+// 비행 순서대로의 지점(출발→경유→도착)을 보내면 BE 가 3조건(항로 회랑·시각 겹침·
+// 항로 영향 항목)으로 판정해 저촉(conflict=true)과 참고(false)만 돌려준다.
+// 경로와 무관한 건은 애초에 응답에 없다 → FIR 전체를 받아 FE 가 거르던 방식을 대체.
+export type NotamRouteItem = components["schemas"]["NotamRouteResponse"];
+export type NotamRoutePoint = components["schemas"]["Point"];
+
+/** 항로 회랑 반경(NM). BE 기본값과 동일 — 헬기 단거리 적정성은 실측 후 조정 예정. */
+export const NOTAM_CORRIDOR_NM = 30;
+
+/**
+ * 운항일 + "HH:mm[:ss]" → 경로 저촉 조회용 KST date-time 문자열.
+ * BE 안내 예시가 오프셋 없는 로컬 표기("2026-07-28T09:00")라 그대로 맞춘다.
+ * Date 객체를 거치지 않는다 — 브라우저 타임존이 개입해 어긋날 수 있어서다.
+ */
+export function kstDateTime(
+  date: string | undefined,
+  time: string | undefined,
+): string | undefined {
+  if (!date || !time) return undefined;
+  const m = /^(\d{2}):(\d{2})/.exec(time);
+  return m ? `${date}T${m[1]}:${m[2]}` : undefined;
+}
+
+export const notamRouteKeys = {
+  all: ["aip-notam-route"] as const,
+  route: (date: string, corridorNm: number, points: NotamRoutePoint[]) =>
+    [
+      ...notamRouteKeys.all,
+      date,
+      corridorNm,
+      // forecastGridKeys 와 동일 규칙 — 객체 참조 대신 primitive 로 직렬화해 키를 안정화.
+      // (매 렌더 새 배열이 와도 같은 좌표·시각이면 refetch 하지 않는다)
+      points
+        .map(
+          (p) =>
+            `${p.code ?? ""}:${p.latitude.toFixed(4)},${p.longitude.toFixed(4)}:${p.takeoffTime ?? ""}:${p.landingTime ?? ""}`,
+        )
+        .join("|"),
+    ] as const,
+};
+
+export async function fetchNotamRoute(body: {
+  date: string;
+  corridorNm?: number;
+  points: NotamRoutePoint[];
+}): Promise<NotamRouteItem[]> {
+  return apiClient.post<NotamRouteItem[]>("/api/v1/aip/notam/route", body, {
+    skipErrorToast: true,
+  });
+}
+
+/**
+ * 경로 저촉 NOTAM — 지도 공역 원·브리핑 시트 공용.
+ * points 는 최소 2개(출발·도착)여야 하며 미만이면 조회하지 않는다.
+ */
+export function useNotamRoute(
+  date: string | undefined,
+  points: NotamRoutePoint[],
+  enabled: boolean,
+  corridorNm: number = NOTAM_CORRIDOR_NM,
+) {
+  return useQuery<NotamRouteItem[]>({
+    queryKey: notamRouteKeys.route(date ?? "", corridorNm, points),
+    queryFn: () =>
+      fetchNotamRoute({ date: date as string, corridorNm, points }),
+    enabled: enabled && Boolean(date) && points.length >= 2,
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,
     retry: false,

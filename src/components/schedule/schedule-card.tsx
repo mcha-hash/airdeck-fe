@@ -59,12 +59,18 @@ function computeDurationHHMM(startStr: string, endStr: string): string {
 
 interface ScheduleCardProps {
   schedule: Schedule;
+  /**
+   * 브리핑 보유 여부 판정용 id. 브리핑은 연결편이면 1편째 스케줄에만 저장되므로
+   * 호출부가 앵커 레그의 briefingSheetId 를 넘긴다. 미지정 시 자기 것을 쓴다.
+   */
+  briefingId?: string | null;
   isSelected: boolean;
   onSelect: (schedule: Schedule) => void;
 }
 
 export function ScheduleCard({
   schedule,
+  briefingId,
   isSelected,
   onSelect,
 }: ScheduleCardProps) {
@@ -180,7 +186,7 @@ export function ScheduleCard({
             <DocsChips
               fplId={schedule.fplId}
               wbId={schedule.wbId}
-              briefingId={schedule.briefingSheetId}
+              briefingId={briefingId ?? schedule.briefingSheetId}
             />
             {schedule.reservationContractId ? (
               <Badge

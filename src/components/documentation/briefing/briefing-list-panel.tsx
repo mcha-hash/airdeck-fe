@@ -9,6 +9,7 @@ import {
   useDeleteDocument,
 } from "@/services/documents";
 import { useScheduleList, type Schedule } from "@/services/schedule";
+import { collectTripLegs } from "@/lib/trip-legs";
 import { BriefingCard } from "./briefing-card";
 import { BriefingFilters } from "./briefing-filters";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -16,7 +17,13 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BookOpen, LayoutList, TableOfContents, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  LayoutList,
+  Link2,
+  TableOfContents,
+  Trash2,
+} from "lucide-react";
 import { type ColumnDef } from "@/components/common/data-table";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -33,6 +40,14 @@ type DocGroup = {
   scheduleId: string;
   scheduleNo: string;
   docs: Document[];
+  /**
+   * 이 브리핑이 덮는 연결편 레그 수 (단독편·미확정편은 undefined).
+   * 브리핑은 연결편 1편째 스케줄에만 저장되므로, 목록에는 1편째 번호만 뜬다.
+   * 2편째 이후 번호로 찾는 사용자가 "없다"고 오해하지 않도록 범위를 병기한다.
+   */
+  tripLegCount?: number;
+  /** 연결편 마지막 레그의 스케줄 번호 — "OP-…-005 ~ -008" 표기용 */
+  tripLastScheduleNo?: string;
 };
 
 // filteredDocs 를 scheduleId 별로 묶어 그룹 배열로 변환
@@ -49,6 +64,8 @@ function groupBySchedule(
     map.set(key, arr);
   }
   const groups: DocGroup[] = [];
+  // 그룹마다 새로 spread 하면 (그룹수 × 스케줄수) 가 된다 — 한 번만 만든다.
+  const allSchedules = [...scheduleById.values()];
   for (const [scheduleId, list] of map) {
     // 그룹 내 정렬: version desc
     list.sort((a, b) => (b.version ?? 0) - (a.version ?? 0));
@@ -57,7 +74,16 @@ function groupBySchedule(
       scheduleId === "__orphan__"
         ? t({ ko: "기타", en: "Others" })
         : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
-    groups.push({ scheduleId, scheduleNo, docs: list });
+    // 같은 trip 의 레그 — collectTripLegs 와 동일 기준(tripId + legSequence).
+    // 레그가 1개뿐이면(단독편, 또는 OFP 만 만든 1-leg trip) 빈 배열이라 병기하지 않는다.
+    const legs = collectTripLegs(allSchedules, schedule);
+    groups.push({
+      scheduleId,
+      scheduleNo,
+      docs: list,
+      tripLegCount: legs.length > 1 ? legs.length : undefined,
+      tripLastScheduleNo: legs[legs.length - 1]?.scheduleNo ?? undefined,
+    });
   }
   // 그룹 정렬: scheduleNo asc, orphan 은 맨 뒤
   groups.sort((a, b) => {
@@ -301,8 +327,11 @@ export function BriefingListPanel() {
             // 그리드뷰 — scheduleId 기반 섹션 헤더 그룹핑 (WB 컨벤션: 자체 table)
             (() => {
               const groups = groupBySchedule(filteredDocs, scheduleById, t);
+              // 테이블 최소폭이 데이터 컬럼 합(약 670px, 파일명 200px 포함)으로 정해져
+              // 좁은 패널 폭에서는 우측 컬럼이 잘린다. overflow-hidden 이면 스크롤로
+              // 복구할 수도 없어 내용이 영영 안 보이므로 가로 스크롤을 허용한다.
               return (
-                <div className="bg-background rounded-lg overflow-hidden border border-border">
+                <div className="bg-background rounded-lg overflow-x-auto border border-border">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-b border-border">
                       <tr>
@@ -335,6 +364,27 @@ export function BriefingListPanel() {
                                     <span className="font-mono text-xs text-muted-foreground font-normal">
                                       {groupSchedule.callsign}
                                     </span>
+                                  )}
+                                  {/* 연결편 브리핑은 1편째에만 저장된다 — 덮는 범위를 병기해
+                                      2편째 이후 번호로 찾는 사용자가 헤매지 않게 한다.
+                                      좁아지면 스케줄 번호 범위부터 줄어들고, 개정본 배지는 지킨다. */}
+                                  {group.tripLegCount && (
+                                    <Badge
+                                      variant="outline"
+                                      className="gap-1 border-info/20 bg-info/10 text-xs font-normal text-info"
+                                    >
+                                      <Link2 className="h-3 w-3" />
+                                      {t({
+                                        ko: `연결편 ${group.tripLegCount}편`,
+                                        en: `${group.tripLegCount} legs`,
+                                      })}
+                                      {group.tripLastScheduleNo && (
+                                        <span className="font-mono">
+                                          {group.scheduleNo} ~{" "}
+                                          {group.tripLastScheduleNo}
+                                        </span>
+                                      )}
+                                    </Badge>
                                   )}
                                   <span className="text-muted-foreground">·</span>
                                   <Badge variant="outline" className="font-mono text-xs">

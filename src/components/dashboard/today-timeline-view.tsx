@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { FLEET_STATUS } from "@/lib/status";
 import { getBarColor } from "@/components/common/timeline-primitives";
 import { isConfirmationOverdue } from "@/lib/schedule-delay";
+import { collectTripChains } from "@/lib/trip-legs";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatLocalTime, type Schedule } from "@/services/schedule";
 import type { Aircraft } from "@/services/aircraft";
@@ -64,6 +65,10 @@ const TIME_MARKERS = [6, 8, 10, 12, 14, 16, 18, 20, 22];
 const TIMELINE_START_MIN = TIMELINE_START_HOUR * 60;
 const TIMELINE_END_MIN = TIMELINE_END_HOUR * 60;
 const TIMELINE_TOTAL_MIN = TIMELINE_HOURS * 60;
+
+// 아주 짧은 편도 보이도록 하는 막대 최소 폭(%). 커넥터 시작점도 같은 값을 써야
+// 막대 우측 끝과 어긋나지 않는다.
+const MIN_BAR_WIDTH_PCT = 1.5;
 
 // 일출=주황, 일몰=인디고. weather strip 마커와 동일 색.
 const SUNRISE_COLOR = "oklch(0.78 0.16 70)";
@@ -412,6 +417,44 @@ function TimelineHeader({
   );
 }
 
+interface RowConnector {
+  key: string;
+  leftPct: number;
+  widthPct: number;
+}
+
+/**
+ * 연결편(trip) 레그 사이의 지상 대기 구간을 커넥터 좌표로 변환한다.
+ *
+ * 판정 기준은 BE 정본인 tripId + legSequence — collectTripLegs 와 같다. 기체축
+ * 휴리스틱(computeConnectedFlights)과 달리 같은 기체의 무관한 자체·정기 운항이
+ * 우연히 이어져도 묶이지 않는다.
+ *
+ * 시간축 밖으로 잘린 편(toBar 에서 clip)은 잘린 막대 끝이 기준이 되므로 화면 안에서
+ * 자연스럽게 이어진다. 축 밖으로 완전히 벗어나 막대가 없는 레그는 자연히 빠진다.
+ */
+function buildRowConnectors(row: TimelineRow): RowConnector[] {
+  if (row.flights.length < 2) return [];
+  const barBySchedule = new Map(row.flights.map((b) => [b.schedule, b]));
+  const out: RowConnector[] = [];
+  for (const legs of collectTripChains(row.flights.map((b) => b.schedule))) {
+    legs.slice(0, -1).forEach((leg, i) => {
+      const prev = barBySchedule.get(leg);
+      const next = barBySchedule.get(legs[i + 1]);
+      if (!prev || !next) return;
+      const prevEnd = prev.leftPct + Math.max(prev.widthPct, MIN_BAR_WIDTH_PCT);
+      const gap = next.leftPct - prevEnd;
+      if (gap <= 0) return;
+      out.push({
+        key: `${leg.tripId}-${leg.legSequence ?? i}`,
+        leftPct: prevEnd,
+        widthPct: gap,
+      });
+    });
+  }
+  return out;
+}
+
 function TimelineRowView({
   row,
   rowIndex,
@@ -421,6 +464,7 @@ function TimelineRowView({
 }) {
   const { t } = useLanguage();
   const dim = isDimAircraftStatus(row.aircraftStatus);
+  const connectors = buildRowConnectors(row);
 
   return (
     <div
@@ -457,6 +501,19 @@ function TimelineRowView({
         })}
 
         <div className="absolute inset-0 rounded-md bg-muted/20" aria-hidden />
+
+        {/* 연결편 커넥터 — 이어 운항하는 편들 사이를 막대 세로중심에 맞춘 선 + 양끝
+            눈금으로 잇는다(기단 스케줄과 동일한 형태). 막대보다 DOM 상 앞에 두면
+            자연 순서로 막대가 위에 깔리므로 여기선 z-index 를 따로 주지 않는다. */}
+        {connectors.map((c) => (
+          <div
+            key={`conn-${c.key}`}
+            data-testid={`today-connector-${c.key}`}
+            className="pointer-events-none absolute top-1/2 -translate-y-1/2 border-t border-muted-foreground/90 before:absolute before:top-1/2 before:left-0 before:h-3 before:w-0.5 before:-translate-y-1/2 before:bg-muted-foreground after:absolute after:top-1/2 after:right-0 after:h-3 after:w-0.5 after:-translate-y-1/2 after:bg-muted-foreground"
+            style={{ left: `${c.leftPct}%`, width: `${c.widthPct}%` }}
+            aria-hidden
+          />
+        ))}
 
         {row.flights.map((bar) => (
           <FlightBarView
@@ -517,7 +574,7 @@ function FlightBarView({
       )}
       style={{
         left: `${leftPct}%`,
-        width: `${Math.max(widthPct, 1.5)}%`,
+        width: `${Math.max(widthPct, MIN_BAR_WIDTH_PCT)}%`,
         // 지연 동안 시작 상태(투명)를 유지하도록 backwards — 그래야 깜빡임이 없다.
         animationDelay: enterDelayMs ? `${enterDelayMs}ms` : undefined,
         animationFillMode: enterDelayMs ? "backwards" : undefined,

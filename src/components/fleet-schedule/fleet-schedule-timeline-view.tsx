@@ -81,11 +81,7 @@ import {
   normalizeWrappedDiff,
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
-import { computeConnectedFlights } from "@/lib/connected-flights";
-import { collectTripLegs } from "@/lib/trip-legs";
-
-// 연결편 커넥터 옵션 — 셀은 이미 (기체, 날짜) 단일 스코프라 그룹 키는 상수 하나면 충분.
-const CELL_CONNECTOR_OPTS = { keyOf: () => ["_"] } as const;
+import { collectTripChains, collectTripLegs } from "@/lib/trip-legs";
 
 // 그룹(멀티선택) 이동 멤버 — 시각-only 동시 shift 대상. 각자 자기 행·날짜·허용범위 보유.
 interface GroupMember {
@@ -1900,14 +1896,9 @@ export function FleetScheduleTimelineView({
                       const daySchedules =
                         schedulesByAircraft[regNo]?.[dateStr] ?? [];
                       const hourMarkers = getHourMarkers(durationDays);
-                      // 연결편 체인 — 커넥터 렌더 + 승무원 배지 통합에 공용.
-                      const cellChains = computeConnectedFlights(
-                        daySchedules,
-                        CELL_CONNECTOR_OPTS,
-                      );
+                      // 연결편 체인 — 커넥터 렌더용. BE 정본 tripId + legSequence 기준.
+                      const cellChains = collectTripChains(daySchedules);
                       // 연결편의 승무원 배지는 첫(대표) 편에만 1개 표시하고 나머지는 억제한다.
-                      // 판정 기준은 배정 전파 범위와 같은 tripId — 커넥터(cellChains)는 시각적
-                      // 연속성 기준이라 범위가 달라, 그걸 쓰면 trip 밖 레그의 결손 배지가 잘못 숨는다.
                       const suppressedCrewBadgeIds = new Set<string>();
                       const crewChainLegsByLeadId = new Map<
                         string,
@@ -2048,15 +2039,14 @@ export function FleetScheduleTimelineView({
                             },
                           )}
 
-                          {/* 연결편 커넥터 — 같은 기체가 이어 운항(이전 편 도착 = 다음 편 출발)하는
-                              편들 사이를 중립 점선으로 잇는다. bar 는 overflow-hidden 이라 셀 직속 absolute.
+                          {/* 연결편 커넥터 — 확정된 연결편(trip)의 레그 사이를 중립 점선으로
+                              잇는다. bar 는 overflow-hidden 이라 셀 직속 absolute.
                               바 세로중심(top-1/2)에 정렬, pointer-events-none, 바(z-10)보다 아래(z-[7]). */}
                           {cellChains
-                            .filter((chain) => chain.isMultiLeg)
-                            .flatMap((chain) =>
-                              chain.legs.slice(0, -1).map((leg, i) => {
+                            .flatMap((legs) =>
+                              legs.slice(0, -1).map((leg, i) => {
                                 const prev = getBarStyles(leg);
-                                const next = getBarStyles(chain.legs[i + 1]);
+                                const next = getBarStyles(legs[i + 1]);
                                 const prevEnd =
                                   prev.startMinutes + prev.durationMinutes;
                                 const gap = next.startMinutes - prevEnd;

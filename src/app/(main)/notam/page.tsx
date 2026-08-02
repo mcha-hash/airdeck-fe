@@ -24,6 +24,7 @@ import {
   isNotamActive,
   notamActiveWindow,
   notamAirspaceKey,
+  notamBodyText,
   notamLevel,
   type NotamWindow,
 } from "@/lib/notam-geo";
@@ -102,9 +103,11 @@ export default function NotamPage() {
         );
       }
       if (searchQuery) {
+        // 본문은 ecode 가 비면 qcodeMean 으로 폴백해 표시되므로(notamBodyText),
+        // 검색 대상도 같아야 한다. 아니면 화면에 보이는 문자열이 검색에 안 잡힌다.
         list = list.filter(
           (n) =>
-            (n.ecode ?? "").toLowerCase().includes(searchQuery) ||
+            notamBodyText(n).toLowerCase().includes(searchQuery) ||
             (n.notamNo ?? "").toLowerCase().includes(searchQuery),
         );
       }

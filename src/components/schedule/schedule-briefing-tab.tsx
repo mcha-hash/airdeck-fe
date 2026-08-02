@@ -14,6 +14,7 @@ import {
   X,
   ExternalLink,
   ChevronDown,
+  Link2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -35,9 +36,15 @@ import {
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   useScheduleDetail,
+  useScheduleList,
   useUpsertBriefing,
   useConfirmBriefing,
   useBriefingVersions,
@@ -52,13 +59,20 @@ import { useFlightplan } from "@/services/flightplan";
 import { useAircraftDetail } from "@/services/aircraft";
 import {
   fetchAirportWeather,
-  fetchAipNotam,
+  fetchNotamRoute,
+  kstDateTime,
   ENROUTE_WEATHER_STATIONS,
+  NOTAM_CORRIDOR_NM,
+  type NotamRoutePoint,
 } from "@/services/weather";
+import { useHeliportList } from "@/services/heliport";
+import { toRoutePoint } from "@/lib/route-point";
+import { collectTripLegs } from "@/lib/trip-legs";
 import {
+  compareNotamRoute,
+  conflictingOnly,
+  dedupeNotamBody,
   inForceNotams,
-  isNotamActive,
-  notamActiveWindow,
   summarizeAipNotam,
 } from "@/lib/notam-geo";
 import { buildIcaoFplMessage } from "@/lib/flightplan-icao";
@@ -187,19 +201,56 @@ function ChartUploadSlot({
 export function ScheduleBriefingTab({ scheduleId }: Props) {
   const { t } = useLanguage();
   const scheduleDetail = useScheduleDetail(scheduleId);
-  const confirmMutation = useConfirmBriefing(scheduleId);
+  const sched = scheduleDetail.data;
+
+  // 연결편 레그 — OFP·승무원 탭과 동일한 쿼리 파라미터라 react-query 캐시를 공유한다(추가 네트워크 없음).
+  // tripId 가 없는 단독편이면 collectTripLegs 가 빈 배열을 반환한다.
+  const tripQuery = useScheduleList(
+    sched?.tripId && sched?.flightDate
+      ? {
+          startDate: sched.flightDate,
+          endDate: sched.flightDate,
+          aircraftId: sched.aircraftId,
+        }
+      : {},
+    { enabled: Boolean(sched?.tripId && sched?.flightDate) },
+  );
+  const tripLegs = collectTripLegs(tripQuery.data ?? [], sched);
+
+  // 브리핑은 그날 연결편 전체를 한 번에 하므로 문서 1건만 남긴다 → 연결편이면 1편째(legSequence=1)
+  // 스케줄 id 를 문서 키로 쓴다. 단독편(tripLegs 빈 배열)은 자기 자신 = 기존 동작과 동일.
+  // 앵커가 확정되기 전(=상세·레그 목록 로딩 중)에는 undefined 로 두어 잘못된 키로 조회·저장되는 것을 막는다.
+  // useScheduleList 에 placeholderData 가 있어 스케줄 전환 직후 이전 파라미터의 목록이
+  // isPending:false 로 남으므로 isPlaceholderData 도 미해결로 본다.
+  const tripPending =
+    Boolean(sched?.tripId && sched?.flightDate) &&
+    (tripQuery.isPending || tripQuery.isPlaceholderData);
+  // 조회 실패는 "연결편 아님" 이 아니라 "아직 모름" 이다. 자기 자신으로 폴백하면 연결편
+  // 2편째에 두 번째 브리핑 문서가 조용히 생기므로, 실패 시엔 앵커를 확정하지 않고 안내한다.
+  const anchorFailed =
+    scheduleDetail.isError ||
+    (Boolean(sched?.tripId && sched?.flightDate) && tripQuery.isError);
+  const anchorResolved =
+    !anchorFailed && !scheduleDetail.isPending && !tripPending;
+  const briefingKey = anchorResolved
+    ? (tripLegs[0]?.id ?? scheduleId)
+    : undefined;
+
+  const confirmMutation = useConfirmBriefing(briefingKey ?? scheduleId);
 
   // Briefing 데이터 버전 이력 — 헤더 버전 Select(데이터 수) source (FPL/W&B 컨벤션).
-  const versionsQuery = useBriefingVersions(scheduleId);
+  const versionsQuery = useBriefingVersions(briefingKey);
   // Briefing PDF 문서 이력 — 헤더 PDF popover(PDF 수) source.
-  const historyQuery = useDocumentList("briefing-sheet", scheduleId);
+  const historyQuery = useDocumentList("briefing-sheet", briefingKey);
 
   // FPL 요약 + ATS FPL 전문 — PDF §1 운항 정보 섹션용 (내부 도메인)
   const fplQuery = useFlightplan(scheduleId);
   // 항공기 마스터 — ICAO Item 9 기종(aircraftModel) lookup
   const aircraftQuery = useAircraftDetail(scheduleDetail.data?.aircraftId);
+  // NOTAM 경로 저촉 조회에 출발·도착 좌표가 필요하다(코드만으론 안 됨).
+  const heliportsQuery = useHeliportList({});
 
-  // PDF 미리보기·업로드 — /documents/briefing-sheet (scheduleId key)
+  // PDF 미리보기·업로드 — /documents/briefing-sheet (briefingKey 기준)
   const uploadMutation = useUploadDocument("briefing-sheet");
   const [previewOpen, setPreviewOpen] = React.useState(false);
   // 업로드 파일명 suffix — 기존 문서 수 + 1
@@ -241,9 +292,13 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
   );
 
   // briefing-sheets 리소스는 전부 scheduleId 키 (PUT /briefing-sheets/{scheduleId}).
+  // 연결편이면 그 키가 1편째 스케줄 id (briefingKey).
   // 존재(versions 비어있지 않음)하면 PUT, 아니면 POST. 이전 briefingSheetId(FK) PUT 은 404 원인.
-  const existingBriefingId = sortedVersions.length > 0 ? scheduleId : undefined;
-  const upsertMutation = useUpsertBriefing(scheduleId, existingBriefingId);
+  const existingBriefingId = sortedVersions.length > 0 ? briefingKey : undefined;
+  const upsertMutation = useUpsertBriefing(
+    briefingKey ?? scheduleId,
+    existingBriefingId,
+  );
 
   const [form, setForm] = React.useState<BriefingCreateRequest>({});
   // 사용자가 폼을 편집 중인지 — true 면 BE refetch 가 form 을 덮지 않음.
@@ -260,14 +315,15 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     notam: "",
   });
 
-  // scheduleId 변경 시 폼·상태 즉시 리셋 — 이전 스케줄 데이터 누수 방지.
+  // scheduleId·문서 키 변경 시 폼·상태 즉시 리셋 — 이전 스케줄/문서 데이터 누수 방지.
+  // (앵커가 뒤늦게 1편째로 바뀌면 폼이 다른 문서를 대상으로 남는 것을 막는다)
   React.useEffect(() => {
     setForm({});
     setDirty(false);
     setFormHydrated(false);
     setSelectedVersion(undefined);
     versionSwitchRef.current = null;
-  }, [scheduleId]);
+  }, [scheduleId, briefingKey]);
 
   // 선택 version 의 브리핑으로 폼 hydrate. 편집 중(dirty)이면 덮지 않음 — 명시적 version 전환은 우회.
   React.useEffect(() => {
@@ -332,6 +388,8 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
   }
 
   const handleSave = async () => {
+    // 앵커 미확정 구간에서는 저장 금지 — 잘못된 키로 문서가 생기는 것을 차단.
+    if (!briefingKey) return;
     try {
       await upsertMutation.mutateAsync(form);
       setDirty(false);
@@ -385,6 +443,41 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
       >
         {/* 좌측: 버전 Select + Save + 확정 — 편집 흐름의 primary 액션 */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* 연결편 2편째 이후 안내 — 브리핑은 1편째 스케줄에 1건으로 저장됨 */}
+          {/* 배지가 길면 액션 바가 한 줄 더 밀린다 — 라벨은 짧게 두고 1편째 스케줄 번호는
+              툴팁으로 뺀다(§7 툴팁 컨벤션: 밝은 popover 톤 · side=top · hideArrow). */}
+          {briefingKey && briefingKey !== scheduleId && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge
+                  variant="outline"
+                  className="h-8 shrink-0 gap-1.5 border-info/20 bg-info/10 px-2.5 text-info"
+                  data-testid="briefing-trip-anchor-badge"
+                  // 배지는 span 이라 기본적으로 포커스를 못 받는다 → 키보드로도 툴팁을 열 수
+                  // 있게 하고, 툴팁이 안 열리는 터치 환경을 위해 전체 문구를 aria-label 로 남긴다.
+                  tabIndex={0}
+                  aria-label={t({
+                    ko: `연결편 전체가 브리핑 1건을 공유합니다 — 1편째(${tripLegs[0]?.scheduleNo ?? ""})에 저장됩니다`,
+                    en: `All legs share one briefing — stored on leg 1 (${tripLegs[0]?.scheduleNo ?? ""})`,
+                  })}
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  {t({ ko: "연결편 브리핑", en: "Trip briefing" })}
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent
+                side="top"
+                hideArrow
+                className="bg-popover text-popover-foreground border border-border shadow-md"
+              >
+                {t({
+                  ko: `연결편 전체가 브리핑 1건을 공유합니다 — 1편째(${tripLegs[0]?.scheduleNo ?? ""})에 저장됩니다`,
+                  en: `All legs share one briefing — stored on leg 1 (${tripLegs[0]?.scheduleNo ?? ""})`,
+                })}
+              </TooltipContent>
+            </Tooltip>
+          )}
+
           {/* Briefing 데이터 버전 선택 — useBriefingVersions 결과 사용 */}
           <Select
             value={
@@ -478,7 +571,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             variant="outline"
             size="sm"
             onClick={handleSave}
-            disabled={upsertMutation.isPending}
+            disabled={upsertMutation.isPending || !briefingKey}
             data-testid="briefing-save-button"
           >
             {upsertMutation.isPending ? (
@@ -510,7 +603,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
 
         {/* 우측: PDF popover + Preview PDF — 출력 액션 그룹 (FPL/W&B 컨벤션 동일) */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* PDF 첨부 파일 목록 Popover — useDocumentList("briefing-sheet", scheduleId) 사용 */}
+          {/* PDF 첨부 파일 목록 Popover — useDocumentList("briefing-sheet", briefingKey) 사용 */}
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -574,7 +667,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                     <a
                       href={getDocumentFileUrl(
                         "briefing-sheet",
-                        scheduleId,
+                        briefingKey ?? scheduleId,
                         doc.version,
                       )}
                       target="_blank"
@@ -594,6 +687,8 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             type="button"
             size="sm"
             onClick={() => setPreviewOpen(true)}
+            // 앵커 미확정 구간에서는 미리보기도 금지 — 앵커가 아닌 편명·레그로 PDF 가 만들어진다.
+            disabled={!briefingKey}
             data-testid="briefing-preview-pdf-button"
             title={t({
               ko: "브리핑 시트 PDF 미리보기 (다운로드·업로드 가능)",
@@ -608,7 +703,32 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
 
       {/* sticky 헤더 아래 스크롤 영역 */}
       <div className="space-y-4 pt-4 pb-4">
-        {versionsQuery.isPending ? (
+        {anchorFailed ? (
+          // 앵커(문서 키) 확정 실패 — 잘못된 키로 중복 문서가 생기지 않도록 폼 자체를 열지 않는다.
+          <div
+            className="rounded-md border border-destructive/30 bg-destructive/5 p-6 text-center"
+            data-testid="briefing-anchor-error"
+          >
+            <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-destructive" />
+            <p className="mb-3 text-sm text-muted-foreground">
+              {t({
+                ko: "스케줄 정보를 불러오지 못해 브리핑을 열 수 없습니다.",
+                en: "Failed to load schedule info — briefing cannot be opened.",
+              })}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void scheduleDetail.refetch();
+                void tripQuery.refetch();
+              }}
+              data-testid="briefing-anchor-retry"
+            >
+              {t({ ko: "다시 시도", en: "Retry" })}
+            </Button>
+          </div>
+        ) : versionsQuery.isPending ? (
           <div className="space-y-4" data-testid="briefing-loading">
             <Skeleton className="h-12 rounded-md" />
             <div className="rounded-lg border p-4 space-y-3">
@@ -851,12 +971,14 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           en: "Auto-generated from current briefing. Preview, then download or upload directly to BE.",
         })}
         generateBlob={async () => {
-          const sched = scheduleDetail.data;
           const fpl = fplQuery.data;
-          const depHeli = sched?.departureHeliportId;
-          const arrHeli = sched?.arrivalHeliportId;
+          // PDF 대상 레그 — 연결편이면 trip 전체(legSequence 순), 단독편이면 이 스케줄 1건.
+          const pdfLegs = tripLegs.length > 0 ? tripLegs : sched ? [sched] : [];
+          // 구간·기상·NOTAM 은 trip 전체 기준 — 출발지는 1편째, 도착지는 마지막 레그.
+          const depHeli = pdfLegs[0]?.departureHeliportId;
+          const arrHeli = pdfLegs[pdfLegs.length - 1]?.arrivalHeliportId;
 
-          // 기상 조회 대상 — 출발 · 도착 · 항로 고정 공항(서로 중복 제외).
+          // 기상 조회 대상 — 레그별 출발 · 도착 · 항로 고정 공항(서로 중복 제외).
           const wxStations: { icao: string; label?: string }[] = [];
           const pushStation = (
             icao: string | null | undefined,
@@ -865,14 +987,46 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             if (!icao || wxStations.some((s) => s.icao === icao)) return;
             wxStations.push({ icao, label });
           };
-          pushStation(depHeli);
-          pushStation(arrHeli);
+          for (const leg of pdfLegs) {
+            pushStation(leg.departureHeliportId);
+            pushStation(leg.arrivalHeliportId);
+          }
           for (const s of ENROUTE_WEATHER_STATIONS) pushStation(s.icao, s.label);
 
+          // NOTAM 경로 저촉 조회 지점 — 레그 순서대로 출발 → (경유) → 도착 좌표.
+          // 좌표가 없으면 그 지점은 건너뛴다.
+          // (기상은 여전히 공항 단위 조회라 위 wxStations 세트를 그대로 쓴다)
+          const heliports = heliportsQuery.data ?? [];
+          const notamPoints: NotamRoutePoint[] = [];
+          for (const [i, leg] of pdfLegs.entries()) {
+            const depPoint = toRoutePoint(leg.departureHeliportId, heliports);
+            const arrPoint = toRoutePoint(leg.arrivalHeliportId, heliports);
+            const prev = notamPoints[notamPoints.length - 1];
+            // 연결편 경유지 — 앞 레그의 착륙지와 같은 지점이면 한 점으로 합쳐 이륙 시각만 덧쓴다.
+            if (i > 0 && depPoint && prev && prev.code === depPoint.code) {
+              prev.takeoffTime = kstDateTime(leg.flightDate, leg.etd);
+            } else if (depPoint) {
+              notamPoints.push({
+                code: depPoint.code,
+                latitude: depPoint.lat,
+                longitude: depPoint.lon,
+                takeoffTime: kstDateTime(leg.flightDate, leg.etd),
+              });
+            }
+            if (arrPoint) {
+              notamPoints.push({
+                code: arrPoint.code,
+                latitude: arrPoint.lat,
+                longitude: arrPoint.lon,
+                landingTime: kstDateTime(leg.flightDate, leg.eta),
+              });
+            }
+          }
+
           // 기상(METAR/TAF)·NOTAM 외부 API 병렬 조회 — 실패해도 PDF 는 "-" 로 생성.
-          // NOTAM 은 화면(/notam, 노선 지도)과 동일하게 AIP NOTAM(/aip/notam) 을 출발·도착·
-          // 항로 공항 전체 조회(공항별 라벨 부착)한 뒤 화면과 같은 필터를 적용한다.
-          const [weather, notamGroups] = await Promise.all([
+          // NOTAM 은 경로 저촉 조회(POST /aip/notam/route) — BE 가 항로 회랑·시각·항목
+          // 3조건으로 판정한 결과만 받는다. 기존의 "수도권 고정 4개 공항" 근사를 대체.
+          const [weather, routeNotams] = await Promise.all([
             Promise.all(
               wxStations.map(async (s) => {
                 const [metar, taf] = await Promise.all([
@@ -887,32 +1041,28 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 };
               }),
             ),
-            Promise.all(
-              wxStations.map(async (s) => ({
-                icao: s.icao,
-                label: s.label,
-                list: await fetchAipNotam({ location: s.icao }).catch(() => null),
-              })),
-            ),
+            notamPoints.length >= 2 && sched?.flightDate
+              ? fetchNotamRoute({
+                  date: sched.flightDate,
+                  corridorNm: NOTAM_CORRIDOR_NM,
+                  points: notamPoints,
+                }).catch(() => null)
+              : Promise.resolve(null),
           ]);
 
-          // 화면과 동일한 필터 파이프라인 — 취소·교체된 원본 제거 → 운항구간(etd~eta)
-          // 유효분만 → 표시용 요약. 구간을 못 만들면(flightDate 없음) 화면과 동일하게
-          // 필터 없이 in-force 전체를 표시한다.
-          const notamWindow = notamActiveWindow(sched?.flightDate, sched?.etd, sched?.eta);
-          const notams = notamGroups.flatMap(({ icao, label, list }) => {
-            const inForce = inForceNotams(list ?? []);
-            const active = notamWindow
-              ? inForce.filter((n) =>
-                  isNotamActive(n.fullText ?? "", notamWindow.fromMs, notamWindow.toMs),
-                )
-              : inForce;
-            return active.map((n) => ({
-              icaoCode: icao,
-              label,
-              ...summarizeAipNotam(n),
-            }));
-          });
+          // 시간 필터는 BE 판정 ②가 이미 했으므로 다시 걸지 않는다. 대신 세 단계로 줄인다:
+          // 취소·교체분 제거 → 참고(저촉 아님) 제거 → 동일 본문 재발행분 접기.
+          // BE 는 거리로만 목록을 만들어 실측 204건이 오는데(RKSS→RKPC), 이 셋을 거치면
+          // 브리핑에 실을 만한 20여 건이 된다. 정렬은 BE 가 안 해서 FE 기준으로 세운다.
+          const notamDedupe = dedupeNotamBody(
+            conflictingOnly(inForceNotams(routeNotams ?? [])),
+          );
+          const notams = notamDedupe.items.sort(compareNotamRoute).map((n) => ({
+            icaoCode: n.location ?? "",
+            label: undefined,
+            ...summarizeAipNotam(n),
+            dupCount: notamDedupe.counts.get(n.notamNo ?? "") ?? 1,
+          }));
 
           // ATS FPL 전문(raw ICAO Doc4444) — FPL 데이터 + schedule + 항공기 모델 조립
           const fplMessage = buildIcaoFplMessage({
@@ -967,12 +1117,22 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           );
           return generateBriefingPdfBlob({
             schedule: {
-              scheduleNo: sched?.scheduleNo,
+              // 연결편이면 문서가 쌓이는 앵커(1편째) 편명 — 파일명·문서함과 일치시킨다.
+              scheduleNo: pdfLegs[0]?.scheduleNo ?? sched?.scheduleNo,
               flightDate: sched?.flightDate,
               aircraftId: sched?.aircraftId,
               departureHeliportId: depHeli,
               arrivalHeliportId: arrHeli,
             },
+            // 레그 표 — 레그가 2개 이상일 때만 PDF 에 렌더된다.
+            legs: pdfLegs.map((leg) => ({
+              legSequence: leg.legSequence,
+              scheduleNo: leg.scheduleNo,
+              departureHeliportId: leg.departureHeliportId,
+              arrivalHeliportId: leg.arrivalHeliportId,
+              etd: leg.etd,
+              eta: leg.eta,
+            })),
             briefing: {
               briefingNo: existing?.briefingNo,
               riskLevel: form.riskLevel,
@@ -1009,13 +1169,15 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
         }}
         filename={safePdfFilename({
           prefix: "BRIEFING",
-          scheduleNo: scheduleDetail.data?.scheduleNo,
-          flightDate: scheduleDetail.data?.flightDate ?? "",
+          // 파일은 앵커(1편째) 문서함에 쌓이므로 파일명도 앵커 편명 기준.
+          scheduleNo: tripLegs[0]?.scheduleNo ?? sched?.scheduleNo,
+          flightDate: sched?.flightDate ?? "",
           suffix: nextPdfIndex,
         })}
         onUpload={async (file) => {
+          if (!briefingKey) return;
           try {
-            await uploadMutation.mutateAsync({ key: scheduleId, file });
+            await uploadMutation.mutateAsync({ key: briefingKey, file });
             toast.success(
               t({ ko: `${file.name} 업로드 완료`, en: `Uploaded ${file.name}` })
             );
@@ -1028,7 +1190,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           }
         }}
         uploadPending={uploadMutation.isPending}
-        canUpload={!!scheduleId}
+        canUpload={!!briefingKey}
         uploadDisabledTitle={t({
           ko: "스케줄 저장 후 업로드 가능",
           en: "Save schedule before uploading",

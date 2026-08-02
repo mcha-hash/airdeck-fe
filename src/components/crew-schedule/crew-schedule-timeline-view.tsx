@@ -86,6 +86,7 @@ import {
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
 import { computeConnectedFlights } from "@/lib/connected-flights";
+import { collectTripChains } from "@/lib/trip-legs";
 import {
   Tooltip,
   TooltipContent,
@@ -99,7 +100,8 @@ import {
   dutyOnlyItems,
 } from "@/lib/crew-duty-limit";
 
-// 연결편 커넥터/휴식 앵커 옵션 — 셀은 이미 (크루, 날짜) 단일 스코프라 그룹 키는 상수 하나면 충분.
+// 휴식 앵커 옵션 — 셀은 이미 (크루, 날짜) 단일 스코프라 그룹 키는 상수 하나면 충분.
+// (커넥터는 BE 정본 tripId 기준인 collectTripChains 로 분리됨)
 const CELL_CONNECTOR_OPTS = { keyOf: () => ["_"] } as const;
 
 // 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
@@ -1833,21 +1835,17 @@ export function CrewScheduleTimelineView({
                                     );
                                   })()}
 
-                                {/* 연결편 커넥터 — 같은 크루가 이어 운항(이전 편 도착 = 다음 편 출발)하는
-                                    편들 사이를 중립 점선으로 잇는다. bar 는 overflow-hidden 이라 셀 직속 absolute.
+                                {/* 연결편 커넥터 — 확정된 연결편(trip)의 레그 사이를 중립 점선으로
+                                    잇는다. bar 는 overflow-hidden 이라 셀 직속 absolute.
                                     바 세로중심(top-1/2)에 정렬, pointer-events-none, 바(z-10)보다 아래(z-[7]).
-                                    ⚠ amber 금지(행간 동승 연계가 이미 점유). 중립 muted 톤만. */}
-                                {computeConnectedFlights(
-                                  daySchedules,
-                                  CELL_CONNECTOR_OPTS,
-                                )
-                                  .filter((chain) => chain.isMultiLeg)
-                                  .flatMap((chain) =>
-                                    chain.legs.slice(0, -1).map((leg, i) => {
+                                    ⚠ amber 금지(행간 동승 연계가 이미 점유). 중립 muted 톤만.
+                                    ⚠ 아래 휴식 블록의 체인 기준(computeConnectedFlights)과 다르다 —
+                                    커넥터는 BE 정본 trip, 휴식은 기체·크루축 휴리스틱. */}
+                                {collectTripChains(daySchedules)
+                                  .flatMap((legs) =>
+                                    legs.slice(0, -1).map((leg, i) => {
                                       const prevBar = getBarStyles(leg);
-                                      const nextBar = getBarStyles(
-                                        chain.legs[i + 1],
-                                      );
+                                      const nextBar = getBarStyles(legs[i + 1]);
                                       const prevEnd =
                                         prevBar.startMinutes +
                                         prevBar.durationMinutes;

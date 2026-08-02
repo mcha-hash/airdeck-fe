@@ -8,10 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
-import { ChevronDown, Filter, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Filter, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobileView } from "@/hooks/use-mobile";
 import { useLanguage } from "@/components/layout/language-provider";
+import { addDays, format, isValid, parseISO } from "date-fns";
 
 export type NotamEffectiveMode = "now" | "today" | "date";
 
@@ -68,6 +69,21 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
     onChange({ ...value, ...DEFAULTS });
   };
 
+  // 하루 이동 — "날짜지정" 모드가 아니어도 클릭 시 자동으로 전환한다. 이때 기준일은
+  // (지금/오늘 모드에서 화면에 보이는 값인) 오늘이어야 직관과 맞는다.
+  // 날짜지정 모드라도 입력창을 비우면 effectiveDate 가 "" 가 되므로(DatePickerHybrid)
+  // 파싱 실패 시에도 오늘로 폴백한다 — 아니면 format 이 throw 한다.
+  const handleShiftDay = (deltaDays: number) => {
+    const parsed =
+      value.effectiveMode === "date" ? parseISO(value.effectiveDate) : new Date();
+    const base = isValid(parsed) ? parsed : new Date();
+    onChange({
+      ...value,
+      effectiveMode: "date",
+      effectiveDate: format(addDays(base, deltaDays), "yyyy-MM-dd"),
+    });
+  };
+
   const controls = (
     <div className="flex flex-wrap items-end gap-2">
       {/* 유효시각 — 지금/오늘/날짜지정. DatePicker 는 모드와 무관하게 자리를 유지해
@@ -96,12 +112,32 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
               {t({ ko: "날짜지정", en: "Date" })}
             </ToggleGroupItem>
           </ToggleGroup>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 w-8 p-0"
+            aria-label={t({ ko: "이전 날", en: "Previous day" })}
+            title={t({ ko: "이전 날", en: "Previous day" })}
+            onClick={() => handleShiftDay(-1)}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
           <DatePickerHybrid
             value={value.effectiveDate}
             onChange={(v) => onChange({ ...value, effectiveDate: v })}
             disabled={value.effectiveMode !== "date"}
             className="h-8 w-[150px]"
           />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 w-8 p-0"
+            aria-label={t({ ko: "다음 날", en: "Next day" })}
+            title={t({ ko: "다음 날", en: "Next day" })}
+            onClick={() => handleShiftDay(1)}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
         </div>
       </div>
 

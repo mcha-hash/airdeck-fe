@@ -35,10 +35,13 @@ import {
   useHourlyWeather,
   useForecastGrid,
   useAipNotamFir,
+  useNotamRoute,
+  kstDateTime,
   WIND_LEVELS,
   type WindLevelId,
   type HourlyWeatherPoint,
   type AipNotam,
+  type NotamRoutePoint,
 } from "@/services/weather";
 import { pickHourPoint, bearingDeg, windComponents } from "@/lib/weather-format";
 import {
@@ -158,6 +161,12 @@ interface RouteMapProps {
   initialPitch?: number;
   /** NOTAM 공역 원 오버레이 초기 상태. 미지정 시 꺼진 채로 시작(기존 동작). */
   defaultNotamOn?: boolean;
+  /** 운항 기상(칩 + 하단 패널) 초기 상태. 운항일·헬리포트가 없으면 무시된다. */
+  defaultWeatherOpen?: boolean;
+  /** 강수 히트맵 오버레이 초기 상태. 미지정 시 꺼진 채로 시작(기존 동작). */
+  defaultRainOn?: boolean;
+  /** 바람 파티클 오버레이 초기 상태. 미지정 시 꺼진 채로 시작(기존 동작). */
+  defaultWindOn?: boolean;
   /**
    * NOTAM 공역 원으로 그릴 목록을 외부에서 주입한다. 지정 시 지도는 자체 fetch·시간
    * 필터를 하지 않고 이 배열만 그린다(호출부가 이미 필터링한 결과라는 전제).
@@ -440,6 +449,9 @@ export function RouteMap({
   initialZoom = DEFAULT_ZOOM,
   initialPitch = DEFAULT_PITCH,
   defaultNotamOn = false,
+  defaultWeatherOpen = false,
+  defaultRainOn = false,
+  defaultWindOn = false,
   notamItems,
   onNotamSelect,
   highlightKeys,
@@ -484,12 +496,19 @@ export function RouteMap({
     pitch: initialPitch,
   });
   // 날씨 오버레이(칩 + 하단 패널) 토글. 열기 전에는 Open-Meteo fetch 안 함.
-  const [weatherOpen, setWeatherOpen] = React.useState(false);
+  // 초기 열림은 canWeather 와 같은 조건으로 걸러야 한다 — 토글 버튼이 disabled 인데
+  // 패널만 열려 있는 상태를 만들지 않기 위함.
+  const [weatherOpen, setWeatherOpen] = React.useState(
+    defaultWeatherOpen && !!flightDate && (!!departure || !!arrival),
+  );
   // 면(field) 오버레이 토글 — 강수 히트맵 / 바람 파티클 (둘 다 Open-Meteo 예보 격자).
-  const [rainOn, setRainOn] = React.useState(false);
-  const [windOn, setWindOn] = React.useState(false);
+  const [rainOn, setRainOn] = React.useState(defaultRainOn);
+  const [windOn, setWindOn] = React.useState(defaultWindOn);
   // NOTAM 공역 원 오버레이 토글 (AIP 수집 NOTAM Q라인 좌표 → 지도 원). 켤 때만 fetch.
   const [notamOn, setNotamOn] = React.useState(defaultNotamOn);
+  // 실제로 그려진 공역 수 — 0이면 "표시할 공역 없음" 을 알린다(강수의 noPrecipInView 와 같은 성격).
+  // null = 아직 계산 전. 0 과 구분해야 지도 마운트 직후 문구가 잘못 번쩍이지 않는다.
+  const [notamDrawnCount, setNotamDrawnCount] = React.useState<number | null>(null);
   // 현재 강조 중인 NOTAM 공역 — 팝업이 가리키는 원을 굵게 표시한다.
   // owner: 강조를 켠 팝업(다른 원을 연달아 클릭할 때 close 순서 경합 방지용).
   // keys: 강조 대상 공역 key. 테마 전환으로 레이어가 재생성돼도 여기서 복원한다.
@@ -638,21 +657,57 @@ export function RouteMap({
     gridN,
     gridActive && !!windViewBbox,
   );
-  // 격자 재조회는 지도 팬·줌(bbox 변경)으로도 일어난다. 탐색 중 매번 크게 알리면
-  // 깜빡임이 되므로, 사용자가 명시적으로 바꾼 조건(날짜·레이어·바람 고도)이 아직
-  // 반영되지 않은 동안만 강조한다. bbox 만 바뀐 재조회는 기존의 옅은 표시로 둔다.
-  const gridIntentKey = `${date}|${rainOn}|${windOn}|${windOn ? windLevel : ""}`;
-  const [loadedIntentKey, setLoadedIntentKey] = React.useState(gridIntentKey);
-  React.useEffect(() => {
-    if (!forecastGridQuery.isFetching) setLoadedIntentKey(gridIntentKey);
-  }, [forecastGridQuery.isFetching, gridIntentKey]);
-  const gridIntentPending =
-    forecastGridQuery.isFetching && loadedIntentKey !== gridIntentKey;
   // NOTAM 공역 원 — FIR(RKRR) 수집 NOTAM. notamOn 만으로 fetch (Flight Weather 와 무관).
   // notamItems 주입 시엔 호출부가 이미 목록을 갖고 있으므로 자체 fetch 를 하지 않는다.
-  const aipNotamQuery = useAipNotamFir("RKRR", notamOn && !notamItems);
-  // 오버레이가 그릴 원본 목록 — 주입분 우선. 팝업의 원문(fullText) 역참조도 이걸 쓴다.
-  const notamSource = notamItems ?? aipNotamQuery.data;
+  // 경로 저촉 조회용 지점 — 출발 → 경유 → 도착 순. 중간 지점은 시각이 없어 date 만으로
+  // 판정된다(BE 명세). A안: 이 지도는 레그 1개만 그리므로 trip 전체가 아니라 이 레그만 보낸다.
+  const notamRoutePoints: NotamRoutePoint[] = [];
+  if (departure) {
+    notamRoutePoints.push({
+      code: departure.code,
+      latitude: departure.lat,
+      longitude: departure.lon,
+      takeoffTime: kstDateTime(date, etd),
+    });
+  }
+  for (const wp of waypoints ?? []) {
+    notamRoutePoints.push({
+      code: wp.code,
+      latitude: wp.lat,
+      longitude: wp.lon,
+    });
+  }
+  if (arrival) {
+    notamRoutePoints.push({
+      code: arrival.code,
+      latitude: arrival.lat,
+      longitude: arrival.lon,
+      landingTime: kstDateTime(date, eta),
+    });
+  }
+  // 좌표·운항일이 갖춰지면 경로 저촉 조회를 쓴다(회랑 밖은 응답에 없음).
+  const canNotamRoute = notamRoutePoints.length >= 2 && !!date;
+  const notamRouteQuery = useNotamRoute(
+    date,
+    notamRoutePoints,
+    notamOn && !notamItems && canNotamRoute,
+  );
+  // 좌표·운항일이 없어(신규 폼 등) 경로 조회를 못 하면 FIR 전체로 폴백 — 구 동작.
+  const aipNotamQuery = useAipNotamFir(
+    "RKRR",
+    notamOn && !notamItems && !canNotamRoute,
+  );
+  // 오버레이가 그릴 원본 목록 — 주입분 → 경로 저촉 → FIR 폴백 순.
+  // 팝업의 원문(fullText) 역참조도 이걸 쓴다.
+  const notamSource =
+    notamItems ?? (canNotamRoute ? notamRouteQuery.data : aipNotamQuery.data);
+  // 상단 sweep 바·범례 로딩 표시는 실제로 도는 쪽을 따른다.
+  const notamFetching = canNotamRoute
+    ? notamRouteQuery.isFetching
+    : aipNotamQuery.isFetching;
+  const notamError = canNotamRoute
+    ? notamRouteQuery.isError
+    : aipNotamQuery.isError;
   // 클릭 콜백은 ref 로 잡아 오버레이 effect 의존성에서 뺀다. 호출부가 인라인 함수를
   // 넘겨도 매 렌더 레이어가 재생성되지 않게 한다(dev 는 React Compiler 미적용).
   const onNotamSelectRef = React.useRef(onNotamSelect);
@@ -680,6 +735,11 @@ export function RouteMap({
     !forecastGridQuery.isFetching &&
     precipCells.length > 0 &&
     precipCells.every((c) => c.mm < PRECIP_MIN_MM);
+  // 오버레이 3종(바람·강수·NOTAM)의 공통 로딩 신호. 셋 다 직전 데이터를 남긴 채
+  // 재조회하므로 갱신 여부를 화면만 봐선 알 수 없다 → 지도 상단 sweep 바로 알린다.
+  const overlayFetching =
+    ((rainOn || windOn) && forecastGridQuery.isFetching) ||
+    (notamOn && notamFetching);
 
   // three.js 커스텀 레이어 리소스.
   const rendererRef = React.useRef<THREE.WebGLRenderer | null>(null);
@@ -1049,11 +1109,16 @@ export function RouteMap({
 
     if (!notamOn) return;
     // 운항일 etd~eta 구간에 유효(active)한 NOTAM 만 — 만료·미래분 제외.
-    // 주입분(notamItems)은 호출부가 이미 걸러 왔으므로 시간 필터를 이중으로 걸지 않는다.
-    const notamWin = notamItems ? null : notamActiveWindow(date, etd, eta);
+    // 주입분(notamItems)은 호출부가, 경로 저촉 조회분은 BE 판정 ②(시각 겹침)가 이미
+    // 걸러 왔으므로 시간 필터를 이중으로 걸지 않는다. FIR 폴백일 때만 FE 가 거른다.
+    const notamWin =
+      notamItems || canNotamRoute ? null : notamActiveWindow(date, etd, eta);
     // bbox 필터 없음 — 토글 즉시 전 공역을 그린다. 화면 bbox 로 거르면 지도를 한 번
     // 움직여 bbox 가 갱신될 때까지 원이 안 보였다. 유효분 기준 원 30개 이하라 부담 없음.
     const features = buildNotamFeatures(notamSource ?? [], null, notamWin);
+    // 그릴 공역이 0개인 상태를 화면이 알려야 한다 — 취소·교체분 제거로 전건이 빠지는
+    // 편이 실제로 있어(RKPC 등), 안내가 없으면 고장인지 정상인지 구분이 안 된다.
+    setNotamDrawnCount(features.length);
     if (features.length === 0) return;
 
     map.addSource("notam-src", {
@@ -1072,7 +1137,20 @@ export function RouteMap({
         type: "fill",
         source: "notam-src",
         // 옅은 fill — 큰 원/중첩이 맵·항로를 덮지 않게. 주 인지는 경계선(line).
-        paint: { "fill-color": ["get", "color"], "fill-opacity": 0.08 },
+        // 반경이 크면(레이더 커버리지 등 20NM+) 더 옅게 — 화면 상당 부분을 덮어
+        // 공역이 아니라 배경 틴트처럼 읽히는 것을 막는다. 경계선은 그대로 유지한다.
+        paint: {
+          "fill-color": ["get", "color"],
+          "fill-opacity": [
+            "interpolate",
+            ["linear"],
+            ["to-number", ["get", "radiusM"], 0],
+            20 * 1852,
+            0.08,
+            60 * 1852,
+            0.02,
+          ],
+        },
       },
       beforeId,
     );
@@ -1118,7 +1196,8 @@ export function RouteMap({
         type: "fill",
         source: "notam-src",
         filter: hlFilter([]),
-        // 아래 원본 fill(0.08) 위에 겹쳐져 합성 결과가 약 0.19 가 된다.
+        // 아래 원본 fill 위에 겹쳐져 합성된다 — 소반경(0.08)이면 약 0.19,
+        // 대반경(60NM, 0.02)이면 약 0.14. 주 시인성은 아래 hl-line(굵기 3·불투명)이 담당.
         paint: { "fill-color": ["get", "color"], "fill-opacity": 0.12 },
       },
       beforeId,
@@ -1435,7 +1514,17 @@ export function RouteMap({
       map.off("mouseleave", "notam-fill", onLeave);
       removeNotamLayers();
     };
-  }, [notamOn, notamSource, notamItems, styleNonce, date, etd, eta, t]);
+  }, [
+    notamOn,
+    notamSource,
+    notamItems,
+    canNotamRoute,
+    styleNonce,
+    date,
+    etd,
+    eta,
+    t,
+  ]);
 
   // ── 외부(목록) 선택 → 공역 강조 + 화면 밖이면 카메라 이동 ────────────────────
   // 위 오버레이 effect 가 만든 하이라이트 레이어를 공유한다. 지도 팝업과 같은 레이어를
@@ -1528,7 +1617,10 @@ export function RouteMap({
   React.useEffect(() => {
     const map = mapRef.current;
     // 바람/강수 격자 fetch 전용 bbox (NOTAM 원은 bbox 로 거르지 않는다).
-    if (!map || (!windOn && !rainOn)) {
+    // styleNonce 를 의존성에 둬야 처음부터 켜진 상태(defaultRainOn/defaultWindOn)에서도
+    // 지도 생성 이후 한 번 더 돌아 bbox 가 잡힌다. 토글 변화만 보면 첫 렌더에서
+    // mapRef.current 가 null 이라 조기 반환한 뒤 영영 다시 돌지 않는다.
+    if (!map || styleNonce === 0 || (!windOn && !rainOn)) {
       setWindViewBbox(null);
       return;
     }
@@ -1561,7 +1653,7 @@ export function RouteMap({
       if (timer) window.clearTimeout(timer);
       map.off("moveend", onMoveEnd);
     };
-  }, [windOn, rainOn]);
+  }, [windOn, rainOn, styleNonce]);
 
   // ── 강수 히트맵 오버레이 (Open-Meteo 격자 → canvas 2D 라디얼 blob) ──────────
   // 격자 강수(mm)를 셀별 라디얼 그라데이션 blob 으로 그려 부드러운 히트맵. 매 프레임
@@ -2109,52 +2201,33 @@ export function RouteMap({
             </DropdownMenu>
           </div>
 
-          {/* 면 오버레이 출처 표기 — 둘 다 Open-Meteo */}
-          {/* 격자를 새로 받는 동안(날짜·시각·영역 변경)은 직전 격자가 그대로 남아 있어
-              갱신 여부를 알 수 없다 → 지도 상단 띠 + 칩으로 알린다. 응답이 1초 안팎이라
-              옅은 표시로는 놓치기 쉬워, 로딩 중에는 불투명 popover 톤으로 대비를 준다. */}
-          {(rainOn || windOn) &&
-            forecastGridQuery.isFetching &&
-            (gridIntentPending ? (
-              // 명시적 변경(날짜·레이어) — 좌→우 sweep 굵은 바로 확실히 알린다.
-              <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-1 overflow-hidden bg-primary/20">
-                <div className="route-map-sweep h-full w-1/4 bg-primary" />
-              </div>
-            ) : (
-              // 지도 이동으로 인한 재조회 — 탐색을 방해하지 않게 얇고 조용하게.
-              <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 animate-pulse bg-primary/60" />
-            ))}
+          {/* 오버레이 3종 공통 로딩 바 — 좌→우 sweep. 응답이 1초 안팎이라 방향성 있는
+              sweep 이 pulse 보다 빨리 인지된다. 어느 소스인지는 각 레전드·하단 바가 알린다. */}
+          {overlayFetching && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-1 overflow-hidden bg-primary/20"
+            >
+              <div className="route-map-sweep h-full w-1/4 bg-primary" />
+              <span className="sr-only">
+                {t({ ko: "지도 데이터 불러오는 중", en: "Loading map data" })}
+              </span>
+            </div>
+          )}
+          {/* 면 오버레이 출처 표기 — 둘 다 Open-Meteo. 로딩 표시는 위 sweep 바가 맡으므로
+              여기는 상태와 무관한 정적 라벨이며, 좌측 레전드와 같은 톤으로 맞춘다. */}
           {(rainOn || windOn) && (
             <div
               className={cn(
-                "pointer-events-none absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-md border shadow-sm backdrop-blur-sm",
-                gridIntentPending
-                  ? "border-primary/40 bg-popover px-2.5 py-1 text-sm font-medium text-popover-foreground shadow-md"
-                  : "border-border px-2 py-0.5 text-xs",
-                !gridIntentPending && forecastGridQuery.isFetching
-                  ? "bg-popover text-popover-foreground"
-                  : !gridIntentPending && "bg-background/10 text-muted-foreground/80",
+                lightBasemap ? "map-overlay-light" : "dark",
+                "pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-md border border-border/50 bg-background/10 px-2 py-0.5 text-xs text-muted-foreground shadow-md backdrop-blur-sm",
               )}
             >
-              {forecastGridQuery.isFetching ? (
-                <>
-                  <Loader2
-                    className={cn(
-                      "animate-spin text-primary",
-                      gridIntentPending ? "h-4 w-4" : "h-3 w-3",
-                    )}
-                  />
-                  {t({
-                    ko: "기상 격자 불러오는 중…",
-                    en: "Loading weather grid…",
-                  })}
-                </>
-              ) : (
-                t({
-                  ko: "출처: Open-Meteo (예보)",
-                  en: "Source: Open-Meteo (forecast)",
-                })
-              )}
+              {t({
+                ko: "출처: Open-Meteo (예보)",
+                en: "Source: Open-Meteo (forecast)",
+              })}
             </div>
           )}
 
@@ -2189,6 +2262,27 @@ export function RouteMap({
                   <p className="mb-1 font-medium text-muted-foreground">
                     {t({ ko: "항로 공역 NOTAM", en: "En-route airspace NOTAM" })}
                   </p>
+                  {/* 원이 안 보일 때 로딩·실패·0건을 구분할 수 없어 여기서 알린다.
+                      notamItems 주입 시엔 자체 fetch 를 안 하므로 둘 다 안 뜬다. */}
+                  {(notamFetching || notamError) && (
+                    <p
+                      role="status"
+                      aria-live="polite"
+                      className="mb-1 flex items-center gap-1 text-muted-foreground"
+                    >
+                      {notamFetching ? (
+                        <>
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          {t({ ko: "불러오는 중", en: "Loading" })}
+                        </>
+                      ) : (
+                        <span className="flex items-center gap-1 text-warning">
+                          <AlertTriangle className="h-3 w-3" />
+                          {t({ ko: "조회 실패", en: "Failed" })}
+                        </span>
+                      )}
+                    </p>
+                  )}
                   <div className="flex flex-col gap-0.5">
                     <span className="flex items-center gap-1.5">
                       <span
@@ -2209,6 +2303,21 @@ export function RouteMap({
                       {t({ ko: "저고도 제한 (점선)", en: "Low-alt (dashed)" })}
                     </span>
                   </div>
+                  {/* 조회는 됐는데 그릴 공역이 없는 상태 — 취소·교체분 제거로 전건이 빠지는
+                      편이 실제로 있다. 로딩·실패와 구분해 알린다(강수 "이 시각 강수 없음" 과 동일 성격).
+                      notamItems 주입 경로(/notam)는 로딩·실패를 호출부가 알고 있고 이 지도의
+                      notamFetching/notamError 는 항상 false 라, 로딩 중에 오표시된다 → 제외한다. */}
+                  {!notamItems &&
+                    !notamFetching &&
+                    !notamError &&
+                    notamDrawnCount === 0 && (
+                      <p className="mt-1 text-muted-foreground">
+                        {t({
+                          ko: "이 구간 표시할 공역 없음",
+                          en: "No airspace to show for this route",
+                        })}
+                      </p>
+                    )}
                 </div>
               )}
             </div>
@@ -2342,7 +2451,7 @@ export function RouteMap({
               onHourChange={setDisplayHour}
               etdHour={hourOf(etd)}
               etaHour={hourOf(eta)}
-              loading={forecastGridQuery.isLoading}
+              loading={forecastGridQuery.isFetching}
               error={forecastGridQuery.isError}
               showLevel={windOn}
               levels={WIND_LEVELS}

@@ -319,6 +319,11 @@ export function RouteWeatherView() {
                 etd={openFlight.schedule.etd}
                 eta={openFlight.schedule.eta}
                 fill
+                // 노선 날씨에서 연 지도이므로 기상·NOTAM 오버레이를 모두 켠 채로 시작한다.
+                defaultWeatherOpen
+                defaultRainOn
+                defaultWindOn
+                defaultNotamOn
               />
             )}
           </div>

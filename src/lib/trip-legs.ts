@@ -20,3 +20,30 @@ export function collectTripLegs(
     .sort((a, b) => (a.legSequence ?? 0) - (b.legSequence ?? 0));
   return legs.length > 1 ? legs : [];
 }
+
+/**
+ * 목록 안의 연결편(trip)을 전부 모은다 — collectTripLegs 와 같은 tripId 기준을
+ * 특정 스케줄 없이 목록 전체에 적용한 형태.
+ *
+ * 타임라인 3종(대시보드·기단·승무원)의 연결편 커넥터가 공유한다.
+ *
+ * @returns trip 별 legSequence 오름차순 레그 배열. 단독편(tripId 없음)과 레그가
+ *          1개뿐인 trip 은 제외 — 호출부는 이을 대상이 있는 trip 만 받는다.
+ */
+export function collectTripChains(schedules: Schedule[]): Schedule[][] {
+  const byTrip = new Map<string, Schedule[]>();
+  for (const s of schedules) {
+    if (!s.tripId) continue;
+    const bucket = byTrip.get(s.tripId);
+    if (bucket) bucket.push(s);
+    else byTrip.set(s.tripId, [s]);
+  }
+  const chains: Schedule[][] = [];
+  for (const legs of byTrip.values()) {
+    if (legs.length < 2) continue;
+    chains.push(
+      [...legs].sort((a, b) => (a.legSequence ?? 0) - (b.legSequence ?? 0)),
+    );
+  }
+  return chains;
+}

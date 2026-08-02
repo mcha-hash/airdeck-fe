@@ -41,7 +41,7 @@
   display: none;
 }
 
-/* RouteMap 기상 격자 로딩 — 상단 인디터미닛 바. 노출이 1초 안팎이라 방향성이 있는
+/* RouteMap 오버레이(바람·강수·NOTAM) 로딩 — 상단 인디터미닛 바. 노출이 1초 안팎이라 방향성이 있는
    sweep 이 pulse 보다 빨리 인지된다. 시작 위상 고정(무한 반복이라도 항상 왼쪽에서 시작). */
 @keyframes route-map-sweep {
   from {

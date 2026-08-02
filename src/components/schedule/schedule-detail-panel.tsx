@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   useScheduleDetail,
+  useScheduleList,
   useScheduleCrews,
   useSchedulePassengers,
   useCreateSchedule,
@@ -84,6 +85,7 @@ import { useWeightBalanceVersions } from "@/services/weight-balance";
 import { useRouteSegmentDefaultLookup } from "@/services/route-segment-default";
 import { useFileMetadataByEntity } from "@/services/file-metadata";
 import { useDocumentList } from "@/services/documents";
+import { collectTripLegs } from "@/lib/trip-legs";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
@@ -210,13 +212,37 @@ export function ScheduleDetailPanel({
     isCreating ? null : scheduleId
   );
   // 브리핑 탭 제목 카운트용 — 동일 패턴. ScheduleBriefingTab 의 useBriefingVersions/useDocumentList 와 캐시 공유.
-  const briefingVersionsQuery = useBriefingVersions(
-    isCreating ? null : scheduleId
+  // 단, 브리핑 문서는 연결편이면 1편째(legSequence=1) 스케줄 1건에만 저장되므로(ScheduleBriefingTab 앵커)
+  // 카운트·경고도 같은 앵커 키로 봐야 탭 본문과 어긋나지 않는다. 레그 목록도 탭과 동일 쿼리라 캐시 공유.
+  const briefingTripQuery = useScheduleList(
+    detailQuery.data?.tripId && detailQuery.data?.flightDate
+      ? {
+          startDate: detailQuery.data.flightDate,
+          endDate: detailQuery.data.flightDate,
+          aircraftId: detailQuery.data.aircraftId,
+        }
+      : {},
+    {
+      enabled: Boolean(
+        detailQuery.data?.tripId && detailQuery.data?.flightDate
+      ),
+    }
   );
-  const briefingDocsQuery = useDocumentList(
-    "briefing-sheet",
-    isCreating ? null : scheduleId
-  );
+  // 앵커 미확정(상세·목록 로딩/실패) 구간에는 키를 주지 않는다 — 잘못된 키의 카운트를 막는다.
+  const briefingTripPending =
+    Boolean(detailQuery.data?.tripId && detailQuery.data?.flightDate) &&
+    (briefingTripQuery.isPending ||
+      briefingTripQuery.isPlaceholderData ||
+      briefingTripQuery.isError);
+  const briefingAnchor = briefingTripPending
+    ? undefined
+    : collectTripLegs(briefingTripQuery.data ?? [], detailQuery.data)[0];
+  const briefingKey =
+    isCreating || detailQuery.isPending || briefingTripPending
+      ? null
+      : (briefingAnchor?.id ?? scheduleId);
+  const briefingVersionsQuery = useBriefingVersions(briefingKey);
+  const briefingDocsQuery = useDocumentList("briefing-sheet", briefingKey);
 
   const createMutation = useCreateSchedule();
   const updateMutation = useUpdateSchedule();
@@ -1336,7 +1362,12 @@ export function ScheduleDetailPanel({
               [
                 { label: "FPL", done: !!detailQuery.data.fplId },
                 { label: "W&B", done: !!detailQuery.data.wbId },
-                { label: "Briefing", done: !!detailQuery.data.briefingSheetId },
+                // 브리핑은 연결편 1편째에만 저장된다 — 2편째 이후에서 자기 것만 보면
+                // 브리핑이 있는데도 미작성으로 뜬다(:1527 경고 배지와 같은 기준).
+                {
+                  label: "Briefing",
+                  done: !!(briefingAnchor ?? detailQuery.data).briefingSheetId,
+                },
               ] as const
             ).map((d) => (
               <Badge
@@ -1495,15 +1526,18 @@ export function ScheduleDetailPanel({
                 {t({ ko: "브리핑", en: "Briefing" })} (
                 {briefingVersionsQuery.data?.length ?? 0} /{" "}
                 {briefingDocsQuery.data?.length ?? 0})
-                {isConfirmed && !schedule?.briefingSheetId && (
-                  <TabAlert
-                    tone="warn"
-                    label={t({
-                      ko: "확정 스케줄에 브리핑 미작성",
-                      en: "No briefing on confirmed schedule",
-                    })}
-                  />
-                )}
+                {/* 연결편이면 브리핑은 1편째에만 저장되므로 앵커 레그의 작성 여부로 판정 */}
+                {isConfirmed &&
+                  briefingKey &&
+                  !(briefingAnchor ?? schedule)?.briefingSheetId && (
+                    <TabAlert
+                      tone="warn"
+                      label={t({
+                        ko: "확정 스케줄에 브리핑 미작성",
+                        en: "No briefing on confirmed schedule",
+                      })}
+                    />
+                  )}
               </TabsTrigger>
             </TabsList>
           </div>

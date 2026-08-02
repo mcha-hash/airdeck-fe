@@ -51,6 +51,7 @@ import {
   formatLocalTime,
   useChangeScheduleStatus,
 } from "@/services/schedule";
+import { collectTripChains } from "@/lib/trip-legs";
 import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
 import { SkeletonCard } from "@/components/common/skeleton-card";
@@ -565,6 +566,16 @@ export function ScheduleListPanel({
   for (const d of briefDocsQuery.data ?? [])
     if (d.scheduleId) pdfByLabel.BRIEF.add(d.scheduleId);
 
+  // 브리핑 앵커 lookup — 브리핑은 연결편이면 1편째 스케줄에만 저장된다
+  // (schedule-briefing-tab 의 앵커 규칙). 2편째 이후 행이 자기 자신만 보면 브리핑이
+  // 있는데도 "미작성"으로 뜬다. 행마다 collectTripLegs 를 돌리면 목록 길이의 제곱이
+  // 되므로 tripId → 1편째 스케줄 맵을 한 번만 만든다.
+  const briefAnchorByTrip = new Map<string, Schedule>();
+  for (const legs of collectTripChains(schedules)) {
+    const lead = legs[0];
+    if (lead?.tripId) briefAnchorByTrip.set(lead.tripId, lead);
+  }
+
   // 비행시간(분) → "1h 25m" / "45m" 형태
   const formatFlightTime = (mins: number | undefined): string | null => {
     if (mins == null) return null;
@@ -879,12 +890,21 @@ export function ScheduleListPanel({
       header: t({ ko: "문서", en: "Docs" }),
       cell: (schedule) => {
         // done = 데이터 저장 → 배지 색. hasPdf = 생성/업로드된 PDF 존재 → 파일체크 아이콘.
-        // pdfKey = PDF Set 조회 키: OFP 는 tripId(=ofpId), 나머지는 scheduleId.
+        // pdfKey = PDF Set 조회 키: OFP 는 tripId(=ofpId), BRIEF 는 연결편 1편째
+        // 스케줄 id(연결편 전체가 브리핑 1건을 공유), 나머지는 자기 scheduleId.
+        const briefAnchor =
+          (schedule.tripId ? briefAnchorByTrip.get(schedule.tripId) : undefined) ??
+          schedule;
         const docs = [
           { label: "FPL", initial: "F", done: !!schedule.fplId, pdfKey: schedule.id },
           { label: "OFP", initial: "O", done: !!schedule.tripId, pdfKey: schedule.tripId },
           { label: "W&B", initial: "W", done: !!schedule.wbId, pdfKey: schedule.id },
-          { label: "BRIEF", initial: "B", done: !!schedule.briefingSheetId, pdfKey: schedule.id },
+          {
+            label: "BRIEF",
+            initial: "B",
+            done: !!briefAnchor.briefingSheetId,
+            pdfKey: briefAnchor.id,
+          },
         ].map((d) => ({
           ...d,
           hasPdf: d.pdfKey ? pdfByLabel[d.label].has(d.pdfKey) : false,
@@ -1086,6 +1106,14 @@ export function ScheduleListPanel({
               <ScheduleCard
                 key={schedule.id}
                 schedule={schedule}
+                // 브리핑은 연결편 1편째에만 저장되므로 그 편의 보유 여부를 넘긴다.
+                // 단독편이면 자기 자신이라 종전과 동일하다.
+                briefingId={
+                  (schedule.tripId
+                    ? briefAnchorByTrip.get(schedule.tripId)
+                    : undefined
+                  )?.briefingSheetId ?? schedule.briefingSheetId
+                }
                 isSelected={selectedId === schedule.id}
                 onSelect={onSelect}
               />

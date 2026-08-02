@@ -33,6 +33,16 @@ export interface BriefingPdfSchedule {
   arrivalHeliportId?: string | null;
 }
 
+/** 연결편(trip) 레그 1건 — 레그가 2개 이상일 때만 레그 표로 표시된다. */
+export interface BriefingPdfLeg {
+  legSequence?: number | null;
+  scheduleNo?: string | null;
+  departureHeliportId?: string | null;
+  arrivalHeliportId?: string | null;
+  etd?: string | null;
+  eta?: string | null;
+}
+
 export interface BriefingPdfData {
   briefingNo?: string | null;
   riskLevel?: string | null;
@@ -66,7 +76,7 @@ export interface BriefingPdfFpl {
   personsOnBoard?: number | null;
 }
 
-/** 공항별 METAR/TAF — BE /external/weather (KMA 캐시) 응답 기반. */
+/** 공항별 METAR/TAF — BE /aip/metar/{icao}·/aip/taf/{icao} (수집본 최신 1건) 응답 기반. */
 export interface BriefingPdfWeather {
   icaoCode: string;
   label?: string | null;
@@ -74,9 +84,9 @@ export interface BriefingPdfWeather {
   taf?: string | null;
 }
 
-/** NOTAM 항목 — BE /aip/notam(AipNotam) 요약(NotamItemSummary) 기반. 화면(/notam, 노선 지도)과
- * 동일한 필터(inForceNotams·isNotamActive)를 거친 뒤 넘어온다.
- * icaoCode/label = 조회 공항(출발·도착·항로). */
+/** NOTAM 항목 — BE 경로 저촉 조회(POST /aip/notam/route) 결과의 요약(NotamItemSummary) 기반.
+ * BE 가 항로 회랑·시각 겹침·항목 종류 3조건으로 판정한 뒤 넘어온다(취소·교체분만 FE 가 제거).
+ * icaoCode = NOTAM 의 대상 공항(항로 공역 NOTAM 은 비어 있을 수 있음). */
 export interface BriefingPdfNotam {
   icaoCode?: string | null;
   label?: string | null;
@@ -87,6 +97,12 @@ export interface BriefingPdfNotam {
   altitude: string;
   effective: string;
   level: "warn" | "info";
+  /** BE 저촉 판정. false = 지리적으로만 인접한 참고 건. */
+  conflict?: boolean;
+  /** 판정 사유. conflict=false 면 "참고 — " 로 시작한다. */
+  conflictReason?: string;
+  /** 같은 본문으로 재발행된 총 건수(1이면 중복 없음). 2 이상이면 "외 N건" 표기. */
+  dupCount?: number;
 }
 
 /** 첨부 차트 — 정부 항공기상·NOTAM 사이트에서 수동 캡처한 이미지(PNG/JPG data URL). */
@@ -98,6 +114,8 @@ export interface BriefingPdfChart {
 export interface BriefingPdfDocumentProps {
   schedule: BriefingPdfSchedule;
   briefing: BriefingPdfData;
+  /** 연결편 레그 목록(legSequence 순). 2개 이상일 때만 레그 표 섹션이 나온다. */
+  legs?: BriefingPdfLeg[];
   /** §1 FPL 요약 — 미제공 시 해당 필드 "-" 표시 */
   fpl?: BriefingPdfFpl;
   /** §4 기상 — 공항별 METAR/TAF 목록 */
@@ -119,6 +137,10 @@ export interface BriefingPdfDocumentProps {
 function fmtString(v: string | undefined | null): string {
   return v && v.length > 0 ? v : "-";
 }
+/** "HH:mm:ss" → "HH:mm". BE LocalTime 직렬화 형태 그대로 받는다. */
+function fmtTime(v: string | undefined | null): string {
+  return v && v.length >= 5 ? v.slice(0, 5) : "-";
+}
 function fmtNumber(v: number | undefined | null): string {
   if (typeof v !== "number" || !Number.isFinite(v)) return "-";
   return String(v);
@@ -137,6 +159,7 @@ const L = {
   aircraft: { ko: "항공기", en: "Aircraft" },
   route: { ko: "구간", en: "Route" },
   briefingNo: { ko: "브리핑 No", en: "Briefing No" },
+  legsTitle: { ko: "연결편 레그", en: "Trip Legs" },
   callsign: { ko: "콜사인", en: "Callsign" },
   flightRules: { ko: "비행 규칙", en: "Flight Rules" },
   etd: { ko: "EOBT", en: "EOBT" },
@@ -160,6 +183,8 @@ const L = {
   notamSummary: { ko: "NOTAM 요약", en: "NOTAM Summary" },
   noData: { ko: "데이터 없음", en: "No data" },
   effective: { ko: "유효", en: "Effective" },
+  notamAdvisory: { ko: "참고", en: "ADVISORY" },
+  notamReissued: { ko: "동일 내용 재발행", en: "reissued" },
   notamLevelWarn: { ko: "경고", en: "WARN" },
   notamLevelInfo: { ko: "정보", en: "INFO" },
   picSign: { ko: "PIC 서명", en: "PIC Signature" },
@@ -246,6 +271,24 @@ const styles = StyleSheet.create({
     marginBottom: 1,
   },
   fieldValue: { fontSize: 9 },
+
+  // 연결편 레그 표
+  legHeadRow: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: "#999999",
+    borderStyle: "solid",
+    paddingBottom: 2,
+  },
+  legRow: {
+    flexDirection: "row",
+    paddingVertical: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: "#dddddd",
+    borderStyle: "solid",
+  },
+  legHeadCell: { fontSize: 7, fontWeight: "bold", textTransform: "uppercase" },
+  legCell: { fontSize: 8 },
 
   // ATS FPL 전문 (raw ICAO 메시지)
   fplTitle: { fontSize: 9, fontWeight: "bold", marginBottom: 3 },
@@ -409,6 +452,7 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
   const {
     schedule,
     briefing,
+    legs = [],
     fpl,
     weather = [],
     notams = [],
@@ -419,6 +463,8 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
     lang = "ko",
   } = props;
   const printedAt = printedAtProp ?? nowKst();
+  // 연결편(레그 2개 이상)일 때만 레그 표를 덧붙인다 — 단독편 출력은 기존과 동일.
+  const isMultiLeg = legs.length > 1;
 
   const routeValue =
     schedule.departureHeliportId || schedule.arrivalHeliportId
@@ -441,6 +487,11 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
           <Text style={styles.headerMetaLine}>
             Date: {fmtString(schedule.flightDate)}
           </Text>
+          {isMultiLeg ? (
+            <Text style={styles.headerMetaLine}>
+              {tr(lang, "legsTitle")}: {legs.length}
+            </Text>
+          ) : null}
           <Text style={styles.headerMetaLine}>Printed: {printedAt}</Text>
         </View>
 
@@ -543,6 +594,47 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
           </View>
         </SectionBox>
 
+        {/* 연결편 레그 — 브리핑 1건이 커버하는 레그 전체(2개 이상일 때만) */}
+        {isMultiLeg ? (
+          <SectionBox title={tr(lang, "legsTitle")} wrap>
+            <View style={styles.legHeadRow}>
+              <Text style={[styles.legHeadCell, { width: "8%" }]}>#</Text>
+              <Text style={[styles.legHeadCell, { width: "27%" }]}>
+                {tr(lang, "scheduleNo")}
+              </Text>
+              <Text style={[styles.legHeadCell, { width: "37%" }]}>
+                {tr(lang, "route")}
+              </Text>
+              <Text style={[styles.legHeadCell, { width: "14%" }]}>ETD</Text>
+              <Text style={[styles.legHeadCell, { width: "14%" }]}>ETA</Text>
+            </View>
+            {legs.map((leg, i) => (
+              <View
+                key={`${leg.scheduleNo ?? ""}-${i}`}
+                style={styles.legRow}
+                wrap={false}
+              >
+                <Text style={[styles.legCell, { width: "8%" }]}>
+                  {leg.legSequence ?? i + 1}
+                </Text>
+                <Text style={[styles.legCell, { width: "27%" }]}>
+                  {fmtString(leg.scheduleNo)}
+                </Text>
+                <Text style={[styles.legCell, { width: "37%" }]}>
+                  {fmtString(leg.departureHeliportId)} →{" "}
+                  {fmtString(leg.arrivalHeliportId)}
+                </Text>
+                <Text style={[styles.legCell, { width: "14%" }]}>
+                  {fmtTime(leg.etd)}
+                </Text>
+                <Text style={[styles.legCell, { width: "14%" }]}>
+                  {fmtTime(leg.eta)}
+                </Text>
+              </View>
+            ))}
+          </SectionBox>
+        ) : null}
+
         {/* §2 기상 — 개황 + 공항별 METAR/TAF */}
         <SectionBox title={tr(lang, "weatherTitle")} wrap>
           <TextField
@@ -591,10 +683,17 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
               value={briefing.notamInfo}
             />
           ) : null}
+          {/* BE 가 notamInfo 를 채웠으면 "데이터 없음" 을 덧붙이지 않는다. BE 는 수집 실패 시
+              "미확인, 별도 확인 필요" 를 보내는데, 그 아래 "데이터 없음" 이 같이 찍히면
+              두 줄이 서로를 부정한다(BE 안내 2026-07-30). */}
           {notams.length === 0 ? (
-            <Text style={[styles.notamText, { marginTop: 4, color: C.textSoft }]}>
-              {tr(lang, "noData")}
-            </Text>
+            briefing.notamInfo ? null : (
+              <Text
+                style={[styles.notamText, { marginTop: 4, color: C.textSoft }]}
+              >
+                {tr(lang, "noData")}
+              </Text>
+            )
           ) : (
             notams.map((n, i) => (
               <View
@@ -612,6 +711,18 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
                     {n.category ? (
                       <Text style={styles.notamCategory}>{n.category}</Text>
                     ) : null}
+                    {/* 저촉 아님(참고) 건만 명시 — 저촉 건은 기본이라 표기하지 않는다. */}
+                    {n.conflict === false ? (
+                      <Text style={styles.notamCategory}>
+                        · {tr(lang, "notamAdvisory")}
+                      </Text>
+                    ) : null}
+                    {/* 같은 문구가 새 번호로 재발행된 건(GPS RAIM 등) — 대표 1건 + 총 건수. */}
+                    {typeof n.dupCount === "number" && n.dupCount > 1 ? (
+                      <Text style={styles.notamCategory}>
+                        · {tr(lang, "notamReissued")} {n.dupCount}
+                      </Text>
+                    ) : null}
                   </View>
                   <Text
                     style={[
@@ -628,6 +739,10 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
                   </Text>
                 </View>
                 <Text style={styles.notamText}>{fmtString(n.text)}</Text>
+                {/* BE 판정 사유 — PIC 가 왜 이 NOTAM 이 실렸는지 판단할 근거. */}
+                {n.conflictReason ? (
+                  <Text style={styles.notamFootRow}>{n.conflictReason}</Text>
+                ) : null}
                 {(n.altitude || n.effective) && (
                   <Text style={styles.notamFootRow}>
                     {[
