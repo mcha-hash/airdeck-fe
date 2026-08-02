@@ -2,9 +2,9 @@
 
 | 항목              | 내용                                                                     |
 | ----------------- | ------------------------------------------------------------------------ |
-| 버전              | 2.7.0                                                                    |
+| 버전              | 2.8.0                                                                    |
 | 작성일            | 2026-04-16                                                               |
-| 최종 수정일       | 2026-07-07                                                               |
+| 최종 수정일       | 2026-07-30                                                               |
 | 작성자            | junghoon                                                                 |
 | 백엔드 베이스 URL | `https://airdeck-be.pullsky.com`                                         |
 | Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                              |
@@ -332,6 +332,21 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [x] Impl: 신규 문서 페이지 구현 — takeoff-landing-permit, flight-experience-certificate, flight-career-certificate, flight-experience-retention, logbook, passenger-manifest, airworthiness-certificate, management
 - [x] Impl: mock 데이터 제거, 서버 데이터 기반 운영
 - [x] Test: 12여 개 문서 화면 동작 확인
+
+### Phase 4 추가 (문서 5종 — sync-api 2026-07-30)
+
+- [x] Impl: 마스터 PK 단위 문서 공용 패널 (`components/documentation/generic/`) — list/detail/card/filters 1벌 + 타입별 config
+- [x] Impl: 기단(registrationNo) 문서 4종 — operating-limitations, noise-certificate, registration-certificate, radio-station-license
+- [x] Impl: 헬리포트(heliportCode) 문서 1종 — off-airport-landing-permit (`getDocumentKeyField` 신규 PK 축)
+- [x] Impl: 서브내비·사이드바 링크 5종 반영
+- [x] Test: PK 축 매핑·업로드 query param·공용 패널 렌더/선택/삭제 (21건 추가)
+- [x] Impl: 업로드 진입점 — 기단 4종은 기단 상세 "서류" 탭(접이식 5행), 장외 허가 1종은 헬리포트 상세 "허가" 탭 상단 행. documentation 탭 화면 자체는 조회·삭제 전용 유지(기존 12종과 동일)
+- [x] Impl: `HELIPORT_LANDING_PERMIT` → `OFF_AIRPORT_LANDING_PERMIT` rename 반영 (sync-api 2026-07-30 2차, path·enum·라우트 전수 치환)
+
+### Phase 4 추가 (AIP 진단 — sync-api 2026-07-30)
+
+- [x] Impl: `/aip/sources` 수집원 상태(UP/DOWN/UNKNOWN) — METAR/TAF 팝오버 진단 블록
+- [x] Impl: METAR/TAF 503(AIP_503) 사유 표시 — "정보 없음" 에 실패 사유 병기
 
 ---
 

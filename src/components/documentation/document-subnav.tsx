@@ -16,6 +16,11 @@ import {
   ScrollText,
   Briefcase,
   ShieldCheck,
+  Gauge,
+  Volume2,
+  FileBadge,
+  RadioTower,
+  MapPinCheck,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -46,6 +51,26 @@ const tabs = [
     icon: ShieldCheck,
   },
   {
+    name: { ko: "운용한계지정서", en: "Operating Limitations" },
+    href: "/documentation/operating-limitations",
+    icon: Gauge,
+  },
+  {
+    name: { ko: "소음증명서", en: "Noise Cert." },
+    href: "/documentation/noise-certificate",
+    icon: Volume2,
+  },
+  {
+    name: { ko: "등록증명서", en: "Registration Cert." },
+    href: "/documentation/registration-certificate",
+    icon: FileBadge,
+  },
+  {
+    name: { ko: "무선국 허가증", en: "Radio Station License" },
+    href: "/documentation/radio-station-license",
+    icon: RadioTower,
+  },
+  {
     name: { ko: "탑승객 명단", en: "Passenger Manifest" },
     href: "/documentation/passenger-manifest",
     icon: UsersRound,
@@ -54,6 +79,11 @@ const tabs = [
     name: { ko: "이착륙 허가", en: "Takeoff/Landing Permit" },
     href: "/documentation/takeoff-landing-permit",
     icon: Stamp,
+  },
+  {
+    name: { ko: "장외 이착륙장 허가", en: "Off-Airport Landing Permit" },
+    href: "/documentation/off-airport-landing-permit",
+    icon: MapPinCheck,
   },
   {
     name: { ko: "비행 경험 증명", en: "Flight Experience Cert." },
@@ -71,7 +101,7 @@ const tabs = [
     icon: Briefcase,
   },
   {
-    name: { ko: "문서 관리", en: "Documents Management" },
+    name: { ko: "문서 관리", en: "Document Management" },
     href: "/documentation/management",
     icon: BookMarked,
   },

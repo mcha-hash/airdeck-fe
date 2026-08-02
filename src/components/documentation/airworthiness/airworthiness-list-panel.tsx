@@ -375,8 +375,12 @@ export function AirworthinessListPanel() {
                                     variant="outline"
                                     className="font-mono text-xs"
                                   >
-                                    {group.docs.length}{" "}
-                                    {t({ ko: "개정본", en: "revisions" })}
+                                    {/* 수량 표현은 언어별 어순이 달라 숫자를 t() 안으로 흡수한다
+                                        (ko "개정본 2건" / en "2 revisions"). */}
+                                    {t({
+                                      ko: `개정본 ${group.docs.length}건`,
+                                      en: `${group.docs.length} revision${group.docs.length === 1 ? "" : "s"}`,
+                                    })}
                                   </Badge>
                                 </div>
                               </td>

@@ -26,17 +26,26 @@ import {
   EyeOff,
   ChevronLeft,
   ChevronRight,
+  Volume2,
+  FileBadge,
+  RadioTower,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Aircraft } from "@/services/aircraft";
 import type { Schedule, ScheduleCrew } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
 import { useCrewList } from "@/services/crew";
+import { useQueries } from "@tanstack/react-query";
 import {
   useDocumentList,
   useUploadDocument,
   getDocumentFileUrl,
+  documentsKeys,
+  fetchDocumentList,
+  type DocumentType,
 } from "@/services/documents";
+import { DocumentAttachmentRow } from "@/components/common/document-attachment-row";
 import { SCHEDULE_STATUS, MISSION_TYPE, getStatusConfig } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SpeedKt } from "@/components/common/dual-unit";
@@ -204,6 +213,88 @@ const LOGBOOK_DOC_TYPE = "logbook" as const;
 // 감항증명서도 logbook 과 동일하게 기단(registrationNo) 단위.
 const AIRWORTHINESS_DOC_TYPE = "airworthiness-certificate" as const;
 
+// "서류" 탭에 노출할 기단(registrationNo) 단위 문서. 뒤 4종은 sync-api 2026-07-30 신규.
+// 각 항목은 documentation 탭의 전용 화면과 같은 BE endpoint 를 쓴다(여기선 기단 컨텍스트 업로드용).
+const AIRCRAFT_DOC_SECTIONS: ReadonlyArray<{
+  docType: DocumentType;
+  Icon: LucideIcon;
+  title: { ko: string; en: string };
+  emptyMessage: { ko: string; en: string };
+  uploadErrorMessage: { ko: string; en: string };
+  testIdPrefix: string;
+}> = [
+  {
+    docType: AIRWORTHINESS_DOC_TYPE,
+    Icon: ShieldCheck,
+    title: { ko: "감항증명서", en: "Airworthiness Cert." },
+    emptyMessage: {
+      ko: "첨부된 감항증명서 PDF가 없습니다.",
+      en: "No airworthiness certificate PDFs attached.",
+    },
+    uploadErrorMessage: {
+      ko: "감항증명서 업로드 실패",
+      en: "Failed to upload airworthiness certificate",
+    },
+    testIdPrefix: "fleet-airworthiness",
+  },
+  {
+    docType: "operating-limitations",
+    Icon: Gauge,
+    title: { ko: "운용한계지정서", en: "Operating Limitations" },
+    emptyMessage: {
+      ko: "첨부된 운용한계지정서 PDF가 없습니다.",
+      en: "No operating limitations PDFs attached.",
+    },
+    uploadErrorMessage: {
+      ko: "운용한계지정서 업로드 실패",
+      en: "Failed to upload operating limitations",
+    },
+    testIdPrefix: "fleet-operating-limitations",
+  },
+  {
+    docType: "noise-certificate",
+    Icon: Volume2,
+    title: { ko: "소음증명서", en: "Noise Cert." },
+    emptyMessage: {
+      ko: "첨부된 소음증명서 PDF가 없습니다.",
+      en: "No noise certificate PDFs attached.",
+    },
+    uploadErrorMessage: {
+      ko: "소음증명서 업로드 실패",
+      en: "Failed to upload noise certificate",
+    },
+    testIdPrefix: "fleet-noise-certificate",
+  },
+  {
+    docType: "registration-certificate",
+    Icon: FileBadge,
+    title: { ko: "등록증명서", en: "Registration Cert." },
+    emptyMessage: {
+      ko: "첨부된 등록증명서 PDF가 없습니다.",
+      en: "No registration certificate PDFs attached.",
+    },
+    uploadErrorMessage: {
+      ko: "등록증명서 업로드 실패",
+      en: "Failed to upload registration certificate",
+    },
+    testIdPrefix: "fleet-registration-certificate",
+  },
+  {
+    docType: "radio-station-license",
+    Icon: RadioTower,
+    title: { ko: "무선국 허가증", en: "Radio Station License" },
+    emptyMessage: {
+      ko: "첨부된 무선국 허가증 PDF가 없습니다.",
+      en: "No radio station license PDFs attached.",
+    },
+    uploadErrorMessage: {
+      ko: "무선국 허가증 업로드 실패",
+      en: "Failed to upload radio station license",
+    },
+    testIdPrefix: "fleet-radio-station-license",
+  },
+];
+
 export function FleetScheduleDetailPanel({
   aircraft,
   schedules = [],
@@ -221,12 +312,21 @@ export function FleetScheduleDetailPanel({
   // 자동 PDF 미리보기 다이얼로그 — open 만 추적, 나머지는 PdfPreviewDialog 내부.
   const [logbookPreviewOpen, setLogbookPreviewOpen] = React.useState(false);
 
-  // ─── 감항증명서 PDF 첨부 (registrationNo 단위 — logbook 과 동일 패턴) ────────
-  const airworthinessFilesQuery = useDocumentList(AIRWORTHINESS_DOC_TYPE, regNo);
-  const airworthinessUploadMutation = useUploadDocument(AIRWORTHINESS_DOC_TYPE);
-  const airworthinessFiles = airworthinessFilesQuery.data ?? [];
-  const [airworthinessUploadPending, setAirworthinessUploadPending] =
-    React.useState(false);
+  // ─── 서류 5종 첨부 현황 (탭 배지 + 섹션 제목 요약 + 각 행 배지) ───────────────
+  // 행마다 개별 구독하면 훅이 흩어지므로 useQueries 로 한 번에 모은다.
+  // query key 가 useDocumentList 와 동일해 캐시를 공유 → 추가 네트워크 요청 없음.
+  const docListQueries = useQueries({
+    queries: AIRCRAFT_DOC_SECTIONS.map((sec) => ({
+      queryKey: documentsKeys.list(sec.docType, regNo ?? ""),
+      queryFn: () => fetchDocumentList(sec.docType, regNo as string),
+      enabled: Boolean(regNo),
+    })),
+  });
+  // 조회 중에는 undefined — 0 으로 두면 실제로 있는 문서가 잠깐 "없음" 으로 보인다.
+  const docCounts = docListQueries.map((q) =>
+    q.isPending ? undefined : (q.data?.length ?? 0),
+  );
+  const attachedTypeCount = docCounts.filter((n) => (n ?? 0) > 0).length;
 
   // 스케줄 탭 — 지난 운항 표시 토글. 기본 OFF(다가오는 운항만 노출, 화면 정돈).
   const [showPast, setShowPast] = React.useState(false);
@@ -691,9 +791,10 @@ export function FleetScheduleDetailPanel({
             </TabsTrigger>
             <TabsTrigger value="documents">
               {t({ ko: "서류", en: "Documents" })}
-              {airworthinessFiles.length > 0 && (
+              {/* 감항증명서 1종이 아니라 5종 중 첨부된 종수 — 기존 배지는 나머지 4종을 세지 않았다. */}
+              {attachedTypeCount > 0 && (
                 <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
-                  {airworthinessFiles.length}
+                  {attachedTypeCount}/{AIRCRAFT_DOC_SECTIONS.length}
                 </Badge>
               )}
             </TabsTrigger>
@@ -1502,120 +1603,32 @@ export function FleetScheduleDetailPanel({
 
           </TabsContent>
 
-          {/* Tab: 서류 — registrationNo 단위 외부 서류 PDF 보관. 현재: 감항증명서. 향후 다른 서류 추가 가능. */}
+          {/* Tab: 서류 — registrationNo 단위 외부 서류 PDF 보관 (기단 문서 5종). */}
           <TabsContent value="documents" className="p-4 mt-0 space-y-3">
-            {/* 감항증명서 첨부 섹션 */}
+            {/* 기단(registrationNo) 단위 문서 5종 — 접힌 리스트 자체가 "무엇이 빠졌는지"
+                요약 역할을 한다. 펼친 행만 업로드·첨부목록을 렌더한다. */}
             <SectionCard
-              title={t({ ko: "첨부된 감항증명서 PDF", en: "Attached Airworthiness Cert. PDFs" })}
-              icon={<ShieldCheck className="h-4 w-4 text-primary" />}
+              title={t({
+                ko: `서류 (${AIRCRAFT_DOC_SECTIONS.length}종 중 ${attachedTypeCount}종 첨부)`,
+                en: `Documents (${attachedTypeCount}/${AIRCRAFT_DOC_SECTIONS.length} attached)`,
+              })}
+              icon={<FileText className="h-4 w-4 text-primary" />}
             >
-              {/* 외부 파일 업로드 버튼 */}
-              <div className="flex justify-end mb-2">
-                <label className="cursor-pointer">
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    className="sr-only"
-                    disabled={!regNo || airworthinessUploadPending}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file || !regNo) return;
-                      setAirworthinessUploadPending(true);
-                      try {
-                        await airworthinessUploadMutation.mutateAsync({
-                          key: regNo,
-                          file,
-                        });
-                        toast.success(
-                          t({
-                            ko: `${file.name} 업로드 완료`,
-                            en: `Uploaded ${file.name}`,
-                          }),
-                        );
-                      } catch (err) {
-                        toast.error(
-                          t({
-                            ko: "감항증명서 업로드 실패",
-                            en: "Failed to upload airworthiness certificate",
-                          }),
-                        );
-                        console.error(err);
-                      } finally {
-                        setAirworthinessUploadPending(false);
-                        e.target.value = "";
-                      }
-                    }}
+              <div className="-my-1 divide-y divide-border/60">
+                {AIRCRAFT_DOC_SECTIONS.map((sec, i) => (
+                  <DocumentAttachmentRow
+                    key={sec.docType}
+                    documentKey={regNo}
+                    docType={sec.docType}
+                    Icon={sec.Icon}
+                    title={sec.title}
+                    emptyMessage={sec.emptyMessage}
+                    uploadErrorMessage={sec.uploadErrorMessage}
+                    testIdPrefix={sec.testIdPrefix}
+                    count={docCounts[i]}
                   />
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-medium border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors",
-                      (!regNo || airworthinessUploadPending) &&
-                        "opacity-50 cursor-not-allowed pointer-events-none",
-                    )}
-                  >
-                    <FileText className="h-3.5 w-3.5" />
-                    {airworthinessUploadPending
-                      ? t({ ko: "업로드 중...", en: "Uploading..." })
-                      : t({ ko: "PDF 업로드", en: "Upload PDF" })}
-                  </span>
-                </label>
+                ))}
               </div>
-
-              {airworthinessFilesQuery.isPending ? (
-                <p className="text-xs text-muted-foreground py-2">
-                  {t({ ko: "불러오는 중...", en: "Loading..." })}
-                </p>
-              ) : airworthinessFiles.length === 0 ? (
-                <div className="rounded-lg border border-dashed p-6 text-center">
-                  <ShieldCheck className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm text-muted-foreground">
-                    {t({
-                      ko: "첨부된 감항증명서 PDF가 없습니다.",
-                      en: "No airworthiness certificate PDFs attached.",
-                    })}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {t({
-                      ko: "위 [PDF 업로드] 버튼으로 파일을 추가하세요.",
-                      en: "Use the Upload PDF button above to add a file.",
-                    })}
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {airworthinessFiles.map((f) => (
-                    <div
-                      key={`${f.id ?? f.originalFilename}-${f.version ?? 0}`}
-                      className="flex items-center justify-between gap-2 text-xs bg-muted/40 rounded border border-border/60 p-2"
-                      data-testid={`fleet-airworthiness-file-row-${f.id}`}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium truncate">
-                          {f.originalFilename ?? "-"}
-                        </p>
-                        <p className="text-muted-foreground font-mono text-xs">
-                          v{f.version ?? "-"}
-                          {f.createdAt ? ` · ${f.createdAt}` : ""}
-                        </p>
-                      </div>
-                      <a
-                        href={getDocumentFileUrl(
-                          AIRWORTHINESS_DOC_TYPE,
-                          regNo,
-                          f.version,
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
-                        title={t({ ko: "다운로드", en: "Download" })}
-                        data-testid={`fleet-airworthiness-download-${f.id}`}
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              )}
             </SectionCard>
           </TabsContent>
 

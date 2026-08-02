@@ -37,6 +37,7 @@ import {
   BoxSelect,
   Maximize2,
   Minimize2,
+  FileBadge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ftToM } from "@/lib/units";
@@ -51,6 +52,8 @@ import {
   type HeliportRequest,
   type ClearanceRequest,
 } from "@/services/heliport";
+import { useDocumentList } from "@/services/documents";
+import { DocumentAttachmentRow } from "@/components/common/document-attachment-row";
 import { Badge } from "@/components/ui/badge";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { useEnumOptions } from "@/services/enums";
@@ -75,6 +78,9 @@ const HELIPORT_SUBTYPE_OPTIONS = [
 
 // 물리적 형태 (heliportForm).
 const HELIPORT_FORM_OPTIONS = ["SURFACE", "ROOFTOP", "OFFSHORE"] as const;
+
+// 장외 이착륙장 허가 공문서 — PK 가 heliportCode (getDocumentKeyField 의 heliportCode 축).
+const HELIPORT_PERMIT_DOC_TYPE = "off-airport-landing-permit" as const;
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
@@ -564,6 +570,20 @@ export function HeliportsDetailPanel({
 
   // Clearances
   const clearancesQuery = useClearances(heliport?.id ?? null);
+
+  // ─── 장외 이착륙장 허가 공문서 (heliportCode 단위) ──────────────────────────
+  // 반드시 **저장된** heliportCode 를 쓴다. formData.heliportCode 는 편집 가능한 Input 이라,
+  // 사용자가 코드를 고치고 저장하지 않은 상태에서 업로드하면 존재하지 않는 키로 저장된다.
+  // 신규 생성 중에는 코드가 확정 전이라 빈 문자열 → 업로드·조회가 자동 비활성된다.
+  const savedHeliportCode = heliport?.heliportCode ?? "";
+  const permitDocQuery = useDocumentList(
+    HELIPORT_PERMIT_DOC_TYPE,
+    savedHeliportCode || null,
+  );
+  // 조회 중엔 undefined — 0 으로 두면 실제로 있는 문서가 잠깐 "없음" 으로 보인다.
+  const permitDocCount = permitDocQuery.isPending
+    ? undefined
+    : (permitDocQuery.data?.length ?? 0);
 
   // Type B: 허가 유효기간으로 status 자동 도출 후 formData.status 동기화
   React.useEffect(() => {
@@ -1239,6 +1259,31 @@ export function HeliportsDetailPanel({
               {/* ── Clearances 탭 ── */}
               {!isCreating && !isTypeA && heliport?.id ? (
                 <TabsContent value="clearances" className="mt-0 space-y-4">
+                  {/* 장외 이착륙장 허가 공문서 — 아래 허가 레코드와 달리 heliportCode 단위 첨부라
+                      개별 허가 건에 붙일 수 없다(BE 키가 heliportCode 하나). 목록이 길어 아래에
+                      두면 안 보이므로 접힌 한 줄로 맨 위에 얹는다. */}
+                  <div className="rounded-lg border px-3 bg-card">
+                    <DocumentAttachmentRow
+                      documentKey={savedHeliportCode}
+                      docType={HELIPORT_PERMIT_DOC_TYPE}
+                      Icon={FileBadge}
+                      title={{
+                        ko: "허가 공문서 (PDF)",
+                        en: "Landing Permit Documents (PDF)",
+                      }}
+                      emptyMessage={{
+                        ko: "첨부된 허가 공문서가 없습니다.",
+                        en: "No landing permit documents attached.",
+                      }}
+                      uploadErrorMessage={{
+                        ko: "허가 공문서 업로드 실패",
+                        en: "Failed to upload landing permit document",
+                      }}
+                      testIdPrefix="heliport-permit-doc"
+                      count={permitDocCount}
+                    />
+                  </div>
+
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-base font-semibold flex items-center gap-2 text-foreground">

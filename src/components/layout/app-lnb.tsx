@@ -43,6 +43,11 @@ import {
   Users,
   MonitorDot,
   Megaphone,
+  Gauge,
+  Volume2,
+  FileBadge,
+  RadioTower,
+  MapPinCheck,
 } from "lucide-react";
 import {
   Sidebar,
@@ -188,6 +193,31 @@ const navItems: NavItem[] = [
         icon: <Notebook className="h-4 w-4" />,
       },
       {
+        title: { ko: "감항증명서", en: "Airworthiness Cert." },
+        href: "/documentation/airworthiness-certificate",
+        icon: <ShieldCheck className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "운용한계지정서", en: "Operating Limitations" },
+        href: "/documentation/operating-limitations",
+        icon: <Gauge className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "소음증명서", en: "Noise Cert." },
+        href: "/documentation/noise-certificate",
+        icon: <Volume2 className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "등록증명서", en: "Registration Cert." },
+        href: "/documentation/registration-certificate",
+        icon: <FileBadge className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "무선국 허가증", en: "Radio Station License" },
+        href: "/documentation/radio-station-license",
+        icon: <RadioTower className="h-4 w-4" />,
+      },
+      {
         title: { ko: "탑승객 명단", en: "Passenger Manifest" },
         href: "/documentation/passenger-manifest",
         icon: <UsersRound className="h-4 w-4" />,
@@ -196,6 +226,11 @@ const navItems: NavItem[] = [
         title: { ko: "이착륙 허가", en: "Takeoff/Landing Permit" },
         href: "/documentation/takeoff-landing-permit",
         icon: <Ticket className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "장외 이착륙장 허가", en: "Off-Airport Landing Permit" },
+        href: "/documentation/off-airport-landing-permit",
+        icon: <MapPinCheck className="h-4 w-4" />,
       },
       {
         title: { ko: "비행 경험 증명", en: "Flight Experience Cert." },
@@ -213,7 +248,7 @@ const navItems: NavItem[] = [
         icon: <BadgeCheck className="h-4 w-4" />,
       },
       {
-        title: { ko: "관리", en: "Management" },
+        title: { ko: "문서 관리", en: "Document Management" },
         href: "/documentation/management",
         icon: <BookMarked className="h-4 w-4" />,
       },

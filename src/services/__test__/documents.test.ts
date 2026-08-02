@@ -4,18 +4,27 @@ import {
   fetchDocumentList,
   fetchDocumentGlobalList,
   getDocumentFileUrl,
+  getDocumentKeyField,
+  isEmployeeNoDocument,
+  isRegistrationNoDocument,
+  isHeliportCodeDocument,
+  uploadDocument,
+  type DocumentType,
 } from "@/services/documents";
 
 const getMock = jest.fn();
+const requestMock = jest.fn();
 
 jest.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
   },
+  request: (...args: unknown[]) => requestMock(...args),
 }));
 
 beforeEach(() => {
   getMock.mockReset();
+  requestMock.mockReset();
 });
 
 describe("documentsKeys", () => {
@@ -107,5 +116,87 @@ describe("getDocumentFileUrl", () => {
 
     const versioned = getDocumentFileUrl("wb", "s1", 2);
     expect(versioned).toMatch(/\/api\/v1\/documents\/wb\/s1\/file\?version=2$/);
+  });
+});
+
+// sync-api 2026-07-30 — 기단 문서 4종 + 헬리포트 문서 1종 추가로 PK 축이 6종이 됐다.
+// 업로드 query param 이름이 이 매핑에서 나오므로(BE @RequestParam) 잘못되면 400 이 된다.
+describe("getDocumentKeyField — PK 축 매핑", () => {
+  test("registrationNo 축 — 기단 문서 6종", () => {
+    const regTypes: DocumentType[] = [
+      "logbook",
+      "airworthiness-certificate",
+      "operating-limitations",
+      "noise-certificate",
+      "registration-certificate",
+      "radio-station-license",
+    ];
+    for (const type of regTypes) {
+      expect(getDocumentKeyField(type)).toBe("registrationNo");
+      expect(isRegistrationNoDocument(type)).toBe(true);
+      expect(isHeliportCodeDocument(type)).toBe(false);
+    }
+  });
+
+  test("heliportCode 축 — 장외 이착륙장 허가 (신규)", () => {
+    expect(getDocumentKeyField("off-airport-landing-permit")).toBe("heliportCode");
+    expect(isHeliportCodeDocument("off-airport-landing-permit")).toBe(true);
+    expect(isRegistrationNoDocument("off-airport-landing-permit")).toBe(false);
+    expect(isEmployeeNoDocument("off-airport-landing-permit")).toBe(false);
+  });
+
+  test("기존 축은 그대로 — 회귀 방지", () => {
+    expect(getDocumentKeyField("daily-flight-log")).toBe("date");
+    expect(getDocumentKeyField("ofp")).toBe("ofpId");
+    expect(getDocumentKeyField("flight-career-certificate")).toBe("employeeNo");
+    expect(getDocumentKeyField("fpl")).toBe("scheduleId");
+    expect(getDocumentKeyField("wb")).toBe("scheduleId");
+    expect(getDocumentKeyField("takeoff-landing-permit")).toBe("scheduleId");
+  });
+});
+
+describe("uploadDocument — PK 는 query param", () => {
+  test("장외 이착륙장 허가는 heliportCode 로 전달", async () => {
+    requestMock.mockResolvedValue({ id: "d1" });
+    const file = new File(["x"], "permit.pdf", { type: "application/pdf" });
+    await uploadDocument("off-airport-landing-permit", "RKSS", file);
+
+    expect(requestMock).toHaveBeenCalledWith(
+      "/api/v1/documents/off-airport-landing-permit",
+      expect.objectContaining({
+        method: "POST",
+        query: { heliportCode: "RKSS" },
+      }),
+    );
+  });
+
+  test("신규 기단 문서는 registrationNo 로 전달", async () => {
+    requestMock.mockResolvedValue({ id: "d2" });
+    const file = new File(["x"], "noise.pdf", { type: "application/pdf" });
+    await uploadDocument("noise-certificate", "HL9201", file);
+
+    expect(requestMock).toHaveBeenCalledWith(
+      "/api/v1/documents/noise-certificate",
+      expect.objectContaining({ query: { registrationNo: "HL9201" } }),
+    );
+  });
+});
+
+describe("신규 문서 타입 경로", () => {
+  test("전사 list 경로가 type segment 를 그대로 사용", async () => {
+    getMock.mockResolvedValue([]);
+    await fetchDocumentGlobalList("off-airport-landing-permit");
+    expect(getMock).toHaveBeenCalledWith(
+      "/api/v1/documents/off-airport-landing-permit/list",
+    );
+  });
+
+  test("단건 조회 — heliportCode 를 key 로", async () => {
+    getMock.mockResolvedValue({ id: "d1" });
+    await fetchDocumentSingle("off-airport-landing-permit", "RKSS");
+    expect(getMock).toHaveBeenCalledWith(
+      "/api/v1/documents/off-airport-landing-permit/RKSS",
+      { query: undefined, skipErrorToast: true },
+    );
   });
 });

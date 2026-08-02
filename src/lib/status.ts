@@ -480,6 +480,36 @@ export const MILITARY_PERMIT_STATUS: Record<string, StatusConfig> = {
   },
 };
 
+// 문서 첨부 유무 — 기단 서류 탭처럼 "무엇이 있고 무엇이 빠졌는지" 를 나열할 때 쓴다.
+// 만료(amber)가 아니라 단순 존재 유무라 없음은 중립 톤. 아이콘 없음(활성/비활성 계열 관례).
+export const DOCUMENT_ATTACHMENT_STATUS: Record<string, StatusConfig> = {
+  ATTACHED: {
+    label: { ko: "첨부", en: "ATTACHED" },
+    color: "bg-success/10 text-success border-success/20",
+  },
+  MISSING: {
+    label: { ko: "없음", en: "MISSING" },
+    color: FALLBACK_COLOR,
+  },
+};
+
+// AipSourceHealthResponse.status — 외부 수집원(KMA/NOAA) 헬스. en 은 status 컨벤션(UPPERCASE).
+// UNKNOWN 은 장애가 아니라 "기동 후 아직 시도 기록 없음" 이라 중립 톤을 쓴다.
+export const AIP_SOURCE_STATUS: Record<string, StatusConfig> = {
+  UP: {
+    label: { ko: "정상", en: "UP" },
+    color: "bg-success/10 text-success border-success/20",
+  },
+  DOWN: {
+    label: { ko: "장애", en: "DOWN" },
+    color: "bg-destructive/10 text-destructive border-destructive/20",
+  },
+  UNKNOWN: {
+    label: { ko: "미확인", en: "UNKNOWN" },
+    color: FALLBACK_COLOR,
+  },
+};
+
 // OpsClearance.status — BE swagger OpsClearanceRequest.status enum: ACTIVE | EXPIRED | SUSPENDED
 // OpsClearanceResponse.status 는 string 자유형식 (example: APPROVED). fallback 은 getStatusConfig 가 처리.
 export const OPS_CLEARANCE_STATUS: Record<string, StatusConfig> = {

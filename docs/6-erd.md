@@ -29,6 +29,8 @@
 | 2.6.0 | 2026-06-11 | junghoon | BE swagger sync (2026-06-11) — project_issue 엔티티 완전 제거, vip_type 신규 엔티티 추가(PK=code 자연키, customer_passenger FK), operational_schedule divert 필드 추가(divertedYn/divertReason, PATCH /operational-schedules/{id}/divert endpoint), customer_passenger vip_type FK 추가, document_type enum AIRWORTHINESS_CERTIFICATE 추가(감항증명서, 11종 합계). |
 | 2.7.0 | 2026-06-23 | junghoon | BE swagger sync (2026-06-23) — operational_schedule 에 `flight_rule`(I/V/Y/Z, ICAO FPL Field 8, flightplan.flight_rules 동기화 소유처)·`flight_type`(FERRY/NORMAL, W&B 수하물 기본값 기준) 신규, passenger_count 의미 명확화(passenger_list 자동 카운트 정본 + manual override). §3.10 표·mermaid 동시 갱신. 그 외(ERD 미모델링): enum 통합 카탈로그 endpoint(`/api/v1/enums`, 개별 flight-rules endpoint deprecated), crew duty-time/flight-duty-time/duty-limits(FDP) endpoint, route_segment_defaults 신규 엔티티(CRUD+lookup), heliports/types·crew-members/roles 옵션 endpoint — 후속 개정에서 §3.x 모델링 검토. tsc 0(non-breaking, 삭제 스키마 0). |
 | 2.8.0 | 2026-07-07 | junghoon | **BE swagger sync (2026-07-07)** — 신규 엔티티 2종: operational_flight_plan(OFP/Trip, id/ofpNo/revision/releasedAt/confirmedAt/dispatcherId/picId/aircraftRegNo/picConfirmed/mel/remarks/version/latestVersion/rejectedAt/rejectReason/rejectedBy/scheduleIds[]/legs[]/members[]), route_segment_defaults(id/departureHeliportCode/arrivalHeliportCode/defaultFuelKg/remark). operational_schedule 필드 추가: tripId/legSequence/isTerminalLeg/restStartAt/restEndAt/engineOn/engineOff/dutyReportTime/briefingTime/crewFlightMinutes/flightDutyMinutes/dutyMinutes. crew_member 필드 추가: availableMission[]/hatecrew[]/ratedAircraftTypes[]. crew_list JSONB 임베디드 필드: mission/dutyLimit(nested). daily_operation_log Tier1 필드 추가(총 7종): dispatcherShifts/flightCrewRoster/regularRouteNotes/trainingCheckNotes/charterNotes/departureWeather/enrouteDestWeather. heliport_info 필드 3종 신규: heliportType(enum), heliportSubtype(enum), heliportForm(enum). document_type enum OFP 추가(12종). DocumentResponse ofpId FK 추가. §3.x 표·mermaid·§6 enum 동시 갱신. |
+| 2.9.0 | 2026-07-30 | junghoon | **BE swagger sync (2026-07-30)** — document_type enum 5종 추가(12종 → 17종): OFF_AIRPORT_LANDING_PERMIT(장외 이착륙장 허가, PK=heliportCode 신설) / OPERATING_LIMITATIONS(운용한계지정서) / NOISE_CERTIFICATE(소음증명서) / REGISTRATION_CERTIFICATE(항공기 등록증명서) / RADIO_STATION_LICENSE(무선국 허가증) — 뒤 4종은 PK=registrationNo(기단 단위). DocumentResponse 에 `heliportCode` FK 필드 추가(heliport_info.heliport_code). type 별 CRUD·list·file endpoint 4종씩 총 20개 신설. 그 외(ERD 미모델링): `/external/*` 4종 폐기 → `/aip/*` 이관(`/external/weather` → `/aip/metar/{icao}`·`/aip/taf/{icao}`, `/external/notam` → `/aip/notam`, `/external/sunrise-sunset` → `/aip/sunrise-sunset`, `/external/fpl/submit` 제거), 삭제 스키마 5종(WeatherResponse/NotamResponse/NotamItem/FplSubmitRequest/FplSubmitResponse), 신규 스키마 2종(AipTaf/AipSourceHealthResponse), TAF 수집 endpoint 3종·`/aip/sources`(수집원 UP/DOWN 헬스) 신설. document·file_metadata 엔티티는 ERD 미모델링 상태라 §3.x 표 변경 없음(§6 enum 만 갱신). |
+| 2.9.1 | 2026-07-30 | junghoon | **BE swagger sync (2026-07-30, 당일 2차)** — document_type `HELIPORT_LANDING_PERMIT` → **`OFF_AIRPORT_LANDING_PERMIT`** 로 rename (endpoint path 도 `/documents/heliport-landing-permit` → `/documents/off-airport-landing-permit` 4종 동시 변경). PK 는 `heliportCode` 로 **불변**. FE 는 자체 문자열 유니온(`DocumentType`)으로 path 를 조립해 **tsc 로는 안 잡히는 silent 404** 였고, 전 참조를 일괄 치환했다(라우트 디렉터리·서브내비·사이드바 href 포함). 그 외(ERD 미모델링): `POST /aip/notam/route` 신설 — 비행 순서 지점 목록(출발→경유→도착)을 받아 경로에 저촉되는 NOTAM 만 판정해 반환(회랑 기본 30NM·시간대 겹침·항로 영향 3조건). 신규 스키마 3종(NotamRouteRequest/NotamRouteResponse/Point). FE 미연동. |
 
 ---
 
@@ -1520,7 +1522,7 @@ BE swagger(api.ts)는 `mission`/`availableMission`을 **자유 문자열**로 �
 - INTERNAL: 내부 승무원
 - EXTERNAL: 외부 계약 승무원
 
-**document_type** (DocumentResponse.type) — v2.8.0 통합 12종
+**document_type** (DocumentResponse.type) — v2.9.0 통합 17종
 
 - FPL: 비행계획서
 - WB: 중량평형
@@ -1528,12 +1530,19 @@ BE swagger(api.ts)는 `mission`/`availableMission`을 **자유 문자열**로 �
 - DAILY_FLIGHT_LOG: 일일 운항 로그
 - LOGBOOK: 파일럿 로그북 (기단 단위, v0.61.2)
 - TAKEOFF_LANDING_PERMIT: 이착륙 허가
+- OFF_AIRPORT_LANDING_PERMIT: 장외 이착륙장 허가 (신규 v2.9.0, PK=heliportCode. v2.9.1 에서 구 `HELIPORT_LANDING_PERMIT` 에서 rename — 옛 이름 참조가 남아 있으면 404)
 - FLIGHT_CAREER_CERTIFICATE: 비행경력증명서
 - FLIGHT_EXPERIENCE_CERTIFICATE: 비행경험증명서
 - FLIGHT_EXPERIENCE_RETENTION: 비행경험유지증명서
 - PASSENGER_MANIFEST: 탑승객 명단
 - AIRWORTHINESS_CERTIFICATE: 감항증명서 (신규 v2.6.0)
+- OPERATING_LIMITATIONS: 운용한계지정서 (신규 v2.9.0, PK=registrationNo)
+- NOISE_CERTIFICATE: 소음증명서 (신규 v2.9.0, PK=registrationNo)
+- REGISTRATION_CERTIFICATE: 항공기 등록증명서 (신규 v2.9.0, PK=registrationNo)
+- RADIO_STATION_LICENSE: 무선국 허가증 (신규 v2.9.0, PK=registrationNo)
 - OFP: 운항 비행계획서 (신규 v2.8.0)
+
+> PK 필드: DocumentResponse 는 type 별 자연키를 별도 컬럼으로 갖는다 — `scheduleId`(FPL/WB/BRIEFING_SHEET/PASSENGER_MANIFEST/TAKEOFF_LANDING_PERMIT) / `docDate`(DAILY_FLIGHT_LOG) / `registrationNo`(LOGBOOK·감항·운용한계·소음·등록·무선국) / `employeeNo`(FCC/FEC/FER) / `ofpId`(OFP) / `heliportCode`(OFF_AIRPORT_LANDING_PERMIT, 신규 v2.9.0).
 
 **event_category** (system_event_log.event_category)
 

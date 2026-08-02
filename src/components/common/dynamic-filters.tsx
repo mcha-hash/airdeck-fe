@@ -116,8 +116,12 @@ interface DynamicFiltersProps {
   collapsibleOnMobile?: boolean;
 }
 
+// date-range 는 날짜 단위 의미라 from 을 자정으로 내린다. 현재 시각(예: 14:32)을 그대로 쓰면
+// 소비처가 `parseISO(createdAt.slice(0,10))`(= 자정) 과 비교할 때 오늘 등록분이 구간 밖으로
+// 밀려나, 날짜를 안 건드리고 검색만 눌러도 오늘 자료가 사라진다.
 const createDefaultDateRange = () => {
   const from = new Date();
+  from.setHours(0, 0, 0, 0);
   const to = new Date();
   to.setDate(to.getDate() + 1);
   return { from, to };

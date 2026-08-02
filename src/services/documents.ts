@@ -1,16 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, request } from "@/lib/api/client";
+import { safeUploadFilename } from "@/lib/pdf-utils";
 import type { components } from "@/types/api";
 
 export type Document = components["schemas"]["DocumentResponse"];
 
 // 운항 문서 타입 — `/api/v1/documents/{type}/...` path 의 type 부분.
-// PK 별 분류 (sync-api 2026-05-27 BE v0.61.2 — logbook PK 가 employeeNo → registrationNo 로 전환):
+// PK 별 분류 (sync-api 2026-07-30 — 기단 문서 4종 + 헬리포트 문서 1종 추가로 17종):
 //   - date key:            daily-flight-log
-//   - registrationNo key:  logbook, airworthiness-certificate (기단/항공기 단위)
+//   - registrationNo key:  logbook, airworthiness-certificate, operating-limitations,
+//                          noise-certificate, registration-certificate, radio-station-license (기단/항공기 단위)
 //   - employeeNo key:      flight-experience-retention, flight-experience-certificate, flight-career-certificate
+//   - heliportCode key:    off-airport-landing-permit (장외 이착륙장 단위)
+//   - ofpId key:           ofp
 //   - scheduleId key:      나머지 전부
-// DocumentResponse 는 employeeNo (FCC/FEC/FER 전용) 와 registrationNo (LOGBOOK 전용) 별도 필드.
+// DocumentResponse 는 employeeNo / registrationNo / heliportCode / ofpId / docDate 를 별도 필드로 갖는다.
 export type DocumentType =
   | "fpl"
   | "wb"
@@ -18,6 +22,11 @@ export type DocumentType =
   | "daily-flight-log"
   | "logbook"
   | "airworthiness-certificate"
+  | "operating-limitations"
+  | "noise-certificate"
+  | "registration-certificate"
+  | "radio-station-license"
+  | "off-airport-landing-permit"
   | "passenger-manifest"
   | "takeoff-landing-permit"
   | "flight-experience-certificate"
@@ -36,15 +45,25 @@ const EMPLOYEE_NO_TYPES: ReadonlySet<DocumentType> = new Set([
 const REGISTRATION_NO_TYPES: ReadonlySet<DocumentType> = new Set([
   "logbook",
   "airworthiness-certificate",
+  "operating-limitations",
+  "noise-certificate",
+  "registration-certificate",
+  "radio-station-license",
+]);
+
+// heliport(장외 이착륙장) 단위 도큐먼트 — BE upload query key="heliportCode".
+const HELIPORT_CODE_TYPES: ReadonlySet<DocumentType> = new Set([
+  "off-airport-landing-permit",
 ]);
 
 export function getDocumentKeyField(
   type: DocumentType
-): "date" | "employeeNo" | "registrationNo" | "scheduleId" | "ofpId" {
+): "date" | "employeeNo" | "registrationNo" | "heliportCode" | "scheduleId" | "ofpId" {
   if (type === "ofp") return "ofpId";
   if (type === "daily-flight-log") return "date";
   if (REGISTRATION_NO_TYPES.has(type)) return "registrationNo";
   if (EMPLOYEE_NO_TYPES.has(type)) return "employeeNo";
+  if (HELIPORT_CODE_TYPES.has(type)) return "heliportCode";
   return "scheduleId";
 }
 
@@ -54,6 +73,10 @@ export function isEmployeeNoDocument(type: DocumentType): boolean {
 
 export function isRegistrationNoDocument(type: DocumentType): boolean {
   return REGISTRATION_NO_TYPES.has(type);
+}
+
+export function isHeliportCodeDocument(type: DocumentType): boolean {
+  return HELIPORT_CODE_TYPES.has(type);
 }
 
 const BASE = "/api/v1/documents";
@@ -161,8 +184,10 @@ export function useDocumentGlobalList(type: DocumentType) {
  * - PK 는 query parameter 로 전달 — BE 가 @RequestParam 으로 받음 (file-metadata 패턴과 동일).
  *   key field 명 (getDocumentKeyField 가 type 별로 매핑):
  *     - "date":            daily-flight-log
- *     - "registrationNo":  logbook, airworthiness-certificate (기단/항공기 단위)
+ *     - "registrationNo":  logbook / airworthiness-certificate / operating-limitations /
+ *                          noise-certificate / registration-certificate / radio-station-license (기단/항공기 단위)
  *     - "employeeNo":      flight-career-certificate / flight-experience-certificate / flight-experience-retention
+ *     - "heliportCode":    off-airport-landing-permit (장외 이착륙장 단위)
  *     - "scheduleId":      나머지 전부 (fpl / wb / briefing-sheet / passenger-manifest / takeoff-landing-permit)
  * BE 가 swagger 주석상 "multipart body (scheduleId + file)" 라고 표기하지만 실제 controller 는
  * @RequestParam 으로 query 에서 읽음 — form field 로 보내면 400 "필수 파라미터 누락" 응답.
@@ -173,7 +198,14 @@ export async function uploadDocument(
   file: File
 ): Promise<Document> {
   const form = new FormData();
-  form.append("file", file);
+  // BE 가 파일명 문자를 검증한다(한글·공백 등이면 400). 호출부가 이미 정규화했으면 no-op.
+  const safeName = safeUploadFilename(file.name, `${type}_${key}`);
+  form.append(
+    "file",
+    safeName === file.name
+      ? file
+      : new File([file], safeName, { type: file.type })
+  );
   const keyName = getDocumentKeyField(type);
   return request<Document>(`${BASE}/${type}`, {
     method: "POST",
