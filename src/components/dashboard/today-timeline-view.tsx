@@ -12,6 +12,11 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { formatLocalTime, type Schedule } from "@/services/schedule";
 import type { Aircraft } from "@/services/aircraft";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   TIMELINE_END_HOUR,
   TIMELINE_HOURS,
   TIMELINE_START_HOUR,
@@ -60,6 +65,10 @@ function useNowMinutesInRange(): { minutes: number; label: string } | null {
 type LangMap = { ko: string; en: string };
 
 const UNASSIGNED: LangMap = { ko: "미배정", en: "Unassigned" };
+const SCHEDULE_NAV_HINT: LangMap = {
+  ko: "클릭하면 운항 스케줄 관리로 이동합니다",
+  en: "Click to open in Schedule Management",
+};
 
 const TIME_MARKERS = [6, 8, 10, 12, 14, 16, 18, 20, 22];
 const TIMELINE_START_MIN = TIMELINE_START_HOUR * 60;
@@ -534,6 +543,7 @@ function FlightBarView({
   bar: FlightBar;
   rowIndex: number;
 }) {
+  const { t } = useLanguage();
   const { schedule, leftPct, widthPct, clippedLeft, clippedRight } = bar;
   const { bg, border } = getBarColor(schedule.status);
   // PLANNED 인데 출발 임박(오늘 막대이므로 D-0) = 미확정 위험 → 막대 우상단 빨간 ! 표식.
@@ -561,37 +571,61 @@ function FlightBarView({
       }`
     : "/schedule";
   return (
-    <Link
-      href={href}
-      aria-label={tooltipParts.join(" · ")}
-      className={cn(
-        "absolute top-1 bottom-1 flex items-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xs font-medium transition-all hover:shadow-md",
-        "animate-in fade-in slide-in-from-left-1 duration-300",
-        bg,
-        border,
-        clippedLeft && "rounded-l-none",
-        clippedRight && "rounded-r-none"
-      )}
-      style={{
-        left: `${leftPct}%`,
-        width: `${Math.max(widthPct, MIN_BAR_WIDTH_PCT)}%`,
-        // 지연 동안 시작 상태(투명)를 유지하도록 backwards — 그래야 깜빡임이 없다.
-        animationDelay: enterDelayMs ? `${enterDelayMs}ms` : undefined,
-        animationFillMode: enterDelayMs ? "backwards" : undefined,
-      }}
-    >
-      <span className="truncate">
-        {schedule.callsign ?? schedule.scheduleNo ?? "—"}
-      </span>
-      {/* Link 에 overflow-hidden 이 걸려 있어 막대 밖으로 못 빼므로 안쪽 우상단에 배치. */}
-      {unconfirmed && (
-        <span
-          className="absolute top-0 right-0.5 text-[10px] font-bold leading-none text-destructive"
-          aria-hidden
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          href={href}
+          aria-label={tooltipParts.join(" · ")}
+          className={cn(
+            "absolute top-1 bottom-1 flex items-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xs font-medium transition-all hover:shadow-md",
+            "animate-in fade-in slide-in-from-left-1 duration-300",
+            bg,
+            border,
+            clippedLeft && "rounded-l-none",
+            clippedRight && "rounded-r-none"
+          )}
+          style={{
+            left: `${leftPct}%`,
+            width: `${Math.max(widthPct, MIN_BAR_WIDTH_PCT)}%`,
+            // 지연 동안 시작 상태(투명)를 유지하도록 backwards — 그래야 깜빡임이 없다.
+            animationDelay: enterDelayMs ? `${enterDelayMs}ms` : undefined,
+            animationFillMode: enterDelayMs ? "backwards" : undefined,
+          }}
         >
-          !
-        </span>
-      )}
-    </Link>
+          <span className="truncate">
+            {schedule.callsign ?? schedule.scheduleNo ?? "—"}
+          </span>
+          {/* Link 에 overflow-hidden 이 걸려 있어 막대 밖으로 못 빼므로 안쪽 우상단에 배치. */}
+          {unconfirmed && (
+            <span
+              className="absolute top-0 right-0.5 text-[10px] font-bold leading-none text-destructive"
+              aria-hidden
+            >
+              !
+            </span>
+          )}
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        hideArrow
+        className="bg-popover text-popover-foreground border border-border shadow-md"
+      >
+        <div className="space-y-1">
+          {tooltipParts.map((part, i) => (
+            <p
+              key={i}
+              // 콜사인·기체 등록번호·ICAO 코드·시각 — 모두 식별자/시각이라 §7 규칙대로 모노스페이스.
+              className={
+                i === 0 ? "font-semibold" : "font-mono text-xs opacity-80"
+              }
+            >
+              {part}
+            </p>
+          ))}
+          <p className="text-xs opacity-70">{t(SCHEDULE_NAV_HINT)}</p>
+        </div>
+      </TooltipContent>
+    </Tooltip>
   );
 }
