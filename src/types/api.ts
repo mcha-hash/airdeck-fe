@@ -2044,6 +2044,26 @@ export interface paths {
         patch: operations["recordReportBriefingTimes"];
         trace?: never;
     };
+    "/api/v1/operational-schedules/{scheduleId}/operation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 운항 실적 통합 기록 — 시각·이착륙 수행자·연료·지연 한 번에 (version_no +1)
+         * @description 시각 6종(atd·ata·engineOn·engineOff·dutyReportTime·briefingTime), 이착륙 수행자 4종, 연료 3종, 지연사유를 **한 트랜잭션·한 save** 로 반영한다. 개별 endpoint 를 여러 번 호출할 때와 달리 낙관락 version_no 가 **1회만** 증가한다. has-flag merge-patch — 본문에 키가 있으면(null 포함) 갱신, 없으면 미변경. 검증 규칙은 개별 endpoint 와 동일하다: 엔진시각은 운항관리사 허가 필수(SCH_037), 이미 기록된 atd/ata 정정도 허가 필수(SCH_038), 수행자는 crew_list 배정 인원(SCH_033)·횟수 1 이상(SCH_034). 허가(dispatch-approval)·상태전이(status)·회항(divert)·승무원/탑승객 배정은 성격이 달라 포함하지 않는다. 기존 개별 endpoint 는 호환 위해 그대로 유지된다.
+         */
+        patch: operations["recordOperation"];
+        trace?: never;
+    };
     "/api/v1/operational-schedules/{scheduleId}/fuel": {
         parameters: {
             query?: never;
@@ -2104,6 +2124,26 @@ export interface paths {
         patch: operations["divert"];
         trace?: never;
     };
+    "/api/v1/operational-schedules/{scheduleId}/dispatch-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 운항관리사 허가 (dispatch approval) — 정비사 입력 게이트
+         * @description 운항관리사가 ATD/ATA 를 입력하고 허가하면 그 이후에만 정비사가 Engine On/Off 입력·실제 시각 정정을 할 수 있다. 정비사를 별도 role 로 분리하지 않고 이 상태값으로 순서를 보장한다. approved=true 는 atd·ata 가 모두 있어야 하며 없으면 400(SCH_035). approved=false 는 engineOn/engineOff 가 하나라도 있으면 409(SCH_036) — 정비사 입력이 있는데 허가를 되돌리면 정합성이 깨진다. 허가자(dispatchApprovedBy)는 인증 세션에서 서버가 채우며 클라이언트가 지정할 수 없다.
+         */
+        patch: operations["changeDispatchApproval"];
+        trace?: never;
+    };
     "/api/v1/operational-schedules/{scheduleId}/delayreason": {
         parameters: {
             query?: never;
@@ -2138,8 +2178,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * 실제 이착륙 시각 기록 (ATD/ATA) — scheduleId 기반
-         * @description atd(실제 출발)·ata(실제 도착) 입력(merge-patch). 정본 경로 /actual-times, 구 /times 호환 유지. 엔진시각(/engineTime)·출두브리핑(/report-briefing) 과 별개.
+         * 실제 이착륙 시각·수행자 기록 (ATD/ATA + 이륙/착륙 수행자) — scheduleId 기반
+         * @description atd(실제 출발)·ata(실제 도착) 입력(merge-patch). 정본 경로 /actual-times, 구 /times 호환 유지. 엔진시각(/engineTime)·출두브리핑(/report-briefing) 과 별개. v0.175.0 추가 — takeoffBy/takeoffCount/landingBy/landingCount 로 그 편의 이륙·착륙 수행자와 횟수를 기록한다. 수행자는 해당 편 crew_list 에 배정된 사번이어야 하며(아니면 SCH_033), 횟수는 1 이상(아니면 SCH_034). 이 값이 승무원 자격유지(최근비행경험·야간비행) 카운트의 원천이다. 미기재(null)면 종전대로 탑승 전원에 1회 산정.
          */
         patch: operations["recordActualTimes"];
         trace?: never;
@@ -2162,8 +2202,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * 실제 이착륙 시각 기록 (ATD/ATA) — scheduleId 기반
-         * @description atd(실제 출발)·ata(실제 도착) 입력(merge-patch). 정본 경로 /actual-times, 구 /times 호환 유지. 엔진시각(/engineTime)·출두브리핑(/report-briefing) 과 별개.
+         * 실제 이착륙 시각·수행자 기록 (ATD/ATA + 이륙/착륙 수행자) — scheduleId 기반
+         * @description atd(실제 출발)·ata(실제 도착) 입력(merge-patch). 정본 경로 /actual-times, 구 /times 호환 유지. 엔진시각(/engineTime)·출두브리핑(/report-briefing) 과 별개. v0.175.0 추가 — takeoffBy/takeoffCount/landingBy/landingCount 로 그 편의 이륙·착륙 수행자와 횟수를 기록한다. 수행자는 해당 편 crew_list 에 배정된 사번이어야 하며(아니면 SCH_033), 횟수는 1 이상(아니면 SCH_034). 이 값이 승무원 자격유지(최근비행경험·야간비행) 카운트의 원천이다. 미기재(null)면 종전대로 탑승 전원에 1회 산정.
          */
         patch: operations["recordActualTimes_1"];
         trace?: never;
@@ -4256,7 +4296,7 @@ export interface paths {
         };
         /**
          * 승무원 자격유지(Currency) 검색
-         * @description 실운항 데이터로 3조건 판정: ① 최근비행경험(90일 내 이착륙 3회) ② 야간비행(90일 내 야간 이착륙 1회 — 일몰 기준) ③ 계기비행(6개월 내 6시간 + 계기접근 6회). asOf 로 과거 기준일 조회 가능(미지정 시 today).
+         * @description 실운항 데이터로 3조건 판정: ① 최근비행경험(90일 내 이륙 3회 AND 착륙 3회) ② 야간비행(90일 내 야간이륙 1회 AND 야간착륙 1회 — 일몰 기준) ③ 계기비행(6개월 내 6시간 + 계기접근 6회). v0.175.0 — ①② 는 수행자 기준이다. 운항승무원이 2명 탑승해도 이륙·착륙은 한 사람이 수행하므로 operational_schedule 의 takeoffBy/landingBy 가 본인인 편만 그 횟수(takeoffCount/landingCount)를 센다. 수행자 미기재(레거시)편은 종전대로 탑승 전원에게 1회. 비행시간·계기(③)는 탑승 전원 산정으로 유지. asOf 로 과거 기준일 조회 가능(미지정 시 today).
          */
         get: operations["getCurrency"];
         put?: never;
@@ -6193,6 +6233,43 @@ export interface components {
             flightDutyMinutes?: number;
             /** Format: int32 */
             dutyMinutes?: number;
+            /**
+             * @description 이륙 수행자 사번 (crew_list 배정 인원). 미기재면 null — 자격유지는 레거시 규칙(탑승 전원)
+             * @example EMP-001
+             */
+            takeoffBy?: string | null;
+            /**
+             * Format: int32
+             * @description 이륙 횟수 (1 이상). 수행자 미기재면 null
+             * @example 1
+             */
+            takeoffCount?: number | null;
+            /**
+             * @description 착륙 수행자 사번 (crew_list 배정 인원). 미기재면 null
+             * @example EMP-001
+             */
+            landingBy?: string | null;
+            /**
+             * Format: int32
+             * @description 착륙 횟수 (1 이상). 수행자 미기재면 null
+             * @example 1
+             */
+            landingCount?: number | null;
+            /**
+             * @description 운항관리사 허가 여부. true 여야 Engine On/Off 입력·실제 시각 정정이 허용된다. 기존 행은 null(=미허가)
+             * @example true
+             */
+            dispatchApproved?: boolean | null;
+            /**
+             * Format: date-time
+             * @description 허가 시각 — 미허가면 null
+             */
+            dispatchApprovedAt?: string | null;
+            /**
+             * @description 허가자 loginId (서버가 인증 세션에서 채움, 클라이언트 지정 불가) — 미허가면 null
+             * @example operator01
+             */
+            dispatchApprovedBy?: string | null;
             status?: string;
             cancelReason?: string;
             departureFuel?: number;
@@ -7916,8 +7993,14 @@ export interface components {
              * @example 30
              */
             corridorNm?: number;
+            /**
+             * @description 비행규칙 — V(VFR) / I(IFR). 미지정 시 전부 포함(안전측 기본값)
+             * @example V
+             */
+            flightRule?: string;
             /** @description 비행 순서대로의 지점 목록 (출발 → 경유 → 도착) */
             points: components["schemas"]["Point"][];
+            vfr?: boolean;
         };
         /** @description 경로 지점 */
         Point: {
@@ -8005,9 +8088,58 @@ export interface components {
             conflict?: boolean;
             /**
              * @description 저촉(또는 참고) 사유
-             * @example 항로 24NM 이내(RKSI→RKPC 구간) + 유효시간대 겹침 · 공역 경고(훈련·사격)
+             * @example HX038→HX049 구간 중심 42NM · 한계 90NM(회랑 30 + NOTAM 반경 60) — 영역 저촉 · 항법시설·통신
              */
             conflictReason?: string;
+            /**
+             * @description 저촉 등급 — DIRECT(회랑 안) / AREA(NOTAM 반경이 회랑 침범) / INFO(참고)
+             * @example AREA
+             */
+            grade?: string;
+            /**
+             * Format: double
+             * @description NOTAM 중심점과 항로 구간의 최단거리(NM). 회랑값이 아니라 '중심까지의 거리' 다.
+             * @example 42.3
+             */
+            distanceNm?: number;
+            /**
+             * Format: int32
+             * @description 요청에 쓰인 회랑 반경(NM)
+             * @example 30
+             */
+            corridorNm?: number;
+            /**
+             * Format: int32
+             * @description NOTAM 자체 영향 반경(NM) — Q-line 마지막 칸. 없으면 null
+             * @example 60
+             */
+            notamRadiusNm?: number;
+            /**
+             * Format: int32
+             * @description 판정 한계(NM) = corridorNm + notamRadiusNm. distanceNm 이 이 값 이하면 지리 조건 충족
+             * @example 90
+             */
+            thresholdNm?: number;
+            /**
+             * @description 가장 가까운 구간의 출발 지점 코드
+             * @example HX038
+             */
+            legFrom?: string;
+            /**
+             * @description 가장 가까운 구간의 도착 지점 코드
+             * @example HX049
+             */
+            legTo?: string;
+            /**
+             * @description 적용 비행규칙 — I(IFR 전용) / V(VFR 전용) / IV(both)
+             * @example I
+             */
+            trafficRule?: string;
+            /**
+             * @description NOTAM 종별 — N(신규) / R(대체) / C(취소)
+             * @example N
+             */
+            notamType?: string;
         };
         SystemEventLog: {
             /** Format: uuid */
@@ -8089,6 +8221,57 @@ export interface components {
             dutyReportTime?: components["schemas"]["LocalTime"];
             briefingTime?: components["schemas"]["LocalTime"];
         };
+        /** @description 운항 실적 통합 기록 — 시각·이착륙 수행자·연료·지연을 한 번에 반영(한 트랜잭션, version_no +1). 본문에 키가 있으면(null 포함) 갱신, 키가 없으면 미변경. */
+        OperationPatchRequest: {
+            atd?: components["schemas"]["LocalTime"];
+            ata?: components["schemas"]["LocalTime"];
+            engineOn?: components["schemas"]["LocalTime"];
+            engineOff?: components["schemas"]["LocalTime"];
+            dutyReportTime?: components["schemas"]["LocalTime"];
+            briefingTime?: components["schemas"]["LocalTime"];
+            /**
+             * @description 이륙 수행자 사번 — 해당 편 crew_list 배정 인원
+             * @example EMP-001
+             */
+            takeoffBy?: string | null;
+            /**
+             * Format: int32
+             * @description 이륙 횟수 (1 이상)
+             * @example 1
+             */
+            takeoffCount?: number | null;
+            /**
+             * @description 착륙 수행자 사번 — 해당 편 crew_list 배정 인원
+             * @example EMP-002
+             */
+            landingBy?: string | null;
+            /**
+             * Format: int32
+             * @description 착륙 횟수 (1 이상)
+             * @example 1
+             */
+            landingCount?: number | null;
+            /**
+             * @description 출발 연료(kg)
+             * @example 950
+             */
+            departureFuel?: number | null;
+            /**
+             * @description 도착 연료(kg)
+             * @example 720.5
+             */
+            arrivalFuel?: number | null;
+            /**
+             * @description 소모 연료(kg)
+             * @example 229.5
+             */
+            fuelConsumed?: number | null;
+            /**
+             * @description 지연 사유. 비어있지 않으면 delayYn=true 로 판정
+             * @example WX 기상 지연
+             */
+            delayReason?: string | null;
+        };
         /** @description 운항스케줄 연료 요청 — PATCH /operational-schedules/{id}/fuel. 3 필드 모두 nullable, null 인 필드는 미변경 (partial update) */
         FuelRequest: {
             /**
@@ -8125,6 +8308,14 @@ export interface components {
              */
             divertReason: string;
         };
+        /** @description 운항관리사 허가 요청 — 허가 후에만 정비사가 Engine On/Off 입력·실제 시각 정정을 할 수 있다 */
+        DispatchApprovalRequest: {
+            /**
+             * @description 허가 여부. true=허가(atd·ata 모두 필요) / false=허가 취소(엔진 시각이 있으면 거부)
+             * @example true
+             */
+            approved: boolean;
+        };
         /** @description 운항스케줄 지연 사유 요청 — PATCH /operational-schedules/{id}/delayreason. delayYn 은 service 자동 판정 (delayReason non-blank → true) */
         DelayReasonRequest: {
             /**
@@ -8137,6 +8328,28 @@ export interface components {
         ActualTimesRequest: {
             atd?: components["schemas"]["LocalTime"];
             ata?: components["schemas"]["LocalTime"];
+            /**
+             * @description 이륙 수행자 사번 — 해당 편 crew_list 에 배정된 employeeNo. null 명시 시 클리어
+             * @example EMP-001
+             */
+            takeoffBy?: string | null;
+            /**
+             * Format: int32
+             * @description 이륙 횟수 (1 이상). 수행자 지정 시 미입력이면 1 로 저장
+             * @example 1
+             */
+            takeoffCount?: number | null;
+            /**
+             * @description 착륙 수행자 사번 — 해당 편 crew_list 에 배정된 employeeNo. null 명시 시 클리어
+             * @example EMP-001
+             */
+            landingBy?: string | null;
+            /**
+             * Format: int32
+             * @description 착륙 횟수 (1 이상). 수행자 지정 시 미입력이면 1 로 저장
+             * @example 1
+             */
+            landingCount?: number | null;
         };
         WeatherCache: {
             /** Format: date-time */
@@ -8610,7 +8823,7 @@ export interface components {
              */
             currentUntil?: string | null;
         };
-        /** @description 횟수 기반 자격유지 판정 (최근비행경험·야간 공용) */
+        /** @description 횟수 기반 자격유지 판정 (최근비행경험·야간 공용) — 이륙·착륙 각각 집계 후 AND 판정 */
         RecencyStatus: {
             /**
              * Format: int32
@@ -8620,29 +8833,35 @@ export interface components {
             windowDays?: number;
             /**
              * Format: int32
-             * @description 요구 이착륙 횟수
+             * @description 요구 횟수 — 이륙·착륙에 각각 적용된다 (최근비행경험 3 / 야간 1)
              * @example 3
              */
             requiredLandings?: number;
             /**
              * Format: int32
-             * @description 실제 이착륙 횟수 (창 내 실비행 leg 수)
+             * @description 실제 이륙 횟수 (창 내, 본인이 수행한 것만. 수행자 미기재편은 1회로 산입)
+             * @example 4
+             */
+            actualTakeoffs?: number;
+            /**
+             * Format: int32
+             * @description 실제 착륙 횟수 (창 내, 본인이 수행한 것만. 수행자 미기재편은 1회로 산입)
              * @example 5
              */
             actualLandings?: number;
             /**
-             * @description 충족 여부 (actual ≥ required)
+             * @description 충족 여부 (이륙 ≥ required AND 착륙 ≥ required)
              * @example true
              */
             current?: boolean;
             /**
              * Format: date
-             * @description 창 내 마지막 (야간)비행일 — 없으면 null
+             * @description 창 내 마지막 (야간)이륙·착륙 수행일 — 없으면 null
              */
             lastFlightDate?: string | null;
             /**
              * Format: date
-             * @description 요건 유지 마지막 날 (이 날까지 current) — 미충족 시 null
+             * @description 요건 유지 마지막 날 (이 날까지 current) — 이륙·착륙 만료 중 이른 날. 미충족 시 null
              * @example 2026-09-30
              */
             currentUntil?: string | null;
@@ -11114,6 +11333,26 @@ export interface operations {
                     "*/*": components["schemas"]["PhotoInfoResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     deletePassengerPhoto: {
@@ -11359,6 +11598,26 @@ export interface operations {
                     "*/*": components["schemas"]["PhotoInfoResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     deleteCrewPhoto: {
@@ -11603,6 +11862,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["PhotoInfoResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -12901,6 +13180,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     empty: {
@@ -12951,6 +13250,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_2: {
@@ -12981,6 +13300,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_3: {
@@ -13010,6 +13349,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13045,6 +13404,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_5: {
@@ -13074,6 +13453,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13105,6 +13504,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_7: {
@@ -13134,6 +13553,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13165,6 +13604,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_9: {
@@ -13194,6 +13653,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13225,6 +13704,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_11: {
@@ -13254,6 +13753,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13285,6 +13804,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_13: {
@@ -13314,6 +13853,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13345,6 +13904,26 @@ export interface operations {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
             };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     upload_15: {
@@ -13373,6 +13952,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13403,6 +14002,26 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DocumentResponse"];
                 };
+            };
+            /**
+             * @description 잘못된 업로드 요청. 응답 본문 `error.code` 는 문서 종류별 400 코드(예: DOC_OPL_400), `error.message` 에 사유가 담긴다.
+             *
+             *     **파일명 규칙** — 화이트리스트가 아니라 블랙리스트다. 아래만 거부하고 나머지는 모두 허용한다.
+             *     - 한글·한자·공백·괄호 등 일반 문자: **허용** (v0.175.0 부터 공백 허용)
+             *     - 제어문자(개행·탭·null byte): 거부 — `파일명에 제어문자가 포함되어 있습니다`
+             *     - 경로 구분자 `/` `\`: 거부 — `파일명에 경로 구분자(/ \)를 쓸 수 없습니다`
+             *     - 이름이 `.` 또는 `..`: 거부
+             *
+             *     **그 밖의 400 사유**
+             *     - 허용 확장자 위반 — `OPERATING_LIMITATIONS 허용 확장자: [pdf] (입력: docx)`
+             *     - 파일 내용이 확장자와 불일치(위장 업로드 차단) — `파일 내용이 .pdf 형식과 일치하지 않습니다`
+             *     - 멀티파트 형식 손상 — `업로드 요청 형식이 올바르지 않습니다`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -14143,6 +14762,36 @@ export interface operations {
             };
         };
     };
+    recordOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (operational_schedule.id, UUID)
+                 * @example 01010101-0000-4000-a000-000000000001
+                 */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
     updateFuel: {
         parameters: {
             query?: never;
@@ -14219,6 +14868,36 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DivertRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleResponse"];
+                };
+            };
+        };
+    };
+    changeDispatchApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description <span style="color:#e11d48;font-weight:700;">[PK]</span> 운항스케줄 ID (operational_schedule.id, UUID)
+                 * @example 01010101-0000-4000-a000-000000000001
+                 */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchApprovalRequest"];
             };
         };
         responses: {
