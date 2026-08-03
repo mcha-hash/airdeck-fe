@@ -47,3 +47,28 @@ export function collectTripChains(schedules: Schedule[]): Schedule[][] {
   }
   return chains;
 }
+
+/**
+ * 이미 해당 승무원이 배정된 레그를 대상에서 제외한다.
+ *
+ * 연결편 일괄 배정은 레그마다 POST 를 fan-out 하는데, 이미 배정된 레그로 보내면 BE 가
+ * 중복(SCH_013/014)으로 거부해 "실패" 로 집계된다. 실제로는 원하는 상태에 이미 도달해
+ * 있으므로 실패가 아니라 "건너뜀" 으로 다뤄야 한다.
+ *
+ * @param legs      레그 목록(각 leg 의 crew 를 본다)
+ * @param legIds    배정 대상 후보 leg id
+ * @param crewId    배정하려는 승무원 사번
+ * @param keepLegId 이미 배정 여부와 무관하게 유지할 leg id (현재 열려 있는 편 등)
+ */
+export function filterLegsWithoutCrew(
+  legs: Schedule[],
+  legIds: string[],
+  crewId: string,
+  keepLegId?: string,
+): string[] {
+  return legIds.filter((id) => {
+    if (keepLegId && id === keepLegId) return true;
+    const leg = legs.find((l) => l.id === id);
+    return !(leg?.crew ?? []).some((c) => c.crewId === crewId);
+  });
+}

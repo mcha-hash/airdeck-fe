@@ -24,6 +24,12 @@ interface SearchableComboboxProps<T> {
   searchPlaceholder?: string;
   className?: string;
   disabled?: boolean;
+  /**
+   * 항목 단위 비활성 판정. 목록에서 빼지 않고 비활성으로 두는 쪽을 택할 때 쓴다
+   * (제외하면 "왜 안 보이지" 가 되고, 해제 후 재선택하려는 사용자가 찾지 못한다).
+   * 미지정이면 전 항목 활성 — 기존 사용처 동작 불변.
+   */
+  isItemDisabled?: (item: T) => boolean;
   "data-testid"?: string;
 }
 
@@ -40,6 +46,7 @@ export function SearchableCombobox<T>({
   searchPlaceholder = "Search...",
   className,
   disabled,
+  isItemDisabled,
   "data-testid": dataTestId,
 }: SearchableComboboxProps<T>) {
   const [open, setOpen] = React.useState(false);
@@ -112,15 +119,21 @@ export function SearchableCombobox<T>({
             filtered.map((it) => {
               const k = getKey(it);
               const isSel = value === k;
+              const itemDisabled = isItemDisabled?.(it) ?? false;
               return (
                 <button
                   key={k}
                   type="button"
+                  disabled={itemDisabled}
                   className={cn(
-                    "w-full text-left text-sm rounded-sm px-2 py-1.5 hover:bg-accent flex items-center justify-between gap-2",
+                    "w-full text-left text-sm rounded-sm px-2 py-1.5 flex items-center justify-between gap-2",
+                    itemDisabled
+                      ? "opacity-50 cursor-not-allowed"
+                      : "hover:bg-accent",
                     isSel && "bg-accent"
                   )}
                   onClick={() => {
+                    if (itemDisabled) return;
                     onChange(k, it);
                     setQuery("");
                     setOpen(false);

@@ -40,7 +40,7 @@ import {
   type CrewAssignRequest,
 } from "@/services/schedule";
 import { useCrewList } from "@/services/crew";
-import { collectTripLegs } from "@/lib/trip-legs";
+import { collectTripLegs, filterLegsWithoutCrew } from "@/lib/trip-legs";
 import {
   computeCandidatesByRole,
   autoAssignSeats,
@@ -171,6 +171,14 @@ export function CrewAssignMiniDialog({
     SINGLETON_MISSIONS.has(mission) &&
     crews.some((c) => (c.mission ?? "").toUpperCase() === mission);
 
+  // legId → 표시 라벨(구간 순번+경로) — 부분 실패 토스트가 어느 구간인지 보여주는 용도.
+  const legLabel = (legId: string): string => {
+    const leg = chainLegs.find((l) => l.id === legId);
+    return leg
+      ? `${leg.legSequence ?? "?"}(${leg.departureHeliportId ?? "?"}→${leg.arrivalHeliportId ?? "?"})`
+      : legId;
+  };
+
   // 추천 패널용 후보 계산 (showRecommend 일 때만 유효하게 사용)
   const recommendCandidates: Record<string, CandidateInfo[]> =
     showRecommend && schedule
@@ -180,6 +188,7 @@ export function CrewAssignMiniDialog({
           allSchedules,
           schedule,
           targetRoles: [recommendMission],
+          tripLegs: isChain ? chainLegs : undefined,
         })
       : {};
 
@@ -187,9 +196,23 @@ export function CrewAssignMiniDialog({
   const handleAutoAssign = async () => {
     if (!schedule || !scheduleId) return;
 
-    // 결손 좌석 식별 (C/F 중 빈 자리) — mission 기준
+    // 결손 판정 범위 — 연결편이면 전 레그, 아니면 현재 편만. 현재 편은 최신 crews prop 을,
+    // 나머지 레그는 chainLegs 조회 결과의 crew 를 본다.
+    const effectiveLegs = isChain ? chainLegs : [schedule];
+    const legCrew = (leg: Schedule) =>
+      leg.id === scheduleId ? crews : (leg.crew ?? []);
+    const missingLegIdsByMission: Record<string, string[]> = {};
+    for (const m of ["C", "F"] as const) {
+      missingLegIdsByMission[m] = effectiveLegs
+        .filter(
+          (l) =>
+            l.id &&
+            !legCrew(l).some((c) => (c.mission ?? "").toUpperCase() === m),
+        )
+        .map((l) => l.id as string);
+    }
     const targetRoles = (["C", "F"] as const).filter(
-      (r) => !crews.some((c) => (c.mission ?? "").toUpperCase() === r),
+      (r) => missingLegIdsByMission[r].length > 0,
     );
     if (targetRoles.length === 0) {
       toast.info(
@@ -201,13 +224,14 @@ export function CrewAssignMiniDialog({
       return;
     }
 
-    // 공유 헬퍼로 후보 계산
+    // 공유 헬퍼로 후보 계산 — 연결편이면 trip 전체 구간 기준 가용성.
     const candidatesByRole = computeCandidatesByRole({
       crewMaster,
       crews,
       allSchedules,
       schedule,
       targetRoles,
+      tripLegs: isChain ? chainLegs : undefined,
     });
 
     if (targetRoles.every((r) => candidatesByRole[r].length === 0)) {
@@ -224,30 +248,39 @@ export function CrewAssignMiniDialog({
     setAutoAssigning(true);
     let picked: PickedCrew[] = [];
     let rejectedRoles: string[] = [];
+    // 좌석별 실제로 채운 구간 수 — 완료 토스트에 노출.
+    const filledLegCountBySeat: Record<string, number> = {};
     try {
       const outcome = await autoAssignSeats({
         candidatesByMission: candidatesByRole,
         crewMaster,
         targetMissions: [...targetRoles],
-        assign: (body) =>
-          assignCrew(scheduleId, body, { skipErrorToast: true }),
+        // BE 검증(1차 배정)은 그 좌석의 첫 결손 레그로 보낸다 — 이미 채워진 레그로 보내면
+        // 항상 거부돼 후보가 남아 있어도 실패로 처리되는 게 이번 수정의 핵심 버그였다.
+        assign: (body) => {
+          const primaryLegId = missingLegIdsByMission[body.mission]?.[0] ?? scheduleId;
+          return assignCrew(primaryLegId, body, { skipErrorToast: true });
+        },
       });
       picked = outcome.picked;
       rejectedRoles = outcome.rejectedMissions;
-      // 연결편이면 대표 편에 배정된 승무원을 나머지 레그에도 동일 배정 전파 (best-effort).
-      if (isChain && picked.length > 0) {
-        const otherIds = chainIds.filter((id) => id !== scheduleId);
-        await Promise.allSettled(
-          picked.flatMap((p) =>
-            otherIds.map((id) =>
+      for (const p of picked) {
+        const missingIds = missingLegIdsByMission[p.seat] ?? [];
+        filledLegCountBySeat[p.seat] = missingIds.length > 0 ? 1 : 0;
+        const restIds = missingIds.slice(1);
+        if (restIds.length > 0) {
+          const results = await Promise.allSettled(
+            restIds.map((id) =>
               assignCrew(
                 id,
                 { crewId: p.crewId, role: p.role, mission: p.seat },
                 { skipErrorToast: true },
               ),
             ),
-          ),
-        );
+          );
+          filledLegCountBySeat[p.seat] +=
+            results.filter((r) => r.status === "fulfilled").length;
+        }
       }
     } finally {
       setAutoAssigning(false);
@@ -265,21 +298,30 @@ export function CrewAssignMiniDialog({
       );
       return;
     }
-    const summary = picked
-      .map((p) => `${p.seat}=${p.name}(30d ${p.recentHours.toFixed(1)}h)`)
+    const summaryKo = picked
+      .map(
+        (p) =>
+          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1}개 구간·30일 ${p.recentHours.toFixed(1)}h)`,
+      )
+      .join(", ");
+    const summaryEn = picked
+      .map(
+        (p) =>
+          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1} legs·30d ${p.recentHours.toFixed(1)}h)`,
+      )
       .join(", ");
     if (rejectedRoles.length > 0) {
       toast.warning(
         t({
-          ko: `자동 배정: ${summary} (${rejectedRoles.join("/")} 후보 모두 BE 거부 — 수동 확인 필요)`,
-          en: `Auto-assigned: ${summary} (${rejectedRoles.join("/")} all rejected by BE — manual check needed)`,
+          ko: `자동 배정: ${summaryKo} (${rejectedRoles.join("/")} 후보 모두 BE 거부 — 수동 확인 필요)`,
+          en: `Auto-assigned: ${summaryEn} (${rejectedRoles.join("/")} all rejected by BE — manual check needed)`,
         }),
       );
     } else {
       toast.success(
         t({
-          ko: `자동 배정 완료: ${summary}`,
-          en: `Auto-assigned: ${summary}`,
+          ko: `자동 배정 완료: ${summaryKo}`,
+          en: `Auto-assigned: ${summaryEn}`,
         }),
       );
     }
@@ -315,24 +357,47 @@ export function CrewAssignMiniDialog({
     };
     try {
       if (isChain) {
+        // 이미 같은 승무원이 배정된 편은 호출하지 않는다. 보내면 BE 가 중복으로 거부해
+        // "실패" 로 집계되는데 실제로는 원하는 상태에 이미 도달해 있다.
+        const targetIds = filterLegsWithoutCrew(chainLegs, chainIds, crewId);
+        const skipped = chainIds.length - targetIds.length;
+        if (targetIds.length === 0) {
+          toast.info(
+            t({
+              ko: "모든 편에 이미 배정되어 있습니다.",
+              en: "Already assigned to every leg.",
+            }),
+          );
+          return;
+        }
+        const skippedText =
+          skipped > 0
+            ? t({
+                ko: ` (${skipped}개 편은 이미 배정되어 있어 건너뜀)`,
+                en: ` (${skipped} legs already assigned, skipped)`,
+              })
+            : "";
         const results = await Promise.allSettled(
-          chainIds.map((id) =>
+          targetIds.map((id) =>
             assignCrew(id, body, { skipErrorToast: true }),
           ),
         );
         invalidateChain();
         const ok = results.filter((r) => r.status === "fulfilled").length;
-        const fail = results.length - ok;
+        const failedIds = targetIds.filter(
+          (_, i) => results[i]?.status === "rejected",
+        );
+        const fail = failedIds.length;
         if (ok > 0) {
           toast.success(
             fail === 0
               ? t({
-                  ko: `연결편 ${ok}개 편에 승무원이 배정되었습니다.`,
-                  en: `Crew assigned to ${ok} connected legs.`,
+                  ko: `연결편 ${ok}개 편에 승무원이 배정되었습니다.${skippedText}`,
+                  en: `Crew assigned to ${ok} connected legs.${skippedText}`,
                 })
               : t({
-                  ko: `${ok}개 편 배정, ${fail}개 편 실패.`,
-                  en: `${ok} legs assigned, ${fail} failed.`,
+                  ko: `${ok}개 편 배정, ${fail}개 편 실패 (${failedIds.map(legLabel).join(", ")}).`,
+                  en: `${ok} legs assigned, ${fail} failed (${failedIds.map(legLabel).join(", ")}).`,
                 }),
           );
           setCrewId("");
@@ -359,16 +424,37 @@ export function CrewAssignMiniDialog({
   const handleRemove = async (targetCrewId: string) => {
     try {
       if (isChain) {
-        await Promise.allSettled(
-          chainIds.map((id) => removeCrew(id, targetCrewId)),
+        const results = await Promise.allSettled(
+          chainIds.map((id) =>
+            removeCrew(id, targetCrewId, { skipErrorToast: true }),
+          ),
         );
         invalidateChain();
-        toast.success(
-          t({
-            ko: "연결편 승무원이 해제되었습니다.",
-            en: "Crew unassigned from connected legs.",
-          }),
+        const ok = results.filter((r) => r.status === "fulfilled").length;
+        const failedIds = chainIds.filter(
+          (_, i) => results[i]?.status === "rejected",
         );
+        const fail = failedIds.length;
+        if (ok > 0) {
+          toast.success(
+            fail === 0
+              ? t({
+                  ko: "연결편 승무원이 해제되었습니다.",
+                  en: "Crew unassigned from connected legs.",
+                })
+              : t({
+                  ko: `${ok}개 편 해제, ${fail}개 편 실패 (${failedIds.map(legLabel).join(", ")}).`,
+                  en: `${ok} legs unassigned, ${fail} failed (${failedIds.map(legLabel).join(", ")}).`,
+                }),
+          );
+        } else {
+          toast.error(
+            t({
+              ko: "연결편 승무원 해제에 실패했습니다.",
+              en: "Failed to unassign crew from connected legs.",
+            }),
+          );
+        }
         return;
       }
       await removeMutation.mutateAsync(targetCrewId);

@@ -46,7 +46,8 @@ import {
   type CrewAssignRequest,
 } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
-import { collectTripLegs } from "@/lib/trip-legs";
+import { collectTripLegs, filterLegsWithoutCrew } from "@/lib/trip-legs";
+import { computeConnectedFlights } from "@/lib/connected-flights";
 import {
   computeCandidatesByRole,
   computeBusyEmployeeNos,
@@ -66,9 +67,22 @@ interface ScheduleCrewTabProps {
   crews: ScheduleCrew[];
   crewList: (Crew & { employeeNo: string })[];
   isCrewListPending: boolean;
-  /** legIds — 연결편 일괄 적용 대상. 미전달/단일이면 현재 편에만 적용 */
-  onAssign: (body: CrewAssignRequest, legIds?: string[]) => Promise<void>;
-  onRemove: (crewId: string, legIds?: string[]) => void;
+  /**
+   * legIds — 연결편 일괄 적용 대상. 미전달/단일이면 현재 편에만 적용.
+   * legLabels — legId → 표시 라벨(구간 순번+경로). 일부 실패 시 부모 토스트가 어느 구간인지 보여주는 용도.
+   */
+  onAssign: (
+    body: CrewAssignRequest,
+    legIds?: string[],
+    legLabels?: Record<string, string>,
+    /** 이미 같은 승무원이 배정돼 있어 대상에서 뺀 구간 수 */
+    skipped?: number,
+  ) => Promise<void>;
+  onRemove: (
+    crewId: string,
+    legIds?: string[],
+    legLabels?: Record<string, string>,
+  ) => void;
   isAssignPending: boolean;
   /** 스케줄이 CONFIRMED 상태인지 — 승무원 미배정 시 경고 UI 노출 판단에 사용 */
   isConfirmed: boolean;
@@ -106,17 +120,27 @@ export function ScheduleCrewTab({
 }: ScheduleCrewTabProps) {
   const { t } = useLanguage();
 
-  // 연결편 레그 — OFP·FPL·승객 탭과 동일한 쿼리 파라미터라 react-query 캐시를 공유한다(추가 네트워크 없음).
-  // tripId 가 없는 단독편이면 collectTripLegs 가 빈 배열을 반환해 아래 UI 가 통째로 숨는다.
+  // 연결편 레그 조회 범위 — 자정을 넘기는 trip(전날/다음날 레그)과 중간에 기체가 바뀌는 trip 을
+  // 모두 커버하기 위해 flightDate ±1일 · aircraftId 필터 없이 조회한다. 최종 소속 판정은 여전히
+  // collectTripLegs 의 tripId 일치이므로 오염 위험은 없고, ±1일로 범위를 좁혀 과도한 조회를 막는다.
+  const tripQueryRange = (() => {
+    if (!schedule?.flightDate) return null;
+    const d = new Date(schedule.flightDate);
+    if (Number.isNaN(d.getTime())) return null;
+    const start = new Date(d);
+    start.setDate(d.getDate() - 1);
+    const end = new Date(d);
+    end.setDate(d.getDate() + 1);
+    return {
+      start: start.toISOString().slice(0, 10),
+      end: end.toISOString().slice(0, 10),
+    };
+  })();
   const tripQuery = useScheduleList(
-    schedule?.tripId && schedule?.flightDate
-      ? {
-          startDate: schedule.flightDate,
-          endDate: schedule.flightDate,
-          aircraftId: schedule.aircraftId,
-        }
+    schedule?.tripId && tripQueryRange
+      ? { startDate: tripQueryRange.start, endDate: tripQueryRange.end }
       : {},
-    { enabled: Boolean(schedule?.tripId && schedule?.flightDate) },
+    { enabled: Boolean(schedule?.tripId && tripQueryRange) },
   );
   const tripLegs = collectTripLegs(tripQuery.data ?? [], schedule);
   const legIdsKey = tripLegs.map((l) => l.id).join(",");
@@ -151,6 +175,14 @@ export function ScheduleCrewTab({
       )
     : undefined;
 
+  // legId → 표시 라벨(구간 순번+경로) — 부모의 부분 실패 토스트가 어느 구간인지 보여주는 용도.
+  const legLabelById: Record<string, string> = {};
+  for (const l of tripLegs) {
+    if (!l.id) continue;
+    legLabelById[l.id] =
+      `${l.legSequence ?? "?"}(${l.departureHeliportId ?? "?"}→${l.arrivalHeliportId ?? "?"})`;
+  }
+
   // 후보 랭킹·시간대 겹침 판정용 스케줄 — 겹침은 당일치면 되지만 "최근 30일 비행시간"에
   // 30일치가 필요해 flightDate-30d ~ flightDate 를 조회한다. 승무원 탭이 열릴 때만
   // 마운트되므로(Radix Tabs 는 비활성 탭 content 를 렌더하지 않음) 다른 탭에선 요청이 없다.
@@ -169,8 +201,26 @@ export function ScheduleCrewTab({
   );
   const candidatePool = candidateQuery.data ?? [];
 
-  // 시간대 겹침 — 같은 날 겹치는 다른 운항에 이미 배정된 사번(좌석 무관). 차단이 아니라 경고.
-  const busyEmployeeNos = computeBusyEmployeeNos(candidatePool, schedule);
+  // 시간대 겹침 — 연결편이면 trip 전체 구간(첫 레그 ETD~마지막 레그 ETA) 기준, 아니면 당일 겹침만. 차단이 아니라 경고.
+  const busyEmployeeNos = computeBusyEmployeeNos(candidatePool, schedule, tripLegs);
+
+  // tripId 미채번 연결편 감지(안내 전용) — computeConnectedFlights 휴리스틱은 여기서만 판정에 쓰고
+  // 배정 전파에는 절대 쓰지 않는다(전파 기준은 collectTripLegs 의 tripId 그대로 유지).
+  const heuristicChain = (() => {
+    if (isTrip || schedule?.tripId) return null;
+    if (!schedule?.flightDate || !schedule?.aircraftId) return null;
+    const sameDayFleet = candidatePool.filter(
+      (s) =>
+        s.flightDate === schedule.flightDate &&
+        s.aircraftId === schedule.aircraftId,
+    );
+    if (sameDayFleet.length < 2) return null;
+    const chains = computeConnectedFlights(sameDayFleet, {
+      keyOf: (s) => [s.aircraftId ?? ""],
+    });
+    const chain = chains.find((c) => c.legs.some((l) => l.id === schedule.id));
+    return chain && chain.isMultiLeg ? chain : null;
+  })();
 
   const qc = useQueryClient();
   const [autoAssigning, setAutoAssigning] = React.useState(false);
@@ -207,14 +257,27 @@ export function ScheduleCrewTab({
           allSchedules: candidatePool,
           schedule,
           targetRoles: [recommendMission],
+          tripLegs,
         })
       : {};
 
   const handleAutoAssign = async () => {
     if (!schedule?.id) return;
-    // 결손 좌석(C/F 중 빈 자리) — mission 기준
+    // 결손 판정 범위 — "포함 구간" 체크와 동일(targetLegIds), 연결편이 아니면 현재 편만.
+    // 현재 열려 있는 편은 최신 crews prop 을, 나머지 레그는 tripLegs 조회 결과의 crew 를 본다.
+    const effectiveLegIds = targetLegIds ?? [schedule.id];
+    const legCrew = (legId: string) =>
+      legId === schedule.id
+        ? crews
+        : (tripLegs.find((l) => l.id === legId)?.crew ?? []);
+    const missingLegIdsByMission: Record<string, string[]> = {};
+    for (const m of ["C", "F"] as const) {
+      missingLegIdsByMission[m] = effectiveLegIds.filter(
+        (id) => !legCrew(id).some((c) => (c.mission ?? "").toUpperCase() === m),
+      );
+    }
     const targetMissions = (["C", "F"] as const).filter(
-      (m) => !crews.some((c) => (c.mission ?? "").toUpperCase() === m),
+      (m) => missingLegIdsByMission[m].length > 0,
     );
     if (targetMissions.length === 0) {
       toast.info(
@@ -231,6 +294,7 @@ export function ScheduleCrewTab({
       allSchedules: candidatePool,
       schedule,
       targetRoles: [...targetMissions],
+      tripLegs,
     });
     if (targetMissions.every((m) => (candidates[m] ?? []).length === 0)) {
       toast.warning(
@@ -245,22 +309,40 @@ export function ScheduleCrewTab({
     setAutoAssigning(true);
     let picked: Awaited<ReturnType<typeof autoAssignSeats>>["picked"] = [];
     let rejected: string[] = [];
+    // 좌석별 실제로 채운 구간 수 — 완료 토스트에 노출.
+    const filledLegCountBySeat: Record<string, number> = {};
     try {
       const outcome = await autoAssignSeats({
         candidatesByMission: candidates,
         crewMaster: crewList,
         targetMissions: [...targetMissions],
-        assign: (body) =>
-          assignCrew(schedule.id as string, body, { skipErrorToast: true }),
+        // 결손 레그가 있는 좌석만 시도 대상이므로, BE 검증(1차 배정)은 그 좌석의 첫 결손 레그로 보낸다
+        // (이미 채워진 레그로 보내면 항상 거부돼 후보가 남아 있어도 실패로 처리되는 게 이번 수정의 핵심 버그).
+        assign: (body) => {
+          const primaryLegId =
+            missingLegIdsByMission[body.mission]?.[0] ?? schedule.id!;
+          return assignCrew(primaryLegId, body, { skipErrorToast: true });
+        },
       });
       picked = outcome.picked;
       rejected = outcome.rejectedMissions;
       for (const p of picked) {
-        await propagateToOtherLegs({
-          crewId: p.crewId,
-          role: p.role,
-          mission: p.seat,
-        });
+        const missingIds = missingLegIdsByMission[p.seat] ?? [];
+        filledLegCountBySeat[p.seat] = missingIds.length > 0 ? 1 : 0;
+        const restIds = missingIds.slice(1);
+        if (restIds.length > 0) {
+          const results = await Promise.allSettled(
+            restIds.map((id) =>
+              assignCrew(
+                id,
+                { crewId: p.crewId, role: p.role, mission: p.seat },
+                { skipErrorToast: true },
+              ),
+            ),
+          );
+          filledLegCountBySeat[p.seat] +=
+            results.filter((r) => r.status === "fulfilled").length;
+        }
       }
     } finally {
       setAutoAssigning(false);
@@ -276,19 +358,31 @@ export function ScheduleCrewTab({
       );
       return;
     }
-    const summary = picked
-      .map((p) => `${p.seat}=${p.name}(30d ${p.recentHours.toFixed(1)}h)`)
+    const summaryKo = picked
+      .map(
+        (p) =>
+          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1}개 구간·30일 ${p.recentHours.toFixed(1)}h)`,
+      )
+      .join(", ");
+    const summaryEn = picked
+      .map(
+        (p) =>
+          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1} legs·30d ${p.recentHours.toFixed(1)}h)`,
+      )
       .join(", ");
     if (rejected.length > 0) {
       toast.warning(
         t({
-          ko: `자동 배정: ${summary} (${rejected.join("/")} 후보 모두 BE 거부 — 수동 확인 필요)`,
-          en: `Auto-assigned: ${summary} (${rejected.join("/")} all rejected by BE — manual check needed)`,
+          ko: `자동 배정: ${summaryKo} (${rejected.join("/")} 후보 모두 BE 거부 — 수동 확인 필요)`,
+          en: `Auto-assigned: ${summaryEn} (${rejected.join("/")} all rejected by BE — manual check needed)`,
         }),
       );
     } else {
       toast.success(
-        t({ ko: `자동 배정 완료: ${summary}`, en: `Auto-assigned: ${summary}` }),
+        t({
+          ko: `자동 배정 완료: ${summaryKo}`,
+          en: `Auto-assigned: ${summaryEn}`,
+        }),
       );
     }
   };
@@ -407,6 +501,17 @@ export function ScheduleCrewTab({
       );
       return;
     }
+    // 같은 사람 중복 배정 — 목록에서 비활성 처리하지만 추천/폼 상태 경유로 들어올 수 있어
+    // 핸들러에서도 막는다. BE 도 SCH_013/014 로 거부하지만 왕복 없이 즉시 안내한다.
+    if (assignedCrewIds.has(crewForm.crewId)) {
+      toast.error(
+        t({
+          ko: "이 승무원은 이미 이 편에 배정되어 있습니다.",
+          en: "This crew member is already assigned to this flight.",
+        })
+      );
+      return;
+    }
     if (
       crewForm.mission &&
       SINGLETON_MISSIONS.has(crewForm.mission) &&
@@ -420,9 +525,19 @@ export function ScheduleCrewTab({
       );
       return;
     }
+    // 이미 같은 승무원이 배정된 구간은 대상에서 뺀다(사유는 filterLegsWithoutCrew 주석).
+    const legIdsToSend = targetLegIds
+      ? filterLegsWithoutCrew(
+          tripLegs,
+          targetLegIds,
+          crewForm.crewId,
+          schedule?.id,
+        )
+      : undefined;
+    const skippedLegs = (targetLegIds?.length ?? 0) - (legIdsToSend?.length ?? 0);
     try {
       // 성공 토스트는 부모가 처리 — 연결편 일괄 적용 시 결과 요약(성공·실패 구간 수)이 필요.
-      await onAssign(crewForm, targetLegIds);
+      await onAssign(crewForm, legIdsToSend, legLabelById, skippedLegs);
       setCrewForm({ crewId: "", role: "", mission: null });
     } catch (err: unknown) {
       const status = (err as { status?: number })?.status;
@@ -461,7 +576,7 @@ export function ScheduleCrewTab({
         confirmText={t({ ko: "해제", en: "Unassign" })}
         onConfirm={async () => {
           if (!unassignTarget) return;
-          onRemove(unassignTarget, targetLegIds);
+          onRemove(unassignTarget, targetLegIds, legLabelById);
         }}
       />
 
@@ -521,6 +636,22 @@ export function ScheduleCrewTab({
                   {t({
                     ko: `연결편 ${tripLegs.length}개 구간 — 아래 "포함 구간"에서 체크한 구간에 배정·해제가 적용됩니다.`,
                     en: `Connected trip with ${tripLegs.length} legs — assign and unassign apply to the legs checked below.`,
+                  })}
+                </span>
+              </div>
+            )}
+
+            {/* tripId 미채번 연결편 감지 안내 — 판정 전용(computeConnectedFlights). 배정 전파에는 쓰지 않는다. */}
+            {!isTrip && heuristicChain && (
+              <div
+                className="flex items-start gap-2 rounded-md border border-warning/20 bg-warning/10 px-2.5 py-2 text-xs text-warning"
+                data-testid="crew-trip-unconfirmed-notice"
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
+                <span className="min-w-0">
+                  {t({
+                    ko: "이 편은 연결편으로 보이지만 아직 연결편 확정이 되지 않아 이 편에만 배정됩니다. 목록에서 연결편 확정을 먼저 진행해 주세요.",
+                    en: "This flight looks like a connected trip but hasn't been confirmed as one yet, so assignment applies to this leg only. Please confirm the connected trip from the list first.",
                   })}
                 </span>
               </div>
@@ -585,9 +716,13 @@ export function ScheduleCrewTab({
                   getSearchText={(c) =>
                     `${c.crewName ?? ""} ${c.employeeNo}`
                   }
+                  // 이미 이 편에 배정된 사람은 비활성. 목록에서 빼지 않는 이유는
+                  // 해제 후 다른 임무로 재배정하려는 사용자가 찾지 못하기 때문.
+                  isItemDisabled={(c) => assignedCrewIds.has(c.employeeNo)}
                   renderItem={(c) => {
                     const conflict = hasHatecrewConflict(c.employeeNo);
                     const busy = busyEmployeeNos.has(c.employeeNo);
+                    const alreadyAssigned = assignedCrewIds.has(c.employeeNo);
                     return (
                       <span className="flex items-center gap-2 min-w-0">
                         <span className="truncate font-medium">
@@ -605,6 +740,14 @@ export function ScheduleCrewTab({
                             )}
                           >
                             {c.crewRole}
+                          </Badge>
+                        )}
+                        {alreadyAssigned && (
+                          <Badge
+                            variant="outline"
+                            className="text-xs h-4 px-1 shrink-0 bg-muted text-muted-foreground border-border"
+                          >
+                            {t({ ko: "배정됨", en: "Assigned" })}
                           </Badge>
                         )}
                         {/* 시간대 겹침 — 차단이 아니라 advisory(BE 가 최종 판단) */}

@@ -17,16 +17,63 @@ function overlaps(s1: number, e1: number, s2: number, e2: number): boolean {
   return !(e1 <= s2 || s1 >= e2);
 }
 
+/** "YYYY-MM-DD" + "HH:mm[:ss]" → 그 날짜의 로컬 자정 기준 절대 분. 자정 wrap 걱정 없이 여러 날에 걸친 구간을 비교하기 위함. */
+function toAbsoluteMinutes(
+  dateStr: string | undefined | null,
+  hhmm: string | undefined | null,
+): number | null {
+  if (!dateStr) return null;
+  const mins = toMinutes(hhmm);
+  if (mins == null) return null;
+  const dayStart = new Date(`${dateStr}T00:00:00`).getTime();
+  if (Number.isNaN(dayStart)) return null;
+  return dayStart / 60_000 + mins;
+}
+
 /**
- * 이 스케줄과 비행시간이 겹치는 다른 운항에 이미 배정된 승무원 사번 집합.
+ * 이 스케줄(또는 연결편 trip 전체)과 비행시간이 겹치는 다른 운항에 이미 배정된 승무원 사번 집합.
  * 좌석 무관 — 겹치는 시간대에 배정된 사람은 모두 busy 로 본다.
+ *
+ * @param tripLegs 연결편(trip)의 전체 레그(collectTripLegs 결과). 2개 이상이면 trip 전체
+ *   구간(첫 레그 ETD ~ 마지막 레그 ETA)을 기준으로 가용성을 본다 — trip 자체에 속한 레그끼리는
+ *   겹침으로 보지 않는다. 미지정/1개 이하면 기존 단일 레그(당일 겹침) 로직을 그대로 쓴다.
  */
 export function computeBusyEmployeeNos(
   allSchedules: Schedule[],
   schedule: Schedule | null | undefined,
+  tripLegs?: Schedule[],
 ): Set<string> {
   const busy = new Set<string>();
   if (!schedule) return busy;
+
+  if (tripLegs && tripLegs.length > 1) {
+    const tripLegIds = new Set(
+      tripLegs.map((l) => l.id).filter((id): id is string => !!id),
+    );
+    const starts = tripLegs
+      .map((l) => toAbsoluteMinutes(l.flightDate, formatLocalTime(l.etd)))
+      .filter((v): v is number => v != null);
+    const ends = tripLegs
+      .map((l) => toAbsoluteMinutes(l.flightDate, formatLocalTime(l.eta)))
+      .filter((v): v is number => v != null);
+    if (starts.length === 0 || ends.length === 0) return busy;
+    const tripStart = Math.min(...starts);
+    const tripEnd = Math.max(...ends);
+
+    for (const other of allSchedules) {
+      if (!other.id || tripLegIds.has(other.id)) continue;
+      if ((other.status ?? "").toUpperCase() === "CANCELED") continue;
+      const oStart = toAbsoluteMinutes(other.flightDate, formatLocalTime(other.etd));
+      const oEnd = toAbsoluteMinutes(other.flightDate, formatLocalTime(other.eta));
+      if (oStart == null || oEnd == null) continue;
+      if (!overlaps(tripStart, tripEnd, oStart, oEnd)) continue;
+      for (const c of other.crew ?? []) {
+        if (c.crewId) busy.add(c.crewId);
+      }
+    }
+    return busy;
+  }
+
   const flightDate = schedule.flightDate;
   const myEtd = toMinutes(formatLocalTime(schedule.etd));
   const myEta = toMinutes(formatLocalTime(schedule.eta));
@@ -159,11 +206,13 @@ export function computeCandidatesByRole(params: {
   allSchedules: Schedule[];
   schedule: Schedule;
   targetRoles: string[];
+  /** 연결편(trip) 전체 레그 — 지정 시 가용성 판정을 trip 전체 구간 기준으로 확장(computeBusyEmployeeNos 참조). */
+  tripLegs?: Schedule[];
 }): Record<string, CandidateInfo[]> {
-  const { crewMaster, crews, allSchedules, schedule, targetRoles } = params;
+  const { crewMaster, crews, allSchedules, schedule, targetRoles, tripLegs } = params;
   const flightDate = schedule.flightDate;
 
-  const busyEmployeeNos = computeBusyEmployeeNos(allSchedules, schedule);
+  const busyEmployeeNos = computeBusyEmployeeNos(allSchedules, schedule, tripLegs);
 
   // 이 schedule 에 이미 배정된 사람 제외
   const selfAssigned = new Set(

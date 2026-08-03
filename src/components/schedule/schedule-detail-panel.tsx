@@ -1014,30 +1014,46 @@ export function ScheduleDetailPanel({
     qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
   };
 
-  const toastLegResult = (ok: number, fail: number, mode: "assign" | "remove") => {
+  // failedLabels — 실패한 구간의 표시 라벨(구간 순번+경로). legLabels 미전달/미매칭 시 legId 로 대체.
+  const toastLegResult = (
+    ok: number,
+    fail: number,
+    mode: "assign" | "remove",
+    failedLabels: string[] = [],
+    /** 이미 같은 상태라 호출을 건너뛴 구간 수 — 실패가 아니므로 성공 문구에 덧붙인다. */
+    skipped = 0,
+  ) => {
+    const skippedText =
+      skipped > 0
+        ? t({
+            ko: ` (${skipped}개 구간은 이미 반영되어 있어 건너뜀)`,
+            en: ` (${skipped} legs already up to date, skipped)`,
+          })
+        : "";
     if (fail === 0) {
       toast.success(
         mode === "assign"
           ? t({
-              ko: `연결편 ${ok}개 구간에 승무원이 배정되었습니다.`,
-              en: `Crew assigned to ${ok} connected legs.`,
+              ko: `연결편 ${ok}개 구간에 승무원이 배정되었습니다.${skippedText}`,
+              en: `Crew assigned to ${ok} connected legs.${skippedText}`,
             })
           : t({
-              ko: `연결편 ${ok}개 구간에서 승무원이 해제되었습니다.`,
-              en: `Crew unassigned from ${ok} connected legs.`,
+              ko: `연결편 ${ok}개 구간에서 승무원이 해제되었습니다.${skippedText}`,
+              en: `Crew unassigned from ${ok} connected legs.${skippedText}`,
             }),
       );
       return;
     }
+    const detail = failedLabels.length > 0 ? ` (${failedLabels.join(", ")})` : "";
     toast.warning(
       mode === "assign"
         ? t({
-            ko: `${ok}개 구간 배정 · ${fail}개 구간 실패`,
-            en: `${ok} legs assigned · ${fail} failed`,
+            ko: `${ok}개 구간 배정 · ${fail}개 구간 실패${detail}`,
+            en: `${ok} legs assigned · ${fail} failed${detail}`,
           })
         : t({
-            ko: `${ok}개 구간 해제 · ${fail}개 구간 실패`,
-            en: `${ok} legs unassigned · ${fail} failed`,
+            ko: `${ok}개 구간 해제 · ${fail}개 구간 실패${detail}`,
+            en: `${ok} legs unassigned · ${fail} failed${detail}`,
           }),
     );
   };
@@ -1045,23 +1061,46 @@ export function ScheduleDetailPanel({
   const handleAssignCrew = async (
     body: CrewAssignRequest,
     legIds?: string[],
+    legLabels?: Record<string, string>,
+    /** 탭이 "이미 배정되어 있어" 대상에서 뺀 구간 수 — 실패가 아니라 건너뜀으로 표기한다. */
+    skipped = 0,
   ) => {
     // 현재 편 먼저 — 여기서 실패하면 throw 되어 탭이 409 등을 처리하고 나머지는 건드리지 않는다.
     await assignCrewMutation.mutateAsync(body);
+    // legIds 는 탭이 "이미 같은 승무원이 배정된 구간" 을 걸러낸 뒤 넘긴다(skipped 로 별도 전달).
+    // 걸러내지 않고 보내면 BE 가 중복(SCH_013/014)으로 거부해 "실패" 로 집계되는데,
+    // 실제로는 원하는 상태에 이미 도달해 있어 오해를 부른다.
     const others = (legIds ?? []).filter((id) => id !== scheduleId);
     if (others.length === 0) {
-      toast.success(t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." }));
+      toast.success(
+        skipped > 0
+          ? t({
+              ko: `승무원이 배정되었습니다. (${skipped}개 구간은 이미 배정되어 있어 건너뜀)`,
+              en: `Crew member assigned. (${skipped} legs already assigned, skipped)`,
+            })
+          : t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." }),
+      );
       return;
     }
     const results = await Promise.allSettled(
       others.map((id) => assignCrew(id, body, { skipErrorToast: true })),
     );
-    const fail = results.filter((r) => r.status === "rejected").length;
+    const failedIds = others.filter((_, i) => results[i]?.status === "rejected");
     invalidateLegs(others);
-    toastLegResult(others.length - fail + 1, fail, "assign");
+    toastLegResult(
+      others.length - failedIds.length + 1,
+      failedIds.length,
+      "assign",
+      failedIds.map((id) => legLabels?.[id] ?? id),
+      skipped,
+    );
   };
 
-  const handleRemoveCrew = async (crewId: string, legIds?: string[]) => {
+  const handleRemoveCrew = async (
+    crewId: string,
+    legIds?: string[],
+    legLabels?: Record<string, string>,
+  ) => {
     await removeCrewMutation.mutateAsync(crewId);
     const others = (legIds ?? []).filter((id) => id !== scheduleId);
     if (others.length === 0) {
@@ -1071,9 +1110,14 @@ export function ScheduleDetailPanel({
     const results = await Promise.allSettled(
       others.map((id) => removeCrew(id, crewId, { skipErrorToast: true })),
     );
-    const fail = results.filter((r) => r.status === "rejected").length;
+    const failedIds = others.filter((_, i) => results[i]?.status === "rejected");
     invalidateLegs(others);
-    toastLegResult(others.length - fail + 1, fail, "remove");
+    toastLegResult(
+      others.length - failedIds.length + 1,
+      failedIds.length,
+      "remove",
+      failedIds.map((id) => legLabels?.[id] ?? id),
+    );
   };
 
   const handleAddPassenger = async (body: PassengerAddRequest) => {
