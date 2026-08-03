@@ -626,6 +626,7 @@ export function HeliportsDetailPanel({
         validFrom: found.validFrom,
         validTo: found.validTo,
         aircraftType: found.aircraftType,
+        documentPath: found.documentPath,
         memo: found.memo,
       });
     }
@@ -646,6 +647,7 @@ export function HeliportsDetailPanel({
         validFrom: newClearance.validFrom || undefined,
         validTo: newClearance.validTo || undefined,
         aircraftType: newClearance.aircraftType?.trim() || undefined,
+        documentPath: newClearance.documentPath?.trim() || undefined,
         memo: newClearance.memo?.trim() || undefined,
       });
       resetClearanceForm();
@@ -681,6 +683,7 @@ export function HeliportsDetailPanel({
           validFrom: editingClearance.validFrom || undefined,
           validTo: editingClearance.validTo || undefined,
           aircraftType: editingClearance.aircraftType?.trim() || undefined,
+          documentPath: editingClearance.documentPath?.trim() || undefined,
           memo: editingClearance.memo?.trim() || undefined,
         },
       });
@@ -1504,6 +1507,23 @@ export function HeliportsDetailPanel({
                                       </div>
                                       <div className="space-y-1.5 col-span-full">
                                         <Label
+                                          htmlFor={`edit-clearance-documentPath-${c.id}`}
+                                          className="text-xs font-medium text-muted-foreground"
+                                        >
+                                          {t({ ko: "허가서 문서 경로", en: "Permit Document Path" })}
+                                        </Label>
+                                        <Input
+                                          id={`edit-clearance-documentPath-${c.id}`}
+                                          value={editingClearance.documentPath ?? ""}
+                                          onChange={(e) =>
+                                            updateEditingClearance("documentPath", e.target.value || undefined)
+                                          }
+                                          className="h-9 text-sm font-mono"
+                                          placeholder="/docs/clearances/CLR-2026-001.pdf"
+                                        />
+                                      </div>
+                                      <div className="space-y-1.5 col-span-full">
+                                        <Label
                                           htmlFor={`edit-clearance-memo-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
@@ -1714,6 +1734,26 @@ export function HeliportsDetailPanel({
                                 updateNewClearance("validTo", v || undefined)
                               }
                               className="h-9"
+                            />
+                          </div>
+                          <div className="space-y-1.5 col-span-full">
+                            <Label
+                              htmlFor="new-clearance-documentPath"
+                              className="text-xs font-medium text-muted-foreground"
+                            >
+                              {t({ ko: "허가서 문서 경로", en: "Permit Document Path" })}
+                            </Label>
+                            <Input
+                              id="new-clearance-documentPath"
+                              value={newClearance.documentPath ?? ""}
+                              onChange={(e) =>
+                                updateNewClearance(
+                                  "documentPath",
+                                  e.target.value || undefined
+                                )
+                              }
+                              className="h-9 text-sm font-mono"
+                              placeholder="/docs/clearances/CLR-2026-001.pdf"
                             />
                           </div>
                           <div className="space-y-1.5 col-span-full">

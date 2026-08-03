@@ -48,6 +48,7 @@ import {
   FileBadge,
   RadioTower,
   MapPinCheck,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   Sidebar,
@@ -129,6 +130,11 @@ const navItems: NavItem[] = [
         title: { ko: "헬리포트", en: "Heliports" },
         href: "/resource/heliports",
         icon: <MapPin className="h-4 w-4" />,
+      },
+      {
+        title: { ko: "이착륙장 허가", en: "Landing Clearances" },
+        href: "/resource/heliport-clearances",
+        icon: <ClipboardCheck className="h-4 w-4" />,
       },
       {
         title: { ko: "웨이포인트", en: "Waypoints" },
