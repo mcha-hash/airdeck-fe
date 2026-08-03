@@ -1658,6 +1658,9 @@ export function RouteMap({
   // ── 강수 히트맵 오버레이 (Open-Meteo 격자 → canvas 2D 라디얼 blob) ──────────
   // 격자 강수(mm)를 셀별 라디얼 그라데이션 blob 으로 그려 부드러운 히트맵. 매 프레임
   // map.project 로 셀 중심·반경을 픽셀에 갱신(팬/줌/틸트 추종). 시각 스크럽/재생으로 변화.
+  // styleNonce 는 바람 effect 와 같은 이유로 필요하다. precipCells 가 매 렌더 새 배열이라
+  // 지금은 우연히 재실행되지만, prod 의 React Compiler 가 이를 메모이즈하면 참조가 안정되어
+  // 첫 렌더 조기 반환 이후 멈춘다(dev 정상·prod 만 깨지는 형태).
   React.useEffect(() => {
     const map = mapRef.current;
     const canvas = rainCanvasRef.current;
@@ -1705,7 +1708,7 @@ export function RouteMap({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, [rainOn, precipCells]);
+  }, [rainOn, precipCells, styleNonce]);
 
   // 바람 벡터장 갱신 — windCells 가 바뀔 때 ref 만 교체(애니메이션 루프는 건드리지 않음).
   // 강수 토글/시각 스크럽으로 windCells 참조가 새로 생겨도 입자가 재생성되지 않는다.
@@ -1717,6 +1720,10 @@ export function RouteMap({
   // 격자 (u,v)[m/s] 를 IDW 보간한 벡터장 위로 입자를 lon/lat 공간에서 적분하고
   // 매 프레임 map.project 로 픽셀에 그린다(팬/줌 추종). 꼬리는 destination-in 페이드.
   // 벡터장은 windFieldRef 로 읽어, windOn/lightBasemap 변화 때만 루프를 재시작한다.
+  // styleNonce 를 의존성에 둬야 defaultWindOn 으로 처음부터 켜진 경우에도 지도 생성
+  // 이후 한 번 더 돌아 루프가 시작된다. 컨테이너가 콜백 ref(setMapContainer)라 첫
+  // 렌더에서는 mapRef.current 가 null → 조기 반환하고, windOn 은 계속 true 라 영영
+  // 재실행되지 않는다(bbox 추적 effect 와 동일한 처방).
   React.useEffect(() => {
     const map = mapRef.current;
     const canvas = windCanvasRef.current;
@@ -1813,7 +1820,7 @@ export function RouteMap({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, [windOn, lightBasemap]);
+  }, [windOn, lightBasemap, styleNonce]);
 
   const handleStyleChange = (style: (typeof MAP_STYLES)[number]) => {
     setCurrentStyle(style);
