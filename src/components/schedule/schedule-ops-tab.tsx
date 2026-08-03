@@ -18,6 +18,10 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge, Link2 } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
+import {
+  ScheduleTimeHistoryPopover,
+  type TimeField,
+} from "./schedule-time-history-popover";
 import { timeToMinutes, minutesToTimeStr } from "@/components/common/timeline-primitives";
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { FormGrid } from "@/components/common/form-grid";
@@ -26,8 +30,14 @@ import { cn } from "@/lib/utils";
 import type { Heliport } from "@/services/heliport";
 
 
+// 섹션별 입력 이력 팝오버가 보여줄 필드. 모듈 상수로 둬야 매 렌더 새 배열이 되지 않는다.
+const ACTUAL_TIME_FIELDS: readonly TimeField[] = ["atd", "ata"];
+const ENGINE_TIME_FIELDS: readonly TimeField[] = ["engineOn", "engineOff"];
+
 interface ScheduleOpsTabProps {
   isCreating: boolean;
+  /** 입력 이력 조회용. 신규 작성 중이면 undefined. */
+  scheduleId?: string;
   atd: string;
   ata: string;
   onAtdChange: (v: string) => void;
@@ -60,6 +70,8 @@ interface ScheduleOpsTabProps {
   delayReasonChanged: boolean;
   onSaveDelayReason: () => Promise<void>;
   isDelayReasonSaving: boolean;
+  /** 취소 사유 — CANCELED 상태에서만 read-only 표시. 입력은 상태 전이 다이얼로그가 담당. */
+  cancelReason: string;
   /** 연료 (kg) — BE: departureFuel / arrivalFuel / fuelConsumed. departureFuel 은 W&B 계산기에 default 로 전파. */
   departureFuel: number;
   arrivalFuel: number;
@@ -121,6 +133,7 @@ interface ScheduleOpsTabProps {
 
 export function ScheduleOpsTab({
   isCreating,
+  scheduleId,
   atd,
   ata,
   onAtdChange,
@@ -142,6 +155,7 @@ export function ScheduleOpsTab({
   delayReasonChanged,
   onSaveDelayReason,
   isDelayReasonSaving,
+  cancelReason,
   departureFuel,
   arrivalFuel,
   fuelConsumed,
@@ -363,10 +377,20 @@ export function ScheduleOpsTab({
           />
           {durations && <ScheduleOpsDurationGantt durations={durations} />}
           <div className="rounded-lg border p-3 space-y-3 bg-card">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Clock className="h-4 w-4 text-primary" />
-              {t({ ko: "실제 운항 시간 (ATD/ATA)", en: "Actual Times (ATD/ATA)" })}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Clock className="h-4 w-4 text-primary" />
+                {t({
+                  ko: "실제 운항 시간 (ATD/ATA)",
+                  en: "Actual Times (ATD/ATA)",
+                })}
+              </h3>
+              <ScheduleTimeHistoryPopover
+                scheduleId={scheduleId}
+                fields={ACTUAL_TIME_FIELDS}
+                testId="actual-times-history-button"
+              />
+            </div>
             <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
@@ -539,16 +563,34 @@ export function ScheduleOpsTab({
                 </div>
               </div>
             )}
+            {/* 취소 사유 — 상태 전이 다이얼로그에서만 입력. 전용 endpoint 가 없어 read-only. */}
+            {currentNormalizedStatus === "CANCELED" && cancelReason ? (
+              <div className="space-y-1.5" data-testid="cancel-reason-field">
+                <Label className="text-sm">
+                  {t({ ko: "취소 사유", en: "Cancel Reason" })}
+                </Label>
+                <p className="text-sm text-destructive rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2">
+                  {cancelReason}
+                </p>
+              </div>
+            ) : null}
           </div>
           {/* 엔진 시각 — PATCH /schedules/{id}/engineTime. BE 가 4종 시간 산출·저장. */}
           <div
             className="rounded-lg border p-3 space-y-3 bg-card"
             data-testid="schedule-engine-time-section"
           >
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Gauge className="h-4 w-4 text-primary" />
-              {t({ ko: "엔진 시각", en: "Engine Times" })}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Gauge className="h-4 w-4 text-primary" />
+                {t({ ko: "엔진 시각", en: "Engine Times" })}
+              </h3>
+              <ScheduleTimeHistoryPopover
+                scheduleId={scheduleId}
+                fields={ENGINE_TIME_FIELDS}
+                testId="engine-times-history-button"
+              />
+            </div>
             <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">

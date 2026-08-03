@@ -11,6 +11,11 @@ import { TRANSACTION_ACTION } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { cn } from "@/lib/utils";
+import {
+  buildContextDiff,
+  formatDiffValue,
+  isUnchanged,
+} from "@/lib/transaction-log-diff";
 
 interface TransactionLogDetailPanelProps {
   log: TransactionLog;
@@ -33,75 +38,6 @@ function DetailField({
       <dd className="text-sm">{children}</dd>
     </div>
   );
-}
-
-type DiffEntry = {
-  key: string;
-  prev: unknown;
-  curr: unknown;
-};
-
-// current.context 의 각 키에 대해, history 를 시간순으로 거슬러 올라가
-// 같은 키가 마지막으로 등장한 값을 "이전 값" 으로 사용한다.
-// context 가 변경된 필드만 담는 BE 정책에 맞춘 누적 재구성.
-function buildContextDiff(
-  current: TransactionLog,
-  history: TransactionLog[],
-): DiffEntry[] {
-  const ctx = (current.context ?? {}) as Record<string, unknown>;
-  const keys = Object.keys(ctx);
-  if (keys.length === 0) return [];
-
-  const sorted = [...history].sort((a, b) => {
-    const at = a.time ? new Date(a.time).getTime() : 0;
-    const bt = b.time ? new Date(b.time).getTime() : 0;
-    return at - bt;
-  });
-
-  let prior: TransactionLog[];
-  if (current.id != null) {
-    const idx = sorted.findIndex((h) => h.id === current.id);
-    prior = idx >= 0 ? sorted.slice(0, idx) : sorted;
-  } else {
-    const ct = current.time ? new Date(current.time).getTime() : Infinity;
-    prior = sorted.filter((h) => {
-      const ht = h.time ? new Date(h.time).getTime() : 0;
-      return ht < ct;
-    });
-  }
-
-  return keys.map((key) => {
-    let prev: unknown = undefined;
-    for (let i = prior.length - 1; i >= 0; i--) {
-      const pCtx = (prior[i].context ?? {}) as Record<string, unknown>;
-      if (key in pCtx) {
-        prev = pCtx[key];
-        break;
-      }
-    }
-    return { key, prev, curr: ctx[key] };
-  });
-}
-
-function formatDiffValue(v: unknown): string {
-  if (v === undefined) return "—";
-  if (v === null) return "null";
-  if (typeof v === "string") return v;
-  if (typeof v === "number" || typeof v === "boolean") return String(v);
-  try {
-    return JSON.stringify(v);
-  } catch {
-    return String(v);
-  }
-}
-
-function isUnchanged(prev: unknown, curr: unknown): boolean {
-  if (prev === undefined) return false;
-  try {
-    return JSON.stringify(prev) === JSON.stringify(curr);
-  } catch {
-    return prev === curr;
-  }
 }
 
 export function TransactionLogDetailPanel({

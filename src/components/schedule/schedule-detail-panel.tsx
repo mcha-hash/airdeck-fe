@@ -1429,6 +1429,22 @@ export function ScheduleDetailPanel({
             ) : null}
           </div>
         ) : null}
+        {/* 취소 사유 — 상태 전이 다이얼로그에서만 입력받고 저장 후엔 볼 곳이 없어
+            헤더에 상시 노출. 전용 endpoint 가 없어 read-only. */}
+        {currentNormalizedStatus === "CANCELED" && schedule?.cancelReason ? (
+          <div
+            className="flex items-start gap-2 rounded-md border border-destructive/20 bg-destructive/5 p-2 text-sm"
+            data-testid="schedule-cancel-reason-banner"
+          >
+            <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 flex-none" />
+            <p className="text-destructive min-w-0">
+              <span className="font-semibold">
+                {t({ ko: "취소 사유: ", en: "Cancellation: " })}
+              </span>
+              {schedule.cancelReason}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       <form
@@ -1557,6 +1573,7 @@ export function ScheduleDetailPanel({
 
                 <ScheduleOpsTab
                   isCreating={isCreating}
+                  scheduleId={scheduleId ?? undefined}
                   tripId={schedule?.tripId}
                   legSequence={schedule?.legSequence}
                   isTerminalLeg={schedule?.isTerminalLeg}
@@ -1587,6 +1604,7 @@ export function ScheduleDetailPanel({
                   }
                   onSaveDelayReason={handleSaveDelayReason}
                   isDelayReasonSaving={delayReasonMutation.isPending}
+                  cancelReason={schedule?.cancelReason ?? ""}
                   departureFuel={form.departureFuel}
                   arrivalFuel={form.arrivalFuel}
                   fuelConsumed={form.fuelConsumed}

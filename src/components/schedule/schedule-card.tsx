@@ -357,7 +357,7 @@ export function ScheduleCard({
             헤더의 "지연" 배지로 한눈에 인식, 인라인 분으로 정확한 값 확인. */}
 
         {/* Cancel alert block */}
-        {status === "canceled" && schedule.cancelReason && (
+        {status.toUpperCase() === "CANCELED" && schedule.cancelReason && (
           <div className="mt-2 flex items-start gap-2 rounded-md bg-destructive/5 p-2 border border-destructive/10">
             <AlertTriangle className="h-3.5 w-3.5 text-destructive mt-0.5" />
             <div className="text-destructive">

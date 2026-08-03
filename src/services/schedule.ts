@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { transactionLogKeys } from "@/services/transaction-logs";
 import type { components } from "@/types/api";
 
 // BE 는 자바 LocalTime 을 ISO `"HH:mm:ss"` 문자열로 직렬화하는데,
@@ -453,6 +454,8 @@ export function useRecordActualTimes() {
     onSuccess: (_data, v) => {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
       qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+      // 입력 이력 패널이 방금 저장한 값을 바로 보여주도록 트랜잭션 로그도 갱신한다.
+      qc.invalidateQueries({ queryKey: transactionLogKeys.histories() });
     },
   });
 }
@@ -505,6 +508,8 @@ export function useRecordEngineTime() {
       qc.invalidateQueries({ queryKey: scheduleKeys.durations(v.id) });
       // 근무/승무 시간 누적이 바뀌므로 승무원 한도(duty-limits) 캐시 무효화.
       qc.invalidateQueries({ queryKey: ["crew"] });
+      // 입력 이력 패널이 방금 저장한 값을 바로 보여주도록 트랜잭션 로그도 갱신한다.
+      qc.invalidateQueries({ queryKey: transactionLogKeys.histories() });
     },
   });
 }
