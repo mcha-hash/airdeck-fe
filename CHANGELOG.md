@@ -2,6 +2,26 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.1.10](https://github.com/JH2305/AirDeck/compare/v0.1.9...v0.1.10) (2026-08-03)
+
+
+### 새 기능
+
+* **dashboard:** 운항 타임라인 블록에 호버 툴팁 + 이동 안내 ([7409ea0](https://github.com/JH2305/AirDeck/commit/7409ea0a4867abd67273cb9d0aab110f47dd30e3))
+* **dashboard:** 허가 만료 알림 확대 — 운항·군 허가 추가, 알림 일수 설정 연동 ([b9349d9](https://github.com/JH2305/AirDeck/commit/b9349d9d1c6a53f75db734519a87dfcbef585036))
+* **resource:** 이착륙장 허가 통합 목록 화면 + 허가서 문서 경로 입력 ([72bf0c8](https://github.com/JH2305/AirDeck/commit/72bf0c826eb3ab2b422ba30c8c3f4c7ca707a276))
+* **schedule:** 취소 사유 상시 노출 + ATD/ATA·엔진 시각 입력 이력 조회 ([0c0abc7](https://github.com/JH2305/AirDeck/commit/0c0abc7e1146779fb45822ebd6e5943830b3b45d))
+* 기단·장외 문서 5종 신설 — generic 공용 패널·첨부 섹션 공용화 ([b3ccdff](https://github.com/JH2305/AirDeck/commit/b3ccdff12b288c54ee0b0c67e08c4bea0d2dfe05))
+* 연결편 브리핑 1건화 + NOTAM 경로 저촉 연동 — 지도 표시·커넥터 기준 정리 ([1bcc290](https://github.com/JH2305/AirDeck/commit/1bcc2901ad49fb8a0908e244f7678f8026b9e4cf))
+
+
+### 버그 수정
+
+* **api:** 403 응답을 코드 대신 권한 안내 문구로 표시 ([81cd406](https://github.com/JH2305/AirDeck/commit/81cd406354a2855bcc1714956891532c74042105))
+* **fpl:** ATS 전문 정확도 교정 — UTC 시각·재이륙 시각·Item 19 지시자 ([dfd1328](https://github.com/JH2305/AirDeck/commit/dfd1328f2a5f6503e2fc883588bd4bdd50f71d67))
+* **map:** 노선 날씨에서 바람 오버레이가 시작되지 않던 문제 ([ebccc13](https://github.com/JH2305/AirDeck/commit/ebccc13996de2c9b52b959cfae924a3bf36bb9dd))
+* **schedule:** 연결편 승무원 배정 — 전 구간 자동배정·중복 배정 가드 ([50a7abc](https://github.com/JH2305/AirDeck/commit/50a7abcd64772cc3164a127dff6ba00362aa4d73))
+
 ## [0.1.9](https://github.com/JH2305/AirDeck/compare/v0.1.8...v0.1.9) (2026-07-30)
 
 
