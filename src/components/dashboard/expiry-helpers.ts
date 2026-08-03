@@ -4,9 +4,25 @@
 import type { Aircraft } from "@/services/aircraft";
 import type { Crew } from "@/services/crew";
 import type { Clearance } from "@/services/heliport";
+import type { OpsClearance } from "@/services/ops-clearance";
+import type { MilitaryPermit } from "@/services/military-permit";
 
 export const EXPIRY_WARN_DAYS = 30;
 export const EXPIRY_CRITICAL_DAYS = 7;
+
+// clearanceAlertDays 설정값(문자열) → { warnDays, criticalDays } 로 변환.
+// 허가류(헬리포트 허가·부정기 운항허가·군 허가) 만료 알림 임계값에 적용.
+// 기체 등록·보험, 승무원 면허·신검은 EXPIRY_WARN_DAYS/EXPIRY_CRITICAL_DAYS 고정 사용(범위 밖).
+// 설정 미존재·파싱 실패·0 이하 값은 기존 30/7 로 폴백. 심각 임계값 = 경고 임계값 ÷ 4 (반올림).
+export function resolveClearanceAlertDays(
+  settingValue: string | undefined
+): { warnDays: number; criticalDays: number } {
+  const parsed = Number(settingValue);
+  if (!settingValue || !Number.isFinite(parsed) || parsed <= 0) {
+    return { warnDays: EXPIRY_WARN_DAYS, criticalDays: EXPIRY_CRITICAL_DAYS };
+  }
+  return { warnDays: parsed, criticalDays: Math.round(parsed / 4) };
+}
 
 export function daysUntil(
   dateStr: string | undefined,
@@ -129,12 +145,16 @@ export function nearestServiceDue(ac: Aircraft): ServiceDueItem | null {
 export interface ClearanceExpiryItem {
   clearanceId: string;
   heliportId: string;
+  // 헬리포트 이름(조인 결과). 매핑에 없으면 undefined — 표시부에서 heliportId 로 폴백.
+  heliportName?: string;
   clearanceType: string;
   daysLeft: number;
 }
 
 export function findExpiringClearance(
-  list: Clearance[]
+  list: Clearance[],
+  warnDays: number = EXPIRY_WARN_DAYS,
+  heliportNameById?: Record<string, string>
 ): ClearanceExpiryItem[] {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -142,10 +162,11 @@ export function findExpiringClearance(
   for (const c of list) {
     if (!c.id || !c.heliportId) continue;
     const left = daysUntil(c.validTo, today);
-    if (left === null || left < 0 || left > EXPIRY_WARN_DAYS) continue;
+    if (left === null || left < 0 || left > warnDays) continue;
     out.push({
       clearanceId: c.id,
       heliportId: c.heliportId,
+      heliportName: heliportNameById?.[c.heliportId],
       clearanceType: c.clearanceType ?? "-",
       daysLeft: left,
     });
@@ -154,7 +175,60 @@ export function findExpiringClearance(
   return out;
 }
 
-export function bucketize(daysList: number[]): {
+export interface OpsClearanceExpiryItem {
+  clearanceNo: string;
+  daysLeft: number;
+}
+
+// 부정기 운항허가 만료 임박. 이미 EXPIRED/SUSPENDED 인 건은 제외(만료 임박 알림에 노이즈).
+export function findExpiringOpsClearance(
+  list: OpsClearance[],
+  warnDays: number = EXPIRY_WARN_DAYS
+): OpsClearanceExpiryItem[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const out: OpsClearanceExpiryItem[] = [];
+  for (const c of list) {
+    if (!c.clearanceNo) continue;
+    const status = (c.status ?? "").toUpperCase();
+    if (status === "EXPIRED" || status === "SUSPENDED") continue;
+    const left = daysUntil(c.validTo, today);
+    if (left === null || left < 0 || left > warnDays) continue;
+    out.push({ clearanceNo: c.clearanceNo, daysLeft: left });
+  }
+  out.sort((x, y) => x.daysLeft - y.daysLeft);
+  return out;
+}
+
+export interface MilitaryPermitExpiryItem {
+  permitNo: string;
+  daysLeft: number;
+}
+
+// 군 허가 만료 임박. 이미 EXPIRED/SUSPENDED 인 건은 제외(만료 임박 알림에 노이즈).
+export function findExpiringMilitaryPermit(
+  list: MilitaryPermit[],
+  warnDays: number = EXPIRY_WARN_DAYS
+): MilitaryPermitExpiryItem[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const out: MilitaryPermitExpiryItem[] = [];
+  for (const p of list) {
+    if (!p.permitNo) continue;
+    const status = (p.status ?? "").toUpperCase();
+    if (status === "EXPIRED" || status === "SUSPENDED") continue;
+    const left = daysUntil(p.validTo, today);
+    if (left === null || left < 0 || left > warnDays) continue;
+    out.push({ permitNo: p.permitNo, daysLeft: left });
+  }
+  out.sort((x, y) => x.daysLeft - y.daysLeft);
+  return out;
+}
+
+export function bucketize(
+  daysList: number[],
+  criticalDays: number = EXPIRY_CRITICAL_DAYS
+): {
   total: number;
   critical: number;
   warn: number;
@@ -162,7 +236,7 @@ export function bucketize(daysList: number[]): {
   let critical = 0;
   let warn = 0;
   for (const d of daysList) {
-    if (d <= EXPIRY_CRITICAL_DAYS) critical += 1;
+    if (d <= criticalDays) critical += 1;
     else warn += 1;
   }
   return { total: daysList.length, critical, warn };

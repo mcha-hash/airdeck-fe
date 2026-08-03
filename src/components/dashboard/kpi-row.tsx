@@ -31,18 +31,24 @@ import { useScheduleList, type Schedule } from "@/services/schedule";
 import { useReservationList } from "@/services/reservation";
 import { useAircraftList } from "@/services/aircraft";
 import { useCrewList, type DutyLimit } from "@/services/crew";
-import { useAllClearances } from "@/services/heliport";
+import { useAllClearances, useHeliportList } from "@/services/heliport";
+import { useOpsClearanceList } from "@/services/ops-clearance";
+import { useMilitaryPermitList } from "@/services/military-permit";
+import { useSettings } from "@/services/settings";
 import { DashboardKpiCard } from "./dashboard-kpi-card";
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
 import {
   EXPIRY_CRITICAL_DAYS as _EXPIRY_CRITICAL_DAYS,
+  EXPIRY_WARN_DAYS,
   findExpiringAircraft,
   findExpiringCrew,
   findExpiringClearance,
+  findExpiringOpsClearance,
+  findExpiringMilitaryPermit,
+  resolveClearanceAlertDays,
   bucketize,
   type AircraftExpiryItem as ExpiryItem,
   type CrewExpiryItem,
-  type ClearanceExpiryItem,
 } from "./expiry-helpers";
 import {
   findCurrencyAttention,
@@ -79,8 +85,8 @@ const LABEL = {
     en: "Crew Cert Expiry",
   } satisfies LangMap,
   clearanceExpiry: {
-    ko: "Clearance 만료 임박",
-    en: "Clearance Expiry",
+    ko: "허가 만료 임박",
+    en: "Permit Expiry",
   } satisfies LangMap,
   currencyAttention: {
     ko: "자격유지 주의",
@@ -96,7 +102,7 @@ const LABEL = {
   reservationsTip:    { ko: "예약 목록으로 이동",       en: "Go to reservations" } satisfies LangMap,
   aircraftExpiryTip:  { ko: "만료 임박 기체 보기",      en: "Show expiring aircraft" } satisfies LangMap,
   crewExpiryTip:      { ko: "만료 임박 면허·신검 보기", en: "Show expiring crew certs" } satisfies LangMap,
-  clearanceExpiryTip: { ko: "만료 임박 Clearance 보기", en: "Show expiring clearances" } satisfies LangMap,
+  clearanceExpiryTip: { ko: "만료 임박 허가 보기", en: "Show expiring permits" } satisfies LangMap,
   currencyAttentionTip: { ko: "자격유지 임박·만료 승무원 보기", en: "Show crew with currency issues" } satisfies LangMap,
   dutyLimitTip:       { ko: "근무·승무 시간 한도 초과·임박 승무원 보기", en: "Show crew near/over duty limits" } satisfies LangMap,
   crewTip:            { ko: "승무원 관리로 이동",       en: "Go to crew" } satisfies LangMap,
@@ -143,8 +149,9 @@ function findNextEtd(list: Schedule[], nowMin: number): NextEtdResult | null {
   return best;
 }
 
-// ExpiryItem · CrewExpiryItem · ClearanceExpiryItem 타입 및
-// findExpiringAircraft / findExpiringCrew / findExpiringClearance / bucketize 는
+// ExpiryItem · CrewExpiryItem 타입 및
+// findExpiringAircraft / findExpiringCrew / findExpiringClearance /
+// findExpiringOpsClearance / findExpiringMilitaryPermit / bucketize 는
 // expiry-helpers 에서 import 함.
 
 export function KpiRow() {
@@ -157,6 +164,10 @@ export function KpiRow() {
   const aircraftQuery = useAircraftList({});
   const crewQuery = useCrewList({});
   const clearancesQuery = useAllClearances();
+  const heliportQuery = useHeliportList({});
+  const opsClearanceQuery = useOpsClearanceList({});
+  const militaryPermitQuery = useMilitaryPermitList({});
+  const settingsQuery = useSettings("SERVER", { skipErrorToast: true });
 
   const scheduleList = scheduleQuery.data ?? [];
   let _inFlight = 0;
@@ -215,8 +226,69 @@ export function KpiRow() {
   const _crewExpiryItems = findExpiringCrew(crewQuery.data ?? []);
   const crewExpiry = { items: _crewExpiryItems, ...bucketize(_crewExpiryItems.map((i) => i.daysLeft)) };
 
-  const _clearanceExpiryItems = findExpiringClearance(clearancesQuery.data ?? []);
-  const clearanceExpiry = { items: _clearanceExpiryItems, ...bucketize(_clearanceExpiryItems.map((i) => i.daysLeft)) };
+  // 허가류(헬리포트 허가·부정기 운항허가·군 허가) 3종을 단일 "허가 만료 임박" KPI 로 병합.
+  // clearanceAlertDays 설정 적용 — 경고=설정값, 심각=설정값÷4(반올림), 미설정 시 30/7 폴백.
+  const heliportNameById: Record<string, string> = {};
+  for (const h of heliportQuery.data ?? []) {
+    if (h.heliportCode && h.heliportName) {
+      heliportNameById[h.heliportCode] = h.heliportName;
+    }
+  }
+  const clearanceAlertSetting = settingsQuery.data?.find(
+    (s) => s.settingKey === "clearanceAlertDays"
+  );
+  const { warnDays: clearanceWarnDays, criticalDays: clearanceCriticalDays } =
+    resolveClearanceAlertDays(clearanceAlertSetting?.settingValue);
+
+  const _heliportClearanceItems = findExpiringClearance(
+    clearancesQuery.data ?? [],
+    clearanceWarnDays,
+    heliportNameById
+  );
+  const _opsClearanceItems = findExpiringOpsClearance(
+    opsClearanceQuery.data ?? [],
+    clearanceWarnDays
+  );
+  const _militaryPermitItems = findExpiringMilitaryPermit(
+    militaryPermitQuery.data ?? [],
+    clearanceWarnDays
+  );
+  const _permitExpiryItems: PermitExpiryItem[] = [
+    ..._heliportClearanceItems.map((c) => ({
+      key: `heliport-${c.clearanceId}`,
+      kind: "heliport" as const,
+      primary: c.heliportName ?? c.heliportId,
+      secondary: c.clearanceType,
+      daysLeft: c.daysLeft,
+      href: `/resource/heliports?id=${encodeURIComponent(c.heliportId)}`,
+    })),
+    ..._opsClearanceItems.map((c) => ({
+      key: `ops-${c.clearanceNo}`,
+      kind: "ops" as const,
+      primary: c.clearanceNo,
+      daysLeft: c.daysLeft,
+      href: `/resource/ops-clearances?id=${encodeURIComponent(c.clearanceNo)}`,
+    })),
+    ..._militaryPermitItems.map((p) => ({
+      key: `military-${p.permitNo}`,
+      kind: "military" as const,
+      primary: p.permitNo,
+      daysLeft: p.daysLeft,
+      href: `/resource/military-permits?id=${encodeURIComponent(p.permitNo)}`,
+    })),
+  ].sort((a, b) => a.daysLeft - b.daysLeft);
+  const clearanceExpiry = {
+    items: _permitExpiryItems,
+    ...bucketize(
+      _permitExpiryItems.map((i) => i.daysLeft),
+      clearanceCriticalDays
+    ),
+  };
+  // 3종 원본 합 — "데이터 없음" 판정 기준(하나라도 데이터가 있으면 success/default 판단 가능)
+  const clearanceSourceTotal =
+    (clearancesQuery.data?.length ?? 0) +
+    (opsClearanceQuery.data?.length ?? 0) +
+    (militaryPermitQuery.data?.length ?? 0);
 
   // TODO(BE): useCrewCurrencySummary() 연동 — /crew-members/currency-summary 미반영
   // (docs/crew-currency-be-fields.md). 엔드포인트 머지 전까지 빈 목록 → KPI 는 "데이터 없음" default.
@@ -273,10 +345,7 @@ export function KpiRow() {
 
   const aircraftExpiryTint = tintForExpiry(aircraftExpiry, aircraftStats.total);
   const crewExpiryTint = tintForExpiry(crewExpiry, crewQuery.data?.length ?? 0);
-  const clearanceExpiryTint = tintForExpiry(
-    clearanceExpiry,
-    clearancesQuery.data?.length ?? 0
-  );
+  const clearanceExpiryTint = tintForExpiry(clearanceExpiry, clearanceSourceTotal);
 
   // 자격유지 tint — 만료 1+ → destructive, 임박 1+ → warning, 데이터 있는데 0 → success, 빈 소스 → default.
   const currencyAttentionTint =
@@ -349,25 +418,32 @@ export function KpiRow() {
       ? `초안 ${reservationStats.draft} · 확정 ${reservationStats.confirmed} · 진행 ${reservationStats.executing}`
       : `Draft ${reservationStats.draft} · Confirmed ${reservationStats.confirmed} · Executing ${reservationStats.executing}`;
 
-  // 3종 공통 hint — 카드별 sourceTotal 만 다르므로 factory 로 단일화.
+  // 3종 공통 hint — 카드별 sourceTotal·임계값(warnDays/criticalDays)만 다르므로 factory 로 단일화.
+  // 허가 카드는 clearanceAlertDays 설정값이 임계값을 바꾸므로 파라미터로 주입.
   const expiryHint = (
     bucket: { total: number; critical: number; warn: number },
-    sourceTotal: number
+    sourceTotal: number,
+    warnDays: number = EXPIRY_WARN_DAYS,
+    criticalDays: number = EXPIRY_CRITICAL_DAYS
   ) => (lang: "ko" | "en"): string => {
     if (sourceTotal === 0) return lang === "ko" ? "데이터 없음" : "No data";
     if (bucket.total === 0) {
-      return lang === "ko" ? "30일 내 만료 없음" : "None expiring in 30d";
+      return lang === "ko"
+        ? `${warnDays}일 내 만료 없음`
+        : `None expiring in ${warnDays}d`;
     }
     return lang === "ko"
-      ? `7일 ${bucket.critical} · 30일 ${bucket.warn}`
-      : `7d ${bucket.critical} · 30d ${bucket.warn}`;
+      ? `${criticalDays}일 ${bucket.critical} · ${warnDays}일 ${bucket.warn}`
+      : `${criticalDays}d ${bucket.critical} · ${warnDays}d ${bucket.warn}`;
   };
 
   const aircraftExpiryHint = expiryHint(aircraftExpiry, aircraftStats.total);
   const crewExpiryHint = expiryHint(crewExpiry, crewQuery.data?.length ?? 0);
   const clearanceExpiryHint = expiryHint(
     clearanceExpiry,
-    clearancesQuery.data?.length ?? 0
+    clearanceSourceTotal,
+    clearanceWarnDays,
+    clearanceCriticalDays
   );
 
   const currencyAttentionHint = (lang: "ko" | "en"): string => {
@@ -598,8 +674,16 @@ export function KpiRow() {
             }}
             tint={clearanceExpiryTint}
             href="/resource/heliports"
-            loading={clearancesQuery.isLoading}
-            error={clearancesQuery.isError}
+            loading={
+              clearancesQuery.isLoading ||
+              opsClearanceQuery.isLoading ||
+              militaryPermitQuery.isLoading
+            }
+            error={
+              clearancesQuery.isError ||
+              opsClearanceQuery.isError ||
+              militaryPermitQuery.isError
+            }
             tooltip={LABEL.clearanceTip}
           />
         ) : (
@@ -622,8 +706,16 @@ export function KpiRow() {
                       }}
                       tint={clearanceExpiryTint}
                       interactive
-                      loading={clearancesQuery.isLoading}
-                      error={clearancesQuery.isError}
+                      loading={
+                        clearancesQuery.isLoading ||
+                        opsClearanceQuery.isLoading ||
+                        militaryPermitQuery.isLoading
+                      }
+                      error={
+                        clearancesQuery.isError ||
+                        opsClearanceQuery.isError ||
+                        militaryPermitQuery.isError
+                      }
                     />
                   </button>
                 </TooltipTrigger>
@@ -641,7 +733,10 @@ export function KpiRow() {
               className="w-64 p-0 z-30 bg-background/90"
               data-testid="kpi-clearance-expiry-popover"
             >
-              <ClearanceExpiryList items={clearanceExpiry.items} />
+              <PermitExpiryList
+                items={clearanceExpiry.items}
+                criticalDays={clearanceCriticalDays}
+              />
             </PopoverContent>
           </Popover>
         )}
@@ -766,8 +861,11 @@ export function KpiRow() {
 // 항목 클릭 시 도메인 페이지로 ?id=<naturalKey> 이동해 자동 선택.
 
 // 만료 임박 D-day 배지 — critical=destructive, warn=warning. 시맨틱 토큰
-function daysLeftBadgeClass(daysLeft: number): string {
-  return daysLeft <= EXPIRY_CRITICAL_DAYS
+function daysLeftBadgeClass(
+  daysLeft: number,
+  criticalDays: number = EXPIRY_CRITICAL_DAYS
+): string {
+  return daysLeft <= criticalDays
     ? "bg-destructive/10 text-destructive border-destructive/20"
     : "bg-warning/10 text-warning border-warning/20";
 }
@@ -990,12 +1088,34 @@ function DutyLimitAttentionList({
   );
 }
 
-function ClearanceExpiryList({ items }: { items: ClearanceExpiryItem[] }) {
+// 허가류 3종(헬리포트 허가·부정기 운항허가·군 허가) 병합 팝오버 항목.
+interface PermitExpiryItem {
+  key: string;
+  kind: "heliport" | "ops" | "military";
+  primary: string;
+  secondary?: string;
+  daysLeft: number;
+  href: string;
+}
+
+const PERMIT_KIND_LABEL: Record<PermitExpiryItem["kind"], LangMap> = {
+  heliport: { ko: "헬리포트", en: "Heliport" },
+  ops: { ko: "운항허가", en: "Ops Clearance" },
+  military: { ko: "군허가", en: "Military" },
+};
+
+function PermitExpiryList({
+  items,
+  criticalDays,
+}: {
+  items: PermitExpiryItem[];
+  criticalDays: number;
+}) {
   const { t } = useLanguage();
   if (items.length === 0) {
     return (
       <ExpiryListEmpty
-        message={t({ ko: "30일 내 만료 없음", en: "None expiring in 30d" })}
+        message={t({ ko: "설정 기간 내 만료 없음", en: "None expiring soon" })}
       />
     );
   }
@@ -1003,30 +1123,34 @@ function ClearanceExpiryList({ items }: { items: ClearanceExpiryItem[] }) {
     <div className="flex flex-col">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="text-xs font-semibold">
-          {t({ ko: "Clearance 만료 임박", en: "Clearance Expiring Soon" })}
+          {t({ ko: "허가 만료 임박", en: "Permit Expiring Soon" })}
         </span>
         <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
       <ScrollArea className="max-h-72">
         <ul className="divide-y">
-          {items.map((c) => (
-            <li key={c.clearanceId}>
+          {items.map((p) => (
+            <li key={p.key}>
               <Link
-                href={`/resource/heliports?id=${encodeURIComponent(c.heliportId)}`}
+                href={p.href}
                 className="flex items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/60"
-                data-testid={`kpi-clearance-expiry-item-${c.clearanceId}`}
+                data-testid={`kpi-clearance-expiry-item-${p.key}`}
               >
-                <span className="flex-1 truncate font-mono text-sm font-medium">
-                  {c.heliportId}
+                <span className="flex-1 truncate text-sm font-medium">
+                  {p.primary}
+                  {p.secondary ? ` ${p.secondary}` : ""}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {c.clearanceType}
+                  {t(PERMIT_KIND_LABEL[p.kind])}
                 </span>
                 <Badge
                   variant="outline"
-                  className={cn("h-5 text-xs", daysLeftBadgeClass(c.daysLeft))}
+                  className={cn(
+                    "h-5 text-xs",
+                    daysLeftBadgeClass(p.daysLeft, criticalDays)
+                  )}
                 >
-                  {c.daysLeft}d
+                  {p.daysLeft}d
                 </Badge>
               </Link>
             </li>

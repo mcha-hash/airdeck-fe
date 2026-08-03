@@ -39,12 +39,20 @@ export const settingsKeys = {
 
 export async function fetchSettings(
   scope: SettingScope,
+  /**
+   * 설정 화면 밖(대시보드 등)에서 곁다리로 읽을 때 쓴다. 설정 모듈은 ADMIN 전용이라
+   * OPERATOR·VIEWER 호출이 403 이 될 수 있는데, 그 경우 화면의 주 기능과 무관한
+   * 토스트가 뜨는 것을 막고 호출부가 기본값으로 조용히 폴백하게 한다.
+   */
+  options?: { skipErrorToast?: boolean },
 ): Promise<SettingResponse[]> {
   // BE 가 /server-settings 와 /frontend-settings 두 path 를 두지만 swagger description 이 동일하고
   // 실제로 같은 데이터(전체 settings)를 반환하는 케이스 관찰됨 (path-level scope 필터링 미적용).
   // FE 가 응답을 s.scope 로 한 번 더 필터링해 정합 보장. scope 미지정(null) 응답은 category 기반
   // BE 자동 결정에 위임된 항목이므로 SERVER scope 호출 시에만 포함시켜 누락 방지.
-  const list = await apiClient.get<SettingResponse[]>(basePath(scope));
+  const list = await apiClient.get<SettingResponse[]>(basePath(scope), {
+    skipErrorToast: options?.skipErrorToast,
+  });
   return list.filter((s) => {
     const responseScope = (s.scope ?? "").toUpperCase();
     if (responseScope === "SERVER") return scope === "SERVER";
@@ -106,10 +114,13 @@ export async function importSettings(
 
 // ─── Hooks ────────────────────────────────────────────────────────────────────
 
-export function useSettings(scope: SettingScope) {
+export function useSettings(
+  scope: SettingScope,
+  options?: { skipErrorToast?: boolean },
+) {
   return useQuery<SettingResponse[]>({
     queryKey: settingsKeys.list(scope),
-    queryFn: () => fetchSettings(scope),
+    queryFn: () => fetchSettings(scope, options),
     placeholderData: (prev) => prev,
   });
 }

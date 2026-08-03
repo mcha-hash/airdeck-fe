@@ -55,7 +55,9 @@ describe("settings service functions — SERVER scope", () => {
 
     const result = await fetchSettings("SERVER");
 
-    expect(getMock).toHaveBeenCalledWith("/api/v1/server-settings");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/server-settings", {
+      skipErrorToast: undefined,
+    });
     expect(result[0].settingKey).toBe("auth.timeout");
   });
 
@@ -139,6 +141,18 @@ describe("settings service functions — FRONT scope", () => {
 
     await fetchSettings("FRONT");
 
-    expect(getMock).toHaveBeenCalledWith("/api/v1/frontend-settings");
+    expect(getMock).toHaveBeenCalledWith("/api/v1/frontend-settings", {
+      skipErrorToast: undefined,
+    });
+  });
+
+  test("skipErrorToast 옵션이 apiClient 로 전달된다 — 대시보드 곁다리 조회용", async () => {
+    getMock.mockResolvedValue([]);
+
+    await fetchSettings("SERVER", { skipErrorToast: true });
+
+    expect(getMock).toHaveBeenCalledWith("/api/v1/server-settings", {
+      skipErrorToast: true,
+    });
   });
 });

@@ -16,7 +16,10 @@ import { useNow } from "@/hooks/use-now";
 import { useScheduleList } from "@/services/schedule";
 import { useAircraftList } from "@/services/aircraft";
 import { useCrewList } from "@/services/crew";
-import { useAllClearances } from "@/services/heliport";
+import { useAllClearances, useHeliportList } from "@/services/heliport";
+import { useOpsClearanceList } from "@/services/ops-clearance";
+import { useMilitaryPermitList } from "@/services/military-permit";
+import { useSettings } from "@/services/settings";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
   isDepartureOverdue,
@@ -28,6 +31,9 @@ import {
   findExpiringAircraft,
   findExpiringCrew,
   findExpiringClearance,
+  findExpiringOpsClearance,
+  findExpiringMilitaryPermit,
+  resolveClearanceAlertDays,
 } from "./expiry-helpers";
 import { todayInTz } from "./_constants";
 
@@ -80,6 +86,22 @@ export function ActionRequiredPanel() {
   const aircraftQuery = useAircraftList({});
   const crewQuery = useCrewList({});
   const clearancesQuery = useAllClearances();
+  const heliportQuery = useHeliportList({});
+  const opsClearanceQuery = useOpsClearanceList({});
+  const militaryPermitQuery = useMilitaryPermitList({});
+  const settingsQuery = useSettings("SERVER", { skipErrorToast: true });
+
+  const heliportNameById: Record<string, string> = {};
+  for (const h of heliportQuery.data ?? []) {
+    if (h.heliportCode && h.heliportName) {
+      heliportNameById[h.heliportCode] = h.heliportName;
+    }
+  }
+  const clearanceAlertSetting = settingsQuery.data?.find(
+    (s) => s.settingKey === "clearanceAlertDays"
+  );
+  const { warnDays: clearanceWarnDays, criticalDays: clearanceCriticalDays } =
+    resolveClearanceAlertDays(clearanceAlertSetting?.settingValue);
 
   const schedules = scheduleQuery.data ?? [];
   // 출발/도착 미기록·준비 미비 경고는 기존대로 "오늘" 스케줄만 대상으로 한다.
@@ -189,19 +211,57 @@ export function ActionRequiredPanel() {
     });
   }
 
+  // 허가류(헬리포트 허가·부정기 운항허가·군 허가) 만료 임박 — clearanceAlertDays 설정 적용.
   const expiringClearances = findExpiringClearance(
-    clearancesQuery.data ?? []
+    clearancesQuery.data ?? [],
+    clearanceWarnDays,
+    heliportNameById
   );
   for (const cl of expiringClearances) {
+    const heliportLabel = cl.heliportName ?? cl.heliportId;
     items.push({
       id: `cl-expiry-${cl.clearanceId}`,
-      severity: cl.daysLeft <= EXPIRY_CRITICAL_DAYS ? "critical" : "warn",
+      severity: cl.daysLeft <= clearanceCriticalDays ? "critical" : "warn",
       label: {
-        ko: `Clearance 만료 · ${cl.heliportId} ${cl.clearanceType}`,
-        en: `Clearance · ${cl.heliportId} ${cl.clearanceType}`,
+        ko: `헬리포트 허가 만료 · ${heliportLabel} ${cl.clearanceType}`,
+        en: `Heliport Clearance · ${heliportLabel} ${cl.clearanceType}`,
       },
       chips: [{ ko: `D-${cl.daysLeft}`, en: `D-${cl.daysLeft}` }],
       href: `/resource/heliports?id=${encodeURIComponent(cl.heliportId)}`,
+    });
+  }
+
+  const expiringOpsClearances = findExpiringOpsClearance(
+    opsClearanceQuery.data ?? [],
+    clearanceWarnDays
+  );
+  for (const oc of expiringOpsClearances) {
+    items.push({
+      id: `ops-cl-expiry-${oc.clearanceNo}`,
+      severity: oc.daysLeft <= clearanceCriticalDays ? "critical" : "warn",
+      label: {
+        ko: `부정기 운항허가 만료 · ${oc.clearanceNo}`,
+        en: `Ops Clearance · ${oc.clearanceNo}`,
+      },
+      chips: [{ ko: `D-${oc.daysLeft}`, en: `D-${oc.daysLeft}` }],
+      href: `/resource/ops-clearances?id=${encodeURIComponent(oc.clearanceNo)}`,
+    });
+  }
+
+  const expiringMilitaryPermits = findExpiringMilitaryPermit(
+    militaryPermitQuery.data ?? [],
+    clearanceWarnDays
+  );
+  for (const mp of expiringMilitaryPermits) {
+    items.push({
+      id: `mil-permit-expiry-${mp.permitNo}`,
+      severity: mp.daysLeft <= clearanceCriticalDays ? "critical" : "warn",
+      label: {
+        ko: `군허가 만료 · ${mp.permitNo}`,
+        en: `Military Permit · ${mp.permitNo}`,
+      },
+      chips: [{ ko: `D-${mp.daysLeft}`, en: `D-${mp.daysLeft}` }],
+      href: `/resource/military-permits?id=${encodeURIComponent(mp.permitNo)}`,
     });
   }
 
