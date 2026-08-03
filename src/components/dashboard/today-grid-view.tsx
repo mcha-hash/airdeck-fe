@@ -164,10 +164,12 @@ export function TodayGridView({
                   <div className="flex flex-wrap gap-x-2 gap-y-0.5">
                     {crewItems.map((c, idx) => (
                       <span
-                        key={`${c.role}-${c.display}-${idx}`}
+                        key={`${c.mission}-${c.display}-${idx}`}
                         className="text-xs"
                       >
-                        <span className="text-muted-foreground">{c.role}:</span>{" "}
+                        <span className="text-muted-foreground">
+                          {c.mission}:
+                        </span>{" "}
                         {c.display}
                       </span>
                     ))}

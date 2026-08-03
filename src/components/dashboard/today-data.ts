@@ -62,20 +62,33 @@ export function buildCrewLookup(crews: Crew[]): CrewLookup {
 }
 
 export interface CrewSummaryItem {
-  role: string;
+  /** 그 편에서 맡은 임무(좌석). 신분(crewRole)이 아니라 mission 기준. */
+  mission: string;
   display: string;
 }
 
-const ROLE_ORDER: Record<string, number> = {
+// 임무(mission) 표시 순서 — MISSION_TYPE(lib/status) 의 나열 순서와 동일.
+// role(C/F/DISP 신분)과는 다른 축이다. C-rank 기장이 그 편에서 F 임무를 맡을 수 있다.
+const MISSION_ORDER: Record<string, number> = {
   C: 0,
   F: 1,
-  DISP: 2,
+  S: 2,
+  T: 3,
+  H: 4,
+  O: 5,
+  DISP: 6,
 };
 
 /**
- * Schedule.crew[] 를 C(기장) → F(부기장) → DISP 순으로 정렬해 표시 문자열을 생성.
+ * Schedule.crew[] 를 임무(mission) 순으로 정렬해 표시 문자열을 생성.
+ * mission 이 비어 있는 레거시 배정은 role 로 폴백한다.
  * 마스터에서 crewName 을 찾으면 그 이름을, 없으면 employeeNo 를 그대로.
  */
+/** 그 편의 임무 코드. 미지정 레거시 배정은 신분(role)으로 폴백. */
+function missionOf(c: ScheduleCrew): string {
+  return ((c.mission ?? c.role ?? "") as string).toUpperCase();
+}
+
 export function summarizeCrew(
   crew: ScheduleCrew[] | undefined,
   lookup: CrewLookup
@@ -83,16 +96,16 @@ export function summarizeCrew(
   if (!crew || crew.length === 0) return [];
   return [...crew]
     .sort((a, b) => {
-      const ar = ROLE_ORDER[(a.role ?? "").toUpperCase()] ?? 99;
-      const br = ROLE_ORDER[(b.role ?? "").toUpperCase()] ?? 99;
+      const ar = MISSION_ORDER[missionOf(a)] ?? 99;
+      const br = MISSION_ORDER[missionOf(b)] ?? 99;
       return ar - br;
     })
     .map((c) => {
-      const role = (c.role ?? "").toUpperCase() || "—";
+      const mission = missionOf(c) || "—";
       const employeeNo = c.crewId ?? c.crewName ?? "";
       const master = employeeNo ? lookup.byEmployeeNo.get(employeeNo) : undefined;
       const name = master?.crewName ?? c.crewName ?? employeeNo ?? "—";
-      return { role, display: name };
+      return { mission, display: name };
     });
 }
 
