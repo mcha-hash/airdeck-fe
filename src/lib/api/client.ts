@@ -78,11 +78,29 @@ function gatewayErrorMessage(): string {
     : "Unable to reach the server. Please try again shortly.";
 }
 
+/**
+ * BE 가 사유를 주지 않았을 때의 status 별 대체 문구.
+ * 403 은 권한 부족이 대부분이라 코드 대신 사람이 읽을 수 있는 문구를 낸다.
+ * 다만 BE body 가 있으면 그쪽이 우선이므로(extractErrorMessage 의 body 파싱이 먼저다),
+ * BE 가 구체적 사유를 주는 경우까지 이 문구로 덮이지는 않는다.
+ * 주의: BE 가 CSRF 를 켜면(현재 auth_csrf_enabled=false) Spring Security 의 CSRF 거부도
+ * 403 + 빈 body 로 와서 여기에 걸린다. CSRF on 전환 시 이 분기를 재검토할 것.
+ */
+function fallbackErrorMessage(status: number): string {
+  const ko = currentLang() === "ko";
+  if (status === 403) {
+    return ko
+      ? "이 작업을 수행할 권한이 없습니다. 관리자에게 문의해 주세요."
+      : "You don't have permission to perform this action. Please contact your administrator.";
+  }
+  return ko ? `요청 실패 (${status})` : `Request failed (${status})`;
+}
+
 function extractErrorMessage(parsed: unknown, status: number): string {
   if (isGatewayError(status)) return gatewayErrorMessage();
   if (typeof parsed === "string" && parsed.length > 0) {
     // 비-JSON HTML 응답(프록시/서버 에러 페이지)은 마크업을 그대로 노출하지 않음.
-    if (parsed.trimStart().startsWith("<")) return `요청 실패 (${status})`;
+    if (parsed.trimStart().startsWith("<")) return fallbackErrorMessage(status);
     return parsed;
   }
   if (parsed && typeof parsed === "object") {
@@ -96,7 +114,7 @@ function extractErrorMessage(parsed: unknown, status: number): string {
       if (typeof inner.code === "string") return inner.code;
     }
   }
-  return `요청 실패 (${status})`;
+  return fallbackErrorMessage(status);
 }
 
 /**
@@ -254,9 +272,11 @@ async function requestBlob(
   }
 
   if (!response.ok) {
+    // Blob 응답은 body 를 파싱하지 않으므로 곧바로 대체 문구를 쓴다. documentation
+    // 상세 패널 12종이 이 message 를 인라인 에러로 그대로 렌더하므로 문구를 통일한다.
     const message = isGatewayError(response.status)
       ? gatewayErrorMessage()
-      : `HTTP ${response.status}`;
+      : fallbackErrorMessage(response.status);
     if (!skipErrorToast) toast.error(message);
     throw new ApiError(response.status, message, null);
   }

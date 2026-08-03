@@ -198,4 +198,68 @@ describe("api client", () => {
       message: "유효성 검증 실패",
     });
   });
+
+  describe("403 대체 문구", () => {
+    afterEach(() => {
+      localStorage.removeItem("lang");
+    });
+
+    test("body 가 없으면 권한 안내 문구로 대체 (ko)", async () => {
+      localStorage.setItem("lang", "ko");
+      mockFetchOnce(403, {});
+
+      await expect(
+        request("/api/v1/aircraft", { method: "POST" })
+      ).rejects.toMatchObject({
+        status: 403,
+        message: "이 작업을 수행할 권한이 없습니다. 관리자에게 문의해 주세요.",
+      });
+    });
+
+    test("body 가 없으면 권한 안내 문구로 대체 (en)", async () => {
+      localStorage.setItem("lang", "en");
+      mockFetchOnce(403, {});
+
+      await expect(
+        request("/api/v1/aircraft", { method: "POST" })
+      ).rejects.toMatchObject({
+        status: 403,
+        message:
+          "You don't have permission to perform this action. Please contact your administrator.",
+      });
+    });
+
+    test("HTML 응답도 마크업 대신 권한 안내 문구", async () => {
+      localStorage.setItem("lang", "ko");
+      mockFetchOnce(403, "<html><body>Forbidden</body></html>", "text/html");
+
+      await expect(
+        request("/api/v1/aircraft", { method: "POST" })
+      ).rejects.toMatchObject({
+        status: 403,
+        message: "이 작업을 수행할 권한이 없습니다. 관리자에게 문의해 주세요.",
+      });
+    });
+
+    test("BE 가 사유를 주면 그쪽이 우선 (대체 문구로 덮이지 않음)", async () => {
+      localStorage.setItem("lang", "ko");
+      mockFetchOnce(403, { message: "계정이 비활성 상태입니다." });
+
+      await expect(
+        request("/api/v1/aircraft", { method: "POST" })
+      ).rejects.toMatchObject({
+        status: 403,
+        message: "계정이 비활성 상태입니다.",
+      });
+    });
+
+    test("403 외 status 는 기존 형식 유지", async () => {
+      localStorage.setItem("lang", "ko");
+      mockFetchOnce(404, {});
+
+      await expect(
+        request("/api/v1/aircraft", { method: "POST" })
+      ).rejects.toMatchObject({ status: 404, message: "요청 실패 (404)" });
+    });
+  });
 });
