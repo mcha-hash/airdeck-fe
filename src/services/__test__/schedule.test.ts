@@ -16,6 +16,8 @@ import {
   addSchedulePassenger,
   removeSchedulePassenger,
   divertSchedule,
+  setDispatchApproval,
+  recordOperation,
   formatLocalTime,
   parseLocalTime,
   fetchBriefingById,
@@ -226,6 +228,59 @@ describe("schedule services", () => {
         arrivalHeliportId: "RKPK",
         divertReason: "도착지 기상 악화 (시정 미달)",
       }
+    );
+  });
+
+  test("운항관리사 허가 PATCH: PATCH /operational-schedules/{id}/dispatch-approval", async () => {
+    patchMock.mockResolvedValue({ id: "s1", dispatchApproved: true });
+    await setDispatchApproval("s1", true);
+    expect(patchMock).toHaveBeenCalledWith(
+      "/api/v1/operational-schedules/s1/dispatch-approval",
+      { approved: true }
+    );
+
+    await setDispatchApproval("s1", false);
+    expect(patchMock).toHaveBeenLastCalledWith(
+      "/api/v1/operational-schedules/s1/dispatch-approval",
+      { approved: false }
+    );
+  });
+
+  test("운항 실적 통합 기록 PATCH: PATCH /operational-schedules/{id}/operation", async () => {
+    patchMock.mockResolvedValue({ id: "s1" });
+    await recordOperation("s1", {
+      atd: "09:15:00",
+      ata: "10:30:00",
+      takeoffBy: "EMP-001",
+      takeoffCount: 1,
+      landingBy: "EMP-002",
+      landingCount: 1,
+      departureFuel: 950,
+      arrivalFuel: 720.5,
+      fuelConsumed: 229.5,
+      delayReason: "WX 기상 지연",
+    });
+    expect(patchMock).toHaveBeenCalledWith(
+      "/api/v1/operational-schedules/s1/operation",
+      {
+        atd: "09:15:00",
+        ata: "10:30:00",
+        takeoffBy: "EMP-001",
+        takeoffCount: 1,
+        landingBy: "EMP-002",
+        landingCount: 1,
+        departureFuel: 950,
+        arrivalFuel: 720.5,
+        fuelConsumed: 229.5,
+        delayReason: "WX 기상 지연",
+      }
+    );
+
+    // has-flag merge-patch — 키가 있으면 null 포함 갱신, 없으면 미변경.
+    await recordOperation("s1", { engineOn: null, delayReason: null });
+    expect(patchMock).toHaveBeenLastCalledWith(
+      "/api/v1/operational-schedules/s1/operation",
+      { engineOn: null, delayReason: null }
     );
   });
 

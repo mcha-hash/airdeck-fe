@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 2.8.0      |
+| 버전        | 2.10.0     |
 | 작성일      | 2026-04-20 |
-| 최종 수정일 | 2026-07-07 |
+| 최종 수정일 | 2026-08-03 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -31,6 +31,7 @@
 | 2.8.0 | 2026-07-07 | junghoon | **BE swagger sync (2026-07-07)** — 신규 엔티티 2종: operational_flight_plan(OFP/Trip, id/ofpNo/revision/releasedAt/confirmedAt/dispatcherId/picId/aircraftRegNo/picConfirmed/mel/remarks/version/latestVersion/rejectedAt/rejectReason/rejectedBy/scheduleIds[]/legs[]/members[]), route_segment_defaults(id/departureHeliportCode/arrivalHeliportCode/defaultFuelKg/remark). operational_schedule 필드 추가: tripId/legSequence/isTerminalLeg/restStartAt/restEndAt/engineOn/engineOff/dutyReportTime/briefingTime/crewFlightMinutes/flightDutyMinutes/dutyMinutes. crew_member 필드 추가: availableMission[]/hatecrew[]/ratedAircraftTypes[]. crew_list JSONB 임베디드 필드: mission/dutyLimit(nested). daily_operation_log Tier1 필드 추가(총 7종): dispatcherShifts/flightCrewRoster/regularRouteNotes/trainingCheckNotes/charterNotes/departureWeather/enrouteDestWeather. heliport_info 필드 3종 신규: heliportType(enum), heliportSubtype(enum), heliportForm(enum). document_type enum OFP 추가(12종). DocumentResponse ofpId FK 추가. §3.x 표·mermaid·§6 enum 동시 갱신. |
 | 2.9.0 | 2026-07-30 | junghoon | **BE swagger sync (2026-07-30)** — document_type enum 5종 추가(12종 → 17종): OFF_AIRPORT_LANDING_PERMIT(장외 이착륙장 허가, PK=heliportCode 신설) / OPERATING_LIMITATIONS(운용한계지정서) / NOISE_CERTIFICATE(소음증명서) / REGISTRATION_CERTIFICATE(항공기 등록증명서) / RADIO_STATION_LICENSE(무선국 허가증) — 뒤 4종은 PK=registrationNo(기단 단위). DocumentResponse 에 `heliportCode` FK 필드 추가(heliport_info.heliport_code). type 별 CRUD·list·file endpoint 4종씩 총 20개 신설. 그 외(ERD 미모델링): `/external/*` 4종 폐기 → `/aip/*` 이관(`/external/weather` → `/aip/metar/{icao}`·`/aip/taf/{icao}`, `/external/notam` → `/aip/notam`, `/external/sunrise-sunset` → `/aip/sunrise-sunset`, `/external/fpl/submit` 제거), 삭제 스키마 5종(WeatherResponse/NotamResponse/NotamItem/FplSubmitRequest/FplSubmitResponse), 신규 스키마 2종(AipTaf/AipSourceHealthResponse), TAF 수집 endpoint 3종·`/aip/sources`(수집원 UP/DOWN 헬스) 신설. document·file_metadata 엔티티는 ERD 미모델링 상태라 §3.x 표 변경 없음(§6 enum 만 갱신). |
 | 2.9.1 | 2026-07-30 | junghoon | **BE swagger sync (2026-07-30, 당일 2차)** — document_type `HELIPORT_LANDING_PERMIT` → **`OFF_AIRPORT_LANDING_PERMIT`** 로 rename (endpoint path 도 `/documents/heliport-landing-permit` → `/documents/off-airport-landing-permit` 4종 동시 변경). PK 는 `heliportCode` 로 **불변**. FE 는 자체 문자열 유니온(`DocumentType`)으로 path 를 조립해 **tsc 로는 안 잡히는 silent 404** 였고, 전 참조를 일괄 치환했다(라우트 디렉터리·서브내비·사이드바 href 포함). 그 외(ERD 미모델링): `POST /aip/notam/route` 신설 — 비행 순서 지점 목록(출발→경유→도착)을 받아 경로에 저촉되는 NOTAM 만 판정해 반환(회랑 기본 30NM·시간대 겹침·항로 영향 3조건). 신규 스키마 3종(NotamRouteRequest/NotamRouteResponse/Point). FE 미연동. |
+| 2.10.0 | 2026-08-03 | junghoon | **BE swagger sync (v0.175.0~0.176 계열)** — operational_schedule 신규 7필드: 이착륙 수행자 4종(takeoffBy/takeoffCount/landingBy/landingCount) + 운항관리사 허가 3종(dispatchApproved/dispatchApprovedAt/dispatchApprovedBy). 이착륙 수행자는 승무원 자격유지(currency) 카운트 원천. 운항관리사 허가는 Engine On/Off 입력·ATD/ATA 정정의 게이트. 신규 endpoint 2종: PATCH /operational-schedules/{scheduleId}/dispatch-approval(운항관리사 허가), PATCH /operational-schedules/{scheduleId}/operation(시각·수행자·연료·지연사유 통합 기록). 검증 에러코드 6종 신규(SCH_033~038). §3.10 표·mermaid·§6 enum 동시 갱신. |
 
 ---
 
@@ -869,6 +870,13 @@ VIP 승객 카테고리 (신규 v2.6.0).
 | crew_flight_minutes    | Int          | -                            | 승무원 비행 시간 (분) (신규 v2.8.0)                                                                              |
 | flight_duty_minutes    | Int          | -                            | 비행근무 시간 (분) (신규 v2.8.0)                                                                                 |
 | duty_minutes           | Int          | -                            | 전체 근무 시간 (분) (신규 v2.8.0)                                                                                |
+| takeoff_by             | String       | -                            | 이륙 수행자 사번. crew_list 배정 인원. 미기재면 null — 자격유지는 레거시 규칙(탑승 전원) (신규 v0.175.0)         |
+| takeoff_count          | Int          | -                            | 이륙 횟수 (1 이상). 수행자 미기재면 null. 자격유지(currency) 카운트 원천 (신규 v0.175.0)                         |
+| landing_by             | String       | -                            | 착륙 수행자 사번. crew_list 배정 인원. 미기재면 null (신규 v0.175.0)                                              |
+| landing_count          | Int          | -                            | 착륙 횟수 (1 이상). 수행자 미기재면 null (신규 v0.175.0)                                                         |
+| dispatch_approved      | Boolean      | -                            | 운항관리사 허가 여부. true 여야 Engine On/Off 입력·ATD/ATA 정정이 허용된다. 미허가 시 null (신규 v0.176)         |
+| dispatch_approved_at   | DateTime     | -                            | 허가 시각. 미허가면 null (신규 v0.176)                                                                             |
+| dispatch_approved_by   | String       | -                            | 허가자 loginId. 서버가 인증 세션에서 채움, 클라이언트 지정 불가. 미허가면 null (신규 v0.176)                    |
 | status                 | String(Enum) | NOT NULL                     | 운항 상태 (PENDING, PLANNED, CONFIRMED, IN_FLIGHT, FINISHED, CANCELED)                                            |
 | flight_rule            | String(Enum) | nullable                     | 비행 규칙 (I/V/Y/Z = IFR/VFR/IFR→VFR/VFR→IFR). ICAO FPL Field 8. flightplan.flight_rules 동기화 소유처 (신규 v2.7.0) |
 | flight_type            | String(Enum) | nullable / 미지정 시 NORMAL  | 운항 유형 (FERRY/NORMAL). W&B 수하물 기본값 자동 선택 기준 (신규 v2.7.0)                                          |
@@ -898,12 +906,15 @@ VIP 승객 카테고리 (신규 v2.6.0).
 - `crew` (CrewResponse[]): crew_list JSONB 합성 응답
 - `passengers` (SchedulePassengerEntry[]): passenger_list JSONB 합성 응답
 
-**비고 (v2.8.0)**:
+**비고 (v2.10.0)**:
 - `diverted_yn` / `divert_reason` 는 회항(목적지 변경) 정보. PATCH `/operational-schedules/{id}/divert` endpoint 로만 갱신. delayReason endpoint 와 동일 패턴으로 상태 무관 (어느 상태에서든 허용).
 - `tripId` / `leg_sequence` / `is_terminal_leg` / `rest_start_at` / `rest_end_at` 는 OFP(Trip) 편성 시 자동 채번/설정. Trip 없는 단독 운항은 tripId=null, leg_sequence=null.
 - `engine_on`, `engine_off`, `duty_report_time`, `briefing_time` 는 운항 실적 기록. PATCH `/operational-schedules/{id}/engine-times` endpoint 로 저장 (신규 v2.8.0).
 - `crew_flight_minutes`, `flight_duty_minutes`, `duty_minutes` 는 파생 필드로 crew_list 기반 누적 계산 (FOM 2.8.1 적용).
 - `crew_list` 의 CrewResponse에 `mission` (수행 임무, nullable) 과 `dutyLimit` (근무시간 한도 검증, nested) 추가 (신규 v2.8.0).
+- `takeoff_by` / `takeoff_count` / `landing_by` / `landing_count` 는 이 편의 이륙·착륙 수행자와 횟수 기록 (신규 v0.175.0). 수행자는 해당 편 crew_list 배정 인원이어야 하며(아니면 SCH_033), 횟수는 1 이상(아니면 SCH_034). 이 값이 승무원 자격유지(최근비행경험·야간비행) 카운트의 원천. 미기재(null)면 종전대로 탑승 전원에 1회 산정.
+- `dispatch_approved` / `dispatch_approved_at` / `dispatch_approved_by` 는 운항관리사 허가 정보 (신규 v0.176). approved=true 시에만 Engine On/Off 입력·ATD/ATA 정정이 허용. approved=true 는 atd·ata 모두 필수(없으면 400 SCH_035), approved=false 는 engineOn/engineOff 있으면 409(SCH_036) — 정비사 입력이 있는데 허가 철회 불가. dispatchApprovedBy 는 인증 세션에서 서버가 채우며 클라이언트 지정 불가.
+- 통합 운항 기록 endpoint PATCH `/operational-schedules/{id}/operation` 는 시각 6종·이착륙 수행자 4종·연료 3종·지연사유를 한 트랜잭션으로 기록. 개별 endpoint(/actual-times·/engine-times·/fuel·/delayreason)는 호환 유지. 통합 endpoint 만 낙관락 version_no 1회 증가.
 
 ### 3.11 flightplan (비행 계획서)
 
@@ -1764,6 +1775,19 @@ daily_operation_log (log_date UNIQUE, 날짜 단위 운영 요약)
 - waypoint.waypoint_code (웨이포인트 검색)
 
 > **v2.5.0 JSONB 임베디드 리스트 인덱스**: `operational_schedule.crew_list[].crewId` / `passenger_list[].passengerId` 는 임베디드 항목이므로 BE 가 사용하는 DB 엔진에 따라 GIN 인덱스 (PostgreSQL) 또는 보조 매핑 테이블 운영이 필요할 수 있음 — 승무원별/탑승객별 운항 이력 조회 성능 검증 후 결정.
+
+### 8.4 검증 에러코드 (v2.10.0)
+
+이착륙 수행자 및 운항관리사 허가 관련 endpoint 의 검증 에러코드:
+
+| 코드     | HTTP | 적용 Endpoint | 설명 |
+| -------- | ---- | ----------- | ---- |
+| SCH_033  | 400  | PATCH /operational-schedules/{id}/actual-times, PATCH /operational-schedules/{id}/operation | 이착륙 수행자(takeoffBy/landingBy)가 해당 편 crew_list 에 배정된 사번이 아닌 경우. 유효한 crew_list 배정 인원의 employeeNo 만 허용. |
+| SCH_034  | 400  | PATCH /operational-schedules/{id}/actual-times, PATCH /operational-schedules/{id}/operation | 이착륙 횟수(takeoffCount/landingCount)가 1 미만인 경우. 1 이상의 정수만 허용. |
+| SCH_035  | 400  | PATCH /operational-schedules/{id}/dispatch-approval, PATCH /operational-schedules/{id}/operation | 운항관리사 허가(dispatchApproved=true) 시 ATD·ATA 가 모두 기록되어 있어야 함. 둘 중 하나라도 null 이면 발생. |
+| SCH_036  | 409  | PATCH /operational-schedules/{id}/dispatch-approval | 운항관리사 허가 취소(dispatchApproved=false) 시 엔진시각(engineOn 또는 engineOff) 이 이미 기록되어 있는 경우. 정비사 입력이 있는데 허가를 철회하면 정합성 위반. |
+| SCH_037  | 400  | PATCH /operational-schedules/{id}/engine-times, PATCH /operational-schedules/{id}/operation | 엔진시각(engineOn/engineOff) 입력 시 운항관리사 허가(dispatchApproved=true) 필수. 미허가 상태에서는 엔진시각 기록 불가. |
+| SCH_038  | 400  | PATCH /operational-schedules/{id}/actual-times, PATCH /operational-schedules/{id}/operation | 이미 기록된 ATD/ATA 를 정정할 때 운항관리사 허가 필수. 허가 후에만 기록된 시각 변경 가능. |
 
 ---
 

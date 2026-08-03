@@ -15,7 +15,18 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { toast } from "sonner";
 import { useDeleteOfp } from "@/services/ofp";
 import { usePermissions } from "@/hooks/use-permissions";
-import { Clock, Fuel, X, AlertTriangle, Navigation, Gauge, Link2 } from "lucide-react";
+import {
+  Clock,
+  Fuel,
+  X,
+  AlertTriangle,
+  Navigation,
+  Gauge,
+  Link2,
+  ShieldCheck,
+  Shield,
+  Info,
+} from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
 import {
@@ -26,8 +37,10 @@ import { timeToMinutes, minutesToTimeStr } from "@/components/common/timeline-pr
 import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { FormGrid } from "@/components/common/form-grid";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatDateTimeByLang } from "@/lib/tz";
 import { cn } from "@/lib/utils";
 import type { Heliport } from "@/services/heliport";
+import type { ScheduleCrew } from "@/services/schedule";
 
 
 // 섹션별 입력 이력 팝오버가 보여줄 필드. 모듈 상수로 둬야 매 렌더 새 배열이 되지 않는다.
@@ -61,6 +74,34 @@ interface ScheduleOpsTabProps {
   /** ATA 단독 clear — BE 에 null 명시 전송. savedAta 존재 시에만 호출. */
   onClearAta: () => void;
   isTimesPending: boolean;
+  /** 이륙 수행자(사번) — 해당 편 배정 crew 중에서만 선택. 미지정이면 "" */
+  takeoffBy: string;
+  /** 이륙 횟수 — 1 이상 정수 문자열. 미입력이면 "" (탑승 전원 1회 산정) */
+  takeoffCount: string;
+  onTakeoffByChange: (v: string) => void;
+  onTakeoffCountChange: (v: string) => void;
+  /** 착륙 수행자(사번) — 해당 편 배정 crew 중에서만 선택. 미지정이면 "" */
+  landingBy: string;
+  /** 착륙 횟수 — 1 이상 정수 문자열. 미입력이면 "" (탑승 전원 1회 산정) */
+  landingCount: string;
+  onLandingByChange: (v: string) => void;
+  onLandingCountChange: (v: string) => void;
+  /** BE 에 저장된 원본 이착륙 수행자·횟수 (dirty 추적용, "시간 기록" 버튼 활성 판정에 사용) */
+  savedTakeoffBy: string;
+  savedTakeoffCount: string;
+  savedLandingBy: string;
+  savedLandingCount: string;
+  /** 이착륙 수행자 선택용 — 이 편에 배정된 crew 목록. 자유 입력 금지(BE: SCH_033). */
+  crews: ScheduleCrew[];
+  /** 사번 → 승무원 이름. ScheduleCrew 에 crewName 이 없어 크루 마스터에서 조인해 받는다. */
+  crewNameByEmployeeNo?: Record<string, string>;
+  isCrewsPending: boolean;
+  /** 운항관리사 허가 — PATCH /operational-schedules/{id}/dispatch-approval. null=기존 미허가 행. */
+  dispatchApproved?: boolean | null;
+  dispatchApprovedAt?: string | null;
+  dispatchApprovedBy?: string | null;
+  onSetDispatchApproval: (approved: boolean) => void;
+  isDispatchApprovalPending: boolean;
   /** 지연 사유 — BE 가 delayYn=true 로 판정한 운항에만 노출. 인라인 "사유 저장" 버튼으로 즉시 PUT (다른 dirty 필드는 미커밋). */
   delayReason: string;
   onDelayReasonChange: (v: string) => void;
@@ -149,6 +190,26 @@ export function ScheduleOpsTab({
   onClearAtd,
   onClearAta,
   isTimesPending,
+  takeoffBy,
+  takeoffCount,
+  onTakeoffByChange,
+  onTakeoffCountChange,
+  landingBy,
+  landingCount,
+  onLandingByChange,
+  onLandingCountChange,
+  savedTakeoffBy,
+  savedTakeoffCount,
+  savedLandingBy,
+  savedLandingCount,
+  crews,
+  crewNameByEmployeeNo,
+  isCrewsPending,
+  dispatchApproved,
+  dispatchApprovedAt,
+  dispatchApprovedBy,
+  onSetDispatchApproval,
+  isDispatchApprovalPending,
   delayReason,
   onDelayReasonChange,
   showDelayReason,
@@ -192,7 +253,7 @@ export function ScheduleOpsTab({
   isTerminalLeg,
   durations,
 }: ScheduleOpsTabProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { canWrite } = usePermissions();
 
   // 연결편 해제 — DELETE /ofps/{tripId}(tripId=ofpId) 로 OFP 삭제 → 멤버 전체 trip 소속 소거.
@@ -235,28 +296,82 @@ export function ScheduleOpsTab({
   // - PENDING/PLANNED/CANCELED 에서는 신규 입력 차단 (운항 의미 없음).
   const ATD_ALLOWED_STATES = ["CONFIRMED", "IN_FLIGHT", "FINISHED"];
   const ATA_ALLOWED_STATES = ["IN_FLIGHT", "FINISHED"];
-  const isAtdDisabled =
+  const stateAtdBlocked =
     !ATD_ALLOWED_STATES.includes(currentNormalizedStatus) && !savedAtd;
-  const isAtaDisabled =
+  const stateAtaBlocked =
     !ATA_ALLOWED_STATES.includes(currentNormalizedStatus) && !savedAta;
+  // 이착륙 수행자 표시명 — 크루 마스터 이름 우선, 없으면 사번. ScheduleCrew.crewName 은
+  // BE 가 안 내려주므로 마스터 조인 없이는 사번이 두 번 찍힌다.
+  const crewKeyOf = (c: ScheduleCrew) => c.crewId ?? c.employeeNo ?? "";
+  const crewNameOf = (c: ScheduleCrew) => {
+    const key = crewKeyOf(c);
+    return c.crewName ?? crewNameByEmployeeNo?.[key] ?? key;
+  };
 
-  const atdDisabledTitle = isAtdDisabled
+  // 운항관리사 허가 게이트(BE: SCH_038) — 이미 기록된 ATD/ATA 의 정정만 막는다.
+  // 최초 입력(savedAtd/savedAta 가 비어있음)은 허가 전에도 허용.
+  const isAtdCorrectionBlocked = Boolean(savedAtd) && !dispatchApproved;
+  const isAtaCorrectionBlocked = Boolean(savedAta) && !dispatchApproved;
+  const isAtdDisabled = stateAtdBlocked || isAtdCorrectionBlocked;
+  const isAtaDisabled = stateAtaBlocked || isAtaCorrectionBlocked;
+
+  const atdDisabledTitle = stateAtdBlocked
     ? t({
         ko: "ATD는 확정·운항 중·완료 상태에서만 기록할 수 있습니다.",
         en: "ATD can be recorded only in CONFIRMED, IN_FLIGHT, or FINISHED status.",
       })
-    : undefined;
-  const ataDisabledTitle = isAtaDisabled
+    : isAtdCorrectionBlocked
+      ? t({
+          ko: "이미 기록된 ATD를 정정하려면 운항관리사 허가가 필요합니다.",
+          en: "Dispatch approval is required to correct an already recorded ATD.",
+        })
+      : undefined;
+  const ataDisabledTitle = stateAtaBlocked
     ? t({
         ko: "ATA는 운항 중·완료 상태에서만 기록할 수 있습니다.",
         en: "ATA can be recorded only in IN_FLIGHT or FINISHED status.",
       })
-    : undefined;
+    : isAtaCorrectionBlocked
+      ? t({
+          ko: "이미 기록된 ATA를 정정하려면 운항관리사 허가가 필요합니다.",
+          en: "Dispatch approval is required to correct an already recorded ATA.",
+        })
+      : undefined;
+
+  // 운항관리사 허가 버튼 게이트.
+  // - 허가: ATD·ATA 가 모두 BE 에 저장돼 있어야 함(BE: SCH_035). 로컬 미저장 편집값은 무의미.
+  // - 철회: 엔진 시각이 하나라도 저장돼 있으면 거부(BE: SCH_036).
+  const canApproveDispatch = Boolean(savedAtd) && Boolean(savedAta);
+  const cannotWithdrawApproval = Boolean(savedEngineOn) || Boolean(savedEngineOff);
+  const dispatchApprovalDisabledTitle = !dispatchApproved
+    ? !canApproveDispatch
+      ? t({
+          ko: "ATD·ATA를 먼저 기록해야 허가할 수 있습니다.",
+          en: "Record ATD and ATA before granting dispatch approval.",
+        })
+      : undefined
+    : cannotWithdrawApproval
+      ? t({
+          ko: "엔진 시각이 이미 기록되어 있어 허가를 철회할 수 없습니다.",
+          en: "Cannot withdraw approval — engine times are already recorded.",
+        })
+      : undefined;
 
   // 작업 2 (옵션 B): dirty 추적 — 변경된 필드가 있어야 Record Times 버튼 활성
+  // 이착륙 수행자·횟수도 같은 버튼(시간 기록)으로 저장되므로 dirty 판정에 포함.
   const atdDirty = atd !== savedAtd;
   const ataDirty = ata !== savedAta;
-  const hasTimesChange = atdDirty || ataDirty;
+  const takeoffByDirty = takeoffBy !== savedTakeoffBy;
+  const takeoffCountDirty = takeoffCount !== savedTakeoffCount;
+  const landingByDirty = landingBy !== savedLandingBy;
+  const landingCountDirty = landingCount !== savedLandingCount;
+  const hasTimesChange =
+    atdDirty ||
+    ataDirty ||
+    takeoffByDirty ||
+    takeoffCountDirty ||
+    landingByDirty ||
+    landingCountDirty;
 
   // 엔진 시각 — ATA 와 동일하게 IN_FLIGHT/FINISHED 에서만 신규 입력 허용.
   // 이미 저장된 값이 있으면(수정 케이스) 허용.
@@ -271,6 +386,16 @@ export function ScheduleOpsTab({
         en: "Engine times can be recorded only in IN_FLIGHT or FINISHED status.",
       })
     : undefined;
+
+  // Engine On/Off 입력 게이트(BE: SCH_037) — 운항관리사 허가 전에는 신규/정정 모두 차단.
+  // 출두·브리핑은 별도 필드라 이 게이트 대상이 아님(기존 상태 기반 가드만 적용).
+  const isEngineOnOffDisabled = isEngineDisabled || !dispatchApproved;
+  const engineOnOffDisabledTitle = !dispatchApproved
+    ? t({
+        ko: "엔진 시각은 운항관리사 허가 후 입력할 수 있습니다.",
+        en: "Engine times can be entered only after dispatch approval.",
+      })
+    : engineDisabledTitle;
 
   // 연결편 leg 위치 배지 — 첫/최종이 동시(1레그 단독 트립)면 "단독 leg" 로 통합, 아니면 각각 표시
   const isFirstLeg = legSequence === 1;
@@ -381,7 +506,7 @@ export function ScheduleOpsTab({
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />
                 {t({
-                  ko: "실제 운항 시간 (ATD/ATA)",
+                  ko: "실제 운항 시각 (ATD/ATA)",
                   en: "Actual Times (ATD/ATA)",
                 })}
               </h3>
@@ -432,9 +557,15 @@ export function ScheduleOpsTab({
                       size="sm"
                       className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       onClick={onClearAtd}
-                      disabled={isTimesPending}
+                      // 기록된 값을 지우는 것도 정정이라 허가가 필요하다(BE: SCH_038).
+                      // 입력 필드와 같은 조건으로 막지 않으면 눌린 뒤 400 으로 되돌아온다.
+                      disabled={isTimesPending || isAtdCorrectionBlocked}
                       data-testid="clear-atd-button"
-                      title={t({ ko: "ATD 삭제", en: "Clear ATD" })}
+                      title={
+                        isAtdCorrectionBlocked
+                          ? atdDisabledTitle
+                          : t({ ko: "ATD 삭제", en: "Clear ATD" })
+                      }
                     >
                       <X className="h-3 w-3 mr-0.5" />
                       {t({ ko: "지우기", en: "Clear" })}
@@ -462,6 +593,64 @@ export function ScheduleOpsTab({
                     })}
                   </p>
                 )}
+                {/* 이륙 수행자·횟수 — 배정 crew 중에서만 선택(BE: SCH_033), 횟수는 1 이상(BE: SCH_034), 둘 다 미입력 허용 */}
+                <div className="flex items-end gap-2 pt-1">
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <Label className="text-xs text-muted-foreground">
+                      {t({ ko: "이륙 수행자", en: "Takeoff By" })}
+                    </Label>
+                    <SearchableCombobox
+                      items={crews}
+                      value={takeoffBy}
+                      onChange={(k) => onTakeoffByChange(k)}
+                      getKey={(c) => c.crewId ?? c.employeeNo ?? ""}
+                      getSearchText={(c) => `${crewNameOf(c)} ${crewKeyOf(c)}`}
+                      renderItem={(c) => {
+                        const name = crewNameOf(c);
+                        const key = crewKeyOf(c);
+                        return (
+                          <>
+                            <span>{name}</span>
+                            {name !== key && (
+                              <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                                {key}
+                              </span>
+                            )}
+                          </>
+                        );
+                      }}
+                      placeholder={
+                        isCrewsPending
+                          ? t({ ko: "로딩 중…", en: "Loading…" })
+                          : t({ ko: "미지정", en: "Unset" })
+                      }
+                      disabled={isCrewsPending}
+                      className="h-9 text-sm"
+                      data-testid="takeoff-by-combobox"
+                    />
+                  </div>
+                  <div className="w-20 shrink-0 space-y-1">
+                    <Label className="text-xs text-muted-foreground">
+                      {t({ ko: "횟수", en: "Count" })}
+                    </Label>
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      step={1}
+                      value={takeoffCount}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        onTakeoffCountChange(
+                          v === "" ? "" : String(Math.max(1, Math.floor(Number(v) || 1)))
+                        );
+                      }}
+                      placeholder="1"
+                      className="h-9 text-sm font-mono"
+                      data-testid="takeoff-count-input"
+                    />
+                  </div>
+                </div>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
@@ -473,9 +662,14 @@ export function ScheduleOpsTab({
                       size="sm"
                       className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       onClick={onClearAta}
-                      disabled={isTimesPending}
+                      // ATD 와 동일 — 기록된 값 삭제도 정정이라 허가 필요(BE: SCH_038).
+                      disabled={isTimesPending || isAtaCorrectionBlocked}
                       data-testid="clear-ata-button"
-                      title={t({ ko: "ATA 삭제", en: "Clear ATA" })}
+                      title={
+                        isAtaCorrectionBlocked
+                          ? ataDisabledTitle
+                          : t({ ko: "ATA 삭제", en: "Clear ATA" })
+                      }
                     >
                       <X className="h-3 w-3 mr-0.5" />
                       {t({ ko: "지우기", en: "Clear" })}
@@ -508,8 +702,73 @@ export function ScheduleOpsTab({
                         })}
                   </p>
                 )}
+                {/* 착륙 수행자·횟수 — 배정 crew 중에서만 선택(BE: SCH_033), 횟수는 1 이상(BE: SCH_034), 둘 다 미입력 허용 */}
+                <div className="flex items-end gap-2 pt-1">
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <Label className="text-xs text-muted-foreground">
+                      {t({ ko: "착륙 수행자", en: "Landing By" })}
+                    </Label>
+                    <SearchableCombobox
+                      items={crews}
+                      value={landingBy}
+                      onChange={(k) => onLandingByChange(k)}
+                      getKey={(c) => c.crewId ?? c.employeeNo ?? ""}
+                      getSearchText={(c) => `${crewNameOf(c)} ${crewKeyOf(c)}`}
+                      renderItem={(c) => {
+                        const name = crewNameOf(c);
+                        const key = crewKeyOf(c);
+                        return (
+                          <>
+                            <span>{name}</span>
+                            {name !== key && (
+                              <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                                {key}
+                              </span>
+                            )}
+                          </>
+                        );
+                      }}
+                      placeholder={
+                        isCrewsPending
+                          ? t({ ko: "로딩 중…", en: "Loading…" })
+                          : t({ ko: "미지정", en: "Unset" })
+                      }
+                      disabled={isCrewsPending}
+                      className="h-9 text-sm"
+                      data-testid="landing-by-combobox"
+                    />
+                  </div>
+                  <div className="w-20 shrink-0 space-y-1">
+                    <Label className="text-xs text-muted-foreground">
+                      {t({ ko: "횟수", en: "Count" })}
+                    </Label>
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      step={1}
+                      value={landingCount}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        onLandingCountChange(
+                          v === "" ? "" : String(Math.max(1, Math.floor(Number(v) || 1)))
+                        );
+                      }}
+                      placeholder="1"
+                      className="h-9 text-sm font-mono"
+                      data-testid="landing-count-input"
+                    />
+                  </div>
+                </div>
               </div>
             </FormGrid>
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <Info className="h-3 w-3 shrink-0" />
+              {t({
+                ko: "이착륙 수행자·횟수는 승무원 자격유지(최근비행경험·야간비행) 산정의 원천입니다.",
+                en: "Takeoff/landing performer and count are the source data for crew currency (recent experience, night flying) calculations.",
+              })}
+            </p>
             <Button
               type="button"
               size="sm"
@@ -519,14 +778,67 @@ export function ScheduleOpsTab({
               title={
                 !hasTimesChange
                   ? t({
-                      ko: "변경된 시간이 없습니다.",
+                      ko: "변경된 시각이 없습니다.",
                       en: "No time changes to record.",
                     })
                   : undefined
               }
             >
-              {t({ ko: "시간 기록", en: "Record Times" })}
+              {t({ ko: "시각 및 수행자 저장", en: "Save Times & Operators" })}
             </Button>
+            {/* 운항관리사 허가 — PATCH /operational-schedules/{id}/dispatch-approval.
+                허가 후에만 Engine On/Off 입력·기록된 ATD/ATA 정정이 가능(BE: SCH_037/038). */}
+            <div
+              className="flex items-center justify-between gap-2 rounded-md border border-border p-2"
+              data-testid="dispatch-approval-row"
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-xs h-5 shrink-0 inline-flex items-center gap-1",
+                    dispatchApproved
+                      ? "bg-success/10 text-success border-success/20"
+                      : "bg-muted text-muted-foreground border-border"
+                  )}
+                  data-testid="dispatch-approval-badge"
+                >
+                  {dispatchApproved ? (
+                    <ShieldCheck className="h-3 w-3" />
+                  ) : (
+                    <Shield className="h-3 w-3" />
+                  )}
+                  {dispatchApproved
+                    ? t({ ko: "운항관리사 허가됨", en: "Dispatch Approved" })
+                    : t({ ko: "운항관리사 미허가", en: "Dispatch Not Approved" })}
+                </Badge>
+                {dispatchApproved && (dispatchApprovedBy || dispatchApprovedAt) && (
+                  <span className="text-xs text-muted-foreground truncate">
+                    {dispatchApprovedBy}
+                    {dispatchApprovedBy && dispatchApprovedAt ? " · " : ""}
+                    {dispatchApprovedAt
+                      ? formatDateTimeByLang(dispatchApprovedAt, lang)
+                      : ""}
+                  </span>
+                )}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={dispatchApproved ? "outline" : "default"}
+                onClick={() => onSetDispatchApproval(!dispatchApproved)}
+                disabled={
+                  isDispatchApprovalPending ||
+                  (dispatchApproved ? cannotWithdrawApproval : !canApproveDispatch)
+                }
+                data-testid="dispatch-approval-button"
+                title={dispatchApprovalDisabledTitle}
+              >
+                {dispatchApproved
+                  ? t({ ko: "허가 철회", en: "Withdraw Approval" })
+                  : t({ ko: "운항관리사 허가", en: "Dispatch Approval" })}
+              </Button>
+            </div>
             {/* 지연 사유 — BE 가 delayYn=true 로 판정한 운항에만 노출. 인라인 저장 버튼으로 즉시 PUT. */}
             {showDelayReason && (
               <div className="space-y-1.5" data-testid="delay-reason-field">
@@ -575,7 +887,8 @@ export function ScheduleOpsTab({
               </div>
             ) : null}
           </div>
-          {/* 엔진 시각 — PATCH /schedules/{id}/engineTime. BE 가 4종 시간 산출·저장. */}
+          {/* 엔진 On/Off·출두·브리핑 4종 시각 — PATCH /schedules/{id}/operation 으로 한 번에 저장.
+              BE 가 이 값들로 공중비행·승무·비행근무·근무 4종 시간을 산출한다. */}
           <div
             className="rounded-lg border p-3 space-y-3 bg-card"
             data-testid="schedule-engine-time-section"
@@ -583,7 +896,10 @@ export function ScheduleOpsTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Gauge className="h-4 w-4 text-primary" />
-                {t({ ko: "엔진 시각", en: "Engine Times" })}
+                {t({
+                  ko: "엔진 시각 (출두·브리핑 포함)",
+                  en: "Engine Times (incl. Report · Briefing)",
+                })}
               </h3>
               <ScheduleTimeHistoryPopover
                 scheduleId={scheduleId}
@@ -604,7 +920,7 @@ export function ScheduleOpsTab({
                       size="sm"
                       className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       onClick={() => onEngineOnChange("")}
-                      disabled={isEnginePending || isEngineDisabled}
+                      disabled={isEnginePending || isEngineOnOffDisabled}
                       data-testid="clear-engine-on-button"
                       title={t({ ko: "엔진 시동 삭제", en: "Clear Engine On" })}
                     >
@@ -613,13 +929,13 @@ export function ScheduleOpsTab({
                     </Button>
                   )}
                 </div>
-                <div title={engineDisabledTitle}>
+                <div title={engineOnOffDisabledTitle}>
                   <TimePickerHybrid
                     value={engineOn}
                     onChange={onEngineOnChange}
                     baseValue={atd}
                     className="h-9 text-sm"
-                    disabled={isEngineDisabled}
+                    disabled={isEngineOnOffDisabled}
                   />
                 </div>
               </div>
@@ -635,7 +951,7 @@ export function ScheduleOpsTab({
                       size="sm"
                       className="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       onClick={() => onEngineOffChange("")}
-                      disabled={isEnginePending || isEngineDisabled}
+                      disabled={isEnginePending || isEngineOnOffDisabled}
                       data-testid="clear-engine-off-button"
                       title={t({ ko: "엔진 정지 삭제", en: "Clear Engine Off" })}
                     >
@@ -644,13 +960,13 @@ export function ScheduleOpsTab({
                     </Button>
                   )}
                 </div>
-                <div title={engineDisabledTitle}>
+                <div title={engineOnOffDisabledTitle}>
                   <TimePickerHybrid
                     value={engineOff}
                     onChange={onEngineOffChange}
                     baseValue={ata}
                     className="h-9 text-sm"
-                    disabled={isEngineDisabled}
+                    disabled={isEngineOnOffDisabled}
                   />
                 </div>
               </div>
@@ -734,13 +1050,13 @@ export function ScheduleOpsTab({
               title={
                 !engineChanged
                   ? t({
-                      ko: "변경된 엔진 시각이 없습니다.",
+                      ko: "변경된 시각이 없습니다.",
                       en: "No engine time changes to record.",
                     })
                   : undefined
               }
             >
-              {t({ ko: "엔진시각 기록", en: "Record Engine Times" })}
+              {t({ ko: "시각 저장", en: "Save Times" })}
             </Button>
           </div>
           {/* 연료량 — W&B 계산기의 fuel weight default 로 departureFuel 이 전파됨 (selectedWb 미존재 시).

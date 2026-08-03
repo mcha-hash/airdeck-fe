@@ -83,6 +83,28 @@ export type ReportBriefingRequest = Omit<
   dutyReportTime?: LocalTime | null;
   briefingTime?: LocalTime | null;
 };
+// PATCH /operational-schedules/{id}/dispatch-approval — 운항관리사 허가(정비사 입력 게이트).
+// approved=true 는 atd·ata 가 모두 있어야 하며 없으면 400(SCH_035). approved=false 는 engineOn/engineOff 가
+// 하나라도 있으면 409(SCH_036) — 정비사 입력이 있는데 허가를 되돌리면 정합성이 깨진다.
+// 허가자(dispatchApprovedBy)는 인증 세션에서 서버가 채우며 클라이언트가 지정할 수 없다.
+export type DispatchApprovalRequest =
+  components["schemas"]["DispatchApprovalRequest"];
+
+// PATCH /operational-schedules/{id}/operation — 시각 6종·이착륙 수행자 4종·연료 3종·지연사유를
+// 한 트랜잭션·한 save 로 통합 반영(낙관락 version_no 는 1회만 증가). has-flag merge-patch —
+// 본문에 키가 있으면(null 포함) 갱신, 없으면 미변경. 검증 규칙은 개별 endpoint 와 동일: 엔진시각은
+// 운항관리사 허가 필수(SCH_037), 이미 기록된 atd/ata 정정도 허가 필수(SCH_038).
+export type OperationPatchRequest = Omit<
+  components["schemas"]["OperationPatchRequest"],
+  "atd" | "ata" | "engineOn" | "engineOff" | "dutyReportTime" | "briefingTime"
+> & {
+  atd?: LocalTime | null;
+  ata?: LocalTime | null;
+  engineOn?: LocalTime | null;
+  engineOff?: LocalTime | null;
+  dutyReportTime?: LocalTime | null;
+  briefingTime?: LocalTime | null;
+};
 export type FlightDurationResponse = Omit<
   components["schemas"]["FlightDurationResponse"],
   "atd" | "ata" | "engineOn" | "engineOff" | "dutyReportTime" | "briefingTime"
@@ -292,6 +314,25 @@ export async function recordEngineTime(
     `${BASE}/${id}/engineTime`,
     body
   );
+}
+
+// 운항관리사 허가/취소. approved=true 는 atd·ata 선행 필요(400 SCH_035),
+// approved=false 는 engineOn/engineOff 기록 후 시도 시 거부(409 SCH_036).
+export async function setDispatchApproval(
+  id: string,
+  approved: boolean
+): Promise<Schedule> {
+  return apiClient.patch<Schedule>(`${BASE}/${id}/dispatch-approval`, {
+    approved,
+  });
+}
+
+// 운항 실적 통합 기록 — 시각·이착륙 수행자·연료·지연사유를 한 번의 PATCH 로 반영.
+export async function recordOperation(
+  id: string,
+  body: OperationPatchRequest
+): Promise<Schedule> {
+  return apiClient.patch<Schedule>(`${BASE}/${id}/operation`, body);
 }
 
 // GET /operational-schedules/{id}/durations — 현재 산출된 4종 시간 조회 (엔진시각 미입력 시 ATD/ATA fallback).
@@ -509,6 +550,36 @@ export function useRecordEngineTime() {
       // 근무/승무 시간 누적이 바뀌므로 승무원 한도(duty-limits) 캐시 무효화.
       qc.invalidateQueries({ queryKey: ["crew"] });
       // 입력 이력 패널이 방금 저장한 값을 바로 보여주도록 트랜잭션 로그도 갱신한다.
+      qc.invalidateQueries({ queryKey: transactionLogKeys.histories() });
+    },
+  });
+}
+
+// 운항관리사 허가/취소 — 정비사 입력 게이트 상태만 바뀌므로 duration·crew·트랜잭션 로그 영향 없음.
+export function useSetDispatchApproval() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, approved }: { id: string; approved: boolean }) =>
+      setDispatchApproval(id, approved),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+    },
+  });
+}
+
+// 운항 실적 통합 기록 — useRecordActualTimes + useRecordEngineTime 무효화 대상의 합집합.
+// (durations 재산출 + duty-limits 갱신되는 crew 캐시 + 입력 이력 트랜잭션 로그 모두 영향받음)
+export function useRecordOperation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: OperationPatchRequest }) =>
+      recordOperation(id, body),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+      qc.invalidateQueries({ queryKey: scheduleKeys.detail(v.id) });
+      qc.invalidateQueries({ queryKey: scheduleKeys.durations(v.id) });
+      qc.invalidateQueries({ queryKey: ["crew"] });
       qc.invalidateQueries({ queryKey: transactionLogKeys.histories() });
     },
   });

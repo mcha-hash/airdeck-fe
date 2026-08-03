@@ -48,8 +48,8 @@ import {
   useUpdateDelayReason,
   useDivertSchedule,
   useUpdateFuel,
-  useRecordEngineTime,
-  useRecordReportBriefing,
+  useSetDispatchApproval,
+  useRecordOperation,
   useFlightDurations,
   useAssignCrew,
   useRemoveCrew,
@@ -66,8 +66,7 @@ import {
   type ScheduleRequest,
   type CrewAssignRequest,
   type PassengerAddRequest,
-  type EngineTimeRequest,
-  type ReportBriefingRequest,
+  type OperationPatchRequest,
 } from "@/services/schedule";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { cn } from "@/lib/utils";
@@ -164,6 +163,11 @@ type FormState = {
   // 회항 — PATCH /schedules/{id}/divert. arrivalHeliportId + divertReason 모두 필수.
   divertArrivalHeliportId: string;
   divertReason: string;
+  // 이착륙 수행자·횟수 — PATCH /operational-schedules/{id}/operation. "" = 미지정/미입력.
+  takeoffBy: string;
+  takeoffCount: string;
+  landingBy: string;
+  landingCount: string;
 };
 
 const emptyForm: FormState = {
@@ -184,6 +188,10 @@ const emptyForm: FormState = {
   fuelConsumed: 0,
   divertArrivalHeliportId: "",
   divertReason: "",
+  takeoffBy: "",
+  takeoffCount: "",
+  landingBy: "",
+  landingCount: "",
 };
 
 export function ScheduleDetailPanel({
@@ -248,9 +256,13 @@ export function ScheduleDetailPanel({
   const updateMutation = useUpdateSchedule();
   const deleteMutation = useDeleteSchedule();
   const statusMutation = useChangeScheduleStatus();
+  // ATD/ATA 단독 clear 전용 — actual-times endpoint 유지(다른 화면 재사용 대비).
   const timesMutation = useRecordActualTimes();
-  const engineTimeMutation = useRecordEngineTime();
-  const reportBriefingMutation = useRecordReportBriefing();
+  // 운항 실적 통합 기록 — "시간 기록"·"엔진시각 기록" 버튼은 각각 독립된 pending 상태를 가져야 하므로
+  // 훅을 두 번 호출해 인스턴스를 분리한다.
+  const recordTimesMutation = useRecordOperation();
+  const recordEngineMutation = useRecordOperation();
+  const dispatchApprovalMutation = useSetDispatchApproval();
   const durationsQuery = useFlightDurations(isCreating ? null : scheduleId);
   const delayReasonMutation = useUpdateDelayReason();
   const divertMutation = useDivertSchedule();
@@ -402,6 +414,16 @@ export function ScheduleDetailPanel({
           (fb?.divertedYn ? fb.arrivalHeliportId : "") ??
           "",
         divertReason: schedule?.divertReason ?? fb?.divertReason ?? "",
+        takeoffBy: schedule?.takeoffBy ?? fb?.takeoffBy ?? "",
+        takeoffCount:
+          (schedule?.takeoffCount ?? fb?.takeoffCount) != null
+            ? String(schedule?.takeoffCount ?? fb?.takeoffCount)
+            : "",
+        landingBy: schedule?.landingBy ?? fb?.landingBy ?? "",
+        landingCount:
+          (schedule?.landingCount ?? fb?.landingCount) != null
+            ? String(schedule?.landingCount ?? fb?.landingCount)
+            : "",
       });
       setAtd(formatLocalTime(schedule?.atd ?? fb?.atd));
       setAta(formatLocalTime(schedule?.ata ?? fb?.ata));
@@ -708,6 +730,11 @@ export function ScheduleDetailPanel({
     (c): c is NonNullable<typeof c> & { employeeNo: string } =>
       typeof c.employeeNo === "string" && c.employeeNo.length > 0
   );
+  // 사번 → 승무원 이름. ScheduleCrew 에는 crewName 이 없어 Ops 탭 이착륙 수행자 표시에 쓴다.
+  const crewNameByEmployeeNo: Record<string, string> = {};
+  for (const c of crewList) {
+    if (c.crewName) crewNameByEmployeeNo[c.employeeNo] = c.crewName;
+  }
   const passengerListQuery = usePassengerList({});
   const passengerList = (passengerListQuery.data ?? []).filter(
     (p): p is NonNullable<typeof p> & { id: string } =>
@@ -752,14 +779,34 @@ export function ScheduleDetailPanel({
 
     // 작업 2 (옵션 B): dirty 추적 — 변경된 필드만 mutation body 에 포함.
     // 변경되지 않은 필드는 전송하지 않아 실수로 덮어쓰는 것을 방지.
+    // 이착륙 수행자·횟수도 같은 버튼으로 저장(BE: SCH_033/034, 운항관리사 허가는 정정에만 필요).
     const atdDirty = atd !== oldAtd;
     const ataDirty = ata !== oldAta;
-    const mutationBody: import("@/services/schedule").ActualTimesRequest = {};
+    const savedTakeoffBy = schedule?.takeoffBy ?? "";
+    const savedTakeoffCount =
+      schedule?.takeoffCount != null ? String(schedule.takeoffCount) : "";
+    const savedLandingBy = schedule?.landingBy ?? "";
+    const savedLandingCount =
+      schedule?.landingCount != null ? String(schedule.landingCount) : "";
+
+    const mutationBody: OperationPatchRequest = {};
     if (atdDirty) mutationBody.atd = parseLocalTime(atd);
     if (ataDirty) mutationBody.ata = parseLocalTime(ata);
+    if (form.takeoffBy !== savedTakeoffBy)
+      mutationBody.takeoffBy = form.takeoffBy || null;
+    if (form.takeoffCount !== savedTakeoffCount)
+      mutationBody.takeoffCount = form.takeoffCount
+        ? Number(form.takeoffCount)
+        : null;
+    if (form.landingBy !== savedLandingBy)
+      mutationBody.landingBy = form.landingBy || null;
+    if (form.landingCount !== savedLandingCount)
+      mutationBody.landingCount = form.landingCount
+        ? Number(form.landingCount)
+        : null;
 
     // FE 사전 가드 없음 — BE 거부 시 apiClient 가 toast.error 자동 표시.
-    await timesMutation.mutateAsync({
+    await recordTimesMutation.mutateAsync({
       id: scheduleId,
       body: mutationBody,
     });
@@ -941,28 +988,19 @@ export function ScheduleDetailPanel({
     const savedDuty = formatLocalTime(durationsQuery.data?.dutyReportTime);
     const savedBrief = formatLocalTime(durationsQuery.data?.briefingTime);
 
-    // 엔진시각(engineOn/engineOff)과 출두/브리핑은 BE 가 별도 endpoint 로 받는다.
-    // engineTime 입력 시 BE 가 출두·브리핑 자동 default 를 산출하므로, 운영자 override 가
-    // 자동값에 덮이지 않도록 engineTime 을 먼저 보낸 뒤 report-briefing 을 보낸다.
-    const engineBody: EngineTimeRequest = {};
-    if (engineOn !== savedOn) engineBody.engineOn = engineOn ? parseLocalTime(engineOn) : null;
-    if (engineOff !== savedOff) engineBody.engineOff = engineOff ? parseLocalTime(engineOff) : null;
-
-    const rbBody: ReportBriefingRequest = {};
+    // 엔진시각(engineOn/engineOff)과 출두/브리핑을 /operation 한 번의 PATCH 로 통합 반영.
+    // 출두·브리핑이 dirty 가 아니면(=운영자 override 없음) 키 자체를 생략해 BE 가 engineOn/Off 로부터
+    // 자동 산출한 기본값을 그대로 채택하게 한다 — 기존 "engineTime 먼저 → report-briefing 나중" 순서
+    // 트릭과 동일한 의도를, 한 요청 안에서 두 값을 함께 실어 보내는 방식으로 대체(경합 자체가 사라짐).
+    const body: OperationPatchRequest = {};
+    if (engineOn !== savedOn) body.engineOn = engineOn ? parseLocalTime(engineOn) : null;
+    if (engineOff !== savedOff) body.engineOff = engineOff ? parseLocalTime(engineOff) : null;
     if (dutyReportTime !== savedDuty)
-      rbBody.dutyReportTime = dutyReportTime ? parseLocalTime(dutyReportTime) : null;
+      body.dutyReportTime = dutyReportTime ? parseLocalTime(dutyReportTime) : null;
     if (briefingTime !== savedBrief)
-      rbBody.briefingTime = briefingTime ? parseLocalTime(briefingTime) : null;
+      body.briefingTime = briefingTime ? parseLocalTime(briefingTime) : null;
 
-    const engineDirty =
-      engineBody.engineOn !== undefined || engineBody.engineOff !== undefined;
-    const rbDirty =
-      rbBody.dutyReportTime !== undefined || rbBody.briefingTime !== undefined;
-
-    if (engineDirty)
-      await engineTimeMutation.mutateAsync({ id: scheduleId, body: engineBody });
-    if (rbDirty)
-      await reportBriefingMutation.mutateAsync({ id: scheduleId, body: rbBody });
+    await recordEngineMutation.mutateAsync({ id: scheduleId, body });
 
     toast.success(t({ ko: "엔진 시각이 기록되었습니다.", en: "Engine times recorded." }));
     dutyReportTouchedRef.current = false;
@@ -974,6 +1012,18 @@ export function ScheduleDetailPanel({
     engineOff !== formatLocalTime(schedule?.engineOff) ||
     dutyReportTime !== formatLocalTime(durationsQuery.data?.dutyReportTime) ||
     briefingTime !== formatLocalTime(durationsQuery.data?.briefingTime);
+
+  // 운항관리사 허가/철회 — PATCH /operational-schedules/{id}/dispatch-approval.
+  // 활성/비활성 판정은 Ops 탭이 담당(ATD·ATA 저장 여부, 엔진시각 저장 여부).
+  const handleSetDispatchApproval = async (approved: boolean) => {
+    if (!scheduleId) return;
+    await dispatchApprovalMutation.mutateAsync({ id: scheduleId, approved });
+    toast.success(
+      approved
+        ? t({ ko: "운항관리사 허가가 승인되었습니다.", en: "Dispatch approval granted." })
+        : t({ ko: "운항관리사 허가가 철회되었습니다.", en: "Dispatch approval withdrawn." })
+    );
+  };
 
   // 자동 status 전이 컨펌 — 사용자 OK 시 statusMutation 호출. BE 룰 위반 시 BE 토스트.
   const handleConfirmStatusTransition = async () => {
@@ -1635,7 +1685,39 @@ export function ScheduleDetailPanel({
                   onRecordTimes={handleRecordTimes}
                   onClearAtd={handleClearAtd}
                   onClearAta={handleClearAta}
-                  isTimesPending={timesMutation.isPending}
+                  isTimesPending={
+                    timesMutation.isPending || recordTimesMutation.isPending
+                  }
+                  takeoffBy={form.takeoffBy}
+                  takeoffCount={form.takeoffCount}
+                  onTakeoffByChange={(v) => update({ takeoffBy: v })}
+                  onTakeoffCountChange={(v) => update({ takeoffCount: v })}
+                  landingBy={form.landingBy}
+                  landingCount={form.landingCount}
+                  onLandingByChange={(v) => update({ landingBy: v })}
+                  onLandingCountChange={(v) => update({ landingCount: v })}
+                  savedTakeoffBy={schedule?.takeoffBy ?? ""}
+                  savedTakeoffCount={
+                    schedule?.takeoffCount != null
+                      ? String(schedule.takeoffCount)
+                      : ""
+                  }
+                  savedLandingBy={schedule?.landingBy ?? ""}
+                  savedLandingCount={
+                    schedule?.landingCount != null
+                      ? String(schedule.landingCount)
+                      : ""
+                  }
+                  crews={crews}
+                  // ScheduleCrew.crewName 은 BE 가 안 내려주므로 크루 마스터에서 이름을 조인한다
+                  // (승무원 탭이 쓰는 방식과 동일). 없으면 사번만 표시된다.
+                  crewNameByEmployeeNo={crewNameByEmployeeNo}
+                  isCrewsPending={crewsQuery.isPending}
+                  dispatchApproved={schedule?.dispatchApproved}
+                  dispatchApprovedAt={schedule?.dispatchApprovedAt}
+                  dispatchApprovedBy={schedule?.dispatchApprovedBy}
+                  onSetDispatchApproval={handleSetDispatchApproval}
+                  isDispatchApprovalPending={dispatchApprovalMutation.isPending}
                   delayReason={form.delayReason}
                   onDelayReasonChange={(v) => update({ delayReason: v })}
                   showDelayReason={
@@ -1699,10 +1781,7 @@ export function ScheduleDetailPanel({
                   onDutyReportTimeChange={handleDutyReportTimeChange}
                   onBriefingTimeChange={handleBriefingTimeChange}
                   onRecordEngineTime={handleRecordEngineTime}
-                  isEnginePending={
-                    engineTimeMutation.isPending ||
-                    reportBriefingMutation.isPending
-                  }
+                  isEnginePending={recordEngineMutation.isPending}
                   engineChanged={engineChanged}
                   durations={
                     durationsQuery.data
