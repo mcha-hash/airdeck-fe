@@ -2,9 +2,9 @@
 
 | 항목 | 내용 |
 |---|---|
-| 버전 | 1.0.1 |
+| 버전 | 1.1.0 |
 | 작성일 | 2026-05-12 |
-| 최종 수정일 | 2026-07-07 |
+| 최종 수정일 | 2026-08-03 |
 | 작성자 | junghoon |
 | 대상 독자 | 백엔드·프론트엔드 개발자 |
 | 관련 자료 | [JSON Schema](./fpl-icao-doc4444.schema.json) |
@@ -111,7 +111,7 @@ FE 의 "자동 채우기(Auto-fill)" 버튼은 다음 소스에서 빈 필드만
 | `aircraft_info` | `cruisingSpeed` (cruiseSpeedKt → `N0XXX`) |
 | `operation_schedule.crew_assignments[]` | `pilotInCommand` (role='pic' 의 crew_member.crewName) |
 | `weight_balance` | `takeoffFuel` (fuelWeight) |
-| 운영자 기본값 (`FLIGHTPLAN_DEFAULTS`) | `flightType='G'` / `cruisingLevel='A025'` / `route='DCT'` / `emergencyEquipment='RV'` / `operator='AIRDECK'` / `sarTime='0030'` |
+| 운영자 기본값 (`FLIGHTPLAN_DEFAULTS`) | `flightType='G'` / `cruisingLevel='A025'` / `route='DCT'` / `emergencyEquipment='RV'` / `operator='AIRDECK'` / `otherInfo='NWCBP'` / `sarTime='0030'` |
 
 ## 5. 검증 규칙 요약
 
@@ -239,23 +239,49 @@ Field 15:   <speed><level> DCT <첫구간도착><seg1>/<cum1>
 
 > **EET 불확정 신호**: 구간 EET 가 실제 ETD/ETA 파생값이라 SOP 미확정 시 주석 표기 권장 (eetUncertain=true)
 
-### 8.3 Field 18 — ZZZZ 출발·목적지 평문설명 (DEP/·DEST/)
+### 8.3 Field 18 — 경로상 지점 평문설명 (`CODE/평문`) + 구간별 승객수 (`PAX/`)
 
-ICAO Doc 4444 Appendix 2 는 코드 없는 비행장(ZZZZ)의 평문설명을 **출발지 `DEP/`·목적지 `DEST/`** 두 지시자로만 표기한다(중간 경유지점용 지시자는 없음).
+> **2026-08-03 정책 번복 — 국내 ATS 실무 관행에 따라 복원.** 이전(1.0.x) 버전은 아래 두 항목을
+> "ICAO Doc 4444 비표준"으로 판단해 의도적으로 제거했으나, 운항관리사가 실제 제출하는 전문에는
+> 두 항목 모두 포함되어 있음을 확인(운항관리사 확인 완료)하여 **복원 결정**했다. **두 항목 모두
+> ICAO Doc 4444 원문에는 없는 국내 실무 확장(extension)** 이다 — Appendix 2 표준만 기준으로
+> 삼는 후속 작업자는 이 점을 반드시 유의할 것 (예: 국제 AFTN 라우팅 시 수신측 파서가 두 지시자를
+> 모르면 무시하거나 오류 처리할 수 있음).
 
-1. **ZZZZ 사용 시 의무 평문설명 — `DEP/`(출발)·`DEST/`(목적)**:
-   ```
-   -DEP/GIMPO KOREANAIR OC RAMP
-    DEST/SAMSUNG SUWON ELECTRONICS HELIPAD
-   ```
-   - 출발지/목적지가 ZZZZ 로 판정될 때만 각각 `DEP/`·`DEST/` 로 평문 출력
-   - ICAO 코드 판정: `heliport_info.icaoCode` 우선(4-letter 유효), 미확보 시 PK 정규식(`/^RK[A-Z]{2}$/`) 폴백, 둘 다 실패 시 ZZZZ
-   - 평문은 **ASCII(영문) 만** — 한글명은 생략(ATS 전문은 IA-5/ASCII 전용). 영문명 컬럼 `heliportNameEn` 은 BE 대기
-   - **구 방식(중간 지점마다 `CODE/평문` 다중줄)은 ICAO 비표준 → 폐기**
+**기준 전문(운항관리사 확인, 발췌)**:
+```
+-REG/HL9610  OPR/K-AVIATION 02-2656-7887
+ZZZZ/GIMPO KOREANAIR OC CAMP
+RKBE/SAMSUNG ELECTRONICS SUWON HELIPAD
+RKTV/SAMSUNG ELECTRONICS GUMI 2ND CLASS D HELIPAD
+PAX/RKBE-RKTV 6  RKTV-RKBE 4
+NWCBP
+```
 
-2. **이륙 교체 비행장 — `TALT/`** (`departureAlternate`. 구 `DEP/` 오기 정정)
+1. **경로상 지점 평문설명 — 지점 코드 자체가 지시자**:
+   - 출발지 + 각 경유지 + 목적지를, ICAO 표준의 `DEP/`·`DEST/` 2종 한정 대신 **각 지점의 코드
+     자체를 지시자로 써서** 한 줄씩 나열한다(예: `RKBE/SAMSUNG ELECTRONICS SUWON HELIPAD`).
+   - 순서: 출발지 → 각 경유지(레그 도착 순) → 목적지. **같은 지점을 두 번 경유해도(왕복 등)
+     설명 줄은 한 번만** 출력(코드 기준 중복 제거, 최초 등장 순서 유지).
+   - ICAO 코드 판정: `heliport_info.icaoCode` 우선(4-letter 유효), 미확보 시 PK 정규식(`/^RK[A-Z]{2}$/`) 폴백, 둘 다 실패 시 ZZZZ. ZZZZ 여부와 무관하게 평문이 있는 지점은 모두 출력.
+   - 평문은 **ASCII(영문) 만** — 한글명은 생략(ATS 전문은 IA-5/ASCII 전용). 영문명 전용 컬럼
+     `heliportNameEn` 이 BE 에 없어, 현재는 `heliport_info.heliportName` 값이 우연히 ASCII 인
+     경우에만 노출된다(대부분 비어 나갈 수 있음 — 임의 대체값 생성 금지, BE 컬럼 추가 대기).
 
-> **승객 정보(구 `PAX/…` 라인)는 ATS 전문에서 제거됨.** ICAO Doc 4444 Item 18 에 `PAX/` 지시자는 없고 승객 수는 ATS FPL 소속 정보가 아니므로 **OFP(운항계획서) 전용**으로 관리한다.
+2. **구간별 승객수 — `PAX/<출발코드>-<도착코드> <인원>`**:
+   - 레그(구간)별 승객 수(`operational_schedule.passengerCount`)를 `PAX/` 한 줄에 두 칸 공백으로
+     이어 붙인다. 예: `PAX/RKBE-RKTV 6  RKTV-RKBE 4`.
+   - **승객이 0명인 구간은 제외**. 승객 있는 구간이 하나도 없으면 `PAX/` 줄 자체를 생략.
+   - 단일레그(구간 1건)도 동일 규칙 적용 — 레그 수와 무관하게 "승객 있는 구간만 표기" 라는 동일
+     규칙이 그대로 성립하고, 별도 분기를 둘 이유가 없기 때문(레그가 1건이면 자동으로 `PAX/` 줄도
+     최대 1개 세그먼트).
+
+3. **이륙 교체 비행장 — `TALT/`** (`departureAlternate`. 구 `DEP/` 오기 정정, 이번 변경과 무관)
+
+> Field 18 지시자 출력 순서: `DOF/REG/SEL/OPR/TALT`(한 줄) → 지점 평문설명(`CODE/평문`, 여러 줄)
+> → 구간별 승객수(`PAX/`) → `otherInfo`(자유기재). `otherInfo` 기본값은 `NWCBP`(NOTAM & Weather
+> Checked by Pilot, 항상 포함되는 고정 문구) — `FLIGHTPLAN_DEFAULTS.otherInfo`. `SPOT NBR / …`,
+> `OP:08 PAX FLT` 등 편마다 달라지는 문구는 기본값으로 넣지 않고 폼 입력 placeholder 로만 예시 안내.
 
 ### 8.4 Item 19 — personsOnBoard 3자리 zero-pad
 
@@ -288,11 +314,18 @@ CVA5391
      DCT
 -RKPC0145 RKPK RKTU
 -DOF/260707 REG/HL1234 SEL/ABCD OPR/AIRDECK
+     RKBE/SUWON HELIPAD
+     RKTV/GUMI 2ND CLASS D HELIPAD
+     RKPC/JEJU HELIPAD
+     PAX/RKSS-RKBE 4  RKBE-RKTV 2
      STS/MEDEVAC
 -E/0200 P/010 RV C/JohnDoe)
 ```
 
-> 위 샘플 반영 규칙(2026-07-07 Doc 4444 준수 Phase 1a): Item 15b 는 VFR 편이라 고도가 `VFR`(숫자 아님) · Item 18 지시자 순서 `DEP DEST DOF REG SEL OPR TALT` + otherInfo 마지막 · 승객(`PAX/`)·중간 지점 `CODE/평문` 라인 제거. 출발/목적지가 ZZZZ 면 `DEP/`·`DEST/` 평문줄이 Item 18 선두에 추가된다. 기종(`-H160/M`)·Item 10 장비는 BE 마스터 확장(Phase 2) 후 정확 표기.
+> 위 샘플 반영 규칙(2026-08-03 국내 ATS 실무 관행 복원 반영): Item 15b 는 VFR 편이라 고도가
+> `VFR`(숫자 아님) · Item 18 지시자 순서 `DOF REG SEL OPR TALT`(한 줄) → 경로상 지점 평문설명
+> (`CODE/평문`, ZZZZ 여부 무관하게 평문 있는 지점 전부) → 구간별 `PAX/` → otherInfo 마지막.
+> 기종(`-H160/M`)·Item 10 장비는 BE 마스터 확장(Phase 2) 후 정확 표기.
 
 ## 9. 후속 조정 안건
 

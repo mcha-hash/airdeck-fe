@@ -102,11 +102,28 @@ export function fplUnitHint(
     : `${primary} (${secondary})`;
 }
 
-/** "HH:mm[:ss]" → "HHmm" (Item 13b/16b). 콜론 제거 후 앞 4자리. */
-function toHHmm(time: string | null | undefined): string {
-  if (!time) return "";
+/**
+ * KST(UTC+9) "HH:mm[:ss]" → UTC "HHmm" (Item 13b EOBT). 스케줄 etd/eta 는 KST 로 저장되지만
+ * ICAO ATS 전문의 모든 시각은 UTC(Z) 기준이라 9시간을 빼서 변환한다.
+ * KST 09:00 이전 출발이면 UTC 시각은 전날로 넘어가므로(예: 08:00 KST = 23:00Z 전날)
+ * dayOffset(-1) 을 함께 반환 — 호출측이 DOF/ 날짜를 하루 당기는 데 사용한다.
+ */
+export function kstTimeToUtc(
+  time: string | null | undefined,
+): { hhmm: string; dayOffset: number } {
+  if (!time) return { hhmm: "", dayOffset: 0 };
   const digits = time.replace(/[^0-9]/g, "");
-  return digits.slice(0, 4).padEnd(4, "0");
+  if (digits.length < 4) return { hhmm: "", dayOffset: 0 };
+  const h = Number.parseInt(digits.slice(0, 2), 10);
+  const m = Number.parseInt(digits.slice(2, 4), 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return { hhmm: "", dayOffset: 0 };
+  let totalMin = h * 60 + m - 9 * 60;
+  let dayOffset = 0;
+  if (totalMin < 0) {
+    totalMin += 24 * 60;
+    dayOffset = -1;
+  }
+  return { hhmm: minutesToHHmm(totalMin), dayOffset };
 }
 
 /** "YYYY-MM-DD" → "YYMMDD" (Item 18 DOF/). */
@@ -115,6 +132,26 @@ function toDofYYMMDD(dof: string | null | undefined): string {
   const m = dof.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return "";
   return `${m[1].slice(2)}${m[2]}${m[3]}`;
+}
+
+/**
+ * DOF/ 날짜(YYYY-MM-DD)를 dayOffset 일만큼 이동. EOBT 를 KST→UTC 로 변환하면서 날짜가
+ * 전날로 넘어간 경우(dayOffset=-1) DOF/ 도 같은 UTC 날짜를 가리키도록 맞추기 위함.
+ * UTC 기준 Date 연산이라 실행 환경 로컬 타임존 영향을 받지 않는다.
+ */
+function shiftDofDate(
+  date: string | null | undefined,
+  dayOffset: number,
+): string | null | undefined {
+  if (!date || dayOffset === 0) return date;
+  const m = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return date;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  d.setUTCDate(d.getUTCDate() + dayOffset);
+  const y = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const da = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
 }
 
 function trimOrEmpty(v: string | null | undefined): string {
@@ -142,9 +179,10 @@ export function buildIcaoFplMessage(input: IcaoFplInput): string {
   const item10 = trimOrEmpty(input.equipment);
   fields.push(item10 ? `${item9}-${item10}` : item9);
 
-  // Item 13 — 출발 비행장 + EOBT
+  // Item 13 — 출발 비행장 + EOBT (KST 입력 → UTC 변환. dayOffset 은 아래 DOF/ 보정에 사용)
   const depAd = trimOrEmpty(input.departureAerodrome) || ZZZZ;
-  fields.push(`${depAd}${toHHmm(input.departureTime)}`);
+  const { hhmm: eobtUtc, dayOffset } = kstTimeToUtc(input.departureTime);
+  fields.push(`${depAd}${eobtUtc}`);
 
   // Item 15 — 순항속도 + 고도 + 경로
   const speed = trimOrEmpty(input.cruisingSpeed);
@@ -164,9 +202,9 @@ export function buildIcaoFplMessage(input: IcaoFplInput): string {
     `${destAd}${trimOrEmpty(input.totalEet)}${alts ? ` ${alts}` : ""}`,
   );
 
-  // Item 18 — 기타 정보
+  // Item 18 — 기타 정보 (DOF/ 는 EOBT 의 UTC 날짜 — dayOffset 만큼 함께 당김)
   const item18Parts: string[] = [];
-  const dof = toDofYYMMDD(input.dof);
+  const dof = toDofYYMMDD(shiftDofDate(input.dof, dayOffset));
   if (dof) item18Parts.push(`DOF/${dof}`);
   if (trimOrEmpty(input.operator))
     item18Parts.push(`OPR/${trimOrEmpty(input.operator)}`);
@@ -203,7 +241,7 @@ export function buildIcaoFplMessage(input: IcaoFplInput): string {
 
 // ── ATS 전문(제출용) 조립 — 다중레그 + AFTN 헤더 ────────────────────────────
 // ICAO Doc 4444 App 2 전문에 사내 제출 헤더(제목·Input Time·AFTN 라우팅)와
-// 다중착륙(연결편) Field 15 구간 EET·Field 18 DEP/DEST 평문설명을 더한 전체 문서.
+// 다중착륙(연결편) Field 15 구간 EET·Field 18 지점 평문설명(CODE/평문)·구간별 PAX/ 를 더한 전체 문서.
 // buildIcaoFplMessage(단일레그 본문)는 그대로 두고 이 함수가 상위에서 조립한다.
 
 /** ATS 전문 Field 15 continuation 산출용 leg. */
@@ -212,8 +250,19 @@ export interface AtsFplLeg {
   toCode?: string | null;
   /** 구간 소요(비행)시간 "HHmm" — ETD→ETA 파생. */
   segmentEet?: string | null;
-  /** 트립 시작부터 누적 EET "HHmm". */
-  cumulativeEet?: string | null;
+  /**
+   * 이 구간 도착 후 재이륙하는 다음 레그의 EOBT(UTC) "HHmm".
+   * ICAO 샘플 전문의 구간줄 두 번째 숫자(예: `RKBE0015/0020`)는 트립 누적 경과시간이 아니라
+   * 해당 지점에서 재이륙하는 절대 UTC 시각이다. 다음 레그가 없으면(마지막 구간) 생략.
+   */
+  restartTimeUtc?: string | null;
+  /**
+   * 이 구간 도착 지점의 평문설명(ASCII, Item 18). 없으면 해당 지점의 `CODE/평문` 줄을 생략한다.
+   * 국내 ATS 실무 관행 확장(운항관리사 확인) — heliportNameEn 컬럼이 BE 에 없어 대부분 비어 나간다.
+   */
+  toName?: string | null;
+  /** 이 구간의 승객 수(Item 18 `PAX/` 산출용). 0 이하/없으면 해당 구간은 PAX/ 줄에서 제외. */
+  passengerCount?: number | null;
 }
 
 /** 사내 제출 헤더(전문 상단). 값 없으면 해당 줄 생략. */
@@ -238,12 +287,13 @@ export interface AtsFplInput extends IcaoFplInput {
   header?: AtsFplHeader | null;
   /** 다중레그(연결편) 구간. 2건 이상이면 Field 15 를 구간별로 조립. 비거나 1건이면 단일레그. */
   legs?: AtsFplLeg[] | null;
-  /** Item 18 DEP/ — ZZZZ 출발 비행장 평문설명(ASCII). 출발지가 ZZZZ 일 때만 출력. */
+  /** Item 18 출발 지점 평문설명(ASCII) — 경로상 첫 지점(출발지) 줄에 사용. */
   departureName?: string | null;
-  /** Item 18 DEST/ — ZZZZ 목적지 평문설명(ASCII). 목적지가 ZZZZ 일 때만 출력. */
+  /**
+   * Item 18 최종 목적지 평문설명(ASCII). `legs` 마지막 구간에 `toName` 이 있으면 그쪽이 우선하고,
+   * 없을 때(또는 legs 미제공) 이 값으로 대체한다.
+   */
   destinationName?: string | null;
-  /** 구간 EET 가 ETD→ETA 파생값이라 SOP 미확정 → true 면 "EET 확인필요" 주석 표기. */
-  eetUncertain?: boolean;
 }
 
 /** ETD·ETA("HH:mm[:ss]") → 구간 소요시간 "HHmm". 음수/파싱불가면 "". 익일 도착(eta<etd) 보정. */
@@ -280,8 +330,10 @@ const ATS_INDENT = "     "; // Field 15/18 continuation 5칸 들여쓰기 (샘�
 /**
  * ATS 비행계획서 전문(제출용) 전체 문서 문자열 생성.
  * - header: 제목/Input Time/AFTN 라우팅(있는 값만).
- * - legs 2건 이상: Field 15 를 `<speed><level> DCT <wp><seg>/<cum>` 구간줄로 조립.
- * - departureName/destinationName: 출발·목적지가 ZZZZ 일 때만 Field 18 `DEP/`·`DEST/` 로 평문 출력.
+ * - legs 2건 이상: Field 15 를 `<speed><level> DCT <wp><seg>/<restart>` 구간줄로 조립
+ *   (두 번째 숫자는 해당 지점 재이륙 EOBT 의 절대 UTC 시각 — 트립 누적시간이 아님).
+ * - Field 18: 경로상 각 지점(출발지+경유지+목적지)을 지점 코드 자체를 지시자로 써서 평문설명
+ *   한 줄씩 출력(`CODE/평문`, 중복 지점은 1회) + 구간별 승객수 `PAX/<출발>-<도착> <인원>`.
  * 반환은 여러 줄 문자열(모노스페이스 렌더용).
  */
 export function buildAtsFplTelegram(input: AtsFplInput): string {
@@ -314,7 +366,9 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
   const item10 = trimOrEmpty(input.equipment);
   const f910 = item10 ? `${item9}-${item10}` : item9;
   const depAd = trimOrEmpty(input.departureAerodrome) || ZZZZ;
-  const f13 = `${depAd}${toHHmm(input.departureTime)}`;
+  // Item 13 — EOBT (KST 입력 → UTC 변환). dayOffset 은 아래 DOF/ 보정에 사용.
+  const { hhmm: eobtUtc, dayOffset } = kstTimeToUtc(input.departureTime);
+  const f13 = `${depAd}${eobtUtc}`;
 
   out.push(` (FPL-${f7}-${f8}`);
   out.push(`-${f910}`);
@@ -328,13 +382,15 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
       : trimOrEmpty(input.cruisingLevel);
   const speedLevel = `${trimOrEmpty(input.cruisingSpeed)}${level}`;
   if (isMultiLeg) {
-    // 첫 줄: <speed><level> DCT <첫구간 도착지><seg>/<cum>, 이후 구간은 들여쓰기 DCT 줄.
+    // 첫 줄: <speed><level> DCT <첫구간 도착지><seg>/<restart>, 이후 구간은 들여쓰기 DCT 줄.
     // 마지막 구간(목적지 복귀)은 Field 16 에 들어가므로 route 끝은 DCT 로 닫는다.
+    // 두 번째 숫자(restartTimeUtc)는 해당 지점에서 재이륙하는 다음 레그 EOBT 의 UTC 시각 —
+    // 다음 레그 정보가 없으면(데이터 누락) 생략하고 구간 EET 만 표기.
     const seg = (l: AtsFplLeg): string => {
       const to = trimOrEmpty(l.toCode) || ZZZZ;
       const s = trimOrEmpty(l.segmentEet);
-      const c = trimOrEmpty(l.cumulativeEet);
-      const eet = s || c ? `${s}/${c}` : "";
+      const r = trimOrEmpty(l.restartTimeUtc);
+      const eet = s && r ? `${s}/${r}` : s || r;
       return `DCT ${to}${eet}`.trim();
     };
     // 마지막 leg 는 목적지(Field16) 이므로 Field15 구간에서 제외, 대신 끝에 DCT.
@@ -355,8 +411,9 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
     trimOrEmpty(input.destinationAerodrome) ||
     trimOrEmpty(lastLeg?.toCode) ||
     ZZZZ;
-  const totalEet =
-    trimOrEmpty(input.totalEet) || trimOrEmpty(lastLeg?.cumulativeEet);
+  // 총 EET(Item 16b)는 트립 전체(최초 ETD→최종 ETA)의 별도 값 — 호출측이 input.totalEet 로
+  // 명시 제공한다(레그별 restartTimeUtc 는 재이륙 시각일 뿐 총 소요시간이 아니므로 대체 불가).
+  const totalEet = trimOrEmpty(input.totalEet);
   const alts = [
     trimOrEmpty(input.alternateAerodrome),
     trimOrEmpty(input.secondAlternate),
@@ -365,15 +422,13 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
     .join(" ");
   out.push(`-${destAd}${totalEet}${alts ? ` ${alts}` : ""}`);
 
-  // Item 18 — 기타. ICAO Doc 4444 Appendix 2 지시자 순서: DEP, DEST, DOF, REG, SEL, OPR, TALT, otherInfo.
-  // DEP/DEST 는 평문(공백 포함)이라 각자 독립 줄, 나머지 단축 지시자는 한 줄에 묶는다.
+  // Item 18 — 기타. 단축 지시자(DOF/REG/SEL/OPR/TALT) 한 줄 → 경로상 지점 평문설명 →
+  // 구간별 승객수(PAX/) → otherInfo(자유기재) 순. 지점 평문설명·PAX/ 는 ICAO 표준에는 없는
+  // 국내 ATS 실무 관행 확장(운항관리사 확인 기준 전문 재현) — docs/12-fpl-icao-doc4444.md §8.3 참고.
   const f18: string[] = [];
-  if (depAd === ZZZZ && trimOrEmpty(input.departureName))
-    f18.push(`DEP/${trimOrEmpty(input.departureName)}`);
-  if (destAd === ZZZZ && trimOrEmpty(input.destinationName))
-    f18.push(`DEST/${trimOrEmpty(input.destinationName)}`);
   const inline: string[] = [];
-  const dof = toDofYYMMDD(input.dof);
+  // DOF/ 는 EOBT 의 UTC 날짜 — dayOffset(Item 13 EOBT 변환에서 산출) 만큼 함께 당김.
+  const dof = toDofYYMMDD(shiftDofDate(input.dof, dayOffset));
   if (dof) inline.push(`DOF/${dof}`);
   if (trimOrEmpty(input.regMark)) inline.push(`REG/${trimOrEmpty(input.regMark)}`);
   if (trimOrEmpty(input.selcalCode)) inline.push(`SEL/${trimOrEmpty(input.selcalCode)}`);
@@ -381,6 +436,40 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
   if (trimOrEmpty(input.departureAlternate))
     inline.push(`TALT/${trimOrEmpty(input.departureAlternate)}`);
   if (inline.length) f18.push(inline.join(" "));
+
+  // 경로상 지점 평문설명 — 출발지 + 각 경유지 + 목적지를 각자의 지점 코드 자체를 지시자로 써서
+  // 한 줄씩 나열(예: `RKBE/SAMSUNG ELECTRONICS SUWON HELIPAD`). 평문 없는 지점은 줄 생략,
+  // 같은 지점을 두 번 경유해도(왕복 등) 설명 줄은 한 번만 출력.
+  const routePoints: { code: string; name?: string | null }[] = [
+    { code: depAd, name: input.departureName },
+  ];
+  legs.forEach((l, i) => {
+    const isLastLeg = i === legs.length - 1;
+    const name =
+      trimOrEmpty(l.toName) ||
+      (isLastLeg ? trimOrEmpty(input.destinationName) : "");
+    routePoints.push({ code: trimOrEmpty(l.toCode) || ZZZZ, name: name || undefined });
+  });
+  if (legs.length === 0) routePoints.push({ code: destAd, name: input.destinationName });
+  const seenPointCodes = new Set<string>();
+  for (const p of routePoints) {
+    if (seenPointCodes.has(p.code)) continue;
+    seenPointCodes.add(p.code);
+    if (trimOrEmpty(p.name)) f18.push(`${p.code}/${trimOrEmpty(p.name)}`);
+  }
+
+  // 구간별 승객수(PAX/) — 승객이 있는 구간만 "<출발코드>-<도착코드> <인원>" 을 두 칸 공백으로 연결.
+  // 승객 있는 구간이 하나도 없으면 PAX/ 줄 자체를 생략.
+  const paxSegments: string[] = [];
+  legs.forEach((l, i) => {
+    const count = l.passengerCount;
+    if (typeof count !== "number" || count <= 0) return;
+    const fromCode = i === 0 ? depAd : trimOrEmpty(legs[i - 1]?.toCode) || ZZZZ;
+    const toCode = trimOrEmpty(l.toCode) || ZZZZ;
+    paxSegments.push(`${fromCode}-${toCode} ${count}`);
+  });
+  if (paxSegments.length > 0) f18.push(`PAX/${paxSegments.join("  ")}`);
+
   if (trimOrEmpty(input.otherInfo)) f18.push(trimOrEmpty(input.otherInfo));
   const f18Body =
     f18.length > 0
@@ -402,17 +491,8 @@ export function buildAtsFplTelegram(input: AtsFplInput): string {
   const f19Body = f19.join(" ");
   out.push(`-${f19Body})`);
 
-  // 구간 EET 가 파생값이라 SOP 미확정 주석.
-  if (input.eetUncertain && isMultiLeg) {
-    out.push("");
-    out.push(ATS_EET_NOTE);
-  }
-
   return out.join("\n");
 }
-
-/** 구간 EET 파생 주석 문구(한글 — PDF 에선 Pretendard 로 분리 렌더). */
-const ATS_EET_NOTE = "* 구간 EET 는 ETD→ETA 파생 자동계산값 — SOP 확인 필요";
 
 /**
  * ATS 전문을 폰트 분리 렌더용 파트로 분해.

@@ -80,6 +80,7 @@ import {
   fplUnitHint,
   buildAtsFplParts,
   eetFromEtdEta,
+  kstTimeToUtc,
   type AtsFplInput,
   type AtsFplLeg,
 } from "@/lib/flightplan-icao";
@@ -296,7 +297,7 @@ const SECTIONS: Array<{
       {
         key: "otherInfo",
         label: { ko: "원문 / 기타", en: "Raw / Other" },
-        placeholder: "DOF/260511 OPR/AIRDECK REG/HL1234",
+        placeholder: "SPOT NBR / GIMP KOREAN OC RAMP\nOP:08 PAX FLT",
         multiline: true,
         span: 2,
       },
@@ -319,8 +320,11 @@ const SECTIONS: Array<{
       },
       {
         key: "emergencyEquipment",
-        label: { ko: "비상장비", en: "Emergency Equipment" },
-        placeholder: "RUVDMJ",
+        label: {
+          ko: "비상장비 (R/·S/ 지시자 포함)",
+          en: "Emergency Equipment (incl. R/·S/ indicators)",
+        },
+        placeholder: "R/VE S/J",
         mono: true,
       },
       {
@@ -963,35 +967,32 @@ export function ScheduleFplTab({
       const lastLeg = legs[legs.length - 1];
       const firstEtd = firstLeg?.etd;
 
-      const atsLegs: AtsFplLeg[] = legs.map((leg) => ({
-        toCode: leg.arrivalHeliportId,
-        segmentEet: eetFromEtdEta(leg.etd, leg.eta),
-        cumulativeEet: eetFromEtdEta(firstEtd, leg.eta),
-      }));
+      // Item 18 경로상 지점 평문설명(CODE/평문) — 헬리포트 마스터 이름이 영문(ASCII)일 때만
+      // 사용, 한글명은 undefined 로 두어 빌더가 해당 지점 줄을 생략하게 한다(비ASCII 전문 오염·
+      // PDF 깨짐 방지). heliportNameEn 컬럼이 BE 에 없어 대부분 비어 나간다.
+      const plaintextName = (code: string | null | undefined): string | undefined => {
+        if (!code) return undefined;
+        const raw = heliportByCode[code];
+        return raw && isAscii(raw) ? raw : undefined;
+      };
 
-      // Item 18 DEP/DEST 평문설명(ZZZZ 사용 시 의무) — 출발지/목적지가 ZZZZ 로 판정될 때만
-      // 채운다. 영문(ASCII) 헬리포트명일 때만 노출 — 한글명은 undefined 로 두면 빌더가
-      // 해당 라인을 생략한다(비ASCII 전문 오염·PDF 깨짐 방지). 영문명은 BE 대기.
+      // 구간줄 두 번째 숫자 = 이 지점에서 재이륙하는 다음 레그의 EOBT(UTC). etd 는 KST 저장값
+      // 이므로 kstTimeToUtc 로 변환. 다음 레그가 없으면(마지막 구간) 생략.
+      const atsLegs: AtsFplLeg[] = legs.map((leg, i) => {
+        const nextEtd = legs[i + 1]?.etd;
+        return {
+          toCode: leg.arrivalHeliportId,
+          segmentEet: eetFromEtdEta(leg.etd, leg.eta),
+          restartTimeUtc: nextEtd ? kstTimeToUtc(nextEtd).hhmm : undefined,
+          toName: plaintextName(leg.arrivalHeliportId),
+          passengerCount: leg.passengerCount,
+        };
+      });
+
       const departureCode = firstLeg?.departureHeliportId;
       const destinationCode = lastLeg?.arrivalHeliportId;
-      const departureNameRaw = departureCode
-        ? heliportByCode[departureCode]
-        : undefined;
-      const destinationNameRaw = destinationCode
-        ? heliportByCode[destinationCode]
-        : undefined;
-      const departureName =
-        icaoOrZzzz(departureCode) === "ZZZZ" &&
-        departureNameRaw &&
-        isAscii(departureNameRaw)
-          ? departureNameRaw
-          : undefined;
-      const destinationName =
-        icaoOrZzzz(destinationCode) === "ZZZZ" &&
-        destinationNameRaw &&
-        isAscii(destinationNameRaw)
-          ? destinationNameRaw
-          : undefined;
+      const departureName = plaintextName(departureCode);
+      const destinationName = plaintextName(destinationCode);
 
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, "0");
@@ -1010,6 +1011,9 @@ export function ScheduleFplTab({
         cruisingLevel: form.cruisingLevel,
         route: form.route,
         destinationAerodrome: icaoOrZzzz(lastLeg?.arrivalHeliportId),
+        // 총 EET(Item 16b) = 트립 최초 ETD → 최종 ETA. Field 15 구간줄의 restartTimeUtc(재이륙
+        // 시각)와는 별개 값이라 여기서 명시 계산해 전달한다.
+        totalEet: eetFromEtdEta(firstEtd, lastLeg?.eta),
         alternateAerodrome: form.alternateAerodrome,
         secondAlternate: form.secondAlternate,
         dof: form.dof,
@@ -1031,7 +1035,6 @@ export function ScheduleFplTab({
         legs: atsLegs,
         departureName,
         destinationName,
-        eetUncertain: legs.length >= 2,
       };
       atsParts = buildAtsFplParts(atsInput);
     }

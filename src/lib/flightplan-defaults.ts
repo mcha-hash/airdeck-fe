@@ -7,7 +7,8 @@ export const FLIGHTPLAN_DEFAULTS = {
   flightType: "G",             // General aviation
   cruisingLevel: "A025",       // 2,500 ft (헬기 표준 순항 고도)
   route: "DCT",                // 직항 (헬기 단거리 표준)
-  emergencyEquipment: "RV",    // Radio + Survival vest
+  emergencyEquipment: "R/VE S/J", // 무선(R/)·생존장비(S/) ICAO 지시자 포함 표기
   operator: "AIRDECK",         // K-Aviation 운영사
+  otherInfo: "NWCBP",          // NOTAM & Weather Checked by Pilot — 항상 포함되는 고정 문구
   sarTime: "0030",             // 30분 SAR 발동 대기
 } as const satisfies Partial<FlightplanRequest>;
