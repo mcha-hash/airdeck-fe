@@ -9,6 +9,7 @@
 // `npm run gen:api` 로 생성되는 타입으로 아래 인터페이스를 교체한다(임시 상수/타입 도입 패턴).
 
 import type { components } from "@/types/api";
+import type { Schedule } from "@/services/schedule";
 
 /** currentUntil 이 N일 이내로 임박하면 WARNING. 규정 변경 대비 FE 상수(문서 초안 15일). */
 export const CURRENCY_WARN_DAYS = 15;
@@ -26,7 +27,13 @@ export interface CurrencyRequirement {
 
 /** 이착륙 카운트형 요건(①최근비행·②야간비행). */
 export interface CountCurrencyRequirement extends CurrencyRequirement {
+  /** 이륙·착륙에 각각 적용되는 요구 횟수 */
   required: number;
+  /** 창 내 이륙 횟수 — 본인이 수행한 것만(수행자 미기재편은 1회 산입) */
+  takeoffs: number;
+  /** 창 내 착륙 횟수 — 동일 규칙 */
+  landings: number;
+  /** 충족을 좌우하는 값 = min(takeoffs, landings). BE 의 met 판정과 같은 기준. */
   count: number;
 }
 
@@ -64,9 +71,8 @@ export interface CrewCurrencySummaryItem {
 
 /**
  * BE 응답(swagger `CrewCurrencyResponse`) → FE 표시 계약 매핑.
- * BE 는 요건별 met(`current`)·카운트·`lastFlightDate` 만 제공하고 만료일은 없다
- * → `currentUntil=null` 로 두면 상태가 VALID/EXPIRED 2단계로 degrade 된다
- *   (WARNING/D-N 은 BE 가 만료일을 내려주면 기존 로직이 자동 활성).
+ * 이착륙형(①②)은 BE 가 이륙·착륙을 따로 내려주고 met 도 "이륙 ≥ required AND 착륙 ≥ required"
+ * 이므로, 표시 카운트는 둘 중 작은 값을 쓴다 — 큰 쪽만 보이면 met=false 인데 숫자는 충족으로 읽힌다.
  * 참고: instrument 는 `windowMonths`(개월) 단위라 windowDays 로 근사(표시엔 미사용).
  */
 export function fromApiCrewCurrency(
@@ -75,35 +81,116 @@ export function fromApiCrewCurrency(
   const recent = api.recentExperience ?? {};
   const night = api.nightExperience ?? {};
   const inst = api.instrumentExperience ?? {};
+  const recentTakeoffs = recent.actualTakeoffs ?? 0;
+  const recentLandings = recent.actualLandings ?? 0;
+  const nightTakeoffs = night.actualTakeoffs ?? 0;
+  const nightLandings = night.actualLandings ?? 0;
   return {
     employeeNo: api.employeeNo ?? "",
     asOf: api.asOfDate ?? "",
     recentFlight: {
       windowDays: recent.windowDays ?? 90,
       met: recent.current ?? false,
-      currentUntil: null,
+      currentUntil: recent.currentUntil ?? null,
       lastDate: recent.lastFlightDate ?? null,
       required: recent.requiredLandings ?? 0,
-      count: recent.actualLandings ?? 0,
+      takeoffs: recentTakeoffs,
+      landings: recentLandings,
+      count: Math.min(recentTakeoffs, recentLandings),
     },
     nightFlight: {
       windowDays: night.windowDays ?? 90,
       met: night.current ?? false,
-      currentUntil: null,
+      currentUntil: night.currentUntil ?? null,
       lastDate: night.lastFlightDate ?? null,
       required: night.requiredLandings ?? 0,
-      count: night.actualLandings ?? 0,
+      takeoffs: nightTakeoffs,
+      landings: nightLandings,
+      count: Math.min(nightTakeoffs, nightLandings),
     },
     instrument: {
       windowDays: (inst.windowMonths ?? 6) * 30,
       met: inst.current ?? false,
-      currentUntil: null,
+      currentUntil: inst.currentUntil ?? null,
       requiredHours: inst.requiredHours ?? 0,
       requiredApproaches: inst.requiredApproaches ?? 0,
       hours: inst.actualHours ?? 0,
       approaches: inst.actualApproaches ?? 0,
     },
   };
+}
+
+// ── 이착륙 이력 — 카운트의 근거가 된 운항 목록 ────────────────────────────────
+
+/** 창 내 운항 1건 — 자격유지 카운트에 얼마가 산입됐는지. */
+export interface RecencyEvent {
+  id: string;
+  /** 운항일 (YYYY-MM-DD) */
+  date: string;
+  scheduleNo: string;
+  /** "GMP/CJU" — 한쪽만 있으면 그 값, 둘 다 없으면 "-" */
+  route: string;
+  /** 본인에게 산입된 이륙 횟수 (0 이면 타인이 수행) */
+  takeoffs: number;
+  landings: number;
+  /** 수행자 미기재라 레거시 규칙(탑승 전원 1회)으로 산입된 건 */
+  assumed: boolean;
+}
+
+/**
+ * 본인에게 산입할 이륙(또는 착륙) 횟수 — BE 산정과 동일 규칙.
+ * 수행자 미기재편은 1회(레거시), 기재편은 본인이 수행했을 때만.
+ */
+export function performedCount(
+  by: string | null | undefined,
+  count: number | null | undefined,
+  employeeNo: string,
+): number {
+  if (!by) return 1;
+  return by === employeeNo ? (count ?? 1) : 0;
+}
+
+/**
+ * 창(기본 90일) 내 이착륙 이력 — 카운트가 어디서 나왔는지 보여주는 근거 목록.
+ * BE currency 응답은 집계값과 lastFlightDate 만 주므로 스케줄에서 같은 규칙으로 재구성한다.
+ * 산입 0건(타인이 이착륙을 모두 수행)인 운항도 남긴다 — 카운트가 낮은 이유를 설명해준다.
+ * 야간·계기 이력은 일몰 판정·flightRule 이 없어 이 함수로 만들 수 없다(BE 전용).
+ */
+export function buildRecencyEvents(
+  schedules: Schedule[],
+  employeeNo: string,
+  windowDays = 90,
+  asOf: Date = startOfToday(),
+): RecencyEvent[] {
+  if (!employeeNo) return [];
+  const to = new Date(asOf);
+  to.setHours(0, 0, 0, 0);
+  const from = new Date(to);
+  from.setDate(to.getDate() - windowDays);
+
+  return schedules
+    .filter((s) => (s.status ?? "").toUpperCase() === "FINISHED")
+    .filter((s) => (s.crew ?? []).some((c) => c.crewId === employeeNo))
+    .filter((s) => {
+      if (!s.flightDate) return false;
+      const d = new Date(`${s.flightDate}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return false;
+      return d >= from && d <= to;
+    })
+    .map((s) => {
+      const dep = s.departureHeliportId ?? "";
+      const arr = s.arrivalHeliportId ?? "";
+      return {
+        id: s.id ?? s.scheduleNo ?? `${s.flightDate}-${dep}`,
+        date: s.flightDate ?? "",
+        scheduleNo: s.scheduleNo ?? "",
+        route: dep && arr ? `${dep}/${arr}` : dep || arr || "-",
+        takeoffs: performedCount(s.takeoffBy, s.takeoffCount, employeeNo),
+        landings: performedCount(s.landingBy, s.landingCount, employeeNo),
+        assumed: !s.takeoffBy || !s.landingBy,
+      };
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export type CurrencyStatus = "VALID" | "WARNING" | "EXPIRED";

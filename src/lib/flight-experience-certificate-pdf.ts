@@ -7,6 +7,7 @@ import type {
 } from "@/components/crew-schedule/flight-experience-certificate-pdf-document";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
+import { performedCount } from "@/lib/crew-currency";
 
 export { safePdfFilename, downloadBlob } from "@/lib/pdf-utils";
 
@@ -118,7 +119,9 @@ export function buildExperienceRows(
         flightTime: formatHmm(mins),
         flightRule: "VFR",
         route,
-        landings: 1,
+        // 개인 경력이라 본인이 수행한 착륙만 산입한다 (BE currency 산정과 같은 귀속 규칙).
+        // 수행자 미기재편은 종전대로 1회, 기재됐는데 타인이면 0회.
+        landings: performedCount(s.landingBy, s.landingCount, employeeNo),
       };
     });
   rows.sort((a, b) => b.date.localeCompare(a.date));

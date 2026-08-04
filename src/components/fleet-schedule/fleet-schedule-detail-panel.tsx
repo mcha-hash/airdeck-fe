@@ -413,8 +413,9 @@ export function FleetScheduleDetailPanel({
           blockTime: blockHours,
           // Air time — BE 분리 없음. 향후 taxi-out/taxi-in 차감 도입 시 갱신.
           airTime: blockHours,
-          // 이착륙 횟수 — 한 schedule = 1. BE 미추적이라 고정.
-          landings: 1,
+          // 이착륙 횟수 — 기체 로그북이라 수행자와 무관하게 그 편의 실적을 쓴다.
+          // 미기재편은 종전대로 1회 (한 schedule = 1착륙).
+          landings: s.landingCount ?? 1,
           // 야간/계기 시간 — BE 미지원. null 로 표시 (양식 보존, 셀 "-")
           nightTime: null,
           ifrTime: null,

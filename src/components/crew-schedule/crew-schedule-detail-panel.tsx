@@ -51,6 +51,7 @@ import { PhotoLightbox } from "@/components/common/photo-lightbox";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart-lazy";
 import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
+import { buildRecencyEvents } from "@/lib/crew-currency";
 import { CrewDutyLimitsSection } from "@/components/resource/crew/crew-duty-limits-section";
 import { Button } from "@/components/ui/button";
 import {
@@ -348,6 +349,13 @@ export function CrewScheduleDetailPanel({
   const crewDutyTimeQuery = useCrewDutyTime(empNo);
   // 법정 자격유지 3요건 (GET /crew-members/{id}/currency).
   const currencyQuery = useCrewCurrency(empNo);
+
+  // 최근비행경험 카운트의 근거 목록 — 창 길이는 BE 응답(windowDays)을 따른다.
+  const recencyEvents = buildRecencyEvents(
+    assignedSchedules,
+    empNo,
+    currencyQuery.data?.recentFlight.windowDays ?? 90,
+  );
 
   // 라벨 부제 (referenceDate 기준 실제 기간)
   const formatMD = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
@@ -1410,6 +1418,7 @@ export function CrewScheduleDetailPanel({
             <CrewCurrencySection
               data={currencyQuery.data}
               loading={currencyQuery.isLoading}
+              events={recencyEvents}
             />
           </TabsContent>
 

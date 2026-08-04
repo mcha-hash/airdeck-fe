@@ -47,6 +47,9 @@ import { PromptDialog } from "@/components/common/prompt-dialog";
 import { PhotoUploader } from "@/components/common/photo-uploader";
 import { CrewExperienceSection } from "@/components/resource/crew/crew-experience-section";
 import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
+import { buildRecencyEvents } from "@/lib/crew-currency";
+import { useScheduleList } from "@/services/schedule";
+import { todayInTz } from "@/lib/tz";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLanguage } from "@/components/layout/language-provider";
 import { CREW_ROLE, MISSION_TYPE, statusLabel } from "@/lib/status";
@@ -99,6 +102,15 @@ function daysUntilExpiry(dateStr: string | undefined): number | null {
   now.setHours(0, 0, 0, 0);
   target.setHours(0, 0, 0, 0);
   return Math.floor((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+// YYYY-MM-DD 에서 n일 전 문자열 — 자격유지 창 만큼만 스케줄을 조회하기 위한 범위 계산
+function daysBefore(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  d.setDate(d.getDate() - days);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
 // number input → number | undefined (빈 문자열/NaN 방어)
@@ -169,6 +181,23 @@ export function CrewDetailPanel({
   const currencyQuery = useCrewCurrency(crewMember?.id);
   const loggedHours = flightHoursQuery.data?.totalHours ?? 0;
   const hasFlightHistory = loggedHours > 0;
+
+  // 자격유지 카드의 근거 목록 — 이 패널은 스케줄을 갖고 있지 않아 창 길이만큼 직접 조회한다.
+  // (승무원 스케줄 화면은 이미 보유한 assignedSchedules 를 재사용)
+  const recencyWindowDays = currencyQuery.data?.recentFlight.windowDays ?? 90;
+  const recencyEndDate = todayInTz();
+  const recencySchedulesQuery = useScheduleList(
+    {
+      startDate: daysBefore(recencyEndDate, recencyWindowDays),
+      endDate: recencyEndDate,
+    },
+    { enabled: !!crewMember?.id },
+  );
+  const recencyEvents = buildRecencyEvents(
+    recencySchedulesQuery.data ?? [],
+    crewMember?.id ?? "",
+    recencyWindowDays,
+  );
 
   // 사진 (employeeNo = id shim)
   const photoQuery = useCrewPhoto(crewMember?.id);
@@ -834,6 +863,7 @@ export function CrewDetailPanel({
                   <CrewCurrencySection
                     data={currencyQuery.data}
                     loading={currencyQuery.isLoading}
+                    events={recencyEvents}
                   />
                 )}
 
