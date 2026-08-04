@@ -12,7 +12,9 @@ const FULL_TEXT =
 const ITEM: AipNotam = {
   location: "RKSI",
   notamNo: "A1069/26",
-  qcodeMean: "Meteorological service / Not available",
+  // BE 실제 응답 형식 그대로 (ICAO 공식 문구 + " / " 구분자).
+  qcodeMean:
+    "Meteorological service (specify type) / Not available (specify reason if appropriate)",
   ecode: "TDWR(TERMINAL DOPPLER WEATHER RADAR) NOT AVBL DUE TO WIP",
   fullText: FULL_TEXT,
   fir: "RKRR",
@@ -41,8 +43,20 @@ describe("NotamListPanel — 목록 ↔ 상세 전환", () => {
     expect(screen.getAllByText(/TDWR\(TERMINAL DOPPLER WEATHER RADAR\)/).length).toBe(2);
     // 항목표 — QCODE 행 (qcode + qcodeMean 이 한 셀에 표시됨).
     expect(document.body.textContent).toContain(
-      "QFMAU · Meteorological service / Not available",
+      "QFMAU · Meteorological service (specify type) / Not available (specify reason if appropriate)",
     );
+  });
+
+  // 해석문만 두면 위 blockquote 원문의 어느 글자에서 나온 값인지 대조할 수 없다.
+  test("Q라인 3축은 원문 글자를 해석문 앞에 병기한다", () => {
+    renderPanel();
+    fireEvent.click(screen.getByTestId("notam-item"));
+
+    expect(document.body.textContent).toContain("IV · IFR and VFR");
+    expect(document.body.textContent).toContain(
+      "BO · PIB entry, Flight operations",
+    );
+    expect(document.body.textContent).toContain("A · Aerodrome");
   });
 
   test("상세 뷰에서 뒤로 가기 클릭 시 목록으로 복귀한다", () => {

@@ -2,6 +2,8 @@ import {
   buildNotamFeatures,
   conflictingOnly,
   dedupeNotamBody,
+  fmtAltitude,
+  fmtAltitudeKo,
   isNotamActive,
   parseBoundedPolygons,
   polygonBounds,
@@ -19,6 +21,24 @@ const FLIGHT_DATE = "2026-07-29";
 const utc = (from: string, to: string) => ({
   fromMs: Date.parse(`2026-07-${from}Z`),
   toMs: Date.parse(`2026-07-${to}Z`),
+});
+
+describe("fmtAltitudeKo — 고도대 한글 병기", () => {
+  test("GND–UNL", () => {
+    expect(fmtAltitudeKo(0, 999)).toBe("GND–UNL (지표~무제한)");
+  });
+
+  test("FL 범위", () => {
+    expect(fmtAltitudeKo(50, 120)).toBe("FL050–FL120 (비행고도 050~비행고도 120)");
+  });
+
+  test("fmtAltitude 원문(영문) 은 그대로 유지된다", () => {
+    expect(fmtAltitude(0, 999)).toBe("GND–UNL");
+  });
+
+  test("파싱 불가(NaN) 입력은 빈 문자열로 안전하게 처리한다", () => {
+    expect(fmtAltitudeKo(Number.NaN, Number.NaN)).toBe("");
+  });
 });
 
 describe("notamActiveWindow — 운항일·시각 → UTC 판정 구간", () => {

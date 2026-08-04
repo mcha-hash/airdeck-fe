@@ -37,6 +37,18 @@ interface DetailRow {
   value: React.ReactNode;
 }
 
+// Q라인 3축(비행방식·목적·적용범위) 값 — 원문 글자를 앞세우고 해석문을 잇는다.
+// 해석문만 두면 위 blockquote 원문의 어느 글자에서 나온 값인지 대조할 수 없다.
+function codedValue(code: string, meaning: string) {
+  return (
+    <span>
+      <span className="font-mono text-xs text-muted-foreground">{code}</span>
+      {" · "}
+      {meaning}
+    </span>
+  );
+}
+
 function buildDetailRows(item: AipNotam, t: (b: Bilingual) => string): DetailRow[] {
   const d = decodeNotam(item.fullText, item.qcodeMean);
   const rows: DetailRow[] = [];
@@ -79,24 +91,33 @@ function buildDetailRows(item: AipNotam, t: (b: Bilingual) => string): DetailRow
       value: (
         <span className="font-mono text-xs">
           {d.qcode}
-          {d.qcodeMean ? ` · ${d.qcodeMean}` : ""}
+          {d.qcodeMean ? ` · ${t(d.qcodeMean)}` : ""}
         </span>
       ),
     });
   }
   if (d.traffic) {
-    rows.push({ label: NOTAM_FIELD_LABELS.traffic, value: t(d.traffic) });
+    rows.push({
+      label: NOTAM_FIELD_LABELS.traffic,
+      value: codedValue(d.trafficCode, t(d.traffic)),
+    });
   }
   if (d.purpose) {
-    rows.push({ label: NOTAM_FIELD_LABELS.purpose, value: t(d.purpose) });
+    rows.push({
+      label: NOTAM_FIELD_LABELS.purpose,
+      value: codedValue(d.purposeCode, t(d.purpose)),
+    });
   }
   if (d.scope) {
-    rows.push({ label: NOTAM_FIELD_LABELS.scope, value: t(d.scope) });
+    rows.push({
+      label: NOTAM_FIELD_LABELS.scope,
+      value: codedValue(d.scopeCode, t(d.scope)),
+    });
   }
   if (d.altitude) {
     rows.push({
       label: NOTAM_FIELD_LABELS.altitude,
-      value: <span className="font-mono">{d.altitude}</span>,
+      value: <span className="font-mono">{t(d.altitude)}</span>,
     });
   }
   if (d.location) {

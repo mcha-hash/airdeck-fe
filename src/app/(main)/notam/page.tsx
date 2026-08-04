@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/tooltip";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { NotamAirportIndex } from "@/components/notam/notam-airport-index";
+import { NotamCodeLegend } from "@/components/notam/notam-code-legend";
 import { NotamListPanel } from "@/components/notam/notam-list-panel";
 import {
   NotamFiltersBar,
@@ -250,6 +251,9 @@ export default function NotamPage() {
             {coverageNotice}
           </TooltipContent>
         </Tooltip>
+        {/* 상세 항목표의 코드 표기(QCODE 5글자·목적 글자)를 읽는 법 — 항목마다 툴팁을
+            다는 대신 화면당 하나로 모은다. */}
+        <NotamCodeLegend />
       </PageHeader>
 
       {/* 필터 — 공항 배지 카운트·NOTAM 목록·지도 세 곳에 동시에 적용된다. */}

@@ -1334,6 +1334,10 @@ export function RouteMap({
         value
           ? `<tr><td style="padding:3px 6px 3px 0;font-size:12px;color:var(--muted-foreground);vertical-align:top;">${esc(label)}</td><td style="padding:3px 0;font-size:12px;color:var(--foreground);white-space:normal;word-break:break-word;vertical-align:top;">${value}</td></tr>`
           : "";
+      // Q라인 3축(비행방식·목적·적용범위) 값 — 원문 글자를 muted 로 앞세우고 해석문을 잇는다.
+      // /notam 상세 패널과 같은 표기. (팝업엔 실제 mono 폰트가 없어 색으로만 구분한다.)
+      const codedCell = (code: string, meaning: string) =>
+        `<span style="color:var(--muted-foreground);">${esc(code)}</span> · ${esc(meaning)}`;
       // 상세 뷰 — 원문 blockquote(등폭·줄바꿈 유지) + 항목표(2열). items.length>1 이면 상단에 뒤로 버튼.
       const detailHtml = (it: Record<string, string>) => {
         const raw = rawById.get(it.notamId ?? "");
@@ -1371,24 +1375,28 @@ export function RouteMap({
           tableRow(
             t(NOTAM_FIELD_LABELS.qcode),
             decoded.qcode
-              ? `${esc(decoded.qcode)}${decoded.qcodeMean ? ` (${esc(decoded.qcodeMean)})` : ""}`
+              ? `${esc(decoded.qcode)}${decoded.qcodeMean ? ` (${esc(t(decoded.qcodeMean))})` : ""}`
               : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.traffic),
-            decoded.traffic ? esc(t(decoded.traffic)) : "",
+            decoded.traffic
+              ? codedCell(decoded.trafficCode, t(decoded.traffic))
+              : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.purpose),
-            decoded.purpose ? esc(t(decoded.purpose)) : "",
+            decoded.purpose
+              ? codedCell(decoded.purposeCode, t(decoded.purpose))
+              : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.scope),
-            decoded.scope ? esc(t(decoded.scope)) : "",
+            decoded.scope ? codedCell(decoded.scopeCode, t(decoded.scope)) : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.altitude),
-            decoded.altitude ? esc(decoded.altitude) : "",
+            decoded.altitude ? esc(t(decoded.altitude)) : "",
           ) +
           tableRow(t(NOTAM_FIELD_LABELS.effective), validRange) +
           tableRow(
