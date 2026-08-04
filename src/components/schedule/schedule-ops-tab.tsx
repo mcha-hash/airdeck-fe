@@ -45,7 +45,13 @@ import type { ScheduleCrew } from "@/services/schedule";
 
 // 섹션별 입력 이력 팝오버가 보여줄 필드. 모듈 상수로 둬야 매 렌더 새 배열이 되지 않는다.
 const ACTUAL_TIME_FIELDS: readonly TimeField[] = ["atd", "ata"];
-const ENGINE_TIME_FIELDS: readonly TimeField[] = ["engineOn", "engineOff"];
+// 이 섹션은 엔진 On/Off 와 출두·브리핑 4종을 함께 저장하므로 이력도 4종을 함께 본다.
+const ENGINE_TIME_FIELDS: readonly TimeField[] = [
+  "engineOn",
+  "engineOff",
+  "dutyReportTime",
+  "briefingTime",
+];
 
 interface ScheduleOpsTabProps {
   isCreating: boolean;

@@ -24,13 +24,21 @@ import {
 /** 트랜잭션 로그의 endpoint 값 — BE 는 하위 경로가 아니라 BASE 를 기록한다(실측). */
 const SCHEDULE_ENDPOINT = "/api/v1/operational-schedules";
 
-export type TimeField = "atd" | "ata" | "engineOn" | "engineOff";
+export type TimeField =
+  | "atd"
+  | "ata"
+  | "engineOn"
+  | "engineOff"
+  | "dutyReportTime"
+  | "briefingTime";
 
 const FIELD_LABEL: Record<TimeField, string> = {
   atd: "ATD",
   ata: "ATA",
   engineOn: "Engine On",
   engineOff: "Engine Off",
+  dutyReportTime: "Report",
+  briefingTime: "Briefing",
 };
 
 interface ScheduleTimeHistoryPopoverProps {
