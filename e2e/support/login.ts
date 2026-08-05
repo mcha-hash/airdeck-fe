@@ -14,10 +14,13 @@ export const hasCredentials = Boolean(LOGIN_ID && LOGIN_PASSWORD);
  * "올바른 자격증명" 테스트에서 동일하게 반복되던 로직을 통합했다.
  */
 export async function loginAndReachDashboard(page: Page) {
-  // waitUntil 기본값("load")은 지도 타일·외부 이미지 등 부가 리소스까지 전부 끝나야 resolve
-  // 되어, 그중 하나가 느리거나 걸리면 goto 자체가 수십 초씩 걸리는 원인이 된다(실측). 이후
-  // 단언들이 각자 auto-wait 하므로 "domcontentloaded" 로 낮춰도 검증 정확성엔 영향 없다.
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
+  // waitUntil 기본값("load") 을 유지한다. "domcontentloaded" 로 낮추면 초기 HTML 파싱만
+  // 기다리고 스크립트 실행은 기다리지 않는데, SSR 로 이미 그려진 Login 버튼은 하이드레이션
+  // 전에도 visible·enabled 라 Playwright actionability 체크를 통과해 버린다. 그 상태로 클릭하면
+  // onSubmit 의 preventDefault 가 아직 붙지 않아 네이티브 폼 GET 제출 → 전체 리로드가 일어나고,
+  // 로그인 POST 자체가 발생하지 않아 waitForURL 이 타임아웃한다(실측). /login 은 지도·외부
+  // 이미지가 없어 "load" 로도 1초대에 완료된다.
+  await page.goto("/login");
   await page.getByTestId("login-loginId").fill(LOGIN_ID!);
   await page.getByTestId("login-password").fill(LOGIN_PASSWORD!);
   await page.getByTestId("login-submit").click();
