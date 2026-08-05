@@ -58,6 +58,8 @@ const EMPTY_SCHEDULE: LangMap = {
   en: "No flights scheduled for this date",
 };
 const NO_COORDS: LangMap = { ko: "좌표 없음", en: "No coords" };
+// 상류(Open-Meteo) 조회 실패(AIP 503) — 좌표는 있지만 데이터를 못 받아온 상태. "좌표 없음"과 구분.
+const WX_UNAVAILABLE: LangMap = { ko: "기상 미제공", en: "Weather unavailable" };
 const SUMMARY_WARN: LangMap = { ko: "경고", en: "Warn" };
 const SUMMARY_CAUTION: LangMap = { ko: "주의", en: "Caution" };
 
@@ -92,6 +94,8 @@ const IMPACT_BADGE: Record<RowLevel, string> = {
 interface WeatherByCodeEntry {
   data?: HourlyWeatherResult;
   isLoading: boolean;
+  failed: boolean;
+  reason?: string;
 }
 
 interface SidePoint {
@@ -99,6 +103,8 @@ interface SidePoint {
   wx: HourlyWeatherPoint | null;
   impact: PointImpact | null;
   isLoading: boolean;
+  failed: boolean;
+  reason?: string;
 }
 
 interface FlightRow {
@@ -121,7 +127,7 @@ function buildSide(
   wxByCode: Map<string, WeatherByCodeEntry>
 ): SidePoint {
   if (!point) {
-    return { point: null, wx: null, impact: null, isLoading: false };
+    return { point: null, wx: null, impact: null, isLoading: false, failed: false };
   }
   const entry = wxByCode.get(point.code);
   const wx = entry?.data ? pickHourPoint(entry.data.points, time) : null;
@@ -134,7 +140,14 @@ function buildSide(
         crosswind: null,
       })
     : null;
-  return { point, wx, impact, isLoading: !!entry?.isLoading };
+  return {
+    point,
+    wx,
+    impact,
+    isLoading: !!entry?.isLoading,
+    failed: !!entry?.failed,
+    reason: entry?.reason,
+  };
 }
 
 // 행에 표시할 핵심 기상값 — dep/enroute/arr 중 판정이 가장 나쁜 쪽(동률이면 앞선 순서: dep→enroute→arr).
@@ -148,6 +161,14 @@ function pickWorstSide(dep: SidePoint, enroute: SidePoint, arr: SidePoint): Side
   return candidates.reduce((worst, cur) =>
     LEVEL_RANK[cur.impact.overall] > LEVEL_RANK[worst.impact.overall] ? cur : worst
   );
+}
+
+// 편 지점(dep/enroute/arr) dot 색상 — 판정(impact) 있으면 심각도색, 없으면 좌표 유무로 구분.
+// 조회 실패(failed)는 "좌표 없음"과 같은 회색이되 warning 링을 둘러 원인이 다름을 구분한다.
+function sideDotClass(side: SidePoint): string {
+  if (side.impact) return impactDotClass(side.impact.overall);
+  if (side.failed) return "bg-muted-foreground/30 ring-1 ring-warning/60";
+  return "bg-muted-foreground/30";
 }
 
 /** 그날 전체 운항 날씨 보드 — 편별 출발/항로중간/도착 지점 날씨를 요약해 심각도순으로 나열한다. */
@@ -203,8 +224,10 @@ export function RouteWeatherView() {
   const wxByCode = new Map<string, WeatherByCodeEntry>();
   uniquePoints.forEach((p) => {
     wxByCode.set(p.code, {
-      data: batchQuery.data?.[p.code],
+      data: batchQuery.data?.data[p.code],
       isLoading: batchQuery.isLoading,
+      failed: Object.hasOwn(batchQuery.data?.failed ?? {}, p.code),
+      reason: batchQuery.data?.failed[p.code],
     });
   });
 
@@ -365,7 +388,12 @@ function FlightWeatherRow({
   const metricTextClass = (level: ImpactLevel | null) =>
     !level || level === "ok" ? "text-muted-foreground" : impactTextClass(level);
 
-  const badgeEl = (
+  // isLoadingWx 동안엔 impact 가 항상 null 이라 overall 이 "unknown" 으로 판정된다.
+  // 배지·dot 이 이를 그대로 "—"/무채색으로 그리면 실제 미산정(좌표無)과 로딩 중이 구분되지 않아
+  // 로딩이 조금만 길어져도 화면이 "판정 실패"처럼 보인다 — wxEl 과 동일하게 로딩은 Skeleton 으로 분리.
+  const badgeEl = isLoadingWx ? (
+    <Skeleton className="h-5 w-16 shrink-0 rounded-md" />
+  ) : (
     <span
       className={cn(
         "flex h-5 w-16 shrink-0 items-center justify-center rounded-md border text-xs font-medium",
@@ -376,43 +404,33 @@ function FlightWeatherRow({
     </span>
   );
 
-  const dotsEl = (
+  const dotsEl = isLoadingWx ? (
+    <Skeleton className="h-1.5 w-9 shrink-0 rounded-full" />
+  ) : (
     <span className="flex shrink-0 items-center gap-1">
       <span
-        className={cn(
-          "h-1.5 w-1.5 rounded-full",
-          departure.impact
-            ? impactDotClass(departure.impact.overall)
-            : "bg-muted-foreground/30"
-        )}
+        className={cn("h-1.5 w-1.5 rounded-full", sideDotClass(departure))}
+        title={departure.failed ? departure.reason : undefined}
       />
       <span className="h-px w-1 bg-border" />
       <span
-        className={cn(
-          "h-1.5 w-1.5 rounded-full",
-          enroute.impact
-            ? impactDotClass(enroute.impact.overall)
-            : "bg-muted-foreground/30"
-        )}
+        className={cn("h-1.5 w-1.5 rounded-full", sideDotClass(enroute))}
+        title={enroute.failed ? enroute.reason : undefined}
       />
       <span className="h-px w-1 bg-border" />
       <span
-        className={cn(
-          "h-1.5 w-1.5 rounded-full",
-          arrival.impact
-            ? impactDotClass(arrival.impact.overall)
-            : "bg-muted-foreground/30"
-        )}
+        className={cn("h-1.5 w-1.5 rounded-full", sideDotClass(arrival))}
+        title={arrival.failed ? arrival.reason : undefined}
       />
     </span>
   );
 
   const routeEl = (
     <span className="flex min-w-0 items-center gap-2">
-      <span className="font-mono font-medium">
+      <span className="shrink-0 font-mono font-medium">
         {schedule.callsign || "—"}
       </span>
-      <span className="truncate text-muted-foreground">
+      <span className="min-w-0 truncate text-muted-foreground">
         {schedule.departureHeliportId ?? "?"}→
         {schedule.arrivalHeliportId ?? "?"}
       </span>
@@ -456,6 +474,10 @@ function FlightWeatherRow({
             </span>
           </span>
         </>
+      ) : worst.failed ? (
+        <span className="text-warning" title={worst.reason}>
+          {t(WX_UNAVAILABLE)}
+        </span>
       ) : null}
     </span>
   );

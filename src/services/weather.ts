@@ -18,6 +18,13 @@ export interface HourlyWeatherResult {
   sunset: string | null; // "HH:mm" (Asia/Seoul)
 }
 
+export interface HourlyWeatherBatchResult {
+  /** 성공한 지점의 code → 조회 결과. */
+  data: Record<string, HourlyWeatherResult>;
+  /** 실패한 지점의 code → 실패 사유(aipErrorReason 결과, 사유 미포함이면 undefined). */
+  failed: Record<string, string | undefined>;
+}
+
 export const weatherKeys = {
   all: ["weather"] as const,
   point: (lat: number, lon: number, date: string) =>
@@ -67,21 +74,45 @@ export async function fetchHourly(
 }
 
 // 여러 지점 hourly 를 지점별 BE /aip/weather/hourly 조회로 병렬 수집 (BE 단일지점 전용이라 N 회 호출).
-// allSettled 로 한 지점 실패가 보드 전체를 막지 않게 하고, 성공분만 code 로 매핑해 반환.
-// 지점 수 N 은 호출부에서 코드 dedup 되어 소수 + BE 캐시(same-origin)라 호출 부담 작음.
+// 좌표(소수 4자리 반올림)가 같은 지점은 1회만 호출하고 결과를 그 좌표를 쓰는 모든 code 에 되돌린다
+// — 항로 중간지점 역방향 쌍(mid:A>B/mid:B>A)·좌표가 겹치는 헬리포트(다른 code, 동일 좌표) 중복 제거.
+// allSettled 로 한 지점 실패가 보드 전체를 막지 않게 하고, 실패한 code 는 사유(aipErrorReason)와
+// 함께 failed 로 반환한다 — 상류(Open-Meteo) 일일 한도 소진이 원인이라 재시도는 하지 않는다.
 export async function fetchHourlyBatch(
   points: { code: string; lat: number; lon: number }[],
   date: string
-): Promise<Record<string, HourlyWeatherResult>> {
-  if (points.length === 0) return {};
+): Promise<HourlyWeatherBatchResult> {
+  if (points.length === 0) return { data: {}, failed: {} };
+
+  const byCoord = new Map<string, { lat: number; lon: number; codes: string[] }>();
+  for (const p of points) {
+    const key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+    const entry = byCoord.get(key);
+    if (entry) entry.codes.push(p.code);
+    else byCoord.set(key, { lat: p.lat, lon: p.lon, codes: [p.code] });
+  }
+  const coordEntries = [...byCoord.values()];
+
   const settled = await Promise.allSettled(
-    points.map((p) => fetchHourly(p.lat, p.lon, date))
+    coordEntries.map((e) => fetchHourly(e.lat, e.lon, date))
   );
-  const out: Record<string, HourlyWeatherResult> = {};
+
+  const data: Record<string, HourlyWeatherResult> = {};
+  const failed: Record<string, string | undefined> = {};
   settled.forEach((r, i) => {
-    if (r.status === "fulfilled") out[points[i].code] = r.value;
+    const { codes } = coordEntries[i];
+    if (r.status === "fulfilled") {
+      codes.forEach((code) => {
+        data[code] = r.value;
+      });
+    } else {
+      const reason = aipErrorReason(r.reason);
+      codes.forEach((code) => {
+        failed[code] = reason;
+      });
+    }
   });
-  return out;
+  return { data, failed };
 }
 
 export function useHourlyWeather(

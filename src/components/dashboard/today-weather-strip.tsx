@@ -211,8 +211,8 @@ export function TodayWeatherStrip({
     hoveredHour === null ? null : points.find((p) => p.hour === hoveredHour);
 
   return (
-    <div className="flex flex-col gap-1 pb-1">
-      <div className="grid grid-cols-[120px_1fr] items-center gap-2">
+    <div className="@container flex flex-col gap-1 pb-1">
+      <div className="grid grid-cols-1 items-center gap-2 @[520px]:grid-cols-[120px_1fr]">
         <Select
           value={airport.code}
           onValueChange={(code) => {
@@ -231,7 +231,8 @@ export function TodayWeatherStrip({
             ))}
           </SelectContent>
         </Select>
-        <div className="flex items-center justify-end gap-2">
+        {/* 컨트롤 폭 부족 시(모바일 390px) 날짜 네비게이션이 카드 밖으로 잘리지 않도록 줄바꿈 허용 */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {(weather?.sunrise || weather?.sunset) && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {weather?.sunrise && (
