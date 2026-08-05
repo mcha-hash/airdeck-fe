@@ -27,7 +27,7 @@ export interface IcaoFplInput {
   operator?: string | null; // Item 18 OPR/
   regMark?: string | null; // Item 18 REG/
   selcalCode?: string | null; // Item 18 SEL/
-  departureAlternate?: string | null; // Item 18 DEP/
+  departureAlternate?: string | null; // Item 18 TALT/
   otherInfo?: string | null; // Item 18 raw
   endurance?: string | null; // Item 19 E/ — "HHmm"
   personsOnBoard?: number | null; // Item 19 P/
@@ -213,7 +213,7 @@ export function buildIcaoFplMessage(input: IcaoFplInput): string {
   if (trimOrEmpty(input.selcalCode))
     item18Parts.push(`SEL/${trimOrEmpty(input.selcalCode)}`);
   if (trimOrEmpty(input.departureAlternate))
-    item18Parts.push(`DEP/${trimOrEmpty(input.departureAlternate)}`);
+    item18Parts.push(`TALT/${trimOrEmpty(input.departureAlternate)}`);
   if (trimOrEmpty(input.otherInfo))
     item18Parts.push(trimOrEmpty(input.otherInfo));
   fields.push(item18Parts.join(" ") || "0");

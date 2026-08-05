@@ -516,10 +516,10 @@ export function OfpPdfDocument({
           <View style={s.specRow}>
             <Text style={s.specData}>{draft.regMark || "-"}</Text>
             <Text style={s.specData}>{draft.aircraftType}</Text>
-            <Text style={s.specData}>{draft.dewKg}</Text>
-            <Text style={s.specData}>{draft.sowKg}</Text>
+            <Text style={s.specData}>{draft.dewKg ?? "—"}</Text>
+            <Text style={s.specData}>{draft.sowKg ?? "—"}</Text>
             <Text style={s.specData}>{result.perf.mzfwKg}</Text>
-            <Text style={s.specData}>{draft.mtowKg}</Text>
+            <Text style={s.specData}>{draft.mtowKg ?? "—"}</Text>
             <Text style={s.specData}>{result.perf.mldwKg}</Text>
             <Text style={s.specData}>
               {(result.perf.fcr * 100).toFixed(0)}%

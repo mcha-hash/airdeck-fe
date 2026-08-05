@@ -44,9 +44,10 @@ export interface OfpLegDraft {
 export interface OfpDraft {
   aircraftType: string;
   regMark: string;
-  dewKg: number;
-  sowKg: number;
-  mtowKg: number;
+  /** 기체 마스터(wb-aircraft-data)에 등록기호가 없으면 미확정(undefined) — 화면/PDF 는 "—" 표시. */
+  dewKg: number | undefined;
+  sowKg: number | undefined;
+  mtowKg: number | undefined;
   /** 승객 표준체중 (kg) — W&B 계절표준 */
   paxWeightKg: number;
   legs: OfpLegDraft[];
@@ -78,10 +79,14 @@ export function buildOfpDraft(schedules: Schedule[]): OfpDraft {
   const variant = getVariantByReg(regMark)[0];
   const perf = getPerf(DEFAULT_AIRCRAFT_TYPE);
 
-  const dewKg = variant?.basicEmptyWeightKg ?? 0;
+  // 기체 마스터에 등록기호가 없으면 조회 실패 — 폴백 수치(과거 0/6400) 대신 미확정으로 둔다.
+  // 6400 은 실재 HL9609/HL9610 의 MTOW 와 같아 폴백이면 조회 실패가 정상값처럼 보였다.
+  const dewKg = variant?.basicEmptyWeightKg;
   const sowKg =
-    dewKg + COCKPIT_DEFAULT_COUNT * COCKPIT_DEFAULT_KG_PER_PERSON;
-  const mtowKg = variant?.maxGrossWeightKg ?? 6400;
+    dewKg !== undefined
+      ? dewKg + COCKPIT_DEFAULT_COUNT * COCKPIT_DEFAULT_KG_PER_PERSON
+      : undefined;
+  const mtowKg = variant?.maxGrossWeightKg;
 
   const seasonDate = sorted[0]?.flightDate;
   const paxWeightKg =
@@ -109,8 +114,15 @@ export function buildOfpDraft(schedules: Schedule[]): OfpDraft {
   return { aircraftType: DEFAULT_AIRCRAFT_TYPE, regMark, dewKg, sowKg, mtowKg, paxWeightKg, legs };
 }
 
-/** 드래프트 → 계산 엔진 입력 */
+/**
+ * 드래프트 → 계산 엔진 입력.
+ * SOW/MTOW 가 미확정(기체 제원 조회 실패)이면 계산 자체를 막는다 — ZFW/TOW/LDW 등
+ * 모든 하위 계산이 SOW 에, 초과 판정이 MTOW 에 의존하므로 잘못된 판정을 만들 바엔 차단한다.
+ */
 export function draftToCalcInput(draft: OfpDraft): OfpCalcInput {
+  if (draft.sowKg === undefined || draft.mtowKg === undefined) {
+    throw new Error(`기체 제원 미등록: ${draft.regMark || "등록기호 없음"}`);
+  }
   return {
     aircraftType: draft.aircraftType,
     sowKg: draft.sowKg,

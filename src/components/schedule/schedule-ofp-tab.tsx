@@ -126,6 +126,11 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   );
   const mixedAircraft = distinctAircraft.size > 1;
 
+  // 기체 제원 미등록 — wb-aircraft-data 마스터에 등록기호가 없어 DEW/MTOW 조회 실패.
+  // draftToCalcInput 이 이 경우 throw 하므로 calcError 도 함께 세팅된다.
+  const specMissing =
+    !!draft && (draft.dewKg === undefined || draft.mtowKg === undefined);
+
   // 확정된 연결편의 tripId = ofpId. 다편(trip)은 리스트의 "연결편 확정"으로만 묶는다.
   const tripOfpId = legs.find((s) => s.tripId)?.tripId;
   // 단독 운항: 확정 없이 'PDF 작성' 시 즉석 생성한 OFP id (스케줄 trip refetch 전까지의 브릿지).
@@ -269,24 +274,52 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
               </TooltipContent>
             </Tooltip>
           )}
+          {specMissing && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge
+                  variant="outline"
+                  className="gap-1 bg-destructive/10 text-destructive border-destructive/30"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  {t({ ko: "기체 제원 미등록", en: "Aircraft spec missing" })}
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent {...tip}>
+                {t({
+                  ko: `${draft?.regMark || "등록기호 없음"}의 W&B 제원(DEW/MTOW)이 기체 마스터에 등록되어 있지 않습니다. 확인 후 다시 시도하세요.`,
+                  en: `W&B specs (DEW/MTOW) for ${draft?.regMark || "unregistered"} are not registered in the aircraft master. Please check and try again.`,
+                })}
+              </TooltipContent>
+            </Tooltip>
+          )}
         </div>
 
         {!readOnly && !isEmptyState && (
           <div className="flex items-center gap-2">
             {(() => {
               const pdfDisabled =
-                !!calcError || mixedAircraft || isEmptyState || !draft;
+                !!calcError ||
+                mixedAircraft ||
+                specMissing ||
+                isEmptyState ||
+                !draft;
               const reason = mixedAircraft
                 ? t({
                     ko: "기체가 서로 다른 스케줄이 섞여 있습니다. OFP는 단일 기체만 지원합니다.",
                     en: "Selected schedules use different aircraft. An OFP covers a single aircraft.",
                   })
-                : calcError
+                : specMissing
                   ? t({
-                      ko: "계산 오류로 생성할 수 없습니다.",
-                      en: "Cannot generate due to a calculation error.",
+                      ko: "기체 제원이 미등록되어 생성할 수 없습니다.",
+                      en: "Cannot generate: aircraft spec is not registered.",
                     })
-                  : null;
+                  : calcError
+                    ? t({
+                        ko: "계산 오류로 생성할 수 없습니다.",
+                        en: "Cannot generate due to a calculation error.",
+                      })
+                    : null;
               const btn = (
                 <Button
                   type="button"
@@ -448,7 +481,14 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                 className="flex items-center gap-1 rounded-md border border-border bg-muted/30 px-2 py-0.5"
               >
                 <span className="text-xs text-muted-foreground">{label}</span>
-                <span className="text-xs font-mono font-medium">{value}</span>
+                <span
+                  className={cn(
+                    "text-xs font-mono font-medium",
+                    value === undefined && "text-destructive",
+                  )}
+                >
+                  {value ?? "—"}
+                </span>
               </div>
             ))}
             <span className="text-xs text-muted-foreground/60">

@@ -777,16 +777,10 @@ export function CrewScheduleDetailPanel({
               const yearlyPlanned = flightHours?.yearlyPlanned ?? 0;
               const monthly = monthlyCompleted + monthlyPlanned;
               const total = yearlyCompleted + yearlyPlanned;
-              const monthlySegs = fdpSegments(
-                monthlyCompleted,
-                monthlyPlanned,
-                FDP_LIMITS.monthly,
-              );
-              const yearlySegs = fdpSegments(
-                yearlyCompleted,
-                yearlyPlanned,
-                FDP_LIMITS.yearly,
-              );
+              const { segments: monthlySegs, limitMarkerPct: monthlyLimitMarkerPct } =
+                fdpSegments(monthlyCompleted, monthlyPlanned, FDP_LIMITS.monthly);
+              const { segments: yearlySegs, limitMarkerPct: yearlyLimitMarkerPct } =
+                fdpSegments(yearlyCompleted, yearlyPlanned, FDP_LIMITS.yearly);
 
               // Next Available 계산 — CANCELED 제외, 배정 스케줄 중 flightDate+eta 가 가장 큰(최신) 운항.
               // BE LocalTime 은 "HH:mm:ss" 가 올 수 있어 formatLocalTime 으로 "HH:mm" 정규화 필수
@@ -883,7 +877,7 @@ export function CrewScheduleDetailPanel({
                       </div>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <div className="flex h-2 rounded-full bg-muted overflow-hidden cursor-help">
+                          <div className="relative flex h-2 rounded-full bg-muted overflow-hidden cursor-help">
                             {monthlySegs.map((s) => (
                               <div
                                 key={s.key}
@@ -891,6 +885,12 @@ export function CrewScheduleDetailPanel({
                                 style={{ width: `${s.width}%` }}
                               />
                             ))}
+                            {monthlyLimitMarkerPct != null && (
+                              <div
+                                className="absolute top-0 bottom-0 w-px bg-foreground/50 pointer-events-none"
+                                style={{ left: `${monthlyLimitMarkerPct}%` }}
+                              />
+                            )}
                           </div>
                         </TooltipTrigger>
                         <TooltipContent
@@ -941,7 +941,7 @@ export function CrewScheduleDetailPanel({
                       </div>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <div className="flex h-2 rounded-full bg-muted overflow-hidden cursor-help">
+                          <div className="relative flex h-2 rounded-full bg-muted overflow-hidden cursor-help">
                             {yearlySegs.map((s) => (
                               <div
                                 key={s.key}
@@ -949,6 +949,12 @@ export function CrewScheduleDetailPanel({
                                 style={{ width: `${s.width}%` }}
                               />
                             ))}
+                            {yearlyLimitMarkerPct != null && (
+                              <div
+                                className="absolute top-0 bottom-0 w-px bg-foreground/50 pointer-events-none"
+                                style={{ left: `${yearlyLimitMarkerPct}%` }}
+                              />
+                            )}
                           </div>
                         </TooltipTrigger>
                         <TooltipContent
