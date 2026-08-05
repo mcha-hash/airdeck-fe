@@ -1,11 +1,14 @@
 /**
  * 승무원 스케줄 타임라인 — staging ghost(원본 자국) → staged bar(대기 위치) 연결 화살표 경로.
  *
- * 두 사각형의 "마주보는 경계점"을 이어 SVG 곡선을 그린다. 다만 같은 행에서 이동량이
- * 바 너비보다 작아 두 사각형이 크게 겹치면 이 전제(서로 떨어진 사각형)가 깨진다 —
- * 겹칠 때는 "먼 쪽 경계"(ghost)와 "가까운 쪽 경계"(bar)가 자리를 바꿔버려 경계점이
- * 실제 이동 방향과 반대로 뒤집힌다. 이 경우 경계점 대신 두 바 상단을 살짝 띄운 지점을
- * 이어 방향을 보존한다.
+ * 기단 스케줄(fleet-schedule-timeline-view)과 동일한 표현 컨벤션을 따른다:
+ * ghost "중심" 에서 출발해 bar 경계까지 "직선" 으로 잇고, 끝에 화살촉을 붙인다.
+ *
+ * 다만 같은 행에서 이동량이 바 너비보다 작으면 두 사각형이 크게 겹쳐, bar 경계점이
+ * 시작점(ghost 중심) 뒤쪽에 잡히면서 화살표가 실제 이동과 반대 방향을 가리킨다
+ * (예: 너비 200 바를 오른쪽으로 20 옮기면 경계점 x=20 < 시작점 x=100).
+ * 이때는 경계점 대신 bar 중심을 끝점으로 삼아 방향을 보존한다 — 화살촉이 바 안쪽에
+ * 놓이지만 직선·중심 출발이라는 표현 규칙은 그대로 유지된다.
  */
 
 export interface StagedArrowRect {
@@ -32,7 +35,7 @@ function rectEdgePoint(
   return { x: cx + dx * scale, y: cy + dy * scale };
 }
 
-/** ghost → bar 화살표의 SVG path `d`. 거의 제자리(6px 미만)면 null(생략). */
+/** ghost → bar 화살표의 SVG path `d`(직선). 거의 제자리(6px 미만)면 null(생략). */
 export function computeStagedArrowPath(
   ghost: StagedArrowRect,
   bar: StagedArrowRect,
@@ -42,31 +45,17 @@ export function computeStagedArrowPath(
   const bcx = bar.left + bar.width / 2;
   const bcy = bar.top + bar.height / 2;
 
-  // 양끝 모두 사각형 "테두리" 지점에서 시작·종료 — 중심에서 출발하면 선이
-  // 고스트 안쪽에 파묻혀 짧게 잘린 것처럼 보인다.
-  let sp = rectEdgePoint(gcx, gcy, ghost.width / 2, ghost.height / 2, bcx, bcy);
-  let ep = rectEdgePoint(bcx, bcy, bar.width / 2, bar.height / 2, gcx, gcy);
+  const moveX = bcx - gcx;
+  const moveY = bcy - gcy;
+  if (Math.hypot(moveX, moveY) < 6) return null; // 거의 제자리면 화살표가 지저분하기만 하다
 
-  // 겹침 뒤집힘 감지: "경계점 벡터"(sp→ep)와 "실제 중심 이동 벡터"(ghost 중심→bar 중심)의
-  // 내적이 음수면 두 벡터가 반대 방향 — 겹쳐서 경계점이 교차한 것이다(정상 케이스라면
-  // 항상 같은 방향을 가리켜야 한다). 이때는 경계점 대신 두 바 상단을 살짝 띄운 지점을
-  // 이어 실제 이동 방향과 이동량을 그대로 보존한다.
-  const edgeDot = (ep.x - sp.x) * (bcx - gcx) + (ep.y - sp.y) * (bcy - gcy);
-  if (edgeDot < 0) {
-    const hopY = Math.min(ghost.top, bar.top) - 10;
-    sp = { x: gcx, y: hopY };
-    ep = { x: bcx, y: hopY };
-  }
+  // 시작은 ghost 중심(fleet 컨벤션), 끝은 bar 경계 — 화살촉이 바 모서리에 닿는다.
+  const ep = rectEdgePoint(bcx, bcy, bar.width / 2, bar.height / 2, gcx, gcy);
 
-  const dx = ep.x - sp.x;
-  const dy = ep.y - sp.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist < 6) return null; // 거의 제자리면 화살표가 지저분하기만 하다
+  // 겹침 뒤집힘 감지: 그린 벡터(시작→끝)가 실제 이동 벡터와 반대(내적 음수)면
+  // 경계점이 시작점 뒤에 잡힌 것이므로 bar 중심을 끝점으로 쓴다.
+  const flipped = (ep.x - gcx) * moveX + (ep.y - gcy) * moveY < 0;
+  const end = flipped ? { x: bcx, y: bcy } : ep;
 
-  // 진행 방향의 수직으로 제어점을 띄워 완만한 호를 만든다 — 직선이면
-  // 사이의 휴식 해칭·격자선과 섞여 읽히지 않는다. 곡률은 거리에 비례(상한 28px).
-  const bow = Math.min(28, dist * 0.18);
-  const cx = (sp.x + ep.x) / 2 + (-dy / dist) * bow;
-  const cy = (sp.y + ep.y) / 2 + (dx / dist) * bow;
-  return `M ${sp.x} ${sp.y} Q ${cx} ${cy} ${ep.x} ${ep.y}`;
+  return `M ${gcx} ${gcy} L ${end.x} ${end.y}`;
 }

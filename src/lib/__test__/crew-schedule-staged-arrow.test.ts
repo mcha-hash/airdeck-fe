@@ -1,20 +1,49 @@
 import { computeStagedArrowPath } from "../crew-schedule-staged-arrow";
 
-// path `d` 에서 시작점(M x y)과 끝점(Q ... ex ey)의 x 좌표만 추출 — 방향 검증용.
-function parseStartEndX(d: string): { startX: number; endX: number } {
-  const parts = d.split(/\s+/);
-  const startX = Number(parts[1]);
-  const endX = Number(parts[parts.length - 2]);
-  return { startX, endX };
+// path `d`("M sx sy L ex ey") 에서 시작점·끝점 좌표 추출 — 방향 검증용.
+function parseEnds(d: string): {
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+} {
+  const [, sx, sy, , ex, ey] = d.split(/\s+/);
+  return {
+    startX: Number(sx),
+    startY: Number(sy),
+    endX: Number(ex),
+    endY: Number(ey),
+  };
 }
 
 describe("computeStagedArrowPath", () => {
+  test("직선(L)으로 그리고 ghost 중심에서 출발한다 — 기단 스케줄 컨벤션", () => {
+    const ghost = { left: 0, top: 0, width: 200, height: 30 };
+    const bar = { left: 250, top: 200, width: 200, height: 30 };
+    const d = computeStagedArrowPath(ghost, bar);
+    expect(d).not.toBeNull();
+    // 곡선(Q) 이 아니라 직선(L)
+    expect(d).toContain(" L ");
+    expect(d).not.toContain("Q");
+    // 시작점 = ghost 중심 (경계점이 아님)
+    const { startX, startY } = parseEnds(d as string);
+    expect(startX).toBe(100);
+    expect(startY).toBe(15);
+  });
+
+  test("떨어진 사각형 — 끝점은 bar 경계에 닿는다", () => {
+    const ghost = { left: 0, top: 0, width: 200, height: 30 };
+    const bar = { left: 250, top: 200, width: 200, height: 30 };
+    // bar 중심(350,215)에서 ghost 중심(100,15) 방향의 경계점
+    expect(computeStagedArrowPath(ghost, bar)).toBe("M 100 15 L 331.25 200");
+  });
+
   test("같은 행, 오른쪽으로 살짝 이동 → 화살표가 오른쪽을 향한다", () => {
     const ghost = { left: 0, top: 0, width: 200, height: 30 };
     const bar = { left: 20, top: 0, width: 200, height: 30 }; // 바 너비(200)보다 작은 20px 이동
     const d = computeStagedArrowPath(ghost, bar);
     expect(d).not.toBeNull();
-    const { startX, endX } = parseStartEndX(d as string);
+    const { startX, endX } = parseEnds(d as string);
     expect(endX).toBeGreaterThan(startX);
   });
 
@@ -23,19 +52,15 @@ describe("computeStagedArrowPath", () => {
     const bar = { left: 0, top: 0, width: 200, height: 30 };
     const d = computeStagedArrowPath(ghost, bar);
     expect(d).not.toBeNull();
-    const { startX, endX } = parseStartEndX(d as string);
+    const { startX, endX } = parseEnds(d as string);
     expect(endX).toBeLessThan(startX);
   });
 
-  test("다른 행으로 크게 이동 → 경계점 기반 기존 동작을 유지한다(회귀 방지)", () => {
+  test("크게 겹칠 때는 경계점 대신 bar 중심을 끝점으로 써 방향을 보존한다", () => {
     const ghost = { left: 0, top: 0, width: 200, height: 30 };
-    const bar = { left: 250, top: 200, width: 200, height: 30 }; // 겹치지 않는 먼 사각형
-    const d = computeStagedArrowPath(ghost, bar);
-    // 겹치지 않을 때는 뒤집힘 보정이 개입하지 않아야 하므로, 경계점 알고리즘 그대로의
-    // 좌표(사각형 테두리 지점)가 나와야 한다.
-    expect(d).toBe(
-      "M 118.75 30 Q 207.50853866847612 136.86432666440484 331.25 200",
-    );
+    const bar = { left: 20, top: 0, width: 200, height: 30 };
+    // 경계점을 그대로 쓰면 x=20 으로 시작점(100) 뒤에 잡혀 화살표가 반대를 가리킨다.
+    expect(computeStagedArrowPath(ghost, bar)).toBe("M 100 15 L 120 15");
   });
 
   test("거의 제자리 → 화살표를 생략한다(null)", () => {

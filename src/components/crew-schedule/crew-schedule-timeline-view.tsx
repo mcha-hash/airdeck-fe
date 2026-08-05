@@ -2164,14 +2164,14 @@ export function CrewScheduleTimelineView({
                     {/* warning 계열 화살촉 — ghost/staged 바와 동일 색상 언어(warning 토큰) */}
                     <marker
                       id="crew-staged-arrowhead"
-                      markerWidth="10"
-                      markerHeight="10"
-                      refX="8"
-                      refY="4"
+                      markerWidth="8"
+                      markerHeight="8"
+                      refX="6"
+                      refY="3"
                       orient="auto"
                       markerUnits="userSpaceOnUse"
                     >
-                      <path d="M0,0 L8,4 L0,8 Z" className="fill-warning" />
+                      <path d="M0,0 L6,3 L0,6 Z" className="fill-warning" />
                     </marker>
                   </defs>
                   {arrowLines.map((l) => (
@@ -2180,9 +2180,9 @@ export function CrewScheduleTimelineView({
                       d={l.d}
                       fill="none"
                       className="stroke-warning"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeDasharray="6 4"
+                      strokeWidth={1.5}
+                      strokeDasharray="5 3"
+                      strokeOpacity={0.7}
                       markerEnd="url(#crew-staged-arrowhead)"
                     />
                   ))}
