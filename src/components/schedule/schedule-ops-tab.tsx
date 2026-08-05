@@ -94,6 +94,9 @@ interface ScheduleOpsTabProps {
   onLandingCountChange: (v: string) => void;
   /** BE 에 저장된 원본 이착륙 수행자·횟수 (dirty 추적용, "시간 기록" 버튼 활성 판정에 사용) */
   savedTakeoffBy: string;
+  /** 이착륙 수행자 기본값(기장 사번) — 저장값이 없고 이 값 그대로면 사용자가 확인한 게 아니라
+   *  dirty 로 보지 않는다(확인 없이 들어간 기본값이 저장되지 않도록). */
+  defaultPerformerBy?: string;
   savedTakeoffCount: string;
   savedLandingBy: string;
   savedLandingCount: string;
@@ -205,6 +208,7 @@ export function ScheduleOpsTab({
   onLandingByChange,
   onLandingCountChange,
   savedTakeoffBy,
+  defaultPerformerBy = "",
   savedTakeoffCount,
   savedLandingBy,
   savedLandingCount,
@@ -367,9 +371,13 @@ export function ScheduleOpsTab({
   // 이착륙 수행자·횟수도 같은 버튼(시간 기록)으로 저장되므로 dirty 판정에 포함.
   const atdDirty = atd !== savedAtd;
   const ataDirty = ata !== savedAta;
-  const takeoffByDirty = takeoffBy !== savedTakeoffBy;
+  const takeoffByDirty =
+    takeoffBy !== savedTakeoffBy &&
+    !(!savedTakeoffBy && takeoffBy === defaultPerformerBy);
   const takeoffCountDirty = takeoffCount !== savedTakeoffCount;
-  const landingByDirty = landingBy !== savedLandingBy;
+  const landingByDirty =
+    landingBy !== savedLandingBy &&
+    !(!savedLandingBy && landingBy === defaultPerformerBy);
   const landingCountDirty = landingCount !== savedLandingCount;
   const hasTimesChange =
     atdDirty ||

@@ -337,6 +337,10 @@ export function ScheduleDetailPanel({
   const [briefingTime, setBriefingTime] = React.useState("");
   const dutyReportTouchedRef = React.useRef(false);
   const briefingTouchedRef = React.useRef(false);
+  // 이착륙 수행자는 기장을 기본값으로 미리 채워 보여주되, 사용자가 직접 손댄 경우에만
+  // 저장한다 — 확인 없이 들어간 기본값이 서버에 기록되지 않도록. (출두·브리핑과 동일 패턴)
+  const takeoffByTouchedRef = React.useRef(false);
+  const landingByTouchedRef = React.useRef(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
@@ -379,6 +383,8 @@ export function ScheduleDetailPanel({
       setDutyReportTime("");
       setBriefingTime("");
       dutyReportTouchedRef.current = false;
+      takeoffByTouchedRef.current = false;
+      landingByTouchedRef.current = false;
       briefingTouchedRef.current = false;
       setNextStatus("PLANNED");
       setCancelReason("");
@@ -389,6 +395,11 @@ export function ScheduleDetailPanel({
     if (src) {
       setFormErrors({});
       const fb = fallbackSchedule;
+      // 이 편의 기장(role=C) 사번 — 이착륙 수행자 기본값으로 쓴다.
+      const picEmployeeNo =
+        (schedule?.crew ?? fb?.crew ?? []).find(
+          (c) => (c.role ?? "").toUpperCase() === "C",
+        )?.crewId ?? "";
       setForm({
         aircraftId: schedule?.aircraftId || fb?.aircraftId || "",
         departureHeliportId:
@@ -414,12 +425,14 @@ export function ScheduleDetailPanel({
           (fb?.divertedYn ? fb.arrivalHeliportId : "") ??
           "",
         divertReason: schedule?.divertReason ?? fb?.divertReason ?? "",
-        takeoffBy: schedule?.takeoffBy ?? fb?.takeoffBy ?? "",
+        // 이착륙 수행자 미기록이면 기장(role=C)을 기본값으로 채운다 — 대부분 기장이
+        // 수행하므로 입력 부담을 줄인다. 저장된 값이 있으면 그것이 우선.
+        takeoffBy: schedule?.takeoffBy ?? fb?.takeoffBy ?? picEmployeeNo,
         takeoffCount:
           (schedule?.takeoffCount ?? fb?.takeoffCount) != null
             ? String(schedule?.takeoffCount ?? fb?.takeoffCount)
             : "",
-        landingBy: schedule?.landingBy ?? fb?.landingBy ?? "",
+        landingBy: schedule?.landingBy ?? fb?.landingBy ?? picEmployeeNo,
         landingCount:
           (schedule?.landingCount ?? fb?.landingCount) != null
             ? String(schedule?.landingCount ?? fb?.landingCount)
@@ -430,6 +443,8 @@ export function ScheduleDetailPanel({
       setEngineOn(formatLocalTime(schedule?.engineOn ?? fb?.engineOn));
       setEngineOff(formatLocalTime(schedule?.engineOff ?? fb?.engineOff));
       dutyReportTouchedRef.current = false;
+      takeoffByTouchedRef.current = false;
+      landingByTouchedRef.current = false;
       briefingTouchedRef.current = false;
       const status = schedule?.status ?? fb?.status;
       const normalizedCurrent = status
@@ -792,13 +807,13 @@ export function ScheduleDetailPanel({
     const mutationBody: OperationPatchRequest = {};
     if (atdDirty) mutationBody.atd = parseLocalTime(atd);
     if (ataDirty) mutationBody.ata = parseLocalTime(ata);
-    if (form.takeoffBy !== savedTakeoffBy)
+    if (takeoffByTouchedRef.current && form.takeoffBy !== savedTakeoffBy)
       mutationBody.takeoffBy = form.takeoffBy || null;
     if (form.takeoffCount !== savedTakeoffCount)
       mutationBody.takeoffCount = form.takeoffCount
         ? Number(form.takeoffCount)
         : null;
-    if (form.landingBy !== savedLandingBy)
+    if (landingByTouchedRef.current && form.landingBy !== savedLandingBy)
       mutationBody.landingBy = form.landingBy || null;
     if (form.landingCount !== savedLandingCount)
       mutationBody.landingCount = form.landingCount
@@ -1690,13 +1705,24 @@ export function ScheduleDetailPanel({
                   }
                   takeoffBy={form.takeoffBy}
                   takeoffCount={form.takeoffCount}
-                  onTakeoffByChange={(v) => update({ takeoffBy: v })}
+                  onTakeoffByChange={(v) => {
+                    takeoffByTouchedRef.current = true;
+                    update({ takeoffBy: v });
+                  }}
                   onTakeoffCountChange={(v) => update({ takeoffCount: v })}
                   landingBy={form.landingBy}
                   landingCount={form.landingCount}
-                  onLandingByChange={(v) => update({ landingBy: v })}
+                  onLandingByChange={(v) => {
+                    landingByTouchedRef.current = true;
+                    update({ landingBy: v });
+                  }}
                   onLandingCountChange={(v) => update({ landingCount: v })}
                   savedTakeoffBy={schedule?.takeoffBy ?? ""}
+                  defaultPerformerBy={
+                    (schedule?.crew ?? []).find(
+                      (c) => (c.role ?? "").toUpperCase() === "C",
+                    )?.crewId ?? ""
+                  }
                   savedTakeoffCount={
                     schedule?.takeoffCount != null
                       ? String(schedule.takeoffCount)
