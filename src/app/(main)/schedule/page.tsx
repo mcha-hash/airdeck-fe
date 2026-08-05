@@ -49,7 +49,12 @@ function SchedulePageInner() {
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
   const searchParams = useSearchParams();
-  const [leftPanelWidth, setLeftPanelWidth] = React.useState(60);
+  // 선택 없음일 때 좌측 목록(테이블)에 더 넓은 폭을 준다 — 우측 "선택된 스케줄 없음"
+  // 플레이스홀더가 40%(약 580px/1440)를 차지하던 낭비를 줄이고, 12개 컬럼 테이블이
+  // 읽을 수 있는 폭을 확보한다. 사용자가 드래그로 직접 조절하면(userResizedWidth)
+  // 그 뒤로는 선택 상태 전환에 따른 자동 조정을 멈춘다.
+  const [leftPanelWidth, setLeftPanelWidth] = React.useState(70);
+  const userResizedWidth = React.useRef(false);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [isCreating, setIsCreating] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"card" | "grid" | "date">(
@@ -60,6 +65,14 @@ function SchedulePageInner() {
   const [filters, setFilters] = React.useState<ScheduleFilters>(() => ({
     dateRange: getPresetRange("next7"),
   }));
+
+  // 선택 상태 전환에 맞춰 좌/우 분할을 재조정 — 선택 없음(70:30)일 때 목록 폭을
+  // 넓히고, 선택되면 상세 패널이 정상 폭(60:40)을 되찾게 한다. 사용자가 직접
+  // 드래그한 뒤에는 이 자동 조정을 멈춰 수동 조절을 존중한다.
+  React.useEffect(() => {
+    if (userResizedWidth.current) return;
+    setLeftPanelWidth(selectedId ? 60 : 70);
+  }, [selectedId]);
 
   // 외부 진입 (?id=...&date=YYYY-MM-DD) 변경 시 선택 + 날짜 필터 동기화.
   // - dashboard timeline → /schedule?id=...&date=... 로 들어올 때 그 날짜의
@@ -418,7 +431,7 @@ function SchedulePageInner() {
   const selectedSchedule = schedules.find((s) => s.id === selectedId);
 
   const isMobileView = useIsMobileView();
-  // 모바일(<768px)에서는 카드 뷰로 강제. 데스크톱은 viewMode state 그대로.
+  // 모바일(<1024px)에서는 카드 뷰로 강제. 데스크톱은 viewMode state 그대로.
   const effectiveViewMode = isMobileView === true ? "card" : viewMode;
 
   // ── 공유 JSX const ─────────────────────────────────────────────────────────
@@ -548,7 +561,7 @@ function SchedulePageInner() {
       />
       <div className="flex-1 overflow-hidden">
         {isMobileView === true ? (
-          // 모바일(<768px): 리스트 항상 렌더 + 디테일 오버레이.
+          // 모바일(<1024px): 리스트 항상 렌더 + 디테일 오버레이.
           // - leftPanelJsx(리스트) 항상 mount → 스크롤/상태 보존.
           // - showDetail → detailPanelJsx 를 z-20 슬라이드인 오버레이로 렌더.
           //   (리스트 thead 가 sticky z-20 이라 z-10 이면 헤더가 디테일 위로 비침 → z-20 + 후순위 DOM 으로 덮음)
@@ -569,7 +582,10 @@ function SchedulePageInner() {
           // 데스크톱(undefined=SSR 기본 포함): 기존 ResizablePanel 레이아웃 그대로.
           <ResizablePanel
             leftPanelWidth={leftPanelWidth}
-            onResize={setLeftPanelWidth}
+            onResize={(width) => {
+              userResizedWidth.current = true;
+              setLeftPanelWidth(width);
+            }}
             minWidth={30}
             maxWidth={70}
             rightMinWidthPx={400}

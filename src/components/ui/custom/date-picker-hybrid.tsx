@@ -13,6 +13,7 @@ import {
 import { Calendar as CalendarIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/layout/language-provider";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -55,6 +56,8 @@ export function DatePickerHybrid({
   disabled = false,
   id,
 }: DatePickerProps) {
+  const { t } = useLanguage();
+
   // --- 상태 관리 ---
   const [inputValue, setInputValue] = React.useState("");
   const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
@@ -207,8 +210,9 @@ export function DatePickerHybrid({
             className="h-6 w-6 mr-2 text-muted-foreground hover:bg-chart-1"
             tabIndex={-1} // 탭 이동 제외 (Input 우선)
             disabled={disabled}
+            aria-label={t({ ko: "날짜 선택", en: "Pick a date" })}
           >
-            <CalendarIcon className="h-4 w-4" />
+            <CalendarIcon className="h-4 w-4" aria-hidden="true" />
           </Button>
         </PopoverTrigger>
 

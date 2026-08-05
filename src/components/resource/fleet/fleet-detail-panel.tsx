@@ -413,7 +413,7 @@ export function FleetDetailPanel({
                                   "border-none px-2 py-0 h-5 text-xs uppercase"
                                 )}
                               >
-                                {currentStatus}
+                                {statusLabel(t, currentInfo.label)}
                               </Badge>
                             </div>
                           </SelectValue>
@@ -433,7 +433,7 @@ export function FleetDetailPanel({
                                       "border-none px-2 py-0 h-5 text-xs uppercase"
                                     )}
                                   >
-                                    {status}
+                                    {statusLabel(t, info.label)}
                                   </Badge>
                                 </div>
                               </SelectItem>

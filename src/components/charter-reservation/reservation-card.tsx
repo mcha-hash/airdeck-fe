@@ -161,12 +161,15 @@ export function ReservationCard({
       onClick={() => onSelect(reservation)}
     >
       <CardContent className="p-3 space-y-1.5">
-        {/* 헤더 한 줄: companyName(좌측 flex-1) + 우측 메타 배지 그룹 */}
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-sm font-semibold truncate flex-1 min-w-0">
+        {/* 헤더: 카드 폭이 넓으면(@480px+) 한 줄(companyName flex-1 + 우측 배지 그룹),
+            좁으면 companyName 전체 폭 확보를 위해 배지 그룹을 다음 줄로 내린다.
+            부모 reservation-list-panel.tsx 의 @container 를 기준으로 카드 자신의 폭이 아닌
+            패널 폭을 측정하지만, 카드가 패널 폭에 거의 맞춰 렌더링되므로 실질적으로 동일하다. */}
+        <div className="flex flex-col @[480px]:flex-row @[480px]:items-center gap-1 @[480px]:gap-2 min-w-0">
+          <span className="text-sm font-semibold truncate min-w-0 @[480px]:flex-1">
             {companyName || reservation.companyId || "-"}
           </span>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 flex-wrap @[480px]:flex-nowrap @[480px]:shrink-0">
             <span className="text-xs font-mono text-muted-foreground">
               {reservation.contractNo || "-"}
             </span>
@@ -232,7 +235,7 @@ export function ReservationCard({
             <span className="font-medium text-foreground">
               {reservation.passengerCount ?? 0}
             </span>
-            <span className="hidden sm:inline">{t({ ko: "명", en: "Pax" })}</span>
+            <span className="hidden @[480px]:inline">{t({ ko: "명", en: "Pax" })}</span>
           </div>
           {/* Segs */}
           <div
@@ -244,7 +247,7 @@ export function ReservationCard({
             <span className="font-medium text-foreground">
               {scheduleCount}
             </span>
-            <span className="hidden sm:inline">{t({ ko: "편", en: "Segs" })}</span>
+            <span className="hidden @[480px]:inline">{t({ ko: "편", en: "Segs" })}</span>
           </div>
           {/* createdAt */}
           {reservation.createdAt ? (

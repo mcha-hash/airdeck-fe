@@ -425,19 +425,25 @@ export function ScheduleListPanel({
   }
 
   // PIC/SIC 등 좌석별 승무원 이름 셀 — crew master 에서 이름 lookup (없으면 crewId mono).
+  // max-w 56px — 기체/노선/일자 컬럼에 min-width 하한을 새로 배정하면서 확보한 폭을
+  // 이 컬럼에서 회수한 값(§ 테이블 폭 예산). 한글 이름 3음절(예: "김정훈")은 이 폭 안에서
+  // 그대로 보이고, 그 이상만 ellipsis 로 축약된다.
   const renderCrewByRole = (schedule: Schedule, role: "C" | "F") => {
     const member = findCrewBySeat(schedule.crew, role);
     if (!member?.crewId) {
       return <span className="text-muted-foreground text-xs">-</span>;
     }
     const master = crewById.get(member.crewId);
+    const label = master?.crewName ?? member.crewId;
     return (
-      <span className="text-xs">
-        {master?.crewName ?? (
-          <span className="font-mono text-muted-foreground">
-            {member.crewId}
-          </span>
+      <span
+        className={cn(
+          "block max-w-[56px] truncate text-xs",
+          !master?.crewName && "font-mono text-muted-foreground",
         )}
+        title={label}
+      >
+        {label}
       </span>
     );
   };
@@ -799,15 +805,35 @@ export function ScheduleListPanel({
     },
     {
       header: t({ ko: "기체", en: "Aircraft" }),
-      accessorKey: "aircraftId",
-      cellClassName: "whitespace-nowrap",
+      // 운항 식별 핵심 컬럼 — min-width(하한)는 반드시 <td> 자체(cellClassName)에 걸어야
+      // 컬럼 폭 계산에 반영된다. 접힘 애니메이션용 내부 wrapper 가 display:grid+
+      // overflow:hidden 이라 그 안쪽 <span>의 min-width 는 intrinsic width 기여가 0으로
+      // 잘려 테이블에 전달되지 않는다(overflow:hidden 요소는 스크롤 컨테이너 취급).
+      // span 에는 비정상적으로 긴 값 대비 ceiling(max-width)만 남긴다.
+      cell: (schedule) => (
+        <span
+          className="block max-w-[160px] truncate font-mono"
+          title={schedule.aircraftId ?? undefined}
+        >
+          {schedule.aircraftId ?? "-"}
+        </span>
+      ),
+      cellClassName: "whitespace-nowrap min-w-[90px]",
     },
     {
       header: t({ ko: "노선", en: "Route" }),
       // 회항(divertedYn) 시 도착지가 변경된 것이므로 노선 셀에 회항 배지 + 사유 Tooltip.
+      // 운항 식별 핵심 컬럼 — min-width(하한)는 <td>(cellClassName)에 배정한다(위 기체
+      // 컬럼과 동일 원칙 — span min-width 는 접힘 wrapper의 overflow:hidden 에 막혀
+      // 컬럼 폭 계산에 반영되지 않는다). "RKSS → RKSW" 11자 + 셀 좌우 패딩(px-3×2=24px)
+      // 이 font-scale 1.286(앱 최대 프리셋 18px)에서도 통째로 보이도록 계산한 폭
+      // (116.1px + 24px ≈ 140px, 여유 포함 144px).
       cell: (schedule) => (
         <span className="inline-flex items-center gap-1.5">
-          <span>
+          <span
+            className="max-w-[220px] truncate"
+            title={`${schedule.departureHeliportId ?? "-"} → ${schedule.arrivalHeliportId ?? "-"}`}
+          >
             {schedule.departureHeliportId ?? "-"} →{" "}
             {schedule.arrivalHeliportId ?? "-"}
           </span>
@@ -844,22 +870,33 @@ export function ScheduleListPanel({
           )}
         </span>
       ),
-      cellClassName: "font-medium whitespace-nowrap",
+      cellClassName: "font-medium whitespace-nowrap min-w-[144px]",
     },
     {
       header: t({ ko: "일자", en: "Date" }),
+      // 운항 식별 핵심 컬럼 — min-width(하한)는 <td>(cellClassName)에 배정한다(위 기체/노선
+      // 컬럼과 동일 원칙). flightDate 는 항상 YYYY-MM-DD 고정 10자라(기체/노선과 달리
+      // 가변 길이 데이터가 아님) truncate 안전판은 두지 않는다. "2026-08-05" + 셀 좌우
+      // 패딩(24px)이 font-scale 1.286(앱 최대 프리셋 18px)에서도 통째로 보이도록 계산한
+      // 폭(103.8px + 24px ≈ 128px).
       cell: (schedule) => (
-        <span className="font-mono text-sm font-medium text-foreground">
+        <span
+          className="block whitespace-nowrap font-mono text-sm font-medium text-foreground"
+          title={schedule.flightDate ?? undefined}
+        >
           {schedule.flightDate ?? "-"}
         </span>
       ),
-      cellClassName: "whitespace-nowrap",
+      cellClassName: "whitespace-nowrap min-w-[128px]",
     },
     {
       header: t({
         ko: "운항 시각 (계획 → 실제)",
         en: "Times (Planned → Actual)",
       }),
+      // 헤더 라벨만 유일하게 길어 다른 컬럼과 달리 줄바꿈을 허용한다(th 기본 nowrap 을
+      // headerClassName 으로 opt-out).
+      headerClassName: "whitespace-normal",
       cell: (schedule) => {
         const etd = formatLocalTime(schedule.etd);
         const eta = formatLocalTime(schedule.eta);
@@ -934,7 +971,12 @@ export function ScheduleListPanel({
       cell: (schedule) => {
         const formatted = formatFlightTime(schedule.flightTimeMinutes);
         return formatted ? (
-          <span className="font-mono text-xs">{formatted}</span>
+          <span
+            className="block max-w-[70px] truncate font-mono text-xs"
+            title={formatted}
+          >
+            {formatted}
+          </span>
         ) : (
           <span className="text-muted-foreground text-xs">-</span>
         );
@@ -1221,8 +1263,15 @@ export function ScheduleListPanel({
                     <th
                       key={col.header}
                       className={cn(
+                        // 기본은 whitespace-nowrap — 헤더가 한글이면 nowrap 없이 좁아질 때
+                        // 음절 단위(예: "승"/"객")로 줄바꿈돼 세로로 쌓인다(§9 --font-scale
+                        // 확대 시 특히). 줄바꿈이 필요한 컬럼(라벨이 유독 긴 경우)만
+                        // col.headerClassName 으로 whitespace-normal 을 opt-in 한다.
+                        // cn()이 twMerge 라 headerClassName 이 나중에 병합돼 이 컬럼만
+                        // 정상적으로 오버라이드된다.
                         "bg-muted px-3 py-2 text-center font-semibold text-muted-foreground text-xs border-b border-border whitespace-nowrap",
                         idx === columns.length - 1 && "pr-3",
+                        col.headerClassName,
                       )}
                     >
                       {col.header}

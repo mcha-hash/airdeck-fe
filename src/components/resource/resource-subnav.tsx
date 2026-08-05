@@ -44,7 +44,7 @@ export function ResourceSubnav() {
 
   return (
     <div className="border-b border-border ">
-      <div className="relative">
+      <div className="relative bg-[color:color-mix(in_oklab,var(--muted)_40%,var(--background))]">
       <nav className="flex gap-1 px-0 overflow-x-auto scrollbar-thin">
         {tabs.map((tab) => {
           const isActive =
@@ -69,8 +69,8 @@ export function ResourceSubnav() {
           );
         })}
       </nav>
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-background to-transparent md:hidden" aria-hidden />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-background to-transparent md:hidden" aria-hidden />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-[color:color-mix(in_oklab,var(--muted)_40%,var(--background))] to-transparent md:hidden" aria-hidden />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[color:color-mix(in_oklab,var(--muted)_40%,var(--background))] to-transparent md:hidden" aria-hidden />
       </div>
     </div>
   );

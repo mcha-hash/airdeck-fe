@@ -323,6 +323,9 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     setFormHydrated(false);
     setSelectedVersion(undefined);
     versionSwitchRef.current = null;
+    // charts 는 BE 미저장 로컬 업로드라 hydrate 로 덮이지 않는다. 여기서 비우지 않으면 이전
+    // 스케줄에 첨부한 차트가 남아 다음 스케줄의 브리핑 PDF 에 그대로 임베드·업로드된다.
+    setCharts({ sigwx: "", windTemp: "", notam: "" });
   }, [scheduleId, briefingKey]);
 
   // 선택 version 의 브리핑으로 폼 hydrate. 편집 중(dirty)이면 덮지 않음 — 명시적 version 전환은 우회.

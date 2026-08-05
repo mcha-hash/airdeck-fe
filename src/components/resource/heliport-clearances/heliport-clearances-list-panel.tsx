@@ -59,9 +59,12 @@ function ExpiryStatusBadge({ row }: { row: ClearanceRow }) {
   }
   if (row.expiryStatus === "VALID") {
     return (
-      <span className="text-xs text-muted-foreground">
+      <Badge
+        variant="outline"
+        className="text-xs h-5 bg-success/10 text-success border-success/20"
+      >
         {t({ ko: "유효", en: "VALID" })}
-      </span>
+      </Badge>
     );
   }
   return <span className="text-xs text-muted-foreground">-</span>;

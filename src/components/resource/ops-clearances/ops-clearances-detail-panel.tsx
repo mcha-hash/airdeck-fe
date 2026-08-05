@@ -273,7 +273,7 @@ export function OpsClearancesDetailPanel({
                     >
                       <SelectTrigger id="status" className="h-9 text-sm">
                         <SelectValue
-                          placeholder={t({ ko: "상태 선택 (선택)", en: "Select status (optional)" })}
+                          placeholder={t({ ko: "선택", en: "Select" })}
                         />
                       </SelectTrigger>
                       <SelectContent>
@@ -314,8 +314,8 @@ export function OpsClearancesDetailPanel({
                         <span className="font-mono text-xs">{formatScheduleLabel(s)}</span>
                       )}
                       placeholder={t({
-                        ko: schedulesLoading ? "불러오는 중…" : "스케줄 선택 (선택)",
-                        en: schedulesLoading ? "Loading…" : "Select schedule (optional)",
+                        ko: schedulesLoading ? "불러오는 중…" : "스케줄 선택",
+                        en: schedulesLoading ? "Loading…" : "Select schedule",
                       })}
                       searchPlaceholder={t({
                         ko: "스케줄 번호 / 날짜 / 노선",

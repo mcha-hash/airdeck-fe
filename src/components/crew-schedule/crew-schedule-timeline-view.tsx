@@ -116,6 +116,18 @@ import {
 // (커넥터는 BE 정본 tripId 기준인 collectTripChains 로 분리됨)
 const CELL_CONNECTOR_OPTS = { keyOf: () => ["_"] } as const;
 
+// 휴식 라벨 겹침 판정용 — 1일치(1440분) 셀의 대략적 렌더 폭(px). 그리드가
+// `repeat(days.length, 1fr)` 이라 durationDays 가 커질수록 같은 폭을 더 많은
+// 날짜가 나눠 가져 셀이 좁아진다. 정확한 실측 대신 durationDays 별 대표값을 쓴다
+// (30일 뷰는 라벨 자체를 렌더하지 않으므로 값 불필요).
+const CELL_WIDTH_PX_BY_DURATION: Record<number, number> = {
+  1: 900,
+  3: 300,
+  7: 90,
+};
+// "N.N시간 휴식" 라벨 텍스트의 실측 폭 근사치(px).
+const REST_LABEL_WIDTH_PX = 50;
+
 // 크루 정렬 — 그룹별 모드에서 role 우선순위 (그 외 값은 fallback 3)
 const CREW_ROLE_PRIORITY: Record<string, number> = {
   C: 0,
@@ -1716,7 +1728,7 @@ export function CrewScheduleTimelineView({
 
   return (
     <div
-      className="w-full h-full flex flex-col space-y-4"
+      className="w-full h-full flex flex-col space-y-4 @container"
       data-testid="crew-schedule-timeline"
     >
       {/* 운항 맞교환 확인 다이얼로그 */}
@@ -2145,9 +2157,12 @@ export function CrewScheduleTimelineView({
           >
             <div
               ref={gridRef}
-              className="relative grid transition-all duration-200"
+              // 근무시간 컬럼(우측 sticky) 폭 — 컨테이너 425px 미만이면 0(숨김), 이상이면 200px.
+              // 산출 근거: 좌측 sticky ~145px + 하루치 눈금(00/12) 구분 가능한 최소 간트 폭 80px
+              // + 우측 컬럼 200px = 425px. 미만이면 우측을 숨겨 간트에 폭을 양보한다.
+              className="relative grid transition-all duration-200 [--timeline-right-col:0px] @[425px]:[--timeline-right-col:200px]"
               style={{
-                gridTemplateColumns: `min(140px, 30vw) repeat(${days.length}, 1fr) 200px`,
+                gridTemplateColumns: `min(140px, 30vw) repeat(${days.length}, 1fr) var(--timeline-right-col, 200px)`,
                 // 30일 모드는 셀이 너무 좁아지지 않도록 grid 폭 확대 (가로 스크롤) + 비행시간 컬럼 200px
                 minWidth: durationDays === 30 ? "2000px" : "1200px",
               }}
@@ -2222,8 +2237,9 @@ export function CrewScheduleTimelineView({
                 );
               })}
 
-              {/* 비행시간 헤더 — sticky right + top. right-0 + top-0 양방향 sticky → z-40 최상위 */}
-              <div className="sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
+              {/* 비행시간 헤더 — sticky right + top. right-0 + top-0 양방향 sticky → z-40 최상위.
+                  컨테이너 425px 미만은 우측 sticky 컬럼 자체를 숨겨 간트에 폭을 양보 (모바일 대응). */}
+              <div className="hidden @[425px]:flex sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs items-center justify-center uppercase tracking-wider text-muted-foreground">
                 {t({ ko: "근무시간", en: "Duty Hours" })}
               </div>
 
@@ -2386,49 +2402,11 @@ export function CrewScheduleTimelineView({
 
                                 {/* Rest block — 운항 종료 후 휴식창(BE 누진 restStartAt/restEndAt, 없으면 12h 폴백).
                                     자정 넘으면 다음 셀에서 이어 그림. 연결편은 마지막 편 종료 후에만 휴식 → 각 체인 terminal leg 에만 렌더.
-                                    호버 시 휴식 시간(누진) 툴팁 노출. */}
-                                {computeConnectedFlights(
-                                  daySchedules,
-                                  CELL_CONNECTOR_OPTS,
-                                )
-                                  .map(
-                                    (chain) =>
-                                      chain.legs[chain.legs.length - 1],
-                                  )
-                                  .map((s) => {
-                                    if (!formatLocalTime(s.eta)) return null;
-                                    const win = restWinOf(s);
-                                    const endInCell = Math.min(win.endMin, 1440);
-                                    const widthMin = endInCell - win.startMin;
-                                    if (widthMin <= 0) return null;
-                                    const hours = restHoursLabel(win.durationMin);
-                                    // 블록 가운데에 휴식 시간 상시 표시 (좁은 셀·좁은 조각에서는 생략).
-                                    const showLabel =
-                                      durationDays <= 7 && widthMin >= 90;
-                                    return (
-                                      <div
-                                        key={`rest-${s.id ?? Math.random()}`}
-                                        className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border flex items-center justify-center overflow-hidden"
-                                        style={{
-                                          left: `${(win.startMin / 1440) * 100}%`,
-                                          width: `${(widthMin / 1440) * 100}%`,
-                                          backgroundImage:
-                                            "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
-                                        }}
-                                      >
-                                        {showLabel && (
-                                          <span className="text-[10px] font-medium text-muted-foreground/80 whitespace-nowrap px-1">
-                                            {t({
-                                              ko: `${hours}시간 휴식`,
-                                              en: `${hours}h rest`,
-                                            })}
-                                          </span>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-
-                                {/* 이전 날 운항의 rest overflow — 이 셀 0:00 부터 (휴식창 endMin - 1440) 까지 */}
+                                    호버 시 휴식 시간(누진) 툴팁 노출.
+                                    라벨 겹침 방지 — 공간연속 없는 별개 체인(예: 짧은 셔틀 왕복)은 각자 독립적으로
+                                    advisory 휴식창(고정폭/누진)을 계산하므로 실제 시간대가 겹칠 수 있다. 이 셀에 그려지는
+                                    모든 휴식 구간(오늘 종료분 + 어제 자정 overflow)을 시작 분 순으로 훑어, 직전에 라벨을
+                                    표시한 구간과 겹치면 이후 구간은 라벨을 생략한다 (박스 자체는 그대로 렌더). */}
                                 {(() => {
                                   const prevDay = format(
                                     addDays(day, -1),
@@ -2436,8 +2414,31 @@ export function CrewScheduleTimelineView({
                                   );
                                   const prev =
                                     schedulesByCrew[empNo]?.[prevDay] ?? [];
+                                  const todaySegs = computeConnectedFlights(
+                                    daySchedules,
+                                    CELL_CONNECTOR_OPTS,
+                                  )
+                                    .map(
+                                      (chain) =>
+                                        chain.legs[chain.legs.length - 1],
+                                    )
+                                    .flatMap((s) => {
+                                      if (!formatLocalTime(s.eta)) return [];
+                                      const win = restWinOf(s);
+                                      const endInCell = Math.min(win.endMin, 1440);
+                                      const widthMin = endInCell - win.startMin;
+                                      if (widthMin <= 0) return [];
+                                      return [
+                                        {
+                                          key: `rest-${s.id ?? `${dateStr}-${win.startMin}`}`,
+                                          startMin: win.startMin,
+                                          endMin: endInCell,
+                                          hours: restHoursLabel(win.durationMin),
+                                        },
+                                      ];
+                                    });
                                   // 전날 연결편도 마지막 편만 휴식 overflow 를 이 셀로 이어 그린다.
-                                  return computeConnectedFlights(
+                                  const overflowSegs = computeConnectedFlights(
                                     prev,
                                     CELL_CONNECTOR_OPTS,
                                   )
@@ -2445,38 +2446,83 @@ export function CrewScheduleTimelineView({
                                       (chain) =>
                                         chain.legs[chain.legs.length - 1],
                                     )
-                                    .map((s) => {
-                                      if (!formatLocalTime(s.eta)) return null;
+                                    .flatMap((s) => {
+                                      if (!formatLocalTime(s.eta)) return [];
                                       const win = restWinOf(s);
                                       const overflow = win.endMin - 1440;
-                                      if (overflow <= 0) return null;
-                                      const hours = restHoursLabel(
-                                        win.durationMin,
-                                      );
-                                      const showLabel =
-                                        durationDays <= 7 && overflow >= 90;
-                                      return (
-                                        <div
-                                          key={`rest-overflow-${s.id ?? Math.random()}`}
-                                          className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border flex items-center justify-center overflow-hidden"
-                                          style={{
-                                            left: "0%",
-                                            width: `${(overflow / 1440) * 100}%`,
-                                            backgroundImage:
-                                              "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
-                                          }}
-                                        >
-                                          {showLabel && (
-                                            <span className="text-[10px] font-medium text-muted-foreground/80 whitespace-nowrap px-1">
-                                              {t({
-                                                ko: `${hours}시간 휴식`,
-                                                en: `${hours}h rest`,
-                                              })}
-                                            </span>
-                                          )}
-                                        </div>
-                                      );
+                                      if (overflow <= 0) return [];
+                                      return [
+                                        {
+                                          key: `rest-overflow-${s.id ?? `${dateStr}-${win.startMin}`}`,
+                                          startMin: 0,
+                                          endMin: overflow,
+                                          hours: restHoursLabel(win.durationMin),
+                                        },
+                                      ];
                                     });
+
+                                  // 블록 가운데에 휴식 시간 상시 표시 (좁은 셀·좁은 조각·다른 구간과 겹치면 생략).
+                                  // 판정은 박스(구간) 겹침이 아니라 "라벨 중심 간 실제 렌더 픽셀 거리" 기준 —
+                                  // 박스가 겹쳐도 셀이 넓으면(예: 1일 뷰) 텍스트 라벨끼리는 안 겹칠 수 있다.
+                                  const labelOk = new Set<string>();
+                                  let lastLabelCenterMin: number | null = null;
+                                  const pxPerMin =
+                                    (CELL_WIDTH_PX_BY_DURATION[durationDays] ??
+                                      90) / 1440;
+                                  for (const seg of [
+                                    ...overflowSegs,
+                                    ...todaySegs,
+                                  ].sort((a, b) => a.startMin - b.startMin)) {
+                                    const wide =
+                                      durationDays <= 7 &&
+                                      seg.endMin - seg.startMin >= 90;
+                                    if (!wide) continue;
+                                    const centerMin =
+                                      (seg.startMin + seg.endMin) / 2;
+                                    const gapPx =
+                                      lastLabelCenterMin === null
+                                        ? Infinity
+                                        : (centerMin - lastLabelCenterMin) *
+                                          pxPerMin;
+                                    if (gapPx >= REST_LABEL_WIDTH_PX) {
+                                      labelOk.add(seg.key);
+                                      lastLabelCenterMin = centerMin;
+                                    }
+                                  }
+
+                                  const renderSeg = (seg: {
+                                    key: string;
+                                    startMin: number;
+                                    endMin: number;
+                                    hours: string;
+                                  }) => (
+                                    <div
+                                      key={seg.key}
+                                      className="absolute top-1/2 -translate-y-1/2 h-14 rounded-md pointer-events-none border border-dashed border-muted-foreground/30 z-[3] box-border flex items-center justify-center overflow-hidden"
+                                      style={{
+                                        left: `${(seg.startMin / 1440) * 100}%`,
+                                        width: `${((seg.endMin - seg.startMin) / 1440) * 100}%`,
+                                        backgroundImage:
+                                          "repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0 5px, rgba(148,163,184,0.04) 5px 10px)",
+                                      }}
+                                    >
+                                      {labelOk.has(seg.key) && (
+                                        <span className="text-[10px] font-medium text-muted-foreground/80 whitespace-nowrap px-1">
+                                          {t({
+                                            ko: `${seg.hours}시간 휴식`,
+                                            en: `${seg.hours}h rest`,
+                                          })}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+
+                                  return (
+                                    <React.Fragment>
+                                      {overflowSegs.map(renderSeg)}
+                                      {todaySegs.map(renderSeg)}
+                                    </React.Fragment>
+                                  );
                                 })()}
 
                                 {/* 다른 셀로 드래그 중일 때 hover 셀에 ghost preview 바
@@ -3159,13 +3205,14 @@ export function CrewScheduleTimelineView({
                           })}
                           {/* 근무시간 패널 — sticky right.
                       BE duty-limits (FOM 2.8.1) 의 근무시간 항목별 누적/한도 바.
-                      색: 정상=success, 잔여 임박=warning, 초과=red (dutyItemTone). */}
+                      색: 정상=success, 잔여 임박=warning, 초과=red (dutyItemTone).
+                      컨테이너 425px 미만은 숨김(모바일) — 행 클릭 시 상세 패널(CrewDutyLimitsSection)에서 확인 가능. */}
                           {(() => {
                             const duty = dutyByEmp.get(empNo);
                             const items = dutyOnlyItems(duty?.items ?? []);
                             const r1 = (n: number) => Math.round(n * 10) / 10;
                             return (
-                              <div className="sticky right-0 z-20 bg-background border-l border-b px-3 py-2 flex items-center">
+                              <div className="hidden @[425px]:flex sticky right-0 z-20 bg-background border-l border-b px-3 py-2 items-center">
                                 <div className="space-y-1.5 w-full">
                                   {items.length === 0 ? (
                                     <span className="font-mono text-xs text-muted-foreground tabular-nums">

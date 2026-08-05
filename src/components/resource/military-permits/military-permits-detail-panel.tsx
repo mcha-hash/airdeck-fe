@@ -351,7 +351,7 @@ export function MilitaryPermitsDetailPanel({
                     >
                       <SelectTrigger id="status" className="h-9 text-sm">
                         <SelectValue
-                          placeholder={t({ ko: "상태 선택 (선택)", en: "Select status (optional)" })}
+                          placeholder={t({ ko: "선택", en: "Select" })}
                         />
                       </SelectTrigger>
                       <SelectContent>

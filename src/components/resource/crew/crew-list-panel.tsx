@@ -59,9 +59,13 @@ export function CrewListPanel({
       {
         header: t({ ko: "사원번호", en: "Employee No" }),
         cell: (c) => c.employeeNo ?? "-",
-        cellClassName: "font-mono",
+        cellClassName: "font-mono whitespace-nowrap",
       },
-      { header: t({ ko: "이름", en: "Name" }), cell: (c) => c.crewName ?? "-" },
+      {
+        header: t({ ko: "이름", en: "Name" }),
+        cell: (c) => c.crewName ?? "-",
+        cellClassName: "whitespace-nowrap",
+      },
       {
         header: t({ ko: "역할", en: "Role" }),
         cell: (c) =>
@@ -96,10 +100,14 @@ export function CrewListPanel({
       {
         header: t({ ko: "자격 만료", en: "License Expiry" }),
         cell: (c) => <ExpiryCell date={c.licenseExpiry} variant="parens" />,
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
       {
         header: t({ ko: "신체 만료", en: "Medical Expiry" }),
         cell: (c) => <ExpiryCell date={c.medicalExpiry} variant="parens" />,
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
     ],
     [t]

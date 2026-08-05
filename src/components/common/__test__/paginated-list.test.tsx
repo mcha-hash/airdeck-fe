@@ -1,4 +1,5 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent } from "@testing-library/react";
+import { renderWithProviders } from "@/__test-utils__/render";
 import { PaginatedList } from "../paginated-list";
 
 describe("PaginatedList", () => {
@@ -8,7 +9,7 @@ describe("PaginatedList", () => {
   );
 
   test("렌더링 및 페이지 상태 표시", () => {
-    render(
+    renderWithProviders(
       <PaginatedList items={items} renderItem={renderItem} pageSize={20} />
     );
     expect(screen.getByTestId("paginated-list-status").textContent).toBe("1 / 3");
@@ -18,7 +19,7 @@ describe("PaginatedList", () => {
   });
 
   test("Next 클릭으로 다음 페이지 이동", () => {
-    render(
+    renderWithProviders(
       <PaginatedList items={items} renderItem={renderItem} pageSize={20} />
     );
     fireEvent.click(screen.getByTestId("paginated-list-next"));
@@ -28,7 +29,7 @@ describe("PaginatedList", () => {
   });
 
   test("빈 items 는 emptyMessage 렌더", () => {
-    render(
+    renderWithProviders(
       <PaginatedList
         items={[]}
         renderItem={renderItem}
@@ -40,7 +41,7 @@ describe("PaginatedList", () => {
   });
 
   test("단일 페이지 시 pager 미노출", () => {
-    render(
+    renderWithProviders(
       <PaginatedList
         items={items.slice(0, 5)}
         renderItem={renderItem}

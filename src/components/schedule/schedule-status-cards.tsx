@@ -51,10 +51,14 @@ export function ScheduleStatusCards({
 
   return (
     <div
-      className="w-full flex items-stretch gap-2 h-9"
+      className="w-full flex items-stretch gap-2 min-h-9"
       data-testid="schedule-status-cards"
     >
-      <div className="flex-1 min-w-0 rounded-lg border border-border bg-card overflow-hidden flex">
+      {/* overflow-x-auto — 세그먼트가 min-content 폭을 확보(아래)하면서 좁은 화면에서
+          합계가 컨테이너 폭을 넘을 수 있어, clip 대신 가로 스크롤로 모든 세그먼트에 닿게 한다.
+          h-9 고정 대신 min-h-9 로 완화 + scrollbar-thin-themed 로 클래식 스크롤바가
+          세그먼트 높이를 짜부라뜨리지 않게 한다. */}
+      <div className="flex-1 min-w-0 rounded-lg border border-border bg-card overflow-x-auto scrollbar-thin-themed flex">
         {total === 0 ? (
           <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
             {t({ ko: "스케줄 없음", en: "No schedules" })}
@@ -77,7 +81,10 @@ export function ScheduleStatusCards({
                       style={{ flexGrow: count, flexShrink: 1, flexBasis: 0 }}
                       aria-pressed={isActive}
                       className={cn(
-                        "flex items-center justify-center gap-1.5 px-2 text-xs font-medium min-w-0 transition-all outline-none",
+                        // min-w-0 제거 — flex item 기본 min-width(auto=content 크기)를 0 으로
+                        // 덮어써 건수가 적은 세그먼트가 라벨 없이 숫자만 남을 때까지 짜부라지던
+                        // 원인. shrink 는 유지하되 라벨 전체 폭 아래로는 줄지 않게 한다(§7 배지).
+                        "flex items-center justify-center gap-1.5 px-2 text-xs font-medium transition-all outline-none",
                         STATUS_BAR_COLOR[status],
                         // 양 끝 segment 는 컨테이너 round 와 맞춰 round. 마지막 segment 우측 border 제거.
                         "first:rounded-l-lg last:rounded-r-lg last:border-r-0",
@@ -96,6 +103,7 @@ export function ScheduleStatusCards({
                     </button>
                   </TooltipTrigger>
                   <TooltipContent
+                    side="top"
                     hideArrow
                     className="bg-popover text-popover-foreground border border-border shadow-md"
                   >

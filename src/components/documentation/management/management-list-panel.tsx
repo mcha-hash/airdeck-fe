@@ -48,6 +48,7 @@ import {
   type ManagementSource,
 } from "@/store/use-management-store";
 import { cn } from "@/lib/utils";
+import { formatDateTimeByLang } from "@/lib/tz";
 import { ManagementCard } from "./management-card";
 
 type LangMap = { ko: string; en: string };
@@ -255,7 +256,7 @@ function TrashSection({
   viewMode: "card" | "grid";
   setViewMode: (v: "card" | "grid") => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { selected, setSelected } = useManagementStore();
   const summaryQuery = useTrashSummary(resource);
   const listQuery = useTrashList(resource);
@@ -353,7 +354,10 @@ function TrashSection({
                     },
                     {
                       label: { ko: "다음 자동 삭제", en: "Next Purge" },
-                      value: summaryQuery.data.nextPurgeAt ?? "-",
+                      value: formatDateTimeByLang(
+                        summaryQuery.data.nextPurgeAt,
+                        lang
+                      ),
                     },
                   ]
                 : []
@@ -443,7 +447,7 @@ function ArchiveSection({
   const summaryQuery = useArchiveSummary(resource);
   const listQuery = useArchiveList(resource);
   const unarchiveM = useUnarchiveItem(resource);
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const [page, setPage] = React.useState(1);
 
@@ -485,7 +489,10 @@ function ArchiveSection({
                   },
                   {
                     label: { ko: "최초 보관", en: "Earliest" },
-                    value: summaryQuery.data.earliestArchivedAt ?? "-",
+                    value: formatDateTimeByLang(
+                      summaryQuery.data.earliestArchivedAt,
+                      lang
+                    ),
                   },
                   {
                     label: { ko: "보관 정책", en: "Policy" },
@@ -554,7 +561,7 @@ function DocDataGrid({
   onPurge?: (id: string) => void;
   onUnarchive?: (id: string) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { selected, setSelected } = useManagementStore();
 
   if (loading) {
@@ -655,10 +662,11 @@ function DocDataGrid({
           {items.map((item, idx) => {
             const isSelected =
               selected?.doc.id === item.id && selected?.source === source;
-            const datetime =
+            const datetime = formatDateTimeByLang(
               (source === "trash" ? item.deletedAt : item.archivedAt) ??
-              item.createdAt ??
-              "-";
+                item.createdAt,
+              lang
+            );
             return (
               <tr
                 key={item.id ?? `idx-${idx}`}

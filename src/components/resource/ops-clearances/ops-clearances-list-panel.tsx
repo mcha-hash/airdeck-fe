@@ -61,7 +61,7 @@ export function OpsClearancesListPanel({
       {
         header: t({ ko: "허가 번호", en: "Clearance No" }),
         cell: (p) => p.clearanceNo ?? "-",
-        cellClassName: "font-mono font-medium",
+        cellClassName: "font-mono font-medium whitespace-nowrap",
       },
       {
         header: t({ ko: "스케줄", en: "Schedule" }),
@@ -69,7 +69,7 @@ export function OpsClearancesListPanel({
           p.scheduleId
             ? (scheduleMap[p.scheduleId] ?? p.scheduleId.slice(0, 8))
             : "-",
-        cellClassName: "font-mono",
+        cellClassName: "font-mono whitespace-nowrap",
       },
       {
         header: t({ ko: "유효기간", en: "Valid From ~ To" }),
@@ -77,7 +77,7 @@ export function OpsClearancesListPanel({
           p.validFrom || p.validTo
             ? `${p.validFrom ?? "—"} ~ ${p.validTo ?? "—"}`
             : "-",
-        cellClassName: "font-mono",
+        cellClassName: "font-mono whitespace-nowrap",
       },
       {
         header: t({ ko: "상태", en: "Status" }),
@@ -91,6 +91,8 @@ export function OpsClearancesListPanel({
       {
         header: t({ ko: "승인자", en: "Approver" }),
         cell: (p) => p.approver ?? "-",
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
     ],
     [t, scheduleMap]

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { formatDateTimeByLang } from "@/lib/tz";
 import type { Document } from "@/services/document-lifecycle";
 import type { ManagementSource } from "@/store/use-management-store";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -30,12 +31,12 @@ export function ManagementCard({
   onPurge,
   onUnarchive,
 }: ManagementCardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
-  const datetime =
-    (source === "trash" ? doc.deletedAt : doc.archivedAt) ??
-    doc.createdAt ??
-    "-";
+  const datetime = formatDateTimeByLang(
+    (source === "trash" ? doc.deletedAt : doc.archivedAt) ?? doc.createdAt,
+    lang
+  );
 
   return (
     <Card

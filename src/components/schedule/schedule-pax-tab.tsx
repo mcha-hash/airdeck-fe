@@ -1244,14 +1244,14 @@ export function SchedulePaxTab({
               배정돼 있으면 메일 버튼에 도달할 수 있어야 한다. */}
           {(passengers.length > 0 ||
             (hasMailGroupKey && recipientCandidates.length > 0)) && (
-            <div className="flex items-center justify-between gap-2">
+            <div className="@container flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-medium text-muted-foreground">
                 {t({
                   ko: `탑승객 ${passengers.length}명`,
                   en: `${passengers.length} passenger${passengers.length !== 1 ? "s" : ""}`,
                 })}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {/* 첨부 PDF 목록 popover */}
                 <Popover>
                   <PopoverTrigger asChild>
@@ -1265,9 +1265,20 @@ export function SchedulePaxTab({
                         (paxFiles.length === 0 && !paxFilesQuery.isPending)
                       }
                       data-testid="pax-pdf-popover-trigger"
+                      title={
+                        paxFilesQuery.isPending
+                          ? t({
+                              ko: "PDF 불러오는 중...",
+                              en: "Loading PDFs...",
+                            })
+                          : t({
+                              ko: `첨부 PDF ${paxFiles.length}건`,
+                              en: `${paxFiles.length} attached PDFs`,
+                            })
+                      }
                     >
                       <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>
+                      <span className="hidden @[560px]:inline">
                         {paxFilesQuery.isPending
                           ? t({
                               ko: "PDF 불러오는 중...",
@@ -1342,8 +1353,10 @@ export function SchedulePaxTab({
                     en: "Preview manifest PDF (download / upload)",
                   })}
                 >
-                  <FileText className="mr-1.5 h-3.5 w-3.5" />
-                  {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+                  <FileText className="h-3.5 w-3.5 @[560px]:mr-1.5" />
+                  <span className="hidden @[560px]:inline">
+                    {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+                  </span>
                 </Button>
 
                 <Button
@@ -1365,8 +1378,10 @@ export function SchedulePaxTab({
                         })
                   }
                 >
-                  <Mail className="mr-1.5 h-3.5 w-3.5" />
-                  {t({ ko: "승무원에게 메일", en: "Email Crew" })}
+                  <Mail className="h-3.5 w-3.5 @[560px]:mr-1.5" />
+                  <span className="hidden @[560px]:inline">
+                    {t({ ko: "승무원에게 메일", en: "Email Crew" })}
+                  </span>
                 </Button>
               </div>
             </div>

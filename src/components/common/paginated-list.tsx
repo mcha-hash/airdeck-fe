@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface PaginatedListProps<T> {
   items: T[];
@@ -27,6 +28,7 @@ export function PaginatedList<T>({
   selectedKey,
   getKey,
 }: PaginatedListProps<T>) {
+  const { t } = useLanguage();
   const [page, setPage] = React.useState(1);
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
 
@@ -71,8 +73,9 @@ export function PaginatedList<T>({
             disabled={page === 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             data-testid="paginated-list-prev"
+            aria-label={t({ ko: "이전 페이지", en: "Previous page" })}
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
           <span
             className="text-xs text-muted-foreground min-w-[60px] text-center"
@@ -86,8 +89,9 @@ export function PaginatedList<T>({
             disabled={page === totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             data-testid="paginated-list-next"
+            aria-label={t({ ko: "다음 페이지", en: "Next page" })}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       )}

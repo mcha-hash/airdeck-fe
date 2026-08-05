@@ -1319,7 +1319,7 @@ export function FleetScheduleTimelineView({
 
   return (
     <div
-      className="w-full h-full flex flex-col space-y-4"
+      className="w-full h-full flex flex-col space-y-4 @container"
       data-testid="fleet-schedule-timeline"
     >
       {/* PIC 결손 배지 클릭 시 표시되는 승무원 배정 Mini Dialog.
@@ -1727,13 +1727,16 @@ export function FleetScheduleTimelineView({
           >
           <div
             ref={setTimelineWrapperEl}
-            className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)]"
+            className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)] min-w-max"
           >
             <div
               ref={gridRef}
-              className="relative grid transition-all duration-200"
+              // 비행시간 컬럼(우측 sticky) 폭 — 컨테이너 425px 미만이면 0(숨김), 이상이면 200px.
+              // 산출 근거: 좌측 sticky ~145px + 하루치 눈금(00/12) 구분 가능한 최소 간트 폭 80px
+              // + 우측 컬럼 200px = 425px. 미만이면 우측을 숨겨 간트에 폭을 양보한다.
+              className="relative grid transition-all duration-200 [--timeline-right-col:0px] @[425px]:[--timeline-right-col:200px]"
               style={{
-                gridTemplateColumns: `min(140px, 30vw) repeat(${days.length}, 1fr) 200px`,
+                gridTemplateColumns: `min(140px, 30vw) repeat(${days.length}, 1fr) var(--timeline-right-col, 200px)`,
                 minWidth: durationDays === 30 ? "2000px" : "1200px",
               }}
             >
@@ -1807,8 +1810,9 @@ export function FleetScheduleTimelineView({
                 );
               })}
 
-              {/* 비행시간 헤더 — sticky right+top */}
-              <div className="sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
+              {/* 비행시간 헤더 — sticky right+top.
+                  컨테이너 425px 미만은 우측 sticky 컬럼 자체를 숨겨 간트에 폭을 양보 (모바일 대응). */}
+              <div className="hidden @[425px]:flex sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs items-center justify-center uppercase tracking-wider text-muted-foreground">
                 {t({ ko: "비행시간", en: "Flight Hours" })}
               </div>
 
@@ -2616,14 +2620,15 @@ export function FleetScheduleTimelineView({
                       );
                     })}
 
-                    {/* 비행시간 패널 — sticky right */}
+                    {/* 비행시간 패널 — sticky right.
+                        컨테이너 425px 미만은 숨김(모바일) — 행 클릭 시 상세 패널(FleetScheduleDetailPanel)에서 확인 가능. */}
                     {(() => {
                       const hours = aircraftFlightHours[regNo] ?? {
                         monthly: 0,
                         yearly: 0,
                       };
                       return (
-                        <div className="sticky right-0 z-20 bg-background border-l border-b px-3 py-2 flex items-center">
+                        <div className="hidden @[425px]:flex sticky right-0 z-20 bg-background border-l border-b px-3 py-2 items-center">
                           <div className="space-y-1.5 w-full">
                             <div className="space-y-0.5">
                               <div className="flex items-center justify-between gap-1">

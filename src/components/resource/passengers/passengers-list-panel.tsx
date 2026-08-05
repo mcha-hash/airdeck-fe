@@ -74,12 +74,25 @@ export function PassengersListPanel({
 
   const columns = React.useMemo<ColumnDef<Passenger & { id: string }>[]>(
     () => [
-      { header: t({ ko: "이름", en: "Name" }), cell: (p) => p.passengerName ?? "-" },
-      { header: t({ ko: "영문명", en: "Name(EN)" }), cell: (p) => p.nameEn ?? "-" },
-      { header: t({ ko: "전화", en: "Phone" }), cell: (p) => p.phone ?? "-" },
+      {
+        header: t({ ko: "이름", en: "Name" }),
+        cell: (p) => p.passengerName ?? "-",
+        cellClassName: "whitespace-nowrap",
+      },
+      {
+        header: t({ ko: "영문명", en: "Name(EN)" }),
+        cell: (p) => p.nameEn ?? "-",
+        cellClassName: "whitespace-nowrap",
+      },
+      {
+        header: t({ ko: "전화", en: "Phone" }),
+        cell: (p) => p.phone ?? "-",
+        cellClassName: "whitespace-nowrap",
+      },
       {
         header: t({ ko: "소속", en: "Company" }),
         cell: (p) => (p.companyId ? companyMap[p.companyId] ?? p.companyId : "-"),
+        cellClassName: "whitespace-nowrap",
       },
       {
         header: t({ ko: "VIP 유형", en: "VIP Type" }),
@@ -89,14 +102,19 @@ export function PassengersListPanel({
           ) : (
             <span className="text-muted-foreground">-</span>
           ),
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
       {
         header: t({ ko: "국적", en: "Nationality" }),
         cell: (p) => <NationalityFlag nationality={p.nationality} />,
+        cellClassName: "whitespace-nowrap",
       },
       {
         header: t({ ko: "개인정보 만료", en: "Privacy Expiry" }),
         cell: (p) => <ExpiryCell date={p.privacyExpiryDate} variant="parens" />,
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
     ],
     [t, companyMap, vipNameByCode]

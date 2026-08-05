@@ -60,7 +60,7 @@ export function FleetListPanel({
       {
         header: t({ ko: "등록번호", en: "Registration" }),
         accessorKey: "registrationNo",
-        cellClassName: "font-medium",
+        cellClassName: "font-medium whitespace-nowrap",
       },
       {
         header: t({ ko: "기종/모델", en: "Type/Model" }),
@@ -79,6 +79,7 @@ export function FleetListPanel({
             </div>
           );
         },
+        cellClassName: "whitespace-nowrap",
       },
       {
         header: t({ ko: "상태", en: "Status" }),
@@ -103,10 +104,14 @@ export function FleetListPanel({
       {
         header: t({ ko: "등록 만료", en: "Reg. Expiry" }),
         cell: (a) => <ExpiryCell date={a.registrationExpiry} variant="parens" />,
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
       {
         header: t({ ko: "보험 만료", en: "Insurance Expiry" }),
         cell: (a) => <ExpiryCell date={a.insuranceExpiry} variant="parens" />,
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
       {
         header: t({ ko: "메모", en: "Memo" }),

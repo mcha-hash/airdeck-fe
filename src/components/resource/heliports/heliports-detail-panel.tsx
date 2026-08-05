@@ -62,7 +62,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useTheme } from "@/components/layout/theme-provider";
 import { usePermissions } from "@/hooks/use-permissions";
-import { HELIPORT_STATUS } from "@/lib/status";
+import { HELIPORT_STATUS, statusLabel } from "@/lib/status";
 import { StatusBadge } from "@/components/common/status-badge";
 import { HeliportCategoryBadge } from "./heliport-category-badge";
 import { todayInTz } from "@/lib/tz";
@@ -957,7 +957,9 @@ export function HeliportsDetailPanel({
                           </SelectTrigger>
                           <SelectContent>
                             {Object.keys(HELIPORT_STATUS).map((k) => (
-                              <SelectItem key={k} value={k}>{k}</SelectItem>
+                              <SelectItem key={k} value={k}>
+                                {statusLabel(t, HELIPORT_STATUS[k].label)}
+                              </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

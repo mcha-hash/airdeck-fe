@@ -59,7 +59,7 @@ export function MilitaryPermitsListPanel({
       {
         header: t({ ko: "허가 번호", en: "Permit No" }),
         cell: (p) => p.permitNo ?? "-",
-        cellClassName: "font-mono font-medium",
+        cellClassName: "font-mono font-medium whitespace-nowrap",
       },
       {
         header: t({ ko: "노선", en: "Route" }),
@@ -67,7 +67,7 @@ export function MilitaryPermitsListPanel({
           p.departureHeliportId || p.arrivalHeliportId
             ? `${p.departureHeliportId ?? "—"} → ${p.arrivalHeliportId ?? "—"}`
             : "-",
-        cellClassName: "font-mono",
+        cellClassName: "font-mono whitespace-nowrap",
       },
       {
         header: t({ ko: "유효기간", en: "Valid From ~ To" }),
@@ -75,7 +75,7 @@ export function MilitaryPermitsListPanel({
           p.validFrom || p.validTo
             ? `${p.validFrom ?? "—"} ~ ${p.validTo ?? "—"}`
             : "-",
-        cellClassName: "font-mono",
+        cellClassName: "font-mono whitespace-nowrap",
       },
       {
         header: t({ ko: "상태", en: "Status" }),
@@ -89,6 +89,8 @@ export function MilitaryPermitsListPanel({
       {
         header: t({ ko: "발급 부대", en: "Issuing Authority" }),
         cell: (p) => p.issuingAuthority ?? "-",
+        headerClassName: "whitespace-nowrap",
+        cellClassName: "whitespace-nowrap",
       },
     ],
     [t]
