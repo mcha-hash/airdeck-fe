@@ -29,14 +29,14 @@ describe("usePermissions", () => {
     expect(result.current.canWrite("resource")).toBe(true);
   });
 
-  test("OPERATOR 는 운영 write / 리소스 read / 설정·로그·관리 none", () => {
+  test("OPERATOR 는 운영·리소스 write / 설정·로그·관리 none", () => {
     const { result } = renderHook(() => usePermissions(), {
       wrapper: wrapperWithRoles(["OPERATOR"]),
     });
     expect(result.current.canAccess("reservation")).toBe("write");
     expect(result.current.canAccess("schedule")).toBe("write");
     expect(result.current.canAccess("documentation")).toBe("write");
-    expect(result.current.canAccess("resource")).toBe("read");
+    expect(result.current.canAccess("resource")).toBe("write");
     expect(result.current.canRead("setting")).toBe(false);
     expect(result.current.canRead("logs")).toBe(false);
     expect(result.current.canRead("management")).toBe(false);
