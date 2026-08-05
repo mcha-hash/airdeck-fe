@@ -22,7 +22,12 @@ import {
   ChevronRight,
   Filter,
   Loader2,
+  Undo2,
+  Check,
+  GripVertical,
+  AlertTriangle,
 } from "lucide-react";
+import { StatusBadge } from "@/components/common/status-badge";
 import { cn } from "@/lib/utils";
 import {
   REST_MINUTES,
@@ -30,6 +35,7 @@ import {
   restHoursLabel,
   type RestWindowMin,
 } from "@/lib/crew-rest";
+import { computeStagedArrowPath } from "@/lib/crew-schedule-staged-arrow";
 import {
   Popover,
   PopoverContent,
@@ -86,7 +92,13 @@ import {
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
 import { computeConnectedFlights } from "@/lib/connected-flights";
-import { collectTripChains } from "@/lib/trip-legs";
+import { collectTripChains, collectTripLegs } from "@/lib/trip-legs";
+import {
+  mergePendingEdit,
+  effectiveCrewIds,
+  type PendingEdit,
+} from "@/lib/crew-schedule-pending-edit";
+import { barSelectionKey, toggleBarSelection } from "@/lib/crew-schedule-selection";
 import {
   Tooltip,
   TooltipContent,
@@ -159,6 +171,28 @@ function restWinOf(s: Schedule): RestWindowMin {
 // 드래그 진행 상태 — 마우스 다운 시작 시점의 좌표·분 단위 원본을 함께 보관해 mousemove 시 시프트량을 계산
 // fleet-schedule-timeline-view 와 동일 패턴 — 본체 바는 same-cell hover 시에만 in-place shift,
 // cross-row hover 시 본체는 정지하고 hover 셀에 별도 ghost preview 를 그린다.
+// 하단 floating 바(스테이징) 공용 frosted-glass 스타일 — 기단 스케줄과 동일.
+// Tailwind bg 토큰과 specificity 충돌을 피해 inline style 로 지정.
+const FLOATING_BAR_STYLE: React.CSSProperties = {
+  backgroundColor: "color-mix(in oklch, var(--popover) 82%, transparent)",
+  backdropFilter: "blur(16px) saturate(160%)",
+  WebkitBackdropFilter: "blur(16px) saturate(160%)",
+};
+
+// 그룹(멀티선택) 이동 멤버 — 시각-only 동시 shift 대상. 기단(fleet-schedule-timeline-view)과
+// 동일 개념이나, 크루는 같은 스케줄이 여러 크루 행(PIC/SIC)에 걸쳐 그려지므로 행 재배정은
+// 지원하지 않는다 — hatecrew·휴식·role 매칭까지 그룹 단위로 검증하는 것은 과도한 범위라
+// 시각 이동만 그룹으로 지원한다(§ 보고서 참고).
+interface GroupMember {
+  scheduleId: string;
+  empNo: string; // 선택 시점에 그려져 있던 크루 행 — 시각만 이동하므로 행은 불변
+  origStartMin: number;
+  duration: number;
+  dateStr: string;
+  minStart: number;
+  maxStart: number;
+}
+
 interface DragState {
   scheduleId: string;
   dayDateStr: string; // 드래그 시작한 셀의 yyyy-MM-dd
@@ -179,6 +213,9 @@ interface DragState {
   hoverWarn: string; // 비차단 경고 사유 (휴식 부족 등 — 배정은 허용하되 경고)
   previewStartMin: number; // ghost / 본체 미리보기 시작 분 (origStart + deltaMin)
   hoverSwapTargetId: string | null; // 겹침이 정확히 1건(동일 role, 잠금 해제, 적격)일 때 swap 후보 S_B.id
+  // 멀티선택 그룹 이동 — true 면 members 전체를 deltaMin 만큼 동시 이동 (기단과 동일 개념).
+  isGroup: boolean;
+  members: GroupMember[];
 }
 
 export function CrewScheduleTimelineView({
@@ -210,12 +247,102 @@ export function CrewScheduleTimelineView({
   const updateMutation = useUpdateSchedule();
   const qc = useQueryClient();
   const [drag, setDrag] = React.useState<DragState | null>(null);
+  // 확정 전 대기 편집 — drop 즉시 저장하지 않고 여기 쌓았다가 "변경 확정" 으로 일괄 반영한다
+  // (운항스케줄의 staging→확정 컨벤션과 동일 취지). 같은 스케줄을 다시 끌면 덮어쓴다.
+  // swap 은 이미 pendingSwap + 확인 모달로 staging 되어 있어 이 목록을 타지 않는다.
+  const [pendingEdits, setPendingEdits] = React.useState<PendingEdit[]>([]);
+  const [committing, setCommitting] = React.useState(false);
+  // Ctrl/⌘+클릭 멀티선택 — 선택된 바들을 한 번에 시각 이동(그룹 드래그). drag 동안 변경되지 않음.
+  // 키는 barSelectionKey(scheduleId, empNo) — 같은 스케줄이 PIC/SIC 행에 걸쳐 그려지므로
+  // "바" 단위(스케줄+행)로 구분한다 (기단은 스케줄:기체 1:1 이라 scheduleId 만으로 충분했음).
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(
+    () => new Set(),
+  );
+
+  // 하단 floating 바 위치 — null 이면 기본(하단 중앙), 그립으로 옮기면 좌표(fixed) 고정. (기단과 동일)
+  const barRef = React.useRef<HTMLDivElement>(null);
+  const [barPos, setBarPos] = React.useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const [barDragging, setBarDragging] = React.useState(false);
+  const barDragRef = React.useRef<{
+    startX: number;
+    startY: number;
+    origLeft: number;
+    origTop: number;
+  } | null>(null);
+
+  // staging ghost → 새 위치 연결 화살표 — 그리드 위 SVG 오버레이에 DOM 측정 좌표로 렌더.
+  const gridRef = React.useRef<HTMLDivElement>(null);
+  const arrowSvgRef = React.useRef<SVGSVGElement>(null);
+  const [arrowLines, setArrowLines] = React.useState<
+    { id: string; d: string }[]
+  >([]);
+
+  // 미확정 스테이징 변경이 있으면 새로고침/탭 닫기/하드 네비게이션 시 브라우저 경고. (기단과 동일)
+  React.useEffect(() => {
+    if (pendingEdits.length === 0) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [pendingEdits.length]);
+
+  // floating 바 그립 드래그 — 화면 안으로 8px 여백 클램프. (기단과 동일)
+  React.useEffect(() => {
+    if (!barDragging) return;
+    const onMove = (e: MouseEvent) => {
+      const d = barDragRef.current;
+      if (!d) return;
+      const el = barRef.current;
+      const w = el?.offsetWidth ?? 0;
+      const h = el?.offsetHeight ?? 0;
+      const left = Math.max(
+        8,
+        Math.min(window.innerWidth - w - 8, d.origLeft + (e.clientX - d.startX)),
+      );
+      const top = Math.max(
+        8,
+        Math.min(window.innerHeight - h - 8, d.origTop + (e.clientY - d.startY)),
+      );
+      setBarPos({ left, top });
+    };
+    const onUp = () => setBarDragging(false);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [barDragging]);
+
+  const startBarDrag = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    const el = barRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    barDragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+    };
+    // 기본 위치(translate 기반)에서 좌표 고정으로 전환 — 현재 rect 로 초기화해 튐 방지.
+    setBarPos({ left: rect.left, top: rect.top });
+    setBarDragging(true);
+    e.preventDefault();
+  };
   const [pendingSwap, setPendingSwap] = React.useState<{
     scheduleAId: string;
     scheduleBId: string;
     crewX: string;
     crewY: string;
     role: string;
+    /** 비차단 경고 사유(휴식 부족 등) — drag.hoverWarn 을 이관해 다이얼로그에서 보여준다 */
+    warn: string;
   } | null>(null);
   // 드래그 직후 mouseup 이 PopoverTrigger 의 click 으로 흐르는 것을 차단 (드래그 후 의도치 않은 팝오버 오픈 방지)
   const suppressClickRef = React.useRef(false);
@@ -293,12 +420,27 @@ export function CrewScheduleTimelineView({
     const crewYName =
       safeCrew.find((c) => c.employeeNo === crewY)?.crewName ?? crewY;
 
+    // 임무(mission)는 role 과 별개 축이라 재배정 시 명시하지 않으면 유실된다.
+    // 각자 기존 배정의 mission 을 그대로 들고 이동한다.
+    const missionX = (schedA.crew ?? []).find((c) => c.crewId === crewX)
+      ?.mission;
+    const missionY = (schedB.crew ?? []).find((c) => c.crewId === crewY)
+      ?.mission;
+
     try {
       // 제거 우선 — 더블부킹 회피
       await removeCrew(scheduleAId, crewX);
       await removeCrew(scheduleBId, crewY);
-      await assignCrew(scheduleBId, { crewId: crewX, role });
-      await assignCrew(scheduleAId, { crewId: crewY, role });
+      await assignCrew(scheduleBId, {
+        crewId: crewX,
+        role,
+        mission: missionX ?? null,
+      });
+      await assignCrew(scheduleAId, {
+        crewId: crewY,
+        role,
+        mission: missionY ?? null,
+      });
       toast.success(
         t({
           ko: `${crewXName} ↔ ${crewYName} 운항을 맞바꿨습니다.`,
@@ -351,6 +493,18 @@ export function CrewScheduleTimelineView({
     if (isScheduleLocked(schedule, dayDateStr)) return;
     if (!schedule.id) return;
 
+    // Ctrl/⌘+클릭 — 드래그/팝오버 대신 멀티선택 토글 (기단과 동일 패턴).
+    // 이어지는 click 은 suppressClickRef 로 억제 — 해제는 onClickCapture(원샷)에서.
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      setSelectedIds((prev) =>
+        toggleBarSelection(prev, barSelectionKey(schedule.id!, crewEmpNo)),
+      );
+      suppressClickRef.current = true;
+      return;
+    }
+
     // 이 행의 크루가 스케줄 안에서 맡은 role — 행 간 이동 시 동일 role 로 재배정
     const origAssignment = (schedule.crew ?? []).find(
       (c) => c.crewId === crewEmpNo,
@@ -371,6 +525,36 @@ export function CrewScheduleTimelineView({
       : 0;
     const maxStart = 1440 - durationMinutes;
     if (maxStart < minStart) return; // 이동 가능한 슬롯 없음
+
+    // 선택된 바(2건 이상)를 잡으면 그룹 이동(시각-only, 행 재배정 없음). 그 외엔 단일 드래그 + 선택 해제.
+    const selfKey = barSelectionKey(schedule.id, crewEmpNo);
+    const isGroupDrag = selectedIds.has(selfKey) && selectedIds.size > 1;
+    const members: GroupMember[] = [];
+    if (isGroupDrag) {
+      for (const key of selectedIds) {
+        const [mScheduleId, mEmpNo] = key.split("::");
+        if (!mScheduleId || !mEmpNo) continue;
+        const s = effectiveSchedules.find((x) => x.id === mScheduleId);
+        if (!s) continue;
+        const mDate = s.flightDate ?? "";
+        if (isScheduleLocked(s, mDate)) continue; // 잠긴 멤버는 제외
+        const { startMinutes: ms, durationMinutes: dm } = getBarStyles(s);
+        const mToday = mDate === todayStr;
+        members.push({
+          scheduleId: mScheduleId,
+          empNo: mEmpNo,
+          origStartMin: ms,
+          duration: dm,
+          dateStr: mDate,
+          minStart: mToday
+            ? Math.ceil(currentMinutesOfDay() / SNAP_MIN) * SNAP_MIN
+            : 0,
+          maxStart: 1440 - dm,
+        });
+      }
+    } else if (!selectedIds.has(selfKey) && selectedIds.size > 0) {
+      setSelectedIds(new Set());
+    }
 
     e.preventDefault();
     setDrag({
@@ -393,6 +577,8 @@ export function CrewScheduleTimelineView({
       hoverWarn: "",
       previewStartMin: startMinutes,
       hoverSwapTargetId: null,
+      isGroup: isGroupDrag && members.length > 1,
+      members: isGroupDrag ? members : [],
     });
   };
 
@@ -613,6 +799,18 @@ export function CrewScheduleTimelineView({
                 });
               }
             }
+            // 스테이징 중에는 swap(확인 즉시 BE 반영)을 비활성 — 먼저 확정/취소가 필요. (기단과 동일)
+            // 여기서만 막는다 — 최상단에서 막으면 스테이징된 바의 재조정 드래그까지 차단된다.
+            if (pendingEdits.length > 0) {
+              return {
+                invalid: true,
+                reason: t({
+                  ko: "대기 중인 변경을 확정/취소한 뒤 교환할 수 있습니다.",
+                  en: "Confirm or discard pending changes before swapping.",
+                }),
+                swapTargetId: null,
+              };
+            }
             // 모든 조건 통과 → swap 후보 (휴식 부족 시 swapWarn 동반)
             return {
               invalid: false,
@@ -626,11 +824,18 @@ export function CrewScheduleTimelineView({
       // ── 기존 비-swap 검증 (단일 재배정 / 시각이동) ──
 
       // 대상 크루가 이 스케줄에 이미 배정돼 있으면 차단 (같은 사람 중복 배정 방지) — 행 이동 시만 의미
+      // 서버 원본이 아니라 pendingEdits 를 얹은 유효 크루 목록 기준으로 판정한다 — 안 그러면
+      // A→B 로 옮긴(미확정) 뒤 B→A 로 되돌릴 때 stale 한 A 배정과 충돌해 되돌리기가 막힌다.
       if (hoverEmpNo !== drag.origCrewEmpNo) {
         const schedule = safeSchedules.find((s) => s.id === drag.scheduleId);
-        const alreadyAssigned = (schedule?.crew ?? []).some(
-          (c) => c.crewId === hoverEmpNo,
-        );
+        const origCrewIds = (schedule?.crew ?? [])
+          .map((c) => c.crewId)
+          .filter((id): id is string => !!id);
+        const alreadyAssigned = effectiveCrewIds(
+          drag.scheduleId,
+          origCrewIds,
+          pendingEdits,
+        ).includes(hoverEmpNo);
         if (alreadyAssigned) {
           return {
             invalid: true,
@@ -662,6 +867,38 @@ export function CrewScheduleTimelineView({
         const m = safeCrew.find((c) => c.employeeNo === cid);
         return m?.crewName ?? cid;
       };
+
+      // 동승금지(hatecrew) — 새로 들어오는 크루 vs 이 편에 "남는" 크루.
+      // newCrewIds 는 이미 원본 제거 + hover 추가된 post-move 구성이라, hoverEmpNo 자신만
+      // 빼면 잔류 크루 집합이 된다(자기 자신·제거될 원본 제외가 자동 충족).
+      // 행 이동일 때만 검사 — 순수 시각 이동은 크루 구성이 그대로라 기존 위반으로 조작을 막지 않는다.
+      // BE 가 409 SCH_032 로 최종 차단하므로 hard(invalid) 로 둔다 — 통과시키면 일괄 확정에서 부분 실패.
+      if (hoverEmpNo && hoverEmpNo !== drag.origCrewEmpNo) {
+        const entrantHates = new Set(
+          safeCrew.find((c) => c.employeeNo === hoverEmpNo)?.hatecrew ?? [],
+        );
+        let conflictWith: string | null = null;
+        for (const other of newCrewIds) {
+          if (!other || other === hoverEmpNo) continue;
+          const otherHates =
+            safeCrew.find((c) => c.employeeNo === other)?.hatecrew ?? [];
+          // 저장은 단방향이라 양방향 모두 확인 (schedule-crew-tab 과 동일 규칙)
+          if (entrantHates.has(other) || otherHates.includes(hoverEmpNo)) {
+            conflictWith = other;
+            break;
+          }
+        }
+        if (conflictWith) {
+          return {
+            invalid: true,
+            reason: t({
+              ko: `동승금지 — ${crewNameOf(hoverEmpNo)} 는 ${crewNameOf(conflictWith)} 와 같은 편에 배정할 수 없습니다.`,
+              en: `Pairing blocked — ${crewNameOf(hoverEmpNo)} cannot be assigned with ${crewNameOf(conflictWith)}.`,
+            }),
+            swapTargetId: null,
+          };
+        }
+      }
 
       const prevDay = shiftDateStr(hoverDateStr, -1);
       const nextDay = shiftDateStr(hoverDateStr, 1);
@@ -761,6 +998,79 @@ export function CrewScheduleTimelineView({
       const dx = e.clientX - drag.startX;
       const rawMin = (dx / drag.cellWidthPx) * 1440;
       const snapped = Math.round(rawMin / SNAP_MIN) * SNAP_MIN;
+
+      // ── 그룹(멀티선택) 이동: 동시 shift ── 기단과 동일하게 공유 deltaMin 을 모든 멤버
+      // 허용범위의 교집합으로 클램프한다. 행 재배정은 지원하지 않으므로(§ 보고서) 각 멤버는
+      // 자기 원래 행·날짜에 그대로 머문다 — 하드 충돌(같은 크루의 다른 운항 겹침)만 검사.
+      if (drag.isGroup) {
+        let lo = -Infinity;
+        let hi = Infinity;
+        for (const m of drag.members) {
+          lo = Math.max(lo, m.minStart - m.origStartMin);
+          hi = Math.min(hi, m.maxStart - m.origStartMin);
+        }
+        const groupDelta = Math.max(lo, Math.min(hi, snapped));
+        const moved = drag.moved || Math.abs(dx) > DRAG_THRESHOLD_PX;
+
+        const memberIds = new Set(drag.members.map((m) => m.scheduleId));
+        let invalid = false;
+        for (const m of drag.members) {
+          const ns = m.origStartMin + groupDelta;
+          const ne = ns + m.duration;
+          // safeSchedules(원본) 기준 — effectiveSchedules 는 매 렌더 새 배열이라 이 effect 의
+          // dependency 로 넣으면 매 렌더 재구독된다. 대상 크루 id 목록은 스테이징에 영향받지
+          // 않는 값이라 원본으로 충분하다.
+          const memberSchedule = safeSchedules.find(
+            (x) => x.id === m.scheduleId,
+          );
+          const crewIds = (memberSchedule?.crew ?? [])
+            .map((c) => c.crewId)
+            .filter((id): id is string => !!id);
+          for (const cid of crewIds) {
+            const daySchedules = schedulesByCrew[cid]?.[m.dateStr] ?? [];
+            for (const s of daySchedules) {
+              if (!s.id || memberIds.has(s.id)) continue;
+              if ((s.status ?? "").toUpperCase() === "CANCELED") continue;
+              const etd = timeToMinutes(formatLocalTime(s.etd));
+              const eta = timeToMinutes(formatLocalTime(s.eta));
+              if (overlaps(ns, ne, etd, eta)) {
+                invalid = true;
+                break;
+              }
+            }
+            if (invalid) break;
+          }
+          if (invalid) break;
+        }
+        const reason = invalid
+          ? t({
+              ko: "다른 운항과 시간이 겹칩니다.",
+              en: "Overlaps another flight.",
+            })
+          : "";
+
+        if (
+          groupDelta === drag.deltaMin &&
+          moved === drag.moved &&
+          invalid === drag.hoverInvalid
+        ) {
+          return;
+        }
+        setDrag((prev) =>
+          prev
+            ? {
+                ...prev,
+                deltaMin: groupDelta,
+                moved,
+                previewStartMin: prev.origStartMin + groupDelta,
+                hoverInvalid: invalid,
+                hoverReason: reason,
+              }
+            : prev,
+        );
+        return;
+      }
+
       const candidateStart = drag.origStartMin + snapped;
       const clampedStart = Math.max(
         drag.minStart,
@@ -845,6 +1155,45 @@ export function CrewScheduleTimelineView({
         return;
       }
 
+      // ── 그룹 이동 확정: 멤버 전체를 deltaMin 만큼 시각 이동 후 일괄 대기(pending)에 병합 ──
+      // 연결편 전파(collectTripLegs)는 하지 않는다 — 그룹 멤버끼리 트립이 겹치면 레그 집합이
+      // 뒤섞여 더 복잡해지므로, 그룹 이동은 선택한 스케줄 자신만 옮긴다(§ 보고서).
+      if (drag.isGroup) {
+        if (drag.deltaMin === 0 || drag.hoverInvalid) {
+          setDrag(null);
+          return;
+        }
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+        setPendingEdits((prev) => {
+          let next = prev;
+          for (const m of drag.members) {
+            const base = safeSchedules.find((s) => s.id === m.scheduleId);
+            const targetOrigStartMin = base
+              ? timeToMinutes(formatLocalTime(base.etd))
+              : m.origStartMin;
+            next = mergePendingEdit(next, {
+              scheduleId: m.scheduleId,
+              dayDateStr: m.dateStr,
+              origCrewEmpNo: m.empNo,
+              origRole: "", // 크루 변경 없음 — commit 시 role 미사용
+              hoverEmpNo: m.empNo,
+              crewChanged: false,
+              previewStartMin: m.origStartMin + drag.deltaMin,
+              duration: m.duration,
+              targetOrigStartMin,
+              label: base?.callsign || base?.scheduleNo || m.scheduleId,
+              legIds: [m.scheduleId],
+            });
+          }
+          return next;
+        });
+        setDrag(null);
+        return;
+      }
+
       const crewChanged =
         drag.hoverEmpNo !== drag.origCrewEmpNo && drag.hoverEmpNo !== "";
       const timeChanged = drag.previewStartMin !== drag.origStartMin;
@@ -861,7 +1210,8 @@ export function CrewScheduleTimelineView({
       }
 
       // 휴식 부족 등 비차단 경고 — 배정/교환은 진행하되 사용자에게 경고를 남긴다.
-      if (drag.hoverWarn) {
+      // swap 은 확인 다이얼로그에서 경고를 보여주므로 여기서 toast 를 띄우지 않는다(중복 방지).
+      if (drag.hoverWarn && !drag.hoverSwapTargetId) {
         toast.warning(drag.hoverWarn);
       }
 
@@ -879,126 +1229,62 @@ export function CrewScheduleTimelineView({
           crewX: drag.origCrewEmpNo,
           crewY: drag.hoverEmpNo,
           role: drag.origRole,
+          warn: drag.hoverWarn,
         });
         setDrag(null);
         return;
       }
 
-      const newStartMin = drag.previewStartMin;
-      const newEndMin = newStartMin + drag.duration;
-      const newEtdStr = minutesToTimeStr(newStartMin);
-      const newEtaStr = minutesToTimeStr(newEndMin);
+      // 즉시 저장하지 않고 대기 목록에 담는다 — 확정은 툴바의 "변경 확정" 에서 일괄 수행.
+      // 같은 스케줄, 또는 같은 트립의 다른 레그를 다시 끌어도 트립당 편집 1건으로 병합한다
+      // (mergePendingEdit) — origStartMin 은 항상 서버 원본(target)에서 새로 구한다.
+      {
+        const target = safeSchedules.find((s) => s.id === drag.scheduleId);
+        // 연결편 전 구간에 전파 — 승무원 탭·기단 미니배정과 동일하게 BE 정본
+        // tripId(collectTripLegs) 기준. 휴리스틱은 전파에 쓰지 않는다.
+        const tripLegs = target ? collectTripLegs(safeSchedules, target) : [];
+        const legIds =
+          tripLegs.length > 1
+            ? tripLegs.map((l) => l.id).filter((id): id is string => !!id)
+            : [drag.scheduleId];
+        const targetOrigStartMin = target
+          ? timeToMinutes(formatLocalTime(target.etd))
+          : drag.origStartMin;
 
-      // 시각·크루 변경을 순차 처리 — 부분 실패 시 toast + invalidate 로 실제 상태 동기화
-      // 순서: (1) assignCrew(target) → (2) removeCrew(origin) → (3) updateSchedule(etd/eta)
-      // assign 을 먼저 두면 BE 가 충돌 거부 시 원본이 그대로 남아 일관성이 유지된다.
-      (async () => {
-        const sid = drag.scheduleId;
-        try {
-          if (crewChanged) {
-            await assignCrew(sid, {
-              crewId: drag.hoverEmpNo,
-              role: drag.origRole,
-            });
-            await removeCrew(sid, drag.origCrewEmpNo);
-          }
-          if (timeChanged) {
-            // BE 가 PUT 을 전체 교체로 처리하므로 기존 필드를 모두 보존해야 함.
-            // 누락 시 FK unlink (reservationContractId 등) / 필수 필드 null 로 500 응답.
-            // schedule-detail-panel.tsx 의 동일 패턴 (line 265~280) 참고.
-            const targetSchedule = safeSchedules.find((s) => s.id === sid);
-            if (!targetSchedule) {
-              throw new Error(`target schedule not found: ${sid}`);
-            }
-            const body = {
-              aircraftId: targetSchedule.aircraftId ?? "",
-              departureHeliportId: targetSchedule.departureHeliportId ?? "",
-              arrivalHeliportId: targetSchedule.arrivalHeliportId ?? "",
-              flightDate: targetSchedule.flightDate ?? "",
-              callsign: targetSchedule.callsign || undefined,
-              routeDescription: targetSchedule.routeDescription || undefined,
-              memo: targetSchedule.memo || undefined,
-              reservationContractId:
-                targetSchedule.reservationContractId ?? undefined,
-              // 새 값으로 override
-              etd: parseLocalTime(newEtdStr),
-              eta: parseLocalTime(newEtaStr),
-            };
-            console.info("[crew-timeline updateSchedule] body", {
-              scheduleId: sid,
-              currentStatus: targetSchedule.status,
-              currentEtd: targetSchedule.etd,
-              currentEta: targetSchedule.eta,
-              body,
-            });
-            // 콘솔 collapse 회피 — BE 팀에 그대로 전달 가능한 JSON 형태로 한 번 더 찍음.
-            try {
-              console.info(
-                "[crew-timeline updateSchedule] body (JSON)",
-                JSON.stringify(body, null, 2),
-              );
-            } catch {
-              // 직렬화 불가 시 무시
-            }
-            await updateMutation.mutateAsync({ id: sid, body });
-          }
-          if (crewChanged && timeChanged) {
-            toast.success(
-              t({
-                ko: `스케줄을 다른 크루로 이동하고 시각을 ${newEtdStr}–${newEtaStr} 로 수정했습니다.`,
-                en: `Schedule reassigned and flight time updated to ${newEtdStr}–${newEtaStr}.`,
-              }),
-            );
-          } else if (crewChanged) {
-            toast.success(
-              t({
-                ko: "스케줄을 다른 크루에게 재배정했습니다.",
-                en: "Schedule reassigned to another crew member.",
-              }),
-            );
-          } else {
-            toast.success(
-              t({
-                ko: `스케줄 시각이 ${newEtdStr}–${newEtaStr} 로 수정되었습니다.`,
-                en: `Flight time updated to ${newEtdStr}–${newEtaStr}.`,
-              }),
-            );
-          }
-        } catch (err) {
-          console.error("[crew-timeline drag mutation] failed", err);
-          if (err instanceof ApiError) {
-            console.error("[crew-timeline drag mutation] BE response", {
-              status: err.status,
-              message: err.message,
-              body: err.body,
-            });
-            // body 가 콘솔에서 collapse 되는 경우 — JSON 으로 펼쳐서 한 번 더 찍음
-            try {
-              console.error(
-                "[crew-timeline drag mutation] BE response.body (JSON)",
-                JSON.stringify(err.body, null, 2),
-              );
-            } catch {
-              // body 가 직렬화 불가하면 무시
-            }
-          }
-          toast.error(
-            t({
-              ko: "스케줄 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
-              en: "Failed to update schedule. Please try again.",
-            }),
-          );
-        } finally {
-          // assign/remove 는 직접 호출이라 invalidate 가 자동으로 걸리지 않음 — 수동 무효화
-          qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
-          qc.invalidateQueries({
-            queryKey: scheduleKeys.detail(drag.scheduleId),
-          });
-          qc.invalidateQueries({
-            queryKey: scheduleKeys.crews(drag.scheduleId),
-          });
+        // 델타 클램프 — trip 전 구간이 같은 델타로 밀리므로, 어느 한 레그라도
+        // 셀 범위(0~1440분)를 벗어나면 그 레그 바가 화면 밖으로 튄다.
+        // 전 레그의 여유분 중 가장 빡빡한 값으로 델타를 제한한다.
+        let minDelta = -Infinity;
+        let maxDelta = Infinity;
+        for (const legId of legIds) {
+          const leg = safeSchedules.find((s) => s.id === legId);
+          if (!leg) continue;
+          const legStart = timeToMinutes(formatLocalTime(leg.etd));
+          const legEnd = timeToMinutes(formatLocalTime(leg.eta));
+          minDelta = Math.max(minDelta, -legStart);
+          maxDelta = Math.min(maxDelta, 1440 - legEnd);
         }
-      })();
+        const rawDelta = drag.previewStartMin - targetOrigStartMin;
+        const delta = Number.isFinite(minDelta)
+          ? Math.min(Math.max(rawDelta, minDelta), maxDelta)
+          : rawDelta;
+
+        setPendingEdits((prev) =>
+          mergePendingEdit(prev, {
+            scheduleId: drag.scheduleId,
+            dayDateStr: drag.dayDateStr,
+            origCrewEmpNo: drag.origCrewEmpNo,
+            origRole: drag.origRole,
+            hoverEmpNo: drag.hoverEmpNo,
+            crewChanged,
+            previewStartMin: targetOrigStartMin + delta,
+            duration: drag.duration,
+            targetOrigStartMin,
+            label: target?.callsign || target?.scheduleNo || drag.scheduleId,
+            legIds,
+          }),
+        );
+      }
       setDrag(null);
     };
 
@@ -1010,13 +1296,202 @@ export function CrewScheduleTimelineView({
     };
   }, [
     drag,
-    updateMutation,
-    qc,
     safeSchedules,
+    pendingEdits.length,
     t,
     isScheduleLocked,
     setPendingSwap,
   ]);
+
+  // 원본 자국 → 대기 바 곡선 화살표. 두 앵커가 서로 다른 행·다른 날짜 셀에 있어 CSS 만으로는
+  // 이을 수 없다 → 실제 DOM 위치를 재서 뷰포트 좌표계 SVG(fixed)로 그린다.
+  // 스크롤·리사이즈 시 다시 잰다(capture 로 내부 스크롤 컨테이너까지 포착).
+  React.useEffect(() => {
+    const svg = arrowSvgRef.current;
+    const grid = gridRef.current;
+    if (!svg || !grid || pendingEdits.length === 0) {
+      setArrowLines([]);
+      return;
+    }
+    const compute = () => {
+      const svgRect = svg.getBoundingClientRect();
+      const lines: { id: string; d: string }[] = [];
+      // 전파된 레그마다 자기 화살표를 갖는다 — 어느 구간이 함께 옮겨지는지 보이게.
+      // legId 는 반드시 유일해야 한다 — 편집이 여러 건이면 같은 트립 레그가 중복될 수 있고,
+      // 그러면 렌더 시 React key 가 충돌해 화살표가 통째로 사라진다(실측으로 확인).
+      const uniqueLegIds = [
+        ...new Set(
+          pendingEdits.flatMap((e) =>
+            e.nextCrewEmpNo !== e.origCrewEmpNo ? e.legIds : [e.scheduleId],
+          ),
+        ),
+      ];
+      for (const p of uniqueLegIds.map((legId) => ({ scheduleId: legId }))) {
+        const ghostEl = grid.querySelector(
+          `[data-staged-ghost="${CSS.escape(p.scheduleId)}"]`,
+        );
+        const barEl = grid.querySelector(
+          `[data-staged-bar="${CSS.escape(p.scheduleId)}"]`,
+        );
+        if (!ghostEl || !barEl) continue;
+        const gr = ghostEl.getBoundingClientRect();
+        const br = barEl.getBoundingClientRect();
+        // svg 기준 상대좌표로 변환해 순수 함수(crew-schedule-staged-arrow)에 넘긴다 —
+        // 경계점 계산·겹침 뒤집힘 보정 로직은 DOM 없이 테스트 가능하도록 그쪽에 있다.
+        const d = computeStagedArrowPath(
+          {
+            left: gr.left - svgRect.left,
+            top: gr.top - svgRect.top,
+            width: gr.width,
+            height: gr.height,
+          },
+          {
+            left: br.left - svgRect.left,
+            top: br.top - svgRect.top,
+            width: br.width,
+            height: br.height,
+          },
+        );
+        if (!d) continue; // 거의 제자리면 화살표가 지저분하기만 하다
+        lines.push({ id: p.scheduleId, d });
+      }
+      setArrowLines(lines);
+    };
+    // 이 effect 는 커밋 직후 실행돼 아직 새 위치가 레이아웃에 반영되기 전일 수 있다.
+    // (증상: 드롭 직후엔 화살표가 엉뚱하게 그려지고, 다른 곳을 클릭해 리렌더가 한 번
+    //  더 일어나야 제대로 보임.) 페인트 이후로 미뤄 실제 좌표를 잰다.
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(compute);
+    });
+
+    // 바 위치 변화는 grid 크기를 바꾸지 않아 ResizeObserver 만으로는 안 잡힌다.
+    // 셀 접기·필터·스크롤까지 포착하려면 DOM 변화와 스크롤도 함께 본다.
+    const ro = new ResizeObserver(compute);
+    ro.observe(grid);
+    const mo = new MutationObserver(compute);
+    mo.observe(grid, {
+      subtree: true,
+      // childList 필수 — 앵커(고스트·바)는 리렌더에서 "새 노드로 추가" 되므로
+      // 속성 변경만 보면 두 번째 이후 레그의 앵커 등장을 놓쳐 화살표가 1개만 남는다(실측 확인).
+      childList: true,
+      attributes: true,
+      attributeFilter: ["style", "data-staged-bar", "data-staged-ghost"],
+    });
+    window.addEventListener("scroll", compute, true);
+    window.addEventListener("resize", compute);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("scroll", compute, true);
+      window.removeEventListener("resize", compute);
+    };
+  }, [pendingEdits, durationDays, collapsedGroups, showOnlyWithFlights]);
+
+  // 대기 편집 일괄 확정 — 편집당 (크루 재배정 → 시각 변경) 순차 실행, 부분 실패를 집계해 보고한다.
+  // 운항스케줄의 일괄 확정(schedule-list-panel) 과 동일하게 진행 토스트를 in-place 갱신한다.
+  const commitPendingEdits = async () => {
+    const edits = pendingEdits;
+    if (edits.length === 0 || committing) return;
+    setCommitting(true);
+    let ok = 0;
+    const failedIds = new Set<string>();
+
+    for (const e of edits) {
+      const crewChanged = e.nextCrewEmpNo !== e.origCrewEmpNo;
+      const timeChanged = e.nextStartMin !== e.origStartMin;
+      try {
+        if (crewChanged) {
+          // assign 을 먼저 — BE 가 충돌 거부하면 원본이 그대로 남아 일관성이 유지된다.
+          // 연결편이면 전 구간에 전파 — 레그마다 mission 이 다를 수 있어 레그별로 조회한다.
+          // (mission 은 role 과 별개 축이라 명시하지 않으면 재배정 시 유실된다.)
+          for (const legId of e.legIds) {
+            const legCrew = safeSchedules.find((s) => s.id === legId)?.crew;
+            const prevAssign = legCrew?.find(
+              (c) => c.crewId === e.origCrewEmpNo,
+            );
+            // 원 승무원이 없는 레그는 건너뛴다(이미 다른 사람이 맡은 구간).
+            if (!prevAssign) continue;
+            // 목적지 승무원이 이미 그 레그에 있으면 assign 은 BE 가 중복 거부하므로 생략.
+            const alreadyThere = legCrew?.some(
+              (c) => c.crewId === e.nextCrewEmpNo,
+            );
+            if (!alreadyThere) {
+              await assignCrew(legId, {
+                crewId: e.nextCrewEmpNo,
+                role: e.role,
+                mission: prevAssign.mission ?? null,
+              });
+            }
+            await removeCrew(legId, e.origCrewEmpNo);
+          }
+        }
+        if (timeChanged) {
+          // 시각은 끈 레그에만 반영 — 연결편이라도 한 구간만 조정하는 운항이 있다.
+          // BE 가 PUT 을 전체 교체로 처리하므로 기존 필드를 모두 보존해야 한다.
+          // 누락 시 FK unlink(reservationContractId 등) / 필수 필드 null 로 500.
+          const leg = safeSchedules.find((s) => s.id === e.scheduleId);
+          if (!leg) throw new Error(`schedule not found: ${e.scheduleId}`);
+          await updateMutation.mutateAsync({
+            id: e.scheduleId,
+            body: {
+              aircraftId: leg.aircraftId ?? "",
+              departureHeliportId: leg.departureHeliportId ?? "",
+              arrivalHeliportId: leg.arrivalHeliportId ?? "",
+              flightDate: leg.flightDate ?? "",
+              callsign: leg.callsign || undefined,
+              routeDescription: leg.routeDescription || undefined,
+              memo: leg.memo || undefined,
+              reservationContractId: leg.reservationContractId ?? undefined,
+              etd: parseLocalTime(minutesToTimeStr(e.nextStartMin)),
+              eta: parseLocalTime(
+                minutesToTimeStr(e.nextStartMin + e.duration),
+              ),
+            },
+          });
+        }
+        ok += 1;
+      } catch (err) {
+        console.error("[crew-timeline commit] failed", e.scheduleId, err);
+        if (err instanceof ApiError) {
+          console.error("[crew-timeline commit] BE response", {
+            status: err.status,
+            message: err.message,
+            body: err.body,
+          });
+        }
+        failedIds.add(e.scheduleId);
+      } finally {
+        // assign/remove 는 직접 호출이라 invalidate 가 자동으로 걸리지 않는다 — 수동 무효화.
+        qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
+        qc.invalidateQueries({ queryKey: scheduleKeys.detail(e.scheduleId) });
+        qc.invalidateQueries({ queryKey: scheduleKeys.crews(e.scheduleId) });
+      }
+    }
+
+    // 성공 건만 제거하고 실패 건은 스테이징에 남겨 재시도 가능하게 한다. (기단과 동일)
+    setPendingEdits((prev) => prev.filter((p) => failedIds.has(p.scheduleId)));
+    setCommitting(false);
+
+    if (failedIds.size === 0) {
+      toast.success(
+        t({
+          ko: `${ok}건의 변경이 저장되었습니다.`,
+          en: `Saved ${ok} change${ok === 1 ? "" : "s"}.`,
+        }),
+      );
+    } else {
+      toast.error(
+        t({
+          ko: `${ok}건 저장, ${failedIds.size}건 실패. 실패 건은 남아 있습니다.`,
+          en: `${ok} saved, ${failedIds.size} failed. Failed changes remain staged.`,
+        }),
+      );
+    }
+  };
+
 
   // 7일 모드는 해당 주의 월요일, 30일 모드는 해당 월의 1일을 기준으로 days 생성
   const effectiveStart = React.useMemo(() => {
@@ -1086,7 +1561,75 @@ export function CrewScheduleTimelineView({
     });
   });
 
-  safeSchedules.forEach((s) => {
+  // 확정 대기 편집을 얹은 "시뮬레이션 보드" — 기단 스케줄의 effectiveSchedules 와 동일 구조.
+  // 시각은 스케줄 속성이라 이 편이 걸린 모든 행에, 크루 변경은 crew[] 안의 해당 배정에만 적용된다.
+  // (종전처럼 행 배열에서 원소를 옮기면 한 행만 사본으로 바뀌고 동승 행은 원본 참조를 봐서
+  //  부기장 바가 옛 시각에 그대로 남는 불일치가 났다.)
+  // ⚠ 커밋 경로는 반드시 safeSchedules 를 봐야 한다 — 여기선 origCrewEmpNo 가 이미 치환돼
+  //   mission 보존 lookup 과 removeCrew 대상이 사라진다.
+  const effectiveSchedules =
+    pendingEdits.length === 0
+      ? safeSchedules
+      : safeSchedules.map((s) => {
+          // 크루 변경은 legIds 전 구간에, 시각 변경은 드래그한 편에만 적용된다.
+          const p = s.id
+            ? pendingEdits.find((x) => x.legIds.includes(s.id!))
+            : undefined;
+          if (!p) return s;
+          const next = { ...s };
+          // 시각은 끈 레그에만 적용한다 — 연결편이라도 한 구간만 지연·조정하는
+          // 운항이 실제로 있으므로 전 구간을 강제로 밀지 않는다.
+          if (p.scheduleId === s.id && p.nextStartMin !== p.origStartMin) {
+            next.etd = parseLocalTime(minutesToTimeStr(p.nextStartMin));
+            next.eta = parseLocalTime(
+              minutesToTimeStr(p.nextStartMin + p.duration),
+            );
+          }
+          if (p.nextCrewEmpNo !== p.origCrewEmpNo) {
+            // ScheduleCrew 는 crewId(=employeeNo 자연키)만 갖고 이름은 crew 마스터에서
+            // 조인해 쓰므로, crewId 만 갈아끼우면 표시 이름도 자동으로 따라온다.
+            next.crew = (s.crew ?? []).map((c) =>
+              c.crewId === p.origCrewEmpNo
+                ? { ...c, crewId: p.nextCrewEmpNo }
+                : c,
+            );
+          }
+          return next;
+        });
+
+  // 대기 편집의 "원래 위치" 자국 — 전파된 레그까지 각각. 서버 값(safeSchedules) 기준으로
+  // 셀·좌표를 잡고, 각 레그가 자기 화살표의 출발 앵커가 된다.
+  const stagedGhosts: {
+    legId: string;
+    empNo: string;
+    dateStr: string;
+    startMin: number;
+    duration: number;
+  }[] = [];
+  for (const p of pendingEdits) {
+    // 실제로 자리가 바뀌는 레그만 자국을 남긴다 — 크루 변경이면 trip 전 구간,
+    // 시각만 바뀌었으면 끈 레그 하나.
+    const movedLegIds =
+      p.nextCrewEmpNo !== p.origCrewEmpNo ? p.legIds : [p.scheduleId];
+    for (const legId of movedLegIds) {
+      const orig = safeSchedules.find((s) => s.id === legId);
+      const date = orig?.flightDate ?? "";
+      if (!orig || !date) continue;
+      // 그 레그에 실제로 원 승무원이 배정돼 있어야 자국을 그린다.
+      if (!(orig.crew ?? []).some((c) => c.crewId === p.origCrewEmpNo)) continue;
+      const startMin = timeToMinutes(formatLocalTime(orig.etd));
+      const endMin = timeToMinutes(formatLocalTime(orig.eta));
+      stagedGhosts.push({
+        legId,
+        empNo: p.origCrewEmpNo,
+        dateStr: date,
+        startMin,
+        duration: Math.max(endMin - startMin, 1),
+      });
+    }
+  }
+
+  effectiveSchedules.forEach((s) => {
     const date = s.flightDate ?? "";
     if (!date) return;
     (s.crew ?? []).forEach((c) => {
@@ -1098,11 +1641,19 @@ export function CrewScheduleTimelineView({
   });
 
   // 토글 ON 이면 visible date range 안에 1건이라도 배정된 크루만 노출
+  // 확정 대기 편집의 "원래 승무원" 행은 운항이 0건이 되어도 반드시 남긴다.
+  // 그 행에 원본 자국(고스트)을 그려야 하고, 그게 화살표의 출발 앵커이기 때문.
+  // (그 편이 유일한 운항이던 승무원은 행째 사라져 자국도 화살표도 없어졌다.)
+  const stagedOriginCrew = new Set(
+    pendingEdits.map((p) => p.origCrewEmpNo).filter(Boolean),
+  );
   const visibleCrew = showOnlyWithFlights
-    ? sortedCrew.filter((m) =>
-        Object.values(schedulesByCrew[m.employeeNo ?? ""] ?? {}).some(
-          (arr) => arr.length > 0,
-        ),
+    ? sortedCrew.filter(
+        (m) =>
+          stagedOriginCrew.has(m.employeeNo ?? "") ||
+          Object.values(schedulesByCrew[m.employeeNo ?? ""] ?? {}).some(
+            (arr) => arr.length > 0,
+          ),
       )
     : sortedCrew;
 
@@ -1128,6 +1679,26 @@ export function CrewScheduleTimelineView({
   }, [dutyLimitsSummary.data]);
 
   // 확인 다이얼로그용 스케줄 정보 (pendingSwap 이 있을 때만 유효)
+  // 교환 확인 다이얼로그의 "현재 / 교환 후" 칸 — 편명·상태·노선·기체·시각을 한 번에 보여준다.
+  // AlertDialogDescription 이 <p> 로 렌더되므로 phrasing content(span)만으로 조립한다.
+  const renderSwapFlightChip = (s: Schedule) => (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex flex-wrap items-center gap-1.5">
+        <span className="truncate font-mono text-xs text-foreground">
+          {s.callsign || s.scheduleNo || s.id}
+        </span>
+        <StatusBadge config={SCHEDULE_STATUS} value={s.status} />
+      </span>
+      <span className="truncate text-xs text-muted-foreground">
+        {s.departureHeliportId ?? "-"} → {s.arrivalHeliportId ?? "-"}
+      </span>
+      <span className="text-xs tabular-nums text-muted-foreground">
+        {s.aircraftId ?? "-"} · {formatLocalTime(s.etd)}–
+        {formatLocalTime(s.eta)}
+      </span>
+    </span>
+  );
+
   const swapSchedA = pendingSwap
     ? safeSchedules.find((s) => s.id === pendingSwap.scheduleAId)
     : null;
@@ -1164,45 +1735,157 @@ export function CrewScheduleTimelineView({
                   en: `Swap flights between ${swapCrewXName} and ${swapCrewYName}. Times stay unchanged.`,
                 })}
               </span>
-              <span className="flex flex-col gap-1.5 text-sm">
-                <span className="flex items-center gap-2">
-                  <span className="font-semibold w-5 shrink-0">
-                    {swapCrewXName}
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-foreground">
-                    {swapSchedB.callsign ||
-                      swapSchedB.scheduleNo ||
-                      swapSchedB.id}{" "}
-                    ({formatLocalTime(swapSchedB.etd)}–
-                    {formatLocalTime(swapSchedB.eta)})
-                  </span>
+              {/* 같은 두 스케줄이 두 사람 사이에서 자리를 맞바꾼다는 것을
+                  "현재 → 교환 후" 2열 표로 드러낸다(화살표 2줄보다 관계가 명확). */}
+              <span className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-2 text-xs">
+                <span aria-hidden="true" />
+                <span className="font-medium text-muted-foreground">
+                  {t({ ko: "현재", en: "Before" })}
                 </span>
-                <span className="flex items-center gap-2">
-                  <span className="font-semibold w-5 shrink-0">
-                    {swapCrewYName}
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-foreground">
-                    {swapSchedA.callsign ||
-                      swapSchedA.scheduleNo ||
-                      swapSchedA.id}{" "}
-                    ({formatLocalTime(swapSchedA.etd)}–
-                    {formatLocalTime(swapSchedA.eta)})
-                  </span>
+                <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+                  <ArrowRight className="h-3 w-3" />
+                  {t({ ko: "교환 후", en: "After" })}
                 </span>
+
+                <span className="self-center text-sm font-semibold text-foreground">
+                  {swapCrewXName}
+                </span>
+                {renderSwapFlightChip(swapSchedA)}
+                {renderSwapFlightChip(swapSchedB)}
+
+                <span className="self-center text-sm font-semibold text-foreground">
+                  {swapCrewYName}
+                </span>
+                {renderSwapFlightChip(swapSchedB)}
+                {renderSwapFlightChip(swapSchedA)}
               </span>
+
+              {/* 휴식 부족 등 비차단 경고 — 종전엔 drop 시 toast 로만 스쳐 지나갔다. */}
+              {pendingSwap?.warn && (
+                <span className="flex items-start gap-2 rounded-md border border-warning/20 bg-warning/10 px-2.5 py-2 text-xs text-warning">
+                  <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0">{pendingSwap.warn}</span>
+                </span>
+              )}
             </span>
           ) : (
             ""
           )
         }
-        type="info"
+        type={pendingSwap?.warn ? "warning" : "info"}
         confirmText={t({ ko: "교환", en: "Swap" })}
         cancelText={t({ ko: "취소", en: "Cancel" })}
         onConfirm={handleConfirmSwap}
       />
 
+      {/* 하단 floating 바 — 선택/스테이징. 기본은 화면 하단 중앙, 그립으로 자유 이동 가능.
+          팝오버와 동일한 반투명+blur 로 표시. 빈 영역은 pointer-events-none 로 타임라인 조작 통과.
+          (기단 fleet-schedule-timeline-view 와 동일 구조 — 선택 바 + 스테이징 바를 세로 스택) */}
+      {!readOnly && (selectedIds.size > 0 || pendingEdits.length > 0) && (
+        <div
+          ref={barRef}
+          className={cn(
+            "pointer-events-none fixed z-50 flex flex-col items-center gap-2",
+            barPos ? "" : "bottom-6 left-1/2 -translate-x-1/2",
+          )}
+          style={barPos ? { left: barPos.left, top: barPos.top } : undefined}
+        >
+          {selectedIds.size > 0 && (
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-primary/25 pl-1 pr-3 py-2 shadow-lg"
+              style={FLOATING_BAR_STYLE}
+              data-testid="crew-timeline-selection-bar"
+            >
+              <span
+                onMouseDown={startBarDrag}
+                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                className={cn(
+                  "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
+                  barDragging ? "cursor-grabbing" : "cursor-grab",
+                )}
+              >
+                <GripVertical className="h-4 w-4" />
+              </span>
+              <span className="text-xs font-semibold text-primary whitespace-nowrap tabular-nums">
+                {t({
+                  ko: `${selectedIds.size}개 선택`,
+                  en: `${selectedIds.size} selected`,
+                })}
+              </span>
+              <span className="hidden sm:inline text-xs text-muted-foreground">
+                {t({
+                  ko: "드래그하면 함께 이동",
+                  en: "Drag to move together",
+                })}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs font-medium ml-0.5"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                {t({ ko: "선택 해제", en: "Clear" })}
+              </Button>
+            </div>
+          )}
+
+          {pendingEdits.length > 0 && (
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-warning/30 pl-1 pr-3 py-2 shadow-lg"
+              style={FLOATING_BAR_STYLE}
+              data-testid="crew-timeline-staging-bar"
+            >
+              <span
+                onMouseDown={startBarDrag}
+                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                className={cn(
+                  "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
+                  barDragging ? "cursor-grabbing" : "cursor-grab",
+                )}
+              >
+                <GripVertical className="h-4 w-4" />
+              </span>
+              <span className="text-xs font-semibold text-warning-foreground bg-warning/90 rounded-md px-2 py-0.5 whitespace-nowrap tabular-nums">
+                {t({
+                  ko: `미확정 ${pendingEdits.length}건`,
+                  en: `${pendingEdits.length} pending`,
+                })}
+              </span>
+              <span className="hidden sm:inline text-xs text-muted-foreground">
+                {t({
+                  ko: "확정 전까지 저장되지 않습니다.",
+                  en: "Not saved until you confirm.",
+                })}
+              </span>
+              <div className="flex items-center gap-1.5 ml-0.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs font-medium"
+                  onClick={() => setPendingEdits([])}
+                  disabled={committing}
+                >
+                  <Undo2 className="mr-1.5 h-3.5 w-3.5" />
+                  {t({ ko: "취소", en: "Discard" })}
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-7 text-xs font-medium"
+                  onClick={commitPendingEdits}
+                  disabled={committing}
+                >
+                  {committing ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {t({ ko: "확정", en: "Confirm" })}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 flex-none">
         <h3 className="text-sm font-semibold">
           {t({ ko: "타임라인 범위", en: "Timeline Range" })}
@@ -1376,6 +2059,8 @@ export function CrewScheduleTimelineView({
           </label>
         </div>
 
+        {/* 확정 대기 — 드래그 결과는 즉시 저장되지 않고 여기 쌓였다가 "변경 확정" 에서 일괄 반영된다.
+            운항스케줄 툴바와 동일하게 count > 0 일 때만 등장하고 라벨에 (n) 을 인라인한다. */}
         {/* 범례 — 우측 상단 (좁은 화면에선 다음 줄로 wrap) */}
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">
@@ -1459,13 +2144,50 @@ export function CrewScheduleTimelineView({
             className="border rounded-xl bg-card shadow-sm overflow-clip [transform:translateZ(0)] min-w-max"
           >
             <div
-              className="grid transition-all duration-200"
+              ref={gridRef}
+              className="relative grid transition-all duration-200"
               style={{
                 gridTemplateColumns: `min(140px, 30vw) repeat(${days.length}, 1fr) 200px`,
                 // 30일 모드는 셀이 너무 좁아지지 않도록 grid 폭 확대 (가로 스크롤) + 비행시간 컬럼 200px
                 minWidth: durationDays === 30 ? "2000px" : "1200px",
               }}
             >
+              {/* staging ghost → 새 위치 연결 화살표 오버레이 (그리드 전체 위, 바보다 위 z-30).
+                  SVG 자체는 대기 편집이 있으면 항상 렌더 — 측정 effect 가 ref 로 좌표를 잡아야 하므로. */}
+              {pendingEdits.length > 0 && (
+                <svg
+                  ref={arrowSvgRef}
+                  className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible"
+                  aria-hidden
+                >
+                  <defs>
+                    {/* warning 계열 화살촉 — ghost/staged 바와 동일 색상 언어(warning 토큰) */}
+                    <marker
+                      id="crew-staged-arrowhead"
+                      markerWidth="10"
+                      markerHeight="10"
+                      refX="8"
+                      refY="4"
+                      orient="auto"
+                      markerUnits="userSpaceOnUse"
+                    >
+                      <path d="M0,0 L8,4 L0,8 Z" className="fill-warning" />
+                    </marker>
+                  </defs>
+                  {arrowLines.map((l) => (
+                    <path
+                      key={l.id}
+                      d={l.d}
+                      fill="none"
+                      className="stroke-warning"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeDasharray="6 4"
+                      markerEnd="url(#crew-staged-arrowhead)"
+                    />
+                  ))}
+                </svg>
+              )}
               {/* sticky top-0: 세로 스크롤 시 헤더 고정. left-0 + top-0 양방향 sticky → z-40 최상위 */}
               <div className="sticky left-0 top-0 z-40 bg-muted font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
                 {t({ ko: "승무원", en: "Crew" })}
@@ -1866,6 +2588,31 @@ export function CrewScheduleTimelineView({
                                     }),
                                   )}
 
+                                {/* 원본 자리 — 바는 목적지로 옮겨 그렸으므로 여기엔 빈 점선 자국만 남긴다.
+                                    화살표(SVG 오버레이)의 출발점이 되는 앵커이기도 하다. */}
+                                {stagedGhosts
+                                  .filter(
+                                    (g) =>
+                                      g.dateStr === dateStr &&
+                                      g.empNo === empNo,
+                                  )
+                                  .map((p) => (
+                                    <div
+                                      key={`pending-origin-${p.legId}`}
+                                      data-testid="crew-schedule-pending-origin"
+                                      data-staged-ghost={p.legId}
+                                      title={t({
+                                        ko: "원래 위치 (확정 전)",
+                                        en: "Original position (before confirm)",
+                                      })}
+                                      className="pointer-events-none absolute top-1/2 z-[6] h-14 -translate-y-1/2 rounded-sm border border-dashed border-warning/50 bg-warning/8"
+                                      style={{
+                                        left: `${(p.startMin / 1440) * 100}%`,
+                                        width: `${(p.duration / 1440) * 100}%`,
+                                      }}
+                                    />
+                                  ))}
+
                                 {daySchedules.map((schedule) => {
                                   const {
                                     style: baseStyle,
@@ -1899,6 +2646,32 @@ export function CrewScheduleTimelineView({
                                     drag.hoverEmpNo === drag.origCrewEmpNo &&
                                     drag.hoverDateStr === drag.dayDateStr;
                                   const isDragging = sameCell;
+                                  // 그룹 드래그 멤버 — 스케줄 단위 매칭(행 무관)이라 PIC/SIC 바 모두 함께 미리보기 시프트.
+                                  const isGroupMember =
+                                    !!drag?.isGroup &&
+                                    !!schedule.id &&
+                                    drag.members.some(
+                                      (m) => m.scheduleId === schedule.id,
+                                    );
+                                  // 멀티선택 상태 — ring 토큰(--ring). 바 단위(스케줄+행) 키로 판정.
+                                  const isSelected =
+                                    !!schedule.id &&
+                                    selectedIds.has(
+                                      barSelectionKey(schedule.id, empNo),
+                                    );
+                                  // 확정 대기가 걸린 스케줄인지 — 원본 바를 흐리게 표시하는 데 쓴다.
+                                  // 전파된 레그도 대기 대상이므로 legIds 로 판정한다.
+                                  const stagedEdit = schedule.id
+                                    ? pendingEdits.find((p) =>
+                                        p.legIds.includes(schedule.id!),
+                                      )
+                                    : undefined;
+                                  const hasPendingEdit = stagedEdit != null;
+                                  // 화살표 앵커는 목적지 행 바에만 — 동승 행에도 같은 id 를 붙이면
+                                  // querySelector 가 DOM 순서상 먼저인 엉뚱한 행을 잡는다.
+                                  const isStagedAnchor =
+                                    stagedEdit != null &&
+                                    stagedEdit.nextCrewEmpNo === empNo;
 
                                   // 드래그 중인 바: previewStartMin 좌표로 미리보기 (same-cell 일 때만, 본체+동승 동일 시프트)
                                   let style = baseStyle;
@@ -1907,6 +2680,14 @@ export function CrewScheduleTimelineView({
                                       ...baseStyle,
                                       left: `${(drag.previewStartMin / 1440) * 100}%`,
                                       width: `${(drag.duration / 1440) * 100}%`,
+                                    };
+                                  } else if (isGroupMember && drag) {
+                                    // 그룹 비-anchor 멤버: 공유 deltaMin 만큼 시각 이동(미리보기).
+                                    const gs = startMinutes + drag.deltaMin;
+                                    style = {
+                                      ...baseStyle,
+                                      left: `${(gs / 1440) * 100}%`,
+                                      width: `${(durationMinutes / 1440) * 100}%`,
                                     };
                                   }
 
@@ -2139,13 +2920,22 @@ export function CrewScheduleTimelineView({
                                                     startMinutes,
                                                   )
                                                 }
+                                                data-staged-bar={
+                                                  isStagedAnchor
+                                                    ? (schedule.id ?? undefined)
+                                                    : undefined
+                                                }
                                                 onClickCapture={(e) => {
-                                                  // 드래그 직후의 click 은 Popover 오픈을 막는다
+                                                  // 드래그 직후의 click, 또는 Ctrl/⌘+클릭 직후의 click 은 Popover 오픈을 막는다.
+                                                  // 원샷 — 이 click 만 억제하고 즉시 해제한다. Ctrl+클릭은 onUp(드래그
+                                                  // mouseup 핸들러)을 타지 않아 그쪽의 setTimeout 리셋이 실행되지
+                                                  // 않으므로, 여기서 직접 꺼야 다음 클릭이 영구히 막히지 않는다(기단과 동일).
                                                   if (
                                                     suppressClickRef.current
                                                   ) {
                                                     e.preventDefault();
                                                     e.stopPropagation();
+                                                    suppressClickRef.current = false;
                                                   }
                                                 }}
                                                 title={
@@ -2162,6 +2952,11 @@ export function CrewScheduleTimelineView({
                                                   showText && "py-1 pb-2",
                                                   getBarColor(status).bg,
                                                   getBarColor(status).border,
+                                                  // ring 우선순위(기단 "드래그>그룹>선택>스테이징"에 크루 고유
+                                                  // 상태 2종(동승·열린 팝오버 포커스)을 얹은 순서):
+                                                  // 드래그(본체>동승) > 그룹(다중선택 그룹 드래그 미리보기)
+                                                  // > 열린 팝오버 포커스(기존 amber, 아래) > 다중 선택(ring)
+                                                  // > 동승 연결(outline, ring 아님이라 병렬 표시) > 스테이징(warning)
                                                   locked
                                                     ? "cursor-not-allowed opacity-70"
                                                     : isDragging && isOrigBar
@@ -2169,17 +2964,37 @@ export function CrewScheduleTimelineView({
                                                       : isDragging &&
                                                           isLinkedBar
                                                         ? "cursor-grab ring-1 ring-primary/50 z-20"
-                                                        : "cursor-grab",
-                                                  // 선택한 bar (popover 본체) — amber 진한 톤으로 강조.
-                                                  // drag 우선이라 drag 가 아닐 때만 적용. drag 의 primary 와 색상 구분.
+                                                        : isGroupMember
+                                                          ? drag?.hoverInvalid
+                                                            ? "cursor-grab ring-2 ring-destructive z-20 shadow-lg"
+                                                            : "cursor-grab ring-2 ring-primary z-20 shadow-lg"
+                                                          : "cursor-grab",
+                                                  // 열린 팝오버 포커스(구 "선택한 bar") — amber 진한 톤으로 강조.
+                                                  // 다중 선택과 용어 혼동을 피해 "포커스"로 표현을 정리했다(동작은 불변).
                                                   isPopoverOpen &&
                                                     !isDragging &&
+                                                    !isGroupMember &&
                                                     "ring-4 ring-amber-400 dark:ring-amber-300 ring-offset-1 ring-offset-background z-20 shadow-lg",
                                                   // 연결된 다른 행의 같은 운항 bar — 같은 amber 패밀리, 점선 outline 으로 본체(solid ring)와 시각 구분.
                                                   // ring 은 box-shadow 라 dashed 불가 → outline 사용.
                                                   isLinked &&
                                                     !isDragging &&
+                                                    !isGroupMember &&
                                                     "outline-4 outline-dashed outline-amber-400/75 dark:outline-amber-300/75 outline-offset-1 z-20 shadow-md",
+                                                  // 다중 선택(Ctrl/⌘+클릭) — 시맨틱 ring 토큰. 열린 팝오버 포커스보다는
+                                                  // 낮고 스테이징보다는 높은 우선순위(기단과 동일 "선택>스테이징").
+                                                  isSelected &&
+                                                    !isDragging &&
+                                                    !isGroupMember &&
+                                                    !isPopoverOpen &&
+                                                    "ring-2 ring-ring",
+                                                  // 확정 대기 바 — 목적지 셀에 그려진 상태. amber 링으로
+                                                  // "아직 저장 안 됨" 을 표시하고, 원본 자리의 점선 자국과 화살표로 이어진다.
+                                                  hasPendingEdit &&
+                                                    !isDragging &&
+                                                    !isGroupMember &&
+                                                    !isSelected &&
+                                                    "ring-2 ring-warning ring-offset-1 ring-offset-background z-20 shadow-md",
                                                 )}
                                               >
                                                 {/* callsign 라벨 — BarCallsignLabel 단독으로 가로/세로/숨김 자동 결정.
