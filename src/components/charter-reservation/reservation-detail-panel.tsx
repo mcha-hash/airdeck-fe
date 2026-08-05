@@ -997,7 +997,10 @@ export function ReservationDetailPanel({
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? "Enter reservation details"
+              ? t({
+                  ko: "전세 운송 정보를 입력하세요",
+                  en: "Enter charter details",
+                })
               : (detail?.contractNo ?? "-")}
           </p>
         </div>
@@ -1227,7 +1230,10 @@ export function ReservationDetailPanel({
                           onChange={(e) =>
                             update({ contactCategory: e.target.value })
                           }
-                          placeholder="Department or role"
+                          placeholder={t({
+                            ko: "부서 또는 직책",
+                            en: "Department or role",
+                          })}
                           className="h-9 text-sm"
                         />
                       </div>
@@ -1507,7 +1513,10 @@ export function ReservationDetailPanel({
                             <Label className="text-sm">
                               {t({ ko: "반복", en: "Recurrence" })}{" "}
                               <span className="text-muted-foreground text-xs font-normal">
-                                (정기편: 선택 시 Flight Date 무시)
+                                {t({
+                                  ko: "(정기편: 선택 시 Flight Date 무시)",
+                                  en: "(Recurring: Flight Date is ignored when selected)",
+                                })}
                               </span>
                             </Label>
                             <div className="flex gap-3 flex-wrap">

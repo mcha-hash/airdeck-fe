@@ -187,7 +187,12 @@ export function UserDetailPanel({
               : t({ ko: "사용자 프로필", en: "User Profile" })}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {isCreating ? "Create a new system user account" : `User ID: ${user?.userId ?? ""}`}
+            {isCreating
+              ? t({
+                  ko: "새 시스템 사용자 계정을 생성합니다",
+                  en: "Create a new system user account",
+                })
+              : `User ID: ${user?.userId ?? ""}`}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -346,7 +351,9 @@ export function UserDetailPanel({
                         </div>
                       ))}
                       {(roles ?? []).length === 0 && (
-                        <p className="text-xs text-muted-foreground">Loading roles...</p>
+                        <p className="text-xs text-muted-foreground">
+                          {t({ ko: "역할 불러오는 중...", en: "Loading roles..." })}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -413,7 +420,10 @@ export function UserDetailPanel({
                                 setPassword(e.target.value);
                                 clearError("password");
                               }}
-                              placeholder="Initial password"
+                              placeholder={t({
+                                ko: "초기 비밀번호",
+                                en: "Initial password",
+                              })}
                               required
                               aria-invalid={!!errors.password}
                               className={cn(

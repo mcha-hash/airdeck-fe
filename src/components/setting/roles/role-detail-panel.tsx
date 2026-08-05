@@ -209,7 +209,10 @@ export function RoleDetailPanel({
                           id="roleDesc"
                           value={description}
                           onChange={(e) => setDescription(e.target.value)}
-                          placeholder="Describe role responsibilities"
+                          placeholder={t({
+                            ko: "역할 책임을 설명하세요",
+                            en: "Describe role responsibilities",
+                          })}
                           className="resize-none text-sm"
                           rows={2}
                         />
