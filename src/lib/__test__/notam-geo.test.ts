@@ -1,9 +1,19 @@
 import {
   buildNotamFeatures,
+  buildNotamLabelFeatures,
   conflictingOnly,
   dedupeNotamBody,
   fmtAltitude,
   fmtAltitudeKo,
+  pickSeries,
+  seriesColor,
+  NOTAM_SERIES_FALLBACK_COLOR,
+  NOTAM_PROHIBITED_COLOR,
+  NOTAM_PROHIBITED_COLOR_DARK,
+  NOTAM_SERIES_LABEL_COLORS_DARK,
+  NOTAM_LABEL_HALO_DARK,
+  isProhibitedNotam,
+  seriesLabel,
   isNotamActive,
   parseBoundedPolygons,
   polygonBounds,
@@ -460,5 +470,215 @@ describe("NotamFeatureProps.radiusM — 반경 기반 fill 근거", () => {
     );
     expect(feats).toHaveLength(2);
     for (const f of feats) expect(f.properties.radiusM).toMatch(/^\d+$/);
+  });
+});
+
+// 지도 공역 색은 NOTAM 시리즈(한국 AIP GEN 3.1)를 뜻한다. 혼재 공역은 운항 영향이
+// 큰 시리즈를 대표색으로 쓴다 — 실측 302개 공역 중 17개가 혼재다.
+describe("pickSeries / seriesColor — 공역 대표 시리즈와 색", () => {
+  test("단일 시리즈는 그대로 대표가 된다", () => {
+    expect(pickSeries(["D"])).toBe("D");
+  });
+
+  test("혼재하면 우선순위(E>D>A>C>Z>G) 로 하나를 고른다", () => {
+    expect(pickSeries(["A", "G", "Z"])).toBe("A");
+    expect(pickSeries(["E", "D"])).toBe("E");
+    expect(pickSeries(["G", "Z"])).toBe("Z");
+  });
+
+  test("입력 순서가 달라도 같은 대표를 고른다", () => {
+    expect(pickSeries(["Z", "G", "A"])).toBe(pickSeries(["A", "G", "Z"]));
+  });
+
+  test("사전 밖 시리즈만 있으면 그중 첫 글자를 쓰고 색은 '분류 미상' 회색", () => {
+    expect(pickSeries(["Q", "B"])).toBe("B");
+    expect(seriesColor("B")).toBe(NOTAM_SERIES_FALLBACK_COLOR);
+  });
+
+  test("시리즈가 없으면 빈 문자열이고 색은 회색으로 떨어진다", () => {
+    expect(pickSeries([])).toBe("");
+    expect(seriesColor("")).toBe(NOTAM_SERIES_FALLBACK_COLOR);
+  });
+
+  test("6종 시리즈 색은 서로 겹치지 않는다", () => {
+    const codes = ["A", "C", "D", "E", "G", "Z"];
+    const colors = codes.map(seriesColor);
+    expect(new Set(colors).size).toBe(codes.length);
+    expect(colors).not.toContain(NOTAM_SERIES_FALLBACK_COLOR);
+  });
+});
+
+// 비행금지구역(Q코드 주제 RP)은 시리즈 분류색(D 보라)을 덮고 적색으로 강조한다 —
+// "들어가면 안 된다"는 안전 제약이 서류 분류보다 우선한다.
+describe("isProhibitedNotam — 비행금지구역 판정", () => {
+  test("Q코드 주제 2글자가 RP 면 금지구역", () => {
+    expect(isProhibitedNotam({ qcode: "QRPCA" })).toBe(true);
+    expect(isProhibitedNotam({ qcode: "qrpca" })).toBe(true);
+  });
+
+  test("위험(RD)·제한(RR) 구역은 금지가 아니다", () => {
+    expect(isProhibitedNotam({ qcode: "QRDCA" })).toBe(false);
+    expect(isProhibitedNotam({ qcode: "QRRCA" })).toBe(false);
+  });
+
+  test("Q코드가 없거나 짧으면 false", () => {
+    expect(isProhibitedNotam({})).toBe(false);
+    expect(isProhibitedNotam({ qcode: "" })).toBe(false);
+    expect(isProhibitedNotam({ qcode: "QR" })).toBe(false);
+  });
+
+  test("금지색은 어떤 시리즈색과도 겹치지 않는다", () => {
+    const seriesColors = ["A", "C", "D", "E", "G", "Z"].map(seriesColor);
+    expect(seriesColors).not.toContain(NOTAM_PROHIBITED_COLOR);
+  });
+});
+
+// 다크 계열 베이스맵(dark/satellite) 라벨 글자색 — 원색과 겹치지 않고(구분 가능), 흰색이
+// 아니어야(halo 와 같은 색이면 글자가 지워져 보임) 한다.
+describe("NOTAM_SERIES_LABEL_COLORS_DARK / NOTAM_PROHIBITED_COLOR_DARK — 다크 라벨 보정색", () => {
+  test("D·E·G 다크 보정색은 서로 다르고, 원래 시리즈색 6종·금지색과도 겹치지 않는다", () => {
+    const darkColors = Object.values(NOTAM_SERIES_LABEL_COLORS_DARK);
+    const originalColors = ["A", "C", "D", "E", "G", "Z"].map(seriesColor);
+    expect(new Set(darkColors).size).toBe(darkColors.length); // 서로 중복 없음
+    for (const c of darkColors) {
+      expect(originalColors).not.toContain(c);
+      expect(c).not.toBe(NOTAM_PROHIBITED_COLOR);
+    }
+  });
+
+  test("금지구역 다크 보정색은 원래 금지색·시리즈 다크 보정색과 겹치지 않는다", () => {
+    expect(NOTAM_PROHIBITED_COLOR_DARK).not.toBe(NOTAM_PROHIBITED_COLOR);
+    expect(Object.values(NOTAM_SERIES_LABEL_COLORS_DARK)).not.toContain(
+      NOTAM_PROHIBITED_COLOR_DARK,
+    );
+  });
+
+  test("다크 halo 색은 흰색이 아니다 — 흰 halo 는 어두운 배경에서 알약처럼 튀는 문제의 원인", () => {
+    expect(NOTAM_LABEL_HALO_DARK.toLowerCase()).not.toBe("#ffffff");
+  });
+});
+
+// 지도 확대(zoom≥11) 시 공역 원 중심에 대표 시리즈 문자를 라벨로 찍는다.
+// 동심원(같은 중심, 반경만 다름)은 buildNotamFeatures 단계에서 key(중심+반경)가 달라
+// 별개 원으로 남으므로, 라벨은 좌표를 다시 병합해야 겹쳐 찍히지 않는다.
+describe("buildNotamLabelFeatures — 공역 중심 시리즈 라벨", () => {
+  const notam = (
+    notamNo: string,
+    coords: string,
+    series: string,
+    qcode?: string,
+  ) => ({
+    notamNo,
+    location: "RKSI",
+    series,
+    qcode,
+    fullText:
+      `${notamNo} NOTAMN\nQ)RKRR/QCMAS/IV/M/A/000/999/${coords}\n` +
+      `A)RKSI B)2607010000 C)2607311500\nE)TEST ${notamNo}`,
+  });
+
+  test("동심원(같은 중심, 반경만 다름)은 병합 후 라벨 1개만 남는다", () => {
+    const feats = buildNotamFeatures(
+      [
+        notam("A0001/26", "3733N12648E005", "D"),
+        notam("A0002/26", "3733N12648E010", "D"), // 같은 중심, 다른 반경
+      ],
+      null,
+    );
+    expect(feats).toHaveLength(2); // 원 자체는 반경이 달라 2개
+    const labels = buildNotamLabelFeatures(feats);
+    expect(labels).toHaveLength(1);
+    expect(labels[0].properties.series).toBe("D");
+    const center = parseAirspaceKey(feats[0].properties.key)!;
+    expect(labels[0].geometry.coordinates).toEqual([center.lon, center.lat]);
+  });
+
+  // 겹친 것을 생략하면 같은 자리의 다른 시리즈가 화면에서 사라진다 → 전부 병기한다.
+  test("동심원에 섞인 시리즈는 중요도 순으로 모두 병기한다", () => {
+    const feats = buildNotamFeatures(
+      [
+        notam("A0001/26", "3733N12648E005", "A"),
+        notam("A0002/26", "3733N12648E010", "E"), // E 가 A 보다 우선
+      ],
+      null,
+    );
+    const labels = buildNotamLabelFeatures(feats);
+    expect(labels).toHaveLength(1);
+    expect(labels[0].properties.series).toBe("E,A");
+    // 색은 여전히 대표 1종만 쓴다 — 글자 수와 색이 항상 일치하지는 않는다.
+    expect(labels[0].properties.color).toBe(seriesColor("E"));
+  });
+
+  test("금지구역이 하나라도 섞이면 색은 금지색이 되지만 시리즈 문자는 그대로 쓴다", () => {
+    const feats = buildNotamFeatures(
+      [
+        notam("A0001/26", "3733N12648E005", "D"),
+        notam("A0002/26", "3733N12648E010", "D", "QRPCA"), // 비행금지구역
+      ],
+      null,
+    );
+    const labels = buildNotamLabelFeatures(feats);
+    expect(labels).toHaveLength(1);
+    expect(labels[0].properties.series).toBe("D"); // "P" 같은 별도 문자를 만들지 않는다
+    expect(labels[0].properties.prohibited).toBe("1");
+    expect(labels[0].properties.color).toBe(NOTAM_PROHIBITED_COLOR);
+  });
+
+  test("시리즈가 빈 문자열이면 라벨 feature 를 만들지 않는다", () => {
+    const feats = buildNotamFeatures([notam("A0001/26", "3540N12820E005", "")], null);
+    expect(buildNotamLabelFeatures(feats)).toHaveLength(0);
+  });
+
+  test("같은 key 가 다각형 링(ringIndex) 여러 개로 쪼개져도 라벨은 1개만 만든다", () => {
+    const poly = {
+      notamNo: "A1026/26",
+      location: "RKJB",
+      series: "D",
+      ecode:
+        "AREA 1 BOUNDED BY 350011.20N1262256.34E-350014.89N1262256.31E" +
+        "-350014.90N1262259.23E-350011.20N1262256.34E AREA 2 BOUNDED BY " +
+        "350011.20N1262256.34E-350014.89N1262256.31E-350014.90N1262259.23E-350011.20N1262256.34E",
+      fullText:
+        "A1026/26 NOTAMN\nQ)RKRR/QMAHW/IV/M/A/000/999/3500N12622E005\nA)RKJB\nE)X",
+    };
+    const feats = buildNotamFeatures([poly], null);
+    // 링 2개가 별도 feature 로 나오지만 key(공역 식별자)는 같다.
+    expect(feats).toHaveLength(2);
+    expect(feats[0].properties.key).toBe(feats[1].properties.key);
+    expect(feats.map((f) => f.properties.ringIndex).sort()).toEqual(["0", "1"]);
+    expect(buildNotamLabelFeatures(feats)).toHaveLength(1);
+  });
+});
+
+// 라벨 문자열은 중요도 순으로 이어 붙이고, 너무 길면 접는다 — 작은 원을 넘치면 지도를 덮는다.
+describe("seriesLabel — 겹친 시리즈 라벨 문자열", () => {
+  test("1종이면 그 글자 하나", () => {
+    expect(seriesLabel(["D"])).toBe("D");
+  });
+
+  test("여러 종은 중요도(E>D>A>C>Z>G) 순으로 이어 붙인다", () => {
+    expect(seriesLabel(["A", "D"])).toBe("D,A");
+    expect(seriesLabel(["G", "E"])).toBe("E,G");
+  });
+
+  test("입력 순서가 달라도 같은 문자열이 나온다", () => {
+    expect(seriesLabel(["A", "E", "D"])).toBe(seriesLabel(["D", "A", "E"]));
+  });
+
+  test("중복은 접는다", () => {
+    expect(seriesLabel(["D", "D", "E"])).toBe("E,D");
+  });
+
+  test("3종을 넘으면 앞 3종 + '+n'", () => {
+    expect(seriesLabel(["A", "C", "D", "E", "G"])).toBe("E,D,A+2");
+  });
+
+  test("사전 밖 문자는 뒤로 밀린다", () => {
+    expect(seriesLabel(["B", "E"])).toBe("E,B");
+  });
+
+  test("빈 입력은 빈 문자열", () => {
+    expect(seriesLabel([])).toBe("");
+    expect(seriesLabel(["", " "])).toBe(" ");
   });
 });

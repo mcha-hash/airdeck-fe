@@ -46,12 +46,25 @@ import {
 import { pickHourPoint, bearingDeg, windComponents } from "@/lib/weather-format";
 import {
   buildNotamFeatures,
+  buildNotamLabelFeatures,
   notamActiveWindow,
   parseAirspaceKey,
   NOTAM_WARN_COLOR,
-  NOTAM_INFO_COLOR,
+  NOTAM_PROHIBITED_COLOR,
+  NOTAM_PROHIBITED_COLOR_DARK,
+  NOTAM_SERIES_LABEL_COLORS_DARK,
+  NOTAM_LABEL_HALO_DARK,
+  NOTAM_SERIES_FALLBACK_COLOR,
+  SERIES_PRIORITY,
+  seriesColor,
+  pickSeries,
 } from "@/lib/notam-geo";
-import { decodeNotam, NOTAM_FIELD_LABELS } from "@/lib/notam-decode";
+import {
+  decodeNotam,
+  decodeSeries,
+  NOTAM_FIELD_LABELS,
+  NOTAM_SERIES_LEGEND,
+} from "@/lib/notam-decode";
 import { assessPoint } from "@/lib/flight-weather-impact";
 import { localTimeToMinutes } from "@/lib/tz";
 import {
@@ -1104,6 +1117,10 @@ export function RouteMap({
       if (map.getLayer("notam-line")) map.removeLayer("notam-line");
       if (map.getLayer("notam-fill")) map.removeLayer("notam-fill");
       if (map.getSource("notam-src")) map.removeSource("notam-src");
+      if (map.getLayer("notam-label-cluster"))
+        map.removeLayer("notam-label-cluster");
+      if (map.getLayer("notam-label")) map.removeLayer("notam-label");
+      if (map.getSource("notam-label-src")) map.removeSource("notam-label-src");
     };
     removeNotamLayers();
 
@@ -1218,6 +1235,160 @@ export function RouteMap({
       beforeId,
     );
 
+    // 시리즈 문자 라벨 — 줌 제한 없이 항상 시도하고, 자리가 없으면 mapbox collision 이
+    // 알아서 뺀다(text-allow-overlap:false). 처음엔 minzoom 으로 잠갔는데 축소뷰에서
+    // "기능이 안 켜진 것"처럼 보여서 걷어냈다 — 축소할수록 글자가 성기게 남고 확대하면
+    // 채워지는 편이 자연스럽다. 원 색·경계선은 어차피 줌 무관으로 항상 보인다.
+    // 동심원(같은 중심, 반경만 다름)은 buildNotamLabelFeatures 가 좌표 병합해 대표 1글자만 낸다.
+    // 라벨 소스는 클러스터링한다 — 화면에서 가까운 라벨끼리 하나로 합쳐 "겹치면 사라지는"
+    // 것을 막는다. 합쳐진 라벨은 그 안에 든 시리즈를 모두 병기한다(예 "E,D,A").
+    // clusterProperties 는 accumulate 만 가능하므로 시리즈별 존재 여부를 boolean 으로 모으고,
+    // 아래 text-field 에서 우선순위 순으로 이어 붙인다. series 는 "E,A" 형태 문자열이라
+    // 부분일치(in)로 판정한다 — 시리즈 문자가 1글자라 오탐이 없다.
+    map.addSource("notam-label-src", {
+      type: "geojson",
+      cluster: true,
+      // 라벨 글자 폭 기준 — 이보다 가까우면 어차피 서로 겹쳐 하나만 살아남는다.
+      clusterRadius: 28,
+      clusterMaxZoom: 16,
+      clusterProperties: Object.fromEntries([
+        ["hasProh", ["any", ["==", ["get", "prohibited"], "1"]]],
+        ...SERIES_PRIORITY.map((s) => [
+          `has${s}`,
+          ["any", ["in", s, ["get", "series"]]],
+        ]),
+      ]),
+      data: {
+        type: "FeatureCollection",
+        features: buildNotamLabelFeatures(features),
+      },
+    });
+    // 다크 계열 베이스맵(dark/satellite) 전용 글자색 — 원색 그대로는 대비가 부족한
+    // D·E·G·금지구역만 밝힌 변형으로 바꾸고, 나머지(A/C/Z)는 원색(원·경계선과 동일)을 쓴다.
+    // lightBasemap 은 effect 실행 시점의 값을 그대로 캡처 — 베이스맵 전환은 항상 styleNonce
+    // 를 올려 이 effect 를 다시 태우므로(아래 deps) 전환 직후에도 최신값으로 재생성된다.
+    const notamLabelTextColor: ExpressionSpecification = lightBasemap
+      ? (["get", "color"] as unknown as ExpressionSpecification)
+      : ([
+          "case",
+          ["==", ["get", "prohibited"], "1"],
+          NOTAM_PROHIBITED_COLOR_DARK,
+          [
+            "match",
+            ["get", "rep"],
+            "D",
+            NOTAM_SERIES_LABEL_COLORS_DARK.D,
+            "E",
+            NOTAM_SERIES_LABEL_COLORS_DARK.E,
+            "G",
+            NOTAM_SERIES_LABEL_COLORS_DARK.G,
+            ["get", "color"],
+          ],
+        ] as unknown as ExpressionSpecification);
+    map.addLayer(
+      {
+        id: "notam-label",
+        type: "symbol",
+        source: "notam-label-src",
+        // 클러스터로 묶이지 않은 낱개 라벨만 — 묶인 것은 아래 notam-label-cluster 가 그린다.
+        filter: ["!", ["has", "point_count"]],
+        layout: {
+          "text-field": ["get", "series"],
+          "text-size": 12,
+          "text-allow-overlap": false,
+          "text-ignore-placement": false,
+          // 겹치면 어느 라벨이 사라질지 고정 — 무작위 소실은 재현이 안 된다. 금지구역이
+          // 최우선(가장 오래 생존), 나머지는 대표 시리즈 우선순위(pickSeries 와 동일 기준)를 따른다.
+          "symbol-sort-key": [
+            "case",
+            ["==", ["get", "prohibited"], "1"],
+            0,
+            [
+              "match",
+              ["get", "rep"],
+              "E",
+              1,
+              "D",
+              2,
+              "A",
+              3,
+              "C",
+              4,
+              "Z",
+              5,
+              "G",
+              6,
+              7,
+            ],
+          ],
+        },
+        paint: {
+          // 글자색 = 시리즈·금지 구분(라이트는 원·경계선과 동일색, 다크는 위 대비 보정색).
+          // halo 는 라이트(streets/light)에서만 흰색 — 밝은 배경엔 자연히 옅게 묻히고
+          // 채도 높은 글자색 자체가 대비를 만든다. 다크(dark)·위성(satellite)에서 흰
+          // halo 를 그대로 쓰면 글자마다 밝은 알약처럼 튀어 공역 원보다 라벨이 더 강해지므로
+          // (라벨은 도형을 보조하는 2차 정보여야 한다), 배경에 가까운 어두운 halo + 얇은
+          // 폭으로 최소한의 경계 구분만 남긴다. satellite 는 사진이라 배경이 잡다하지만
+          // dark 와 같은 어두운 톤 계열이라 별도 분기 없이 lightBasemap 판정(streets/light만
+          // true)을 그대로 재사용한다.
+          "text-color": notamLabelTextColor,
+          "text-halo-color": lightBasemap ? "#ffffff" : NOTAM_LABEL_HALO_DARK,
+          "text-halo-width": lightBasemap ? 1.6 : 1,
+        },
+      },
+      beforeId,
+    );
+
+    // 합쳐진 라벨 — 클러스터에 든 시리즈를 우선순위 순으로 이어 붙인다.
+    // 각 조각을 ",X" 로 만들고 통째로 이은 뒤 맨 앞 쉼표만 잘라낸다("E,D,A").
+    // 표현식에는 join 이 없어 이 방식이 가장 단순하다.
+    map.addLayer(
+      {
+        id: "notam-label-cluster",
+        type: "symbol",
+        source: "notam-label-src",
+        filter: ["has", "point_count"],
+        layout: {
+          "text-field": [
+            "slice",
+            [
+              "concat",
+              ...SERIES_PRIORITY.map((s) => [
+                "case",
+                ["get", `has${s}`],
+                `,${s}`,
+                "",
+              ]),
+            ],
+            1,
+          ] as unknown as ExpressionSpecification,
+          "text-size": 12,
+          "text-allow-overlap": false,
+          "text-ignore-placement": false,
+          // 금지구역이 섞인 클러스터가 가장 오래 살아남는다.
+          "symbol-sort-key": ["case", ["get", "hasProh"], 0, 1],
+        },
+        paint: {
+          // 여러 시리즈가 섞였으므로 우선순위상 가장 앞선 것의 색을 쓴다(금지 우선).
+          "text-color": [
+            "case",
+            ["get", "hasProh"],
+            lightBasemap ? NOTAM_PROHIBITED_COLOR : NOTAM_PROHIBITED_COLOR_DARK,
+            ...SERIES_PRIORITY.flatMap((s) => [
+              ["get", `has${s}`],
+              lightBasemap
+                ? seriesColor(s)
+                : (NOTAM_SERIES_LABEL_COLORS_DARK[s] ?? seriesColor(s)),
+            ]),
+            NOTAM_SERIES_FALLBACK_COLOR,
+          ] as unknown as ExpressionSpecification,
+          "text-halo-color": lightBasemap ? "#ffffff" : NOTAM_LABEL_HALO_DARK,
+          "text-halo-width": lightBasemap ? 1.6 : 1,
+        },
+      },
+      beforeId,
+    );
+
     // 강조 대상 갱신 — 레이어 filter 만 바꾼다(소스·기하 불변).
     const applyHighlight = (keys: string[]) => {
       if (!mapRef.current || !map.style) return;
@@ -1248,13 +1419,17 @@ export function RouteMap({
       const seen = new Set<string>();
       const items: Array<Record<string, string>> = [];
       const locs = new Set<string>();
-      let anyWarn = false;
+      // 클릭으로 걸린 공역들의 시리즈 — 팝업 헤더 스와치를 지도 도형 색과 맞추는 데 쓴다.
+      const hitSeries = new Set<string>();
+      let hitProhibited = false;
       // 클릭으로 걸린 공역 key(목록 뷰 강조 대상) + NOTAM 1건이 속한 공역(상세 뷰 강조 대상).
       const hitKeys: string[] = [];
       const keyByNotamId = new Map<string, string>();
       for (const f of feats) {
         const props = (f.properties ?? {}) as Record<string, string>;
         if (props.location) locs.add(props.location);
+        if (props.series) hitSeries.add(props.series);
+        if (props.prohibited === "1") hitProhibited = true;
         if (props.key && !hitKeys.includes(props.key)) hitKeys.push(props.key);
         let arr: Array<Record<string, string>> = [];
         try {
@@ -1266,7 +1441,6 @@ export function RouteMap({
           const key = it.notamId || JSON.stringify(it);
           if (seen.has(key)) continue; // notamId 중복 제거
           seen.add(key);
-          if (it.level === "warn") anyWarn = true;
           if (it.notamId && props.key) keyByNotamId.set(it.notamId, props.key);
           items.push(it);
         }
@@ -1314,8 +1488,11 @@ export function RouteMap({
         // 겹친 지점이 여러 공항이면 코드 생략(개수만), 단일이면 코드 병기.
         const locLabel = locs.size === 1 ? `${esc([...locs][0])} · ` : "";
         const header = `${locLabel}${items.length} NOTAM`;
-        // 헤더 스와치 — 병합 결과에 경고가 하나라도 있으면 경고색.
-        const swatch = anyWarn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR;
+        // 헤더 스와치 — 클릭한 공역 도형과 같은 색. 여러 공역이 겹쳐 걸리면 도형과
+        // 같은 규칙으로 고른다(금지구역 우선 → 아니면 pickSeries 대표 시리즈).
+        const swatch = hitProhibited
+          ? NOTAM_PROHIBITED_COLOR
+          : seriesColor(pickSeries(hitSeries));
         return (
           // 행의 role=button 포커스 표시 — 팝업 스코프 내로 한정한 인라인 스타일 태그.
           `<style>[data-notam-id]:focus-visible{outline:2px solid var(--ring);outline-offset:-2px;border-radius:2px;}</style>` +
@@ -1366,6 +1543,18 @@ export function RouteMap({
             t(NOTAM_FIELD_LABELS.notamNo),
             decoded.notamNo
               ? `${esc(decoded.notamNo)}${decoded.kind ? ` (${esc(t(decoded.kind))})` : ""}`
+              : "",
+          ) +
+          // 공역 색이 시리즈를 뜻하므로, 클릭한 건의 시리즈를 항목표에서 바로 확인할 수 있게 한다.
+          tableRow(
+            t(NOTAM_FIELD_LABELS.series),
+            it.series
+              ? codedCell(
+                  it.series,
+                  decodeSeries(it.series)
+                    ? t(decodeSeries(it.series)!)
+                    : t({ ko: "분류 미상", en: "Unclassified" }),
+                )
               : "",
           ) +
           tableRow(
@@ -1528,6 +1717,7 @@ export function RouteMap({
     notamItems,
     canNotamRoute,
     styleNonce,
+    lightBasemap,
     date,
     etd,
     eta,
@@ -2246,9 +2436,11 @@ export function RouteMap({
             </div>
           )}
 
-          {/* 좌측 상단 색 레전드 (강수/바람/NOTAM, 켜짐 시) */}
+          {/* 좌측 상단 색 레전드 (강수/바람/NOTAM, 켜짐 시).
+              items-start 필수 — 기본 stretch 면 가장 넓은 카드(NOTAM)에 강수·바람 카드까지
+              같이 늘어나 빈 공간만 커진다. 각 카드가 자기 내용 폭을 갖게 한다. */}
           {(rainOn || windOn || notamOn) && (
-            <div className="absolute top-12 left-2 z-10 flex flex-col gap-1">
+            <div className="absolute top-12 left-2 z-10 flex flex-col items-start gap-1">
               {rainOn && <PrecipColorLegend bands={PRECIP_COLOR_BANDS} />}
               {/* 강수를 켰는데 그릴 셀이 하나도 없으면 고장인지 무강수인지 알 수 없다 → 명시. */}
               {noPrecipInView && (
@@ -2271,7 +2463,8 @@ export function RouteMap({
                 <div
                   className={cn(
                     lightBasemap ? "map-overlay-light" : "dark",
-                    "rounded-md border border-border/50 bg-background/10 px-2 py-1.5 text-xs shadow-md backdrop-blur-sm",
+                    // 폭 상한 — 없으면 아래 안내 문장이 한 줄로 뻗어 카드가 지도를 가린다.
+                    "max-w-[15rem] rounded-md border border-border/50 bg-background/10 px-2 py-1.5 text-xs shadow-md backdrop-blur-sm",
                   )}
                 >
                   <p className="mb-1 font-medium text-muted-foreground">
@@ -2298,26 +2491,40 @@ export function RouteMap({
                       )}
                     </p>
                   )}
-                  <div className="flex flex-col gap-0.5">
-                    <span className="flex items-center gap-1.5">
+                  {/* 공역 색 = NOTAM 시리즈(한국 AIP GEN 3.1 배분). 혼재 공역은 운항 영향이
+                      큰 시리즈를 대표색으로 쓴다. 위험 여부는 색이 아니라 팝업의 경고 점으로 읽는다. */}
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+                    {NOTAM_SERIES_LEGEND.map((s) => (
+                      <span key={s.code} className="flex items-center gap-1.5">
+                        <span
+                          className="h-2.5 w-2.5 rounded-sm shrink-0"
+                          style={{ backgroundColor: seriesColor(s.code) }}
+                        />
+                        <span className="font-mono">{s.code}</span>
+                        {t(s.label)}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-0.5 flex flex-col gap-0.5">
+                    {/* 금지구역은 시리즈 분류색을 덮는 예외라 6색 그리드와 분리해 적는다. */}
+                    <span className="flex items-center gap-1.5 font-medium">
                       <span
-                        className="h-2.5 w-2.5 rounded-sm"
-                        style={{ backgroundColor: NOTAM_WARN_COLOR }}
+                        className="h-2.5 w-2.5 rounded-sm shrink-0"
+                        style={{ backgroundColor: NOTAM_PROHIBITED_COLOR }}
                       />
-                      {t({ ko: "경고·위험", en: "Warning" })}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span
-                        className="h-2.5 w-2.5 rounded-sm"
-                        style={{ backgroundColor: NOTAM_INFO_COLOR }}
-                      />
-                      {t({ ko: "운용정보", en: "Operational" })}
+                      {t({ ko: "비행금지구역", en: "Prohibited area" })}
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-muted-foreground" />
                       {t({ ko: "저고도 제한 (점선)", en: "Low-alt (dashed)" })}
                     </span>
                   </div>
+                  <p className="mt-0.5 text-muted-foreground">
+                    {t({
+                      ko: "원 안 문자는 시리즈. 겹치면 생략되니 확대하거나 원을 클릭하세요.",
+                      en: "Letters are series codes. Overlaps are omitted — zoom in or click a circle.",
+                    })}
+                  </p>
                   {/* 조회는 됐는데 그릴 공역이 없는 상태 — 취소·교체분 제거로 전건이 빠지는
                       편이 실제로 있다. 로딩·실패와 구분해 알린다(강수 "이 시각 강수 없음" 과 동일 성격).
                       notamItems 주입 경로(/notam)는 로딩·실패를 호출부가 알고 있고 이 지도의

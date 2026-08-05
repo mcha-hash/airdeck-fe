@@ -1,6 +1,6 @@
 // NOTAM Q-line 지오메트리 유틸 — 원문(Q라인)의 중심좌표+반경을 파싱해 지도용 원 폴리곤으로 변환.
 // 라이브 FIR(RKRR) 1244건 실측: Q라인 100% 존재·파싱 성공, 반경 max 60NM(전역 999 없음).
-import type { Feature, Polygon } from "geojson";
+import type { Feature, Point, Polygon } from "geojson";
 import type { components } from "@/types/api";
 
 type AipNotam = components["schemas"]["AipNotam"];
@@ -22,6 +22,66 @@ const MAX_RADIUS_NM = 150;
 
 export const NOTAM_WARN_COLOR = "#dc2626"; // 경고·위험 공역 (scope W)
 export const NOTAM_INFO_COLOR = "#0891b2"; // 일반 운용정보 — route 인디고와 구분되는 시안
+
+// 시리즈(series)별 공역 색 — 한국 AIP GEN 3.1 배분 기준 6종.
+// 범주형 다색이라 시맨틱 토큰(warning/destructive/info)에 매핑하지 않는다 — 토큰은 상태
+// 의미를 뜻하는데 시리즈는 서류 분류축이라 의미가 어긋난다(색상 토큰 마이그레이션 예외).
+// 항로 인디고·강수 히트맵과 겹쳐도 서로 구분되도록 색상환에서 고르게 띄웠다.
+// 실측(RKRR 308개 공역) 분포상 D(131)·E(123) 가 82% 를 차지하므로, 이 둘의 색상각을
+// 최대한 벌린다(보라 265° ↔ 청록 175°). 나머지도 색상환에 고르게 흩었다.
+// 적색(0°)은 아래 금지구역 전용으로 비워 둔다 — 적색이 "서류 분류"가 아니라 "진입 금지"를
+// 뜻하게 해야 오독이 없다. 그래서 공항 2종(A·C)은 주황·앰버로 묶었다.
+export const NOTAM_SERIES_COLORS: Record<string, string> = {
+  A: "#ea580c", // 국제공항 — 주황 25°
+  C: "#ca8a04", // 국내공항 — 앰버 45° (A 와 짝이라 인접색으로 묶는다)
+  Z: "#65a30d", // 기타(항로·사격·트리거 등) — 라임 85°
+  E: "#0d9488", // 임시제한구역 — 청록 175°
+  G: "#2563eb", // GPS RAIM 예보 — 청색 220°
+  D: "#7c3aed", // 공역(위험·제한구역) — 보라 265°. 금지구역은 아래 전용색으로 뺀다.
+};
+
+// 비행금지구역(Q코드 주제 RP) 전용색 — 시리즈 분류(D)보다 우선한다.
+// 금지는 "들어가면 안 된다"는 절대 제약이라 위험·제한구역과 같은 보라로 묻히면 안 된다.
+// 실측 RKRR: D 시리즈 349건 중 위험 166·제한 110·금지 58.
+export const NOTAM_PROHIBITED_COLOR = "#b91c1c";
+
+// ── 다크 계열 베이스맵(dark/satellite) 전용 라벨 글자색 ──────────────────────────
+// 위 원색들은 지도 원(circle)·경계선(line) 색으로는 괜찮지만, 다크 배경 위 작은 글자(12px)
+// 색으로 쓰면 명도가 낮은 색은 배경에 묻힌다(대략적 WCAG 대비, 다크 배경 대비 luminance
+// ~0.02 가정): D 보라(#7c3aed) ~2.6:1, G 청색(#2563eb) ~2.9:1, 금지 적색(#b91c1c) ~2.3:1,
+// E 청록(#0d9488) ~4.0:1(경계) — 모두 권장 4.5:1 미달. A·C·Z 는 원색만으로 4.2~5.1:1 로
+// 충분해 그대로 쓴다(다크 전용 변형을 안 둔다). 채도는 유지한 채 명도만 올린 Tailwind 400
+// 톤 근사치(violet-400/blue-400/teal-400/red-400)로 각 ~5.4~8.1:1 확보. 지도 원·경계선
+// 색(NOTAM_SERIES_COLORS/NOTAM_PROHIBITED_COLOR)은 그대로 두고 라벨 글자에만 적용한다 —
+// 원이 라벨보다 시각적으로 우선해야 하기 때문.
+export const NOTAM_SERIES_LABEL_COLORS_DARK: Record<string, string> = {
+  D: "#a78bfa", // violet-400 — 원색(#7c3aed) 대비 ~2.6:1 → ~5.5:1
+  E: "#2dd4bf", // teal-400 — 원색(#0d9488) 대비 ~4.0:1 → ~8.1:1
+  G: "#60a5fa", // blue-400 — 원색(#2563eb) 대비 ~2.9:1 → ~5.9:1
+};
+export const NOTAM_PROHIBITED_COLOR_DARK = "#f87171"; // red-400 — 원색(#b91c1c) 대비 ~2.3:1 → ~5.4:1
+
+// 다크 계열 베이스맵에서 라벨 halo 색 — 흰색(라이트 전용) 대신 배경에 가까운 어두운 톤을
+// 써서 halo 가 "밝은 알약" 처럼 튀지 않게 한다(경계 구분용 최소 halo).
+export const NOTAM_LABEL_HALO_DARK = "#0f172a";
+
+/**
+ * 비행금지구역 NOTAM 인지 — Q코드 주제 2글자가 "RP".
+ * qcodeMean("Prohibited area (specify) / …") 로도 판정 가능하지만 실측 58/58 로 결과가
+ * 같고, 코드 쪽이 언어·문구 변경에 영향받지 않아 이쪽을 쓴다.
+ */
+export function isProhibitedNotam(n: Pick<AipNotam, "qcode">): boolean {
+  return (n.qcode ?? "").trim().slice(1, 3).toUpperCase() === "RP";
+}
+// 사전에 없는 시리즈(수집원 확장 등)는 회색으로 떨어뜨린다 — 색을 임의 배정해
+// 기존 6색과 헷갈리게 만드는 것보다 "분류 미상"이 드러나는 편이 안전하다.
+export const NOTAM_SERIES_FALLBACK_COLOR = "#64748b";
+
+// 한 공역에 여러 시리즈가 섞였을 때의 대표 시리즈 우선순위(앞일수록 우선).
+// 실측 302개 공역 중 17개(5.6%)가 혼재다. 운항 영향이 큰 순서 — 공역 제한(E·D)이
+// 공항 정보(A·C)보다, 그 둘이 항로 기타(Z)·GPS 예보(G)보다 앞선다.
+// 지도 라벨(클러스터 병기·정렬)도 같은 순서를 써야 표기가 어긋나지 않아 export 한다.
+export const SERIES_PRIORITY = ["E", "D", "A", "C", "Z", "G"];
 
 export interface NotamGeo {
   lat: number;
@@ -423,6 +483,11 @@ export interface NotamItemSummary {
   altitude: string; // "GND–UNL" 등
   effective: string; // "MM-DD HH:mm ~ ..."
   level: "warn" | "info";
+  /** 시리즈 문자(A/C/D/E/G/Z). BE 필드를 그대로 쓴다 — notamNo 첫 글자와 값은 같지만
+   *  비정형 번호(예 "E3700/26B02")가 있어 파생 계산보다 원본 필드가 안전하다. */
+  series: string;
+  /** 비행금지구역(Q코드 RP) 여부 — 지도에서 시리즈색보다 우선해 적색으로 강조한다. */
+  prohibited: boolean;
   /** 경로 저촉 조회에서만 채워진다. undefined = 저촉 판정 없는 목록 조회. */
   conflict?: boolean;
   /** BE 판정 사유. conflict=false 면 "참고 — " 로 시작한다. */
@@ -484,6 +549,8 @@ export function summarizeAipNotam(n: NotamLike): NotamItemSummary {
     altitude: g ? fmtAltitude(g.lowerFL, g.upperFL) : "",
     effective: fmtEffective(n.fullText ?? ""),
     level: notamLevel(n.fullText ?? ""),
+    series: (n.series ?? "").trim(),
+    prohibited: isProhibitedNotam(n),
     conflict: n.conflict,
     conflictReason: n.conflictReason,
   };
@@ -568,6 +635,12 @@ export interface NotamFeatureProps {
   count: string; // 이 공역에 묶인 NOTAM 수 (string — mapbox properties)
   location: string; // 대표 공항/FIR 코드
   level: "warn" | "info";
+  /** 대표 시리즈 문자 — 혼재 공역은 SERIES_PRIORITY 로 하나를 고른다. 미상이면 "". */
+  series: string;
+  /** 이 공역에 섞인 시리즈 전체(예 "A,G,Z") — 팝업에서 혼재를 알릴 때 쓴다. */
+  seriesAll: string;
+  /** "1"=이 공역에 비행금지구역이 하나라도 포함됨(적색 강조). 선 굵기는 다른 시리즈와 동일. */
+  prohibited: string;
   color: string;
   lowAlt: string; // "1"=저고도 제한 공역(상한 < FL100), else "0"
   /** "polygon"=E) 본문의 실제 구역, "circle"=Q라인 중심+반경 근사치 */
@@ -581,6 +654,38 @@ export interface NotamFeatureProps {
 }
 
 export type NotamFeature = Feature<Polygon, NotamFeatureProps>;
+
+/** 혼재 공역의 대표 시리즈 — SERIES_PRIORITY 순. 사전 밖 값만 있으면 그중 첫 글자를 쓴다. */
+export function pickSeries(series: Iterable<string>): string {
+  const set = new Set(series);
+  for (const s of SERIES_PRIORITY) if (set.has(s)) return s;
+  return [...set].sort()[0] ?? "";
+}
+
+/** 시리즈 문자 → 공역 색. 사전에 없거나 비면 "분류 미상" 회색. */
+export function seriesColor(series: string): string {
+  return NOTAM_SERIES_COLORS[series] ?? NOTAM_SERIES_FALLBACK_COLOR;
+}
+
+/** 지도 라벨에 한 번에 몇 글자까지 보일지 — 넘치면 "+n" 으로 접는다. */
+const SERIES_LABEL_MAX = 3;
+
+/**
+ * 겹친 시리즈들 → 지도 라벨 문자열. 중요도(SERIES_PRIORITY) 순으로 이어 붙인다.
+ * 예: {D} → "D", {A,D} → "D,A", {A,C,D,E,G} → "E,D,A+2".
+ * 사전 밖 문자는 뒤로 밀고 알파벳순 — 순서가 흔들리면 같은 자리 라벨이 매번 달라 보인다.
+ */
+export function seriesLabel(series: Iterable<string>): string {
+  const sorted = [...new Set(series)].filter(Boolean).sort((a, b) => {
+    const ra = SERIES_PRIORITY.indexOf(a);
+    const rb = SERIES_PRIORITY.indexOf(b);
+    if (ra !== rb) return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb);
+    return a.localeCompare(b);
+  });
+  if (sorted.length <= SERIES_LABEL_MAX) return sorted.join(",");
+  // 다 적으면 작은 원을 넘쳐 지도를 덮는다 — 앞 3종만 쓰고 나머지는 개수로 접는다.
+  return `${sorted.slice(0, SERIES_LABEL_MAX).join(",")}+${sorted.length - SERIES_LABEL_MAX}`;
+}
 
 // AipNotam[] → 지도 원 Feature[]. 좌표 파싱 실패분 제외. bbox 주면 중심이 bbox 내인 것만.
 // window 주면 유효구간이 겹치는(active) NOTAM 만. 동일 좌표·반경은 원 하나로 dedup.
@@ -598,6 +703,10 @@ export function buildNotamFeatures(
       /** 실제 형상 링. 없으면 중심+반경으로 원을 그린다. */
       rings: [number, number][][] | null;
       warn: boolean;
+      /** 이 공역에 묶인 시리즈 문자들 (대표색 결정용). */
+      series: Set<string>;
+      /** 하나라도 비행금지구역이면 true — 안전측으로 공역 전체를 금지색으로 강조한다. */
+      prohibited: boolean;
       maxUpper: number; // 그룹 내 상한 FL 최댓값 (저고도 판정용)
       items: NotamItemSummary[];
     }
@@ -632,6 +741,8 @@ export function buildNotamFeatures(
         radiusM: b.radiusM,
         rings: rings.length > 0 ? rings : null,
         warn: false,
+        series: new Set<string>(),
+        prohibited: false,
         maxUpper: 0,
         items: [],
       };
@@ -640,6 +751,8 @@ export function buildNotamFeatures(
     const s = summarizeAipNotam(n);
     s.dupCount = deduped.counts.get(n.notamNo ?? "") ?? 1;
     if (s.level === "warn") grp.warn = true;
+    if (s.series) grp.series.add(s.series);
+    if (s.prohibited) grp.prohibited = true;
     grp.maxUpper = Math.max(
       grp.maxUpper,
       Number.isFinite(g.upperFL) ? g.upperFL : 999,
@@ -654,6 +767,7 @@ export function buildNotamFeatures(
     // 별도 feature 로 낸다. key 는 같아 하이라이트는 함께 걸린다.
     const shapes: [number, number][][] =
       grp.rings ?? [circleRing(grp.lat, grp.lon, grp.radiusM)];
+    const series = pickSeries(grp.series);
     shapes.forEach((ring, i) => {
       out.push({
         type: "Feature",
@@ -663,7 +777,12 @@ export function buildNotamFeatures(
           count: String(grp.items.length),
           location: grp.items[0]?.location ?? "",
           level: grp.warn ? "warn" : "info",
-          color: grp.warn ? NOTAM_WARN_COLOR : NOTAM_INFO_COLOR,
+          series,
+          // 정렬해 둬야 같은 조합이 항상 같은 문자열이 된다(팝업 표기 흔들림 방지).
+          seriesAll: [...grp.series].sort().join(","),
+          prohibited: grp.prohibited ? "1" : "0",
+          // 금지구역은 시리즈 분류색을 덮는다 — 안전 제약이 분류보다 우선한다.
+          color: grp.prohibited ? NOTAM_PROHIBITED_COLOR : seriesColor(series),
           // 그룹 상한이 모두 FL100 미만이면 저고도 제한 공역(점선 강조).
           lowAlt: grp.maxUpper < LOW_ALT_FL ? "1" : "0",
           // "polygon" = E) 본문의 실제 구역, "circle" = Q라인 중심+반경 근사.
@@ -674,6 +793,92 @@ export function buildNotamFeatures(
           items: JSON.stringify(grp.items),
         },
       });
+    });
+  }
+  return out;
+}
+
+export interface NotamLabelFeatureProps {
+  /**
+   * 이 중심에 겹친 시리즈 전부를 중요도 순으로 이어 붙인 라벨 문자열(예 "D", "A,D").
+   * 겹친 것을 생략하는 것보다 다 보여주는 편이 낫다는 결정 — 한 글자만 쓰면 같은 자리의
+   * 다른 시리즈가 화면에서 사라진다. 색은 대표 1종만 쓰므로 글자 수와 색은 일치하지 않을 수 있다.
+   */
+  series: string;
+  /**
+   * 대표 시리즈 1글자 — 색·정렬 우선순위 판정용. 표시용 `series` 는 "E,A" 처럼 여러 글자가
+   * 될 수 있어 mapbox `match` 로 못 거른다. 그래서 판정은 반드시 이 값으로 한다.
+   */
+  rep: string;
+  /** 대표 시리즈(rep) 기준 색. 금지구역이 섞이면 금지색이 이긴다. */
+  color: string;
+  /** "1"=이 중심에 비행금지구역이 하나라도 포함됨. */
+  prohibited: string;
+  [key: string]: string; // mapbox feature.properties 인덱스 접근 허용
+}
+
+/**
+ * buildNotamFeatures() 출력 → 공역 중심 라벨(시리즈 문자 1글자) Point Feature[].
+ *
+ * 동심원(같은 중심, 반경만 다름)은 buildNotamFeatures 단계에서 key(중심+반경)가 달라
+ * 별개 원으로 남으므로, 여기서 좌표를 소수 3자리로 반올림해 다시 병합한다 — 안 하면
+ * 라벨이 겹친 자리에 여러 개 겹쳐 찍힌다. 같은 key 가 다각형 링(ringIndex) 여러 개로
+ * 쪼개진 경우는 원본 key 단위로 한 번만 반영해 중복 집계를 막는다.
+ */
+export function buildNotamLabelFeatures(
+  features: NotamFeature[],
+): Feature<Point, NotamLabelFeatureProps>[] {
+  const groups = new Map<
+    string,
+    {
+      lat: number;
+      lon: number;
+      series: Set<string>;
+      prohibited: boolean;
+      /** 이미 반영한 원본 airspace key — 같은 원의 다른 ring(ringIndex) 중복 반영 방지. */
+      seenKeys: Set<string>;
+    }
+  >();
+  for (const f of features) {
+    const center = parseAirspaceKey(f.properties.key);
+    if (!center) continue;
+    const mergeKey = `${center.lat.toFixed(3)},${center.lon.toFixed(3)}`;
+    let grp = groups.get(mergeKey);
+    if (!grp) {
+      grp = {
+        lat: center.lat,
+        lon: center.lon,
+        series: new Set<string>(),
+        prohibited: false,
+        seenKeys: new Set<string>(),
+      };
+      groups.set(mergeKey, grp);
+    }
+    if (grp.seenKeys.has(f.properties.key)) continue;
+    grp.seenKeys.add(f.properties.key);
+    // 대표(series)가 아니라 그 원에 실제로 섞인 전체(seriesAll)를 모은다 — 라벨은
+    // "이 자리에 무엇이 있는지"를 빠짐없이 보여야 한다. seriesAll 이 비면 대표로 폴백.
+    for (const s of (f.properties.seriesAll || f.properties.series || "")
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean)) {
+      grp.series.add(s);
+    }
+    if (f.properties.prohibited === "1") grp.prohibited = true;
+  }
+  const out: Feature<Point, NotamLabelFeatureProps>[] = [];
+  for (const grp of groups.values()) {
+    const rep = pickSeries(grp.series); // 색 결정용 대표 1종
+    if (!rep) continue; // 시리즈 미상 — 빈 글자 렌더 방지
+    out.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [grp.lon, grp.lat] },
+      properties: {
+        series: seriesLabel(grp.series),
+        rep,
+        color: grp.prohibited ? NOTAM_PROHIBITED_COLOR : seriesColor(rep),
+        prohibited: grp.prohibited ? "1" : "0",
+      },
     });
   }
   return out;

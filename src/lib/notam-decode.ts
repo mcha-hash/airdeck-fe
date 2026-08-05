@@ -46,6 +46,22 @@ const FIR: Record<string, Bilingual> = {
   RKRR: { ko: "인천비행정보구역", en: "Incheon FIR" },
 };
 
+// NOTAM 시리즈 — 한국 AIP GEN 3.1 의 배분 기준. 지도 공역 색 범례와 상세 항목표가 공유한다.
+// 배열인 이유는 범례 표시 순서(AIP 정의 순)를 고정하기 위해서다.
+export const NOTAM_SERIES_LEGEND: { code: string; label: Bilingual }[] = [
+  { code: "A", label: { ko: "국제공항", en: "International" } },
+  { code: "C", label: { ko: "국내공항", en: "Domestic" } },
+  { code: "D", label: { ko: "공역", en: "Airspace" } },
+  { code: "E", label: { ko: "임시제한", en: "Temp. restricted" } },
+  { code: "G", label: { ko: "GPS RAIM", en: "GPS RAIM" } },
+  { code: "Z", label: { ko: "기타", en: "Other" } },
+];
+
+/** 시리즈 문자 → 뜻. 사전 밖 문자(수집원 확장 등)는 null — 호출부가 문자만 표기한다. */
+export function decodeSeries(series: string): Bilingual | null {
+  return NOTAM_SERIES_LEGEND.find((s) => s.code === series)?.label ?? null;
+}
+
 /** NOTAM 유형 — N(신규)/R(교체)/C(취소). */
 const KIND: Record<string, Bilingual> = {
   N: { ko: "신규", en: "New" },
@@ -191,6 +207,7 @@ function fmtFullDt(raw: string | null): string {
 // 영문만 갈리는 사고가 난다(Effective vs Valid, Text vs Body 실제 발생).
 export const NOTAM_FIELD_LABELS = {
   notamNo: { ko: "NOTAM 번호", en: "NOTAM No." },
+  series: { ko: "시리즈", en: "Series" },
   fir: { ko: "비행정보구역", en: "FIR" },
   qcode: { ko: "QCODE", en: "QCODE" },
   traffic: { ko: "비행방식", en: "Traffic" },
