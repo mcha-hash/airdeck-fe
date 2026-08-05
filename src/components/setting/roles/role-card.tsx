@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ShieldCheck } from "lucide-react";
 import type { RoleResponse } from "@/services/role";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface RoleCardProps {
   role: RoleResponse;
@@ -13,6 +14,7 @@ interface RoleCardProps {
 }
 
 export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
+  const { t } = useLanguage();
   return (
     <Card
       className={`cursor-pointer transition-all hover:shadow-md ${
@@ -30,7 +32,9 @@ export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-bold leading-none">{role.displayName ?? role.userId}</p>
                 {role.builtIn && (
-                  <Badge variant="secondary" className="text-xs h-4 px-1">Built-in</Badge>
+                  <Badge variant="secondary" className="text-xs h-4 px-1">
+                    {t({ ko: "내장", en: "Built-in" })}
+                  </Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{role.description}</p>

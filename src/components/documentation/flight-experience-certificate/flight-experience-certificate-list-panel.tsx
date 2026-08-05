@@ -215,7 +215,7 @@ export function FlightExperienceCertificateListPanel() {
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">
-            {t({ ko: "비행 경력 증명서", en: "Flight Experience Certificate" })}
+            {t({ ko: "비행 경험 증명서", en: "Flight Experience Certificate" })}
           </h2>
         </div>
 
@@ -259,7 +259,7 @@ export function FlightExperienceCertificateListPanel() {
                 <Award className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">
                   {t({
-                    ko: "비행 경력 증명서 없음",
+                    ko: "비행 경험 증명서 없음",
                     en: "No flight experience certificates found",
                   })}
                 </p>
@@ -300,7 +300,7 @@ export function FlightExperienceCertificateListPanel() {
                       <Award className="h-12 w-12 mx-auto mb-3 opacity-20" />
                       <p className="text-sm font-medium">
                         {t({
-                          ko: "비행 경력 증명서 없음",
+                          ko: "비행 경험 증명서 없음",
                           en: "No flight experience certificates found",
                         })}
                       </p>

@@ -40,16 +40,34 @@ type LangMap = { ko: string; en: string };
 
 export type FilterValue = string | { from?: Date; to?: Date } | undefined;
 
+// select/combobox 옵션 — 문자열이면 값·표시 텍스트가 동일(기존 동작 그대로).
+// LangMap 이면 표시 텍스트만 언어별로 갈리고, 실제 값(state·onFilter 로 전달되는 값)은
+// 항상 en 을 사용한다 — "All" 같은 옵션이 언어와 무관하게 동일한 문자열로 비교/저장되어야 하기 때문.
+export type FilterOption = string | LangMap;
+
+// 필터 select/combobox 의 "전체" 옵션 공용 상수 — 값은 항상 "All" 로 고정(optionValue 가 en 사용).
+export const ALL_OPTION: FilterOption = { ko: "전체", en: "All" };
+
 export type FilterFieldConfig = {
   type: "text" | "select" | "combobox" | "date-range";
   name: string;
   label: string | LangMap;
   placeholder?: string | LangMap;
-  options?: readonly string[];
+  options?: readonly FilterOption[];
   defaultValue?: FilterValue;
   minWidth?: string;
   presets?: readonly DateRangePresetKey[]; // date-range 전용 빠른 선택 버튼
 };
+
+// FilterOption → 실제 값(en 고정)
+function optionValue(option: FilterOption): string {
+  return typeof option === "string" ? option : option.en;
+}
+
+// FilterOption → 표시 텍스트(언어별)
+function optionLabel(option: FilterOption, t: (m: LangMap) => string): string {
+  return typeof option === "string" ? option : t(option);
+}
 
 // preset 라벨은 aria-label 용 — 한영화 대상
 type PresetLangMap = { ko: string; en: string };
@@ -111,7 +129,7 @@ interface DynamicFiltersProps {
   /** 외부 주입 값 — URL ?date= 등으로 부모가 특정 필드를 강제할 때 내부 필터 상태에 병합한다.
    *  표시 동기화 전용 (onFilter 는 호출하지 않음 — 부모가 이미 자체 상태로 fetch 중). */
   valueOverrides?: FilterRecord;
-  /** 모바일(<768px)에서 필터 카드를 기본 접힘으로 표시할지 여부. 기본값 true.
+  /** 모바일(<1024px)에서 필터 카드를 기본 접힘으로 표시할지 여부. 기본값 true.
    *  false 로 지정하면 모바일에서도 항상 펼침(기존 동작). */
   collapsibleOnMobile?: boolean;
 }
@@ -290,11 +308,14 @@ export function DynamicFilters({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Array.isArray(options) && options.map((option, idx) => (
-                      <SelectItem key={`${name}-${option}-${idx}`} value={option}>
-                        {option}
-                      </SelectItem>
-                    ))}
+                    {Array.isArray(options) && options.map((option, idx) => {
+                      const optVal = optionValue(option);
+                      return (
+                        <SelectItem key={`${name}-${optVal}-${idx}`} value={optVal}>
+                          {optionLabel(option, t)}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               );
@@ -479,7 +500,7 @@ export function DynamicFilters({
 interface ComboboxFieldProps {
   name: string;
   placeholder?: string;
-  options: readonly string[];
+  options: readonly FilterOption[];
   value: string;
   onChange: (v: string) => void;
 }
@@ -494,10 +515,16 @@ function ComboboxField({
   const { t } = useLanguage();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  // FilterOption(string | LangMap) → { value, label } 정규화. 기존 string[] 입력은
+  // value === label 이라 렌더·검색 동작이 그대로 유지된다.
+  const normalizedOptions = options.map((o) => ({
+    value: optionValue(o),
+    label: optionLabel(o, t),
+  }));
   const q = query.trim().toLowerCase();
   const filtered = q
-    ? options.filter((o) => o.toLowerCase().includes(q))
-    : options;
+    ? normalizedOptions.filter((o) => o.label.toLowerCase().includes(q))
+    : normalizedOptions;
 
   return (
     <Popover
@@ -558,20 +585,20 @@ function ComboboxField({
           ) : (
             filtered.map((opt) => (
               <button
-                key={opt}
+                key={opt.value}
                 type="button"
                 className={cn(
                   "w-full text-left text-sm rounded-sm px-2 py-1.5 hover:bg-accent flex items-center justify-between",
-                  value === opt && "bg-accent"
+                  value === opt.value && "bg-accent"
                 )}
                 onClick={() => {
-                  onChange(opt);
+                  onChange(opt.value);
                   setQuery("");
                   setOpen(false);
                 }}
               >
-                <span className="truncate">{opt}</span>
-                {value === opt && (
+                <span className="truncate">{opt.label}</span>
+                {value === opt.value && (
                   <Check className="h-3.5 w-3.5 shrink-0" />
                 )}
               </button>

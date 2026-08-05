@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ALL_OPTION,
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
@@ -28,14 +29,14 @@ const config: FilterFieldConfig[] = [
     type: "select",
     name: "heliportType",
     label: { ko: "분류", en: "Category" },
-    options: ["All", ...Object.keys(CATEGORY_META)],
+    options: [ALL_OPTION, ...Object.keys(CATEGORY_META)],
     minWidth: "130px",
   },
   {
     type: "select",
     name: "status",
     label: { ko: "상태", en: "Status" },
-    options: ["All", ...Object.keys(HELIPORT_STATUS)],
+    options: [ALL_OPTION, ...Object.keys(HELIPORT_STATUS)],
     minWidth: "120px",
   },
 ];

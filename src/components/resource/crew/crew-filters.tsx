@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ALL_OPTION,
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
@@ -28,21 +29,21 @@ const config: FilterFieldConfig[] = [
     type: "select",
     name: "crewRole",
     label: { ko: "역할", en: "Role" },
-    options: ["All", ...Object.keys(CREW_ROLE)],
+    options: [ALL_OPTION, ...Object.keys(CREW_ROLE)],
     minWidth: "120px",
   },
   {
     type: "select",
     name: "status",
     label: { ko: "상태", en: "Status" },
-    options: ["All", ...Object.keys(CREW_STATUS)],
+    options: [ALL_OPTION, ...Object.keys(CREW_STATUS)],
     minWidth: "120px",
   },
   {
     type: "select",
     name: "mission",
     label: { ko: "임무", en: "Mission" },
-    options: ["All", ...Object.keys(MISSION_TYPE)],
+    options: [ALL_OPTION, ...Object.keys(MISSION_TYPE)],
     minWidth: "120px",
   },
 ];

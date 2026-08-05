@@ -28,13 +28,18 @@ export default function DocumentationLayout({
   const defaultRightPanel = (
     <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
       <div className="text-center text-muted-foreground">
-        <p className="text-sm font-medium mb-2">No item selected</p>
+        <p className="text-sm font-medium mb-2">
+          {t({ ko: "선택된 항목 없음", en: "No item selected" })}
+        </p>
         <p className="text-xs mb-4">
-          Select an item from the list to view details
+          {t({
+            ko: "목록에서 항목을 선택하여 상세를 확인하세요",
+            en: "Select an item from the list to view details",
+          })}
         </p>
         <Button onClick={handleCreate} variant="outline" size="sm">
           <Plus className="mr-2 h-4 w-4" />
-          Create New Document
+          {t({ ko: "새 문서 등록", en: "Create New Document" })}
         </Button>
       </div>
     </div>

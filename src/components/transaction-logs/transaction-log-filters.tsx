@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ALL_OPTION,
   DynamicFilters,
   FilterFieldConfig,
   getPresetRange,
@@ -42,7 +43,7 @@ export function TransactionLogFilters({
       type: "select",
       name: "action",
       label: { ko: "액션", en: "Action" },
-      options: ["All", ...actions],
+      options: [ALL_OPTION, ...actions],
       minWidth: "120px",
     },
     {

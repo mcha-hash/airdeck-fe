@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ALL_OPTION,
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
@@ -27,14 +28,14 @@ const config: FilterFieldConfig[] = [
     type: "select",
     name: "category",
     label: { ko: "카테고리", en: "Category" },
-    options: ["All", ...Object.keys(COMPANY_CATEGORY)],
+    options: [ALL_OPTION, ...Object.keys(COMPANY_CATEGORY)],
     minWidth: "130px",
   },
   {
     type: "select",
     name: "status",
     label: { ko: "상태", en: "Status" },
-    options: ["All", ...Object.keys(COMPANY_STATUS)],
+    options: [ALL_OPTION, ...Object.keys(COMPANY_STATUS)],
     minWidth: "120px",
   },
 ];

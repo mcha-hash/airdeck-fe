@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ALL_OPTION,
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
@@ -27,14 +28,14 @@ const fleetFilterConfig: FilterFieldConfig[] = [
     type: "select",
     name: "status",
     label: { ko: "상태", en: "Status" },
-    options: ["All", ...Object.keys(FLEET_STATUS)],
+    options: [ALL_OPTION, ...Object.keys(FLEET_STATUS)],
     minWidth: "120px",
   },
   {
     type: "select",
     name: "aircraftType",
     label: { ko: "기체 타입", en: "Aircraft Type" },
-    options: ["All", ...Object.keys(AIRCRAFT_TYPE)],
+    options: [ALL_OPTION, ...Object.keys(AIRCRAFT_TYPE)],
     minWidth: "130px",
   },
 ];

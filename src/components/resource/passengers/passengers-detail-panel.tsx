@@ -244,8 +244,11 @@ export function PassengersDetailPanel({
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
-                ? "탑승객 신규 등록"
-                : `Passenger ID: ${displayPassengerEmail(passenger?.id) || "-"}`}
+                ? t({ ko: "탑승객 신규 등록", en: "Register new passenger" })
+                : t({
+                    ko: `탑승객 ID: ${displayPassengerEmail(passenger?.id) || "-"}`,
+                    en: `Passenger ID: ${displayPassengerEmail(passenger?.id) || "-"}`,
+                  })}
             </p>
           </div>
         </div>
@@ -313,7 +316,7 @@ export function PassengersDetailPanel({
                           errors.passengerName && "text-destructive"
                         )}
                       >
-                        Passenger Name *
+                        {t({ ko: "탑승객명", en: "Passenger Name" })} *
                       </Label>
                       <Input
                         id="passengerName"
@@ -339,7 +342,7 @@ export function PassengersDetailPanel({
                         htmlFor="nameEn"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Name (EN)
+                        {t({ ko: "영문 이름", en: "Name (EN)" })}
                       </Label>
                       <Input
                         id="nameEn"
@@ -356,7 +359,7 @@ export function PassengersDetailPanel({
                         htmlFor="birthDate"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Birth Date
+                        {t({ ko: "생년월일", en: "Birth Date" })}
                       </Label>
                       <DatePickerHybrid
                         id="birthDate"
@@ -373,7 +376,7 @@ export function PassengersDetailPanel({
                         htmlFor="gender"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Gender
+                        {t({ ko: "성별", en: "Gender" })}
                       </Label>
                       <Select
                         value={formData.gender ?? ""}
@@ -397,7 +400,7 @@ export function PassengersDetailPanel({
                         htmlFor="nationality"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Nationality
+                        {t({ ko: "국적", en: "Nationality" })}
                       </Label>
                       <Input
                         id="nationality"
@@ -411,7 +414,7 @@ export function PassengersDetailPanel({
                     {/* companyId — 거래처 마스터 PK 참조: SearchableCombobox 의무 적용 */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium text-muted-foreground">
-                        Company
+                        {t({ ko: "소속", en: "Company" })}
                       </Label>
                       <SearchableCombobox
                         items={companies}
@@ -437,7 +440,7 @@ export function PassengersDetailPanel({
                         htmlFor="internalExternal"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Internal / External
+                        {t({ ko: "내부/외부 구분", en: "Internal / External" })}
                       </Label>
                       <Select
                         value={formData.internalExternal ?? ""}
@@ -499,7 +502,7 @@ export function PassengersDetailPanel({
                         htmlFor="position"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Position
+                        {t({ ko: "직책", en: "Position" })}
                       </Label>
                       <Input
                         id="position"
@@ -516,7 +519,7 @@ export function PassengersDetailPanel({
                         htmlFor="weightKg"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Weight (kg)
+                        {t({ ko: "체중 (kg)", en: "Weight (kg)" })}
                       </Label>
                       <Input
                         id="weightKg"
@@ -544,7 +547,7 @@ export function PassengersDetailPanel({
                         htmlFor="phone"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Phone
+                        {t({ ko: "전화", en: "Phone" })}
                       </Label>
                       <Input
                         id="phone"
@@ -564,7 +567,7 @@ export function PassengersDetailPanel({
                           errors.email && "text-destructive"
                         )}
                       >
-                        Email
+                        {t({ ko: "이메일", en: "Email" })}
                       </Label>
                       <Input
                         id="email"
@@ -590,7 +593,7 @@ export function PassengersDetailPanel({
                         htmlFor="address"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Address
+                        {t({ ko: "주소", en: "Address" })}
                       </Label>
                       <Input
                         id="address"
@@ -607,7 +610,7 @@ export function PassengersDetailPanel({
                         htmlFor="emergencyContact"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Emergency Contact
+                        {t({ ko: "비상연락처", en: "Emergency Contact" })}
                       </Label>
                       <Input
                         id="emergencyContact"
@@ -624,7 +627,7 @@ export function PassengersDetailPanel({
                         htmlFor="emergencyPhone"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Emergency Phone
+                        {t({ ko: "비상연락 전화", en: "Emergency Phone" })}
                       </Label>
                       <Input
                         id="emergencyPhone"
@@ -650,7 +653,7 @@ export function PassengersDetailPanel({
                         htmlFor="idType"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        ID Type
+                        {t({ ko: "신분증 종류", en: "ID Type" })}
                       </Label>
                       <Select
                         value={formData.idType ?? ""}
@@ -674,7 +677,7 @@ export function PassengersDetailPanel({
                         htmlFor="idNumber"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        ID Number
+                        {t({ ko: "신분증 번호", en: "ID Number" })}
                       </Label>
                       <Input
                         id="idNumber"
@@ -709,7 +712,7 @@ export function PassengersDetailPanel({
                         htmlFor="privacyExpiryDate"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Privacy Expiry Date
+                        {t({ ko: "개인정보 만료일", en: "Privacy Expiry Date" })}
                       </Label>
                       <DatePickerHybrid
                         id="privacyExpiryDate"
@@ -726,7 +729,7 @@ export function PassengersDetailPanel({
                         htmlFor="memo"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        Memo
+                        {t({ ko: "메모", en: "Memo" })}
                       </Label>
                       <Textarea
                         id="memo"

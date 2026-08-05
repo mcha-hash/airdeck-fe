@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ALL_OPTION,
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
@@ -26,7 +27,7 @@ const config: FilterFieldConfig[] = [
     type: "select",
     name: "status",
     label: { ko: "상태", en: "Status" },
-    options: ["All", ...Object.keys(MILITARY_PERMIT_STATUS)],
+    options: [ALL_OPTION, ...Object.keys(MILITARY_PERMIT_STATUS)],
     minWidth: "120px",
   },
 ];

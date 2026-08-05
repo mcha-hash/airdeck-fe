@@ -40,7 +40,10 @@ import {
 } from "@/services/settings";
 import {
   SETTING_CATEGORY_ORDER,
+  SETTING_CATEGORY_LABEL,
   getSettingMeta,
+  type SettingCategory,
+  type LangMap,
 } from "@/lib/system-settings-meta";
 import { useLanguage } from "@/components/layout/language-provider";
 import { SettingsImportDialog } from "./settings-import-dialog";
@@ -53,9 +56,23 @@ function resolveGroup(s: SettingResponse): string {
   return "Other";
 }
 
-function resolveLabel(s: SettingResponse): string {
+// BE 는 category 를 대문자 snake(AUTH/DATABASE 등)로 내려주고, FE 메타는 TitleCase(Auth/Database) 다.
+// 대소문자 무관 비교로 SettingCategory 를 찾는다 — 라벨 표시(resolveCategoryLabel)와
+// 좌측 정렬(orderCategories) 양쪽이 이 매칭 로직을 공유한다.
+function matchCategory(name: string): SettingCategory | undefined {
+  return (Object.keys(SETTING_CATEGORY_LABEL) as SettingCategory[]).find(
+    (c) => c.toUpperCase() === name.toUpperCase(),
+  );
+}
+
+function resolveCategoryLabel(name: string, t: (m: LangMap) => string): string {
+  const match = matchCategory(name);
+  return match ? t(SETTING_CATEGORY_LABEL[match]) : name;
+}
+
+function resolveLabel(s: SettingResponse, t: (m: LangMap) => string): string {
   const meta = getSettingMeta(s.settingKey);
-  if (meta?.label) return meta.label;
+  if (meta?.label) return t(meta.label);
   // FE 메타가 없으면 settingKey 의 snake_case → 공백 변환 (예: clearance_alert_days → clearance alert days).
   // 원본 settingKey 는 같은 row 에 mono 폰트로 별도 표시되어 디버그 식별 가능.
   return (s.settingKey ?? "-").replace(/_/g, " ");
@@ -91,9 +108,19 @@ function groupSettings(
 }
 
 function orderCategories(names: string[]): string[] {
-  const known = SETTING_CATEGORY_ORDER.filter((c) => names.includes(c));
+  // SETTING_CATEGORY_ORDER 순서대로 매칭되는 원본 문자열(BE 원문 그대로)을 배치.
+  // matchCategory 로 대소문자 무관 비교하므로 BE 의 대문자 category("GENERAL" 등)도 정렬에 반영된다.
+  const matched = new Set<string>();
+  const known: string[] = [];
+  for (const cat of SETTING_CATEGORY_ORDER) {
+    const found = names.find((n) => matchCategory(n) === cat);
+    if (found) {
+      known.push(found);
+      matched.add(found);
+    }
+  }
   const unknown = names
-    .filter((n) => !SETTING_CATEGORY_ORDER.includes(n as never))
+    .filter((n) => !matched.has(n))
     .sort((a, b) => a.localeCompare(b));
   return [...known, ...unknown];
 }
@@ -275,7 +302,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
                 )}
               >
                 <FolderOpen className="h-4 w-4 flex-none opacity-70" />
-                <span className="flex-1 truncate">{name}</span>
+                <span className="flex-1 truncate">{resolveCategoryLabel(name, t)}</span>
                 {changed > 0 && (
                   <Badge
                     variant="outline"
@@ -301,7 +328,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold tracking-tight text-foreground truncate">
-              {selectedGroup ?? "-"}
+              {selectedGroup ? resolveCategoryLabel(selectedGroup, t) : "-"}
             </h2>
             <Badge
               variant="outline"
@@ -339,7 +366,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
               const key = s.settingKey ?? "";
               const currentValue = dirty[key] ?? "";
               const type = s.settingType ?? "STRING";
-              const labelText = resolveLabel(s);
+              const labelText = resolveLabel(s, t);
               const descText = resolveDescription(s);
               const sensitive = isSensitive(s);
               const isChanged = currentValue !== (original[key] ?? "");

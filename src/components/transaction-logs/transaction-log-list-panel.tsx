@@ -66,11 +66,12 @@ interface TransactionLogListPanelProps {
 }
 
 function buildColumns(
-  lang: "ko" | "en"
+  lang: "ko" | "en",
+  t: (m: { ko: string; en: string }) => string
 ): ColumnDef<TransactionLog & { id: string }>[] {
   return [
   {
-    header: "Time",
+    header: t({ ko: "발생 시각", en: "Time" }),
     cell: (log) => (
       <span className="font-mono text-xs whitespace-nowrap">
         {formatDateTimeByLang(log.time, lang)}
@@ -79,28 +80,28 @@ function buildColumns(
     cellClassName: "text-muted-foreground",
   },
   {
-    header: "Action",
+    header: t({ ko: "액션", en: "Action" }),
     cell: (log) =>
       log.action ? (
         <StatusBadge config={TRANSACTION_ACTION} value={log.action} />
       ) : null,
   },
   {
-    header: "Endpoint",
+    header: t({ ko: "엔드포인트", en: "Endpoint" }),
     cell: (log) => (
       <span className="font-mono text-xs truncate">{log.endpoint ?? "-"}</span>
     ),
     cellClassName: "max-w-[320px] truncate",
   },
   {
-    header: "Target",
+    header: t({ ko: "대상", en: "Target" }),
     cell: (log) => (
       <span className="font-mono text-xs truncate">{log.targetId ?? "-"}</span>
     ),
     cellClassName: "max-w-[200px] truncate",
   },
   {
-    header: "User",
+    header: t({ ko: "사용자", en: "User" }),
     cell: (log) => log.userId ?? "-",
     cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
   },
@@ -130,7 +131,7 @@ export function TransactionLogListPanel({
   const { t, lang } = useLanguage();
   const isMobileView = useIsMobileView();
   const effectiveViewMode = isMobileView === true ? "card" : viewMode;
-  const columns = buildColumns(lang);
+  const columns = buildColumns(lang, t);
   const gridRows = logs.filter(
     (l): l is TransactionLog & { id: string } => Boolean(l.id),
   );
@@ -375,7 +376,7 @@ export function TransactionLogListPanel({
                 data-testid="transaction-log-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">Loading transaction logs…</p>
+                <p className="text-sm">{t({ ko: "트랜잭션 로그 불러오는 중…", en: "Loading transaction logs…" })}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -405,7 +406,7 @@ export function TransactionLogListPanel({
                 data-testid="transaction-log-empty"
               >
                 <Globe className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                <p className="text-sm">No transaction logs found</p>
+                <p className="text-sm">{t({ ko: "등록된 트랜잭션 로그가 없습니다", en: "No transaction logs found" })}</p>
               </div>
             </Card>
           ) : effectiveViewMode === "card" ? (

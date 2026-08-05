@@ -150,9 +150,14 @@ export function RoleDetailPanel({
                 <TabsContent value="profile" className="space-y-4 mt-0">
                   {isBuiltIn && (
                     <div className="flex items-center gap-2 p-2 rounded-md bg-muted/30 border">
-                      <Badge variant="secondary" className="text-xs">Built-in</Badge>
+                      <Badge variant="secondary" className="text-xs">
+                        {t({ ko: "내장", en: "Built-in" })}
+                      </Badge>
                       <span className="text-xs text-muted-foreground">
-                        Built-in roles cannot be deleted.
+                        {t({
+                          ko: "내장 역할은 삭제할 수 없습니다.",
+                          en: "Built-in roles cannot be deleted.",
+                        })}
                       </span>
                     </div>
                   )}
@@ -190,7 +195,12 @@ export function RoleDetailPanel({
                           <p className="text-destructive text-xs">{userIdError}</p>
                         )}
                         {!isCreating && !userIdError && (
-                          <p className="text-xs text-muted-foreground">User ID cannot be changed after creation.</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t({
+                              ko: "생성 후에는 User ID를 변경할 수 없습니다.",
+                              en: "User ID cannot be changed after creation.",
+                            })}
+                          </p>
                         )}
                       </div>
                       <div className="space-y-1.5">
@@ -235,11 +245,11 @@ export function RoleDetailPanel({
                         <dd>
                           {isBuiltIn ? (
                             <Badge variant="secondary" className="text-xs">
-                              Built-in
+                              {t({ ko: "내장", en: "Built-in" })}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="text-xs">
-                              Custom
+                              {t({ ko: "커스텀", en: "Custom" })}
                             </Badge>
                           )}
                         </dd>

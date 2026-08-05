@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ALL_OPTION,
   DynamicFilters,
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
@@ -25,7 +26,7 @@ const config: FilterFieldConfig[] = [
     type: "select",
     name: "status",
     label: { ko: "만료 상태", en: "Expiry Status" },
-    options: ["All", "EXPIRED", "EXPIRING", "VALID"],
+    options: [ALL_OPTION, "EXPIRED", "EXPIRING", "VALID"],
     minWidth: "140px",
   },
 ];

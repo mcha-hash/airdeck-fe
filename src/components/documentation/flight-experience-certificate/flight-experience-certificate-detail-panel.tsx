@@ -34,7 +34,7 @@ const FplPdfViewer = dynamic(
   },
 );
 
-// 비행 경력 증명서의 PK 는 employeeNo. doc.employeeNo 로 crew master 와 join.
+// 비행 경험 증명서의 PK 는 employeeNo. doc.employeeNo 로 crew master 와 join.
 export function FlightExperienceCertificateDetailPanel() {
   const { t } = useLanguage();
   const { selectedDoc } = useFlightExperienceCertificateStore();
@@ -65,7 +65,7 @@ export function FlightExperienceCertificateDetailPanel() {
           </p>
           <p className="text-xs">
             {t({
-              ko: "목록에서 비행 경력 증명서를 선택하세요",
+              ko: "목록에서 비행 경험 증명서를 선택하세요",
               en: "Select a flight experience certificate from the list",
             })}
           </p>

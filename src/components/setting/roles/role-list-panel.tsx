@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { RoleResponse } from "@/services/role";
 import { RoleCard } from "./role-card";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface RoleListPanelProps {
   roles: RoleResponse[];
@@ -24,16 +25,17 @@ export function RoleListPanel({
   onSelect,
   onCreate,
 }: RoleListPanelProps) {
+  const { t } = useLanguage();
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none flex items-center justify-between">
         <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
           <ShieldCheck className="h-4 w-4" />
-          System Roles
+          {t({ ko: "시스템 역할", en: "System Roles" })}
         </h3>
         <Button size="sm" onClick={onCreate} className="h-8 text-xs">
           <Plus className="mr-1.5 h-3.5 w-3.5" />
-          New Role
+          {t({ ko: "새 역할", en: "New Role" })}
         </Button>
       </div>
 
@@ -42,7 +44,9 @@ export function RoleListPanel({
           {roles.length === 0 ? (
             <Card className="p-12 border-dashed bg-muted/5 text-center">
               <ShieldCheck className="h-12 w-12 mx-auto mb-3 opacity-20" />
-              <p className="text-sm font-medium text-muted-foreground">No roles defined</p>
+              <p className="text-sm font-medium text-muted-foreground">
+                {t({ ko: "등록된 역할이 없습니다", en: "No roles defined" })}
+              </p>
             </Card>
           ) : (
             roles.map((role) => (

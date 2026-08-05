@@ -17,6 +17,7 @@ import { UserCard } from "./user-card";
 import { Badge } from "@/components/ui/badge";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { useIsMobileView } from "@/hooks/use-mobile";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface UserListPanelProps {
   users: UserResponse[];
@@ -28,61 +29,65 @@ interface UserListPanelProps {
   onCreate: () => void;
 }
 
-const columns: ColumnDef<UserResponse>[] = [
-  {
-    header: "User ID",
-    accessorKey: "userId",
-    cellClassName: "font-mono text-xs",
-  },
-  {
-    header: "사번",
-    accessorKey: "employeeNo",
-    cellClassName: "font-mono text-xs",
-  },
-  {
-    header: "Name",
-    accessorKey: "fullName",
-    cellClassName: "font-semibold",
-  },
-  {
-    header: "Email",
-    accessorKey: "email",
-  },
-  {
-    header: "Role",
-    cell: (user) =>
-      (user.roles ?? []).length > 0 ? (
-        <div className="flex flex-wrap gap-1">
-          {(user.roles ?? []).map((role) => (
-            <Badge
-              key={role}
-              variant="outline"
-              className="text-xs px-2 py-0 h-5 uppercase"
-            >
-              {role}
-            </Badge>
-          ))}
-        </div>
-      ) : (
-        "-"
+function buildColumns(
+  t: (m: { ko: string; en: string }) => string
+): ColumnDef<UserResponse>[] {
+  return [
+    {
+      header: t({ ko: "사용자 ID", en: "User ID" }),
+      accessorKey: "userId",
+      cellClassName: "font-mono text-xs",
+    },
+    {
+      header: t({ ko: "사번", en: "Employee No" }),
+      accessorKey: "employeeNo",
+      cellClassName: "font-mono text-xs",
+    },
+    {
+      header: t({ ko: "이름", en: "Name" }),
+      accessorKey: "fullName",
+      cellClassName: "font-semibold",
+    },
+    {
+      header: t({ ko: "이메일", en: "Email" }),
+      accessorKey: "email",
+    },
+    {
+      header: t({ ko: "역할", en: "Role" }),
+      cell: (user) =>
+        (user.roles ?? []).length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {(user.roles ?? []).map((role) => (
+              <Badge
+                key={role}
+                variant="outline"
+                className="text-xs px-2 py-0 h-5 uppercase"
+              >
+                {role}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          "-"
+        ),
+    },
+    {
+      header: t({ ko: "소속", en: "Organization" }),
+      accessorKey: "organization",
+    },
+    {
+      header: t({ ko: "상태", en: "Status" }),
+      cell: (user) => (
+        <Badge
+          variant={user.status === "ACTIVE" ? "default" : "outline"}
+          className="text-xs h-5"
+        >
+          {user.status ?? "-"}
+        </Badge>
       ),
-  },
-  {
-    header: "Organization",
-    accessorKey: "organization",
-  },
-  {
-    header: "Status",
-    cell: (user) => (
-      <Badge
-        variant={user.status === "ACTIVE" ? "default" : "outline"}
-        className="text-xs h-5"
-      >
-        {user.status ?? "-"}
-      </Badge>
-    ),
-  },
-];
+    },
+  ];
+}
 
 export function UserListPanel({
   users,
@@ -93,8 +98,10 @@ export function UserListPanel({
   onSelect,
   onCreate,
 }: UserListPanelProps) {
+  const { t } = useLanguage();
   const isMobileView = useIsMobileView();
   const effectiveViewMode = isMobileView === true ? "card" : viewMode;
+  const columns = buildColumns(t);
   return (
     <div className="h-full min-h-0 flex flex-col p-4 pl-0 gap-4 overflow-hidden">
       <div className="flex-none space-y-4">
@@ -122,7 +129,7 @@ export function UserListPanel({
           </div>
           <Button size="sm" onClick={onCreate} className="h-8 text-xs">
             <Plus className="mr-1.5 h-3.5 w-3.5" />
-            New User
+            {t({ ko: "새 사용자", en: "New User" })}
           </Button>
         </div>
       </div>
@@ -132,7 +139,9 @@ export function UserListPanel({
           {users.length === 0 ? (
             <Card className="p-12 border-dashed bg-muted/5 text-center">
               <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
-              <p className="text-sm font-medium text-muted-foreground">No users found</p>
+              <p className="text-sm font-medium text-muted-foreground">
+                {t({ ko: "등록된 사용자가 없습니다", en: "No users found" })}
+              </p>
             </Card>
           ) : effectiveViewMode === "card" ? (
             users.map((user) => (

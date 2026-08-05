@@ -46,11 +46,12 @@ interface EventLogListPanelProps {
 }
 
 function buildColumns(
-  lang: "ko" | "en"
+  lang: "ko" | "en",
+  t: (m: { ko: string; en: string }) => string
 ): ColumnDef<SystemEventLog & { id: string }>[] {
   return [
   {
-    header: "Time",
+    header: t({ ko: "수행일시", en: "Time" }),
     cell: (log) => (
       <span className="font-mono text-xs whitespace-nowrap">
         {formatDateTimeByLang(log.actionAt, lang)}
@@ -59,7 +60,7 @@ function buildColumns(
     cellClassName: "text-muted-foreground",
   },
   {
-    header: "Severity",
+    header: t({ ko: "심각도", en: "Severity" }),
     cell: (log) =>
       log.severity ? (
         <StatusBadge
@@ -69,7 +70,7 @@ function buildColumns(
       ) : null,
   },
   {
-    header: "Category",
+    header: t({ ko: "카테고리", en: "Category" }),
     cell: (log) =>
       log.eventCategory ? (
         <Badge variant="secondary" className="text-xs h-5">
@@ -80,7 +81,7 @@ function buildColumns(
       ),
   },
   {
-    header: "Title",
+    header: t({ ko: "제목", en: "Title" }),
     cell: (log) => (
       <div className="flex items-center gap-1.5 min-w-0">
         {log.isRead === false && (
@@ -95,7 +96,7 @@ function buildColumns(
     cellClassName: "max-w-[280px] truncate",
   },
   {
-    header: "By",
+    header: t({ ko: "수행자", en: "By" }),
     cell: (log) => log.actionBy ?? "-",
     cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
   },
@@ -117,7 +118,7 @@ export function EventLogListPanel({
   const { t, lang } = useLanguage();
   const isMobileView = useIsMobileView();
   const effectiveViewMode = isMobileView === true ? "card" : viewMode;
-  const columns = buildColumns(lang);
+  const columns = buildColumns(lang, t);
   const markAllRead = useMarkAllEventLogsRead();
   const unreadIds = logs
     .filter((l) => l.isRead === false && typeof l.id === "string")
@@ -195,7 +196,7 @@ export function EventLogListPanel({
                 data-testid="event-log-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">Loading event logs…</p>
+                <p className="text-sm">{t({ ko: "이벤트 로그 불러오는 중…", en: "Loading event logs…" })}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -220,7 +221,7 @@ export function EventLogListPanel({
                 data-testid="event-log-empty"
               >
                 <ScrollText className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                <p className="text-sm">No event logs found</p>
+                <p className="text-sm">{t({ ko: "등록된 이벤트 로그가 없습니다", en: "No event logs found" })}</p>
               </div>
             </Card>
           ) : effectiveViewMode === "card" ? (
