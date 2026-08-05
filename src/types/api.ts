@@ -4440,8 +4440,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 지점 시간예보 — 과거=저장본(history), 오늘/미래=라이브 예보
-         * @description 단일 ICAO 지점 24h. timezone Asia/Seoul, 풍속 kt. icao 또는 lat/lon. date 미지정=오늘. 과거 날짜는 저장 history, 오늘·미래는 매번 최신 예보(미저장, 최대 16일).
+         * 지점 시간예보 — 전 구간 저장본 제공(없거나 낡을 때만 수집)
+         * @description 단일 ICAO 지점 24h. timezone Asia/Seoul, 풍속 kt. icao 또는 lat/lon. date 미지정=오늘. 과거·오늘·미래 모두 수집 저장본으로 응답한다(v0.192.0). 수집기가 매시간 예보 16일치를 갱신하므로 지연은 최대 1시간이며, 저장본이 없거나 1시간을 넘긴 경우에만 1회 수집한다. 수집이 실패해도 저장본이 있으면 그것으로 응답하고, 저장본·수집 모두 없을 때만 503 으로 사유를 알린다.
          */
         get: operations["hourly"];
         put?: never;
@@ -4793,7 +4793,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** 세션 강제 종료 (ADMIN 전용) — 해당 sessionId 의 Keycloak 세션 로그아웃 */
+        /**
+         * 세션 강제 종료 (ADMIN 전용) — 해당 sessionId 의 Keycloak 세션 로그아웃
+         * @description 성공 204. 미존재/만료 세션 404(SESSION_404 — 이미 종료됨으로 처리). 본인 세션(current=true) 종료 허용 — 요청자 재로그인 필요. 주의: 종료 시 refresh/SSO 세션은 즉시 무효화되나, 이미 발급된 access token 은 만료 시각(기본 1시간)까지 유효 — 다음 토큰 갱신 시점부터 차단된다.
+         */
         delete: operations["forceLogout"];
         options?: never;
         head?: never;
@@ -5966,11 +5969,6 @@ export interface components {
              */
             memo?: string;
             /**
-             * @description 취소 사유 (CANCELED 상태 진입 시 기록 권장)
-             * @example 기상 악화
-             */
-            cancelReason?: string;
-            /**
              * Format: uuid
              * @description [Bulk update 전용] 대상 운항스케줄 id. 단건 update 는 path 사용(무시)
              * @example 01010101-0000-4000-a000-000000000001
@@ -6272,6 +6270,16 @@ export interface components {
             dispatchApprovedBy?: string | null;
             status?: string;
             cancelReason?: string;
+            /**
+             * @description 취소 사유 작성자 (loginId, 서버 자동 기록). 구버전 취소 건은 null=작성자 미상
+             * @example admin
+             */
+            cancelReasonBy?: string | null;
+            /**
+             * Format: date-time
+             * @description 취소 사유 기록 시각. 구버전 취소 건은 null
+             */
+            cancelReasonAt?: string | null;
             departureFuel?: number;
             arrivalFuel?: number;
             fuelConsumed?: number;
@@ -7625,6 +7633,32 @@ export interface components {
              * @example 45
              */
             taxiFuelKg?: number;
+            /**
+             * @description [ICAO Item 9] 항적난류등급 (L/M/H/J) — 자동 산출 없음, 명시 입력
+             * @example L
+             */
+            wakeTurbulenceCategory?: string;
+            /**
+             * @description [ICAO Item 10] 탑재장비·감시능력 — 항법/트랜스폰더 '/' 결합 표기 그대로
+             * @example SD/S
+             */
+            equipmentCode?: string;
+            /**
+             * @description [ICAO Item 19 A/] 외관 색상·표식
+             * @example WHITE/BLUE STRIPE
+             */
+            colorMarking?: string;
+            /**
+             * @description [ICAO Item 19 R//S/] 무선·생존장비 — 지시자 포함 표기 그대로 (R=무선 V/E, S=생존장비)
+             * @example R/VE S/J
+             */
+            emergencyEquipment?: string;
+            /**
+             * Format: int32
+             * @description [ICAO Item 19 E/] 최대비행가능시간 (분, 만재 기준) — 전문 HHmm 변환은 FE 담당. 상한 5999분(=99:59, HHmm 4자리 표현 한계)
+             * @example 180
+             */
+            maxEnduranceMinutes?: number;
         };
         /** @description 항공기 응답 — PK=registrationNo 자연키 + id shim 호환 + DB aircraft_info 1:1 mirror */
         AircraftResponse: {
@@ -7671,6 +7705,32 @@ export interface components {
             fcr?: number;
             fuelCapacityKg?: number;
             taxiFuelKg?: number;
+            /**
+             * @description [ICAO Item 9] 항적난류등급 (L/M/H/J)
+             * @example L
+             */
+            wakeTurbulenceCategory?: string;
+            /**
+             * @description [ICAO Item 10] 탑재장비·감시능력
+             * @example SD/S
+             */
+            equipmentCode?: string;
+            /**
+             * @description [ICAO Item 19 A/] 외관 색상·표식
+             * @example WHITE/BLUE STRIPE
+             */
+            colorMarking?: string;
+            /**
+             * @description [ICAO Item 19 R//S/] 무선·생존장비 (지시자 포함)
+             * @example R/VE S/J
+             */
+            emergencyEquipment?: string;
+            /**
+             * Format: int32
+             * @description [ICAO Item 19 E/] 최대비행가능시간 (분, 만재 기준) — HHmm 변환은 FE 담당
+             * @example 180
+             */
+            maxEnduranceMinutes?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -8413,19 +8473,19 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
+            unpaged?: boolean;
             /** Format: int32 */
             pageNumber?: number;
             paged?: boolean;
             /** Format: int32 */
             pageSize?: number;
-            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"];
         };
         SortObject: {
-            sorted?: boolean;
             unsorted?: boolean;
+            sorted?: boolean;
             empty?: boolean;
         };
         /** @description 운항 스케줄 목록 조회 요청 — GET /operational-schedules?startDate=...&status=... 필터 + page/size */
@@ -8961,6 +9021,17 @@ export interface components {
             sunset?: string;
             /** @description 시간별 예보 (24개) */
             hourly?: components["schemas"]["HourEntry"][];
+            /**
+             * @description [대체 시] 실제로 사용한 수집 지점 키(ICAO 또는 좌표). 요청 좌표와 일치하면 null
+             * @example RKSS
+             */
+            sourcePointKey?: string;
+            /**
+             * Format: double
+             * @description [대체 시] 요청 좌표에서 사용 지점까지 거리(km). 일치하면 null
+             * @example 16.5
+             */
+            sourceDistanceKm?: number;
         };
         /** @description 기상 날짜별 지점 요약 */
         WeatherPointSummary: {
