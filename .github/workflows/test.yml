@@ -1,0 +1,34 @@
+name: Test
+
+# main push 시(실질 게이트) · main 대상 PR 시(release-please 자동 PR + 향후 PR 도입 대비) jest 실행.
+# 이 저장소는 PR 워크플로를 쓰지 않고 main 에 직접 push 하므로, 실제로 커밋마다 도는 것은 push 트리거다.
+# deploy.yml 은 이 워크플로의 성공 여부를 workflow_run 으로 감지해 빌드·배포를 진행한다
+# (deploy.yml 안에 테스트를 다시 넣지 않음 → 같은 커밋에 테스트가 두 번 도는 것을 방지).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 같은 ref 에 새 커밋이 또 올라오면 이전 테스트 실행 결과는 어차피 낡은 것이므로 취소해도 안전하다.
+# jest 는 순수 실행(부수효과·외부 상태 변경 없음)이라 deploy.yml 의 배포(podman 컨테이너 교체 중간 상태
+# 위험)와 달리 "진행 중 취소" 자체가 위험하지 않다 — 취소해 러너 낭비를 줄이는 쪽을 택한다.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Dockerfile 이 deps/builder/runner 전 스테이지에서 node:20-alpine 을 쓴다(package.json 에
+      # engines 필드 없음, 프로젝트 루트에 .nvmrc 도 없음 → Dockerfile 이 유일한 버전 근거).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+      - run: npm test

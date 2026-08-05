@@ -4,9 +4,14 @@ name: Deploy FE to EC2
 # self-hosted runner 라 인바운드 SSH·키·포트22 불필요 (러너가 아웃바운드로 작업 수신).
 # EC2 구성: nginx(443,TLS) 가 / → 127.0.0.1:3000 (이 FE), /api → BE, /keycloak → Keycloak.
 on:
-  push:
+  # test.yml(Test 워크플로) 완료를 감지해 진행 — push 를 여기서 또 직접 트리거로 두면 test.yml 과
+  # 이중으로 반응해 같은 커밋에 테스트가 두 번 돈다. branches: [main] 로 PR 등 다른 브랜치에서 돈
+  # test.yml 실행에는 반응하지 않도록 제한(아래 build 잡의 conclusion 체크와 별개의 안전장치).
+  workflow_run:
+    workflows: [Test]
     branches: [main]
-  workflow_dispatch: {}
+    types: [completed]
+  workflow_dispatch: {} # 수동 재배포(테스트 게이트 우회, 기존 동작 유지)
 
 # cancel-in-progress: false — 배포는 비원자적(podman run --replace 가 기존 제거 후 생성)이라,
 # 진행 중 배포를 취소하면 "기존 제거됨 + 새 컨테이너 미생성" 상태로 사이트가 죽는다. 취소 대신 큐잉.
@@ -19,12 +24,21 @@ env:
 
 jobs:
   build:
+    # workflow_run 은 test.yml 이 실패·취소돼도 "완료" 이벤트 자체는 발생하므로, conclusion 이
+    # success 일 때만 진행한다(테스트 실패 시 빌드·배포를 막는 것이 이 게이트의 핵심 목적).
+    # workflow_dispatch 로 수동 실행한 경우는 테스트 게이트 없이 그대로 진행(기존 동작 유지).
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write # GHCR push
     steps:
       - uses: actions/checkout@v4
+        with:
+          # workflow_run 컨텍스트의 github.sha 는 이 워크플로 파일이 위치한 main 최신 커밋이 아니라
+          # 트리거를 발생시킨 시점에 따라 달라질 수 있어, 테스트를 통과한 커밋(head_sha)을 명시
+          # 체크아웃한다. workflow_dispatch 수동 실행 시엔 head_sha 가 없어 github.sha 로 폴백.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # What's New 버전별 시각 표기용 — GitHub Releases 의 published_at 으로 {버전: ISO시각} 맵 생성.
       # 빌드 컨텍스트(.)에 두면 Dockerfile 이 이미지에 포함하고 런타임에 changelog.ts 가 읽는다.
