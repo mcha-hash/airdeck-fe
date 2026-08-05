@@ -4,6 +4,7 @@ import {
   NO_CANDIDATE_REASON,
   HATECREW_EXHAUSTED_REASON,
   OVERRIDE_HATECREW_WARNING,
+  OVERRIDE_DUPLICATE_SEAT_WARNING,
 } from "../crew-auto-assign-day";
 import type { Schedule } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
@@ -329,6 +330,91 @@ describe("planDayAutoAssign — ⑥ 수동 override(좌석 편집)", () => {
       kind: "planned",
       employeeNo: "BBB",
       warning: OVERRIDE_HATECREW_WARNING,
+    });
+  });
+
+  test("⑤ 자동 배정된 인원을 같은 편의 다른 좌석에 override 하면 중복 경고를 노출한다(배정은 유지)", () => {
+    const s = mk({ id: "S1", etd: "08:00", eta: "09:00" });
+    const crewMaster: Crew[] = [mkCrew({ employeeNo: "X", availableMission: ["C", "F"] })];
+    // X 는 C 후보가 자기뿐이라 자동으로 C 에 뽑힌다. 사용자가 이어서 같은 X 를 F 에 수동 지정.
+    const plan = planDayAutoAssign({
+      daySchedules: [s],
+      crewMaster,
+      overrides: [{ unitKey: "S1", seat: "F", employeeNo: "X" }],
+    });
+    const leg = plan.legs[0];
+    expect(leg.c).toMatchObject({ kind: "planned", employeeNo: "X" });
+    // 차단이 아니라 경고만 — 배정 자체(employeeNo)는 그대로 유지된다.
+    expect(leg.f).toMatchObject({
+      kind: "planned",
+      employeeNo: "X",
+      overridden: true,
+      warning: OVERRIDE_DUPLICATE_SEAT_WARNING,
+    });
+    // role 은 좌석(mission)이 아니라 crewMaster.crewRole(=X 의 자격, "C") 을 그대로 따른다 —
+    // pickedBySeat 의 role 필드 산출 규칙(기존 동작)과 동일.
+    expect(plan.actions).toEqual(
+      expect.arrayContaining([
+        { scheduleId: "S1", crewId: "X", role: "C", mission: "C" },
+        { scheduleId: "S1", crewId: "X", role: "C", mission: "F" },
+      ]),
+    );
+  });
+
+  test("⑥ 중복이 아닌 정상 수동 지정은 경고가 없다 (회귀 방지)", () => {
+    const s = mk({ id: "S1", etd: "08:00", eta: "09:00" });
+    const crewMaster: Crew[] = [
+      mkCrew({ employeeNo: "C1", availableMission: ["C"] }),
+      mkCrew({ employeeNo: "F1", availableMission: ["F"] }),
+    ];
+    const plan = planDayAutoAssign({
+      daySchedules: [s],
+      crewMaster,
+      overrides: [{ unitKey: "S1", seat: "F", employeeNo: "F1" }],
+    });
+    const leg = plan.legs[0];
+    expect(leg.f).toMatchObject({ kind: "planned", employeeNo: "F1", overridden: true });
+    expect(leg.f.warning).toBeUndefined();
+  });
+
+  test("⑦ 중복과 hatecrew 충돌이 동시에 성립하면 중복 경고가 우선한다", () => {
+    // leg0: 별도 편 — AAA 가 자동으로 C 에 뽑혀 당일 확정 인원(committedToday)에 들어간다.
+    const leg0 = mk({
+      id: "S0",
+      etd: "06:00",
+      eta: "07:00",
+      crew: [{ crewId: "Q", mission: "F" }], // F 는 이미 채워둬 C 결손만 남긴다.
+    });
+    // leg1: 이번 테스트 대상 — C/F 모두 결손.
+    const leg1 = mk({ id: "S1", etd: "08:00", eta: "09:00" });
+    const crewMaster: Crew[] = [
+      mkCrew({ employeeNo: "AAA", availableMission: ["C"] }),
+      // ZZZ 는 AAA 와 hatecrew 관계 — committedToday(AAA) 와 충돌하지만, override 는
+      // 자동 픽과 달리 이 충돌로 막히지 않고 배정 후 경고만 남긴다.
+      mkCrew({ employeeNo: "ZZZ", availableMission: ["C", "F"], hatecrew: ["AAA"] }),
+    ];
+    const plan = planDayAutoAssign({
+      daySchedules: [leg0, leg1],
+      crewMaster,
+      overrides: [
+        { unitKey: "S1", seat: "C", employeeNo: "ZZZ" },
+        { unitKey: "S1", seat: "F", employeeNo: "ZZZ" },
+      ],
+    });
+    const legS1 = plan.legs.find((l) => l.scheduleId === "S1");
+    // C 좌석: 같은 유닛 내 중복은 아직 없고(첫 좌석) committedToday(AAA) 와 hatecrew 충돌만 있어
+    // hatecrew 경고가 뜬다 — 이 값 자체가 이번 검증 대상은 아니지만 전제 조건 확인.
+    expect(legS1?.c).toMatchObject({
+      kind: "planned",
+      employeeNo: "ZZZ",
+      warning: OVERRIDE_HATECREW_WARNING,
+    });
+    // F 좌석: 같은 유닛에서 ZZZ 가 이미 C 로 픽됐고(중복) + committedToday(AAA) 와도 hatecrew
+    // 충돌 — 두 조건이 동시에 성립해도 중복 경고가 우선한다.
+    expect(legS1?.f).toMatchObject({
+      kind: "planned",
+      employeeNo: "ZZZ",
+      warning: OVERRIDE_DUPLICATE_SEAT_WARNING,
     });
   });
 });

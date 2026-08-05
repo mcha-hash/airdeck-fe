@@ -24,6 +24,13 @@ export const OVERRIDE_HATECREW_WARNING: LangMap = {
   ko: "수동 지정한 인원이 당일 다른 편에 배정된 승무원과 동승 금지(hatecrew) 관계입니다",
   en: "This manually picked crew member conflicts (hatecrew) with someone already assigned today",
 };
+// 사용자가 수동으로 지정한 후보가 같은 유닛(트립) 내 다른 좌석에 이미 배정된 인원일 때 —
+// 자동 픽 경로는 pickedThisUnit 검사로 원천 차단되지만 override 는 사용자 의도 존중을 위해
+// 막지 않고 경고만 표시한다(한 사람이 같은 편의 기장·부기장을 동시에 맡을 수는 없다).
+export const OVERRIDE_DUPLICATE_SEAT_WARNING: LangMap = {
+  ko: "이미 이 편(트립)의 다른 좌석에 배정된 인원입니다",
+  en: "This crew member is already assigned to another seat on this flight (trip)",
+};
 
 export interface SeatPlanCell {
   /** existing = 원래부터 배정되어 있어 이번 실행 대상 아님, planned = 이번 실행이 새로 채우는 후보,
@@ -244,7 +251,11 @@ export function planDayAutoAssign(params: {
           busy: false,
           role: (master?.crewRole ?? seat).toUpperCase(),
         };
-        if (
+        // 우선순위: 같은 유닛 내 중복 배정(물리적으로 불가능)이 hatecrew 충돌(선호 문제)보다
+        // 심각하므로 둘 다 성립해도 중복 경고만 표시한다(좌석당 warning 필드는 하나뿐).
+        if (pickedThisUnit.has(overrideValue)) {
+          warningBySeat[seat] = OVERRIDE_DUPLICATE_SEAT_WARNING;
+        } else if (
           conflictsWithCommitted(overrideValue, pickedThisUnit, crewMaster) ||
           conflictsWithCommitted(overrideValue, committedToday, crewMaster)
         ) {
