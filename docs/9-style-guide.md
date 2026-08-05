@@ -29,6 +29,8 @@
 | 1.8.1 | 2026-05-20 | junghoon | §7 공통 규칙 — sticky thead + border wrapper 조합 패턴 명문화: table wrapper div 에 `isolate` 필수. tbody DOM 순서 문제로 z-index 단독으로는 불충분하며 격리된 stacking context 로 해결. schedule-list-panel grid viewMode 적용 사례 반영 |
 | 1.8.2 | 2026-05-21 | junghoon | §7 Tooltip — **TooltipContent 톤을 라이트 카드 톤으로 표준화**. shadcn 기본 `bg-foreground text-background` 는 라이트 모드에서도 어두운 콘트라스트가 강해 카드/패널 위에서 시각 부조화. 모든 TooltipContent 에 `bg-popover text-popover-foreground border border-border shadow-md` + `hideArrow` 적용. Arrow 가 컴포넌트 내부에서 `fill-foreground` 하드코딩이라 background override 와 색 불일치 → hideArrow 필수. 에러 보조 텍스트 색도 라이트 카드 톤 가정으로 `text-red-700 dark:text-red-300` 으로 변경. fleet-schedule-timeline ATD/ATA 마커, session-countdown, backend-status 적용 사례 반영 |
 | 1.9.0 | 2026-05-21 | junghoon | §7 "다이얼로그 (Dialog)" 신설 — shadcn 기본 `bg-background border shadow-lg` + `bg-black/50` overlay 는 다크모드에서 다이얼로그가 페이지 main(`bg-muted/40` 합성색) 보다 어두워 "구멍" 처럼 묻히고 검정 overlay 가 다크 네이비 다이얼로그와 색상 분리 안 되는 문제. **Content** 는 `bg-popover text-popover-foreground border dark:border-white/15 shadow-lg dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)]`, **Overlay** 는 `bg-black/5 backdrop-blur-xs dark:bg-primary/5` 표준화. 검정 강한 dim 대신 frosted glass + 브랜드 보라 미세 틴트로 chromatic 분리. Tooltip §7 정책과 톤 계열 통일. dialog/alert-dialog 프리미티브 반영, Sheet 는 별도 정책 (사이드 드로어 특성) |
+| 1.10.0 | 2026-08-05 | junghoon | §7 아이콘 버튼 접근성 — 라벨을 `hidden {bp}:inline` 으로 감추는 버튼은 `aria-label` 필수, `title` 은 마우스 힌트용 보조. §7 배지 — **반드시 `StatusBadge` + `src/lib/status.ts` config 사용**, 색 클래스 문자열 직접 쓰지 금지. 색 시맨틱: 유효/정상=`success`, 만료·임박=`warning`(amber, `destructive` 금지), 취소·정지=`destructive`, 중립=`FALLBACK_COLOR`. §8 서브내비게이션 스크롤 페이드 — 표준 패턴 + 다크모드 불투명도 합성 문제 해결(`color-mix` 불투명 배경). §11 신설 — 뷰포트(`sm:`/`md:`) vs 컨테이너(`@[Xpx]`) 선택 규칙. 뷰포트 브레이크포인트는 **페이지 레벨 전폭 요소만**, 패널 내부는 **반드시 `@container`** 사용(ResizablePanel 우측~30%=500px 시 `sm:` 오동작). |
+| 1.11.0 | 2026-08-05 | junghoon | §11 콘텐츠 모바일 판정 기준값 정정 — `useIsMobileView=1024px`(`lg:` 브레이크포인트)로 변경. 기존 768px 기준에서 JS 임계값과 CSS `md:` 브레이크포인트 사이 **768~1024px 사각지대 발생** 사례 실측(`notam-list-panel.tsx:311`, `notam/page.tsx:227`, 뒤로가기·지도 버튼 `md:hidden` 적용 시 768~1024 구간에서 탐색 불가). 수정 후 모든 콘텐츠 분기 예시를 `lg:` 로 통일. |
 | 1.9.2 | 2026-07-02 | junghoon | §2 다크 모드 표면 토큰을 **blue-purple-black 정체성**으로 재설계 — 앱 색 통일 목적. 뉴트럴 표면(`--background`/`--card`/`--popover`/`--secondary`/`--muted`/`--accent`/`--border`/`--input`/`--sidebar*`)의 **hue 를 240(순파랑)→275(보라 쪽) 로 이동 + chroma 를 L 에 비례해 복원**(어두운 background/sidebar 는 절제, card~accent 는 0.02~0.03). 기준 표면 `--card = oklch(0.21 0.024 275) = #151723`. `--card` 명도 0.16→0.21 로 elevation 도 강화. 텍스트 토큰(foreground/muted-foreground, hue240)·시맨틱(success/warning/destructive/info)·brand(primary hue256)·KEEP 색은 불변. Playwright 스왓치+대비 계산으로 전 페어 AA 유지 검증(foreground≥13:1, muted-foreground≥6.3:1, 시맨틱 배지 텍스트≥5.9:1) + prod 실화면 A/B 캡처로 정체성·시인성 확인 |
 | 1.9.1 | 2026-06-04 | junghoon | §7 ScrollArea — **동적 폭/줌 콘텐츠 예외 패턴 신설**: 콘텐츠 폭이 인라인 `style.width` 로 런타임에 바뀌는 스크롤(줌·애니메이션·JS 계산 폭)은 Radix `<ScrollArea>` 금지. Radix 는 thumb 를 내부 ResizeObserver 로만 갱신해 style.width 변경을 **resize 이벤트 전까지 반영 못 함**("정지 시 thumb 가 트랙 전체로 꽉참 → 패널 미세 이동 시에만 비례") + `[data-slot=scroll-area-viewport] > div { min-width: max-content }` override 가 absolute-only 자식 오버플로 계산 방해. → 네이티브 `overflow-x-auto` + **정의된** `scrollbar-thin-themed` 유틸 사용(브라우저가 폭 변경 동기 반영, override 무관). reservation-timeline-view 확대 오버레이 디버깅 사례 반영 |
 
@@ -425,6 +427,52 @@ shadcn/ui `Button` 컴포넌트를 기본으로 사용한다.
 // icon-sm: size-8
 ```
 
+#### 아이콘 버튼 접근성 (aria-label)
+
+라벨을 `hidden {bp}:inline` 으로 조건부 표시하는 아이콘 버튼은 **반드시 `aria-label` 속성을 명시**해야 한다. `title` 은 마우스 호버 힌트용 보조 수단이며 `aria-label` 을 대체할 수 없다 — 특히 동적 문자열이면 스크린 리더가 제대로 읽을 수 없다.
+
+**필수 규칙**
+- 텍스트 라벨이 `hidden` 으로 숨겨진 버튼 ← `aria-label` + `title` 병기 표준
+- truncate 텍스트 셀의 전체값 노출용 `title` ← 별개 용도로 허용 (라벨과 무관)
+- 고정 문자열 `aria-label` ← OK. 동적 문자열 `aria-label` ← 매 변경마다 sync 점검 필수
+
+**올바른 사용 (병기)**
+```tsx
+// 아이콘만 표시, 라벨은 모바일에서만 노출
+<Button variant="ghost" size="icon" aria-label="Download" title="Download">
+  <Download className="h-4 w-4 hidden sm:inline" />
+  <span className="sm:hidden text-xs">Download</span>
+</Button>
+
+// 또는 헤더 도구 모음 (전폭 요소, 데스크톱도 아이콘 기본)
+<Button variant="ghost" size="icon" aria-label="Delete" title="Delete item">
+  <Trash2 className="h-4 w-4" />
+</Button>
+```
+
+**반례 (금지)**
+```tsx
+// ❌ aria-label 없음 — 스크린 리더가 버튼을 읽을 수 없음
+<Button variant="ghost" size="icon">
+  <Download className="h-4 w-4" />
+</Button>
+
+// ❌ title 만 있고 aria-label 없음 — 스크린 리더 미지원
+<Button variant="ghost" size="icon" title="Download">
+  <Download className="h-4 w-4" />
+</Button>
+
+// ❌ 동적 문자열 aria-label 미sync — 상태 변경 시 접근성 깨짐
+<Button aria-label={count > 0 ? "Clear all" : "No items"} ...>
+  <Trash2 className="h-4 w-4" />
+</Button>
+// → 카운트 변경 시 라벨이 동기화되지 않는 경우 있음
+```
+
+**코드 근거**
+- `src/components/event-logs/event-log-card.tsx:99-100` — 병기 사례
+- `src/components/transaction-logs/transaction-log-list-panel.tsx:335-336` — 병기 사례
+
 ### 카드
 
 ```tsx
@@ -474,6 +522,71 @@ shadcn/ui `Badge`의 `outline` 변형에 색상 클래스를 조합하는 패턴
   Pending
 </Badge>
 ```
+
+#### 배지 색 시맨틱 표준 (StatusBadge + src/lib/status.ts config 필수)
+
+**규칙**
+
+상태·분류 배지는 색 클래스 문자열을 컴포넌트에 직접 쓰지 않는다. **반드시** `src/lib/status.ts` 에 `Record<string, StatusConfig>` 를 신설하고, `StatusBadge` 컴포넌트로 렌더한다. 새 상태 축이 생기면 BE swagger 반영 → FE 배지 config 추가 순서로 통일한다.
+
+**색 시맨틱 고정표**
+
+| 의미 | 시맨틱 색상 | 코드베이스 쓰임 | 비고 |
+|-----|---------|------------|------|
+| 유효·정상·완료 | `success` | `AVAILABLE`, `IN_FLIGHT`, `FINISHED`, `APPROVED`, `ACTIVE(리소스)` | 초록 계열 |
+| 만료·임박·경고 | `warning` | `EXPIRED`, `PENDING(대기)`, `EXPIRING_SOON` | **amber 계열. `destructive` 금지** (취소와 구분) |
+| 취소·정지·장애 | `destructive` | `CANCELED`, `GROUNDED`, `ARCHIVED`, `DISABLED` | 빨강 계열. 회귀 불가 상태 |
+| 중립·미상·기본 | `FALLBACK_COLOR` | `PLANNED`, `DRAFT(계획)`, enum 키 존재 안 함 시 | 회색 계열 (`src/lib/status.ts:21` 정의) |
+| 진행·활성·정보 | `info` 또는 `primary` | `CONFIRMED(확정)`, `IN_PROGRESS` | 파랑 계열 |
+
+**필수 패턴**
+
+```tsx
+// src/lib/status.ts 에 config 정의 (신규 상태 축 추가)
+export const TOKEN_STATUS: Record<string, StatusConfig> = {
+  ACTIVE: {
+    label: { ko: "활성", en: "ACTIVE" },
+    color: "bg-success/10 text-success border-success/20",
+  },
+  EXPIRED: {
+    label: { ko: "만료", en: "EXPIRED" },
+    // 만료(임박) → warning. destructive 아님 (회귀 가능)
+    color: "bg-warning/10 text-warning border-warning/20",
+  },
+  REVOKED: {
+    label: { ko: "취소", en: "REVOKED" },
+    // 취소(돌이킬 수 없음) → destructive
+    color: "bg-destructive/10 text-destructive border-destructive/20",
+  },
+};
+
+// 컴포넌트에서 StatusBadge 사용
+import { StatusBadge } from "@/components/common/status-badge";
+import { TOKEN_STATUS } from "@/lib/status";
+
+<StatusBadge config={TOKEN_STATUS[token.status]} />
+```
+
+**금지 패턴**
+
+```tsx
+// ❌ 색 클래스 문자열 직접 쓰기
+<Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+  {status}
+</Badge>
+
+// ❌ 컴포넌트 내부에서 임의로 옵션 정의
+const STATUS_OPTS = ["ACTIVE", "EXPIRED"] as const;
+
+// ❌ 만료를 destructive 로 표시 (경고/임박과 완료/취소 구분 안 됨)
+<Badge className="bg-destructive/10 text-destructive border-destructive/20">
+  EXPIRED
+</Badge>
+```
+
+**코드 근거**
+- `src/lib/status.ts` 의 `StatusConfig` 인터페이스 정의 (모든 상태 축이 따름)
+- `src/lib/status.ts:46-77` — `SCHEDULE_STATUS` 예시 (색 시맨틱 적용)
 
 ### 입력 필드
 
@@ -1129,6 +1242,66 @@ SidebarProvider (h-screen w-full overflow-hidden)
 "flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border hover:bg-muted/40 whitespace-nowrap"
 ```
 
+### 서브내비게이션 스크롤 페이드 (Scroll Fade)
+
+탭이나 서브네비게이션이 수평 오버플로우될 때, 양쪽 끝에 페이드 마스크 그래디언트를 표시한다.
+
+**표준 패턴**
+
+```tsx
+// 래퍼에 위치 지정 + 배경색 지정 필수 (불투명 배경)
+<div className="relative border-b border-border bg-card">
+  {/* 좌측 페이드 마스크 */}
+  <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-card to-transparent md:hidden" />
+  
+  {/* 탭 컨테이너 */}
+  <nav className="flex gap-1 overflow-x-auto scrollbar-thin">
+    {/* 탭 아이템 */}
+  </nav>
+  
+  {/* 우측 페이드 마스크 */}
+  <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-card to-transparent md:hidden" />
+</div>
+```
+
+**패턴 해설**
+
+1. **`md:hidden` 필수** — 데스크톱은 대개 오버플로가 없으므로 페이드는 장식 잔상이 됨. 모바일만 표시.
+
+2. **배경색 명시 필수** — 라이트 모드에서는 별 문제 없지만, 다크 모드에서 **반투명 배경 위에 같은 반투명 색을 얹으면 이중 합성**으로 색이 어긋난다. 
+   - 실측: 다크 모드에서 `from-card to-transparent` 를 `bg-card/40` 배경 위에 그리면 ΔL=0.031 (밝은 띠가 선명히 보임)
+   - 해결: 래퍼에 불투명 배경 색을 **명시적으로 지정** → 그래디언트도 같은 불투명 색 사용 (`color-mix` 유틸 활용)
+
+3. **색상 정규화** — 코드베이스 기준은 `color-mix(in oklab, var(--muted) 40%, var(--background))` (예: `document-subnav.tsx`, `resource-subnav.tsx`, `setting-subnav.tsx`). 이를 표준으로 따른다.
+
+**올바른 구현 (다크 모드 대응)**
+
+```tsx
+const NAV_BG = "color-mix(in oklab, var(--muted) 40%, var(--background))";
+
+<div 
+  className="relative border-b border-border"
+  style={{ backgroundColor: NAV_BG }}
+>
+  <div 
+    className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r md:hidden"
+    style={{ backgroundImage: `linear-gradient(to right, ${NAV_BG}, transparent)` }}
+  />
+  <nav className="flex gap-1 overflow-x-auto scrollbar-thin">
+    {/* 탭 아이템 */}
+  </nav>
+  <div 
+    className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l md:hidden"
+    style={{ backgroundImage: `linear-gradient(to left, ${NAV_BG}, transparent)` }}
+  />
+</div>
+```
+
+**코드 근거**
+- `src/components/documentation/document-subnav.tsx` — 표준 구현
+- `src/components/resource/resource-subnav.tsx` — 표준 구현
+- `src/components/setting/setting-subnav.tsx` — 표준 구현
+
 ### 페이지 배경
 
 ```tsx
@@ -1274,8 +1447,8 @@ const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
 | 접두사 | 최소 너비 | 비고          |
 | ------ | --------- | ------------- |
 | `sm:`  | 640px     |               |
-| `md:`  | 768px     | 주요 레이아웃 분기 |
-| `lg:`  | 1024px    |               |
+| `md:`  | 768px     | Tailwind 기본 브레이크포인트 |
+| `lg:`  | 1024px    | 콘텐츠 모바일 판정 기준 (CONTENT_MOBILE_BREAKPOINT) |
 | `xl:`  | 1280px    |               |
 
 ### Mobile-first 접근
@@ -1308,6 +1481,64 @@ const [leftPanelWidth, setLeftPanelWidth] = React.useState(50);
 리스트 패널에서 카드 그리드가 패널 너비에 따라 1~3열로 자동 전환된다.
 
 **폼 그리드 프리미티브 (`FormGrid`)**: 상세 패널·설정 폼의 반응형 다열 레이아웃은 `@/components/common/form-grid` 의 `<FormGrid cols={2|3|4}>` 를 사용한다. 뷰포트 브레이크포인트(`sm:`) 대신 컨테이너 쿼리로 패널 폭에 적응하므로 분할 패널 안에서도 정확히 동작한다. `col-span-full` 자식은 항상 풀너비.
+
+### 뷰포트 vs 컨테이너 쿼리 선택 규칙 (중요)
+
+**문제**
+
+실측으로 `ResizablePanel` 우측 패널·대시보드 그리드 셀·리스트 패널 **내부** 컴포넌트에서 `sm:`(640px)을 쓰면 의도와 **정반대로 동작**한다. 실제 폭이 뷰포트가 아니라 부모 컨테이너 폭으로 결정되기 때문이다.
+
+**실측 사례**
+
+- 승객 탭: 1920px 뷰포트 + `ResizablePanel` 우측 패널 30% ≈ **500px 실제 폭**인데, `sm:` 은 true 판정 (640px > 500px 거짓이므로 false 여야 함) → 라벨이 다 표시돼 **넘침**
+- 역: 600px 뷰포트 단일 패널 (전체 폭 ~570px)에서 `sm:` 은 false 판정 → **불필요하게 라벨 숨김**
+
+**규칙**
+
+| 요소 위치 | 사용할 것 | 금지 | 사유 |
+|---------|---------|------|------|
+| **페이지 레벨** (메인, 헤더, 단일 열 카드) | `sm:/md:/lg:` 뷰포트 브레이크포인트 | `@[Xpx]` 컨테이너 | 뷰포트 기준 확정, 부모 제약 없음 |
+| **우측 패널** (ResizablePanel 30~40%) | **`@[500px]/@[720px]/@[960px]`** 컨테이너 쿼리 | `sm:/md:` | 뷰포트와 무관하게 패널 폭에 반응 |
+| **리스트 패널** (카드 그리드) | **`@[500px]:grid-cols-2/@[900px]:grid-cols-3`** | `sm:grid-cols-2` | 패널 오버플로 20~30% 가능, 폭 동적 |
+| **폼 그리드 (`FormGrid` 프리미티브) | **반드시 `<FormGrid cols={2\|3\|4}>` 사용** | 직접 `@[Xpx]` 작성 | 표준화된 breakpoint 묶음 제공 |
+
+**뷰포트 브레이크포인트 기준 (콘텐츠 모바일 판정)**
+
+`useIsMobileView` hook = **1024px** (`src/hooks/use-mobile.tsx:3` 의 `CONTENT_MOBILE_BREAKPOINT`). 콘텐츠가 모바일에서 한 열·데스크톱에서 두 열로 바뀌어야 한다면:
+
+```tsx
+// ✅ CSS 로 표현할 때
+<div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+  {/* lg: = 1024px 이상 → grid-cols-2 */}
+</div>
+
+// ✅ 근접한 뷰포트 breakpoint 사용 불가 (640px 은 1024px 와 다름)
+// ❌ <div className="sm:grid-cols-2"> // sm: = 640px, 384px 차이 → 모바일 크기에서도 활성화될 수 있음
+```
+
+**기존 코드베이스 패턴**
+
+| 파일 | 브레이크포인트 | 용도 |
+|-----|--------------|------|
+| `src/components/common/form-grid.tsx:35-47` | `@[480px]/@[720px]/@[960px]` | 폼 그리드 (표준) |
+| 13+ documentation 리스트 패널 | `@[500px]:grid-cols-2` | 카드 그리드 |
+| `src/components/reservation/reservation-list-panel.tsx:147` | `@container` | 우측 패널 대응 |
+| `src/components/(main)/layout.tsx` | `p-4 md:p-8` | 페이지 레벨 패딩 (뷰포트) |
+| `src/components/app-header.tsx` | `hidden sm:inline` | 헤더 도구 모음 (뷰포트 전폭) |
+
+**금지 패턴**
+
+```tsx
+// ❌ ResizablePanel 우측 패널에 sm: 사용
+<div className="sm:grid-cols-2">
+  {/* 500px 패널에서도 true → 넘침 */}
+</div>
+
+// ✅ 올바른 사용
+<div className="grid grid-cols-1 @[500px]:grid-cols-2">
+  {/* 500px 기준 명확 */}
+</div>
+```
 
 ---
 
