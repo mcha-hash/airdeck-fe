@@ -325,7 +325,7 @@ US-<MODULE>-<NNN>
 - **액터**: Dispatcher
 - **절차**: Schedules 탭에서 운항 추가(단일/정기), 행 edit 아이콘(`ScheduleEditDialog`) 수정, trash 아이콘 삭제
 - **기대결과**:
-  - 추가: aircraftId/출발-도착지 필수, flightDate 또는 반복요일 필수, 예약 기간 검증, `POST /operation-schedules`
+  - 추가: aircraftId/출발-도착지 필수, flightDate 또는 반복요일 필수, 예약 기간 검증, `POST /operational-schedules`
   - 비행시간 계산(`computeFlightDuration`), 기존 예약은 즉시 생성 / 신규 예약은 draft 보관 후 일괄 생성
 
 ### US-RES-007 — 예약 삭제
@@ -357,7 +357,7 @@ US-<MODULE>-<NNN>
 - **절차**: 항공기·출발지·도착지(Select), 운항일(`DatePickerHybrid`), ETD/ETA(`TimePickerHybrid`), 콜사인·노선·메모·탑승객 수 입력 → "Save"
 - **기대결과**:
   - `scheduleSchema` 검증(aircraftId/출발-도착지/flightDate/etd/eta 필수)
-  - 신규 `POST /operation-schedules`, 수정 `PUT /operation-schedules/{id}` (reservationContractId 보존)
+  - 신규 `POST /operational-schedules`, 수정 `PUT /operational-schedules/{id}` (reservationContractId 보존)
 - **관련규칙**: B-017(IN_FLIGHT/FINISHED/CANCELED 상태에서 기본 정보 수정 불가, 단 연료만 변경 시 별도 안내)
 
 ### US-SCH-003 — 인라인 상태 전이 (목록)
@@ -365,7 +365,7 @@ US-<MODULE>-<NNN>
 - **액터**: Dispatcher
 - **절차**: 목록 행의 Status 배지 클릭 → 드롭다운에서 6개 상태 중 선택 (현재 상태에 체크마크). CANCELED 선택 시 사유 입력
 - **기대결과**:
-  - `PATCH /operation-schedules/{id}/status` (CANCELED는 `{status, cancelReason}`)
+  - `PATCH /operational-schedules/{id}/status` (CANCELED는 `{status, cancelReason}`)
   - BE 거부 시 apiClient 자동 토스트 에러
 - **관련규칙**: B-005(6개 상태 FE 선택 가능, BE 전이 제약 강제), B-014(IN_FLIGHT는 CANCELED 불가 — BE 강제)
 
@@ -375,7 +375,8 @@ US-<MODULE>-<NNN>
 - **전제조건**: ATD는 스케줄이 CONFIRMED 이상(CONFIRMED/IN_FLIGHT/FINISHED), ATA는 IN_FLIGHT 이상(IN_FLIGHT/FINISHED) 상태. PLANNED 등 미확정 상태에서는 입력 차단(운항 의미 없음). 단 이미 저장된 ATD/ATA 값이 있으면 상태와 무관하게 사후 보정 입력 허용.
 - **절차**: Ops 탭 → ATD/ATA(`TimePickerHybrid`) 입력 → "기록" 클릭
 - **기대결과**:
-  - `PATCH /operation-schedules/{id}/actual-times`
+  - "시각 및 수행자 저장" 버튼은 `PATCH /operational-schedules/{id}/operation` (시각·이착륙 수행자 통합 endpoint) 호출
+  - `PATCH /operational-schedules/{id}/actual-times` 는 저장된 ATD/ATA 개별 삭제(Clear 버튼)에만 사용
   - 신규 입력 시 자동 상태 전이 컨펌: ATD만 신규→IN_FLIGHT, ATA 신규→FINISHED
   - 저장된 값 있을 때 Clear 버튼으로 삭제
 - **관련규칙**: B-006(ATA≥ATD), B-012(ATD→IN_FLIGHT), B-013(ATA→FINISHED), B-014(ATA 시 PIC/SIC 비행시간 자동 갱신은 BE 처리)
@@ -383,18 +384,18 @@ US-<MODULE>-<NNN>
 ### US-SCH-005 — 지연 사유 기록
 
 - **절차**: Ops 탭 → 지연 사유 Textarea 입력 → "저장"
-- **기대결과**: `PATCH /operation-schedules/{id}/delayreason`, IN_FLIGHT/FINISHED/CANCELED 포함 어느 상태에서도 동작 (PUT partial update에서는 제외)
+- **기대결과**: `PATCH /operational-schedules/{id}/delayreason`, IN_FLIGHT/FINISHED/CANCELED 포함 어느 상태에서도 동작 (PUT partial update에서는 제외)
 - **관련규칙**: 메모 project_delay_reason_endpoint
 
 ### US-SCH-006 — 회항(Divert) 기록
 
 - **절차**: Ops 탭 → 변경 도착지 + 회항 사유 입력 → "저장"
-- **기대결과**: `PATCH /operation-schedules/{id}/divert` (arrivalHeliportId + divertReason 필수), 상태 제한 없음
+- **기대결과**: `PATCH /operational-schedules/{id}/divert` (arrivalHeliportId + divertReason 필수), 상태 제한 없음
 
 ### US-SCH-007 — 연료 기록
 
 - **절차**: Ops 탭 → 출발/도착/소비 연료 입력 → "저장"
-- **기대결과**: `PATCH /operation-schedules/{id}/fuel` (변경 필드만 body), IN_FLIGHT/FINISHED/CANCELED 포함 동작
+- **기대결과**: `PATCH /operational-schedules/{id}/fuel` (변경 필드만 body), IN_FLIGHT/FINISHED/CANCELED 포함 동작
 
 ### US-SCH-008 — 노선 미리보기 지도
 
