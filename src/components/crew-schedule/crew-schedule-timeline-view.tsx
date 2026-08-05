@@ -2947,7 +2947,13 @@ export function CrewScheduleTimelineView({
                                                     : undefined
                                                 }
                                                 className={cn(
-                                                  "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm flex flex-col justify-center text-center transition-all border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
+                                                  "absolute top-1/2 -translate-y-1/2 h-14 rounded-sm flex flex-col justify-center text-center border shadow-sm overflow-hidden hover:shadow-md select-none z-10 box-border gap-1",
+                                                  // 스테이징 화살표 앵커는 트랜지션을 끈다 — CSS 보간 중 좌표를 재면
+                                                  // 이동거리가 실제보다 작게 잡혀 화살표 억제 로직(6px 미만)이
+                                                  // 오작동한다. 확정 대기 위치는 즉시 보이는 편이 UX 상으로도 맞다.
+                                                  isStagedAnchor
+                                                    ? "transition-none"
+                                                    : "transition-all",
                                                   // 좌우 padding 0 — BarCallsignLabel 이 hasSidePanels=true 일 때 inset-x-[14px] 로 사이드 영역 회피.
                                                   showText && "py-1 pb-2",
                                                   getBarColor(status).bg,
