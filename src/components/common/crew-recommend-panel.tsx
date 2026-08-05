@@ -30,6 +30,9 @@ interface CrewRecommendPanelProps {
   mission: string;
   selected: string;
   onSelect: (employeeNo: string) => void;
+  /** true = 좁은 컨테이너(팝오버 등)용 밀도 축소 레이아웃 — 신분(availableMission) 배지 생략,
+   * advisory 배지 없는 후보는 1인당 1줄. 기본 false — 기존 소비처(crew-assign-mini-dialog) 레이아웃 불변. */
+  compact?: boolean;
 }
 
 /**
@@ -44,6 +47,7 @@ export function CrewRecommendPanel({
   mission,
   selected,
   onSelect,
+  compact = false,
 }: CrewRecommendPanelProps) {
   const { t } = useLanguage();
 
@@ -71,9 +75,19 @@ export function CrewRecommendPanel({
     ? statusLabel(t, MISSION_TYPE[mission].label)
     : mission;
 
+  // advisory 배지 공통 클래스 — compact 는 패딩만 줄인다(텍스트 크기는 12px 최소 정책 유지).
+  const badgeClass = (tone: "warning" | "destructive") =>
+    cn(
+      "inline-flex items-center rounded-sm font-medium text-xs",
+      compact ? "px-1 py-0" : "px-1.5 py-0.5",
+      tone === "warning"
+        ? "bg-warning/10 text-warning border border-warning/20"
+        : "bg-destructive/10 text-destructive border border-destructive/20",
+    );
+
   return (
-    <div className="space-y-3">
-      <div className="space-y-1.5 mx-1">
+    <div className={compact ? "space-y-2" : "space-y-3"}>
+      <div className={cn("space-y-1.5", !compact && "mx-1")}>
         <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
           {t({
             ko: `${missionLabel} 후보 (${list.length})`,
@@ -101,10 +115,7 @@ export function CrewRecommendPanel({
               // 시간대 겹침
               if (candidate.busy) {
                 badges.push(
-                  <span
-                    key="busy"
-                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
-                  >
+                  <span key="busy" className={badgeClass("warning")}>
                     ⚠ {t({ ko: "시간대 겹침", en: "Time conflict" })}
                   </span>,
                 );
@@ -115,10 +126,7 @@ export function CrewRecommendPanel({
                 const diff = daysDiff(flightDate, master.licenseExpiry);
                 if (diff != null && diff <= 14 && diff >= 0) {
                   badges.push(
-                    <span
-                      key="license"
-                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
-                    >
+                    <span key="license" className={badgeClass("warning")}>
                       ⚠ {t({ ko: "라이선스", en: "License" })} D-{diff}
                     </span>,
                   );
@@ -130,10 +138,7 @@ export function CrewRecommendPanel({
                 const diff = daysDiff(flightDate, master.medicalExpiry);
                 if (diff != null && diff <= 14 && diff >= 0) {
                   badges.push(
-                    <span
-                      key="medical"
-                      className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-warning/10 text-warning border border-warning/20"
-                    >
+                    <span key="medical" className={badgeClass("warning")}>
                       ⚠ {t({ ko: "신검", en: "Medical" })} D-{diff}
                     </span>,
                   );
@@ -146,12 +151,50 @@ export function CrewRecommendPanel({
                 master.hatecrew.some((hc) => assignedCrewIds.has(hc));
               if (hasPairingBlock) {
                 badges.push(
-                  <span
-                    key="hatecrew"
-                    className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium bg-destructive/10 text-destructive border border-destructive/20"
-                  >
+                  <span key="hatecrew" className={badgeClass("destructive")}>
                     ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
                   </span>,
+                );
+              }
+
+              if (compact) {
+                return (
+                  <li key={candidate.employeeNo}>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(candidate.employeeNo)}
+                      className={cn(
+                        "w-full text-left rounded-md border px-2 py-1.5 transition-all",
+                        "hover:bg-accent hover:border-primary/30",
+                        isSelected
+                          ? "bg-primary/5 border-primary"
+                          : "bg-muted/20 border-border",
+                      )}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs font-mono text-muted-foreground shrink-0 w-4 text-right">
+                          {idx + 1}.
+                        </span>
+                        <span className="text-xs font-medium truncate">
+                          {master?.crewName ?? candidate.employeeNo}
+                        </span>
+                        <span className="text-xs font-mono text-muted-foreground shrink-0">
+                          {candidate.employeeNo}
+                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="text-xs h-4 px-1 shrink-0 font-mono ml-auto"
+                        >
+                          {candidate.recentHours.toFixed(1)}h
+                        </Badge>
+                      </div>
+                      {badges.length > 0 && (
+                        <div className="mt-1 pl-5 flex items-center gap-1 flex-wrap">
+                          {badges}
+                        </div>
+                      )}
+                    </button>
+                  </li>
                 );
               }
 

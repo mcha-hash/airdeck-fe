@@ -31,7 +31,9 @@ import {
   Loader2,
   Link2,
   Link2Off,
-  ChevronDown,
+  CircleDashed,
+  CircleHelp,
+  Wand2,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -52,6 +54,8 @@ import {
   useChangeScheduleStatus,
 } from "@/services/schedule";
 import { collectTripChains } from "@/lib/trip-legs";
+import { computeConnectedFlights } from "@/lib/connected-flights";
+import { TripRail, getTripRun } from "@/components/common/trip-rail";
 import { ColumnDef } from "@/components/common/data-table";
 import { PaginatedList } from "@/components/common/paginated-list";
 import { SkeletonCard } from "@/components/common/skeleton-card";
@@ -76,6 +80,8 @@ import {
 } from "@/lib/schedule-delay";
 import { useNow } from "@/hooks/use-now";
 import { findCrewBySeat } from "@/lib/crew-seat";
+import { countMissingCrewSeats } from "@/lib/crew-auto-assign-day";
+import { CrewAutoAssignDayDialog } from "./crew-auto-assign-day-dialog";
 import { cn } from "@/lib/utils";
 
 // 상태 전이 옵션 — 상세 패널과 동일하게 6개 모두 노출(FE 사전 가드 없음, 룰은 BE 강제).
@@ -227,44 +233,68 @@ function getAircraftSubgroups(
   return { subgroups, singles: singleSchedules };
 }
 
-/** 렌더 배열 내 앞/뒤 원소의 tripId 를 비교해 연결편 런(run)에서의 위치를 판정.
- * 배열 인접 기반이라 grid 뷰처럼 leg 가 흩어져 렌더되면 자동으로 단독 취급되어 레일이 안 그려진다(안전 degrade). */
-function getTripRun(
+/** 확정 전 연결편 "후보" — 스케줄 id → 체인 키.
+ * BE 는 확정(POST /ofps) 전까지 tripId/legSequence 를 주지 않으므로(docs/6-erd.md §3.10 비고)
+ * 목록에 아무 단서가 없다. 같은 기체·같은 날의 공간(도착지=다음 출발지)·시간 연속 편을
+ * 휴리스틱으로 묶어 "후보" 로만 보여준다.
+ * 감지·안내 전용 — 승무원 배정·전파의 기준은 언제나 tripId 다(schedule-crew-tab 과 동일 원칙). */
+function buildCandidateChains(schedules: Schedule[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const unconfirmed = schedules.filter((s) => !s.tripId && s.id);
+  if (unconfirmed.length < 2) return out;
+  for (const chain of computeConnectedFlights(unconfirmed, {
+    keyOf: (s) => [s.aircraftId ?? ""],
+  })) {
+    if (!chain.isMultiLeg) continue;
+    const chainKey = `${chain.key}|${chain.legs[0]?.id ?? ""}`;
+    for (const leg of chain.legs) if (leg.id) out.set(leg.id, chainKey);
+  }
+  return out;
+}
+
+/** getTripRun 의 후보판 — 렌더 배열 인접 원소의 체인 키를 비교해 run 위치를 판정.
+ * 인접 기반이라 레그가 흩어져 렌더되면 자동으로 단독 취급되어 레일이 안 그려진다(TripRail 과 동일 degrade). */
+function getCandidateRun(
   list: Schedule[],
   i: number,
+  chains: Map<string, string>,
 ): { inTrip: boolean; isStart: boolean; isEnd: boolean } {
-  const s = list[i];
-  if (!s?.tripId) return { inTrip: false, isStart: false, isEnd: false };
+  const keyAt = (j: number) => {
+    const id = list[j]?.id;
+    return id ? chains.get(id) : undefined;
+  };
+  const key = keyAt(i);
+  if (!key) return { inTrip: false, isStart: false, isEnd: false };
   return {
     inTrip: true,
-    isStart: list[i - 1]?.tripId !== s.tripId,
-    isEnd: list[i + 1]?.tripId !== s.tripId,
+    isStart: keyAt(i - 1) !== key,
+    isEnd: keyAt(i + 1) !== key,
   };
 }
 
-/** 연결편 이티너러리 레일 — 하나의 연속된 여정 척추(spine).
- * 콜사인 <td> 직속(relative)으로 렌더해야 border-collapse gap=0 특성으로 위/아래 행 레일과 맞닿아 하나의 연속선처럼 보인다.
- * (col.cell 내부 overflow-hidden 접기 div 안에 두면 클리핑되어 끊김)
- * 노드는 시작=채운 원 / 종료=속 빈 원 / 중간=아래 화살표(∨)로, 중간 노드가 여정의 진행 방향(아래로)을
- * 가리켜 "하나의 여정 + 흐름"으로 읽힌다 — 세로선은 노드 사이에서 끊기지 않고 그대로 이어진다. */
-function TripRail({
+/** 미확정 연결편 후보 레일 — 확정본 TripRail 과 같은 자리(left-2)에 그리되 색·선·노드를 모두 달리한다.
+ * 색만으로는 구분이 불충분하다: 다크 토큰 명도가 info(0.72) 대 muted-foreground(0.70) 로 0.02 차이라
+ * 채도로만 갈리고, 색맹 사용자에겐 아예 구분되지 않는다(WCAG 1.4.1).
+ * → 노드를 다른 아이콘 계열(점선 원/물음표)로 바꿔 형태만으로도 "확정 아님" 이 읽히게 한다.
+ * 세로선은 w-px+bg 로는 점선이 안 되므로 border-l + border-dashed 로 그린다. */
+function CandidateTripRail({
   pos,
   visible,
 }: {
   pos: { inTrip: boolean; isStart: boolean; isEnd: boolean };
   visible: boolean;
 }) {
-  // 단독 leg(앞뒤 모두 다른 trip) 는 이을 대상이 없어 레일 생략 — 기존 트립칩만 노출.
   if (!pos.inTrip || !visible || (pos.isStart && pos.isEnd)) return null;
   const isMiddle = !pos.isStart && !pos.isEnd;
+  const nodeClass =
+    "pointer-events-none absolute left-2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-muted-foreground";
   return (
     <>
-      {/* 세로 레일 — 시작 leg 는 중앙부터 아래로, 종료 leg 는 위에서 중앙까지, 중간 leg 는 관통.
-          인접 행과 border-collapse gap=0 으로 맞닿아 끊김 없이 하나의 선으로 이어진다. */}
+      {/* 세로 점선 — w-0 이라 -translate-x-1/2 가 먹지 않아 선 두께의 절반만 보정해 노드 중심과 맞춘다. */}
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute left-2 w-px -translate-x-1/2 bg-info/50",
+          "pointer-events-none absolute left-2 w-0 -translate-x-[0.75px] border-l-[1.5px] border-dashed border-muted-foreground/50",
           pos.isStart
             ? "top-1/2 bottom-0"
             : pos.isEnd
@@ -272,22 +302,10 @@ function TripRail({
               : "top-0 bottom-0",
         )}
       />
-      {/* 노드 — 행 중앙. 시작=채운 원, 종료=속 빈 원(링), 중간=아래 화살표(진행 방향). */}
       {isMiddle ? (
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-info"
-          strokeWidth={2.5}
-        />
+        <CircleHelp aria-hidden className={nodeClass} />
       ) : (
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute left-2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full",
-            pos.isStart && "size-2 bg-info",
-            pos.isEnd && "size-2 border border-info bg-background",
-          )}
-        />
+        <CircleDashed aria-hidden className={nodeClass} />
       )}
     </>
   );
@@ -486,6 +504,12 @@ export function ScheduleListPanel({
   } | null>(null);
   const [bulkConfirming, setBulkConfirming] = React.useState(false);
 
+  // 날짜 그룹 승무원 자동배정 — 그날 C/F 좌석 결손 편을 대상으로 미리보기 다이얼로그를 연다.
+  const [autoAssignTarget, setAutoAssignTarget] = React.useState<{
+    label: string;
+    schedules: Schedule[];
+  } | null>(null);
+
   const runBulkConfirm = async () => {
     const targets = (bulkConfirmTarget?.schedules ?? []).filter((s) => s.id);
     setBulkConfirmTarget(null);
@@ -575,6 +599,9 @@ export function ScheduleListPanel({
     const lead = legs[0];
     if (lead?.tripId) briefAnchorByTrip.set(lead.tripId, lead);
   }
+
+  // 미확정 연결편 후보 — 렌더 루프(레일)와 콜사인 셀(배지)이 함께 쓰므로 목록당 한 번만 계산.
+  const candidateChains = buildCandidateChains(schedules);
 
   // 비행시간(분) → "1h 25m" / "45m" 형태
   const formatFlightTime = (mins: number | undefined): string | null => {
@@ -727,6 +754,44 @@ export function ScheduleListPanel({
                   </Tooltip>
                 );
               })()}
+            {/* 미확정 후보 배지 — 첫/끝 leg 는 레일이 절반만 보여 스캔 시 놓치기 쉽고,
+                텍스트라 다크모드·색맹 무관하게 항상 읽힌다. 트립 칩과 상호 배타. */}
+            {!schedule.tripId &&
+              schedule.id != null &&
+              candidateChains.has(schedule.id) && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Badge
+                      variant="outline"
+                      data-testid="schedule-row-trip-candidate-chip"
+                      className="h-5 gap-0.5 px-1 text-xs cursor-default border-dashed border-muted-foreground/40 bg-muted/50 text-muted-foreground"
+                    >
+                      <CircleHelp className="h-3 w-3 shrink-0" />
+                      {t({ ko: "후보", en: "Candidate" })}
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="top"
+                    hideArrow
+                    className="bg-popover text-popover-foreground border border-border shadow-md"
+                  >
+                    <div className="space-y-1">
+                      <p className="font-semibold">
+                        {t({
+                          ko: "미확정 연결편 후보",
+                          en: "Unconfirmed connection candidate",
+                        })}
+                      </p>
+                      <p className="text-xs opacity-80">
+                        {t({
+                          ko: "도착지와 시각이 이어져 연결편으로 추정되지만 아직 확정되지 않았습니다. 확정 전에는 승무원이 이 편에만 배정됩니다.",
+                          en: "Arrival and departure line up like a connected trip, but it is not confirmed yet. Until then, crew are assigned to this leg only.",
+                        })}
+                      </p>
+                    </div>
+                  </TooltipContent>
+                </Tooltip>
+              )}
           </span>
         );
       },
@@ -1192,6 +1257,11 @@ export function ScheduleListPanel({
                             "PLANNED",
                         )
                       : [];
+                  // 그날 C/F 좌석이 결손인 편 수 — 승무원 자동배정 버튼 라벨/노출 조건.
+                  const missingCrewSeatCount =
+                    viewMode === "date" && !isPlaceholder
+                      ? countMissingCrewSeats(group.schedules)
+                      : 0;
 
                   /** 그룹의 모든 행 rect 를 union 해 하나의 DOMRect 반환 */
                   function getGroupSourceRect(): DOMRect | undefined {
@@ -1324,6 +1394,40 @@ export function ScheduleListPanel({
                                   </TooltipContent>
                                 </Tooltip>
                               )}
+                            {missingCrewSeatCount > 0 && canWrite("schedule") && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2 h-6 text-xs text-primary hover:bg-primary/10 transition-colors shrink-0"
+                                    data-testid="crew-auto-assign-day-button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setAutoAssignTarget({
+                                        label: group.groupLabel,
+                                        schedules: group.schedules,
+                                      });
+                                    }}
+                                  >
+                                    <Wand2 className="h-3 w-3 shrink-0" />
+                                    {t({
+                                      ko: `승무원 자동배정 (${missingCrewSeatCount})`,
+                                      en: `Auto assign crew (${missingCrewSeatCount})`,
+                                    })}
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                  side="top"
+                                  hideArrow
+                                  className="bg-popover text-popover-foreground border border-border shadow-md"
+                                >
+                                  {t({
+                                    ko: "그날 기장(C)/부기장(F) 결손 편에 미리보기 후 일괄 배정합니다.",
+                                    en: "Preview and bulk-assign missing Captain (C)/First Officer (F) seats for this day.",
+                                  })}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
                             {dailyLogTarget &&
                               (existingDailyLog ? (
                                 <button
@@ -1526,6 +1630,11 @@ export function ScheduleListPanel({
                                     sub.schedules,
                                     legIdx,
                                   );
+                                  const candidateRun = getCandidateRun(
+                                    sub.schedules,
+                                    legIdx,
+                                    candidateChains,
+                                  );
                                   return (
                                     <tr
                                       key={schedule.id}
@@ -1595,12 +1704,18 @@ export function ScheduleListPanel({
                                             col.cellClassName,
                                           )}
                                         >
-                                          {idx === 0 && (
-                                            <TripRail
-                                              pos={tripRun}
-                                              visible={isSubExpanded}
-                                            />
-                                          )}
+                                          {idx === 0 &&
+                                            (schedule.tripId ? (
+                                              <TripRail
+                                                pos={tripRun}
+                                                visible={isSubExpanded}
+                                              />
+                                            ) : (
+                                              <CandidateTripRail
+                                                pos={candidateRun}
+                                                visible={isSubExpanded}
+                                              />
+                                            ))}
                                           <div
                                             className={cn(
                                               "grid transition-[grid-template-rows] duration-200 ease-out",
@@ -1791,6 +1906,11 @@ export function ScheduleListPanel({
                             group.schedules,
                             legIdx,
                           );
+                          const candidateRun = getCandidateRun(
+                            group.schedules,
+                            legIdx,
+                            candidateChains,
+                          );
                           return (
                             <tr
                               key={schedule.id}
@@ -1863,9 +1983,18 @@ export function ScheduleListPanel({
                                     col.cellClassName,
                                   )}
                                 >
-                                  {idx === 0 && (
-                                    <TripRail pos={tripRun} visible={isExpanded} />
-                                  )}
+                                  {idx === 0 &&
+                                    (schedule.tripId ? (
+                                      <TripRail
+                                        pos={tripRun}
+                                        visible={isExpanded}
+                                      />
+                                    ) : (
+                                      <CandidateTripRail
+                                        pos={candidateRun}
+                                        visible={isExpanded}
+                                      />
+                                    ))}
                                   {/* grid-rows 0fr↔1fr 트릭으로 셀 콘텐츠 높이를 부드럽게 접고 편다. */}
                                   <div
                                     className={cn(
@@ -1949,6 +2078,16 @@ export function ScheduleListPanel({
         confirmText={t({ ko: "일괄 확정", en: "Confirm all" })}
         cancelText={t({ ko: "취소", en: "Cancel" })}
         onConfirm={runBulkConfirm}
+      />
+      {/* 날짜 그룹 승무원 자동배정 — 미리보기 후 적용/되돌리기 */}
+      <CrewAutoAssignDayDialog
+        open={autoAssignTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setAutoAssignTarget(null);
+        }}
+        dateLabel={autoAssignTarget?.label ?? ""}
+        daySchedules={autoAssignTarget?.schedules ?? []}
+        crewMaster={crewListQuery.data ?? []}
       />
       <div className="flex-none space-y-4">
         <ScheduleFilters onFilter={onFilter} valueOverrides={filterOverrides} />
