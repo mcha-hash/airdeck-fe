@@ -54,10 +54,15 @@ describe("formatDateTimeByLang — ISO → Asia/Seoul 로케일 문자열", () =
     expect(en).toBe("8/5/2026, 11:59:00 PM");
   });
 
-  test("lang 파라미터가 실제로 로케일을 바꾼다 (ko 는 오전/오후 표기)", () => {
+  test("lang 파라미터가 실제로 로케일을 바꾼다", () => {
     const ko = formatDateTimeByLang("2026-08-05T15:00:00Z", "ko");
-    expect(ko).toBe("2026. 8. 6. 오전 12:00:00");
-    expect(ko).not.toBe(formatDateTimeByLang("2026-08-05T15:00:00Z", "en"));
+    const en = formatDateTimeByLang("2026-08-05T15:00:00Z", "en");
+    // ko 로케일 날짜 표기("2026. 8. 6.")까지만 단언한다. 오전/오후 표기는 런타임의
+    // ICU 데이터 버전에 따라 "오전" 또는 "AM" 으로 갈려(실측: 로컬은 "오전",
+    // ubuntu CI 러너는 "AM"), 전체 문자열을 고정하면 환경별로 깨진다.
+    expect(ko).toMatch(/^2026\. 8\. 6\./);
+    // 이 테스트의 본질 — lang 이 실제로 출력 로케일을 바꾸는가.
+    expect(ko).not.toBe(en);
   });
 
   test("형식이 깨진 iso 문자열은 예외를 던지지 않고 'Invalid Date' 문자열로 처리된다", () => {
