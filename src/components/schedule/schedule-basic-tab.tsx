@@ -139,6 +139,7 @@ export function ScheduleBasicTab({
               {t({ ko: "운항일 *", en: "Flight Date *" })}
             </Label>
             <DatePickerHybrid
+              id="flightDate"
               value={form.flightDate}
               onChange={(v) => onUpdate({ flightDate: v })}
               className={cn("h-9 text-sm", errors.flightDate && "border-destructive")}

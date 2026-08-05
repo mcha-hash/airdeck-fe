@@ -386,6 +386,7 @@ export function FleetDetailPanel({
                         {t({ ko: "제조일", en: "Manufacture Date" })}
                       </Label>
                       <DatePickerHybrid
+                        id="manufactureDate"
                         value={formData.manufactureDate ?? ""}
                         onChange={(v) => updateField("manufactureDate", v || undefined)}
                         className="h-9"
@@ -687,6 +688,7 @@ export function FleetDetailPanel({
                         {t({ ko: "등록 만료", en: "Registration Expiry" })}
                       </Label>
                       <DatePickerHybrid
+                        id="registrationExpiry"
                         value={formData.registrationExpiry ?? ""}
                         onChange={(v) => updateField("registrationExpiry", v || undefined)}
                         className="h-9"
@@ -699,6 +701,7 @@ export function FleetDetailPanel({
                         {t({ ko: "보험 만료", en: "Insurance Expiry" })}
                       </Label>
                       <DatePickerHybrid
+                        id="insuranceExpiry"
                         value={formData.insuranceExpiry ?? ""}
                         onChange={(v) => updateField("insuranceExpiry", v || undefined)}
                         className="h-9"

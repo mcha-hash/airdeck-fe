@@ -359,6 +359,7 @@ export function PassengersDetailPanel({
                         Birth Date
                       </Label>
                       <DatePickerHybrid
+                        id="birthDate"
                         value={formData.birthDate ?? undefined}
                         onChange={(v) =>
                           update("birthDate", v || undefined)
@@ -711,6 +712,7 @@ export function PassengersDetailPanel({
                         Privacy Expiry Date
                       </Label>
                       <DatePickerHybrid
+                        id="privacyExpiryDate"
                         value={formData.privacyExpiryDate ?? undefined}
                         onChange={(v) =>
                           update("privacyExpiryDate", v || undefined)

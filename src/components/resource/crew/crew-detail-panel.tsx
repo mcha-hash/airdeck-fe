@@ -604,6 +604,7 @@ export function CrewDetailPanel({
                     <div className="space-y-1.5">
                       <Label htmlFor="birthDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "생년월일", en: "Birth Date" })}</Label>
                       <DatePickerHybrid
+                        id="birthDate"
                         value={formData.birthDate ?? ""}
                         onChange={(v) => update("birthDate", v || undefined)}
                         className="h-9"
@@ -612,6 +613,7 @@ export function CrewDetailPanel({
                     <div className="space-y-1.5">
                       <Label htmlFor="hireDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "입사일", en: "Hire Date" })}</Label>
                       <DatePickerHybrid
+                        id="hireDate"
                         value={formData.hireDate ?? ""}
                         onChange={(v) => update("hireDate", v || undefined)}
                         className="h-9"

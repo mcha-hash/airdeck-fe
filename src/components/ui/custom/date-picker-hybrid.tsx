@@ -36,6 +36,7 @@ interface DatePickerProps {
   minDate?: string; // "YYYY-MM-DD" inclusive
   maxDate?: string; // "YYYY-MM-DD" inclusive
   disabled?: boolean;
+  id?: string;
 }
 
 // "YYYY-MM-DD" → 로컬 자정 Date. UTC 파싱으로 인한 하루 밀림 방지.
@@ -52,6 +53,7 @@ export function DatePickerHybrid({
   minDate,
   maxDate,
   disabled = false,
+  id,
 }: DatePickerProps) {
   // --- 상태 관리 ---
   const [inputValue, setInputValue] = React.useState("");
@@ -262,6 +264,7 @@ export function DatePickerHybrid({
 
       {/* 2. 텍스트 입력창 (메인) */}
       <input
+        id={id}
         type="text"
         value={inputValue}
         onChange={handleInputChange}

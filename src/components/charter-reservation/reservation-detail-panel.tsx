@@ -1139,6 +1139,7 @@ export function ReservationDetailPanel({
                           {t({ ko: "시작일 *", en: "Start Date *" })}
                         </Label>
                         <DatePickerHybrid
+                          id="startDate"
                           value={form.startDate}
                           onChange={(v) => update({ startDate: v })}
                           className={cn(
@@ -1165,6 +1166,7 @@ export function ReservationDetailPanel({
                           {t({ ko: "종료일 *", en: "End Date *" })}
                         </Label>
                         <DatePickerHybrid
+                          id="endDate"
                           value={form.endDate}
                           onChange={(v) => update({ endDate: v })}
                           className={cn(
