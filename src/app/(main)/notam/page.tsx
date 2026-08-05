@@ -219,12 +219,13 @@ export default function NotamPage() {
         title={{ ko: "항행경보 (NOTAM)", en: "NOTAM" }}
         description={{ ko: "공항별 항행경보 조회", en: "Airport NOTAM lookup" }}
       >
-        {/* 모바일에서만 — 지도를 전체화면 오버레이로 연다(데스크톱은 좌측 컬럼에 상시 노출). */}
+        {/* 모바일에서만 — 지도를 전체화면 오버레이로 연다(데스크톱은 좌측 컬럼에 상시 노출).
+            아래 isMobileView(1024px) 분기와 짝을 맞춰야 하므로 lg:hidden. */}
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 md:hidden"
+          className="h-8 lg:hidden"
           onClick={() => setMobileMapOpen(true)}
         >
           <MapIcon className="h-4 w-4 mr-1" />

@@ -304,11 +304,12 @@ export function NotamListPanel({
       <div className="flex-none space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            {/* 모바일 드릴다운 복귀용 — 데스크톱 3분할에서는 공항 리스트가 옆에 보인다. */}
+            {/* 모바일 드릴다운 복귀용 — 데스크톱 3분할에서는 공항 리스트가 옆에 보인다.
+                notam/page.tsx 의 isMobileView(1024px) 분기와 짝을 맞춰야 하므로 lg:hidden. */}
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 px-2 -ml-2 md:hidden"
+              className="h-7 px-2 -ml-2 lg:hidden"
               onClick={onBack}
             >
               <ChevronLeft className="h-4 w-4 mr-1" />
