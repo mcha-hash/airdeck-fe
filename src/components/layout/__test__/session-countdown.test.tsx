@@ -14,6 +14,13 @@ jest.mock("@/lib/api/client", () => ({
   redirectToLogin: jest.fn(),
 }));
 
+// handleRefresh 는 소프트 네비게이션(useRouter().replace)을 쓴다 — 토스트가
+// 페인트되기 전에 문서가 파기되는 window.location 하드 네비게이션 문제 회피.
+const replaceMock = jest.fn();
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: replaceMock }),
+}));
+
 jest.mock("sonner", () => ({
   toast: {
     success: jest.fn(),
@@ -32,6 +39,7 @@ describe("SessionCountdown", () => {
     refreshMock.mockReset();
     refreshMock.mockResolvedValue(undefined);
     redirectMock.mockReset();
+    replaceMock.mockReset();
     toastSuccessMock.mockReset();
     toastErrorMock.mockReset();
     jest.useFakeTimers();
@@ -131,7 +139,7 @@ describe("SessionCountdown", () => {
     expect(toastSuccessMock).toHaveBeenCalledWith("세션이 연장되었습니다.");
   });
 
-  test("클릭 시 수동 갱신 실패하면 에러 토스트 + 로그인 페이지로 이동", async () => {
+  test("클릭 시 수동 갱신 실패하면 에러 토스트 + 로그인 페이지로 소프트 이동", async () => {
     refreshMock.mockRejectedValue(new Error("network"));
     jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
     setSessionExpiresAt(600);
@@ -145,7 +153,10 @@ describe("SessionCountdown", () => {
     expect(toastErrorMock).toHaveBeenCalledWith(
       "세션이 만료되었습니다. 다시 로그인해 주세요."
     );
-    expect(redirectMock).toHaveBeenCalledTimes(1);
+    // 하드 네비게이션(window.location)이 아닌 useRouter().replace 로 이동해야
+    // 토스트가 언마운트 전에 페인트된다.
+    expect(replaceMock).toHaveBeenCalledWith("/login");
+    expect(redirectMock).not.toHaveBeenCalled();
   });
 
   test("만료 후 클릭 시 로그인 페이지로 이동 (refresh 미호출)", () => {

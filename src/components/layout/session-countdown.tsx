@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Clock, LogIn, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -33,6 +34,7 @@ function formatExpiresAt(epochMs: number): string {
 
 export function SessionCountdown() {
   const { t } = useLanguage();
+  const router = useRouter();
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -75,7 +77,7 @@ export function SessionCountdown() {
     } catch {
       toast.error(t({ ko: "세션이 만료되었습니다. 다시 로그인해 주세요.", en: "Session expired. Please log in again." }));
       clearSessionExpiresAt();
-      redirectToLogin();
+      router.replace("/login");
     } finally {
       setIsRefreshing(false);
     }

@@ -41,16 +41,10 @@ test.describe("세션 카운트다운/연장", () => {
     await expect(page.getByText("세션이 연장되었습니다.")).toBeVisible();
   });
 
-  // 제품 코드 이슈로 fixme 처리 (src/ 수정 범위 밖 — 2026-08-05 진단):
-  // src/components/layout/session-countdown.tsx 의 handleRefresh catch 블록이
-  // toast.error(...) 호출 직후 동기적으로 redirectToLogin() → window.location.replace("/login")
-  // 을 실행한다(하드 네비게이션). MutationObserver 로 실측한 결과 토스트 DOM 노드는 정확한
-  // 문구로 실제 생성되지만, 그 직후(수십 ms 이내) 전체 페이지 리로드가 시작되어 Playwright 가
-  // (그리고 사실상 실사용자도) 토스트가 "보이는" 상태를 관측할 기회가 없다. /login 문서 요청을
-  // route 로 지연시켜도 결과가 같아 네트워크 타이밍 문제가 아니라 하드 네비게이션 자체가 원인으로
-  // 확인됨. 테스트 검증 의도(에러 토스트 노출)를 약화시키지 않기 위해 assertion 은 그대로 두고
-  // fixme 로만 표시한다.
-  test.fixme(
+  // 2026-08-05 수정: handleRefresh catch 블록이 하드 네비게이션(window.location.replace)
+  // 대신 소프트 네비게이션(useRouter().replace)을 쓰도록 변경 — 토스트가 언마운트 전에
+  // 페인트된다. 실행 검증은 테스트 계정 잠금으로 보류 중(코드상 fixme 만 해제).
+  test(
     "카운트다운 클릭 → /auth/refresh 실패 시 에러 토스트",
     async ({ page }) => {
       await page.route("**/api/v1/auth/refresh", async (route) => {
