@@ -425,89 +425,93 @@ export function ReservationDetailPanel({
 
     setErrors({});
 
-    if (isCreating) {
-      const body: ReservationRequest = {
-        companyId: form.companyId,
-        startDate: form.startDate,
-        endDate: form.endDate,
-        contactPerson: form.contactPerson || undefined,
-        contactPhone: form.contactPhone || undefined,
-        contactCategory: form.contactCategory || undefined,
-        purpose: form.purpose || undefined,
-        region: form.region || undefined,
-        internalExternal: form.internalExternal || undefined,
-        passengerCount: form.passengerCount || undefined,
-        memo: form.memo || undefined,
-      };
-      const created = await createMutation.mutateAsync(body);
-      if (created.id) {
-        if (draftSchedules.length > 0) {
-          const results = await Promise.allSettled(
-            draftSchedules.map((draft) =>
-              createScheduleMutation.mutateAsync({
-                ...draft,
-                reservationContractId: created.id,
-              }),
-            ),
-          );
-          const succeeded = results.filter(
-            (r) => r.status === "fulfilled",
-          ).length;
-          const total = draftSchedules.length;
-          if (succeeded === total) {
+    try {
+      if (isCreating) {
+        const body: ReservationRequest = {
+          companyId: form.companyId,
+          startDate: form.startDate,
+          endDate: form.endDate,
+          contactPerson: form.contactPerson || undefined,
+          contactPhone: form.contactPhone || undefined,
+          contactCategory: form.contactCategory || undefined,
+          purpose: form.purpose || undefined,
+          region: form.region || undefined,
+          internalExternal: form.internalExternal || undefined,
+          passengerCount: form.passengerCount || undefined,
+          memo: form.memo || undefined,
+        };
+        const created = await createMutation.mutateAsync(body);
+        if (created.id) {
+          if (draftSchedules.length > 0) {
+            const results = await Promise.allSettled(
+              draftSchedules.map((draft) =>
+                createScheduleMutation.mutateAsync({
+                  ...draft,
+                  reservationContractId: created.id,
+                }),
+              ),
+            );
+            const succeeded = results.filter(
+              (r) => r.status === "fulfilled",
+            ).length;
+            const total = draftSchedules.length;
+            if (succeeded === total) {
+              toast.success(
+                t({
+                  ko: `전세 운송 및 스케줄 ${total}건이 생성되었습니다.`,
+                  en: `Charter and ${total} schedule(s) created.`,
+                }),
+              );
+            } else if (succeeded > 0) {
+              toast.warning(
+                t({
+                  ko: `전세 운송은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`,
+                  en: `Charter created, but only ${succeeded} of ${total} schedule(s) were created. Retry the rest in the detail panel.`,
+                }),
+              );
+            } else {
+              toast.error(
+                t({
+                  ko: `전세 운송은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`,
+                  en: `Charter created, but all ${total} schedule(s) failed. Please retry in the detail panel.`,
+                }),
+              );
+            }
+          } else {
             toast.success(
               t({
-                ko: `전세 운송 및 스케줄 ${total}건이 생성되었습니다.`,
-                en: `Charter and ${total} schedule(s) created.`,
-              }),
-            );
-          } else if (succeeded > 0) {
-            toast.warning(
-              t({
-                ko: `전세 운송은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`,
-                en: `Charter created, but only ${succeeded} of ${total} schedule(s) were created. Retry the rest in the detail panel.`,
-              }),
-            );
-          } else {
-            toast.error(
-              t({
-                ko: `전세 운송은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`,
-                en: `Charter created, but all ${total} schedule(s) failed. Please retry in the detail panel.`,
+                ko: "전세 운송이 생성되었습니다.",
+                en: "Charter created successfully.",
               }),
             );
           }
-        } else {
-          toast.success(
-            t({
-              ko: "전세 운송이 생성되었습니다.",
-              en: "Charter created successfully.",
-            }),
-          );
+          onSaved(created.id);
         }
-        onSaved(created.id);
+      } else if (reservationId) {
+        const body: ReservationRequest = {
+          companyId: form.companyId,
+          startDate: form.startDate,
+          endDate: form.endDate,
+          contactPerson: form.contactPerson || undefined,
+          contactPhone: form.contactPhone || undefined,
+          contactCategory: form.contactCategory || undefined,
+          purpose: form.purpose || undefined,
+          region: form.region || undefined,
+          internalExternal: form.internalExternal || undefined,
+          passengerCount: form.passengerCount || undefined,
+          memo: form.memo || undefined,
+        };
+        await updateMutation.mutateAsync({ id: reservationId, body });
+        toast.success(
+          t({
+            ko: "전세 운송이 수정되었습니다.",
+            en: "Charter updated successfully.",
+          }),
+        );
+        onSaved(reservationId);
       }
-    } else if (reservationId) {
-      const body: ReservationRequest = {
-        companyId: form.companyId,
-        startDate: form.startDate,
-        endDate: form.endDate,
-        contactPerson: form.contactPerson || undefined,
-        contactPhone: form.contactPhone || undefined,
-        contactCategory: form.contactCategory || undefined,
-        purpose: form.purpose || undefined,
-        region: form.region || undefined,
-        internalExternal: form.internalExternal || undefined,
-        passengerCount: form.passengerCount || undefined,
-        memo: form.memo || undefined,
-      };
-      await updateMutation.mutateAsync({ id: reservationId, body });
-      toast.success(
-        t({
-          ko: "전세 운송이 수정되었습니다.",
-          en: "Charter updated successfully.",
-        }),
-      );
-      onSaved(reservationId);
+    } catch {
+      // apiClient 가 이미 서버 메시지로 toast.error 호출
     }
   };
 
@@ -534,29 +538,37 @@ export function ReservationDetailPanel({
       setCancelReasonOpen(true);
       return;
     }
-    await statusMutation.mutateAsync({
-      id: reservationId,
-      target: target as ReservationStatus,
-    });
-    toast.success(
-      t({
-        ko: `전세 운송 상태가 ${target} 로 변경되었습니다.`,
-        en: `Charter status changed to ${target}.`,
-      }),
-    );
+    try {
+      await statusMutation.mutateAsync({
+        id: reservationId,
+        target: target as ReservationStatus,
+      });
+      toast.success(
+        t({
+          ko: `전세 운송 상태가 ${target} 로 변경되었습니다.`,
+          en: `Charter status changed to ${target}.`,
+        }),
+      );
+    } catch {
+      // apiClient 가 이미 서버 메시지로 toast.error 호출
+    }
   };
 
   const handleConfirmCancel = async (reason: string) => {
     if (!reservationId) return;
     const trimmed = reason.trim();
-    await statusMutation.mutateAsync({
-      id: reservationId,
-      target: "CANCELED",
-      reason: trimmed.length > 0 ? trimmed : undefined,
-    });
-    toast.success(
-      t({ ko: "전세 운송이 취소되었습니다.", en: "Charter canceled." }),
-    );
+    try {
+      await statusMutation.mutateAsync({
+        id: reservationId,
+        target: "CANCELED",
+        reason: trimmed.length > 0 ? trimmed : undefined,
+      });
+      toast.success(
+        t({ ko: "전세 운송이 취소되었습니다.", en: "Charter canceled." }),
+      );
+    } catch {
+      // apiClient 가 이미 서버 메시지로 toast.error 호출
+    }
   };
 
   const handleAddSchedule = async () => {
@@ -749,11 +761,15 @@ export function ReservationDetailPanel({
       return;
     }
 
-    await createScheduleMutation.mutateAsync(body);
-    setScheduleForm(emptyScheduleForm);
-    toast.success(
-      t({ ko: "운항 스케줄이 추가되었습니다.", en: "Flight schedule added." }),
-    );
+    try {
+      await createScheduleMutation.mutateAsync(body);
+      setScheduleForm(emptyScheduleForm);
+      toast.success(
+        t({ ko: "운항 스케줄이 추가되었습니다.", en: "Flight schedule added." }),
+      );
+    } catch {
+      // apiClient 가 이미 서버 메시지로 toast.error 호출
+    }
   };
 
   const isSaving =
@@ -921,14 +937,18 @@ export function ReservationDetailPanel({
         confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           if (!reservationId) return;
-          await deleteMutation.mutateAsync(reservationId);
-          toast.success(
-            t({
-              ko: "전세 운송이 삭제되었습니다.",
-              en: "Charter deleted successfully.",
-            }),
-          );
-          onDeleted();
+          try {
+            await deleteMutation.mutateAsync(reservationId);
+            toast.success(
+              t({
+                ko: "전세 운송이 삭제되었습니다.",
+                en: "Charter deleted successfully.",
+              }),
+            );
+            onDeleted();
+          } catch {
+            // apiClient 가 이미 서버 메시지로 toast.error 호출
+          }
         }}
       />
       <ConfirmationModal
@@ -945,13 +965,17 @@ export function ReservationDetailPanel({
         confirmText={t({ ko: "삭제", en: "Delete" })}
         onConfirm={async () => {
           if (!deleteScheduleId) return;
-          await deleteScheduleMutation.mutateAsync(deleteScheduleId);
-          toast.success(
-            t({
-              ko: "운항 스케줄이 삭제되었습니다.",
-              en: "Flight schedule deleted successfully.",
-            }),
-          );
+          try {
+            await deleteScheduleMutation.mutateAsync(deleteScheduleId);
+            toast.success(
+              t({
+                ko: "운항 스케줄이 삭제되었습니다.",
+                en: "Flight schedule deleted successfully.",
+              }),
+            );
+          } catch {
+            // apiClient 가 이미 서버 메시지로 toast.error 호출
+          }
         }}
       />
       <ScheduleEditDialog
