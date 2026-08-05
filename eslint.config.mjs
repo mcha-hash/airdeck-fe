@@ -24,6 +24,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // next.config.ts 의 BUILD_DIST_DIR 로 만드는 격리 빌드(로컬 시각 검증용).
+    ".next-verify/**",
   ]),
 ]);
 
