@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useLanguage } from "@/components/layout/language-provider";
-import { downloadBlob } from "@/lib/pdf-utils";
+import { checkPdfBlob, downloadBlob, pdfBlobIssueMessage } from "@/lib/pdf-utils";
 
 // PDF 뷰어 — client-only (pdfjs-dist 가 브라우저 globals 의존).
 const FplPdfViewer = dynamic(
@@ -117,8 +117,19 @@ export function PdfPreviewDialog({
     setError(null);
     generateRef
       .current()
-      .then((b) => {
+      .then(async (b) => {
         if (cancelled) return;
+        // generateBlob 이 BE fetch 를 거치는 호출부(OFP 등)는 에러 JSON/HTML 을 200 으로
+        // 받을 수 있다 — react-pdf 뷰어까지 넘기지 않고 여기서 형식 오류로 먼저 잡는다.
+        const issue = await checkPdfBlob(b);
+        if (cancelled) return;
+        if (issue) {
+          // blob 은 유지 — 미리보기는 불가해도 다운로드로 원본을 받아 진단할 수 있어야 한다.
+          setBlob(b);
+          setError(pdfBlobIssueMessage(issue));
+          setLoading(false);
+          return;
+        }
         createdUrl = URL.createObjectURL(b);
         setBlob(b);
         setBlobUrl(createdUrl);
@@ -217,7 +228,13 @@ export function PdfPreviewDialog({
                 </p>
               </div>
             ) : blobUrl ? (
-              <FplPdfViewer blobUrl={blobUrl} />
+              <FplPdfViewer
+                blobUrl={blobUrl}
+                onLoadError={(message) => {
+                  setError(message);
+                  setBlobUrl(null);
+                }}
+              />
             ) : null}
           </div>
 

@@ -1,13 +1,12 @@
 "use client";
 
-import * as React from "react";
 import dynamic from "next/dynamic";
 import { AlertCircle, Download, Info, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/components/layout/language-provider";
-import { apiClient } from "@/lib/api/client";
+import { usePdfDocumentBlob } from "@/hooks/use-pdf-document-blob";
 import { useManagementStore } from "@/store/use-management-store";
 
 // PDF 뷰어는 client-only (pdfjs-dist 가 브라우저 globals 참조 → SSR 차단 필요).
@@ -42,56 +41,8 @@ export function ManagementDetailPanel() {
       : `${process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? ""}${fileLink}`
     : undefined;
 
-  const [blobUrl, setBlobUrl] = React.useState<string | undefined>(undefined);
-  const [loading, setLoading] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-
-  // fileLink 변경 시 이전 blob URL revoke 후 새 PDF 로드
-  React.useEffect(() => {
-    if (!fileLink) {
-      setBlobUrl(undefined);
-      setLoading(false);
-      setErrorMsg(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    let createdUrl: string | undefined;
-
-    setLoading(true);
-    setErrorMsg(null);
-    setBlobUrl(undefined);
-
-    // NEXT_PUBLIC_API_BASE_URL prefix 제거 → apiClient 가 인식하는 상대 경로로 변환
-    const relativePath = fileLink.replace(
-      process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "",
-      ""
-    );
-
-    apiClient
-      .getBlob(relativePath, { signal: controller.signal, skipErrorToast: true })
-      .then((blob) => {
-        // BE 가 application/pdf MIME 을 보장하지 않을 수 있어 강제 지정
-        const pdfBlob =
-          blob.type === "application/pdf"
-            ? blob
-            : new Blob([blob], { type: "application/pdf" });
-        createdUrl = URL.createObjectURL(pdfBlob);
-        setBlobUrl(createdUrl);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setBlobUrl(undefined);
-        setErrorMsg(err instanceof Error ? err.message : String(err));
-        setLoading(false);
-      });
-
-    return () => {
-      controller.abort();
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
-  }, [fileLink]);
+  // downloadUrl(절대 URL) 을 훅에 전달 — pdfUrl 로 부르는 다른 detail-panel 과 동일 인터페이스.
+  const { blobUrl, loading, errorMsg, onViewerError } = usePdfDocumentBlob(downloadUrl);
 
   // 선택 없음 — 안내 화면 (early return 은 훅 호출 이후)
   if (!selected) {
@@ -114,11 +65,6 @@ export function ManagementDetailPanel() {
   }
 
   const { doc, source } = selected;
-
-  function handleViewerError(message: string) {
-    setErrorMsg(message);
-    setBlobUrl(undefined);
-  }
 
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
@@ -186,7 +132,7 @@ export function ManagementDetailPanel() {
             )}
           </div>
         ) : blobUrl ? (
-          <FplPdfViewer blobUrl={blobUrl} onLoadError={handleViewerError} />
+          <FplPdfViewer blobUrl={blobUrl} onLoadError={onViewerError} />
         ) : null}
       </div>
     </div>

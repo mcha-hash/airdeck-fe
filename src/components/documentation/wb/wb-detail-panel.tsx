@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -16,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/components/layout/language-provider";
-import { apiClient } from "@/lib/api/client";
+import { usePdfDocumentBlob } from "@/hooks/use-pdf-document-blob";
 import { useWbStore } from "@/store/use-wb-store";
 import { useScheduleList } from "@/services/schedule";
 import { getDocumentFileUrl } from "@/services/documents";
@@ -61,60 +60,7 @@ export function WbDetailPanel() {
     ? getDocumentFileUrl("wb", selectedDoc.scheduleId, selectedDoc.version)
     : undefined;
 
-  const [blobUrl, setBlobUrl] = React.useState<string | undefined>(undefined);
-  const [loading, setLoading] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!pdfUrl) {
-      setBlobUrl(undefined);
-      setLoading(false);
-      setErrorMsg(null);
-      return;
-    }
-
-    // AbortController: cleanup 시 abort() 호출로 진행 중인 네트워크 요청 즉시 취소.
-    const controller = new AbortController();
-    let createdUrl: string | undefined;
-
-    setLoading(true);
-    setErrorMsg(null);
-
-    const relativePath = pdfUrl.replace(
-      process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "",
-      "",
-    );
-
-    apiClient
-      .getBlob(relativePath, { signal: controller.signal, skipErrorToast: true })
-      .then((blob) => {
-        // BE 가 application/pdf MIME 안 보낼 가능성 대비해 blob type 을 강제 지정.
-        const pdfBlob =
-          blob.type === "application/pdf"
-            ? blob
-            : new Blob([blob], { type: "application/pdf" });
-        createdUrl = URL.createObjectURL(pdfBlob);
-        setBlobUrl(createdUrl);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setBlobUrl(undefined);
-        setErrorMsg(err instanceof Error ? err.message : String(err));
-        setLoading(false);
-      });
-
-    return () => {
-      controller.abort();
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
-  }, [pdfUrl]);
-
-  // FplPdfViewer 의 onLoadError 콜백 — PDF 파싱 실패 시 errorMsg + blobUrl 초기화.
-  const handleViewerError = React.useCallback((message: string) => {
-    setErrorMsg(message);
-    setBlobUrl(undefined);
-  }, []);
+  const { blobUrl, loading, errorMsg, onViewerError } = usePdfDocumentBlob(pdfUrl);
 
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
@@ -222,7 +168,7 @@ export function WbDetailPanel() {
             )}
           </div>
         ) : blobUrl ? (
-          <FplPdfViewer blobUrl={blobUrl} onLoadError={handleViewerError} />
+          <FplPdfViewer blobUrl={blobUrl} onLoadError={onViewerError} />
         ) : null}
       </div>
     </div>

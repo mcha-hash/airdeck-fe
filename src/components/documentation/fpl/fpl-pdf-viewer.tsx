@@ -1,5 +1,8 @@
 "use client";
 
+// 이 컴포넌트는 문서 세부페이지 12곳 + PdfPreviewDialog 가 공유하는 PDF 뷰어다.
+// 파일명은 "fpl" 이지만 FPL 전용이 아니다 — 최초 FPL 화면에서 추출되어 그대로 재사용되고 있다.
+//
 // react-pdf 의 pdfjs-dist 가 module-top-level 에서 DOMMatrix (브라우저 globals) 를 참조함.
 // 'use client' 만으로는 import 평가 boundary 가 아니므로 server prerender 가 import 를
 // 평가하면서 ReferenceError 발생. fpl-detail-panel 에서 next/dynamic({ ssr: false }) 로
@@ -21,12 +24,25 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/layout/language-provider";
+import { isKnownPdfjsLoadWarning } from "@/lib/pdfjs-warning-filter";
 
 // PDF.js worker 설정 — module 최상단 1회. dynamic import 시 client 에서만 평가됨.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
+
+// react-pdf 가 로드 실패 시 onLoadError 콜백보다 먼저 찍는 vendor console.error 를 걸러낸다.
+// (자세한 배경은 lib/pdfjs-warning-filter.ts 참고). 모듈 1회 평가(client-only) — idempotent guard.
+if (typeof console !== "undefined" && !(console.error as { __pdfjsFiltered?: boolean }).__pdfjsFiltered) {
+  const originalConsoleError = console.error;
+  const filteredConsoleError = (...args: Parameters<typeof console.error>) => {
+    if (isKnownPdfjsLoadWarning(args[0])) return;
+    originalConsoleError(...args);
+  };
+  filteredConsoleError.__pdfjsFiltered = true;
+  console.error = filteredConsoleError;
+}
 
 interface Props {
   blobUrl: string;

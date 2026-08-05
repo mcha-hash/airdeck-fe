@@ -54,6 +54,49 @@ export function safePdfFilename(parts: {
   return `${base}${tail}.pdf`;
 }
 
+// PDF 매직바이트(%PDF-) 검증 — BE 가 에러 JSON/HTML 을 200 OK 로 반환해도 react-pdf 뷰어까지
+// 넘기지 않고 여기서 형식 오류로 조기 판별한다 (InvalidPDFException 예방).
+const PDF_MAGIC_BYTES = "%PDF-";
+
+export type PdfBlobIssue = "empty" | "invalid-format";
+
+// Blob.text()/arrayBuffer() 는 jsdom(jest 환경)에 미구현이라 FileReader 로 읽는다
+// (실브라우저·jsdom 양쪽에서 동작하는 공통 분모).
+function readBlobHeaderText(blob: Blob, byteLength: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Blob read failed"));
+    reader.readAsText(blob.slice(0, byteLength));
+  });
+}
+
+/** Blob 이 PDF 매직바이트로 시작하는지 검사. 문제 없으면 null, 있으면 원인 코드. */
+export async function checkPdfBlob(blob: Blob): Promise<PdfBlobIssue | null> {
+  if (blob.size === 0) return "empty";
+  const header = await readBlobHeaderText(blob, PDF_MAGIC_BYTES.length);
+  return header === PDF_MAGIC_BYTES ? null : "invalid-format";
+}
+
+// client.ts 의 currentLang() 과 동일 패턴 — 이 함수는 React 컨텍스트 밖(hook 내부)에서도
+// 호출되므로 localStorage 를 직접 조회한다.
+function currentLang(): "ko" | "en" {
+  if (typeof localStorage === "undefined") return "en";
+  return localStorage.getItem("lang") === "ko" ? "ko" : "en";
+}
+
+/** checkPdfBlob 결과를 사용자에게 보여줄 진단 문구로 변환 (기술적 상세 라인용). */
+export function pdfBlobIssueMessage(issue: PdfBlobIssue): string {
+  if (issue === "empty") {
+    return currentLang() === "ko"
+      ? "빈 응답입니다 (0 bytes)."
+      : "The response is empty (0 bytes).";
+  }
+  return currentLang() === "ko"
+    ? "PDF 형식이 아닙니다 (%PDF- 헤더 없음)."
+    : "Not a valid PDF (missing %PDF- header).";
+}
+
 /** Blob 을 브라우저에서 즉시 다운로드 트리거. */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);

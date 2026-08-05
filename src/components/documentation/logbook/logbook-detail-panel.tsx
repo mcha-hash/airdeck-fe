@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import dynamic from "next/dynamic";
 import {
   Notebook,
@@ -14,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/components/layout/language-provider";
-import { apiClient } from "@/lib/api/client";
+import { usePdfDocumentBlob } from "@/hooks/use-pdf-document-blob";
 import { useLogbookStore } from "@/store/use-logbook-store";
 import { useAircraftList } from "@/services/aircraft";
 import { getDocumentFileUrl } from "@/services/documents";
@@ -53,57 +52,7 @@ export function LogbookDetailPanel() {
     ? getDocumentFileUrl("logbook", registrationNo, selectedDoc?.version)
     : undefined;
 
-  const [blobUrl, setBlobUrl] = React.useState<string | undefined>(undefined);
-  const [loading, setLoading] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!pdfUrl) {
-      setBlobUrl(undefined);
-      setLoading(false);
-      setErrorMsg(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    let createdUrl: string | undefined;
-
-    setLoading(true);
-    setErrorMsg(null);
-
-    const relativePath = pdfUrl.replace(
-      process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "",
-      "",
-    );
-
-    apiClient
-      .getBlob(relativePath, { signal: controller.signal, skipErrorToast: true })
-      .then((blob) => {
-        const pdfBlob =
-          blob.type === "application/pdf"
-            ? blob
-            : new Blob([blob], { type: "application/pdf" });
-        createdUrl = URL.createObjectURL(pdfBlob);
-        setBlobUrl(createdUrl);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setBlobUrl(undefined);
-        setErrorMsg(err instanceof Error ? err.message : String(err));
-        setLoading(false);
-      });
-
-    return () => {
-      controller.abort();
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
-  }, [pdfUrl]);
-
-  const handleViewerError = React.useCallback((message: string) => {
-    setErrorMsg(message);
-    setBlobUrl(undefined);
-  }, []);
+  const { blobUrl, loading, errorMsg, onViewerError } = usePdfDocumentBlob(pdfUrl);
 
   if (!selectedDoc) {
     return (
@@ -230,7 +179,7 @@ export function LogbookDetailPanel() {
             )}
           </div>
         ) : blobUrl ? (
-          <FplPdfViewer blobUrl={blobUrl} onLoadError={handleViewerError} />
+          <FplPdfViewer blobUrl={blobUrl} onLoadError={onViewerError} />
         ) : null}
       </div>
     </div>
