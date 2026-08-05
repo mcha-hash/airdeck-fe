@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { hasCredentials, loginAndReachDashboard } from "../support/login";
 
 /**
  * 보안/탈취 방어 회귀 테스트.
@@ -13,10 +14,6 @@ import { test, expect } from "@playwright/test";
  * 자격증명 환경변수 필요: E2E_LOGIN_ID, E2E_LOGIN_PASSWORD
  */
 
-const LOGIN_ID = process.env.E2E_LOGIN_ID;
-const LOGIN_PASSWORD = process.env.E2E_LOGIN_PASSWORD;
-const hasCredentials = Boolean(LOGIN_ID && LOGIN_PASSWORD);
-
 test.describe("보안/탈취 방어 회귀", () => {
   test.skip(
     !hasCredentials,
@@ -24,12 +21,7 @@ test.describe("보안/탈취 방어 회귀", () => {
   );
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/login");
-    await page.getByTestId("login-loginId").fill(LOGIN_ID!);
-    await page.getByTestId("login-password").fill(LOGIN_PASSWORD!);
-    await page.getByTestId("login-submit").click();
-    await page.waitForURL(/\/dashboard/);
-    await expect(page.getByTestId("session-countdown")).toBeVisible();
+    await loginAndReachDashboard(page);
   });
 
   // ----- 시나리오 1: HttpOnly 쿠키 보호 -----

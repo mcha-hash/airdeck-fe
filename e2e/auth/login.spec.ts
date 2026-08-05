@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { hasCredentials, loginAndReachDashboard } from "../support/login";
 
 /**
  * 로그인 핵심 플로우 검증.
@@ -8,10 +9,6 @@ import { test, expect } from "@playwright/test";
  *   E2E_LOGIN_ID, E2E_LOGIN_PASSWORD — 테스트 계정
  *   E2E_BASE_URL                    — 대상 FE (기본: https://airdeck.pullsky.com)
  */
-
-const LOGIN_ID = process.env.E2E_LOGIN_ID;
-const LOGIN_PASSWORD = process.env.E2E_LOGIN_PASSWORD;
-const hasCredentials = Boolean(LOGIN_ID && LOGIN_PASSWORD);
 
 test.describe("로그인 플로우", () => {
   test("/login 진입 시 /auth/me 호출이 발생하지 않는다 (콘솔 노이즈 제거 확인)", async ({
@@ -40,17 +37,12 @@ test.describe("로그인 플로우", () => {
       "E2E_LOGIN_ID / E2E_LOGIN_PASSWORD 환경변수가 필요합니다."
     );
 
-    await page.goto("/login");
+    await loginAndReachDashboard(page);
 
-    await page.getByTestId("login-loginId").fill(LOGIN_ID!);
-    await page.getByTestId("login-password").fill(LOGIN_PASSWORD!);
-    await page.getByTestId("login-submit").click();
-
-    await expect(page).toHaveURL(/\/dashboard/);
-    // 헤더 우측 SessionCountdown 이 노출되며 MM:SS 포맷이어야 함
-    const countdown = page.getByTestId("session-countdown");
-    await expect(countdown).toBeVisible();
-    await expect(countdown).toContainText(/\d{2}:\d{2}/);
+    // 헤더 우측 SessionCountdown 이 MM:SS 포맷으로 노출되어야 함
+    await expect(page.getByTestId("session-countdown")).toContainText(
+      /\d{2}:\d{2}/
+    );
   });
 
   test("잘못된 자격증명으로 로그인 → 에러 메시지 표시, 페이지 유지", async ({

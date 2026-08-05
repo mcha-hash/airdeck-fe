@@ -17,6 +17,8 @@
 /e2e/results/
 /e2e/report/
 /e2e/.cache/
+# 인증 storageState 산출물 — 인증 쿠키가 담긴 민감 파일 (e2e/support/auth.setup.ts 가 생성)
+/e2e/.auth/
 
 # next.js
 /.next/
