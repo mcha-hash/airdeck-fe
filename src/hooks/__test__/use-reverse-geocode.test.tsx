@@ -31,13 +31,30 @@ function mockFetchResponse(placeName: string) {
   } as Response;
 }
 
+// 훅은 Mapbox 토큰이 없으면 query 를 disabled 로 둔다. 토큰은 git 미추적 `.env` 에만 있어
+// 실행 환경에 따라 유무가 갈리므로(로컬 통과·CI 실패), 테스트가 직접 주입·복원한다.
+const ORIGINAL_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+
 describe("useReverseGeocode", () => {
   beforeEach(() => {
+    process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN = "test-token";
     global.fetch = jest.fn();
   });
 
   afterEach(() => {
+    process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN = ORIGINAL_TOKEN;
     jest.restoreAllMocks();
+  });
+
+  test("토큰이 없으면 fetch 하지 않는다 (query disabled)", () => {
+    delete process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+
+    const { result } = renderHook(() => useReverseGeocode(37.5, 127.0), {
+      wrapper: wrapper(),
+    });
+
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   test("lat/lng 가 없으면 fetch 하지 않는다 (query disabled)", () => {
