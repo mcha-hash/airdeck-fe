@@ -2,6 +2,44 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.9.0](https://github.com/JH2305/AirDeck/compare/v0.1.10...v0.9.0) (2026-08-06)
+
+
+* 베타 배포 버전을 0.9.0 으로 지정 ([4bfbb9c](https://github.com/JH2305/AirDeck/commit/4bfbb9c901894ec71008153e5ac7c59418db72d3))
+
+
+### 새 기능
+
+* **crew:** 승무원 스케줄 타임라인 드래그 편집 — 확정 대기·다중 선택 ([6527e2b](https://github.com/JH2305/AirDeck/commit/6527e2ba03dffe2bd2cc420b6498d83ec2b24c2a))
+* **crew:** 자격유지 이륙 횟수·만료일 반영 + 이착륙 근거 이력 ([190cd01](https://github.com/JH2305/AirDeck/commit/190cd0168fe0820672b0fe40fd11ac0577d1cca7))
+* **map:** NOTAM 공역을 시리즈별 색상·라벨로 구분 표시 ([89bf034](https://github.com/JH2305/AirDeck/commit/89bf0342f9db041f6234c10fc31bb8b68becebab))
+* **schedule:** 운항관리사 허가 게이트 + 이착륙 수행자 기록 ([29693ef](https://github.com/JH2305/AirDeck/commit/29693ef63e425ef1542ebc799f4879c28d0e85f6))
+* **schedule:** 일자별 승무원 자동배정 다이얼로그 + 연결편 후보 레일 ([b43db3d](https://github.com/JH2305/AirDeck/commit/b43db3d79d755bc74853e66d22a2ec617fc46e44))
+
+
+### 버그 수정
+
+* **auth:** 세션 만료 토스트가 보이지 않던 문제 ([7aabeda](https://github.com/JH2305/AirDeck/commit/7aabedaeddc7159e2caf14b4e5a5dd3f4983093a))
+* **charter:** mutateAsync 미처리 예외로 인한 unhandled rejection 방지 ([f3d398c](https://github.com/JH2305/AirDeck/commit/f3d398c8be03923741e433e2e361ecf9a4d6282a))
+* **crew:** 드롭 직후 스테이징 화살표가 그려지지 않던 문제 ([75ee553](https://github.com/JH2305/AirDeck/commit/75ee5537647fcdd0ddcd3624910028a8637a61e2))
+* **crew:** 수동 좌석 지정 시 같은 편 중복 배정 경고 ([f98417a](https://github.com/JH2305/AirDeck/commit/f98417a1d4519e8ddc17c6a3c2a6d9ca65cd1117))
+* **crew:** 타임라인 화살표를 기단 스케줄 UI 컨벤션에 맞춤 ([a3a35c7](https://github.com/JH2305/AirDeck/commit/a3a35c7383bb8f5f644ad035db40735c1592a6ed))
+* **dashboard:** 그리드뷰 승무원을 신분이 아닌 임무 기준으로 표시 ([ee013e7](https://github.com/JH2305/AirDeck/commit/ee013e70ba0d48e3316ee83e7cb91c6397cbbd5b))
+* **dashboard:** 노선 날씨 조회 실패 표시 + 중복 요청 제거 ([2ea46d5](https://github.com/JH2305/AirDeck/commit/2ea46d5269ac5cd7571ce00eb01ed5bdc429ea03))
+* **e2e:** 하이드레이션 전 클릭으로 로그인이 실패하던 문제 ([2efea15](https://github.com/JH2305/AirDeck/commit/2efea150aed71ac8e73f36c43042bc2ed3742407))
+* **i18n:** 번역 누락 해소 + 화면 간 용어 통일 ([638f4ce](https://github.com/JH2305/AirDeck/commit/638f4ce042f2f9f3648920a00bb7b1752cc50b04))
+* **i18n:** 하드코딩 영문 문구 6곳 t() 번역 적용 ([ce11a1a](https://github.com/JH2305/AirDeck/commit/ce11a1a3ecba39402877f8154715dd84c5975bfd))
+* **notam:** QCODE 해설 사전을 실측 전수 기준으로 교체 + 코드 표기 해설 ([4a8d274](https://github.com/JH2305/AirDeck/commit/4a8d2741bfd0c7f2a0053670891ded8fa8c99388))
+* **ofp,crew:** 근무한도 초과 미표시·FPL 지시자 오기·기체 제원 폴백 수정 ([7500592](https://github.com/JH2305/AirDeck/commit/7500592c65d0f33dbf0d903d992246f03daa6d2c))
+* **ofp:** 기체 제원을 BE 기체 마스터에서도 조회 ([ca6b38b](https://github.com/JH2305/AirDeck/commit/ca6b38b45b2c2d5898ad8ad80c81a25d471c4716))
+* **pdf:** PDF blob 형식 검증 + 문서 뷰어 로딩 로직 공용 훅화 ([55b5861](https://github.com/JH2305/AirDeck/commit/55b5861c6b57ba22ff7873a0b086bd03d6163f11))
+* **schedule:** 이착륙 수행자에 기장 기본값 채우기 ([2b0d371](https://github.com/JH2305/AirDeck/commit/2b0d37116fd9a3c3d291fe82cb887b962297eac4))
+* **schedule:** 입력 이력에 출두·브리핑 시각 추가 ([17dd6c6](https://github.com/JH2305/AirDeck/commit/17dd6c669bbde2d5f1aee44fd1a018ed828ea6ff))
+* **test:** reverse geocode 테스트가 실행 환경 .env 에 의존하던 문제 ([291f06f](https://github.com/JH2305/AirDeck/commit/291f06f569c4fe403002688b5ee55eff3ec94392))
+* **test:** tz 테스트가 ICU 로케일 데이터 버전에 의존하던 문제 ([5c00195](https://github.com/JH2305/AirDeck/commit/5c0019572f0f501fbf9479a6fa405093a84a14b3))
+* **ui:** DatePickerHybrid label-input 연결 누락(a11y) 수정 ([16dd86d](https://github.com/JH2305/AirDeck/commit/16dd86d13f8e82e1751d77d1293d4789c4344b27))
+* **ui:** 실화면 점검에서 발견된 레이아웃·접근성 결함 정리 ([f374b34](https://github.com/JH2305/AirDeck/commit/f374b3459bf84e6e3dd06b3536da93877cdb8d93))
+
 ## [0.1.10](https://github.com/JH2305/AirDeck/compare/v0.1.9...v0.1.10) (2026-08-03)
 
 
