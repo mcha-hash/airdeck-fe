@@ -35,6 +35,7 @@ import {
   type Schedule,
 } from "@/services/schedule";
 import { useDocumentList, getDocumentFileUrl } from "@/services/documents";
+import { useAircraftDetail } from "@/services/aircraft";
 import {
   useOfp,
   useCreateOfp,
@@ -84,6 +85,10 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
       ? [sched]
       : [];
 
+  // 기체 제원(DEW/MTOW) 보충 원천 — W&B 마스터에 없는 등록기호는 BE 기체 마스터에서 가져온다.
+  const aircraftQuery = useAircraftDetail(sched?.aircraftId);
+  const aircraft = aircraftQuery.data;
+
   const [draft, setDraft] = React.useState<OfpDraft | null>(null);
 
   // effect 에서 최신 legs 를 dep 없이 참조하기 위한 ref — legs 는 매 렌더 새 배열이라
@@ -94,11 +99,14 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   });
 
   // 레그 집합(식별자 목록)이 바뀔 때만 드래프트 재빌드 — 사용자 편집 보존.
+  // 기체 제원 조회 중에는 빌드를 미룬다. 제원 없이 먼저 만들면 응답 도착 시 재빌드되어
+  // 그 사이 편집분이 날아간다.
   const legIdsKey = legs.map((s) => s.id).join(",");
   React.useEffect(() => {
     if (legsRef.current.length === 0) return;
-    setDraft(buildOfpDraft(legsRef.current));
-  }, [scheduleId, legIdsKey]);
+    if (aircraftQuery.isLoading) return;
+    setDraft(buildOfpDraft(legsRef.current, aircraft));
+  }, [scheduleId, legIdsKey, aircraft, aircraftQuery.isLoading]);
 
   const updateLeg = (i: number, patch: Partial<OfpLegDraft>) => {
     if (readOnly) return;
@@ -126,7 +134,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   );
   const mixedAircraft = distinctAircraft.size > 1;
 
-  // 기체 제원 미등록 — wb-aircraft-data 마스터에 등록기호가 없어 DEW/MTOW 조회 실패.
+  // 기체 제원 미등록 — W&B 마스터·BE 기체 마스터 어디에도 DEW/MTOW 가 없다.
   // draftToCalcInput 이 이 경우 throw 하므로 calcError 도 함께 세팅된다.
   const specMissing =
     !!draft && (draft.dewKg === undefined || draft.mtowKg === undefined);
@@ -287,8 +295,8 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
               </TooltipTrigger>
               <TooltipContent {...tip}>
                 {t({
-                  ko: `${draft?.regMark || "등록기호 없음"}의 W&B 제원(DEW/MTOW)이 기체 마스터에 등록되어 있지 않습니다. 확인 후 다시 시도하세요.`,
-                  en: `W&B specs (DEW/MTOW) for ${draft?.regMark || "unregistered"} are not registered in the aircraft master. Please check and try again.`,
+                  ko: `${draft?.regMark || "등록기호 없음"}의 제원(자체중량·최대이륙중량)이 기체 관리에 등록되어 있지 않습니다. 기체 정보를 입력한 뒤 다시 시도하세요.`,
+                  en: `Specs (empty weight / max takeoff weight) for ${draft?.regMark || "unregistered"} are not registered in fleet management. Enter the aircraft details and try again.`,
                 })}
               </TooltipContent>
             </Tooltip>

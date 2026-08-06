@@ -13,6 +13,7 @@ import {
 import { getVariantByReg } from "./wb-aircraft-data";
 import { getPerf, DEFAULT_TAXI_FUEL_KG } from "./ofp-performance";
 import type { FlightRule, OfpCalcInput } from "./ofp-calc";
+import type { Aircraft } from "@/services/aircraft";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
 
@@ -44,7 +45,7 @@ export interface OfpLegDraft {
 export interface OfpDraft {
   aircraftType: string;
   regMark: string;
-  /** 기체 마스터(wb-aircraft-data)에 등록기호가 없으면 미확정(undefined) — 화면/PDF 는 "—" 표시. */
+  /** W&B 마스터·기체 마스터 어디에도 제원이 없으면 미확정(undefined) — 화면/PDF 는 "—" 표시. */
   dewKg: number | undefined;
   sowKg: number | undefined;
   mtowKg: number | undefined;
@@ -72,21 +73,32 @@ function sortSchedules(schedules: Schedule[]): Schedule[] {
   });
 }
 
-/** 선택된 스케줄들로 OFP 드래프트 구성 (정렬·기체제원·기본값 채움) */
-export function buildOfpDraft(schedules: Schedule[]): OfpDraft {
+/**
+ * 선택된 스케줄들로 OFP 드래프트 구성 (정렬·기체제원·기본값 채움).
+ *
+ * `aircraft` — BE 기체 마스터(GET /aircrafts/{registrationNo}) 응답. W&B 마스터에 없는
+ * 등록기호의 DEW/MTOW 를 여기서 보충한다. 등록기호가 다른 응답은 무시.
+ */
+export function buildOfpDraft(
+  schedules: Schedule[],
+  aircraft?: Aircraft | null,
+): OfpDraft {
   const sorted = sortSchedules(schedules);
   const regMark = sorted[0]?.aircraftId ?? "";
   const variant = getVariantByReg(regMark)[0];
   const perf = getPerf(DEFAULT_AIRCRAFT_TYPE);
 
-  // 기체 마스터에 등록기호가 없으면 조회 실패 — 폴백 수치(과거 0/6400) 대신 미확정으로 둔다.
+  // 제원 출처 우선순위: W&B 마스터(운영 manifest 실측·검증본) → BE 기체 마스터.
+  // 어느 쪽에도 없으면 폴백 수치(과거 0/6400) 대신 미확정으로 둔다.
   // 6400 은 실재 HL9609/HL9610 의 MTOW 와 같아 폴백이면 조회 실패가 정상값처럼 보였다.
-  const dewKg = variant?.basicEmptyWeightKg;
+  const master =
+    aircraft && aircraft.registrationNo === regMark ? aircraft : undefined;
+  const dewKg = variant?.basicEmptyWeightKg ?? master?.emptyWeightKg;
   const sowKg =
     dewKg !== undefined
       ? dewKg + COCKPIT_DEFAULT_COUNT * COCKPIT_DEFAULT_KG_PER_PERSON
       : undefined;
-  const mtowKg = variant?.maxGrossWeightKg;
+  const mtowKg = variant?.maxGrossWeightKg ?? master?.maxWeightKg;
 
   const seasonDate = sorted[0]?.flightDate;
   const paxWeightKg =

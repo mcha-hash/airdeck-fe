@@ -1,9 +1,10 @@
 import { buildOfpDraft, draftToCalcInput } from "../ofp-draft";
+import type { Aircraft } from "@/services/aircraft";
 import type { Schedule } from "@/services/schedule";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// buildOfpDraft — 기체 마스터(wb-aircraft-data) 조회 실패 시 폴백 수치(0/6400)로
-// 채우지 않고 미확정(undefined)으로 두는지 검증 (안전 핵심).
+// buildOfpDraft — 제원 출처 우선순위(W&B 마스터 → BE 기체 마스터)와, 어느 쪽에도
+// 없을 때 폴백 수치(0/6400)로 채우지 않고 미확정(undefined)으로 두는지 검증 (안전 핵심).
 // 6400 은 실재 HL9609/HL9610 의 MTOW 와 같아, 과거 폴백이면 조회 실패가 정상값처럼 보였다.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -21,8 +22,12 @@ function mkSchedule(p: {
   } as unknown as Schedule;
 }
 
+function mkAircraft(p: Partial<Aircraft> & { registrationNo: string }): Aircraft {
+  return p as Aircraft;
+}
+
 describe("buildOfpDraft — 기체 제원 조회 실패", () => {
-  test("마스터에 없는 등록기호는 dewKg/sowKg/mtowKg 가 undefined (폴백 0/6400 아님)", () => {
+  test("어느 마스터에도 없는 등록기호는 dewKg/sowKg/mtowKg 가 undefined (폴백 0/6400 아님)", () => {
     const draft = buildOfpDraft([mkSchedule({ aircraftId: "HL0000" })]);
     expect(draft.dewKg).toBeUndefined();
     expect(draft.sowKg).toBeUndefined();
@@ -33,6 +38,58 @@ describe("buildOfpDraft — 기체 제원 조회 실패", () => {
     const draft = buildOfpDraft([mkSchedule({})]);
     expect(draft.dewKg).toBeUndefined();
     expect(draft.sowKg).toBeUndefined();
+    expect(draft.mtowKg).toBeUndefined();
+  });
+
+  test("기체 마스터 응답에 중량 필드가 비어 있으면 여전히 undefined", () => {
+    const draft = buildOfpDraft(
+      [mkSchedule({ aircraftId: "HL0000" })],
+      mkAircraft({ registrationNo: "HL0000" }),
+    );
+    expect(draft.dewKg).toBeUndefined();
+    expect(draft.mtowKg).toBeUndefined();
+  });
+});
+
+describe("buildOfpDraft — BE 기체 마스터 보충", () => {
+  test("W&B 마스터에 없는 등록기호는 기체 마스터의 중량으로 채운다", () => {
+    const draft = buildOfpDraft(
+      [mkSchedule({ aircraftId: "HL1001" })],
+      mkAircraft({
+        registrationNo: "HL1001",
+        emptyWeightKg: 4200,
+        maxWeightKg: 6800,
+      }),
+    );
+    expect(draft.dewKg).toBe(4200);
+    expect(draft.mtowKg).toBe(6800);
+    expect(draft.sowKg).toBeGreaterThan(4200);
+    expect(() => draftToCalcInput(draft)).not.toThrow();
+  });
+
+  test("W&B 마스터에 있는 등록기호는 기체 마스터가 아닌 W&B 실측값을 쓴다", () => {
+    const draft = buildOfpDraft(
+      [mkSchedule({ aircraftId: "HL9610" })],
+      mkAircraft({
+        registrationNo: "HL9610",
+        emptyWeightKg: 3685,
+        maxWeightKg: 9999,
+      }),
+    );
+    expect(draft.dewKg).toBe(4657);
+    expect(draft.mtowKg).toBe(6400);
+  });
+
+  test("등록기호가 다른 기체 마스터 응답은 무시한다", () => {
+    const draft = buildOfpDraft(
+      [mkSchedule({ aircraftId: "HL1001" })],
+      mkAircraft({
+        registrationNo: "HL1002",
+        emptyWeightKg: 4220,
+        maxWeightKg: 6800,
+      }),
+    );
+    expect(draft.dewKg).toBeUndefined();
     expect(draft.mtowKg).toBeUndefined();
   });
 });
