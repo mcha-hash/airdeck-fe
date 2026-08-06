@@ -86,11 +86,46 @@ describe("getChangelog — CHANGELOG.md 파싱 (release-please 포맷, docs 없�
   test("항목 끝의 커밋 해시/링크 접미부 '([hash](url))' 를 제거한다", () => {
     setupFs({ changelog: SAMPLE_CHANGELOG });
     const entries = loadGetChangelog()();
-    expect(entries[0].sections[0].items[0]).toBe(
-      "**dashboard:** 운항 타임라인 블록에 호버 툴팁",
+    expect(entries[0].sections[0].items[0].text).toBe(
+      "운항 타임라인 블록에 호버 툴팁",
     );
     // 원본 텍스트에는 남아있으면 안 됨 (커밋 해시가 파싱 결과에 노출되지 않아야 함)
-    expect(entries[0].sections[0].items[0]).not.toMatch(/\[[0-9a-f]{7}\]/);
+    expect(entries[0].sections[0].items[0].text).not.toMatch(/\[[0-9a-f]{7}\]/);
+  });
+
+  // release-please 는 conventional commit scope 를 `**scope:**` 로 넣는다. 다이얼로그는
+  // 마크다운을 렌더하지 않으므로, 별표가 화면에 그대로 노출되면 안 된다.
+  test("'**scope:**' 접두를 scope 로 분리하고 본문에서 별표를 제거한다", () => {
+    setupFs({ changelog: SAMPLE_CHANGELOG });
+    const entries = loadGetChangelog()();
+    expect(entries[0].sections[0].items[0]).toEqual({
+      scope: "dashboard",
+      text: "운항 타임라인 블록에 호버 툴팁",
+    });
+    expect(entries[0].sections[1].items[0]).toEqual({
+      scope: "api",
+      text: "403 응답을 코드 대신 권한 안내 문구로 표시",
+    });
+  });
+
+  test("scope 없는 항목은 scope 가 undefined 이고 본문만 남는다", () => {
+    setupFs({ changelog: SAMPLE_CHANGELOG });
+    const entries = loadGetChangelog()();
+    expect(entries[1].sections[0].items[0]).toEqual({
+      text: "NOTAM 화면 3분할 개편",
+    });
+  });
+
+  test("본문 중간의 강조 표기도 남기지 않는다", () => {
+    setupFs({
+      changelog:
+        "## 1.2.0 (2026-06-30)\n\n### 새 기능\n\n* **ofp:** 중량 **자동** 계산\n",
+    });
+    const entries = loadGetChangelog()();
+    expect(entries[0].sections[0].items[0]).toEqual({
+      scope: "ofp",
+      text: "중량 자동 계산",
+    });
   });
 
   test("대괄호/링크 없는 단순 버전 헤딩(`## 1.2.0 (날짜)`)도 인식한다", () => {

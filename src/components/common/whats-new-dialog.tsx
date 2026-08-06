@@ -111,7 +111,14 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
                                   className="text-sm text-foreground flex gap-2"
                                 >
                                   <span className="text-muted-foreground flex-none mt-0.5">·</span>
-                                  <span>{item}</span>
+                                  <span>
+                                    {item.scope && (
+                                      <span className="font-semibold">
+                                        {item.scope}:{" "}
+                                      </span>
+                                    )}
+                                    {item.text}
+                                  </span>
                                 </li>
                               ))}
                             </ul>

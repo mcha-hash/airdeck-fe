@@ -2,9 +2,15 @@
 import fs from "node:fs";
 import path from "node:path";
 
+export interface ChangelogItem {
+  /** conventional commit scope. `**dashboard:**` 접두에서 추출, 없으면 undefined. */
+  scope?: string;
+  text: string;
+}
+
 export interface ChangelogSection {
   heading: string;
-  items: string[];
+  items: ChangelogItem[];
 }
 
 export interface ChangelogEntry {
@@ -24,6 +30,27 @@ const MAX_VERSIONS = 10;
 function stripCommitSuffix(line: string): string {
   // `([hash](url))` 패턴 제거 — 줄 끝에 위치
   return line.replace(/\s*\(\[[^\]]+\]\([^)]+\)\)\s*$/, "").trim();
+}
+
+/**
+ * 항목 본문 → { scope, text }.
+ * release-please 는 conventional commit 의 scope 를 마크다운 굵게(`**dashboard:**`)로 넣는데,
+ * 다이얼로그는 마크다운을 렌더하지 않아 별표가 그대로 보인다. 여기서 구조로 분해하고
+ * 남은 강조 표기는 제거해 평문만 남긴다.
+ */
+function parseItem(body: string): ChangelogItem {
+  const scopeMatch = /^\*\*([^*]+?):\*\*\s*/.exec(body);
+  if (scopeMatch) {
+    return {
+      scope: scopeMatch[1].trim(),
+      text: stripEmphasis(body.slice(scopeMatch[0].length)),
+    };
+  }
+  return { text: stripEmphasis(body) };
+}
+
+function stripEmphasis(s: string): string {
+  return s.replace(/\*\*/g, "").trim();
 }
 
 /**
@@ -115,7 +142,10 @@ function parseChangelog(raw: string): ChangelogEntry[] {
     if (itemMatch && currentSection) {
       const cleaned = stripCommitSuffix(itemMatch[1]);
       if (cleaned) {
-        currentSection.items.push(cleaned);
+        const item = parseItem(cleaned);
+        if (item.text || item.scope) {
+          currentSection.items.push(item);
+        }
       }
     }
   }
