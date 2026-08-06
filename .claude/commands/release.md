@@ -22,5 +22,9 @@ release-please 가 생성한 릴리스 PR 을 머지해 새 버전을 정식 릴
 ### 참고 (버전 정책)
 
 - 알파 기간: feat·fix 모두 patch 증가(`0.1.1 → 0.1.2 …`). `release-please-config.json` 의 `bump-minor-pre-major` + `bump-patch-for-minor-pre-major` 설정.
-- 베타 전환 시 1.0.0 으로 점프하려면 커밋 메시지 푸터에 `Release-As: 1.0.0` 한 줄을 넣고 push → release-please 가 다음 릴리스 PR 을 1.0.0 으로 만든다.
+  - 이 설정에서 major 가 0 인 동안 minor 는 **BREAKING CHANGE 에만** 오른다. 그래서 feat 이 쌓여도 자동으로는 `0.2.0` 이 나오지 않는다 — 이정표를 버전에 드러내려면 아래 `Release-As` 를 쓴다.
+- 마일스톤 점프: 커밋 메시지 푸터에 `Release-As: X.Y.Z` 한 줄을 넣고 push → release-please 가 **열려 있는 릴리스 PR 의 버전을 그 값으로 갈아끼운다**(기존 PR 을 먼저 머지할 필요 없음).
+- 단계별 버전 기준:
+  - **베타 = `0.9.x`** — 0.x 를 유지해 "아직 운항 서류 정본 아님" 신호를 남긴다 (2026-08-06 베타 배포 시 `0.1.10` → `0.9.0` 으로 점프).
+  - **정식 운용 전환 = `1.0.0`** — 실제 go-live 에 아껴둔다. 베타 기간 중에는 쓰지 않는다.
 - 버전은 **이 커맨드(릴리스 PR 머지)로만** 올라간다. 일반 push 는 PR 을 갱신만 한다.
