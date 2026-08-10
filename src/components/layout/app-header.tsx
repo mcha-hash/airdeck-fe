@@ -40,6 +40,9 @@ export function AppHeader() {
   // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
   const displayName = user?.fullName || user?.loginId || "User";
   const initials = displayName.slice(0, 3).toUpperCase();
+  // 역할 — 표기는 user-card 와 동일하게 BE enum 원문 대문자(ADMIN/OPERATOR).
+  // department·position 은 /auth/me 에만 있고 사용자 CRUD 스키마에 없어 항상 null 이라 쓰지 않는다.
+  const roleLabel = (user?.roles ?? []).join(", ");
 
   const handleProfile = () => {
     if (user?.loginId) {
@@ -142,7 +145,14 @@ export function AppHeader() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{displayName}</DropdownMenuLabel>
+              <DropdownMenuLabel>
+                <div>{displayName}</div>
+                {roleLabel && (
+                  <div className="text-xs font-normal uppercase text-muted-foreground">
+                    {roleLabel}
+                  </div>
+                )}
+              </DropdownMenuLabel>
               <DropdownMenuSeparator />
               {/* 테마 전환 — 모바일 전용 (데스크톱은 헤더의 ThemeToggle 아이콘 사용) */}
               <DropdownMenuItem className="sm:hidden" onClick={toggleTheme}>

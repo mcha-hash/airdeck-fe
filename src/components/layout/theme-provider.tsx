@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type Theme = "light" | "dark";
 
@@ -34,15 +35,28 @@ export function ThemeProvider({
     return saved === "light" || saved === "dark" ? saved : defaultTheme;
   });
 
+  // /login 은 사용자 테마 설정과 무관하게 항상 라이트로 고정된다. theme state 자체는
+  // 그대로 두고(로그인 후 원래 테마로 복귀해야 하므로) DOM 클래스 적용만 이 경로에서 건너뛴다.
+  // 이 컴포넌트가 테마 클래스의 단일 권위이므로 여기서 경로를 인지해야 하드 로드 시에도
+  // (마운트 시 실행되는 이 effect 가) /login 전용 클래스 초기화를 덮어쓰지 않는다.
+  const pathname = usePathname();
+  const isLoginRoute = pathname === "/login";
+
   // DOM 클래스 동기화 (사이드이펙트만 처리)
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [theme]);
+    document.documentElement.classList.toggle(
+      "dark",
+      !isLoginRoute && theme === "dark",
+    );
+  }, [theme, isLoginRoute]);
 
   const applyTheme = (next: Theme) => {
     setTheme(next);
     localStorage.setItem("theme", next);
-    document.documentElement.classList.toggle("dark", next === "dark");
+    document.documentElement.classList.toggle(
+      "dark",
+      !isLoginRoute && next === "dark",
+    );
   };
 
   const toggleTheme = () => {

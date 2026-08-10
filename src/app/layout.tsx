@@ -56,10 +56,11 @@ export default async function RootLayout({
           미리 적용. 기본 테마는 light 라 'dark' 일 때만 클래스 추가. ThemeProvider 의
           useEffect 보정보다 먼저 실행되어 다크→라이트 깜빡임을 차단한다.
           (<html> 의 suppressHydrationWarning 으로 클래스 불일치는 안전)
+          /login 은 항상 라이트로 고정되므로 이 경로에서는 dark 클래스를 아예 붙이지 않는다.
         */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');}catch(e){}})();`,
+            __html: `(function(){try{if(location.pathname!=='/login'&&localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark');}catch(e){}})();`,
           }}
         />
         <ThemeProvider defaultTheme="light">
