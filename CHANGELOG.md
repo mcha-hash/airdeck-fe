@@ -2,6 +2,13 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.9.2](https://github.com/JH2305/AirDeck/compare/v0.9.1...v0.9.2) (2026-08-10)
+
+
+### 새 기능
+
+* **deploy:** dev/ops 환경 분리 — /commit=dev · /release=ops 파이프라인 ([caf4016](https://github.com/JH2305/AirDeck/commit/caf4016669084f5071fa291f00b2ac471aeab226))
+
 ## [0.9.1](https://github.com/JH2305/AirDeck/compare/v0.9.0...v0.9.1) (2026-08-10)
 
 
