@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { getBaseUrl } from "@/lib/api/base-url";
 import type { components } from "@/types/api";
 import { documentsKeys, type DocumentType } from "./documents";
 import { scheduleKeys } from "./schedule";
@@ -90,8 +91,7 @@ export function getFileDownloadUrl(
   entityType = "FPL"
 ): string {
   const type = toDocType(entityType);
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
-  return `${base.replace(/\/$/, "")}${DOCS_BASE}/${type}/${scheduleId}/file`;
+  return `${getBaseUrl()}${DOCS_BASE}/${type}/${scheduleId}/file`;
 }
 
 // ─── Hooks ───────────────────────────────────────────────────────────────────

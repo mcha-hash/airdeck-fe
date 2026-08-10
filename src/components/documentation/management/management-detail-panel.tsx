@@ -6,6 +6,7 @@ import { AlertCircle, Download, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/components/layout/language-provider";
+import { getBaseUrl } from "@/lib/api/base-url";
 import { usePdfDocumentBlob } from "@/hooks/use-pdf-document-blob";
 import { useManagementStore } from "@/store/use-management-store";
 
@@ -38,7 +39,7 @@ export function ManagementDetailPanel() {
   const downloadUrl = fileLink
     ? fileLink.startsWith("http")
       ? fileLink
-      : `${process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? ""}${fileLink}`
+      : `${getBaseUrl()}${fileLink}`
     : undefined;
 
   // downloadUrl(절대 URL) 을 훅에 전달 — pdfUrl 로 부르는 다른 detail-panel 과 동일 인터페이스.

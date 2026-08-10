@@ -9,6 +9,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { getBaseUrl } from "@/lib/api/base-url";
 import { useLanguage } from "@/components/layout/language-provider";
 
 type HealthStatus = "online" | "offline" | "checking";
@@ -20,14 +21,12 @@ interface PingResult {
 }
 
 async function pingBackend(): Promise<PingResult> {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (!base) return { ok: false, error: "NEXT_PUBLIC_API_BASE_URL 미설정" };
   try {
     // 가벼운 live check — 인증 불필요 공개 메타 엔드포인트(systeminfo, 200) 를 핑.
     // dev 프록시 모드(base=FE 출처)에서도 /api/* 프록시를 타고 실제 클라우드 BE 로 중계되며,
     // 200 응답이라 브라우저 콘솔에 4xx/5xx 에러가 남지 않는다.
     // status code 자체는 무관하고 5xx 만 "BE 죽음" 으로 간주, 네트워크/DNS/TLS 실패만 catch → offline.
-    const res = await fetch(`${base.replace(/\/$/, "")}/api/v1/systeminfo`, {
+    const res = await fetch(`${getBaseUrl()}/api/v1/systeminfo`, {
       method: "GET",
       cache: "no-store",
     });
@@ -66,8 +65,10 @@ export function BackendStatus() {
     ? new Date(query.dataUpdatedAt).toLocaleTimeString("ko-KR")
     : null;
 
-  const base =
-    process.env.NEXT_PUBLIC_API_BASE_URL ?? "(NEXT_PUBLIC_API_BASE_URL 미설정)";
+  // 표시용 API base. getBaseUrl() 은 env 미설정 시 window.location.origin 으로 폴백하므로
+  // SSR 중에는 확정할 수 없다 → 마운트 후 채운다(툴팁은 클릭해야 열리므로 사용자에겐 항상 채워진 값).
+  const [base, setBase] = React.useState("");
+  React.useEffect(() => setBase(getBaseUrl()), []);
 
   const Icon =
     status === "checking" ? Loader2 : status === "online" ? Wifi : WifiOff;

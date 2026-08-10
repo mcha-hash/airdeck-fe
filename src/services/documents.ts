@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, request } from "@/lib/api/client";
+import { getBaseUrl } from "@/lib/api/base-url";
 import { safeUploadFilename } from "@/lib/pdf-utils";
 import type { components } from "@/types/api";
 
@@ -137,10 +138,8 @@ export function getDocumentFileUrl(
   key: string,
   version?: number
 ): string {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
-  const root = base.replace(/\/$/, "");
   const v = version !== undefined ? `?version=${version}` : "";
-  return `${root}${BASE}/${type}/${key}/file${v}`;
+  return `${getBaseUrl()}${BASE}/${type}/${key}/file${v}`;
 }
 
 // ─── Hooks ───────────────────────────────────────────────────────────────────

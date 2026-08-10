@@ -1,7 +1,14 @@
 name: release-please
 
 # main 푸시 시 Conventional Commits 를 모아 릴리스 PR(버전 bump + CHANGELOG) 자동 생성/갱신.
-# 머지하면 GitHub Release + 태그 생성. deploy.yml 과 독립적으로 공존한다.
+# 머지하면 GitHub Release + 태그 생성 → 이어서 `deploy-ops` 잡이 **ops(운영) EC2 에 배포**한다.
+#
+# ── 환경 분리 (2026-08-10) ────────────────────────────────────────────────────
+#   /commit  → main push → Test → deploy.yml            → dev EC2 (매번)
+#   /release → 릴리스 PR 머지 → 이 워크플로              → ops EC2 (한 번씩)
+# ops 배포를 여기 둔 이유: release-please 가 GITHUB_TOKEN 으로 만든 태그·릴리스는 GitHub 의
+# 재귀 트리거 방지 정책상 **다른 워크플로를 트리거하지 못한다**(push: tags 도 release: published 도
+# 발화하지 않음). 같은 워크플로의 잡으로 두어야 실행된다.
 on:
   push:
     branches: [main]
@@ -13,9 +20,73 @@ permissions:
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    outputs:
+      # 릴리스 PR "생성/갱신"만 한 실행과 실제 "릴리스 발행"을 구분하는 플래그.
+      # main 에 올라오는 모든 커밋이 이 워크플로를 돌리지만, ops 배포는 릴리스가 실제로
+      # 만들어진 실행에서만 일어나야 한다.
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
+        id: release
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  deploy-ops:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    # 러너 레이블로 dev/ops 박스를 구분한다. self-hosted 러너는 모두 `self-hosted` 레이블을
+    # 자동으로 갖기 때문에, 레이블 없이 두면 dev 박스가 잡힐 수 있다.
+    # ★ 기존 ops 박스 러너에 커스텀 레이블 `ops` 를 추가해야 이 잡이 잡힌다.
+    runs-on: [self-hosted, ops]
+    permissions:
+      contents: read
+      packages: write # :latest 재태깅 push
+    steps:
+      - name: Promote dev image to ops
+        env:
+          IMAGE: ghcr.io/jh2305/airdeck
+          # 릴리스 PR 머지 커밋 = 이 워크플로 실행의 커밋. deploy.yml 이 같은 커밋으로
+          # `:<sha>` 이미지를 만들므로 SHA 로 정확히 같은 아티팩트를 집어올 수 있다.
+          SHA: ${{ github.sha }}
+          VERSION: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -e
+          # rootless Podman + systemd --user 런타임 경로 (linger 활성 전제)
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
+
+          # 이 워크플로와 Test→deploy.yml(dev 빌드)은 같은 커밋에서 동시에 출발한다. 릴리스 발행이
+          # 먼저 끝나는 경우가 많아, dev 빌드가 `:<sha>` 를 올릴 때까지 기다린다(최대 15분).
+          echo "dev 빌드 이미지($IMAGE:$SHA) 대기 중..."
+          found=""
+          for i in $(seq 1 60); do
+            if podman pull "$IMAGE:$SHA" 2>/dev/null; then found=1; break; fi
+            echo "  ... 대기 ($i/60)"
+            sleep 15
+          done
+          if [ -z "$found" ]; then
+            echo "::error::dev 빌드 이미지 $IMAGE:$SHA 를 15분 내에 찾지 못했습니다. Test/Deploy 워크플로 실패 여부를 확인하세요."
+            exit 1
+          fi
+
+          # 재빌드 없이 재태깅만 한다 — dev 에서 검증된 것과 **바이트 단위로 동일한** 이미지가 ops 로 간다.
+          # (NEXT_PUBLIC_API_BASE_URL 을 번들에 박지 않는 same-origin 설계라 가능. deploy.yml 주석 참조)
+          podman tag "$IMAGE:$SHA" "$IMAGE:latest"
+          podman push "$IMAGE:latest"
+
+          # ops 박스의 systemd 유닛은 ExecStart 이미지가 `:latest` (deploy/airdeck-fe.service).
+          # 위에서 로컬 `:latest` 태그를 갈아끼웠으므로 restart 하면 새 이미지로 재생성된다.
+          systemctl --user restart airdeck-fe.service
+
+          sleep 4
+          if ! curl -fsS -m 8 -o /dev/null http://127.0.0.1:3000/; then
+            echo "::error::FE not responding after ops deploy ($VERSION)"
+            systemctl --user status airdeck-fe.service --no-pager | tail -20 || true
+            exit 1
+          fi
+          echo "ops 배포 완료 — $VERSION ($SHA)"
+          podman image prune -f

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { apiClient } from "@/lib/api/client";
+import { getBaseUrl } from "@/lib/api/base-url";
 import { checkPdfBlob, pdfBlobIssueMessage } from "@/lib/pdf-utils";
 
 export interface UsePdfDocumentBlobResult {
@@ -23,7 +24,7 @@ export interface UsePdfDocumentBlobResult {
  *   (react-pdf 가 InvalidPDFException 을 내부 console.error 로도 로그해 dev 오버레이가 뜨는 것을 예방)
  * - blob URL 생성/해제(cleanup 시 revoke), loading/error 상태 관리
  *
- * pdfUrl 은 getDocumentFileUrl() 등이 반환하는 절대 URL. 내부에서 NEXT_PUBLIC_API_BASE_URL
+ * pdfUrl 은 getDocumentFileUrl() 등이 반환하는 절대 URL. 내부에서 API base(getBaseUrl())
  * prefix 를 제거해 apiClient 가 인식하는 상대 경로로 변환한다.
  */
 export function usePdfDocumentBlob(
@@ -49,10 +50,7 @@ export function usePdfDocumentBlob(
     setLoading(true);
     setErrorMsg(null);
 
-    const relativePath = pdfUrl.replace(
-      process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "",
-      "",
-    );
+    const relativePath = pdfUrl.replace(getBaseUrl(), "");
 
     apiClient
       .getBlob(relativePath, { signal: controller.signal, skipErrorToast: true })

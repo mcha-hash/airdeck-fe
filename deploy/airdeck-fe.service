@@ -4,6 +4,10 @@
 # 생성: podman generate systemd --new --name --restart-policy=always airdeck-fe
 #       (이 podman 빌드에 Quadlet 제너레이터가 없어 generate systemd 사용 — deploy/README.md §2-1)
 # 배포: deploy.yml 이 `podman pull` 후 `systemctl --user restart airdeck-fe.service` 로 갱신.
+#
+# ★ 이 사본은 **ops(운영) 박스** 기준이다 — ExecStart 이미지가 `ghcr.io/jh2305/airdeck:latest`.
+#   dev 박스에 설치하는 유닛은 마지막 줄 이미지를 `ghcr.io/jh2305/airdeck:dev` 로 바꿔야 한다.
+#   (`:latest` = ops 에 떠 있는 것, `:dev` = dev 에 떠 있는 것. 태그 이름이 곧 환경 구분)
 # CI 잡 수명과 분리 + Restart=always + 유닛 정의 영속 → 배포 실패/취소로 인한 컨테이너 증발 차단.
 
 [Unit]

@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { getBaseUrl } from "@/lib/api/base-url";
 import { ApiError } from "@/lib/api/types";
 import { setSessionExpiresAt } from "@/lib/auth/token-expiry";
 
@@ -11,14 +12,6 @@ export interface ApiRequestInit extends Omit<RequestInit, "body"> {
   skipErrorToast?: boolean;
   /** 내부용: refresh 후 재시도 여부 플래그 (무한 루프 방지) */
   _retry?: boolean;
-}
-
-function getBaseUrl(): string {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (!base) {
-    throw new Error("NEXT_PUBLIC_API_BASE_URL 환경변수가 설정되지 않았습니다.");
-  }
-  return base.replace(/\/$/, "");
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -123,10 +116,9 @@ function extractErrorMessage(parsed: unknown, status: number): string {
  */
 async function refreshAccessToken(): Promise<boolean> {
   try {
-    const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
     const headers = new Headers();
     attachCsrfHeader(headers);
-    const res = await fetch(`${base.replace(/\/$/, "")}/api/v1/auth/refresh`, {
+    const res = await fetch(`${getBaseUrl()}/api/v1/auth/refresh`, {
       method: "POST",
       credentials: "include",
       headers,

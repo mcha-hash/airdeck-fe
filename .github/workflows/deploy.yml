@@ -1,8 +1,17 @@
-name: Deploy FE to EC2
+name: Deploy FE to dev EC2
 
-# main push 시: 빌드(GitHub 호스티드)→GHCR push, 배포(EC2 self-hosted runner)→로컬 Podman 교체.
+# main push 시: 빌드(GitHub 호스티드)→GHCR push, 배포(dev EC2 self-hosted runner)→로컬 Podman 교체.
 # self-hosted runner 라 인바운드 SSH·키·포트22 불필요 (러너가 아웃바운드로 작업 수신).
-# EC2 구성: nginx(443,TLS) 가 / → 127.0.0.1:3000 (이 FE), /api → BE, /keycloak → Keycloak.
+# dev EC2 구성: nginx(443,TLS) 가 / → 127.0.0.1:3000 (이 FE), /api → BE, /keycloak → Keycloak.
+#
+# ── 환경 분리 (2026-08-10) ────────────────────────────────────────────────────
+# 이 워크플로는 **dev 환경 전용**이다. ops(운영) 배포는 release-please.yml 의 `deploy-ops` 잡이
+# 담당하며, 여기서 만든 `:<sha>` 이미지를 **재빌드 없이 `:latest` 로 재태깅**해 승격한다.
+#   /commit  → main push → Test → 이 워크플로 → dev EC2   (매번)
+#   /release → 릴리스 PR 머지 → release-please.yml       → ops EC2 (한 번씩)
+# ops 배포를 별도 워크플로가 아닌 release-please.yml 안에 둔 이유: release-please 가
+# GITHUB_TOKEN 으로 만든 태그·릴리스는 GitHub 의 재귀 트리거 방지 정책상 다른 워크플로를
+# 트리거하지 못한다. 같은 워크플로의 잡으로 두어야 실행된다.
 on:
   # test.yml(Test 워크플로) 완료를 감지해 진행 — push 를 여기서 또 직접 트리거로 두면 test.yml 과
   # 이중으로 반응해 같은 커밋에 테스트가 두 번 돈다. branches: [main] 로 PR 등 다른 브랜치에서 돈
@@ -13,14 +22,14 @@ on:
     types: [completed]
   workflow_dispatch: {} # 수동 재배포(테스트 게이트 우회, 기존 동작 유지)
 
-# cancel-in-progress: false — 배포는 비원자적(podman run --replace 가 기존 제거 후 생성)이라,
-# 진행 중 배포를 취소하면 "기존 제거됨 + 새 컨테이너 미생성" 상태로 사이트가 죽는다. 취소 대신 큐잉.
+# cancel-in-progress: false — 배포는 비원자적이라, 진행 중 배포를 취소하면 중간 상태로 남을 수
+# 있다. 취소 대신 큐잉.
 concurrency:
-  group: deploy-ec2
+  group: deploy-dev
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/jh2305/airdeck:latest # GHCR 는 소문자만 허용 (repo: JH2305/AirDeck)
+  IMAGE: ghcr.io/jh2305/airdeck # GHCR 는 소문자만 허용 (repo: JH2305/AirDeck)
 
 jobs:
   build:
@@ -60,24 +69,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # NEXT_PUBLIC_* 는 빌드타임에 번들에 박힘 → build-arg 주입.
-      # NEXT_PUBLIC_API_BASE_URL = https://airdeck.pullsky.com (FE·API 동일 출처 → CORS 없음)
+      # NEXT_PUBLIC_* 는 빌드타임에 번들에 박힌다.
+      #
+      # NEXT_PUBLIC_API_BASE_URL 은 **의도적으로 주입하지 않는다**. FE·BE 가 nginx 뒤 같은 출처라
+      # 미설정 시 src/lib/api/base-url.ts 의 getBaseUrl() 이 window.location.origin 으로 폴백한다.
+      # 이렇게 해야 도메인이 번들에 박히지 않아 dev 이미지와 ops 이미지가 **동일한 아티팩트**가 되고,
+      # "dev 에서 검증한 그 이미지를 ops 로 승격"이 성립한다. (주입하면 환경마다 별도 빌드 = 다른 바이트)
+      #
+      # 태그 2종: `:dev` = dev 박스가 pull 하는 이동 태그, `:<sha>` = ops 승격이 집어가는 불변 태그.
+      # `:latest` 는 여기서 만들지 않는다 — ops 에 떠 있는 것만을 가리키는 이름으로 남긴다.
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: |
-            ${{ env.IMAGE }}
-            ghcr.io/jh2305/airdeck:${{ github.sha }}
+            ${{ env.IMAGE }}:dev
+            ${{ env.IMAGE }}:${{ github.event.workflow_run.head_sha || github.sha }}
           build-args: |
-            NEXT_PUBLIC_API_BASE_URL=${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
             NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${{ secrets.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   deploy:
     needs: build
-    runs-on: self-hosted # EC2 에 설치된 러너에서 실행
+    # 러너 레이블로 dev/ops 박스를 구분한다. self-hosted 러너는 모두 `self-hosted` 레이블을
+    # 자동으로 갖기 때문에, 레이블 없이 `runs-on: self-hosted` 로 두면 두 박스 중 아무 곳이나
+    # 잡힌다. dev 박스 러너 등록 시 커스텀 레이블 `dev` 를 반드시 부여할 것.
+    runs-on: [self-hosted, dev]
     permissions:
       contents: read
       packages: read # GHCR pull
@@ -89,9 +107,10 @@ jobs:
           export XDG_RUNTIME_DIR=/run/user/$(id -u)
           export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
-          podman pull "$IMAGE"
+          podman pull "$IMAGE:dev"
           # 컨테이너는 systemd user 서비스(airdeck-fe.service)가 관리한다(박스에서 podman generate systemd 로 1회 등록).
-          # 새 이미지 pull 후 서비스 재시작 → systemd 가 최신 :latest 로 컨테이너 재생성.
+          # dev 박스의 유닛은 ExecStart 이미지가 `:dev` 여야 한다(ops 박스는 `:latest`). deploy/airdeck-fe.service 참조.
+          # 새 이미지 pull 후 서비스 재시작 → systemd 가 최신 태그로 컨테이너 재생성.
           # 배포가 실패/취소돼도 유닛 정의가 유지되고 Restart=always 로 자가복구 → 구 방식(podman run --replace)의
           # "기존 제거 + 새 컨테이너 미생성 = 컨테이너 증발" 문제가 원천 차단됨.
           systemctl --user restart airdeck-fe.service
@@ -102,5 +121,5 @@ jobs:
             systemctl --user status airdeck-fe.service --no-pager | tail -20 || true
             exit 1
           fi
-          echo "FE up after deploy"
+          echo "FE up after deploy (dev)"
           podman image prune -f
