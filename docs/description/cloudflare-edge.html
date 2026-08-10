@@ -147,7 +147,10 @@
   .callout.warn { background: var(--warn-tint); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
   .callout .ico { font-family: var(--mono); font-weight: 700; font-size: 15px; width: 28px; height: 28px;
     display: grid; place-items: center; border-radius: 7px; color: #fff; }
+  .callout.good { background: var(--good-tint); border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
+  .callout.crit { background: var(--crit-tint); border-color: color-mix(in srgb, var(--crit) 40%, var(--line)); }
   .callout.info .ico { background: var(--accent); } .callout.warn .ico { background: var(--warn); }
+  .callout.good .ico { background: var(--good); } .callout.crit .ico { background: var(--crit); }
   .callout h4 { margin: 2px 0 5px; font-size: 15px; }
   .callout p { margin: 0; font-size: 14px; color: var(--ink-2); } .callout p + p { margin-top: 6px; }
 
@@ -174,12 +177,13 @@
   <header class="masthead">
     <div class="eyebrow">AirDeck 인프라 · 엣지 &amp; DNS</div>
     <h1>Cloudflare 엣지 — 도메인에서 AWS EC2까지</h1>
-    <p class="lede">공개 도메인 <code>pullsky.com</code>은 Cloudflare가 프록시(orange-cloud)하고, 그 뒤 origin은 AWS EC2 단일 서버 하나입니다. 방문자는 Cloudflare 엣지에 접속하고, 엣지가 EC2의 nginx로 트래픽을 전달합니다.</p>
+    <p class="lede">공개 도메인 <code>pullsky.com</code>은 Cloudflare가 프록시(orange-cloud)하고, 그 뒤 origin은 AWS EC2입니다. 방문자는 Cloudflare 엣지에 접속하고, 엣지가 EC2의 nginx로 트래픽을 전달합니다. <b>2026-08-10 dev/ops 환경 분리</b>로 origin 이 <b>2대</b>가 되었고, 어느 박스로 갈지는 서브도메인이 결정합니다.</p>
     <div class="metastrip">
       <span class="chip"><span class="dot"></span>등록 <b>가비아</b> · NS <b>Cloudflare</b></span>
       <span class="chip">엣지 <b>Cloudflare Free · Proxied</b></span>
       <span class="chip">SSL/TLS <b>Full</b></span>
-      <span class="chip">Origin <b>52.78.171.71</b> (은닉)</span>
+      <span class="chip">ops origin <b>52.78.171.71</b> (은닉)</span>
+      <span class="chip">dev origin <b>43.201.187.104</b> (은닉)</span>
     </div>
   </header>
 
@@ -214,7 +218,7 @@
           </ul>
         </div>
       </div>
-      <div class="flow">↓ TLS 2 · <b>self-signed</b> (Full 모드라 검증 생략) · 52.78.171.71:443</div>
+      <div class="flow">↓ TLS 2 · <b>self-signed</b> (Full 모드라 검증 생략) · <b>ops</b> 52.78.171.71:443 / <b>dev</b> 43.201.187.104:443</div>
 
       <div class="stage" data-n="2">
         <div class="card">
@@ -247,8 +251,8 @@
     <div class="sec-head">
       <span class="sec-num">02</span>
       <div>
-        <h2>DNS 레코드 — 3개 서브도메인, 하나의 origin</h2>
-        <p class="sec-sub">pullsky.com 존(zone)을 Cloudflare가 관리 · 세 서브도메인 모두 같은 EC2를 가리킴</p>
+        <h2>DNS 레코드 — 두 환경, 두 origin</h2>
+        <p class="sec-sub">pullsky.com 존(zone)을 Cloudflare가 관리 · 2026-08-10 dev/ops 분리로 origin 이 2대가 됨</p>
       </div>
     </div>
     <div class="tbl-wrap">
@@ -257,17 +261,27 @@
           <tr><th>이름</th><th>타입</th><th>값 (origin)</th><th>프록시</th><th>용도</th></tr>
         </thead>
         <tbody>
-          <tr><td>airdeck</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td>FE 진입점 · 앱 same-origin <code>/api</code></td></tr>
-          <tr><td>airdeck-be</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td>BE 직접 (swagger · <code>gen:api</code> · dev 프록시 타깃)</td></tr>
+          <tr><td>airdeck</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td><b>ops</b> FE 진입점 · 앱 same-origin <code>/api</code></td></tr>
+          <tr><td>dev-airdeck</td><td>A</td><td>43.201.187.104</td><td><span class="pill orange">Proxied</span></td><td><b>dev</b> FE 진입점 · 앱 same-origin <code>/api</code></td></tr>
+          <tr><td>airdeck-be</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td>ops BE 직접 (swagger · <code>gen:api</code> · dev 프록시 타깃)</td></tr>
           <tr><td>keycloak</td><td>A</td><td>52.78.171.71</td><td><span class="pill orange">Proxied</span></td><td>인증 (BE·nginx <code>/keycloak</code> 경유)</td></tr>
         </tbody>
       </table>
     </div>
-    <div class="callout info" style="margin-top:16px">
-      <div class="ico">i</div>
+    <div class="callout crit" style="margin-top:16px">
+      <div class="ico">!</div>
       <div>
-        <h4>도메인이 있으니 origin IP가 바뀌어도 재빌드가 필요 없다</h4>
-        <p><code>NEXT_PUBLIC_API_BASE_URL=https://airdeck.pullsky.com</code>는 빌드 시점에 번들에 박히지만, <b>도메인은 불변</b>이라 EC2 IP가 바뀌어도 Cloudflare A 레코드만 수정하면 됩니다. (IP를 직접 박던 초기 방식은 IP 변경 시 매번 재빌드가 필요했음.)</p>
+        <h4><code>dev.airdeck</code> 이 아니라 <code>dev-airdeck</code> — 무료 SSL 은 1단계까지만</h4>
+        <p>Cloudflare 무료 Universal SSL 인증서는 <code>pullsky.com</code> 과 <code>*.pullsky.com</code> <b>1단계까지만</b> 커버합니다. <code>dev.airdeck.pullsky.com</code> 처럼 <b>점이 2개</b>인 이름은 인증서 밖이라 <b>엣지에서 TLS 에러</b>가 납니다 (Advanced Certificate Manager 월 $10 또는 Business 플랜 필요).</p>
+        <p>그래서 환경 접두를 <b>하이픈</b>으로 붙입니다. 서브시스템이 늘어도 <code>dev-&lt;앱이름&gt;</code> 규칙을 유지하세요.</p>
+      </div>
+    </div>
+    <div class="callout good" style="margin-top:14px">
+      <div class="ico">✓</div>
+      <div>
+        <h4>이제 도메인이 바뀌어도 재빌드가 필요 없다</h4>
+        <p>과거에는 <code>NEXT_PUBLIC_API_BASE_URL</code> 이 <b>빌드 시점에 번들로 박혀</b>, 도메인이 바뀌면 전체 재빌드가 필요했습니다(초기 IP 직접 박던 방식은 더 심했음).</p>
+        <p>2026-08-10 부터 FE 는 <code>window.location.origin</code> 을 API base 로 씁니다(<code>src/lib/api/base-url.ts</code>). 번들에 도메인이 <b>전혀 들어가지 않으므로</b> A 레코드만 바꾸면 끝이고, <b>같은 이미지가 dev·ops 양쪽에서 동작</b>합니다 — 이것이 재태깅 승격의 전제입니다.</p>
       </div>
     </div>
   </section>
@@ -340,8 +354,9 @@
         <thead><tr><th>항목</th><th>효과</th></tr></thead>
         <tbody>
           <tr><td>정식 인증서</td><td>Cloudflare가 발급·갱신 → 브라우저 경고 제거, origin은 self-signed 유지 (certbot 불필요)</td></tr>
-          <tr><td>origin IP 은닉</td><td>Proxied라 실제 EC2 IP <code>52.78.171.71</code>이 외부에 노출되지 않음</td></tr>
-          <tr><td>IP 변경 내성</td><td>도메인 고정 → EC2 교체 시 A 레코드만 수정, FE 재빌드 불필요</td></tr>
+          <tr><td>origin IP 은닉</td><td>Proxied라 실제 EC2 IP(<code>52.78.171.71</code>·<code>43.201.187.104</code>)가 외부에 노출되지 않음. <code>nslookup</code> 에 Cloudflare 대역이 찍히는 것이 정상</td></tr>
+          <tr><td>도메인 변경 내성</td><td>번들에 도메인이 없어(origin 폴백) A 레코드만 수정하면 됨 — <b>IP 교체든 도메인 이전이든 FE 재빌드 불필요</b></td></tr>
+          <tr><td>환경 분리</td><td>서브도메인만으로 dev/ops origin 을 가름 — 앱 코드·nginx 설정 변경 없이(<code>server_name _</code>) 환경 추가 가능</td></tr>
           <tr><td>DDoS·캐시</td><td>엣지가 악성 트래픽 완화 + 정적 자산 캐시</td></tr>
         </tbody>
       </table>

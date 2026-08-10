@@ -203,8 +203,12 @@
   .callout.warn { background: var(--warn-tint); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
   .callout.info { background: var(--accent-tint); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
   .callout .ico { font-family: var(--mono); font-weight: 700; font-size: 15px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
+  .callout.good { background: var(--good-tint); border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
+  .callout.crit { background: var(--crit-tint); border-color: color-mix(in srgb, var(--crit) 40%, var(--line)); }
   .callout.warn .ico { background: var(--warn); color: #fff; }
   .callout.info .ico { background: var(--accent); color: #fff; }
+  .callout.good .ico { background: var(--good); color: #fff; }
+  .callout.crit .ico { background: var(--crit); color: #fff; }
   .callout h4 { margin: 2px 0 5px; font-size: 15px; }
   .callout p { margin: 0; font-size: 14px; color: var(--ink-2); }
   .callout p + p { margin-top: 6px; }
@@ -239,12 +243,12 @@
   <header class="masthead">
     <div class="eyebrow">AirDeck FE · 배포 경로 보고서</div>
     <h1>프런트엔드 배포 파이프라인 전체 경로</h1>
-    <p class="lede">코드 푸시 한 번이 AWS EC2의 운영 컨테이너로 도달하기까지 — GitHub Actions 빌드, GHCR 레지스트리, self-hosted 러너, systemd, nginx까지 실제 리포 파일에 근거해 정리했습니다.</p>
+    <p class="lede">코드 푸시 한 번이 AWS EC2의 컨테이너로 도달하기까지 — GitHub Actions 빌드, GHCR 레지스트리, self-hosted 러너, systemd, nginx까지 실제 리포 파일에 근거해 정리했습니다. <b>2026-08-10 dev/ops 분리</b> 이후 경로가 <b>둘</b>로 갈립니다: <code>/commit</code> 은 dev 로, <code>/release</code> 는 ops 로.</p>
     <div class="metastrip">
-      <span class="chip"><span class="dot"></span>브랜치 <b>main</b></span>
-      <span class="chip">이미지 <b>ghcr.io/jh2305/airdeck:latest</b></span>
-      <span class="chip">엔드포인트 <b>airdeck.pullsky.com</b></span>
-      <span class="chip">조사일 <b>2026-07-08</b></span>
+      <span class="chip"><span class="dot"></span>브랜치 <b>main</b> (단일)</span>
+      <span class="chip">이미지 <b>:dev</b> = dev · <b>:latest</b> = ops</span>
+      <span class="chip">엔드포인트 <b>airdeck</b> / <b>dev-airdeck</b>.pullsky.com</span>
+      <span class="chip">갱신 <b>2026-08-10</b></span>
     </div>
   </header>
 
@@ -253,8 +257,8 @@
     <div class="sec-head">
       <span class="sec-num">01</span>
       <div>
-        <h2>표준 배포 경로 (CI/CD)</h2>
-        <p class="sec-sub">.github/workflows/deploy.yml · "Deploy FE to EC2" · <code>concurrency: deploy-ec2 (cancel-in-progress: false)</code></p>
+        <h2>표준 배포 경로 — dev (<code>/commit</code>)</h2>
+        <p class="sec-sub">.github/workflows/deploy.yml · "Deploy FE to dev EC2" · <code>concurrency: deploy-dev (cancel-in-progress: false)</code> · <b>ops 승격은 §3-B 참조</b></p>
       </div>
     </div>
 
@@ -262,7 +266,7 @@
       <div class="stage trigger" data-n="0">
         <div class="card">
           <div class="card-top"><span class="card-title">트리거</span></div>
-          <p><code>push → main</code> 또는 <code>workflow_dispatch</code> 수동 실행. 배포는 비원자적이므로 취소 대신 큐잉됩니다.</p>
+          <p><code>Test</code> 워크플로(jest 게이트) 성공 시 <code>workflow_run</code> 으로 이어짐. 또는 <code>workflow_dispatch</code> 수동 실행(테스트 게이트 우회). 배포는 비원자적이므로 취소 대신 큐잉됩니다.</p>
         </div>
       </div>
       <div class="flow-arrow">↓</div>
@@ -277,7 +281,7 @@
             <li><code>actions/checkout@v4</code> 체크아웃</li>
             <li>릴리스 시각 맵 생성 → <code>release-times.json</code> (What's New 버전별 시각 표기, 실패 시 <code>{}</code> 폴백)</li>
             <li><code>docker/setup-buildx-action@v3</code> + <code>docker/login-action@v3</code> → <code>ghcr.io</code> (<code>GITHUB_TOKEN</code>, packages:write)</li>
-            <li><code>docker/build-push-action@v6</code> — build-arg로 <code>NEXT_PUBLIC_API_BASE_URL</code>·<code>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN</code> 번들 주입, 캐시 <code>type=gha</code></li>
+            <li><code>docker/build-push-action@v6</code> — build-arg로 <code>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN</code> 만 주입, 캐시 <code>type=gha</code>. <b><code>NEXT_PUBLIC_API_BASE_URL</code> 은 의도적으로 주입하지 않음</b> (§3 참조)</li>
           </ul>
         </div>
       </div>
@@ -286,7 +290,8 @@
       <div class="stage" data-n="2">
         <div class="card">
           <div class="card-top"><span class="card-title">GHCR 레지스트리</span></div>
-          <p>두 태그로 푸시: <code>ghcr.io/jh2305/airdeck:latest</code> + <code>:${{ github.sha }}</code> (커밋별 불변 태그)</p>
+          <p>두 태그로 푸시: <code>ghcr.io/jh2305/airdeck:dev</code>(dev 박스가 pull 하는 이동 태그) + <code>:&lt;sha&gt;</code>(커밋별 <b>불변</b> 태그 — ops 승격이 집어가는 대상).</p>
+          <p><code>:latest</code> 는 여기서 만들지 않습니다 — <b>ops 에 떠 있는 것만</b>을 가리키는 이름으로 남깁니다.</p>
         </div>
       </div>
       <div class="flow-arrow">↓ needs: build</div>
@@ -295,11 +300,11 @@
         <div class="card">
           <div class="card-top">
             <span class="card-title">deploy 잡</span>
-            <span class="runner ec2">self-hosted · EC2</span>
+            <span class="runner ec2">runs-on [self-hosted, <b>dev</b>]</span>
           </div>
           <ul>
             <li>rootless Podman + systemd --user 환경 설정 (<code>XDG_RUNTIME_DIR</code>, <code>DBUS_SESSION_BUS_ADDRESS</code>)</li>
-            <li><code>podman login ghcr.io</code> → <code>podman pull "$IMAGE"</code></li>
+            <li><code>podman login ghcr.io</code> → <code>podman pull "$IMAGE:dev"</code> (<code>$IMAGE</code> 는 태그 없는 <code>ghcr.io/jh2305/airdeck</code> — <b>태그를 빠뜨리면 ops 이미지를 받게 됨</b>)</li>
             <li><code>systemctl --user restart airdeck-fe.service</code> — 컨테이너 교체는 systemd가 담당</li>
             <li>헬스체크: <code>curl -fsS http://127.0.0.1:3000/</code>, 실패 시 <code>::error::</code> + <code>exit 1</code></li>
             <li><code>podman image prune -f</code></li>
@@ -314,7 +319,7 @@
             <span class="card-title">systemd user 서비스</span>
             <span class="runner ec2">airdeck-fe.service</span>
           </div>
-          <p><code>podman run --network host --replace -e HOSTNAME=127.0.0.1 …:latest</code> · <code>Type=notify</code> · <code>Restart=always</code>. CI 잡 수명과 분리되어 "컨테이너 증발" 문제를 차단합니다. 앱은 <code>127.0.0.1:3000</code>에서 대기.</p>
+          <p><code>podman run --network host --replace -e HOSTNAME=127.0.0.1 …<b>:dev</b></code> · <code>Type=notify</code> · <code>Restart=always</code>. CI 잡 수명과 분리되어 "컨테이너 증발" 문제를 차단합니다. 앱은 <code>127.0.0.1:3000</code>에서 대기. <b>박스마다 이 태그가 다릅니다</b> — dev=<code>:dev</code>, ops=<code>:latest</code>.</p>
         </div>
       </div>
       <div class="flow-arrow">↓ 리버스 프록시</div>
@@ -330,7 +335,7 @@
       <div class="stage terminal" data-n="6">
         <div class="card">
           <div class="card-top"><span class="card-title">사용자</span></div>
-          <p><code>https://airdeck.pullsky.com</code> 로 접속 (Cloudflare proxied → EC2 origin, 엣지 상세는 <code>cloudflare-edge.html</code>).</p>
+          <p><code>https://dev-airdeck.pullsky.com</code> 로 접속 (Cloudflare proxied → dev EC2 origin, 엣지 상세는 <code>cloudflare-edge.html</code>). ops 경로의 종단은 <code>https://airdeck.pullsky.com</code>.</p>
         </div>
       </div>
     </div>
@@ -342,7 +347,7 @@
       <span class="sec-num">02</span>
       <div>
         <h2>인프라 토폴로지 — nginx 경로 분기</h2>
-        <p class="sec-sub">단일 EC2 서버 · deploy/README.md 기준 (nginx conf 자체는 리포에 미포함)</p>
+        <p class="sec-sub">dev·ops <b>각 박스가 동일 구성</b> · deploy/README.md 기준 (nginx conf 자체는 리포에 미포함)</p>
       </div>
     </div>
 
@@ -393,10 +398,72 @@
 
       <div class="panel">
         <h3>환경변수 · 시크릿</h3>
-        <div class="tag">빌드타임 주입 (NEXT_PUBLIC_ = 클라이언트 번들 고정)</div>
-        <div class="stagerow"><span class="k">API</span><span class="v"><code>NEXT_PUBLIC_API_BASE_URL</code> = <b>https://airdeck.pullsky.com</b> · <code>client.ts</code>가 미설정 시 throw</span></div>
+        <div class="tag">2026-08-10 — API base 는 더 이상 빌드타임에 박지 않음</div>
+        <div class="stagerow"><span class="k">API</span><span class="v"><b>주입하지 않음.</b> <code>getBaseUrl()</code>(<code>src/lib/api/base-url.ts</code>)이 미설정 시 <code>window.location.origin</code> 으로 폴백</span></div>
         <div class="stagerow"><span class="k">Map</span><span class="v"><code>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN</code> (GitHub Secret)</span></div>
         <div class="stagerow"><span class="k">Auth</span><span class="v">GHCR 인증은 자동 <code>GITHUB_TOKEN</code> 사용 (별도 시크릿 불필요)</span></div>
+      </div>
+    </div>
+
+    <div class="callout good" style="margin-top:16px">
+      <div class="ico">✓</div>
+      <div>
+        <h4>도메인을 번들에 박지 않는 이유 — 재태깅 승격의 전제</h4>
+        <p>도메인이 번들에 인라인되면 <b>환경마다 별도 빌드</b>가 되어 dev 이미지와 ops 이미지가 서로 다른 아티팩트가 됩니다. 그러면 "dev 에서 확인한 것을 ops 로 올린다"가 성립하지 않습니다. 실제로 2026-07-24 에는 이 문제 때문에 <b>번들 문자열을 수동 치환한 이미지</b>를 dev 박스에서 따로 만들어 쓰고 있었습니다(2026-08-10 폐기).</p>
+        <p>이제 <b>단일 이미지가 dev·ops 양쪽에서 동작</b>하므로 재빌드 없이 재태깅만으로 승격됩니다. 부수 효과로 <b>도메인을 바꿔도 재빌드가 필요 없습니다</b>.</p>
+        <p><b>전제:</b> FE·BE 가 nginx 뒤 같은 출처여야 합니다. BE 를 별도 도메인으로 분리하면 이 전제가 깨져 build-arg 주입을 되살려야 합니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 3-B. ops 승격 경로 ===== -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-num">03-B</span>
+      <div>
+        <h2>운영 승격 경로 — ops (<code>/release</code>)</h2>
+        <p class="sec-sub">.github/workflows/release-please.yml · <code>deploy-ops</code> 잡 · <b>운영에 나가는 유일한 경로</b></p>
+      </div>
+    </div>
+
+    <div class="pipe">
+      <div class="stage trigger" data-n="0">
+        <div class="card">
+          <div class="card-top"><span class="card-title">트리거</span></div>
+          <p>릴리스 PR 머지 → <code>release-please</code> 가 <code>vX.Y.Z</code> 태그 + GitHub Release 발행. <code>release_created == 'true'</code> 일 때만 다음 잡이 돕니다(일반 커밋에서는 <b>skipped</b>).</p>
+        </div>
+      </div>
+      <div class="flow-arrow">↓ needs: release-please</div>
+
+      <div class="stage" data-n="1">
+        <div class="card">
+          <div class="card-top">
+            <span class="card-title">deploy-ops 잡</span>
+            <span class="runner ec2">runs-on [self-hosted, <b>ops</b>]</span>
+          </div>
+          <ul>
+            <li><b>대기</b> — 같은 커밋의 <code>:&lt;sha&gt;</code> 이미지가 GHCR 에 올라올 때까지 폴링(15초 × 최대 60회 = 15분). 그 이미지는 §1 의 dev 빌드가 만들므로, 두 경로가 여기서 만납니다</li>
+            <li><b>재태깅</b> — <code>podman tag :&lt;sha&gt; :latest</code> + <code>podman push :latest</code>. <b>재빌드 없음</b></li>
+            <li><b>교체</b> — <code>systemctl --user restart airdeck-fe.service</code> → <code>curl 127.0.0.1:3000</code> 검증</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:16px">
+      <div class="ico">!</div>
+      <div>
+        <h4>왜 별도 워크플로가 아니라 <code>release-please.yml</code> 안에 있나</h4>
+        <p>GitHub 은 재귀 트리거 방지를 위해 <code>GITHUB_TOKEN</code> 으로 만든 태그·릴리스에 대해 <code>push: tags</code> 나 <code>release: published</code> 워크플로를 <b>발화시키지 않습니다</b>. ops 배포를 별도 워크플로로 떼면 <b>영원히 안 돕니다.</b> 이동시키지 마세요.</p>
+      </div>
+    </div>
+
+    <div class="callout info" style="margin-top:14px">
+      <div class="ico">i</div>
+      <div>
+        <h4>"dev 검증 후 승격" 의 정확한 의미</h4>
+        <p>릴리스 머지 커밋의 빌드는 <code>:dev</code>(dev)와 <code>:latest</code>(ops)에 <b>동시에</b> 걸립니다 — 순차 승격이 아니라 <b>동일 아티팩트를 양쪽이 공유</b>하는 구조입니다. 검증이 선행되는 것은 그 앞의 기능 커밋들(<code>/commit</code> → dev 배포)이고, 릴리스 머지 커밋이 더하는 것은 버전 숫자(<code>package.json</code>·<code>CHANGELOG</code>·manifest)뿐입니다.</p>
+        <p>따라서 이 전제는 <b>기능 커밋이 먼저 <code>/commit</code> 으로 dev 에 나가 있어야</b> 성립합니다. <code>/commit</code> 없이 <code>/release</code> 만 하면 로컬 수정은 릴리스에 <b>조용히 누락</b>됩니다(릴리스는 성공하고 버전도 오르는데 그 수정만 없음). <code>/release</code> 커맨드에 선행 가드가 들어 있습니다.</p>
       </div>
     </div>
   </section>
@@ -431,17 +498,28 @@
     <div class="callout info">
       <div class="ico">i</div>
       <div>
-        <h4>공개 주소는 도메인, <code>52.78.171.71</code>은 그 뒤 origin</h4>
-        <p>공개 엔드포인트는 <code>airdeck.pullsky.com</code>이며, Cloudflare(proxied, SSL Full)가 이를 EC2 origin <code>52.78.171.71</code>로 프록시합니다. 리포의 빌드/배포 파일(env·deploy.yml·README)은 모두 <b>도메인</b>을 사용하고, IP는 인프라 문서(<code>docs/13-cloud-ops-runbook.md</code>)에 origin으로만 기록됩니다. 엣지·DNS 상세는 같은 폴더의 <code>cloudflare-edge.html</code> 참조.</p>
+        <h4>공개 주소는 도메인, IP 는 그 뒤 origin</h4>
+        <p>공개 엔드포인트는 <code>airdeck.pullsky.com</code>(ops) · <code>dev-airdeck.pullsky.com</code>(dev)이며, Cloudflare(proxied, SSL Full)가 각각 EC2 origin <code>52.78.171.71</code> · <code>43.201.187.104</code>로 프록시합니다. 리포의 빌드/배포 파일은 <b>IP도 도메인도 담지 않습니다</b>(러너 레이블로 대상이 결정되고, API base 는 런타임 origin). IP는 인프라 문서(<code>docs/13-cloud-ops-runbook.md</code>)에 origin으로만 기록됩니다. 엣지·DNS 상세는 같은 폴더의 <code>cloudflare-edge.html</code> 참조.</p>
+      </div>
+    </div>
+
+    <div class="callout crit">
+      <div class="ico">!</div>
+      <div>
+        <h4>러너 레이블이 배포 대상을 결정한다 — 빠뜨리면 엉뚱한 환경으로 간다</h4>
+        <p>배포 대상은 IP·호스트로 지정되지 않습니다. <b>러너가 설치된 박스</b>가 곧 대상입니다(러너가 아웃바운드로 작업을 받아 자기 로컬에서 podman 실행). 그런데 self-hosted 러너는 <b>모두</b> <code>self-hosted</code> 레이블을 자동으로 갖기 때문에, 레이블 없이 <code>runs-on: self-hosted</code> 로 두면 두 박스 중 <b>아무 곳이나</b> 잡힙니다.</p>
+        <p>그래서 <code>deploy.yml</code> 은 <code>[self-hosted, dev]</code>, <code>deploy-ops</code> 는 <code>[self-hosted, ops]</code> 를 요구합니다. 러너 등록 시 <code>--labels dev</code> / <code>--labels ops</code> 를 빠뜨리면 해당 잡이 러너를 못 찾아 <b>무한 대기</b>합니다.</p>
+        <p>어느 러너가 실제로 배포했는지 확인: <code>gh api repos/JH2305/AirDeck/actions/runs/&lt;run-id&gt;/jobs --jq '.jobs[] | "\(.name) runner=\(.runner_name)"'</code></p>
       </div>
     </div>
 
     <div class="callout warn">
       <div class="ico">!</div>
       <div>
-        <h4>배포 경로가 두 개 공존</h4>
-        <p><b>(A) 표준 CI</b> — deploy.yml의 GHCR + self-hosted 러너 + <code>systemctl --user restart</code>. README가 표준으로 명시.</p>
-        <p><b>(B) 레거시 수동</b> — scripts/deploy.sh의 <code>podman save/scp/ssh</code>. README 비고에서 SSH secrets(<code>EC2_HOST/USER/SSH_KEY</code>)는 "더 이상 불필요"로 기술됨.</p>
+        <h4>배포 경로가 세 개 공존</h4>
+        <p><b>(A) dev CI</b> — <code>deploy.yml</code>: Test → GHCR <code>:dev</code> → dev 러너 → <code>systemctl --user restart</code>. <code>/commit</code> 이 트리거.</p>
+        <p><b>(B) ops 승격</b> — <code>release-please.yml</code> 의 <code>deploy-ops</code>: <code>:&lt;sha&gt;</code> → <code>:latest</code> 재태깅 → ops 러너. <code>/release</code> 가 트리거. <b>운영 반영은 이 경로뿐</b>.</p>
+        <p><b>(C) 레거시 수동</b> — <code>scripts/deploy.sh</code> 의 <code>podman save/scp/ssh</code>. CI 는 사용하지 않습니다. <b>주의:</b> 이 스크립트는 <code>--build-arg NEXT_PUBLIC_API_BASE_URL</code> 을 여전히 주입하므로, 쓰면 도메인이 박힌 이미지가 만들어져 <b>dev/ops 승격 모델이 깨집니다</b>.</p>
       </div>
     </div>
   </section>
@@ -461,8 +539,10 @@
           <tr><th>파일</th><th>역할</th><th>핵심</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>.github/workflows/deploy.yml</code></td><td><span class="role ci">CI 정본</span></td><td>build(GH-hosted) → GHCR → deploy(self-hosted) → systemctl restart</td></tr>
-          <tr><td><code>.github/workflows/release-please.yml</code></td><td><span class="role ci">릴리스</span></td><td>Conventional Commits → 릴리스 PR + CHANGELOG (배포와 독립)</td></tr>
+          <tr><td><code>.github/workflows/test.yml</code></td><td><span class="role ci">게이트</span></td><td>jest — 실패 시 dev 빌드·배포 차단 (<code>workflow_run</code> 으로 deploy.yml 이 감지)</td></tr>
+          <tr><td><code>.github/workflows/deploy.yml</code></td><td><span class="role ci">dev 정본</span></td><td>build(GH-hosted) → GHCR <code>:dev</code>+<code>:&lt;sha&gt;</code> → deploy(<code>[self-hosted, dev]</code>) → systemctl restart</td></tr>
+          <tr><td><code>.github/workflows/release-please.yml</code></td><td><span class="role ci">릴리스 + <b>ops 정본</b></span></td><td>릴리스 PR/CHANGELOG + <code>deploy-ops</code> 잡(<code>[self-hosted, ops]</code>) — <code>:&lt;sha&gt;</code>→<code>:latest</code> 재태깅 승격</td></tr>
+          <tr><td><code>src/lib/api/base-url.ts</code></td><td><span class="role ci">런타임</span></td><td><code>getBaseUrl()</code> — env 미설정 시 <code>window.location.origin</code> 폴백. <b>도메인 미인라인의 근거</b></td></tr>
           <tr><td><code>Dockerfile</code></td><td><span class="role ci">빌드</span></td><td>node:20-alpine 멀티스테이지 · standalone · KEEP_ALIVE 65s</td></tr>
           <tr><td><code>.dockerignore</code></td><td><span class="role ci">빌드</span></td><td>.env 제외 (env는 build-arg 주입)</td></tr>
           <tr><td><code>next.config.ts</code></td><td><span class="role ci">빌드</span></td><td><code>output: "standalone"</code> · reactCompiler(prod)</td></tr>

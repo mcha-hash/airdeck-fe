@@ -3,7 +3,8 @@
 # 참조/복구용 사본. 실제 설치 위치: ~/.config/systemd/user/airdeck-fe.service (박스의 kim.jungh)
 # 생성: podman generate systemd --new --name --restart-policy=always airdeck-fe
 #       (이 podman 빌드에 Quadlet 제너레이터가 없어 generate systemd 사용 — deploy/README.md §2-1)
-# 배포: deploy.yml 이 `podman pull` 후 `systemctl --user restart airdeck-fe.service` 로 갱신.
+# 배포: dev 는 deploy.yml, ops 는 release-please.yml 의 deploy-ops 잡이
+#       `podman pull`(ops 는 재태깅) 후 `systemctl --user restart airdeck-fe.service` 로 갱신.
 #
 # ★ 이 사본은 **ops(운영) 박스** 기준이다 — ExecStart 이미지가 `ghcr.io/jh2305/airdeck:latest`.
 #   dev 박스에 설치하는 유닛은 마지막 줄 이미지를 `ghcr.io/jh2305/airdeck:dev` 로 바꿔야 한다.

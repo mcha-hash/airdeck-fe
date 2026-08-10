@@ -55,7 +55,7 @@
 
 | 항목          | 내용                                                      |
 | ------------- | --------------------------------------------------------- |
-| 베이스 URL    | `https://airdeck.pullsky.com` (개발 환경, 환경 변수로 관리) |
+| 베이스 URL    | 배포 시 **접속한 origin** 자동 사용. 로컬 개발은 `.env` 의 `NEXT_PUBLIC_API_BASE_URL`(기본 `https://dev-airdeck.pullsky.com`) |
 | API 스펙 문서 | `https://airdeck-be.pullsky.com/swagger-ui/index.html`          |
 | 인증 방식     | BE 토큰 기반 (`/api/v1/auth/*`)                           |
 | 응답 형식     | JSON (REST API)                                           |
@@ -84,12 +84,14 @@
 
 | 구성 | 도메인 | 비고 |
 | ---- | ------ | ---- |
-| FE | `https://airdeck.pullsky.com` | nginx(443) 가 `/` → FE, `/api` → BE, `/keycloak` → Keycloak 로 프록시 |
+| FE (ops) | `https://airdeck.pullsky.com` | nginx(443) 가 `/` → FE, `/api` → BE, `/keycloak` → Keycloak 로 프록시 |
+| FE (dev) | `https://dev-airdeck.pullsky.com` | 별도 EC2, 동일 구성. 개발·검증은 이쪽에서 한다 |
 | BE (직접) | `https://airdeck-be.pullsky.com` | swagger·`gen:api`·로컬 dev 프록시 타깃용 |
 | Keycloak | `https://keycloak.pullsky.com` | BE 경유 인증이라 FE 코드는 직접 참조 안 함 |
 
-- **FE↔BE 는 same-origin**: 앱은 자기 도메인의 `/api` 를 호출하고 nginx 가 BE 로 프록시 → CORS 불필요. 따라서 `NEXT_PUBLIC_API_BASE_URL = https://airdeck.pullsky.com`.
-- **CI/CD**: GitHub Actions(build) → GHCR → self-hosted runner(deploy, Podman). 2026-07-01 이후 FE 배포는 systemd user 서비스(`airdeck-fe.service`)로 관리되며 `systemctl restart airdeck-fe`로 갱신. 상세 절차는 `deploy/README.md` 참조.
+- **FE↔BE 는 same-origin**: 앱은 자기 도메인의 `/api` 를 호출하고 nginx 가 BE 로 프록시 → CORS 불필요. 2026-08-10 부터 배포 이미지는 `NEXT_PUBLIC_API_BASE_URL` 을 **주입하지 않고**, `getBaseUrl()`(`src/lib/api/base-url.ts`)이 `window.location.origin` 으로 폴백한다. 덕분에 도메인이 번들에 박히지 않아 dev·ops 가 **동일 이미지**를 공유한다. (로컬 개발은 `.env` 의 이 변수를 계속 사용)
+- **dev/ops 2환경**: `airdeck.pullsky.com`(ops) · `dev-airdeck.pullsky.com`(dev). 러너 레이블로 배포 대상을 가른다.
+- **CI/CD**: GitHub Actions(build) → GHCR → self-hosted runner(deploy, Podman). `/commit`(main push) → **dev**, `/release`(릴리스 PR 머지) → **ops** 승격(`:<sha>`→`:latest` 재태깅). 2026-07-01 이후 FE 배포는 systemd user 서비스(`airdeck-fe.service`)로 관리. 상세 절차는 `deploy/README.md`, 장애 대응은 `docs/13-cloud-ops-runbook.md` 참조.
 
 ---
 

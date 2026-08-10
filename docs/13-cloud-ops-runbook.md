@@ -2,21 +2,24 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.0.0      |
+| 버전        | 1.1.0      |
 | 작성일      | 2026-07-01 |
-| 최종 수정일 | 2026-07-01 |
+| 최종 수정일 | 2026-08-10 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
 
 - [배포 아키텍처](../deploy/README.md) — 1회 설정 절차(systemd 서비스, runner 설치)
-- [배포 워크플로](../.github/workflows/deploy.yml) — CI/CD 파이프라인 정의
+- [dev 배포 워크플로](../.github/workflows/deploy.yml) — main push → **dev** 파이프라인
+- [ops 승격 워크플로](../.github/workflows/release-please.yml) — 릴리스 머지 → **ops** 승격(`deploy-ops` 잡)
+- [dev/ops 분리 절차서](./description/dev-ops-split.html) — 환경 분리 배경·함정·구축 절차
 
 ### 변경 이력
 
 | 버전  | 날짜       | 작성자   | 변경 내용                                 |
 | ----- | ---------- | -------- | ----------------------------------------- |
 | 1.0.0 | 2026-07-01 | junghoon | 최초 작성 — 배포/인프라 알려진 이슈 7종 |
+| 1.1.0 | 2026-08-10 | junghoon | dev/ops 2환경 분리 반영 — 박스 2대, 러너 레이블 분기, `/commit`=dev·`/release`=ops, API base origin 폴백 |
 
 ---
 
@@ -24,58 +27,120 @@
 
 이 문서는 AirDeck FE 배포/인프라 장애 발생 시 **팀(3인)이 빠르게 진단·복구할 수 있도록** 정리한 운영 가이드입니다. 재발 시 이 문서만 보면 대응 가능하도록 설계했습니다.
 
+> **⚠️ 진단 전 반드시 먼저 확인: 어느 환경인가?**
+> 2026-08-10 부터 **dev·ops 두 박스**가 동시에 존재합니다. 아래 모든 진단·복구 명령은 **접속한 박스에만** 적용됩니다.
+> 장애 신고를 받으면 **URL 부터** 확인해 어느 환경인지 특정하고 그 박스로 접속하세요 (§1.4).
+> 두 박스는 구성이 동일해 명령은 같지만, **엉뚱한 박스를 고치면 증상이 그대로입니다.**
+
 ---
 
 ## 1. 아키텍처 한눈에
 
 ### 1.1 요청 경로
 
+**dev·ops 가 동일한 구조**입니다. 도메인과 박스만 다릅니다.
+
 ```
 Browser (인터넷)
   ↓
 Cloudflare (proxied/orange, SSL 모드 Full)
   ↓
-nginx :443 (self-signed cert, 127.0.0.1:8093→BE, 127.0.0.1:9099→Keycloak, 127.0.0.1:3000→FE)
+nginx :443 (self-signed cert, server_name _)
   ├─ /keycloak       → 127.0.0.1:9099  (Keycloak 서버)
   ├─ /api, /swagger  → 127.0.0.1:8093  (Backend API, HTTPS)
   └─ / (그 외 전부) → 127.0.0.1:3000   (FE)
 ```
+
+FE·API 가 **같은 출처**라 CORS 가 없고, FE 는 접속한 origin 을 그대로 API base 로 씁니다(§1.5).
+그래서 위 그림 한 장이 두 환경 모두를 설명합니다.
 
 ### 1.2 FE 구성
 
 | 항목 | 설명 |
 | --- | --- |
 | **컨테이너 런타임** | Podman 5.7 (rootless) |
-| **이미지 저장소** | GHCR (`ghcr.io/jh2305/airdeck:latest`, commit SHA 태그도 보관) |
-| **컨테이너 이름** | `airdeck-fe` |
+| **이미지 저장소** | GHCR `ghcr.io/jh2305/airdeck` — **태그가 곧 환경** (`:dev`=dev, `:latest`=ops, `:<SHA>`=불변 참조) |
+| **컨테이너 이름** | `airdeck-fe` (양 환경 동일) |
 | **서비스 관리** | systemd user 서비스 `airdeck-fe.service` |
 | **바인딩** | `--network host`, loopback 127.0.0.1:3000 (외부 비노출) |
 | **자동 재시작** | `Restart=always` (배포 실패/취소 시에도 자동 복구) |
 | **부팅 자동 기동** | `loginctl enable-linger kim.jungh` (linger 활성) |
-| **배포 계정** | `kim.jungh` |
+| **배포 계정** | `kim.jungh` (양 환경 동일) |
+
+> **박스별로 유일하게 다른 것은 systemd 유닛의 `ExecStart` 이미지 태그**입니다.
+> dev 박스 = `ghcr.io/jh2305/airdeck:dev` · ops 박스 = `ghcr.io/jh2305/airdeck:latest`.
+> 박스를 복제해 만들었다면 이 한 줄을 반드시 확인하세요 — 안 바꾸면 dev 가 ops 이미지를 띄웁니다.
 
 ### 1.3 배포 파이프라인
 
+**커맨드 2개가 환경 2개에 1:1 대응**합니다. 운영 반영 경로는 `/release` 하나뿐입니다.
+
 ```
-git push (main)
-  ├─ build (GitHub 호스티드)
-  │  └─ docker build → GHCR push (ghcr.io/jh2305/airdeck:latest, :<SHA>)
-  │
-  └─ deploy (EC2 self-hosted runner, 러너 계정 kim.jungh)
-     └─ podman pull → systemctl --user restart airdeck-fe.service
-        └─ systemd가 최신 :latest 이미지로 컨테이너 재생성
-        └─ curl 검증 (127.0.0.1:3000 응답 확인)
+/commit  (main push)                                          ← 매번, 자동
+  ├─ Test (jest 게이트)
+  └─ deploy.yml
+     ├─ build  (GitHub 호스티드) → GHCR push :dev + :<SHA>
+     └─ deploy (runs-on [self-hosted, dev])
+        └─ podman pull :dev → systemctl --user restart → curl 127.0.0.1:3000 검증
+
+/release (릴리스 PR 머지)                                      ← 한 번씩, 확인 후
+  └─ release-please.yml
+     ├─ release-please  → vX.Y.Z 태그 + GitHub Release 발행
+     └─ deploy-ops (runs-on [self-hosted, ops], release_created 일 때만)
+        └─ :<SHA> 이미지 대기(최대 15분 폴링) → :latest 재태깅 + GHCR push → restart → curl 검증
 ```
 
-### 1.4 인프라 위치
+> `release-please.yml` 자체는 **모든 main push 에서 실행**됩니다(릴리스 PR 생성·갱신). Actions 목록에
+> 매 커밋 release-please 가 보이는 것은 정상이며, ops 로 나가는 것은 `deploy-ops` 잡뿐입니다
+> (`release_created == 'true'` 일 때만 실행, 그 외에는 **skipped**).
 
-| 항목 | 정보 |
+**재빌드가 아니라 재태깅**입니다. 같은 빌드 산출물이 `:dev`(dev)와 `:latest`(ops)에 걸리므로
+dev·ops 는 **동일 아티팩트**를 공유합니다. 검증이 선행되는 것은 앞선 기능 커밋들이고,
+릴리스 머지 커밋이 더하는 것은 버전 숫자(`package.json`·`CHANGELOG`·manifest)뿐입니다.
+
+> **ops 배포가 왜 별도 워크플로가 아닌가:** GitHub 은 재귀 트리거 방지를 위해 `GITHUB_TOKEN` 으로 만든
+> 태그·릴리스에 대해 `push: tags` / `release: published` 워크플로를 **발화시키지 않습니다**. 그래서
+> `deploy-ops` 를 `release-please.yml` **안의 잡**으로 둡니다. 별도 워크플로로 분리하면 영원히 안 돕니다.
+
+### 1.4 인프라 위치 — 박스 2대
+
+| 항목 | **ops (운영)** | **dev (개발)** |
+| --- | --- | --- |
+| **공개 URL** | `airdeck.pullsky.com` | `dev-airdeck.pullsky.com` |
+| **인스턴스 호스트명** | `ip-172-31-50-207` | `ip-172-31-58-240` |
+| **공인 IP (origin)** | `52.78.171.71` | `43.201.187.104` |
+| **러너 이름 / 레이블** | `ip-172-31-50-207` / **`ops`** | `airdeck-dev` / **`dev`** |
+| **이미지 태그** | `:latest` | `:dev` |
+| **배포 트리거** | `/release` | `/commit` |
+| **리전** | AWS (ap-northeast-2) | AWS (ap-northeast-2) |
+| **SSH 접근** | 비활성 (러너는 아웃바운드) | 비활성 |
+| **로컬 접근 방법** | AWS 콘솔 **Instance Connect** 또는 **Session Manager** | 동일 |
+
+> **러너 레이블은 필수입니다.** self-hosted 러너는 **모두** `self-hosted` 레이블을 자동으로 갖기 때문에,
+> 레이블 없이 `runs-on: self-hosted` 로 두면 두 박스 중 **아무 곳이나** 잡힙니다. 러너를 새로 등록하거나
+> 재등록할 때 `--labels dev` / `--labels ops` 를 빠뜨리면 배포가 엉뚱한 환경으로 갑니다.
+>
+> 어느 러너가 실제로 배포했는지는 이렇게 확인합니다:
+> ```bash
+> gh api repos/JH2305/AirDeck/actions/runs/<run-id>/jobs --jq '.jobs[] | "\(.name) runner=\(.runner_name)"'
+> ```
+
+### 1.5 API base 결정 — 번들에 도메인이 없다
+
+FE 는 `NEXT_PUBLIC_API_BASE_URL` 이 **설정돼 있지 않으면 `window.location.origin` 을 API base 로 씁니다**
+(`src/lib/api/base-url.ts` 의 `getBaseUrl()`). 배포 이미지는 이 값을 **빌드타임에 주입하지 않습니다.**
+
+| 왜 이렇게 하는가 | 결과 |
 | --- | --- |
-| **인스턴스 호스트명** | `ip-172-31-50-207` |
-| **공인 IP** | `52.78.171.71` |
-| **리전** | AWS (ap-northeast-2) |
-| **SSH 접근** | 비활성 (self-hosted runner는 아웃바운드 방식) |
-| **로컬 접근 방법** | AWS 콘솔 **Instance Connect** 또는 **Session Manager** |
+| 도메인이 번들에 인라인되면 환경마다 **별도 빌드**가 필요 → dev·ops 가 다른 아티팩트 | origin 폴백으로 **단일 이미지**가 양쪽에서 동작 → 재태깅 승격 성립 |
+| 도메인 변경 시 전체 재빌드·재배포 | **A레코드만 교체**하면 됨 (재빌드 불필요) |
+
+**전제:** FE·BE 가 nginx 뒤 **같은 출처**여야 합니다. BE 를 별도 도메인으로 분리하면 이 전제가 깨지므로
+그때는 `NEXT_PUBLIC_API_BASE_URL` 주입을 되살려야 합니다.
+
+**진단 팁:** "dev 인데 운영 데이터가 보인다" 는 신고를 받으면, 브라우저 개발자도구 Network 탭에서
+API 요청 호스트를 확인하세요. 접속한 도메인과 **다른** 호스트로 나가고 있다면 origin 폴백이 아니라
+어딘가에 도메인이 박힌 구버전 이미지가 떠 있는 것입니다.
 
 ---
 
@@ -91,12 +156,28 @@ git push (main)
 
 ### 2.2 빠른 진단 순서 (박스 접근 후)
 
+**0단계 — 어느 박스인지 특정:** 신고된 URL 로 환경을 가릅니다.
+
+| URL | 환경 | 접속할 인스턴스 |
+| --- | --- | --- |
+| `airdeck.pullsky.com` | **ops** | `ip-172-31-50-207` (`52.78.171.71`) |
+| `dev-airdeck.pullsky.com` | **dev** | `ip-172-31-58-240` (`43.201.187.104`) |
+
 **EC2 접근:**
 
-- AWS 콘솔 → EC2 → Instances → 선택 → **Connect** → **EC2 Instance Connect** (키/포트 불필요)
-  - 또는 **Systems Manager** → **Session Manager** → Start session
-- 또는 로컬 터미널에서: `ssh -i <key>.pem ubuntu@52.78.171.71` (보안그룹 22번 임시 개방 필요)
+- AWS 콘솔 → EC2 → Instances → **위에서 특정한 인스턴스** 선택 → **Connect** → **EC2 Instance Connect** (키/포트 불필요)
+  - 리전은 **ap-northeast-2(서울)** — 다른 리전이면 목록이 비어 보입니다
+  - 또는 **Systems Manager** → **Session Manager** → Start session (인바운드 포트 불필요, 권장)
+- 또는 로컬 터미널에서: `ssh -i <key>.pem ubuntu@<해당 박스 IP>` (보안그룹 22번 임시 개방 필요)
 - 로그인 후: `sudo -iu kim.jungh` 또는 `sudo machinectl shell kim.jungh@` (이 박스엔 machinectl 없음)
+
+**진단 전 자기 확인 — 지금 어느 박스에 있나:**
+
+```bash
+hostname                                                    # ip-172-31-50-207(ops) / ip-172-31-58-240(dev)
+grep -o 'ghcr.io/jh2305/airdeck:[a-z0-9]*' ~/.config/systemd/user/airdeck-fe.service
+#   :latest → ops 박스 · :dev → dev 박스
+```
 
 **진단 체크리스트:**
 
@@ -276,9 +357,14 @@ podman system migrate                   # uid/gid 매핑·낡은 pause 프로세
 
 | 방법 | 절차 |
 | --- | --- |
-| **Instance Connect** (권장) | AWS 콘솔 → Instances → 선택 → **Connect** 탭 → EC2 Instance Connect (키/포트 불필요) |
-| **Session Manager** | AWS 콘솔 → Systems Manager → Session Manager → Start session (IAM 권한 필요) |
-| **SSH (임시)** | 보안그룹 inbound 22번 임시 개방 → `ssh -i <key>.pem ubuntu@52.78.171.71` → 작업 후 룰 삭제 |
+| **Instance Connect** | AWS 콘솔 → Instances → 선택 → **Connect** 탭 → EC2 Instance Connect (SSH 키 불필요) |
+| **Session Manager** (권장) | AWS 콘솔 → Systems Manager → Session Manager → Start session (IAM 권한 필요) |
+| **SSH (임시)** | 보안그룹 inbound 22번 임시 개방 → `ssh -i <key>.pem ubuntu@<박스 IP>` → 작업 후 룰 삭제 |
+
+> **Instance Connect 가 안 붙을 때:** 브라우저에서 바로 붙는 것처럼 보이지만 실제로는 **AWS 측 IP 대역에서
+> 인스턴스의 22번 포트로** 접속합니다. 보안그룹이 22를 완전히 차단하면 실패합니다. 서울 리전 대역
+> `13.209.1.56/29` 을 22번에 허용하거나, **인바운드를 전혀 열지 않는 Session Manager** 를 쓰세요
+> (SSM Agent + `AmazonSSMManagedInstanceCore` IAM 역할 필요). 22번 상시 차단 방침에는 후자가 맞습니다.
 
 **박스 내 rootless 명령 실행:**
 
@@ -350,7 +436,12 @@ sudo tail -30 /var/log/nginx/error.log | grep upstream
 
 ## 4. 긴급 복구
 
+> **먼저 §2.2 의 0단계로 어느 박스인지 특정하고 그 박스에 접속하세요.** 아래 명령은 모두
+> **접속한 박스에만** 적용됩니다. 이미지 태그(`:latest`/`:dev`)를 환경에 맞게 바꿔 쓰세요.
+
 ### 4.1 정상 복구 (권장)
+
+환경 무관하게 동일합니다 — 유닛이 각자 자기 태그를 물고 있기 때문입니다.
 
 ```bash
 # EC2 접근 (kim.jungh 세션)
@@ -376,27 +467,45 @@ podman run -d \
   --network host \
   -e HOSTNAME=127.0.0.1 \
   --restart=always \
-  ghcr.io/jh2305/airdeck:latest
+  ghcr.io/jh2305/airdeck:latest    # ⚠️ dev 박스에서는 :dev 로 바꿀 것
 ```
 
-### 4.3 롤백
+### 4.3 롤백 — 로컬 태그 갈아끼우기 (권장)
+
+유닛은 `:latest`(ops) / `:dev`(dev) 라는 **이동 태그**를 물고 있습니다. 그래서 유닛을 고칠 필요 없이
+**로컬에서 그 태그를 이전 `:<SHA>` 에 다시 붙이고 재시작**하면 롤백됩니다. `deploy-ops` 잡이 승격할 때
+쓰는 것과 정확히 같은 방식이라, systemd 관리 체계를 벗어나지 않습니다.
 
 ```bash
-# 이전 커밋의 이미지로 복귀
-# (commit SHA 태그는 GHCR에 보관됨)
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 
-podman run -d \
-  --replace \
-  --name airdeck-fe \
-  --network host \
-  -e HOSTNAME=127.0.0.1 \
-  --restart=always \
-  ghcr.io/jh2305/airdeck:<commit-sha>
+# 되돌릴 커밋 SHA 의 이미지를 받아 환경 태그에 재부착
+podman pull ghcr.io/jh2305/airdeck:<commit-sha>
+podman tag  ghcr.io/jh2305/airdeck:<commit-sha> ghcr.io/jh2305/airdeck:latest   # dev 박스면 :dev
 
-# 또는 서비스로 롤백 (이미지 명시 필요)
-# 주의: 서비스 유닛을 직접 수정할 수 없으므로 podman generate systemd 로 재생성 필요
+systemctl --user restart airdeck-fe.service
+curl -m5 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/
 ```
+
+**되돌릴 SHA 찾기:** GitHub Actions 의 해당 배포 run 또는 `git log --oneline` 에서 직전 커밋 해시를 씁니다.
+`:<SHA>` 태그는 `deploy.yml` 의 build 잡이 매 커밋마다 GHCR 에 올려두므로 과거 버전이 남아 있습니다.
+
+> **주의:** 이 롤백은 **로컬 태그만** 바꿉니다. GHCR 의 `:latest` 는 그대로이므로, 다음 `/release` 가
+> 돌면 다시 최신으로 덮입니다. 근본 원인을 고친 커밋을 올려 정식 릴리스하는 것이 최종 해결입니다.
+
+### 4.4 컨테이너를 직접 띄우는 롤백 (비권장 · 최후 수단)
+
+systemd 가 완전히 망가진 경우에만 씁니다. `podman run` 은 서비스 관리 밖이라 재부팅·배포 시 충돌합니다.
+
+```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+podman run -d --replace --name airdeck-fe --network host \
+  -e HOSTNAME=127.0.0.1 --restart=always \
+  ghcr.io/jh2305/airdeck:<commit-sha>
+```
+
+복구 후에는 반드시 `systemctl --user restart airdeck-fe.service` 로 서비스 관리 체계에 되돌립니다.
 
 ---
 
@@ -524,23 +633,46 @@ podman images --filter dangling=true  # 미사용 이미지
 
 ### 6.1 정상 흐름
 
+**dev 경로 — `/commit` (매번)**
+
 ```
 git push main
   ↓
+[GitHub 호스티드] Test (jest 게이트) — 실패 시 여기서 중단
+  ↓
 [GitHub 호스티드] build
-  ├─ docker build (NEXT_PUBLIC_* 주입)
-  ├─ GHCR push: ghcr.io/jh2305/airdeck:latest, :<SHA>
+  ├─ docker build (NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 만 주입 — API base 는 주입 안 함, §1.5)
+  ├─ GHCR push: ghcr.io/jh2305/airdeck:dev, :<SHA>
   └─ 완료 시 deploy 잡 트리거
       ↓
-[EC2 self-hosted] deploy
+[dev EC2 · runs-on [self-hosted, dev]] deploy
   ├─ podman login ghcr.io (GITHUB_TOKEN)
-  ├─ podman pull ghcr.io/jh2305/airdeck:latest
+  ├─ podman pull ghcr.io/jh2305/airdeck:dev
   ├─ systemctl --user restart airdeck-fe.service
-  │  (systemd가 최신 :latest 이미지 로드해 컨테이너 재생성)
-  ├─ sleep 4
-  ├─ curl 127.0.0.1:3000 (검증)
+  ├─ sleep 4 → curl 127.0.0.1:3000 (검증)
   └─ 성공 시 완료, 실패 시 잡 fail + 상태 로그 출력
 ```
+
+**ops 경로 — `/release` (한 번씩)**
+
+```
+릴리스 PR 머지 (main push)
+  ↓
+[GitHub 호스티드] release-please → vX.Y.Z 태그 + GitHub Release 발행
+  ↓  (release_created == true 일 때만)
+[ops EC2 · runs-on [self-hosted, ops]] deploy-ops
+  ├─ ghcr.io/jh2305/airdeck:<SHA> 가 올라올 때까지 폴링 (15초 × 최대 60회 = 15분)
+  │   └─ 같은 커밋의 dev 빌드가 만드는 이미지라, 위 dev 경로와 만나는 지점
+  ├─ podman tag :<SHA> → :latest  +  podman push :latest   (재빌드 없음)
+  ├─ systemctl --user restart airdeck-fe.service
+  ├─ sleep 4 → curl 127.0.0.1:3000 (검증)
+  └─ 성공 시 완료
+```
+
+> **머지 직후 바로 안 끝나는 것이 정상입니다.** `deploy-ops` 는 dev 빌드를 기다립니다
+> (실측: v0.9.2 승격 시 20회 폴링 ≈ 5분).
+> 실패 메시지가 *"dev 빌드 이미지를 15분 내에 찾지 못했습니다"* 면 원인은 ops 가 아니라
+> **Test 또는 dev 빌드 실패**입니다 — `gh run list --workflow deploy.yml` 쪽 로그를 먼저 보세요.
 
 ### 6.2 배포 정책
 
@@ -548,8 +680,11 @@ git push main
 | --- | --- | --- |
 | **cancel-in-progress** | `false` (비활성) | `podman run --replace` 비원자성 → 취소 시 컨테이너 증발 [I-1] |
 | **재시도** | 수동 (자동 재시도 없음) | 실패 원인 파악 후 수동 개입 권장 |
-| **롤백** | 이전 커밋 SHA 태그 활용 | `GHCR` 에 모든 커밋의 이미지 보관 |
+| **롤백** | 환경 태그를 이전 SHA 에 재부착 (§4.3) | GHCR 에 모든 커밋의 `:<SHA>` 이미지 보관 |
 | **검증** | curl 직접 확인 (레디니스 프로브 없음) | 간단하고 명확한 방식 |
+| **환경 분기** | 러너 레이블 (`dev` / `ops`) | 브랜치를 나누지 않고 main 단일 유지 — 3인 팀에 브랜치 운영 부담 회피 |
+| **ops 승격** | 재빌드 없이 `:<SHA>` → `:latest` 재태깅 | dev·ops 가 동일 아티팩트를 공유해야 검증 의미가 성립 (§1.5) |
+| **운영 반영 경로** | `/release` **단독** | 버전 태그가 붙은 빌드만 ops 에 존재 → CHANGELOG 로 추적 가능 |
 
 ### 6.3 빌드 타임 요소
 
@@ -566,8 +701,11 @@ git push main
 ### Q1: 빠른 "재배포" 방법은?
 
 ```bash
-# 옵션 1: GitHub Actions에서 수동 실행
-# GitHub 리포 → Actions → Deploy FE to EC2 → Run workflow
+# 옵션 1: GitHub Actions에서 수동 실행 — ⚠️ dev 전용이며 Test 게이트를 우회한다
+# GitHub 리포 → Actions → "Deploy FE to dev EC2" → Run workflow
+#
+# ops 에는 수동 재배포 워크플로가 없다(release-please.yml 에 workflow_dispatch 미설정).
+# ops 를 되살리려면 박스에서 `systemctl --user restart airdeck-fe.service` 또는 §4.3 롤백.
 
 # 옵션 2: 박스에서 직접
 systemctl --user restart airdeck-fe.service
@@ -588,14 +726,16 @@ git log --oneline | head -5
 # 2. 그 SHA 태그로 바로 pull 시도 (deploy.yml 이 매 push 마다 :<SHA> 태그도 push 함. 없으면 pull 실패)
 podman pull ghcr.io/jh2305/airdeck:<SHA>
 
-# 3. 롤백 (임시 구동)
-podman run -d --replace --name airdeck-fe --network host \
-  -e HOSTNAME=127.0.0.1 --restart=always \
-  ghcr.io/jh2305/airdeck:<SHA>
+# 3. 롤백 — 환경 태그를 그 SHA 에 재부착하고 서비스 재시작 (§4.3 권장 방식)
+#    ⚠️ podman run 으로 직접 띄우지 말 것: systemd 유닛이 관리하던 컨테이너를 탈취해
+#       이후 systemctl restart 와 충돌한다. 부득이한 경우만 §4.4.
+podman tag ghcr.io/jh2305/airdeck:<SHA> ghcr.io/jh2305/airdeck:latest   # dev 박스면 :dev
+systemctl --user restart airdeck-fe.service
+curl -m5 -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/
 
 # 4. (영구적) git revert 후 정상 배포
 git revert <SHA>
-git push main  # 정상 배포 흐름 재개
+git push        # 정상 배포 흐름 재개 (dev). ops 반영은 이후 /release 로.
 ```
 
 ### Q4: nginx는 왜 self-signed 인증서를 쓰는가?
@@ -656,8 +796,8 @@ git push main  # 정상 배포 흐름 재개
 3. **systemd user 서비스 등록** (deploy/README.md §2-1)
 4. **GitHub Secrets** (deploy/README.md §3)
 5. **첫 배포** (deploy/README.md §4)
-6. **필요시 [I-5] nginx/SSL 점검**
+6. **필요시 nginx/SSL 점검** (§2.1 Cloudflare 에러 코드 표 · [I-7])
 
 ---
 
-**최종 수정:** 2026-07-01 (junghoon)
+**최종 수정:** 2026-08-10 (junghoon)

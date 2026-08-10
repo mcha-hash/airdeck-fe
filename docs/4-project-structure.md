@@ -431,7 +431,7 @@ src/
 `src/lib/api/client.ts` 의 `apiClient` 인스턴스:
 
 ```typescript
-- 베이스 URL: NEXT_PUBLIC_API_BASE_URL 환경 변수
+- 베이스 URL: `getBaseUrl()` (`src/lib/api/base-url.ts`) — NEXT_PUBLIC_API_BASE_URL 우선, 미설정 시 window.location.origin
 - 인증: HttpOnly 쿠키 자동 포함 (FE 코드 접근 불가)
 - 에러 처리: HTTP 실패 시 toast.error 자동 호출 (토스트 중복 호출 금지)
 - Timeout: 30초
@@ -534,7 +534,7 @@ public/                             # Next.js 정적 파일 서빙
 
 | 키                                | 용도                                                                          | 예시 / 비고                                 |
 | --------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL                                                    | `https://airdeck.pullsky.com`               |
+| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL. **로컬 개발 전용** — 배포 이미지는 주입하지 않고 `window.location.origin` 으로 폴백(`src/lib/api/base-url.ts`) | `https://dev-airdeck.pullsky.com` (**dev 기본**. 운영 도메인은 특별한 사유 없으면 금지) |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링)                               | Mapbox 계정에서 발급                        |
 | `NEXT_PUBLIC_APP_VERSION`         | 앱 버전 (package.json에서 자동 주입)                                          | `0.1.5` (next.config.ts에서 설정)           |
 | `NEXT_PUBLIC_BUILD_TIME`          | 빌드 시각 (ISO format, 각 배포마다 갱신)                                     | `2026-07-07T...Z` (next.config.ts에서 설정) |
