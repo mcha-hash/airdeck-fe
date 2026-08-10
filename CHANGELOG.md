@@ -2,6 +2,18 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.9.1](https://github.com/JH2305/AirDeck/compare/v0.9.0...v0.9.1) (2026-08-10)
+
+
+### 새 기능
+
+* 실적 조회 탭 신설 + 사용자 설정(테마·글자 크기) 실제 적용 ([3dbfdd8](https://github.com/JH2305/AirDeck/commit/3dbfdd82a94969bec78c1ff9a753b9e237177fef))
+
+
+### 버그 수정
+
+* **ui:** What's New 에 마크다운 별표가 그대로 노출되던 문제 ([9fcb015](https://github.com/JH2305/AirDeck/commit/9fcb01515bcb197d9c2a86ee68053d53d17971b6))
+
 ## [0.9.0](https://github.com/JH2305/AirDeck/compare/v0.1.10...v0.9.0) (2026-08-06)
 
 
