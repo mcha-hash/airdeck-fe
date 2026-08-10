@@ -313,7 +313,7 @@ export function OfpLegTable({
                   <th key={i} className={dHead}>
                     <div>{l.label}</div>
                     {/* leg_sequence 1..N (배열 순서 = BE 채번) + 최종 leg 표시 */}
-                    <div className="text-[10px] font-normal text-muted-foreground">
+                    <div className="text-xs font-normal text-muted-foreground">
                       {i === legs.length - 1
                         ? t({ ko: `Leg ${i + 1} · 최종`, en: `Leg ${i + 1} · Final` })
                         : `Leg ${i + 1}`}

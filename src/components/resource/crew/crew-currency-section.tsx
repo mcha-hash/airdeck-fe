@@ -20,6 +20,10 @@ import {
   type CurrencyStatus,
   type RecencyEvent,
 } from "@/lib/crew-currency";
+import {
+  NightHistoryList,
+  InstrumentHistoryList,
+} from "@/components/resource/crew/crew-currency-history";
 
 // 운항승무원 자격유지(Currency) — 법적 3요건 신호등 + 충족 카운트 + D-N.
 // 순수 표시 컴포넌트: data 가 있으면 렌더, 없으면 로딩/빈 상태.
@@ -37,9 +41,14 @@ interface CrewCurrencySectionProps {
   /**
    * 최근비행경험 카운트의 근거가 된 운항 목록 (buildRecencyEvents). 주면 카드 클릭 시
    * Popover 로 펼쳐진다. 스케줄을 조회하지 않는 화면은 생략 — 카드는 그대로 비대화형.
-   * 야간·계기는 일몰 판정·flightRule 이 BE 전용이라 근거 목록을 만들 수 없다.
    */
   events?: RecencyEvent[];
+  /**
+   * 주면 야간·계기 카드도 클릭 시 근거 목록 Popover 가 열린다. 두 목록은 창 길이가
+   * 서로 다르고(90일 / 6개월) 야간은 일출·일몰 조회까지 필요해, 팝오버가 열릴 때
+   * 자체적으로 조회한다(CrewCurrencyHistory). 미지정이면 종전대로 비대화형.
+   */
+  employeeNo?: string;
 }
 
 /** 자정 기준 D-N. currentUntil 없거나 파싱 불가면 null. */
@@ -103,8 +112,13 @@ const REQUIREMENTS: RequirementView[] = [
       ko: "180일 내 계기 6시간 + 계기접근 6회 이상",
       en: "≥6h instrument + ≥6 approaches in 180 days",
     },
-    count: (d) =>
-      `${fmtHours(d.instrument.hours)} · ${d.instrument.approaches}/${d.instrument.requiredApproaches}`,
+    // 헤드라인은 시간, 접근 횟수는 보조 줄로 — 다른 두 카드와 줄 구성을 맞춘다
+    // (보조 줄이 근거 목록 chevron 자리이기도 하다).
+    count: (d) => fmtHours(d.instrument.hours),
+    detail: (d) => ({
+      ko: `접근 ${d.instrument.approaches}/${d.instrument.requiredApproaches}`,
+      en: `Appr ${d.instrument.approaches}/${d.instrument.requiredApproaches}`,
+    }),
     status: (d, today) => deriveCurrencyStatus(d.instrument, today),
     until: (d) => d.instrument.currentUntil,
   },
@@ -113,6 +127,21 @@ const REQUIREMENTS: RequirementView[] = [
 /** 카드 공통 클래스 — 배지 행을 mt-auto 로 하단 고정하려면 flex + gap(space-y 는 특이도로 덮음). */
 const CARD_CLASS =
   "rounded-md border p-2 bg-muted/30 flex flex-col gap-1.5";
+
+/**
+ * 근거 목록 행 클릭 시 새 탭에서 해당 운항 스케줄로 이동한다(Popover 는 열린 채 유지).
+ * 호스트 화면 중 하나가 Dialog 내부라 같은 탭 이동은 컨텍스트를 잃는다
+ * (crew-schedule-detail-panel.tsx 의 스케줄 탭과 동일한 이유로 새 탭을 쓴다).
+ */
+function openScheduleTab(scheduleId: string, date: string): void {
+  window.open(
+    `/schedule?id=${encodeURIComponent(scheduleId)}${
+      date ? `&date=${encodeURIComponent(date)}` : ""
+    }`,
+    "_blank",
+    "noopener,noreferrer",
+  );
+}
 
 /** 산입 표기 — "이·착", "착", 미산입은 "—". 횟수가 2 이상이면 숫자 병기. */
 function contributionLabel(e: RecencyEvent, ko: boolean): string {
@@ -149,7 +178,7 @@ function RecencyHistoryList({
             en: `Takeoffs/landings, last ${windowDays} days`,
           })}
         </p>
-        <p className="text-[11px] text-muted-foreground font-mono">
+        <p className="text-xs text-muted-foreground font-mono">
           {ko
             ? `이륙 ${takeoffs} · 착륙 ${landings}`
             : `T/O ${takeoffs} · LDG ${landings}`}
@@ -165,36 +194,57 @@ function RecencyHistoryList({
         </p>
       ) : (
         <ul className="divide-y">
-          {events.map((e) => (
-            <li
-              key={e.id}
-              className="px-3 py-1.5 flex items-center gap-2 text-xs"
-            >
-              <span className="font-mono text-muted-foreground shrink-0">
-                {e.date.slice(5)}
-              </span>
-              <span className="font-mono shrink-0">{e.scheduleNo || "-"}</span>
-              <span className="font-mono text-muted-foreground truncate">
-                {e.route}
-              </span>
-              <span className="ml-auto shrink-0 flex items-center gap-1">
-                {e.assumed && (
-                  <span className="text-[10px] text-muted-foreground">
-                    {t({ ko: "미기재", en: "unrecorded" })}
-                  </span>
-                )}
-                <span
-                  className={
-                    e.takeoffs > 0 || e.landings > 0
-                      ? "font-mono font-medium"
-                      : "font-mono text-muted-foreground"
-                  }
-                >
-                  {contributionLabel(e, ko)}
+          {events.map((e) => {
+            const scheduleId = e.scheduleId;
+            const rowContent = (
+              <>
+                <span className="font-mono text-muted-foreground shrink-0">
+                  {e.date.slice(5)}
                 </span>
-              </span>
-            </li>
-          ))}
+                <span className="font-mono shrink-0">{e.scheduleNo || "-"}</span>
+                <span className="font-mono text-muted-foreground truncate">
+                  {e.route}
+                </span>
+                <span className="ml-auto shrink-0 flex items-center gap-1">
+                  {e.assumed && (
+                    <span className="text-xs text-muted-foreground">
+                      {t({ ko: "미기재", en: "unrecorded" })}
+                    </span>
+                  )}
+                  <span
+                    className={
+                      e.takeoffs > 0 || e.landings > 0
+                        ? "font-mono font-medium"
+                        : "font-mono text-muted-foreground"
+                    }
+                  >
+                    {contributionLabel(e, ko)}
+                  </span>
+                </span>
+              </>
+            );
+            return (
+              <li key={e.id}>
+                {scheduleId ? (
+                  <button
+                    type="button"
+                    onClick={() => openScheduleTab(scheduleId, e.date)}
+                    aria-label={t({
+                      ko: `${e.date} ${e.scheduleNo || "-"} 운항 상세로 이동`,
+                      en: `Open flight detail for ${e.scheduleNo || e.date}`,
+                    })}
+                    className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-left hover:bg-muted/60 transition-colors"
+                  >
+                    {rowContent}
+                  </button>
+                ) : (
+                  <div className="px-3 py-1.5 flex items-center gap-2 text-xs">
+                    {rowContent}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -205,10 +255,34 @@ export function CrewCurrencySection({
   data,
   loading,
   events,
+  employeeNo,
 }: CrewCurrencySectionProps) {
   const { t } = useLanguage();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+
+  // 야간·계기 근거 목록의 Popover 본문. 카드마다 창 길이·조회 대상이 달라 분기한다.
+  const historyContent = (key: RequirementView["key"]) => {
+    if (!data || !employeeNo) return null;
+    if (key === "nightFlight") {
+      return (
+        <NightHistoryList
+          employeeNo={employeeNo}
+          windowDays={data.nightFlight.windowDays}
+          takeoffs={data.nightFlight.takeoffs}
+          landings={data.nightFlight.landings}
+        />
+      );
+    }
+    return (
+      <InstrumentHistoryList
+        employeeNo={employeeNo}
+        windowMonths={Math.round(data.instrument.windowDays / 30)}
+        hours={data.instrument.hours}
+        approaches={data.instrument.approaches}
+      />
+    );
+  };
 
   return (
     <div className="rounded-lg border p-3 space-y-3 bg-card">
@@ -241,8 +315,10 @@ export function CrewCurrencySection({
         {REQUIREMENTS.map((r) => {
           const status = data ? r.status(data, today) : undefined;
           const left = data ? daysLeft(r.until(data)) : null;
-          // 근거 목록은 최근비행경험만 — 야간·계기는 일몰 판정·flightRule 이 BE 전용이라 못 만든다.
-          const interactive = r.key === "recentFlight" && !!data && !!events;
+          // 최근비행경험은 부모가 넘긴 events, 야간·계기는 employeeNo 로 자체 조회한다.
+          const interactive =
+            !!data &&
+            (r.key === "recentFlight" ? !!events : !!employeeNo);
 
           const body = (
             <>
@@ -263,7 +339,7 @@ export function CrewCurrencySection({
                     {r.count(data)}
                   </p>
                   {r.detail && (
-                    <p className="text-[11px] text-muted-foreground font-mono leading-tight flex items-center gap-0.5">
+                    <p className="text-xs text-muted-foreground font-mono leading-tight flex items-center gap-0.5">
                       <span className="truncate">{t(r.detail(data))}</span>
                       {interactive && (
                         <ChevronRight className="h-3 w-3 shrink-0" />
@@ -279,7 +355,7 @@ export function CrewCurrencySection({
                       />
                     )}
                     {status !== "EXPIRED" && left != null && left >= 0 && (
-                      <span className="text-[11px] text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         D-{left}
                       </span>
                     )}
@@ -293,7 +369,7 @@ export function CrewCurrencySection({
             </>
           );
 
-          if (r.key === "recentFlight" && data && events) {
+          if (interactive && data) {
             return (
               <Popover key={r.key}>
                 <PopoverTrigger asChild>
@@ -301,20 +377,24 @@ export function CrewCurrencySection({
                     type="button"
                     className={`${CARD_CLASS} text-left hover:bg-muted/60 transition-colors`}
                     aria-label={t({
-                      ko: "최근비행경험 이력 보기",
-                      en: "View recent flight history",
+                      ko: `${t(r.label)} 이력 보기`,
+                      en: `View ${t(r.label)} history`,
                     })}
                   >
                     {body}
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-80 p-0">
-                  <RecencyHistoryList
-                    events={events}
-                    windowDays={data.recentFlight.windowDays}
-                    takeoffs={data.recentFlight.takeoffs}
-                    landings={data.recentFlight.landings}
-                  />
+                  {r.key === "recentFlight" && events ? (
+                    <RecencyHistoryList
+                      events={events}
+                      windowDays={data.recentFlight.windowDays}
+                      takeoffs={data.recentFlight.takeoffs}
+                      landings={data.recentFlight.landings}
+                    />
+                  ) : (
+                    historyContent(r.key)
+                  )}
                 </PopoverContent>
               </Popover>
             );
@@ -329,7 +409,7 @@ export function CrewCurrencySection({
       </div>
 
       {!data && !loading && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {t({
             ko: "BE 연동 대기 — 자격유지 산출 엔드포인트 반영 후 표시됩니다.",
             en: "Awaiting backend — shown once the currency endpoint is available.",

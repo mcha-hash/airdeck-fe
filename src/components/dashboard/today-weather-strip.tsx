@@ -675,7 +675,7 @@ function WindLane({
             </span>
             {/* 돌풍 슬롯 — 평균보다 5kt 이상 강할 때만 G## (METAR 관례), amber 강조 */}
             {!isCalm && p.windGust >= p.windSpeed + WIND_GUST_DELTA_KT && (
-              <span className="text-[10px] leading-none tabular-nums text-amber-600 dark:text-amber-400">
+              <span className="text-xs leading-none tabular-nums text-amber-600 dark:text-amber-400">
                 G{Math.round(p.windGust)}
               </span>
             )}

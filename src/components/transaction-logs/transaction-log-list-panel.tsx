@@ -313,7 +313,7 @@ export function TransactionLogListPanel({
                 : ""}
             </span>
             {typeof refetchIntervalMs === "number" && refetchIntervalMs > 0 && (
-              <span className="text-[11px]" title={t({
+              <span className="text-xs" title={t({
                 ko: `${Math.round(refetchIntervalMs / 1000)}초 마다 자동 갱신`,
                 en: `Auto-refresh every ${Math.round(refetchIntervalMs / 1000)}s`,
               })}>

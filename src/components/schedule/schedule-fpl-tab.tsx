@@ -1726,13 +1726,13 @@ export function ScheduleFplTab({
                                 field.unitHint,
                               );
                               return hint ? (
-                                <p className="text-[11px] text-muted-foreground font-mono">
+                                <p className="text-xs text-muted-foreground font-mono">
                                   {hint}
                                 </p>
                               ) : null;
                             })()}
                           {field.derived && (
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {t({
                                 ko: "기본 탭의 비행 규칙과 동기화됨 (여기선 편집 불가)",
                                 en: "Synced from Basic tab (read-only here)",

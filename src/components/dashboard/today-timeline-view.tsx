@@ -380,7 +380,7 @@ function TimelineHeader({
       <div className="relative h-9">
         {sunriseLeftPct !== null && sunriseLabel && (
           <span
-            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm transition-[left] duration-500 ease-out"
+            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-xs font-semibold tabular-nums text-white shadow-sm transition-[left] duration-500 ease-out"
             style={{ left: `${sunriseLeftPct}%`, backgroundColor: SUNRISE_COLOR }}
           >
             {sunriseLabel}
@@ -388,7 +388,7 @@ function TimelineHeader({
         )}
         {sunsetLeftPct !== null && sunsetLabel && (
           <span
-            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-[10px] font-semibold tabular-nums text-white shadow-sm transition-[left] duration-500 ease-out"
+            className="absolute top-0 -translate-x-1/2 rounded-sm px-1 py-px text-xs font-semibold tabular-nums text-white shadow-sm transition-[left] duration-500 ease-out"
             style={{ left: `${sunsetLeftPct}%`, backgroundColor: SUNSET_COLOR }}
           >
             {sunsetLabel}
@@ -598,7 +598,7 @@ function FlightBarView({
           {/* Link 에 overflow-hidden 이 걸려 있어 막대 밖으로 못 빼므로 안쪽 우상단에 배치. */}
           {unconfirmed && (
             <span
-              className="absolute top-0 right-0.5 text-[10px] font-bold leading-none text-destructive"
+              className="absolute top-0 right-0.5 text-xs font-bold leading-none text-destructive"
               aria-hidden
             >
               !

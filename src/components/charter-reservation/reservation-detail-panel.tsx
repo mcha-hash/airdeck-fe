@@ -1718,7 +1718,7 @@ export function ReservationDetailPanel({
                                     <span className="text-foreground">
                                       {row.flightDate ?? "-"}
                                     </span>
-                                    <span className="text-[11px] font-mono text-muted-foreground">
+                                    <span className="text-xs font-mono text-muted-foreground">
                                       {row.label}
                                     </span>
                                   </div>
@@ -1754,7 +1754,7 @@ export function ReservationDetailPanel({
                                         {row.aircraftReg}
                                       </span>
                                       {row.aircraftModel ? (
-                                        <span className="text-[11px] text-muted-foreground">
+                                        <span className="text-xs text-muted-foreground">
                                           {row.aircraftModel}
                                         </span>
                                       ) : null}
@@ -1821,7 +1821,7 @@ export function ReservationDetailPanel({
                                     {row.past ? (
                                       <Badge
                                         variant="outline"
-                                        className="bg-muted text-muted-foreground border-border text-[10px] shrink-0"
+                                        className="bg-muted text-muted-foreground border-border text-xs shrink-0"
                                       >
                                         {t({ ko: "지남", en: "Past" })}
                                       </Badge>

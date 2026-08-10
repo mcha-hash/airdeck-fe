@@ -53,6 +53,7 @@ import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-
 import { CrewCurrencySection } from "@/components/resource/crew/crew-currency-section";
 import { buildRecencyEvents } from "@/lib/crew-currency";
 import { CrewDutyLimitsSection } from "@/components/resource/crew/crew-duty-limits-section";
+import { CrewPerformanceTab } from "@/components/crew-schedule/crew-performance-tab";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -723,7 +724,7 @@ export function CrewScheduleDetailPanel({
         className="flex-1 min-h-0 flex flex-col overflow-hidden"
       >
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible md:grid md:grid-cols-6">
+          <TabsList className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible md:grid md:grid-cols-7">
             <TabsTrigger value="profile">
               {t({ ko: "프로필", en: "Profile" })}
             </TabsTrigger>
@@ -740,6 +741,9 @@ export function CrewScheduleDetailPanel({
                   {assignedSchedules.length}
                 </Badge>
               )}
+            </TabsTrigger>
+            <TabsTrigger value="performance">
+              {t({ ko: "실적 조회", en: "Performance" })}
             </TabsTrigger>
             <TabsTrigger value="documents">
               {t({ ko: "문서", en: "Documents" })}
@@ -1425,6 +1429,7 @@ export function CrewScheduleDetailPanel({
               data={currencyQuery.data}
               loading={currencyQuery.isLoading}
               events={recencyEvents}
+              employeeNo={empNo}
             />
           </TabsContent>
 
@@ -1667,7 +1672,7 @@ export function CrewScheduleDetailPanel({
                                     <span className="text-foreground">
                                       {s.flightDate ?? "-"}
                                     </span>
-                                    <span className="text-[11px] font-mono text-muted-foreground">
+                                    <span className="text-xs font-mono text-muted-foreground">
                                       {s.scheduleNo ?? s.id ?? "-"}
                                     </span>
                                   </div>
@@ -1726,7 +1731,7 @@ export function CrewScheduleDetailPanel({
                                     {past ? (
                                       <Badge
                                         variant="outline"
-                                        className="bg-muted text-muted-foreground border-border text-[10px] shrink-0"
+                                        className="bg-muted text-muted-foreground border-border text-xs shrink-0"
                                       >
                                         {t({ ko: "지남", en: "Past" })}
                                       </Badge>
@@ -1800,6 +1805,13 @@ export function CrewScheduleDetailPanel({
 
           {/* Tab: Documents — 인증서 2종 (career / experience certificate) PDF 업로드 통합.
               BE 데이터 엔티티 없음 → 외부에서 만든 PDF 업로드만 가능 (Make PDF 없음). */}
+          {/* Tab: 실적 조회 — 기간 입력 → 편조된 종결(FINISHED/CANCELED) 운항 집계.
+              BE 운항이력 API 는 승무원 필터가 없고 목록 응답의 crews 가 전건 null 이라
+              운항스케줄을 기간으로 받아 crewId 로 거른다. */}
+          <TabsContent value="performance" className="p-4 mt-0">
+            <CrewPerformanceTab employeeNo={empNo} />
+          </TabsContent>
+
           <TabsContent value="documents" className="p-4 mt-0 space-y-3">
             {/* 종류 select + 액션 바 */}
             <div className="flex items-center justify-between gap-2 flex-wrap">

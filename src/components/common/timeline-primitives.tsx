@@ -301,18 +301,18 @@ export function RouteCodesFit({ dep, arr }: { dep: string; arr: string }) {
   return (
     <div className="absolute inset-0 pointer-events-none" aria-hidden>
       {/* dep 영역 — 좌측 */}
-      <div className="absolute top-0 bottom-[5px] left-0 w-[14px] flex items-center justify-center bg-foreground/5 border-r border-border/40 rounded-l-sm">
+      <div className="absolute top-0 bottom-[5px] left-0 w-[calc(14px*var(--font-scale,1))] flex items-center justify-center bg-foreground/5 border-r border-border/40 rounded-l-sm">
         <span
-          className="text-[10px] font-mono leading-none whitespace-nowrap text-foreground/80"
+          className="text-xs font-mono leading-none whitespace-nowrap text-foreground/80"
           style={{ writingMode: "vertical-rl" }}
         >
           {dep}
         </span>
       </div>
       {/* arr 영역 — 우측 */}
-      <div className="absolute top-0 bottom-[5px] right-0 w-[14px] flex items-center justify-center bg-foreground/5 border-l border-border/40 rounded-r-sm">
+      <div className="absolute top-0 bottom-[5px] right-0 w-[calc(14px*var(--font-scale,1))] flex items-center justify-center bg-foreground/5 border-l border-border/40 rounded-r-sm">
         <span
-          className="text-[10px] font-mono leading-none whitespace-nowrap text-foreground/80"
+          className="text-xs font-mono leading-none whitespace-nowrap text-foreground/80"
           style={{ writingMode: "sideways-lr" }}
         >
           {arr}
@@ -410,18 +410,18 @@ export function BarCallsignLabel({
       ref={containerRef}
       className={cn(
         "absolute top-0 bottom-[5px] flex items-center justify-center pointer-events-none overflow-hidden",
-        hasSidePanels ? "inset-x-[14px]" : "inset-x-0",
+        hasSidePanels ? "inset-x-[calc(14px*var(--font-scale,1))]" : "inset-x-0",
       )}
       aria-hidden
     >
       {mode === "horizontal" && (
-        <span className="text-[10px] font-bold leading-none text-foreground whitespace-nowrap">
+        <span className="text-xs font-bold leading-none text-foreground whitespace-nowrap">
           {text}
         </span>
       )}
       {mode === "vertical" && (
         <span
-          className="text-[10px] font-bold leading-none text-foreground whitespace-nowrap"
+          className="text-xs font-bold leading-none text-foreground whitespace-nowrap"
           // sideways-lr: 글자가 반시계 90° 회전 → 아래에서 위로 읽힘
           style={{ writingMode: "sideways-lr" }}
         >

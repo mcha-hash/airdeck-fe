@@ -2507,7 +2507,7 @@ export function CrewScheduleTimelineView({
                                       }}
                                     >
                                       {labelOk.has(seg.key) && (
-                                        <span className="text-[10px] font-medium text-muted-foreground/80 whitespace-nowrap px-1">
+                                        <span className="text-xs font-medium text-muted-foreground/80 whitespace-nowrap px-1">
                                           {t({
                                             ko: `${seg.hours}시간 휴식`,
                                             en: `${seg.hours}h rest`,
@@ -3175,7 +3175,7 @@ export function CrewScheduleTimelineView({
                                                           className={cn(
                                                             // 블록 아래로 튀어나온 네모 탭 — 테두리는 아래쪽에만. 글자를 블록 하단 모서리에
                                                             // 바로 붙이기 위해 세로 중앙정렬 대신 글자 높이에 맞춰 컴팩트하게(빈 공간 제거).
-                                                            "pointer-events-auto inline-block px-1 pb-0 rounded-b-sm text-[10px] font-bold leading-none border-0 border-b-2",
+                                                            "pointer-events-auto inline-block px-1 pb-0 rounded-b-sm text-xs font-bold leading-none border-0 border-b-2",
                                                             missionCfg.color,
                                                             tabBg,
                                                           )}

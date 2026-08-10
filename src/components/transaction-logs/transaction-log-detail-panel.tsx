@@ -156,12 +156,12 @@ export function TransactionLogDetailPanel({
                         <div className="text-xs font-mono font-semibold text-foreground flex items-center gap-2">
                           <span>{key}</span>
                           {isNew && (
-                            <span className="text-[10px] uppercase font-medium text-success">
+                            <span className="text-xs uppercase font-medium text-success">
                               {t({ ko: "신규", en: "New" })}
                             </span>
                           )}
                           {same && (
-                            <span className="text-[10px] uppercase font-medium text-muted-foreground">
+                            <span className="text-xs uppercase font-medium text-muted-foreground">
                               {t({ ko: "동일", en: "Same" })}
                             </span>
                           )}
@@ -264,7 +264,7 @@ export function TransactionLogDetailPanel({
                           </span>
                         )}
                         {isCurrent && (
-                          <span className="ml-auto text-[10px] font-medium text-primary uppercase">
+                          <span className="ml-auto text-xs font-medium text-primary uppercase">
                             {t({ ko: "현재", en: "Current" })}
                           </span>
                         )}

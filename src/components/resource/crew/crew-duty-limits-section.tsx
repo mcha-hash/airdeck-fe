@@ -76,7 +76,7 @@ export function CrewDutyLimitsSection({
       </div>
 
       {data?.referenceDate && (
-        <p className="text-[11px] text-muted-foreground -mt-1">
+        <p className="text-xs text-muted-foreground -mt-1">
           {t({ ko: "기준일", en: "As of" })}{" "}
           <span className="font-mono">{data.referenceDate}</span>
         </p>

@@ -1944,7 +1944,7 @@ export function FleetScheduleTimelineView({
                           data-aircraft-regno={regNo}
                           data-day-date={dateStr}
                           className={cn(
-                            "relative border-r last:border-r-0 border-b h-20 transition-colors",
+                            "relative border-r last:border-r-0 border-b min-h-20 transition-colors",
                             highlightTarget && !drag?.hoverInvalid
                               ? "bg-primary/10 ring-1 ring-primary/40 ring-inset"
                               : highlightTarget && drag?.hoverInvalid

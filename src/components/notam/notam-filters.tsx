@@ -199,7 +199,7 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
   );
 
   const countBadge = activeCount > 0 && (
-    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-semibold text-primary-foreground tabular-nums">
+    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none font-semibold text-primary-foreground tabular-nums">
       {activeCount}
     </span>
   );

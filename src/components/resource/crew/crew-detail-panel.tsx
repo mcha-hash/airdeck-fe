@@ -866,6 +866,7 @@ export function CrewDetailPanel({
                     data={currencyQuery.data}
                     loading={currencyQuery.isLoading}
                     events={recencyEvents}
+                    employeeNo={crewMember?.id}
                   />
                 )}
 

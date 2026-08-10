@@ -3,10 +3,21 @@
 import { Button } from "@/components/ui/button";
 import { useTheme } from "./theme-provider";
 import { useLanguage } from "./language-provider";
+import { useUpdateUserSetting } from "@/services/user-settings";
 
 export function ThemeToggle() {
-  const { toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { t } = useLanguage();
+  // 테마의 권위값은 사용자 설정(displayTheme) 이다 — 토글도 설정을 갱신해야
+  // 재접속·다른 기기에서 유지되고 설정 화면과 어긋나지 않는다.
+  // PUT 은 부분 갱신이라(user-settings-form 컨벤션) 다른 설정은 건드리지 않는다.
+  const updateSetting = useUpdateUserSetting();
+
+  const handleToggle = () => {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next); // 낙관적 반영 — 저장을 기다리지 않는다
+    updateSetting.mutate({ displayTheme: next });
+  };
 
   // 아이콘 분기를 React theme state 가 아니라 <html>.dark 클래스(=인라인 스크립트가
   // 페인트 전 확정)에 위임한다. 두 svg 를 모두 렌더하고 dark: 변형으로 표시 전환 →
@@ -15,7 +26,7 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      onClick={toggleTheme}
+      onClick={handleToggle}
       aria-label={t({ ko: "테마 전환", en: "Toggle theme" })}
     >
       {/* light: 다크로 전환 → 달 아이콘 */}

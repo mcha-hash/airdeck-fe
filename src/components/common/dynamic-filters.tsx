@@ -419,7 +419,7 @@ export function DynamicFilters({
             <Filter className="h-3.5 w-3.5 shrink-0" />
             <span>{t({ ko: "필터", en: "Filters" })}</span>
             {activeFilterCount > 0 && (
-              <span className="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] font-semibold h-4 min-w-4 px-1 leading-none tabular-nums">
+              <span className="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold h-4 min-w-4 px-1 leading-none tabular-nums">
                 {activeFilterCount}
               </span>
             )}

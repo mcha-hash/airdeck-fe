@@ -578,7 +578,7 @@ export function FleetDetailPanel({
                       />
                       {typeof formData.cruiseSpeedKt === "number" &&
                         formData.cruiseSpeedKt > 0 && (
-                          <p className="text-[11px] text-muted-foreground font-mono">
+                          <p className="text-xs text-muted-foreground font-mono">
                             ≈ {ktToKmh(formData.cruiseSpeedKt)} km/h
                           </p>
                         )}

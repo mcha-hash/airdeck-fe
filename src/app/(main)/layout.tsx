@@ -2,6 +2,7 @@ import { AppLNB } from "@/components/layout/app-lnb";
 import { AppHeader } from "@/components/layout/app-header";
 import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
 import { FontScaleApplier } from "@/components/layout/font-scale-applier";
+import { ThemeApplier } from "@/components/layout/theme-applier";
 import { AuthGate } from "@/components/layout/auth-gate";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { WhatsNewDialog } from "@/components/common/whats-new-dialog";
@@ -22,6 +23,8 @@ export default function MainLayout({
         <KeyboardShortcuts />
         {/* 사용자 글자 크기 설정을 앱 전역 텍스트 스케일로 적용 (인증 영역 한정) */}
         <FontScaleApplier />
+        {/* 사용자 테마 설정(displayTheme) 적용 — system 이면 OS 설정을 따른다 (인증 영역 한정) */}
+        <ThemeApplier />
         <WhatsNewDialog entries={changelogEntries} />
         <AppLNB />
         <SidebarInset className="flex flex-col h-full overflow-hidden">

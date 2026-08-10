@@ -135,6 +135,8 @@ export interface RecencyEvent {
   landings: number;
   /** 수행자 미기재라 레거시 규칙(탑승 전원 1회)으로 산입된 건 */
   assumed: boolean;
+  /** 원본 스케줄 UUID(`s.id`) — 폴백 없음. 없으면 해당 운항으로 이동 불가. */
+  scheduleId?: string;
 }
 
 /**
@@ -188,6 +190,7 @@ export function buildRecencyEvents(
         takeoffs: performedCount(s.takeoffBy, s.takeoffCount, employeeNo),
         landings: performedCount(s.landingBy, s.landingCount, employeeNo),
         assumed: !s.takeoffBy || !s.landingBy,
+        scheduleId: s.id,
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -345,4 +348,185 @@ export function bucketCurrency(items: CrewCurrencyAttentionItem[]): {
     else warning += 1;
   }
   return { total: items.length, expired, warning };
+}
+
+// ── 야간(②)·계기(③) 이력 — 카운트의 근거가 된 운항 목록 ──────────────────────
+//
+// BE 산출 규칙을 그대로 재현한다(2026-08-10 실데이터 대조로 일치 확인):
+//  · 계기: flightRule 이 I/Y/Z 인 완료 leg 를 접근 1회로 세고, 그 비행시간을 합산.
+//          swagger InstrumentStatus "실제 계기비행 시간 (I/Y/Z leg 합)" / "실제 계기접근 횟수 (I/Y/Z leg 수)".
+//          탑승 전원 산정 — 이착륙 수행자와 무관하다.
+//  · 야간: 이착륙 시각이 그 지점·그 날짜의 일출 전이거나 일몰 후이면 야간.
+//          횟수 귀속은 ①과 같은 수행자 기준(performedCount).
+
+/** BE 가 계기접근으로 세는 flightRule 값. */
+export const INSTRUMENT_FLIGHT_RULES = ["I", "Y", "Z"] as const;
+
+/** 계기 창 내 운항 1건. */
+export interface InstrumentEvent {
+  id: string;
+  date: string;
+  scheduleNo: string;
+  route: string;
+  /** I / Y / Z */
+  flightRule: string;
+  /** 그 leg 의 비행시간(분). 미기재면 0. */
+  minutes: number;
+  /** 원본 스케줄 UUID(`s.id`) — 폴백 없음. 없으면 해당 운항으로 이동 불가. */
+  scheduleId?: string;
+}
+
+/** 야간 판정 대상 운항 1건 — 야간 여부는 일출/일몰을 받아온 뒤 결정한다. */
+export interface NightCandidate {
+  id: string;
+  date: string;
+  scheduleNo: string;
+  route: string;
+  /** "HH:mm" — 없으면 빈 문자열 */
+  atd: string;
+  ata: string;
+  departureHeliportId: string;
+  arrivalHeliportId: string;
+  /** 본인에게 산입될 이륙·착륙 횟수 (야간으로 판정된 경우에만 실제 산입) */
+  takeoffs: number;
+  landings: number;
+  assumed: boolean;
+  /** 원본 스케줄 UUID(`s.id`) — 폴백 없음. 없으면 해당 운항으로 이동 불가. */
+  scheduleId?: string;
+}
+
+/** 창 시작일 계산 — asOf 에서 days 만큼 뺀 날 0시. */
+function windowStart(asOf: Date, days: number): Date {
+  const from = new Date(asOf);
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - days);
+  return from;
+}
+
+/** 본인이 탑승한 완료 운항만, 창 안으로 좁힌다. */
+function crewFinishedInWindow(
+  schedules: Schedule[],
+  employeeNo: string,
+  from: Date,
+  to: Date,
+): Schedule[] {
+  return schedules
+    .filter((s) => (s.status ?? "").toUpperCase() === "FINISHED")
+    .filter((s) => (s.crew ?? []).some((c) => c.crewId === employeeNo))
+    .filter((s) => {
+      if (!s.flightDate) return false;
+      const d = new Date(`${s.flightDate}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return false;
+      return d >= from && d <= to;
+    });
+}
+
+function routeOf(s: Schedule): string {
+  const dep = s.departureHeliportId ?? "";
+  const arr = s.arrivalHeliportId ?? "";
+  return dep && arr ? `${dep}/${arr}` : dep || arr || "-";
+}
+
+/** BE LocalTime("HH:mm:ss")을 "HH:mm" 으로. 없으면 빈 문자열. */
+function hhmm(v: string | undefined): string {
+  return v ? v.slice(0, 5) : "";
+}
+
+/**
+ * 계기비행(③) 카운트의 근거 목록. 창은 개월 단위(BE windowMonths, 기본 6).
+ * 시간 합계는 표시용으로만 쓰고 충족 판정은 BE 값을 따른다 — BE 가 소수 1자리로 반올림해
+ * 분 단위 재계산과 미세하게 어긋날 수 있다(실측: 15분 → FE 0.25h vs BE 0.3h).
+ */
+export function buildInstrumentEvents(
+  schedules: Schedule[],
+  employeeNo: string,
+  windowMonths = 6,
+  asOf: Date = startOfToday(),
+): InstrumentEvent[] {
+  if (!employeeNo) return [];
+  const to = new Date(asOf);
+  to.setHours(0, 0, 0, 0);
+  const from = new Date(to);
+  from.setMonth(from.getMonth() - windowMonths);
+
+  return crewFinishedInWindow(schedules, employeeNo, from, to)
+    .filter((s) =>
+      (INSTRUMENT_FLIGHT_RULES as readonly string[]).includes(
+        (s.flightRule ?? "").toUpperCase(),
+      ),
+    )
+    .map((s) => ({
+      id: s.id ?? s.scheduleNo ?? `${s.flightDate}-${routeOf(s)}`,
+      date: s.flightDate ?? "",
+      scheduleNo: s.scheduleNo ?? "",
+      route: routeOf(s),
+      flightRule: (s.flightRule ?? "").toUpperCase(),
+      minutes: s.flightTimeMinutes ?? 0,
+      scheduleId: s.id,
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * 야간비행(②) 판정 후보 — 창 내 완료 운항 전부. 이착륙 시각·지점을 함께 넘겨
+ * 호출부가 일출/일몰을 조회한 뒤 야간 여부를 확정한다.
+ */
+export function buildNightCandidates(
+  schedules: Schedule[],
+  employeeNo: string,
+  windowDays = 90,
+  asOf: Date = startOfToday(),
+): NightCandidate[] {
+  if (!employeeNo) return [];
+  const to = new Date(asOf);
+  to.setHours(0, 0, 0, 0);
+  const from = windowStart(to, windowDays);
+
+  return crewFinishedInWindow(schedules, employeeNo, from, to)
+    .map((s) => ({
+      id: s.id ?? s.scheduleNo ?? `${s.flightDate}-${routeOf(s)}`,
+      date: s.flightDate ?? "",
+      scheduleNo: s.scheduleNo ?? "",
+      route: routeOf(s),
+      atd: hhmm(s.atd),
+      ata: hhmm(s.ata),
+      departureHeliportId: s.departureHeliportId ?? "",
+      arrivalHeliportId: s.arrivalHeliportId ?? "",
+      takeoffs: performedCount(s.takeoffBy, s.takeoffCount, employeeNo),
+      landings: performedCount(s.landingBy, s.landingCount, employeeNo),
+      assumed: !s.takeoffBy || !s.landingBy,
+      scheduleId: s.id,
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * 시각이 야간인가 — 일출 전이거나 일몰 후. 시각이나 일출/일몰을 모르면 null(판정 불가).
+ * "HH:mm" 문자열 비교로 충분하다(둘 다 같은 로컬 타임존, 제로패딩 고정폭).
+ */
+export function isNightTime(
+  time: string,
+  sun: { sunrise: string | null; sunset: string | null } | undefined,
+): boolean | null {
+  if (!time || !sun?.sunrise || !sun?.sunset) return null;
+  return time < sun.sunrise || time > sun.sunset;
+}
+
+/**
+ * 야간 이착륙 산입 — **야간 AND 본인 수행** 둘 다 만족해야 센다.
+ * 야간이어도 타인이 수행했으면 0 이다(BE 도 같은 조합으로 센다 — 야간 실적 보유
+ * 승무원 10명 전수 대조로 확인, 2026-08-10). 일출/일몰을 모르면 unknown.
+ */
+export function nightContribution(
+  candidate: Pick<NightCandidate, "atd" | "ata" | "takeoffs" | "landings">,
+  sunAtDeparture: { sunrise: string | null; sunset: string | null } | undefined,
+  sunAtArrival: { sunrise: string | null; sunset: string | null } | undefined,
+): { takeoffs: number; landings: number; unknown: boolean } {
+  const nightTakeoff = isNightTime(candidate.atd, sunAtDeparture);
+  const nightLanding = isNightTime(candidate.ata, sunAtArrival);
+  return {
+    takeoffs: nightTakeoff === true ? candidate.takeoffs : 0,
+    landings: nightLanding === true ? candidate.landings : 0,
+    unknown: nightTakeoff === null || nightLanding === null,
+  };
 }

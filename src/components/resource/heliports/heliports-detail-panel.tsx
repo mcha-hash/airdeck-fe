@@ -1052,7 +1052,7 @@ export function HeliportsDetailPanel({
                         className="h-9 text-sm font-mono"
                       />
                       {typeof formData.elevationFt === "number" && (
-                        <p className="text-[11px] text-muted-foreground font-mono">
+                        <p className="text-xs text-muted-foreground font-mono">
                           ≈ {ftToM(formData.elevationFt)} m
                         </p>
                       )}

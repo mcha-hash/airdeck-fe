@@ -739,7 +739,7 @@ export function CrewAssignMiniDialog({
                             <Badge
                               variant="outline"
                               className={cn(
-                                "h-4 px-1 font-mono text-[10px] leading-none",
+                                "h-4 px-1 font-mono text-xs leading-none",
                                 getStatusConfig(MISSION_TYPE, k).color,
                               )}
                             >
@@ -821,7 +821,7 @@ export function CrewAssignMiniDialog({
                             <Badge
                               variant="outline"
                               className={cn(
-                                "h-4 px-1 font-mono text-[10px] leading-none",
+                                "h-4 px-1 font-mono text-xs leading-none",
                                 getStatusConfig(MISSION_TYPE, k).color,
                               )}
                             >

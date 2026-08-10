@@ -6,6 +6,10 @@ import {
   bucketCurrency,
   fromApiCrewCurrency,
   buildRecencyEvents,
+  buildInstrumentEvents,
+  buildNightCandidates,
+  isNightTime,
+  nightContribution,
   performedCount,
   CURRENCY_WARN_DAYS,
   type CrewCurrencySummaryItem,
@@ -409,5 +413,179 @@ describe("buildRecencyEvents — 카운트 근거 목록", () => {
 
   test("사번이 없으면 빈 배열", () => {
     expect(buildRecencyEvents(schedules, "", 90, TODAY)).toEqual([]);
+  });
+
+  test("scheduleId 는 원본 s.id 만 담고 폴백하지 않는다 — id 없으면 undefined (링크 대상 아님)", () => {
+    const withAndWithoutId: Schedule[] = [
+      sched({
+        id: "REAL-UUID",
+        status: "FINISHED",
+        flightDate: "2026-06-20",
+        scheduleNo: "KAL01",
+        crew: [{ crewId: ME }],
+      }),
+      sched({
+        // id 없음 — display id 는 scheduleNo 로 폴백하지만 scheduleId 는 폴백 금지
+        status: "FINISHED",
+        flightDate: "2026-06-19",
+        scheduleNo: "KAL02",
+        crew: [{ crewId: ME }],
+      }),
+    ];
+    const out = buildRecencyEvents(withAndWithoutId, ME, 90, TODAY);
+    expect(out[0]).toMatchObject({ id: "REAL-UUID", scheduleId: "REAL-UUID" });
+    expect(out[1]).toMatchObject({ id: "KAL02" });
+    expect(out[1].scheduleId).toBeUndefined();
+  });
+});
+
+describe("buildInstrumentEvents — 계기 근거 목록", () => {
+  const sched = (s: Partial<Schedule>): Schedule => s as Schedule;
+  const ME = "P001";
+  const crew = [{ crewId: ME }];
+
+  const schedules: Schedule[] = [
+    // I/Y/Z — 산입 대상 3건
+    sched({ id: "I1", status: "FINISHED", flightDate: "2026-06-20", scheduleNo: "OP-1", departureHeliportId: "RKSS", arrivalHeliportId: "RKSW", crew, flightRule: "I", flightTimeMinutes: 120 }),
+    sched({ id: "I2", status: "FINISHED", flightDate: "2026-05-02", scheduleNo: "OP-2", departureHeliportId: "RKSW", arrivalHeliportId: "RKSS", crew, flightRule: "Y", flightTimeMinutes: 15 }),
+    sched({ id: "I3", status: "FINISHED", flightDate: "2026-04-01", scheduleNo: "OP-3", departureHeliportId: "RKSS", arrivalHeliportId: "RKPK", crew, flightRule: "z", flightTimeMinutes: 60 }),
+    // VFR — 제외
+    sched({ id: "V1", status: "FINISHED", flightDate: "2026-06-21", crew, flightRule: "V", flightTimeMinutes: 30 }),
+    // flightRule 미기재 — 제외
+    sched({ id: "N1", status: "FINISHED", flightDate: "2026-06-22", crew, flightTimeMinutes: 30 }),
+    // 미완료 — 제외
+    sched({ id: "P1", status: "PLANNED", flightDate: "2026-06-22", crew, flightRule: "I", flightTimeMinutes: 30 }),
+    // 타인만 탑승 — 제외
+    sched({ id: "O1", status: "FINISHED", flightDate: "2026-06-19", crew: [{ crewId: "P002" }], flightRule: "I", flightTimeMinutes: 30 }),
+    // 창(6개월) 밖 — 제외
+    sched({ id: "X1", status: "FINISHED", flightDate: "2025-12-01", crew, flightRule: "I", flightTimeMinutes: 30 }),
+  ];
+
+  test("I/Y/Z 완료 leg 만, 최신순으로 뽑는다 (대소문자 무관)", () => {
+    const r = buildInstrumentEvents(schedules, ME, 6, TODAY);
+    expect(r.map((e) => e.id)).toEqual(["I1", "I2", "I3"]);
+    expect(r[0]).toMatchObject({ flightRule: "I", minutes: 120, route: "RKSS/RKSW" });
+    expect(r[2].flightRule).toBe("Z");
+  });
+
+  test("BE 집계와 같은 수가 나온다 — 접근 횟수 = leg 수, 시간 = 분 합", () => {
+    const r = buildInstrumentEvents(schedules, ME, 6, TODAY);
+    expect(r.length).toBe(3);
+    expect(r.reduce((n, e) => n + e.minutes, 0)).toBe(195);
+  });
+
+  test("employeeNo 가 없으면 빈 배열", () => {
+    expect(buildInstrumentEvents(schedules, "", 6, TODAY)).toEqual([]);
+  });
+
+  test("scheduleId 는 원본 s.id 만 담고 폴백하지 않는다", () => {
+    const noId = sched({
+      status: "FINISHED",
+      flightDate: "2026-06-18",
+      scheduleNo: "OP-9",
+      crew,
+      flightRule: "I",
+      flightTimeMinutes: 45,
+    });
+    const out = buildInstrumentEvents([...schedules, noId], ME, 6, TODAY);
+    expect(out.find((e) => e.id === "I1")?.scheduleId).toBe("I1");
+    const fallbackRow = out.find((e) => e.id === "OP-9");
+    expect(fallbackRow?.scheduleId).toBeUndefined();
+  });
+});
+
+describe("buildNightCandidates / isNightTime — 야간 근거 목록", () => {
+  const sched = (s: Partial<Schedule>): Schedule => s as Schedule;
+  const ME = "P001";
+  const crew = [{ crewId: ME }];
+
+  const schedules: Schedule[] = [
+    sched({ id: "S1", status: "FINISHED", flightDate: "2026-06-20", scheduleNo: "OP-1", departureHeliportId: "RKSS", arrivalHeliportId: "RKSW", crew, atd: "01:45:00", ata: "02:15:00" }),
+    sched({ id: "S2", status: "FINISHED", flightDate: "2026-06-19", scheduleNo: "OP-2", departureHeliportId: "RKSW", arrivalHeliportId: "RKSS", crew, atd: "10:00:00", ata: "11:00:00", takeoffBy: ME, takeoffCount: 1, landingBy: "P002", landingCount: 1 }),
+    sched({ id: "P1", status: "PLANNED", flightDate: "2026-06-21", crew, atd: "01:00:00", ata: "02:00:00" }),
+  ];
+
+  test("완료 운항만 후보로, 시각은 HH:mm 으로 절삭한다", () => {
+    const r = buildNightCandidates(schedules, ME, 90, TODAY);
+    expect(r.map((c) => c.id)).toEqual(["S1", "S2"]);
+    expect(r[0]).toMatchObject({ atd: "01:45", ata: "02:15", route: "RKSS/RKSW" });
+  });
+
+  test("이착륙 귀속은 수행자 기준 — 미기재편은 1회, 타인 수행은 0회", () => {
+    const r = buildNightCandidates(schedules, ME, 90, TODAY);
+    expect(r[0]).toMatchObject({ takeoffs: 1, landings: 1, assumed: true });
+    expect(r[1]).toMatchObject({ takeoffs: 1, landings: 0, assumed: false });
+  });
+
+  test("scheduleId 는 원본 s.id 만 담고 폴백하지 않는다", () => {
+    const noId = sched({
+      status: "FINISHED",
+      flightDate: "2026-06-18",
+      scheduleNo: "OP-9",
+      crew,
+      atd: "01:00:00",
+      ata: "02:00:00",
+    });
+    const r = buildNightCandidates([...schedules, noId], ME, 90, TODAY);
+    expect(r.find((c) => c.id === "S1")?.scheduleId).toBe("S1");
+    expect(r.find((c) => c.id === "OP-9")?.scheduleId).toBeUndefined();
+  });
+
+  test("isNightTime — 일출 전·일몰 후가 야간", () => {
+    const sun = { sunrise: "05:39", sunset: "19:37" };
+    expect(isNightTime("01:45", sun)).toBe(true);
+    expect(isNightTime("05:05", sun)).toBe(true);
+    expect(isNightTime("05:45", sun)).toBe(false);
+    expect(isNightTime("20:10", sun)).toBe(true);
+  });
+
+  test("isNightTime — 시각이나 일출/일몰을 모르면 null(판정 불가)", () => {
+    expect(isNightTime("", { sunrise: "05:39", sunset: "19:37" })).toBeNull();
+    expect(isNightTime("01:00", undefined)).toBeNull();
+    expect(isNightTime("01:00", { sunrise: null, sunset: "19:37" })).toBeNull();
+  });
+});
+
+describe("nightContribution — 야간 AND 본인 수행", () => {
+  const sun = { sunrise: "05:39", sunset: "19:37" };
+  const c = (o: Partial<{ atd: string; ata: string; takeoffs: number; landings: number }>) => ({
+    atd: "20:00", ata: "22:00", takeoffs: 1, landings: 1, ...o,
+  });
+
+  test("야간이고 본인이 수행했으면 산입", () => {
+    expect(nightContribution(c({}), sun, sun)).toEqual({
+      takeoffs: 1, landings: 1, unknown: false,
+    });
+  });
+
+  test("야간이어도 타인이 수행했으면 0 — BE 카운트와 어긋나던 회귀", () => {
+    expect(nightContribution(c({ takeoffs: 0, landings: 0 }), sun, sun)).toEqual({
+      takeoffs: 0, landings: 0, unknown: false,
+    });
+  });
+
+  test("본인이 수행해도 주간이면 0", () => {
+    expect(nightContribution(c({ atd: "09:20", ata: "09:35" }), sun, sun)).toEqual({
+      takeoffs: 0, landings: 0, unknown: false,
+    });
+  });
+
+  test("이륙만 야간 — 착륙이 일출 후면 착륙은 미산입", () => {
+    // 실측 사례: 2026-08-05 일출 05:39, 05:05 이륙 / 05:45 착륙
+    expect(nightContribution(c({ atd: "05:05", ata: "05:45" }), sun, sun)).toEqual({
+      takeoffs: 1, landings: 0, unknown: false,
+    });
+  });
+
+  test("수행 횟수가 2 이상이면 그대로 산입", () => {
+    expect(nightContribution(c({ takeoffs: 2, landings: 3 }), sun, sun)).toEqual({
+      takeoffs: 2, landings: 3, unknown: false,
+    });
+  });
+
+  test("일출/일몰을 모르면 unknown + 산입 0", () => {
+    expect(nightContribution(c({}), undefined, sun)).toEqual({
+      takeoffs: 0, landings: 1, unknown: true,
+    });
   });
 });

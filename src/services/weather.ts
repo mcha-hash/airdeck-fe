@@ -550,3 +550,76 @@ export function useAipNotamLocation(location: string | null | undefined) {
     retry: false,
   });
 }
+
+// ── 일출·일몰 (야간 운항 판정) ────────────────────────────────────────────────
+// BE /aip/sunrise-sunset (Open-Meteo 제공값). 쿼리 파라미터는 lat/lon 이다
+// (latitude/longitude 로 보내면 400 MISSING_PARAMETER). 자격유지 야간 요건의
+// 근거 목록에서 이착륙 시각이 야간인지 판정하는 데 쓴다.
+
+export interface SunTimes {
+  sunrise: string | null; // "HH:mm" (Asia/Seoul) — 소스 이상 시 null
+  sunset: string | null;
+}
+
+export const sunKeys = {
+  all: ["sun-times"] as const,
+  batch: (keys: string[]) =>
+    [...sunKeys.all, [...keys].sort().join("|")] as const,
+};
+
+/** BE LocalTime 은 런타임에 "HH:mm:ss" 문자열로 온다(스키마는 객체지만). "HH:mm" 으로 절삭. */
+function toHm(v: unknown): string | null {
+  return typeof v === "string" && v.length >= 5 ? v.slice(0, 5) : null;
+}
+
+export async function fetchSunTimes(
+  lat: number,
+  lon: number,
+  date: string
+): Promise<SunTimes> {
+  const d = await apiClient.get<components["schemas"]["SunriseSunsetResponse"]>(
+    "/api/v1/aip/sunrise-sunset",
+    { query: { lat, lon, date }, skipErrorToast: true }
+  );
+  return { sunrise: toHm(d.sunrise), sunset: toHm(d.sunset) };
+}
+
+export interface SunPoint {
+  /** 결과 조회용 키 — `${lat},${lon},${date}` 형태로 호출부가 만든다. */
+  key: string;
+  lat: number;
+  lon: number;
+  date: string;
+}
+
+/**
+ * 여러 (좌표, 날짜)의 일출·일몰을 병렬 수집. 상류(Open-Meteo)가 한 지점을 못 주면
+ * 503 이 나므로 allSettled 로 부분 실패를 흡수한다 — 빠진 키는 "판정 불가" 로 표시한다.
+ */
+export async function fetchSunTimesBatch(
+  points: SunPoint[]
+): Promise<Record<string, SunTimes>> {
+  const out: Record<string, SunTimes> = {};
+  const settled = await Promise.allSettled(
+    points.map((p) =>
+      fetchSunTimes(p.lat, p.lon, p.date).then((r) => [p.key, r] as const)
+    )
+  );
+  for (const s of settled) if (s.status === "fulfilled") out[s.value[0]] = s.value[1];
+  return out;
+}
+
+export function useSunTimesBatch(
+  points: SunPoint[],
+  options?: { enabled?: boolean }
+) {
+  return useQuery<Record<string, SunTimes>>({
+    queryKey: sunKeys.batch(points.map((p) => p.key)),
+    queryFn: () => fetchSunTimesBatch(points),
+    // 지난 날짜의 일출·일몰은 변하지 않는다 — 팝오버를 다시 열어도 재조회 불필요.
+    staleTime: Infinity,
+    gcTime: 60 * 60_000,
+    retry: false,
+    enabled: (options?.enabled ?? true) && points.length > 0,
+  });
+}

@@ -448,7 +448,7 @@ export function CrewAutoAssignDayDialog({
         {cell.kind === "planned" && (
           <Badge
             variant="outline"
-            className={cn("h-4 px-1 font-mono text-[10px] leading-none", seatBadgeClass(seat))}
+            className={cn("h-4 px-1 font-mono text-xs leading-none", seatBadgeClass(seat))}
           >
             {seat}
           </Badge>

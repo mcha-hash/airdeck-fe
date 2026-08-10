@@ -53,6 +53,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { WeekdayFlightTimeChart } from "@/components/common/weekday-flight-time-chart-lazy";
 import type { AircraftLogbookRow } from "@/components/fleet-schedule/aircraft-logbook-pdf-document";
+import { FleetPerformanceTab } from "@/components/fleet-schedule/fleet-performance-tab";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { findCrewBySeat } from "@/lib/crew-seat";
 
@@ -772,7 +773,7 @@ export function FleetScheduleDetailPanel({
       {/* 탭 */}
       <Tabs defaultValue="info" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 mt-4 mb-4 flex-none">
-          <TabsList className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible md:grid md:grid-cols-5">
+          <TabsList className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible md:grid md:grid-cols-6">
             <TabsTrigger value="info">{t({ ko: "기체 정보", en: "Aircraft Info" })}</TabsTrigger>
             <TabsTrigger value="schedules">
               {t({ ko: "스케줄", en: "Schedules" })}
@@ -781,6 +782,9 @@ export function FleetScheduleDetailPanel({
                   {assignedSchedules.length}
                 </Badge>
               )}
+            </TabsTrigger>
+            <TabsTrigger value="performance">
+              {t({ ko: "실적 조회", en: "Performance" })}
             </TabsTrigger>
             <TabsTrigger value="logbook">
               {t({ ko: "로그북", en: "Logbook" })}
@@ -1138,7 +1142,7 @@ export function FleetScheduleDetailPanel({
                                     <span className="text-foreground">
                                       {s.flightDate ?? "-"}
                                     </span>
-                                    <span className="text-[11px] font-mono text-muted-foreground">
+                                    <span className="text-xs font-mono text-muted-foreground">
                                       {s.scheduleNo ?? s.id ?? "-"}
                                     </span>
                                   </div>
@@ -1222,7 +1226,7 @@ export function FleetScheduleDetailPanel({
                                     {past ? (
                                       <Badge
                                         variant="outline"
-                                        className="bg-muted text-muted-foreground border-border text-[10px] shrink-0"
+                                        className="bg-muted text-muted-foreground border-border text-xs shrink-0"
                                       >
                                         {t({ ko: "지남", en: "Past" })}
                                       </Badge>
@@ -1292,6 +1296,11 @@ export function FleetScheduleDetailPanel({
                 )}
               </div>
             )}
+          </TabsContent>
+
+          {/* Tab: 실적 조회 — 기간 입력 → BE /history/flights 조회. 종결(FINISHED/CANCELED) 운항만 담긴다. */}
+          <TabsContent value="performance" className="p-4 mt-0">
+            <FleetPerformanceTab registrationNo={regNo} />
           </TabsContent>
 
           {/* Tab: 로그북 — registrationNo 단위. 표(FINISHED 운항 누적) + 자동 PDF 미리보기·업로드 + 첨부 목록.

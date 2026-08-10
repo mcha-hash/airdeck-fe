@@ -333,7 +333,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
             <Badge
               variant="outline"
               className={cn(
-                "font-mono text-[10px] h-5 px-1.5",
+                "font-mono text-xs h-5 px-1.5",
                 scope === "SERVER"
                   ? "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30"
                   : "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",

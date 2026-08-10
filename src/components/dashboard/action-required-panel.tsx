@@ -344,7 +344,7 @@ function ActionRow({ item }: { item: ActionItem }) {
             key={t(chip)}
             variant="outline"
             className={cn(
-              "h-4 shrink-0 px-1 text-[10px]",
+              "h-4 shrink-0 px-1 text-xs",
               isCritical
                 ? "border-destructive/20 bg-destructive/10 text-destructive"
                 : "border-warning/20 bg-warning/10 text-warning"
