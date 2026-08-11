@@ -346,7 +346,7 @@ export function CrewScheduleDetailPanel({
 
   // 법정 누적 한도 (FOM 2.8.1) — BE 권위값. FDP 클라이언트 추정과 별개의 실집계.
   const dutyLimitsQuery = useDutyLimits(empNo);
-  // 실적 집계 — 승무/비행근무/근무 시간 (전체 누적). CrewDutyLimitsSection 과 프로필 탭 공유.
+  // 실적 집계 — 승무/비행근무/근무 시간 (전체 누적). "시간 집계" 카드에서 표시.
   const crewDutyTimeQuery = useCrewDutyTime(empNo);
   // 법정 자격유지 3요건 (GET /crew-members/{id}/currency).
   const currencyQuery = useCrewCurrency(empNo);
@@ -1022,7 +1022,7 @@ export function CrewScheduleDetailPanel({
               );
             })()}
 
-            {/* 실적 집계 — duty-time 엔드포인트(승무/비행근무/근무, 전체 누적). (3b) */}
+            {/* 실적 집계 — duty-time-summary 엔드포인트(승무/비행근무/근무, 전체 누적). (3b) */}
             {crewDutyTimeQuery.data && (
               <SectionCard
                 title={t({ ko: "시간 집계", en: "Time Summary" })}
@@ -1065,7 +1065,6 @@ export function CrewScheduleDetailPanel({
             <CrewDutyLimitsSection
               data={dutyLimitsQuery.data ?? undefined}
               loading={dutyLimitsQuery.isLoading}
-              dutyTime={crewDutyTimeQuery.data ?? undefined}
             />
 
             <SectionCard

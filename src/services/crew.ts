@@ -122,8 +122,10 @@ export async function fetchDutyLimits(id: string): Promise<DutyLimit> {
   return apiClient.get<DutyLimit>(`${BASE}/${id}/duty-limits`);
 }
 
+// 승무/비행근무/근무를 한 번에 반환하는 통합 집계는 `duty-time-summary` 다.
+// `duty-time` 은 근무시간 단일값(CrewTimeValueResponse)만 반환한다 — 혼동 주의.
 export async function fetchCrewDutyTime(id: string): Promise<CrewDutyTime> {
-  return apiClient.get<CrewDutyTime>(`${BASE}/${id}/duty-time`);
+  return apiClient.get<CrewDutyTime>(`${BASE}/${id}/duty-time-summary`);
 }
 
 // 법정 자격유지(Currency/Recency) 3요건 판정 — BE 가 야간·계기(일출/일몰·IFR 실적)를
