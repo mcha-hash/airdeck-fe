@@ -2238,7 +2238,7 @@ export function RouteMap({
             {weatherOpen && (
               <RouteMetarTaf light={lightBasemap} stations={metarTafStations} />
             )}
-            {/* NOTAM 항행경보 (출발/도착 공항 기준) — 운항일 etd~eta 유효분만 */}
+            {/* NOTAM 항공고시보 (출발/도착 공항 기준) — 운항일 etd~eta 유효분만 */}
             {weatherOpen && (
               <RouteNotam
                 light={lightBasemap}

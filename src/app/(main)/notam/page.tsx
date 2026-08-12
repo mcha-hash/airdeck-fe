@@ -216,8 +216,8 @@ export default function NotamPage() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "항행경보 (NOTAM)", en: "NOTAM" }}
-        description={{ ko: "공항별 항행경보 조회", en: "Airport NOTAM lookup" }}
+        title={{ ko: "항공고시보 (NOTAM)", en: "NOTAM" }}
+        description={{ ko: "공항별 항공고시보 조회", en: "Airport NOTAM lookup" }}
       >
         {/* 모바일에서만 — 지도를 전체화면 오버레이로 연다(데스크톱은 좌측 컬럼에 상시 노출).
             아래 isMobileView(1024px) 분기와 짝을 맞춰야 하므로 lg:hidden. */}
@@ -302,7 +302,9 @@ export default function NotamPage() {
             minWidth={35}
             maxWidth={65}
             // 리사이즈 바에 지도 테두리가 붙지 않도록 우측 여백을 준다.
-            leftPanel={<div className="h-full min-h-0 pr-3">{mapPanel}</div>}
+            leftPanel={
+              <div className="h-full min-h-0 pr-3">{mapPanel}</div>
+            }
             rightPanel={
               <ResizablePanel
                 leftPanelWidth={airportWidth}

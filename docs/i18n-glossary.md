@@ -108,6 +108,7 @@
 | `Schedule` | 운항 스케줄 | 맥락상 허용 (UI 라벨, 탭) | `src/app/(main)/schedule/*` — 페이지 제목 |
 | `Fleet` | 기단 | 맥락상 허용 (리소스 섹션) | `src/app/(main)/resource/fleet` — 페이지 제목 |
 | `Charter` | 전세 / 전세 운송 | 사용 맥락별로 선택 | 새 문서 "전세 예약", UI 버튼 "전세" 등 |
+| `NOTAM` | 항공고시보 (NOTAM) | 한글은 **항공고시보** 고정 — "항행경보" 사용 금지(해상 용어). 영문은 `NOTAM` 그대로 | `src/app/(main)/notam/page.tsx` · `src/components/layout/app-lnb.tsx` — 메뉴·페이지 제목 |
 
 **선택 근거** — 도메인 고유명사(Heliport, Resource)는 코드·UI 일관성 유지를 위해 번역하지 않음. 사용자 대면 라벨(승무원, 항공기, 기단)은 맥락상 번역 허용.
 

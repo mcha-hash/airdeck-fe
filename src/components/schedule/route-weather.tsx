@@ -821,7 +821,7 @@ export function RouteMetarTaf({
   );
 }
 
-// ── NOTAM(항행경보) 목록 팝오버 ───────────────────────────────────────────────
+// ── NOTAM(항공고시보) 목록 팝오버 ───────────────────────────────────────────────
 // 출발/도착 공항의 수집 NOTAM(AIP — 원문·분류·고도·유효기간)을 지도 팝업과 동일 소스로 병기.
 // 다건 목록이라 ScrollArea 로 감싼다. (항로 구간/FIR NOTAM 은 BE 필터 엔드포인트 대기.)
 
@@ -909,7 +909,7 @@ function StationNotamList({
   );
 }
 
-/** 출발/도착 NOTAM(항행경보) 팝오버 — METAR/TAF 팝오버 옆. 열 때만 조회. */
+/** 출발/도착 NOTAM(항공고시보) 팝오버 — METAR/TAF 팝오버 옆. 열 때만 조회. */
 export function RouteNotam({
   stations,
   light = false,
