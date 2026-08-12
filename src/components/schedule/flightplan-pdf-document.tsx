@@ -19,8 +19,12 @@ Font.register({
   ],
 });
 
-// 한글 단어 wrap 회피 — 단일 문자 split 으로 hyphenation 비활성화.
-Font.registerHyphenationCallback((word) => Array.from(word));
+// CJK(한글) 만 글자 단위 split → 좁은 컬럼에서 한글 wrap 회피.
+// 영문/숫자/하이픈 단어("SCH-2026-001" 등) 는 단어 통째로 유지 → 작은 폭에서 글자별 wrap 방지.
+Font.registerHyphenationCallback((word) => {
+  if (/[ㄱ-힝]/.test(word)) return Array.from(word);
+  return [word];
+});
 
 export interface FlightplanPdfSchedule {
   scheduleNo?: string | null;
