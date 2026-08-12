@@ -15,13 +15,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { TimePickerHybrid } from "@/components/ui/custom/time-picker-hybrid";
@@ -33,8 +26,10 @@ import {
   type Schedule,
   type ScheduleRequest,
 } from "@/services/schedule";
-import { useAircraftList, excludeRetiredAircraft } from "@/services/aircraft";
-import { useHeliportList } from "@/services/heliport";
+import {
+  AircraftCombobox,
+  HeliportCombobox,
+} from "@/components/common/domain-comboboxes";
 import { useLanguage } from "@/components/layout/language-provider";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { cn } from "@/lib/utils";
@@ -80,17 +75,6 @@ export function ScheduleEditDialog({
   const { t } = useLanguage();
   const detailQuery = useScheduleDetail(open ? scheduleId : null);
   const updateMutation = useUpdateSchedule();
-
-  const aircraftsQuery = useAircraftList({});
-  const heliportsQuery = useHeliportList({});
-  const aircrafts = (aircraftsQuery.data ?? []).filter(
-    (a): a is NonNullable<typeof a> & { registrationNo: string } =>
-      typeof a.registrationNo === "string" && a.registrationNo.length > 0
-  );
-  const heliports = (heliportsQuery.data ?? []).filter(
-    (h): h is NonNullable<typeof h> & { heliportCode: string } =>
-      typeof h.heliportCode === "string" && h.heliportCode.length > 0
-  );
 
   // BE 통합 (sync 2026-04-28): ScheduleDetailResponse 가 ScheduleResponse 로
   // 평탄화되어 detail.schedule nested 필드 제거 — data 자체가 곧 Schedule.
@@ -201,40 +185,15 @@ export function ScheduleEditDialog({
                 <Label className={cn("text-sm", errors.aircraftId && "text-destructive")}>
                   {t({ ko: "항공기 *", en: "Aircraft *" })}
                 </Label>
-                <Select
+                {/* 마스터 PK(registrationNo) 참조 — 목록 로딩/퇴역 제외는 콤보박스 내부 처리 */}
+                <AircraftCombobox
                   value={form.aircraftId}
-                  onValueChange={(v) => {
+                  onChange={(v) => {
                     setForm((f) => ({ ...f, aircraftId: v }));
                     setErrors((prev) => { const n = { ...prev }; delete n.aircraftId; return n; });
                   }}
-                  disabled={aircraftsQuery.isPending}
-                >
-                  <SelectTrigger className={cn("h-9 text-sm", errors.aircraftId && "border-destructive")}>
-                    <SelectValue
-                      placeholder={
-                        aircraftsQuery.isPending
-                          ? t({ ko: "불러오는 중...", en: "Loading..." })
-                          : t({ ko: "기체 선택", en: "Select aircraft" })
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {/* 퇴역(RETIRED) 기체 제외, 단 이미 배정된 기체는 유지(편집 호환) */}
-                    {excludeRetiredAircraft(aircrafts, form.aircraftId).map((a) => (
-                      <SelectItem
-                        key={a.registrationNo}
-                        value={a.registrationNo}
-                      >
-                        <span className="font-mono">{a.registrationNo}</span>
-                        {a.aircraftModel ? (
-                          <span className="text-muted-foreground ml-2">
-                            {a.aircraftModel}
-                          </span>
-                        ) : null}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  error={!!errors.aircraftId}
+                />
                 {errors.aircraftId && (
                   <p className="text-xs text-destructive">{errors.aircraftId}</p>
                 )}
@@ -264,39 +223,15 @@ export function ScheduleEditDialog({
                 <Label className={cn("text-sm", errors.departureHeliportId && "text-destructive")}>
                   {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
                 </Label>
-                <Select
+                <HeliportCombobox
                   value={form.departureHeliportId}
-                  onValueChange={(v) => {
+                  onChange={(v) => {
                     setForm((f) => ({ ...f, departureHeliportId: v }));
                     setErrors((prev) => { const n = { ...prev }; delete n.departureHeliportId; return n; });
                   }}
-                  disabled={heliportsQuery.isPending}
-                >
-                  <SelectTrigger className={cn("h-9 text-sm", errors.departureHeliportId && "border-destructive")}>
-                    <SelectValue
-                      placeholder={
-                        heliportsQuery.isPending
-                          ? t({ ko: "불러오는 중...", en: "Loading..." })
-                          : t({ ko: "헬기장 선택", en: "Select heliport" })
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {heliports.map((h) => (
-                      <SelectItem
-                        key={h.heliportCode}
-                        value={h.heliportCode}
-                      >
-                        <span className="font-mono">{h.heliportCode}</span>
-                        {h.heliportName ? (
-                          <span className="text-muted-foreground ml-2">
-                            {h.heliportName}
-                          </span>
-                        ) : null}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  error={!!errors.departureHeliportId}
+                  placeholder={t({ ko: "출발 헬리포트 선택", en: "Select departure heliport" })}
+                />
                 {errors.departureHeliportId && (
                   <p className="text-xs text-destructive">{errors.departureHeliportId}</p>
                 )}
@@ -306,39 +241,15 @@ export function ScheduleEditDialog({
                 <Label className={cn("text-sm", errors.arrivalHeliportId && "text-destructive")}>
                   {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
                 </Label>
-                <Select
+                <HeliportCombobox
                   value={form.arrivalHeliportId}
-                  onValueChange={(v) => {
+                  onChange={(v) => {
                     setForm((f) => ({ ...f, arrivalHeliportId: v }));
                     setErrors((prev) => { const n = { ...prev }; delete n.arrivalHeliportId; return n; });
                   }}
-                  disabled={heliportsQuery.isPending}
-                >
-                  <SelectTrigger className={cn("h-9 text-sm", errors.arrivalHeliportId && "border-destructive")}>
-                    <SelectValue
-                      placeholder={
-                        heliportsQuery.isPending
-                          ? t({ ko: "불러오는 중...", en: "Loading..." })
-                          : t({ ko: "헬기장 선택", en: "Select heliport" })
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {heliports.map((h) => (
-                      <SelectItem
-                        key={h.heliportCode}
-                        value={h.heliportCode}
-                      >
-                        <span className="font-mono">{h.heliportCode}</span>
-                        {h.heliportName ? (
-                          <span className="text-muted-foreground ml-2">
-                            {h.heliportName}
-                          </span>
-                        ) : null}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  error={!!errors.arrivalHeliportId}
+                  placeholder={t({ ko: "도착 헬리포트 선택", en: "Select arrival heliport" })}
+                />
                 {errors.arrivalHeliportId && (
                   <p className="text-xs text-destructive">{errors.arrivalHeliportId}</p>
                 )}
