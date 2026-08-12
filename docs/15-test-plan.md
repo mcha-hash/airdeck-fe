@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.0.4      |
+| 버전        | 1.0.5      |
 | 작성일      | 2026-08-05 |
-| 최종 수정일 | 2026-08-05 |
+| 최종 수정일 | 2026-08-13 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -23,12 +23,13 @@
 | 1.0.2 | 2026-08-05 | junghoon | §7 1·6단계 실행 반영 — use-permissions 실패 해소, 안전 관련 lib 9개 모듈 테스트 추가(150 케이스), 인벤토리 97파일/963케이스 갱신, 미수정 결함 3건 기록 |
 | 1.0.3 | 2026-08-05 | junghoon | 결함 3건 수정 완료 반영 — FDP 초과 표시 재스케일, FPL Item 18 `TALT/` 통일, OFP 기체 제원 미등록 시 폴백 제거+경고. 인벤토리 98파일/968케이스 |
 | 1.0.4 | 2026-08-05 | junghoon | 실측 정정 — E2E 환경·상태 오류 반영. dev 환경 부재(NXDOMAIN) 확인, auth E2E 실패 상태(session/security spec) 기록, P0 E2E 착수 선행 조건 명시. §1.3 교훈 E2E 영역 적용 |
+| 1.0.5 | 2026-08-13 | junghoon | 실측 재정정 — 인벤토리 178파일로 갱신, E2E 7스펙(업무 4종 신설) 반영, CI 테스트 게이트 신설 완료(`test.yml` + `deploy.yml` `workflow_run` 체이닝) 반영, §7 2·3단계 완료·4단계 부분 완료로 갱신, dev 환경 도메인 표기 오류(`dev.` → `dev-`) 정정, OPERATOR 의 resource write 범위를 "확인 필요"에서 "확인된 의도"로 확정 |
 
 ---
 
 ## 0. 이 문서의 위치
 
-**무엇을 결정하는가**: 지금 있는 테스트 자산(Jest 단위·컴포넌트 다수, Playwright 3개 스펙 — 정확한 수치는 §1.1)이 실제로 무엇을 덮고 있는지 실측으로 확인하고, 어떤 것을 어느 레벨에서 검증할지, E2E 를 어떤 순서로 확장할지, CI 게이트를 언제 켤지, 3인 팀이 실제로 감당 가능한 순서로 정리한다.
+**무엇을 결정하는가**: 지금 있는 테스트 자산(Jest 단위·컴포넌트 다수, Playwright 7개 스펙 — 정확한 수치는 §1.1)이 실제로 무엇을 덮고 있는지 실측으로 확인하고, 어떤 것을 어느 레벨에서 검증할지, E2E 를 어떤 순서로 확장할지, CI 게이트를 언제 켤지, 3인 팀이 실제로 감당 가능한 순서로 정리한다.
 
 **무엇을 다루지 않는가**: 개별 테스트 케이스의 상세 스펙(입력값·assertion) — 그건 `docs/5-user-scenario.md` §12 의 `TC-<MODULE>-<NNN>` 템플릿과 실제 테스트 코드가 담당한다. 성능/부하 테스트는 `docs/14-performance-optimization.md` 가 이미 별도 축으로 다루므로 본 문서는 기능 정합성 검증에 집중한다. 시각 회귀·접근성 자동검사·크로스 브라우저 확장은 §9 에서 보류 사유와 함께 명시적으로 범위 밖으로 둔다.
 
@@ -38,22 +39,34 @@
 
 ## 1. 현황 진단
 
-### 1.1 테스트 자산 인벤토리 (실측, 2026-08-05 기준)
+### 1.1 테스트 자산 인벤토리 (실측, 2026-08-13 기준)
 
-`find` + `npm test` 실행으로 직접 확인한 수치다.
+`find` 로 파일을 직접 세고, 테스트 선언 수는 `it`/`test` 문 정적 집계로 확인한 수치다.
 
 | 레벨 | 도구 | 위치 | 파일 수 | 무엇을 덮는가 |
 | --- | --- | --- | --- | --- |
-| 단위(lib) | Jest | `src/lib/__test__/` | 39 | 순수 로직 — 포매팅, 도메인 계산(비행시간/D-N 등), status 매핑, NOTAM 디코딩, PDF 유틸 등 React 비의존 함수 |
-| 서비스 | Jest | `src/services/__test__/` | 21 | API 서비스 레이어 — 요청 URL/쿼리 파라미터 직렬화, 키 팩토리, BE 응답 특이사항(`{ content: [...] }` 언래핑 등). `apiClient` mock 기반, 실 네트워크 없음 |
-| 페이지 골든패스 | Jest + RTL | `src/app/(main)/**/__test__/` | 17 | 목록 로드 → 렌더 / 빈 목록 / 에러 3케이스 반복 패턴 (예: `schedule/__test__/page.test.tsx`) |
-| 공통 컴포넌트 | Jest + RTL | `src/components/common/__test__/` | 6 | StatusBadge, 필터, 공용 위젯 DOM 단위 |
-| 기타 컴포넌트 | Jest + RTL | `components/{providers,layout,documentation,resource,notam,dashboard}/__test__/` (위치 기준 분류) | 9 | 개별 컴포넌트 + 순수 함수 헬퍼(`expiry-helpers`) 단위 |
-| 훅/스토어/타입/기타 lib | Jest | `hooks/`, `store/`, `types/`, `lib/api/`, `lib/auth/` 각 `__test__/` | 6 | `usePermissions` 등 훅 로직, 스토어, 타입 가드 |
-| **합계** | | | **98개 파일 / 968개 테스트 케이스** | |
-| E2E | Playwright | `e2e/auth/` | 3 (`login.spec.ts`, `session.spec.ts`, `security.spec.ts`) | 로그인 플로우, 세션 카운트다운/갱신, HttpOnly 쿠키·SameSite·세션 하이재킹 회귀. **현재 상태**: 12개 케이스 중 2~3개 실패(수정 진행 중) — `session.spec.ts` 한국어 로케이터, `security.spec.ts` 병렬 실행 간섭 |
+| 단위(lib) | Jest | `src/lib/__test__/` | 52 | 순수 로직 — 포매팅, 도메인 계산(비행시간/D-N/근무 한도 등), status 매핑, NOTAM 디코딩, PDF 유틸 등 React 비의존 함수 |
+| 서비스 | Jest | `src/services/__test__/` | 32 | API 서비스 레이어 — 요청 URL/쿼리 파라미터 직렬화, 키 팩토리, BE 응답 특이사항(`{ content: [...] }` 언래핑 등). `apiClient` mock 기반, 실 네트워크 없음 |
+| 페이지 골든패스 | Jest + RTL | `src/app/(main)/**/__test__/page.test.tsx` | 41 | 목록 로드 → 렌더 / 빈 목록 / 에러 3케이스 반복 패턴 (예: `schedule/__test__/page.test.tsx`). 일부는 mutation body 까지 단언(§1.2) |
+| 스토어 | Jest | `src/store/**/__test__/` | 17 | zustand 스토어 상태 전이·셀렉터 |
+| 컴포넌트 | Jest + RTL | `components/{common 6, layout 5, schedule 4, crew-schedule 2, providers 2, dashboard 1, documentation/generic 1, documentation/wb 1, notam 1, resource/heliports 1}/__test__/` | 24 | 개별 컴포넌트 DOM 단위 + 순수 함수 헬퍼(`expiry-helpers` 등) |
+| 훅/타입/기타 lib | Jest | `hooks/` 8, `lib/api/` 2, `lib/auth/` 1, `types/` 1 각 `__test__/` | 12 | `usePermissions` 등 훅 로직, apiClient, 타입 가드 |
+| **합계** | | | **178개 파일 / `it`·`test` 선언 1,429개** | `it.each` 9개가 런타임에 다중 케이스로 전개되므로 실제 실행 케이스는 이보다 많다. 정확한 수치는 그 시점의 `npm test` 출력이 정본(§1.3 결론) |
+| E2E | Playwright | `e2e/` | **7** | 아래 표 참조 |
 
-업무 화면(운항 스케줄·예약·승무원·문서·리소스·설정) E2E 는 **0건**이다.
+E2E 스펙 7개 / `test()` 선언 25개:
+
+| 파일 | 케이스 | 무엇을 덮는가 |
+| --- | --- | --- |
+| `e2e/auth/login.spec.ts` | 3 | 로그인 성공/실패 플로우, 인증 가드 |
+| `e2e/auth/session.spec.ts` | 3 | 세션 카운트다운·갱신 |
+| `e2e/auth/security.spec.ts` | 6 | HttpOnly 쿠키·SameSite·세션 하이재킹 회귀 |
+| `e2e/schedule/schedule-create.spec.ts` | 4 | 스케줄 생성 폼 → POST body 단언 → 성공 토스트, 필수 필드 검증, 인라인 상태 전이(PATCH)·BE 거부 (P0 #2) |
+| `e2e/schedule/schedule-times.spec.ts` | 2 | ATD/ATA 기록 → 자동 상태 전이(CONFIRMED→IN_FLIGHT→FINISHED), BE 4xx 시 입력 보존 (P0 #3) |
+| `e2e/reservation/reservation-create.spec.ts` | 3 | 전세 운송(예약) 생성 POST body, 필드 단위 검증, 4xx 거부 (P0 #4) |
+| `e2e/crew-schedule/timeline-drag.spec.ts` | 4 | 타임라인 드래그 → 확정 대기(staging) → 확정 PUT / 취소 / 연결편 크루 재배정 / 다중 선택 (P2 #11) |
+
+즉 §3 의 P0 4개 중 3개(#2·#3·#4)가 자동화됐고, P2 #11(타임라인 드래그)도 선반영됐다. 미자동화로 남은 업무 화면은 **문서/PDF·리소스 CRUD·설정** 영역이다.
 
 ### 1.2 커버리지 공백
 
@@ -64,8 +77,8 @@
   - `src/app/(main)/setting/system/__test__/page.test.tsx:158` — `expect(putMock).toHaveBeenCalledWith("/api/v1/server-settings/companyName", {...})`
   - `src/app/(main)/setting/user-settings/__test__/page.test.tsx:135,174,216` — `expect(putMock).toHaveBeenCalledWith("/api/v1/user-settings", {...})` 등
   다만 이들도 **단일 필드 CRUD** 만 검증하며, 진짜 공백은 다단계 워크플로다 — 상태 전이 연쇄(B-010~014), ATD/ATA 기록 후 자동 상태 전환, 예약 생성 후 즉시 스케줄 직렬 생성(US-RES-003 부분실패 분기) 같은 **흐름 제어와 분기 조건**이 E2E 에서만 검증 가능하다.
-- E2E 는 `e2e/auth/` 3개뿐이라, `docs/5-user-scenario.md` §12.2 가 P0 로 지정한 5개 시나리오군(로그인/가드, 예약 생성·정기편·상태전이, 스케줄 CRUD·인라인 전이·ATD/ATA, PDF 미리보기/다운로드, 리소스 CRUD) 중 실제로 자동화된 것은 로그인/가드 뿐이다.
-- CI 는 어떤 테스트도 실행하지 않는다(§4 에서 실측 근거 제시). 즉 현재는 "로컬에서 개발자가 수동으로 `npm test` 를 돌릴 때만" 단위 테스트가 실행되고, 화면 통합·E2E 회귀는 사람이 직접 클릭해서 확인하는 것에 전적으로 의존한다.
+- `docs/5-user-scenario.md` §12.2 가 P0 로 지정한 5개 시나리오군 중 **자동화된 것은 3개**다 — 로그인/가드, 예약 생성, 스케줄 CRUD·인라인 전이·ATD/ATA. 남은 공백은 **PDF 미리보기/다운로드**와 **리소스 CRUD**이며, 정기편 동시 생성(US-RES-003)도 미착수다.
+- CI 는 **Jest 를 게이트로 실행한다**(§5 에 워크플로 실측 근거). Playwright 는 여전히 CI 밖이라 E2E 회귀는 수동 실행에 의존한다.
 
 ### 1.3 알려진 이슈 (2026-08-05 해소 완료)
 
@@ -73,7 +86,7 @@
 
 진단 결과 **테스트 기대값이 낡은 것**으로 확인됐다. 커밋 `2f5d9b2`(2026-06-30)가 "OPERATOR resource write 권한 부여" 를 의도로 명시하며 `use-permissions.ts` 의 정책 주석과 매트릭스를 함께 `read`→`write` 로 변경했으나 테스트가 따라오지 않았다. 훅 로직 회귀가 아니므로 테스트 기대값과 테스트 이름을 정책에 맞춰 정정했다.
 
-> **주의**: 이 변경으로 OPERATOR 는 Resource 모듈 10개 서브모듈(Fleet·Crew·Clients·Heliports·Passengers·Waypoints·군허가·운항허가·VIP유형·연료기본값) 전체에서 생성·수정·삭제가 가능하다. `canWrite("resource")` 가 단일 게이트라 서브모듈별 세분화가 없다. 커밋 메시지는 "헬기장" 한정으로 서술했으므로, 이 범위가 의도된 것인지 확인이 필요하다.
+> **확인된 의도 (2026-08-13 팀 확인 완료 — 미결 이슈 아님)**: OPERATOR 는 Resource 모듈 10개 서브모듈(Fleet·Crew·Clients·Heliports·Passengers·Waypoints·군허가·운항허가·VIP유형·연료기본값) 전체에서 생성·수정·삭제가 가능하다. `canWrite("resource")` 단일 게이트에 서브모듈별 세분화가 없는 것은 **의도된 설계**이며, 커밋 `2f5d9b2` 메시지가 "헬기장" 한정으로 서술된 것은 커밋 메시지 쪽 표현이 좁았던 것이다(코드·정책이 정본). 따라서 `use-permissions.ts` 의 `resource: "write"` 와 그에 맞춰진 테스트 기대값은 **정상**이다 — 이후 감사에서 이 항목을 다시 결함/미결로 올리지 말 것. 서브모듈별 세분화가 필요해지면 그때 권한 모델 자체를 확장하는 별건 작업으로 다룬다.
 
 과거 기록에는 "실패 7건(auth fetchMe 1건 + resource 페이지 6건)" 이 남아 있으나 현재는 재현되지 않는다.
 
@@ -106,10 +119,10 @@
 
 | # | 시나리오 | 근거(US) | 왜 P0 인가 |
 | --- | --- | --- | --- |
-| 1 | 로그인/인증 가드/세션 | US-AUTH-001~003 | **구현 진행 중**(`e2e/auth/` 3개 스펙, 일부 실패). `session.spec.ts:29,46` 은 한국어 로케이터 문제(기본 렌더링이 영어), `security.spec.ts:111`은 병렬 실행 시 세션 간섭으로 간헐 실패. 원인 파악 및 수정 필요 후 전제 조건으로 재사용 |
-| 2 | 스케줄 생성 + 인라인 상태 전이 | US-SCH-002, US-SCH-003 | 매일 실사용되는 디스패처 핵심 업무. 상태 전이는 B-010~014 자동 전환과 얽혀 회귀 위험이 큼 |
-| 3 | ATD/ATA 기록 + 자동 상태 전이 | US-SCH-004 | 실제 운항 시각 기록 — 규제 제출용 근거 자료(daily_operation_log)의 원천 데이터. B-012/013 안전 크리티컬 |
-| 4 | 예약 생성(단일) | US-RES-002 | 전체 업무 파이프라인의 시작점. 실패하면 이후 스케줄/문서 생성 전부 막힘 |
+| 1 | 로그인/인증 가드/세션 | US-AUTH-001~003 | ✅ **자동화 완료**(`e2e/auth/` 3스펙 12케이스). 1.0.4 가 기록한 실패 2종은 해소됐다 — 한국어 로케이터는 `forceKoreanLanguage()` 로 `lang` 쿠키를 goto 전에 주입해서, 병렬 세션 간섭은 `chromium-auth` 프로젝트에 `workers: 1` 을 걸어서 |
+| 2 | 스케줄 생성 + 인라인 상태 전이 | US-SCH-002, US-SCH-003 | ✅ **자동화 완료**(`e2e/schedule/schedule-create.spec.ts`). 매일 실사용되는 디스패처 핵심 업무. 상태 전이는 B-010~014 자동 전환과 얽혀 회귀 위험이 큼 |
+| 3 | ATD/ATA 기록 + 자동 상태 전이 | US-SCH-004 | ✅ **자동화 완료**(`e2e/schedule/schedule-times.spec.ts`). 실제 운항 시각 기록 — 규제 제출용 근거 자료(daily_operation_log)의 원천 데이터. B-012/013 안전 크리티컬 |
+| 4 | 예약 생성(단일) | US-RES-002 | ✅ **자동화 완료**(`e2e/reservation/reservation-create.spec.ts`). 전체 업무 파이프라인의 시작점. 실패하면 이후 스케줄/문서 생성 전부 막힘 |
 
 ### P1 — 그다음 (연쇄 영향·회귀 위험)
 
@@ -126,7 +139,7 @@
 | # | 시나리오 | 근거 | 왜 P2 인가 |
 | --- | --- | --- | --- |
 | 10 | 승무원 일자별 자동배정 | US 미등재 | lib 테스트는 있으나 컴포넌트/E2E 미검증. 실패 시 스케줄 CRUD 수동 처리 가능하므로 P2 우선도 |
-| 11 | 승무원 스케줄 타임라인 드래그/스왑 | US-CRW-001~003 | 인터랙션 구현 비용(드래그 시뮬레이션) 대비 발생 빈도 낮음. lib 테스트 3종은 있으나 컴포넌트/E2E 미검증 |
+| 11 | 승무원 스케줄 타임라인 드래그/스왑 | US-CRW-001~003 | ✅ **자동화 완료**(`e2e/crew-schedule/timeline-drag.spec.ts`, 4케이스). P2 였으나 선반영 — jsdom 컴포넌트 테스트로는 실좌표 드래그·레이아웃 계산 재현이 불가능해 E2E 외 대안이 없다고 판단 |
 | 12 | 나머지 리소스 CRUD(고객사/헬기장/웨이포인트/군허가/운항허가/VIP유형/연료기본값) | US-RSC-* | List-Detail 공통 패턴이 이미 검증됐고 패턴이 동일해 반복 커버리지 ROI 낮음 |
 | 13 | 설정/로그(사용자·역할·시스템설정·세션모니터링·이벤트로그·트랜잭션로그) | US-SET-*, US-LOG-* | 관리자 전용, 사용 빈도 낮음 |
 | 14 | 문서 관리(휴지통/아카이브), 연결편(trip) 확정/해제, OFP 워크플로우 | US-DOC-004, US-SCH-009-A | 부차 기능이거나(문서 관리는 admin 전용) 구현 비용 대비 현재 사용 빈도가 검증되지 않음 |
@@ -139,44 +152,64 @@
 
 `playwright.config.ts` 의 기본 `baseURL` 은 `https://airdeck.pullsky.com`(운영 nginx 진입점)이다. 기존 `e2e/auth/` 3종은 로그인 시도·쿠키 검사·세션 갱신 mock(`page.route`) 위주라 운영 DB에 레코드를 남기지 않는다. 반면 P0 로 제안한 스케줄/예약 생성 CRUD 시나리오는 **실제 레코드를 생성**하므로 운영 환경에서 그대로 돌리면 데이터 오염이 발생한다.
 
+**실제 채택된 해법(2026-08-13 정정)**: 별도 dev 환경을 쓰는 대신, **ops 를 대상으로 하되 쓰기 요청을 전부 목킹**하는 방식으로 해결했다. 각 업무 스펙이 `beforeEach` 에서 `**/api/v1/**` 를 가로채 GET/HEAD/OPTIONS 외 모든 메서드를 기본 `abort` 하는 가드를 먼저 등록하고, 그 뒤에 자기가 필요한 쓰기 endpoint 만 정확한 경로로 다시 라우팅해 가짜 응답을 준다(Playwright 는 나중에 등록한 route 가 먼저 매칭). 추가로 `page.on("request")` 로 비-GET 요청을 전량 기록해 개수까지 단언한다. 조회(GET)만 실 BE 를 쓰므로 운영 DB 오염이 구조적으로 차단된다.
+
 | 환경 | 용도 | 근거 |
 | --- | --- | --- |
 | 로컬(`E2E_BASE_URL=http://localhost:3100`, 격리 빌드) | 미커밋 변경의 수동 시각 검증 전용 | 자동화 스위트에는 부적합(수동 리허설 절차, 격리 빌드 필요) |
-| dev(`dev.airdeck.pullsky.com`) | **[현재 구축되지 않음]** | 2026-08-05 실측 확인: `dev.airdeck.pullsky.com` → NXDOMAIN. P0 E2E 자동화(§7 4단계)의 **실질적 선행 블로커**. 환경 재구축까지 업무 데이터 CRUD 자동화 스위트 불가능 |
-| ops(`airdeck.pullsky.com`) | 읽기 전용/인증 스모크만 | 현재 `e2e/auth/` 가 이미 이 환경 기준으로 작성돼 있고 그대로 유지 |
+| dev(`dev-airdeck.pullsky.com`) | 현재 자동화 스위트에서 미사용 | 2026-08-05 기록의 "NXDOMAIN" 은 **도메인 표기 오류**였다 — 실제 dev 도메인은 `dev.` 이 아니라 `dev-` 접두다(`docs/13-cloud-ops-runbook.md` 의 DNS 표 참조). 환경은 존재하며 `deploy.yml` 이 main push 마다 여기로 배포한다. 다만 위 목킹 방식으로 블로커가 해소돼 E2E 대상으로 쓰지 않는다 |
+| ops(`airdeck.pullsky.com`) | **전 카테고리 기본 대상** (읽기 실 BE + 쓰기 목킹) | `playwright.config.ts` `baseURL` 기본값. auth 3종은 물론 신설된 업무 4종도 이 환경 기준 |
 
 ### 4.2 인증 처리 — 기존 패턴 재사용
 
-`e2e/auth/session.spec.ts`, `e2e/auth/security.spec.ts` 가 이미 `beforeEach` 에서 `.env.local` 의 `E2E_LOGIN_ID`/`E2E_LOGIN_PASSWORD` 로 로그인 후 `/dashboard` 진입을 기다리는 패턴을 쓰고 있다. 신규 업무 CRUD 스펙도 이 패턴을 그대로 재사용한다. 다만 현재 3개 파일에 로그인 절차가 각각 중복돼 있으므로, 카테고리를 신규 추가하는 시점에 공용 헬퍼(`e2e/support/login.ts` 류)로 추출하는 것을 권장한다 — 이는 실제 스펙 작성 착수 시점의 판단이며 이 문서에서 강제하지 않는다.
+권장했던 공용 헬퍼 추출은 **완료됐다** — `e2e/support/login.ts` 가 `LOGIN_ID`/`LOGIN_PASSWORD`/`hasCredentials` 와 `loginAndReachDashboard()`·`forceKoreanLanguage()` 를 제공하고, auth 3종이 이를 공유한다.
 
-### 4.3 테스트 데이터 준비/정리 — 블로커 및 미해결 과제
+업무 스펙(schedule/reservation/crew-schedule)은 여기서 한 걸음 더 나가 **storageState 재사용**을 쓴다. `e2e/support/auth.setup.ts` 가 `setup` 프로젝트에서 1회만 로그인해 `e2e/.auth/user.json` 을 만들고, `chromium` 프로젝트가 이를 `storageState` 로 물어 매 테스트 로그인 왕복을 없앤다. auth 스펙 자체는 로그인/세션을 검증 대상으로 삼으므로 이 storageState 를 쓰지 않고 per-test 로그인을 유지한다(`chromium-auth` 프로젝트, `workers: 1`). 자격증명이 없는 환경에서는 setup 이 skip 되고 config 가 `storageState` 참조 자체를 분기해 빼므로, 파일 부재로 인한 하드 에러 없이 각 스펙의 `test.skip(!hasCredentials, ...)` 로 정상 건너뛴다.
 
-**[1순 선행 조건]** §4.1 의 dev 환경 부재. 환경이 없으면 아래 모든 계획이 실행 불가능하다:
-- 생성한 레코드를 테스트 종료 후 정리하는 전략(`afterEach` 에서 DELETE, 또는 고유 접두사로 식별 후 별도 정리 스크립트)이 없다.
-- 예약/스케줄 생성에 선행되는 마스터 데이터(거래처·항공기·헬기장)가 dev 환경에 이미 존재하는지 **미확인**이다.
-- 이 문서는 "무엇이 필요한지"만 명시한다. 구체적 fixture 설계는 §7 4단계(dev 환경 재구축 완료 후) 착수 시점에 별도로 다룬다.
+### 4.3 테스트 데이터 준비/정리 — 해소됨
+
+§4.1 의 목킹 방식을 채택하면서 "생성 레코드 정리(cleanup) 전략" 문제 자체가 사라졌다 — **아무것도 실제로 생성하지 않기 때문**이다. 현재 각 스펙의 데이터 전략은 둘 중 하나다:
+
+- **실 BE GET + 쓰기 목킹**: `schedule-create`·`reservation-create` 는 콤보박스 항목(항공기·헬리포트·거래처) 등 마스터 데이터를 실 BE 에서 그대로 읽어 쓴다. 마스터가 비어 있으면 실패하지만, ops 환경에는 실 데이터가 있으므로 성립한다.
+- **GET 까지 전량 목킹**: `schedule-times`·`timeline-drag` 는 결정론이 필요한 시나리오(상태 전이 순서, "오늘/내일" 기준 타임라인)라 조회까지 합성 데이터로 고정한다. `schedule-times` 는 실존하지 않는 합성 `scheduleId` 를 써서, 만약 인터셉트가 새면 실 BE 가 404 를 돌려주고 테스트가 실패하도록 설계했다 — **통과 자체가 유출이 없었다는 경험적 증거**가 된다.
+
+남은 한계: 쓰기를 목킹한다는 것은 **BE 가 그 body 를 실제로 받아들이는지는 검증하지 않는다**는 뜻이다. 이 스펙들이 보장하는 것은 "FE 가 올바른 요청을 만들고, 응답에 올바르게 반응한다"까지이며, 계약(contract) 검증은 여전히 BE 몫이다.
 
 ---
 
 ## 5. CI 게이트 계획
 
-### 5.1 현재 CI 실상 (실측)
+### 5.1 현재 CI 실상 (2026-08-13 실측)
 
-`.github/workflows/deploy.yml` 을 직접 확인한 결과, main push 시 `build`(Docker build → 내부적으로 `npm run build` 실행) → `deploy`(EC2 재기동) 두 잡만 존재한다. **Jest 도 Playwright 도 CI 에서 전혀 실행되지 않는다.** `release-please.yml` 은 버전/체인지로그 자동화라 테스트와 무관하다.
+`.github/workflows/` 에는 워크플로 **3개**가 있다.
 
-`npm run build`(`next build`) 는 테스트는 아니지만 `next.config.ts` 에 `typescript.ignoreBuildErrors`/`eslint.ignoreDuringBuilds` 같은 무시 설정이 없으므로, Next.js 기본 동작상 타입 에러와 ESLint 에러가 있으면 빌드가 실패한다 — 즉 현재 유일한 CI 게이트는 "tsc + lint 통과" 이고, 단위/컴포넌트/E2E 테스트는 게이트에 포함돼 있지 않다.
+| 워크플로 | 트리거 | 잡 |
+| --- | --- | --- |
+| `test.yml` (name: `Test`) | `push: [main]`, `pull_request: [main]` | `test` — checkout → setup-node 20(npm 캐시) → `npm ci` → `npm test` |
+| `deploy.yml` | `workflow_run: {workflows: [Test], branches: [main], types: [completed]}`, `workflow_dispatch` | `build`(GHCR push) → `deploy`(dev EC2 self-hosted runner, Podman 교체) |
+| `release-please.yml` | 릴리스 PR 자동화 | 버전/체인지로그 + `deploy-ops`(dev 이미지를 `:latest` 로 재태깅해 ops 승격) |
 
-### 5.2 게이트 도입 순서 문제
+**즉 Jest 는 CI 게이트로 실제 동작한다.** 구조는 계획했던 "deploy.yml 안에 test 잡 추가"가 아니라 **워크플로 체이닝**이다:
 
-§1.3 에서 확인했듯 2026-08-05 기준 `npm test` 는 1건 실패 상태다. 이 상태 그대로 "PR 에서 `npm test` 실패 시 머지 차단"을 켜면 즉시 전원 빨간불이 되고, 3인 팀 규모에서는 "어차피 늘 빨간불이니 무시하고 머지"하는 습관이 바로 생겨 게이트가 무력화된다. 따라서 **게이트를 켜기 전에 현재 1건을 반드시 해소**하는 것을 선행 조건으로 못박는다.
+- `deploy.yml` 은 `push` 를 직접 트리거로 두지 않고 `workflow_run` 으로 `Test` 완료를 감지한다. 같은 커밋에 테스트가 두 번 도는 것을 막기 위한 선택이다.
+- `workflow_run` 은 실패·취소여도 "완료" 이벤트가 발생하므로, `build` 잡이 `if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'` 로 **성공일 때만** 진행한다. 이것이 게이트의 실체다.
+- `build` 는 `ref: ${{ github.event.workflow_run.head_sha || github.sha }}` 로 **테스트를 통과한 바로 그 커밋**을 명시 체크아웃한다.
+- `workflow_dispatch` 수동 실행은 테스트 게이트를 우회한다(긴급 재배포용, 의도된 예외).
+- `test.yml` 은 `concurrency: test-${{ github.ref }}` + `cancel-in-progress: true` — jest 는 부수효과가 없어 진행 중 취소가 안전하다는 판단(배포 쪽은 반대로 `cancel-in-progress: false`).
 
-### 5.3 단계적 도입안 (날짜 없이 순서만)
+`npm run build`(`next build`)도 여전히 게이트다 — `next.config.ts` 에 `typescript.ignoreBuildErrors`/`eslint.ignoreDuringBuilds` 무시 설정이 없어 타입·ESLint 에러가 있으면 이미지 빌드가 실패한다.
 
-1. **[선행]** `use-permissions.test.tsx` 실패 해소 → `npm test` 그린(0 실패) 확보.
-2. **PR 게이트**: 신규 GitHub Actions 워크플로에서 PR 대상 `npm test` 실행, 실패 시 머지 차단. Playwright 는 이 시점엔 강제하지 않는다 — 현재 E2E 는 인증 3종뿐이고 실 BE 의존이라 PR CI 에서 안정적으로 돌리기 어렵다.
-3. **main 배포 전 게이트**: 기존 `deploy.yml` 의 `build` 잡 앞(또는 `needs`)에 `npm test` 잡을 추가해 안전망으로 삼는다. PR 게이트를 이미 통과한 코드가 대부분이므로 여기서는 이중 확인 성격.
-4. **E2E 는 당장 CI 자동화 대상에서 제외**한다 — 실 BE/dev 환경 의존과 §4.3 의 fixture 미해결 문제 때문에 지금 편입하면 3인 팀이 유지보수를 감당하기 어렵다. 대신 **배포 후 수동/반자동 스모크**(예: 배포 직후 QA 담당이 `npm run test:e2e:auth` 를 dev 또는 ops 대상으로 1회 수동 실행)로 대체한다.
-5. E2E 정식 CI 편입은 §7 4단계(P0 시나리오 자동화) 완료 이후 재검토한다.
+**남은 공백은 Playwright 뿐이다.** E2E 는 어떤 워크플로에도 들어 있지 않다.
+
+### 5.2 PR 게이트의 실질 (알아둘 것)
+
+`test.yml` 은 `pull_request: [main]` 도 걸어 두었지만, **이 저장소는 PR 워크플로를 쓰지 않고 main 에 직접 push 한다**(워크플로 파일 주석에 명시). 따라서 실제로 커밋마다 도는 것은 `push` 트리거이고, PR 트리거는 release-please 자동 PR 과 향후 PR 도입 대비다. "머지 차단"이 아니라 **"테스트 실패 시 배포 차단"** 이 현재의 게이트 의미다.
+
+### 5.3 남은 도입 과제
+
+1. ~~기존 실패 해소~~ · ~~PR/배포 전 게이트 신설~~ — 완료(§7 1~3단계).
+2. **Playwright 편입 여부**: 여전히 미편입. 실 BE(ops) 의존이라 러너에서 네트워크·세션이 흔들릴 수 있고, `workers: 1` 직렬 실행이라 실행 시간도 CI 에 얹기엔 부담이다. 당분간 **배포 후 수동 스모크**(QA 담당이 `npm run test:e2e` 또는 `npm run test:e2e:auth` 1회 실행)를 유지한다.
+3. 편입을 검토한다면 `main` push 후 별도 잡(배포 차단이 아닌 알림 전용) 또는 `workflow_dispatch`/야간 스케줄이 현실적이다. 판단 기준은 §7 5단계.
 
 ---
 
@@ -201,18 +234,21 @@
 - 작업: `use-permissions.test.tsx` 실패 원인 진단 후 수정 → §1.3 참조(테스트 기대값 스테일로 판정, 테스트만 정정)
 - 완료 기준: `npm test` 0 실패 — 달성
 
-**2단계 — PR 게이트 신설**
-- 작업: PR 대상 `npm test` 를 실행하는 GitHub Actions 워크플로 신규 작성
-- 완료 기준: 의도적으로 실패하는 테스트를 담은 draft PR 에서 CI 가 실제로 빨간불이 되는 것을 1회 확인 후 되돌림
+**2단계 — PR 게이트 신설 ✅ 완료**
+- 작업: `.github/workflows/test.yml` 신규 작성 — `push: [main]` + `pull_request: [main]` 에서 `npm ci && npm test`
+- 결과: 계획과 달리 이 저장소는 main 직접 push 방식이라, PR 트리거보다 **push 트리거가 실질 게이트**로 동작한다(§5.2)
 
-**3단계 — main 배포 전 게이트**
-- 작업: `deploy.yml` 의 `build` 잡 앞단(또는 job dependency)에 `npm test` 추가
-- 완료 기준: main push 후 워크플로 실행 로그에 test 잡이 build 잡보다 먼저 통과한 기록이 남는가 확인
+**3단계 — main 배포 전 게이트 ✅ 완료 (구현 형태 변경)**
+- 작업(계획): `deploy.yml` 의 `build` 잡 앞단에 `npm test` 잡 추가
+- 작업(실제): `deploy.yml` 을 **`workflow_run: {workflows: [Test]}` 로 전환**하고 `build` 잡에 `conclusion == 'success'` 조건을 걸었다. 같은 커밋에 테스트가 두 번 도는 것을 막기 위해 `deploy.yml` 안에는 테스트를 넣지 않는 쪽을 택했다
+- 완료 기준 충족: 테스트 실패 시 build/deploy 가 진행되지 않으며, `head_sha` 명시 체크아웃으로 "테스트를 통과한 그 커밋"이 배포된다
 
-**4단계 — P0 E2E 시나리오 자동화 (선행: dev 환경 재구축)**
-- 선행 조건: §4.1의 dev 환경 부재(`dev.airdeck.pullsky.com` NXDOMAIN) **반드시 해소 필수**. 환경 없이는 이후 모든 E2E 자동화 불가능
-- 작업: 환경 재구축 완료 후, §3 P0 항목 2~4(스케줄 생성·인라인 상태전이, ATD/ATA, 예약 생성)를 `e2e/schedule/`, `e2e/reservation/` 카테고리로 신설. `dev.airdeck.pullsky.com` 대상, §4.3 의 생성 데이터 정리 전략을 이 단계에서 확정
-- 완료 기준: 각 신규 스펙이 dev 환경에서 3회 연속 통과(우발적 flaky 배제), `package.json` 에 추가한 `test:e2e:schedule` 등 카테고리별 스크립트로 단독 실행 가능
+**4단계 — P0 E2E 시나리오 자동화 🔶 부분 완료**
+- 선행 조건(정정): dev 환경 재구축은 **선행 조건이 아니었다**. 1.0.4 가 블로커로 적은 `dev.airdeck.pullsky.com` NXDOMAIN 은 도메인 표기 오류였고(실제는 `dev-airdeck.pullsky.com`), 실제로는 **ops 대상 + 쓰기 전량 목킹**(§4.1·§4.3)으로 우회해 해소했다
+- 완료: §3 P0 #2(`e2e/schedule/schedule-create.spec.ts`), #3(`e2e/schedule/schedule-times.spec.ts`), #4(`e2e/reservation/reservation-create.spec.ts`) 신설. 여기에 P2 #11(`e2e/crew-schedule/timeline-drag.spec.ts`)이 선반영됐다 — jsdom 으로 실좌표 드래그를 재현할 수 없어 E2E 로만 검증 가능한 영역이기 때문
+- 인프라 정비도 함께 완료: `e2e/support/login.ts` 공용 헬퍼, `e2e/support/auth.setup.ts` storageState 재사용, 카테고리별 `outputDir`/`report` 분리(`E2E_CATEGORY`)
+- **남은 것**: (a) `package.json` 에 `test:e2e:schedule` 등 **카테고리별 스크립트 미추가** — 현재 `test:e2e`(전체)와 `test:e2e:auth` 둘뿐이라 업무 카테고리 단독 실행은 `npx playwright test e2e/schedule` 로 직접 지정해야 한다. (b) "3회 연속 통과" 안정성 확인 기록 없음
+- 미착수 P0/P1: 문서 PDF 미리보기/다운로드(P1 #7), 리소스 CRUD(P1 #8·#9), 예약+정기편 동시 생성(P1 #5)
 
 **5단계 — E2E 정기 실행 편입 재검토**
 - 작업: 4단계 스펙을 CI(main push 후 별도 잡, 또는 `workflow_dispatch` 수동/야간 스케줄)에 편입할지 재검토
