@@ -24,10 +24,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
           description: 'text-xs text-muted-foreground',
           closeButton:
             '!bg-popover !text-foreground !border-border',
-          error: '[&>[data-icon]]:text-red-500 !border-red-500/60',
-          success: '[&>[data-icon]]:text-green-500 !border-green-500/60',
-          warning: '[&>[data-icon]]:text-yellow-500 !border-yellow-500/60',
-          info: '[&>[data-icon]]:text-blue-500 !border-blue-500/60',
+          // 상태색은 시맨틱 토큰 사용 — 토큰이 .dark 에서 재정의되므로 dark: variant 불필요.
+          // border 의 ! 는 sonner 기본 --normal-border 를 덮기 위해 유지.
+          error: '[&>[data-icon]]:text-destructive !border-destructive/60',
+          success: '[&>[data-icon]]:text-success !border-success/60',
+          warning: '[&>[data-icon]]:text-warning !border-warning/60',
+          info: '[&>[data-icon]]:text-info !border-info/60',
         },
       }}
       style={

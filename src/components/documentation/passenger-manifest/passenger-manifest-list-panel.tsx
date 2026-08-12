@@ -118,7 +118,7 @@ const buildColumns = (
     cellClassName: "text-xs",
   },
   {
-    header: t({ ko: "탑승객", en: "PAX" }),
+    header: t({ ko: "승객", en: "PAX" }),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.passengerCount ?? "-";
