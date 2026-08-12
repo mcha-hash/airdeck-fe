@@ -1676,9 +1676,11 @@ export function CrewScheduleTimelineView({
     groupCounts[key] = (groupCounts[key] ?? 0) + 1;
   }
 
-  // 모든 크루의 근무시간 법정 한도 — BE duty-limits (FOM 2.8.1) fan-out.
+  // 화면에 실제로 그려지는 크루의 근무시간 법정 한도 — BE duty-limits (FOM 2.8.1) fan-out.
   // 클라이언트 추정 폐기: 누적·한도·초과 모두 BE 권위값. employeeNo → DutyLimitResponse 매핑.
-  const dutyEmpNos = safeCrew
+  // 소비처가 행 단위(visibleCrew 행의 empNo)뿐이라, 인원 수만큼 병렬 GET 이 나가는 fan-out 을
+  // safeCrew 전체가 아닌 visibleCrew 로 좁힌다.
+  const dutyEmpNos = visibleCrew
     .map((m) => m.employeeNo)
     .filter((e): e is string => Boolean(e));
   const dutyLimitsSummary = useCrewDutyLimitsSummary(dutyEmpNos);
