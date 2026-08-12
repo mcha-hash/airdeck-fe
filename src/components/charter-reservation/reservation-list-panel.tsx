@@ -190,7 +190,8 @@ export function ReservationListPanel({
           </div>
 
           {canWrite("reservation") && (
-            <Button size="sm" onClick={onCreate}>
+            // data-demo-region: 시연 흐름 바(Shift+D)가 "요청 접수" 배지로 이 버튼만 좁게 지목한다.
+            <Button size="sm" onClick={onCreate} data-demo-region="charter-intake">
               <Plus className="mr-2 h-4 w-4" />
               {t({ ko: "새 전세 운송", en: "New Charter" })}
             </Button>

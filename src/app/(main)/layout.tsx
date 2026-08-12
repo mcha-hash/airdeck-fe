@@ -1,6 +1,7 @@
 import { AppLNB } from "@/components/layout/app-lnb";
 import { AppHeader } from "@/components/layout/app-header";
 import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
+import { DemoFlowBar } from "@/components/layout/demo-flow-bar";
 import { FontScaleApplier } from "@/components/layout/font-scale-applier";
 import { ThemeApplier } from "@/components/layout/theme-applier";
 import { AuthGate } from "@/components/layout/auth-gate";
@@ -21,6 +22,8 @@ export default function MainLayout({
         {/* 글로벌 페이지 단축키 — ` 대시보드 / 1 예약 / 2 운항 / 3 기단 / 4 승무원.
             폼 입력 / modifier 동반 시 자동 보호. */}
         <KeyboardShortcuts />
+        {/* 시연 흐름 바 — Shift+D 로만 열린다. 닫힌 상태에서는 아무것도 렌더하지 않는다. */}
+        <DemoFlowBar />
         {/* 사용자 글자 크기 설정을 앱 전역 텍스트 스케일로 적용 (인증 영역 한정) */}
         <FontScaleApplier />
         {/* 사용자 테마 설정(displayTheme) 적용 — system 이면 OS 설정을 따른다 (인증 영역 한정) */}

@@ -48,7 +48,12 @@ export function DailyFlightLogDetailPanel({ doc }: { doc?: DocType }) {
 
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
-      <div className="flex-none border-b border-border p-4 bg-background">
+      {/* data-demo-region: 시연 흐름 바(Shift+D)가 "PDF 확인·다운로드" 배지로
+          이 헤더(버전 배지·다운로드 버튼 포함)만 좁게 지목한다. */}
+      <div
+        className="flex-none border-b border-border p-4 bg-background"
+        data-demo-region="dfl-pdf"
+      >
         <div className="flex flex-wrap items-center justify-between mb-2 gap-2">
           <h2 className="text-base font-bold flex items-center gap-2 min-w-0">
             <CalendarDays className="h-4 w-4 text-primary flex-none" />

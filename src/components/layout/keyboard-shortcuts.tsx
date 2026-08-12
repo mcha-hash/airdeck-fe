@@ -17,8 +17,10 @@ const SHORTCUT_MAP: Record<string, string> = {
 // 페이지 컨텍스트 단축키 — window CustomEvent 디스패치 후 각 페이지가 listen.
 // 페이지가 자체 isCreating state 를 가지고 있으므로 직접 호출 대신 event bridge 사용 (결합도 ↓).
 //   n: 신규 생성 — `airdeck:create`. charter-reservation / schedule 페이지가 받음.
+//   Shift+D: 시연 흐름 바 토글 — `airdeck:demo-bar`. DemoFlowBar 가 받음.
 export const SHORTCUT_EVENTS = {
   create: "airdeck:create",
+  demoBar: "airdeck:demo-bar",
 } as const;
 
 function isEditableTarget(el: EventTarget | null): boolean {
@@ -64,6 +66,13 @@ export function KeyboardShortcuts() {
       if (e.key === "n" || e.key === "N") {
         e.preventDefault();
         window.dispatchEvent(new CustomEvent(SHORTCUT_EVENTS.create));
+        return;
+      }
+      // 3) Shift+D: 시연 흐름 바 토글.
+      // 한글 자판에서도 동일하게 눌리도록 e.key 가 아니라 물리 키(e.code)로 판정한다.
+      if (e.shiftKey && e.code === "KeyD") {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent(SHORTCUT_EVENTS.demoBar));
         return;
       }
     };

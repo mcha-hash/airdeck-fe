@@ -115,7 +115,13 @@ export function ResizablePanel({
       className={cn("flex h-full w-full relative", className)}
     >
       {/* Left Panel */}
-      <div style={{ width: `${leftWidth}%` }} className="overflow-hidden">
+      {/* data-demo-region 은 시연 흐름 바(Shift+D)가 이 영역을 지목할 때만 쓰인다.
+          동작·스타일에는 영향이 없다. */}
+      <div
+        style={{ width: `${leftWidth}%` }}
+        className="overflow-hidden"
+        data-demo-region="panel-left"
+      >
         {leftPanel}
       </div>
 
@@ -138,6 +144,7 @@ export function ResizablePanel({
       <div
         style={{ width: `${100 - leftWidth}%`, minWidth: rightMinWidthPx }}
         className="overflow-hidden"
+        data-demo-region="panel-right"
       >
         {rightPanel}
       </div>

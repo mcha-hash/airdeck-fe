@@ -283,7 +283,12 @@ export function BriefingListPanel() {
       </div>
 
       {/* 목록 */}
-      <ScrollArea className="flex-1 min-h-0 pr-1">
+      {/* data-demo-region: 시연 흐름 바(Shift+D)가 "스케줄별 자동 수집" 배지로
+          이 스케줄 그룹 목록만 좁게 지목한다(필터 바 제외). */}
+      <ScrollArea
+        className="flex-1 min-h-0 pr-1"
+        data-demo-region="briefing-groups"
+      >
         <div className="space-y-3 pb-4">
           {isLoading ? (
             <div className="space-y-3">

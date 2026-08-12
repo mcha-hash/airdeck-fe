@@ -1565,7 +1565,12 @@ export function ScheduleDetailPanel({
           onValueChange={setActiveTab}
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
-          <div className="px-4 mt-4 mb-4 flex-none min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:h-0 md:[scrollbar-width:thin] md:[&::-webkit-scrollbar]:h-1.5 md:[&::-webkit-scrollbar-thumb]:rounded-full md:[&::-webkit-scrollbar-thumb]:bg-border">
+          {/* data-demo-region: 시연 흐름 바(Shift+D)가 "운항 문서 자동 생성" 배지로
+              이 탭 바(FPL·OFP·W&B·브리핑 포함)만 좁게 지목한다. */}
+          <div
+            className="px-4 mt-4 mb-4 flex-none min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:h-0 md:[scrollbar-width:thin] md:[&::-webkit-scrollbar]:h-1.5 md:[&::-webkit-scrollbar-thumb]:rounded-full md:[&::-webkit-scrollbar-thumb]:bg-border"
+            data-demo-region="schedule-documents"
+          >
             <TabsList
               ref={tabsListRef}
               className="flex w-max min-w-full gap-1 [&>button]:grow [&>button]:shrink-0"

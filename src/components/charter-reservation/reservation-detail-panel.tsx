@@ -1340,7 +1340,12 @@ export function ReservationDetailPanel({
 
                 {/* ─── Schedules 탭 ─── */}
                 <TabsContent value="schedules" className="space-y-3 mt-0">
-                  <div className="rounded-lg border p-3 space-y-3 bg-card">
+                  {/* data-demo-region: 시연 흐름 바(Shift+D)가 "스케줄 동시 생성" 배지로
+                      이 섹션(토글+정기편 폼 포함)만 좁게 지목한다. */}
+                  <div
+                    className="rounded-lg border p-3 space-y-3 bg-card"
+                    data-demo-region="charter-schedule-add"
+                  >
                     <button
                       type="button"
                       onClick={() => setIsAddFormOpen((v) => !v)}

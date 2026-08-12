@@ -36,7 +36,12 @@ export function NotamAirportIndex({
   const { t } = useLanguage();
 
   return (
-    <div className="h-full min-h-0 flex flex-col p-4 gap-2 overflow-hidden bg-card/30">
+    // data-demo-region: 시연 흐름 바(Shift+D)가 "공항별 수집·조회" 배지로
+    // 이 공항 인덱스만 좁게 지목한다.
+    <div
+      className="h-full min-h-0 flex flex-col p-4 gap-2 overflow-hidden bg-card/30"
+      data-demo-region="notam-search"
+    >
       <div className="flex-none text-xs text-muted-foreground">
         {!isLoading && !isError
           ? t({ ko: `공항 ${airports.length}개`, en: `${airports.length} airports` })

@@ -42,7 +42,11 @@ export default function DashboardPage() {
             Dispatch/Action 카드에 깔리는 버그가 있었음 → 모바일은 확정 높이(44vh),
             태블릿·데스크톱(md+)은 flex 채움 + 최소 높이(strip+행) 바닥으로 짜부라짐 방지.
           */}
-          <div className="h-[44vh] min-h-0 md:h-auto md:min-h-[280px] md:flex-[3]">
+          {/* data-demo-region 은 시연 흐름 바(Shift+D)가 지목할 때만 쓰인다. */}
+          <div
+            className="h-[44vh] min-h-0 md:h-auto md:min-h-[280px] md:flex-[3]"
+            data-demo-region="dashboard-timeline"
+          >
             <TodayTimelineWidget />
           </div>
           {/* Dispatch Summary + 요일별 비행시간 — 1680px 미만에선 좌측 컬럼이 좁아
@@ -60,7 +64,7 @@ export default function DashboardPage() {
           DashboardPanelSwitcher: 모바일에서 flex-1 min-h-0 붕괴 방지 → 확정 높이(50vh) 부여.
         */}
         <div className="flex flex-col gap-4 min-w-0 md:min-h-0 md:overflow-y-auto md:scrollbar-thin-themed">
-          <div className="shrink-0">
+          <div className="shrink-0" data-demo-region="dashboard-action">
             <ActionRequiredPanel />
           </div>
           <div className="h-[50vh] min-h-0 md:h-auto md:min-h-[200px] md:flex-1">

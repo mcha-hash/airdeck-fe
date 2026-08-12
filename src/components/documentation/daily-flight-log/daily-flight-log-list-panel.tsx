@@ -230,7 +230,12 @@ export function DailyFlightLogListPanel() {
         </div>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0 pr-1">
+      {/* data-demo-region: 시연 흐름 바(Shift+D)가 "일자별 자동 보관" 배지로
+          이 날짜 그룹 목록만 좁게 지목한다(필터 바 제외). */}
+      <ScrollArea
+        className="flex-1 min-h-0 pr-1"
+        data-demo-region="dfl-groups"
+      >
         <div className="space-y-3 pb-4">
           {docsQuery.isPending ? (
             <div className="space-y-3">
