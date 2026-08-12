@@ -35,6 +35,7 @@ import {
 
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { todayInTz } from "@/lib/tz";
 import { cn } from "@/lib/utils";
 
 import {
@@ -101,7 +102,8 @@ export function WbManifestCalculator({
 }: WbManifestCalculatorProps = {}) {
   const { t } = useLanguage();
   const { canWrite } = usePermissions();
-  const today = new Date().toISOString().slice(0, 10);
+  // 운항일자는 KST 기준 (UTC 는 00~09시에 하루 밀림)
+  const today = todayInTz();
 
   // ─── 기체 선택 ────────────────────────────────────────────────────────────
   const [variantId, setVariantId] = React.useState<string>(

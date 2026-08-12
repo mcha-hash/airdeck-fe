@@ -8,6 +8,8 @@
 // - B-010~B-014 운항스케줄 상태 전이
 // - B-017 비활성 헬기장 차단
 
+import { todayInTz } from "@/lib/tz";
+
 export interface ValidationResult {
   ok: boolean;
   reason?: string;
@@ -46,7 +48,8 @@ export function validateCrewQualification(
     return { ok: false, reason: `${aircraftType} 자격 없음` };
   }
   if (match.endDate) {
-    const today = new Date().toISOString().slice(0, 10);
+    // endDate 가 KST 기준 날짜라 오늘도 KST 로 구한다 (UTC 는 00~09시에 하루 밀림)
+    const today = todayInTz();
     if (match.endDate < today) {
       return { ok: false, reason: "자격 만료" };
     }
