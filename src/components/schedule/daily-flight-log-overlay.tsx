@@ -59,10 +59,9 @@ import {
   getDocumentFileUrl,
 } from "@/services/documents";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
-import {
-  generateDailyFlightLogPdfBlob,
-  safePdfFilename,
-} from "@/lib/daily-flight-log-pdf";
+// PDF 생성기는 무거워서 동적 import — /schedule 최초 청크에서 분리한다.
+// safePdfFilename 은 가벼운 유틸이라 원본 모듈(@/lib/pdf-utils)에서 정적으로 가져온다.
+import { safePdfFilename } from "@/lib/pdf-utils";
 
 interface DailyFlightLogOverlayProps {
   mode: "view" | "create";
@@ -759,8 +758,11 @@ function ViewForm({
         open={pdfOpen}
         onOpenChange={setPdfOpen}
         title={t({ ko: "일일 운항 일지 PDF", en: "Daily Flight Log PDF" })}
-        generateBlob={() =>
-          generateDailyFlightLogPdfBlob({
+        generateBlob={async () => {
+          const { generateDailyFlightLogPdfBlob } = await import(
+            "@/lib/daily-flight-log-pdf"
+          );
+          return generateDailyFlightLogPdfBlob({
             log: {
               ...log,
               ...editData,
@@ -768,8 +770,8 @@ function ViewForm({
               flightCrewRoster: serializeFlightCrewRoster(roster),
             },
             version: documents.length + 1,
-          })
-        }
+          });
+        }}
         filename={safePdfFilename({
           prefix: "DFL",
           flightDate: log.logDate,
