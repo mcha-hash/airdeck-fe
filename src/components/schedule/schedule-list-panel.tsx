@@ -12,6 +12,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Plus,
   Calendar,
   CalendarDays,
@@ -233,23 +238,58 @@ function getAircraftSubgroups(
   return { subgroups, singles: singleSchedules };
 }
 
-/** 확정 전 연결편 "후보" — 스케줄 id → 체인 키.
+/** 미확정 연결편 후보 체인 — 같은 체인에 속한 모든 레그가 동일 객체를 공유한다. */
+interface CandidateChain {
+  key: string;
+  legs: Schedule[];
+}
+
+/** 확정 전 연결편 "후보" — 스케줄 id → 체인.
  * BE 는 확정(POST /ofps) 전까지 tripId/legSequence 를 주지 않으므로(docs/6-erd.md §3.10 비고)
  * 목록에 아무 단서가 없다. 같은 기체·같은 날의 공간(도착지=다음 출발지)·시간 연속 편을
  * 휴리스틱으로 묶어 "후보" 로만 보여준다.
  * 감지·안내 전용 — 승무원 배정·전파의 기준은 언제나 tripId 다(schedule-crew-tab 과 동일 원칙). */
-function buildCandidateChains(schedules: Schedule[]): Map<string, string> {
-  const out = new Map<string, string>();
+function buildCandidateChains(
+  schedules: Schedule[],
+): Map<string, CandidateChain> {
+  const out = new Map<string, CandidateChain>();
   const unconfirmed = schedules.filter((s) => !s.tripId && s.id);
   if (unconfirmed.length < 2) return out;
   for (const chain of computeConnectedFlights(unconfirmed, {
     keyOf: (s) => [s.aircraftId ?? ""],
   })) {
     if (!chain.isMultiLeg) continue;
-    const chainKey = `${chain.key}|${chain.legs[0]?.id ?? ""}`;
-    for (const leg of chain.legs) if (leg.id) out.set(leg.id, chainKey);
+    const entry: CandidateChain = {
+      key: `${chain.key}|${chain.legs[0]?.id ?? ""}`,
+      legs: chain.legs,
+    };
+    for (const leg of chain.legs) if (leg.id) out.set(leg.id, entry);
   }
   return out;
+}
+
+/** 렌더된 서브그룹이 "정확히 하나의 후보 체인 전체" 일 때만 그 체인을 반환.
+ * 부분만 겹치면(체인 중간에 끊긴 편이 섞임) 헤더 일괄 확정이 사용자가 보는 범위와
+ * 어긋나므로 노출하지 않는다 — 그 경우엔 행 배지 팝오버로만 확정한다. */
+function subgroupCandidateChain(
+  list: Schedule[],
+  chains: Map<string, CandidateChain>,
+): CandidateChain | null {
+  const headId = list[0]?.id;
+  const chain = headId ? chains.get(headId) : undefined;
+  if (!chain || chain.legs.length !== list.length) return null;
+  return list.every((s) => s.id && chains.get(s.id)?.key === chain.key)
+    ? chain
+    : null;
+}
+
+/** 후보 체인의 공간 경로 — "RKSS → RKSW → RKPK". legs 는 (date, etd) 오름차순 보장. */
+function candidateRoute(legs: Schedule[]): string {
+  const points = [
+    legs[0]?.departureHeliportId,
+    ...legs.map((l) => l.arrivalHeliportId),
+  ];
+  return points.map((p) => p ?? "-").join(" → ");
 }
 
 /** getTripRun 의 후보판 — 렌더 배열 인접 원소의 체인 키를 비교해 run 위치를 판정.
@@ -257,11 +297,11 @@ function buildCandidateChains(schedules: Schedule[]): Map<string, string> {
 function getCandidateRun(
   list: Schedule[],
   i: number,
-  chains: Map<string, string>,
+  chains: Map<string, CandidateChain>,
 ): { inTrip: boolean; isStart: boolean; isEnd: boolean } {
   const keyAt = (j: number) => {
     const id = list[j]?.id;
-    return id ? chains.get(id) : undefined;
+    return id ? chains.get(id)?.key : undefined;
   };
   const key = keyAt(i);
   if (!key) return { inTrip: false, isStart: false, isEnd: false };
@@ -311,6 +351,88 @@ function CandidateTripRail({
   );
 }
 
+/** 후보 배지 = 확정 진입점. 확정 버튼이 그리드 상단 툴바에만 있으면 사용자가
+ * "체크박스 N개 찍기 → 시선을 화면 위로 이동 → 버튼 찾기" 를 거쳐야 한다.
+ * 이미 체인을 감지해 배지까지 띄운 자리에서 바로 확정할 수 있게 팝오버를 단다.
+ * (설명 문구는 기존 툴팁에 있던 것을 그대로 옮겼다 — 툴팁+팝오버 동시 부착은
+ *  같은 트리거에 두 겹 레이어가 겹쳐 뜨므로 팝오버 한쪽으로 일원화.) */
+function CandidateTripPopover({
+  chain,
+  canConfirm,
+  isTripMutating,
+  onConfirm,
+  t,
+}: {
+  chain: CandidateChain;
+  canConfirm: boolean;
+  isTripMutating: boolean;
+  onConfirm: (scheduleIds: string[]) => void;
+  t: (m: { ko: string; en: string }) => string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const legCount = chain.legs.length;
+  const head = chain.legs[0];
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Badge
+          variant="outline"
+          data-testid="schedule-row-trip-candidate-chip"
+          className="h-5 gap-0.5 px-1 text-xs cursor-pointer border-dashed border-muted-foreground/40 bg-muted/50 text-muted-foreground hover:border-info/40 hover:bg-info/10 hover:text-info transition-colors"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <CircleHelp className="h-3 w-3 shrink-0" />
+          {t({ ko: "후보", en: "Candidate" })}
+        </Badge>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="start"
+        className="w-auto max-w-xs space-y-2 p-3"
+      >
+        <p className="text-sm font-semibold">
+          {t({
+            ko: "미확정 연결편 후보",
+            en: "Unconfirmed connection candidate",
+          })}
+        </p>
+        <p className="font-mono text-xs text-muted-foreground">
+          {[head?.aircraftId, head?.flightDate]
+            .filter(Boolean)
+            .concat(t({ ko: `${legCount}편`, en: `${legCount} legs` }))
+            .join(" · ")}
+        </p>
+        <p className="font-mono text-xs">{candidateRoute(chain.legs)}</p>
+        <p className="text-xs text-muted-foreground">
+          {t({
+            ko: "도착지와 시각이 이어져 연결편으로 추정되지만 아직 확정되지 않았습니다. 확정 전에는 승무원이 이 편에만 배정됩니다.",
+            en: "Arrival and departure line up like a connected trip, but it is not confirmed yet. Until then, crew are assigned to this leg only.",
+          })}
+        </p>
+        {canConfirm && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full border-info/30 text-info hover:bg-info/10 hover:text-info"
+            disabled={isTripMutating}
+            data-testid="candidate-confirm-trip-button"
+            onClick={() => {
+              setOpen(false);
+              onConfirm(chain.legs.map((l) => l.id as string));
+            }}
+          >
+            <Link2 className="mr-2 h-4 w-4" />
+            {t({
+              ko: `이 ${legCount}편 연결편 확정`,
+              en: `Confirm these ${legCount} legs`,
+            })}
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 interface ScheduleListPanelProps {
   schedules: Schedule[];
   selectedId: string | null;
@@ -337,8 +459,9 @@ interface ScheduleListPanelProps {
   ofpSelection?: Set<string>;
   /** OFP 체크박스 토글 */
   onToggleOfp?: (id: string) => void;
-  /** 선택된 스케줄들을 연결편(trip)으로 확정 — POST /ofps */
-  onConfirmTrip?: () => void;
+  /** 스케줄들을 연결편(trip)으로 확정 — POST /ofps.
+   * 인자 생략 시 체크박스 선택 집합(ofpSelection), 명시 시 그 id 들이 대상. */
+  onConfirmTrip?: (scheduleIds?: string[]) => void;
   /** 선택된 스케줄이 속한 연결편 해제 — DELETE /ofps/{tripId} */
   onReleaseTrip?: () => void;
   /** 연결편 확정/해제 진행 중 — 버튼 disable */
@@ -761,43 +884,23 @@ export function ScheduleListPanel({
                 );
               })()}
             {/* 미확정 후보 배지 — 첫/끝 leg 는 레일이 절반만 보여 스캔 시 놓치기 쉽고,
-                텍스트라 다크모드·색맹 무관하게 항상 읽힌다. 트립 칩과 상호 배타. */}
+                텍스트라 다크모드·색맹 무관하게 항상 읽힌다. 트립 칩과 상호 배타.
+                클릭하면 그 자리에서 체인 전체를 연결편으로 확정할 수 있다. */}
             {!schedule.tripId &&
               schedule.id != null &&
-              candidateChains.has(schedule.id) && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Badge
-                      variant="outline"
-                      data-testid="schedule-row-trip-candidate-chip"
-                      className="h-5 gap-0.5 px-1 text-xs cursor-default border-dashed border-muted-foreground/40 bg-muted/50 text-muted-foreground"
-                    >
-                      <CircleHelp className="h-3 w-3 shrink-0" />
-                      {t({ ko: "후보", en: "Candidate" })}
-                    </Badge>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    side="top"
-                    hideArrow
-                    className="bg-popover text-popover-foreground border border-border shadow-md"
-                  >
-                    <div className="space-y-1">
-                      <p className="font-semibold">
-                        {t({
-                          ko: "미확정 연결편 후보",
-                          en: "Unconfirmed connection candidate",
-                        })}
-                      </p>
-                      <p className="text-xs opacity-80">
-                        {t({
-                          ko: "도착지와 시각이 이어져 연결편으로 추정되지만 아직 확정되지 않았습니다. 확정 전에는 승무원이 이 편에만 배정됩니다.",
-                          en: "Arrival and departure line up like a connected trip, but it is not confirmed yet. Until then, crew are assigned to this leg only.",
-                        })}
-                      </p>
-                    </div>
-                  </TooltipContent>
-                </Tooltip>
-              )}
+              (() => {
+                const chain = candidateChains.get(schedule.id);
+                if (!chain) return null;
+                return (
+                  <CandidateTripPopover
+                    chain={chain}
+                    canConfirm={canWrite("schedule") && !!onConfirmTrip}
+                    isTripMutating={isTripMutating}
+                    onConfirm={(ids) => onConfirmTrip?.(ids)}
+                    t={t}
+                  />
+                );
+              })()}
           </span>
         );
       },
@@ -843,7 +946,7 @@ export function ScheduleListPanel({
                 <span className="inline-flex">
                   <Badge
                     variant="outline"
-                    className="h-5 gap-0.5 px-1 text-[10px] cursor-default bg-orange-500/10 text-orange-600 border-orange-500/30 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
+                    className="h-5 gap-0.5 px-1 text-xs cursor-default bg-orange-500/10 text-orange-600 border-orange-500/30 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
                   >
                     <Navigation className="h-3 w-3 shrink-0" />
                     {t({ ko: "회항", en: "Diverted" })}
@@ -915,7 +1018,7 @@ export function ScheduleListPanel({
           overdueText = "",
         ) => (
           <div className="flex items-center gap-1 font-mono text-xs">
-            <span className="text-[10px] font-semibold text-muted-foreground w-6">
+            <span className="text-xs font-semibold text-muted-foreground w-6">
               {label}
             </span>
             <span className="text-muted-foreground">{planned || "-"}</span>
@@ -1026,7 +1129,7 @@ export function ScheduleListPanel({
                   <span className="relative inline-flex cursor-default">
                     <span
                       className={cn(
-                        "flex size-5 items-center justify-center rounded-sm border text-[10px] font-mono font-semibold",
+                        "flex size-5 items-center justify-center rounded-sm border text-xs font-mono font-semibold",
                         d.done
                           ? "bg-success/15 text-success border-success/40"
                           : "bg-muted text-muted-foreground border-border",
@@ -1095,7 +1198,8 @@ export function ScheduleListPanel({
               {unconfirmedSoon && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-destructive text-[9px] font-bold leading-none text-destructive-foreground shadow-sm ring-1 ring-background">
+                    {/* 원 지름은 글자(text-xs=12px)보다 커야 한다 — 종전 h-3.5(14px)는 9px 글자 기준이었다. */}
+                    <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-xs font-bold leading-none text-destructive-foreground shadow-sm ring-1 ring-background">
                       !
                     </span>
                   </TooltipTrigger>
@@ -1548,6 +1652,11 @@ export function ScheduleListPanel({
                                 : someChecked
                                   ? "indeterminate"
                                   : false;
+                            // 서브그룹이 통째로 하나의 미확정 후보 체인이면 헤더에서 바로 확정.
+                            const headerChain = subgroupCandidateChain(
+                              sub.schedules,
+                              candidateChains,
+                            );
                             return (
                               <React.Fragment key={sub.subKey}>
                                 {/* 레벨2: 기체 서브헤더 행 */}
@@ -1667,6 +1776,34 @@ export function ScheduleListPanel({
                                             {sub.schedules.length}{" "}
                                             {t({ ko: "편", en: "legs" })}
                                           </Badge>
+                                          {headerChain &&
+                                            canWrite("schedule") &&
+                                            onConfirmTrip && (
+                                              // 테이블 폭이 넓어 우측 끝(ml-auto)에 붙이면
+                                              // 툴바 버튼과 같은 "멀리 있는 버튼" 문제가 재현된다.
+                                              // 그룹 라벨 바로 옆에 둬 대상과 시선을 붙인다.
+                                              <Button
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-6 gap-1 px-2 text-xs border-info/30 text-info hover:bg-info/10 hover:text-info"
+                                                disabled={isTripMutating}
+                                                data-testid="group-confirm-trip-button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  onConfirmTrip(
+                                                    headerChain.legs.map(
+                                                      (l) => l.id as string,
+                                                    ),
+                                                  );
+                                                }}
+                                              >
+                                                <Link2 className="h-3 w-3" />
+                                                {t({
+                                                  ko: `연결편 확정 (${headerChain.legs.length})`,
+                                                  en: `Confirm trip (${headerChain.legs.length})`,
+                                                })}
+                                              </Button>
+                                            )}
                                         </div>
                                       </div>
                                     </div>
@@ -2182,7 +2319,7 @@ export function ScheduleListPanel({
                 size="sm"
                 variant="outline"
                 className="border-info/30 text-info hover:bg-info/10 hover:text-info"
-                onClick={onConfirmTrip}
+                onClick={() => onConfirmTrip()}
                 disabled={isTripMutating || hasSelectedTrip}
                 data-testid="confirm-trip-button"
               >

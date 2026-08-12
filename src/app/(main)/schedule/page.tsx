@@ -306,9 +306,12 @@ function SchedulePageInner() {
   const createOfpMutation = useCreateOfp();
   const validateOfpMutation = useValidateOfp();
   const tripStatusMutation = useChangeScheduleStatus();
-  const handleConfirmTrip = async () => {
+  // scheduleIds 생략 = 체크박스 선택 집합, 명시 = 후보 배지 팝오버·기체 그룹 헤더에서
+  // 감지된 체인 전체(체크박스를 거치지 않는 원클릭 경로).
+  const handleConfirmTrip = async (explicitIds?: string[]) => {
+    const pool = explicitIds ? new Set(explicitIds) : ofpSelection;
     const picked = schedules
-      .filter((s) => s.id && ofpSelection.has(s.id))
+      .filter((s) => s.id && pool.has(s.id))
       .sort((a, b) => {
         const d = (a.flightDate ?? "").localeCompare(b.flightDate ?? "");
         if (d !== 0) return d;
