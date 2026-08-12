@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.1.0      |
+| 버전        | 1.2.0      |
 | 작성일      | 2026-07-01 |
-| 최종 수정일 | 2026-08-10 |
+| 최종 수정일 | 2026-08-11 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -20,6 +20,7 @@
 | ----- | ---------- | -------- | ----------------------------------------- |
 | 1.0.0 | 2026-07-01 | junghoon | 최초 작성 — 배포/인프라 알려진 이슈 7종 |
 | 1.1.0 | 2026-08-10 | junghoon | dev/ops 2환경 분리 반영 — 박스 2대, 러너 레이블 분기, `/commit`=dev·`/release`=ops, API base origin 폴백 |
+| 1.2.0 | 2026-08-11 | junghoon | 박스 접속 절차 문서화 — `aws_airdeck` 원클릭 SSH(§2.3), §1.4·[I-6] 정합 |
 
 ---
 
@@ -113,8 +114,9 @@ dev·ops 는 **동일 아티팩트**를 공유합니다. 검증이 선행되는 
 | **이미지 태그** | `:latest` | `:dev` |
 | **배포 트리거** | `/release` | `/commit` |
 | **리전** | AWS (ap-northeast-2) | AWS (ap-northeast-2) |
-| **SSH 접근** | 비활성 (러너는 아웃바운드) | 비활성 |
-| **로컬 접근 방법** | AWS 콘솔 **Instance Connect** 또는 **Session Manager** | 동일 |
+| **SSH 접근** | 인바운드 22 **상시 차단** (러너는 아웃바운드) | 동일 |
+| **인스턴스 Name 태그** | `kal_instance` | `kal_instance_dev` |
+| **로컬 접근 방법** | `aws_airdeck` (§2.3, 권장) · 또는 AWS 콘솔 **Instance Connect**/**Session Manager** | `aws_airdeck -Target dev` · 이하 동일 |
 
 > **러너 레이블은 필수입니다.** self-hosted 러너는 **모두** `self-hosted` 레이블을 자동으로 갖기 때문에,
 > 레이블 없이 `runs-on: self-hosted` 로 두면 두 박스 중 **아무 곳이나** 잡힙니다. 러너를 새로 등록하거나
@@ -163,13 +165,14 @@ API 요청 호스트를 확인하세요. 접속한 도메인과 **다른** 호�
 | `airdeck.pullsky.com` | **ops** | `ip-172-31-50-207` (`52.78.171.71`) |
 | `dev-airdeck.pullsky.com` | **dev** | `ip-172-31-58-240` (`43.201.187.104`) |
 
-**EC2 접근:**
+**EC2 접근:** 로컬 PowerShell 에서 한 줄이면 끝납니다 — 상세는 **§2.3**.
 
-- AWS 콘솔 → EC2 → Instances → **위에서 특정한 인스턴스** 선택 → **Connect** → **EC2 Instance Connect** (키/포트 불필요)
-  - 리전은 **ap-northeast-2(서울)** — 다른 리전이면 목록이 비어 보입니다
-  - 또는 **Systems Manager** → **Session Manager** → Start session (인바운드 포트 불필요, 권장)
-- 또는 로컬 터미널에서: `ssh -i <key>.pem ubuntu@<해당 박스 IP>` (보안그룹 22번 임시 개방 필요)
-- 로그인 후: `sudo -iu kim.jungh` 또는 `sudo machinectl shell kim.jungh@` (이 박스엔 machinectl 없음)
+```powershell
+aws_airdeck              # ops 박스로 접속
+aws_airdeck -Target dev  # dev 박스로 접속
+```
+
+콘솔 경로(Instance Connect / Session Manager)는 [I-6] 표 참조.
 
 **진단 전 자기 확인 — 지금 어느 박스에 있나:**
 
@@ -208,6 +211,62 @@ free -h                      # 메모리
 df -h                        # 디스크
 dmesg -T | grep -i oom       # OOM 킬러 활동 기록
 ```
+
+### 2.3 박스 접속 — `aws_airdeck` 원클릭 SSH (권장)
+
+박스 접속을 막는 두 가지가 있습니다. **인바운드 22번은 상시 차단**이고([I-6]), 개발자 PC 공인 IP 는 **DHCP 라 수시로 바뀝니다.**
+`aws_airdeck` 는 이 둘을 한 번에 처리합니다 — **지금 내 공인 IP 를 보안그룹 22번에 갱신한 뒤 그대로 SSH 접속**.
+
+**입력 → 스크립트가 받는 값**
+
+| 입력 | 스크립트가 받는 값 |
+| --- | --- |
+| `aws_airdeck` | `Id=kim.jungh`, `Target=ops` |
+| `aws_airdeck -Target dev` | `Id=kim.jungh`, `Target=dev` |
+| `aws_airdeck -Target dev -NoConnect` | `Target=dev`, `NoConnect=True` — **IP 만 갱신하고 접속은 안 함** |
+
+함수가 `-Id kim.jungh -Folder C:\Work\AWS_AIRDECK` 를 채워 넣고 **나머지 인자는 스크립트로 그대로 전달**합니다.
+그래서 위처럼 `-Target` 만 얹으면 되고, 아래 "기타 옵션" 도 똑같이 얹어 쓸 수 있습니다.
+
+**실체 — 리포 밖에 있습니다 (커밋 금지)**
+
+| 항목 | 경로 / 값 |
+| --- | --- |
+| PowerShell 함수 | `$PROFILE` (현 환경: `C:\Users\<user>\OneDrive\문서\WindowsPowerShell\Microsoft.PowerShell_profile.ps1`) |
+| 실행 스크립트 | `C:\Work\AWS_AIRDECK\DHCPSSHConnect.ps1` |
+| 더블클릭 런처 | `C:\Work\AWS_AIRDECK\DHCPSSHConnect.bat` — 인자 없이 실행하면 Id·폴더·타깃을 순서대로 물어봄 |
+| SSH 키 | `C:\Work\AWS_AIRDECK\kalInstanceKey.pem` |
+| AWS CLI 프로파일 | `airdeck` (`~/.aws/config`, region `ap-northeast-2`) |
+| 대상 보안그룹 | `sg-0537f931ad27b1fc3` 의 22번 규칙 |
+
+**동작 순서**
+
+1. `aws.exe` 탐색 — PATH → 기본 설치 경로 순. **없으면 AWSCLIV2.msi 를 받아 자동 설치**합니다.
+2. `Name` 태그로 대상 인스턴스의 공인 IP 를 조회 (`-Target ops` → `kal_instance` · `dev` → `kal_instance_dev`)
+   - **IP 를 하드코딩하지 않습니다.** 인스턴스를 재시작해 공인 IP 가 바뀌어도 스크립트를 고칠 필요가 없습니다.
+3. `checkip.amazonaws.com` 으로 내 공인 IP 를 확인 → `<내IP>/32`
+4. SG 22번에 `Description=<Id>` 로 규칙 추가 + **같은 `Id` 로 등록돼 있던 옛 IP 규칙 제거** (규칙 누적 방지)
+5. `ssh -i kalInstanceKey.pem kim.jungh@<조회된 IP>` 접속. `-NoConnect` 면 접속하지 않고 명령만 출력합니다.
+
+> **붙는 계정이 곧 배포 계정입니다.** `ubuntu` 가 아니라 **`kim.jungh` 로 바로** 들어가므로 [I-6] 의
+> `sudo -iu kim.jungh` 단계가 필요 없습니다. 로그인 셸이라 `XDG_RUNTIME_DIR` 도 보통 잡혀 있어
+> `podman ps` · `systemctl --user status airdeck-fe.service` 가 즉시 동작합니다.
+> "Failed to connect to systemd user session bus" 가 나오면 [I-6] 의 export 2줄을 먼저 실행하세요.
+
+**기타 옵션:** `-ServerHost <ip|host>` (태그 조회를 건너뛰고 직접 지정) · `-NameTag <tag>` · `-GroupId` · `-Profile` · `-KeyName`
+
+**안 될 때**
+
+| 증상 | 원인 / 조치 |
+| --- | --- |
+| `SSH key not found: ...` | `-Folder` 가 틀렸거나 `kalInstanceKey.pem` 이 없음 |
+| `No running instance with Name tag '...'` | 인스턴스가 중지 상태이거나 Name 태그가 바뀜. 프로파일 리전이 `ap-northeast-2` 인지도 확인 |
+| `... matches N running instances` | 같은 Name 태그를 단 인스턴스가 둘 이상 → `-ServerHost` 로 직접 지정 |
+| `describe-instances failed` · 자격증명 오류 | `airdeck` 프로파일 액세스 키 만료 → `aws configure --profile airdeck` 로 재설정 |
+| SG 갱신은 됐는데 SSH 만 멈춤 | 조회된 IP 가 맞는지 확인 후 콘솔 **Session Manager** 로 우회 ([I-6]) |
+
+> **키·자격증명은 절대 리포에 넣지 않습니다.** `.pem` 과 액세스 키는 `C:\Work\AWS_AIRDECK` 에만 두고,
+> 이 문서에는 **경로만** 적습니다.
 
 ---
 
@@ -357,9 +416,10 @@ podman system migrate                   # uid/gid 매핑·낡은 pause 프로세
 
 | 방법 | 절차 |
 | --- | --- |
-| **Instance Connect** | AWS 콘솔 → Instances → 선택 → **Connect** 탭 → EC2 Instance Connect (SSH 키 불필요) |
-| **Session Manager** (권장) | AWS 콘솔 → Systems Manager → Session Manager → Start session (IAM 권한 필요) |
-| **SSH (임시)** | 보안그룹 inbound 22번 임시 개방 → `ssh -i <key>.pem ubuntu@<박스 IP>` → 작업 후 룰 삭제 |
+| **`aws_airdeck`** (권장·평상시) | 로컬 PowerShell 에서 `aws_airdeck` / `aws_airdeck -Target dev`. 내 공인 IP 를 SG 22번에 자동 갱신하고 `kim.jungh` 로 SSH — 상세 **§2.3** |
+| **Session Manager** (콘솔 대안) | AWS 콘솔 → Systems Manager → Session Manager → Start session (인바운드 포트 불필요, IAM 권한 필요) |
+| **Instance Connect** | AWS 콘솔 → EC2 → Instances → 선택 → **Connect** 탭 → EC2 Instance Connect (리전 **ap-northeast-2**. 아래 주의 참고) |
+| **SSH (수동)** | 보안그룹 inbound 22번을 직접 임시 개방 → `ssh -i <key>.pem kim.jungh@<박스 IP>` → 작업 후 룰 삭제. `aws_airdeck` 가 이 과정을 자동화한 것이므로 스크립트가 안 될 때만 |
 
 > **Instance Connect 가 안 붙을 때:** 브라우저에서 바로 붙는 것처럼 보이지만 실제로는 **AWS 측 IP 대역에서
 > 인스턴스의 22번 포트로** 접속합니다. 보안그룹이 22를 완전히 차단하면 실패합니다. 서울 리전 대역
@@ -369,7 +429,8 @@ podman system migrate                   # uid/gid 매핑·낡은 pause 프로세
 **박스 내 rootless 명령 실행:**
 
 ```bash
-# Instance Connect 또는 Session Manager로 접속 후
+# ⚠️ aws_airdeck(§2.3)로 붙었다면 이미 kim.jungh 이므로 이 블록은 건너뛴다.
+# Instance Connect 또는 Session Manager로 접속했을 때만:
 sudo -iu kim.jungh
 # 또는 (이 박스엔 machinectl 없음)
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -444,7 +505,7 @@ sudo tail -30 /var/log/nginx/error.log | grep upstream
 환경 무관하게 동일합니다 — 유닛이 각자 자기 태그를 물고 있기 때문입니다.
 
 ```bash
-# EC2 접근 (kim.jungh 세션)
+# EC2 접근 (aws_airdeck → kim.jungh 세션, §2.3)
 systemctl --user restart airdeck-fe.service
 
 # 검증
@@ -800,4 +861,4 @@ git push        # 정상 배포 흐름 재개 (dev). ops 반영은 이후 /relea
 
 ---
 
-**최종 수정:** 2026-08-10 (junghoon)
+**최종 수정:** 2026-08-11 (junghoon)
