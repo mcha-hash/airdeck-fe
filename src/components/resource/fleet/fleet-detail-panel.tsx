@@ -749,13 +749,13 @@ export function FleetDetailPanel({
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                     <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                      <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
+                      <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                       <dd className="font-mono">
                         {aircraft.createdAt
                           ? new Date(aircraft.createdAt).toLocaleString()
                           : "-"}
                       </dd>
-                      <dt className="text-muted-foreground">{t({ ko: "수정일시", en: "Updated" })}</dt>
+                      <dt className="text-muted-foreground">{t(L.updatedAt)}</dt>
                       <dd className="font-mono">
                         {aircraft.updatedAt
                           ? new Date(aircraft.updatedAt).toLocaleString()

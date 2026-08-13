@@ -626,7 +626,7 @@ export function MilitaryPermitsDetailPanel({
                     </h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">
-                        {t({ ko: "등록일시", en: "Created" })}
+                        {t(L.createdAt)}
                       </dt>
                       <dd className="font-mono">
                         {permit.createdAt
@@ -634,7 +634,7 @@ export function MilitaryPermitsDetailPanel({
                           : "-"}
                       </dd>
                       <dt className="text-muted-foreground">
-                        {t({ ko: "수정일시", en: "Updated" })}
+                        {t(L.updatedAt)}
                       </dt>
                       <dd className="font-mono">
                         {permit.updatedAt

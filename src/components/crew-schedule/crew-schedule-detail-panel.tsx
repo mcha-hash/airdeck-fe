@@ -1980,7 +1980,7 @@ export function CrewScheduleDetailPanel({
                   }
                 />
                 <InfoRow
-                  label={t({ ko: "수정일시", en: "Updated" })}
+                  label={t(L.updatedAt)}
                   value={
                     data.updatedAt
                       ? new Date(data.updatedAt).toLocaleString("ko-KR")

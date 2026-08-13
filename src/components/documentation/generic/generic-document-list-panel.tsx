@@ -162,7 +162,7 @@ export function GenericDocumentListPanel({
     config.primaryColumnLabel,
     { ko: "버전", en: "Version" },
     config.secondaryColumnLabel,
-    { ko: "등록일시", en: "Created At" },
+    L.createdAt,
     { ko: "파일명", en: "Filename" },
   ];
 

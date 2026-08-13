@@ -479,7 +479,7 @@ export function UserDetailPanel({
                         <dd className="font-mono break-all">{user?.id ?? "-"}</dd>
                         <dt className="text-muted-foreground">{t({ ko: "사번", en: "Emp. No." })}</dt>
                         <dd className="font-mono">{user?.employeeNo ?? "-"}</dd>
-                        <dt className="text-muted-foreground">{t({ ko: "등록일시", en: "Created" })}</dt>
+                        <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                         <dd className="font-mono">
                           {user?.createdTimestamp
                             ? new Date(user?.createdTimestamp ?? 0).toLocaleString()

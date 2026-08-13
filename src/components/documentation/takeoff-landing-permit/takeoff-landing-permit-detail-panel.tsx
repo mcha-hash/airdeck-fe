@@ -128,7 +128,7 @@ export function TakeoffLandingPermitDetailPanel() {
               </div>
               <div className="space-y-1">
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "등록일시", en: "Created At" })}
+                  {t(L.createdAt)}
                 </span>
                 <p className="text-sm font-medium">
                   {selectedDoc.createdAt

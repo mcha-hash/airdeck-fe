@@ -320,7 +320,7 @@ export function RouteSegmentDefaultDetailPanel({
                         {item.updatedAt && (
                           <>
                             <dt className="text-muted-foreground">
-                              {t({ ko: "수정일시", en: "Updated At" })}
+                              {t(L.updatedAt)}
                             </dt>
                             <dd className="font-mono">{item.updatedAt}</dd>
                           </>

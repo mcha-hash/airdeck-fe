@@ -1666,7 +1666,7 @@ export function FleetScheduleDetailPanel({
                   }
                 />
                 <InfoRow
-                  label={t({ ko: "수정일시", en: "Updated" })}
+                  label={t(L.updatedAt)}
                   value={
                     (aircraft as { updatedAt?: string }).updatedAt
                       ? new Date((aircraft as { updatedAt?: string }).updatedAt!).toLocaleString("ko-KR")

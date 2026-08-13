@@ -9,4 +9,6 @@ export const L = {
   status: { ko: "상태", en: "Status" },
   retry: { ko: "다시 시도", en: "Retry" },
   loadingPdf: { ko: "PDF 불러오는 중...", en: "Loading PDF..." },
+  createdAt: { ko: "등록일시", en: "Created At" },
+  updatedAt: { ko: "수정일시", en: "Updated At" },
 } as const;

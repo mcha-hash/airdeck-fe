@@ -119,7 +119,7 @@ const buildColumns = (
     cellClassName: "text-xs",
   },
   {
-    header: t({ ko: "등록일시", en: "Created At" }),
+    header: t(L.createdAt),
     cell: (doc) => (doc.createdAt ? doc.createdAt.slice(0, 10) : "-"),
     cellClassName: "font-mono text-xs text-muted-foreground",
   },

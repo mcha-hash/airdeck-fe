@@ -256,7 +256,7 @@ export function VipTypeDetailPanel({
                         )}
                         {vipType.updatedAt && (
                           <>
-                            <dt className="text-muted-foreground">{t({ ko: "수정일시", en: "Updated At" })}</dt>
+                            <dt className="text-muted-foreground">{t(L.updatedAt)}</dt>
                             <dd className="font-mono">{vipType.updatedAt}</dd>
                           </>
                         )}

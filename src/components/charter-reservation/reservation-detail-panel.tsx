@@ -1959,7 +1959,7 @@ export function ReservationDetailPanel({
                         </dt>
                         <dd>{detail.createdBy ?? "-"}</dd>
                         <dt className="text-muted-foreground">
-                          {t({ ko: "등록일시", en: "Created" })}
+                          {t(L.createdAt)}
                         </dt>
                         <dd className="font-mono">
                           {detail.createdAt
@@ -1967,7 +1967,7 @@ export function ReservationDetailPanel({
                             : "-"}
                         </dd>
                         <dt className="text-muted-foreground">
-                          {t({ ko: "수정일시", en: "Updated" })}
+                          {t(L.updatedAt)}
                         </dt>
                         <dd className="font-mono">
                           {detail.updatedAt
