@@ -70,6 +70,7 @@ import {
   EXPERIENCE_PERIOD_OPTIONS,
 } from "@/lib/flight-experience-certificate-pdf";
 import { buildCareerRows } from "@/lib/flight-career-certificate-pdf";
+import { L } from "@/lib/i18n/common";
 
 type CrewExperience = components["schemas"]["CrewExperienceResponse"];
 
@@ -1614,7 +1615,7 @@ export function CrewScheduleDetailPanel({
                               {t({ ko: "기체", en: "Aircraft" })}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                              {t({ ko: "상태", en: "Status" })}
+                              {t(L.status)}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "액션", en: "Actions" })}
@@ -1903,7 +1904,7 @@ export function CrewScheduleDetailPanel({
               <div className="rounded-lg border border-dashed p-8 text-center">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mx-auto mb-2" />
                 <p className="text-xs text-muted-foreground">
-                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                  {t(L.loading)}
                 </p>
               </div>
             ) : currentCertFiles.length === 0 ? (
@@ -1941,7 +1942,7 @@ export function CrewScheduleDetailPanel({
                           rel="noopener noreferrer"
                         >
                           <Download className="mr-1 h-3.5 w-3.5" />
-                          {t({ ko: "다운로드", en: "Download" })}
+                          {t(L.download)}
                         </a>
                       </Button>
                     )}

@@ -82,6 +82,7 @@ import {
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
 import { collectTripChains, collectTripLegs } from "@/lib/trip-legs";
+import { L } from "@/lib/i18n/common";
 
 // 그룹(멀티선택) 이동 멤버 — 시각-only 동시 shift 대상. 각자 자기 행·날짜·허용범위 보유.
 interface GroupMember {
@@ -1400,7 +1401,7 @@ export function FleetScheduleTimelineView({
         }
         type="info"
         confirmText={t({ ko: "교환", en: "Swap" })}
-        cancelText={t({ ko: "취소", en: "Cancel" })}
+        cancelText={t(L.cancel)}
         onConfirm={handleConfirmSwap}
       />
 

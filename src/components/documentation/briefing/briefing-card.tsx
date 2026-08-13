@@ -7,6 +7,7 @@ import type { Document } from "@/services/documents";
 import type { Schedule } from "@/services/schedule";
 import { getDocumentFileUrl } from "@/services/documents";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 interface BriefingCardProps {
   doc: Document;
@@ -59,7 +60,7 @@ export function BriefingCard({
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               className="inline-flex items-center justify-center h-6 w-6 rounded hover:bg-accent text-muted-foreground"
-              title={t({ ko: "다운로드", en: "Download" })}
+              title={t(L.download)}
             >
               <Download className="h-3.5 w-3.5" />
             </a>
@@ -74,7 +75,7 @@ export function BriefingCard({
                 e.stopPropagation();
                 onDelete();
               }}
-              title={t({ ko: "삭제", en: "Delete" })}
+              title={t(L.delete)}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>

@@ -31,6 +31,7 @@ import { EVENT_SEVERITY } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { useIsMobileView } from "@/hooks/use-mobile";
+import { L } from "@/lib/i18n/common";
 
 interface EventLogListPanelProps {
   logs: SystemEventLog[];
@@ -209,7 +210,7 @@ export function EventLogListPanel({
                 <p className="text-sm mb-3">{t({ ko: "로그를 불러오지 못했습니다.", en: "Failed to load logs." })}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    {t({ ko: "다시 시도", en: "Retry" })}
+                    {t(L.retry)}
                   </Button>
                 ) : null}
               </div>

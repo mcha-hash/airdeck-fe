@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, AlertTriangle, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 export interface NotamAirportEntry {
   location: string;
@@ -74,7 +75,7 @@ export function NotamAirportIndex({
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    {t({ ko: "다시 시도", en: "Retry" })}
+                    {t(L.retry)}
                   </Button>
                 ) : null}
               </div>

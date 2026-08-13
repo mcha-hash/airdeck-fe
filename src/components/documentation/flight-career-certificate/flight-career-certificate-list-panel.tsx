@@ -26,6 +26,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useIsMobileView } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { L } from "@/lib/i18n/common";
 
 // DataTable 컬럼 타입 — { id: string } 제약을 만족시키는 wrapper 타입
 type DocRow = Document & { id: string };
@@ -231,7 +232,7 @@ export function FlightCareerCertificateListPanel() {
               size="sm"
               className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => setViewMode("card")}
-              aria-label={t({ ko: "카드 보기", en: "Card view" })}
+              aria-label={t(L.cardView)}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -240,7 +241,7 @@ export function FlightCareerCertificateListPanel() {
               size="sm"
               className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => setViewMode("grid")}
-              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+              aria-label={t(L.gridView)}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -326,7 +327,7 @@ export function FlightCareerCertificateListPanel() {
                         ))}
                         <th
                           className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs w-12"
-                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                          aria-label={t(L.delete)}
                         />
                       </tr>
                     </thead>
@@ -401,7 +402,7 @@ export function FlightCareerCertificateListPanel() {
                                         e.stopPropagation();
                                         requestDelete(doc);
                                       }}
-                                      title={t({ ko: "삭제", en: "Delete" })}
+                                      title={t(L.delete)}
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -456,7 +457,7 @@ export function FlightCareerCertificateListPanel() {
             ""
           )
         }
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={handleConfirmDelete}
       />
     </div>

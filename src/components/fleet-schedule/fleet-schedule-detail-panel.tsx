@@ -56,6 +56,7 @@ import type { AircraftLogbookRow } from "@/components/fleet-schedule/aircraft-lo
 import { FleetPerformanceTab } from "@/components/fleet-schedule/fleet-performance-tab";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { findCrewBySeat } from "@/lib/crew-seat";
+import { L } from "@/lib/i18n/common";
 
 interface FleetScheduleDetailPanelProps {
   aircraft: Aircraft;
@@ -1084,7 +1085,7 @@ export function FleetScheduleDetailPanel({
                               {t({ ko: "부기장", en: "SIC" })}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                              {t({ ko: "상태", en: "Status" })}
+                              {t(L.status)}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t({ ko: "액션", en: "Actions" })}
@@ -1507,7 +1508,7 @@ export function FleetScheduleDetailPanel({
             >
               {logbookFilesQuery.isPending ? (
                 <p className="text-xs text-muted-foreground py-2">
-                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                  {t(L.loading)}
                 </p>
               ) : logbookFiles.length === 0 ? (
                 <div className="rounded-lg border border-dashed p-6 text-center">
@@ -1551,7 +1552,7 @@ export function FleetScheduleDetailPanel({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
-                        title={t({ ko: "다운로드", en: "Download" })}
+                        title={t(L.download)}
                       >
                         <Download className="h-3.5 w-3.5" />
                       </a>

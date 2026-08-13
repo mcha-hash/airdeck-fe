@@ -33,6 +33,7 @@ import { DatePickerHybrid } from "@/components/ui/custom/date-picker-hybrid";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import { FormGrid } from "@/components/common/form-grid";
+import { L } from "@/lib/i18n/common";
 
 interface FleetDetailPanelProps {
   aircraft: Aircraft | null;
@@ -167,7 +168,7 @@ export function FleetDetailPanel({
         title={t({ ko: "항공기 삭제", en: "Delete Aircraft" })}
         description={t({ ko: "이 항공기를 삭제하시겠습니까?", en: "Are you sure you want to delete this aircraft?" })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           await onDelete(aircraft!.registrationNo as string);
           onClose();
@@ -396,7 +397,7 @@ export function FleetDetailPanel({
                     {/* status */}
                     <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "상태", en: "Status" })}
+                        {t(L.status)}
                       </Label>
                       <Select
                         value={currentStatus}
@@ -776,7 +777,7 @@ export function FleetDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (

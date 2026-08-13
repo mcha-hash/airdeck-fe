@@ -7,6 +7,7 @@ import type { Document } from "@/services/documents";
 import type { Crew } from "@/services/crew";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
+import { L } from "@/lib/i18n/common";
 
 interface FlightExperienceRetentionCardProps {
   doc: Document;
@@ -57,7 +58,7 @@ export function FlightExperienceRetentionCard({
                 e.stopPropagation();
                 onDelete();
               }}
-              title={t({ ko: "삭제", en: "Delete" })}
+              title={t(L.delete)}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>

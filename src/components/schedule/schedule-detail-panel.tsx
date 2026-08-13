@@ -108,6 +108,7 @@ import { ScheduleBasicTab } from "./schedule-basic-tab";
 import { ScheduleOpsTab } from "./schedule-ops-tab";
 import { ScheduleCrewTab } from "./schedule-crew-tab";
 import { SchedulePaxTab } from "./schedule-pax-tab";
+import { L } from "@/lib/i18n/common";
 
 // Fpl/Wb/Briefing 3개 탭만 지연 로딩 — detail-panel 이 외부에서 <TabsContent> 로 감싸
 // "활성 탭에서만" 마운트되므로 로딩 스켈레톤이 해당 탭 영역에만 뜬다(깔끔한 코드분할).
@@ -1278,7 +1279,7 @@ export function ScheduleDetailPanel({
           en: "Are you sure you want to delete this schedule? This action cannot be undone.",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           if (!scheduleId) return;
           await deleteMutation.mutateAsync(scheduleId);
@@ -1982,7 +1983,7 @@ export function ScheduleDetailPanel({
               onClick={onClose}
               disabled={isSaving}
             >
-              {t({ ko: "취소", en: "Cancel" })}
+              {t(L.cancel)}
             </Button>
             <Button
               type="submit"

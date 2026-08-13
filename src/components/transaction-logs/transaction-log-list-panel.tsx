@@ -35,6 +35,7 @@ import { TRANSACTION_ACTION } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { useIsMobileView } from "@/hooks/use-mobile";
+import { L } from "@/lib/i18n/common";
 
 // 탭으로 노출할 최대 사용자 수 (초과분은 더보기 팝오버로)
 const MAX_VISIBLE_USER_TABS = 8;
@@ -394,7 +395,7 @@ export function TransactionLogListPanel({
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    {t({ ko: "다시 시도", en: "Retry" })}
+                    {t(L.retry)}
                   </Button>
                 ) : null}
               </div>

@@ -26,6 +26,7 @@ import { FLEET_STATUS, AIRCRAFT_TYPE } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 import { usePermissions } from "@/hooks/use-permissions";
+import { L } from "@/lib/i18n/common";
 
 interface FleetListPanelProps {
   aircrafts: Aircraft[];
@@ -82,7 +83,7 @@ export function FleetListPanel({
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "상태", en: "Status" }),
+        header: t(L.status),
         cell: (aircraft) => (
           <StatusBadge
             config={FLEET_STATUS}
@@ -144,7 +145,7 @@ export function FleetListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("card")}
-                aria-label={t({ ko: "카드 보기", en: "Card view" })}
+                aria-label={t(L.cardView)}
               >
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
@@ -153,7 +154,7 @@ export function FleetListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("grid")}
-                aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+                aria-label={t(L.gridView)}
               >
                 <TableOfContents className="h-3.5 w-3.5" />
               </Button>
@@ -190,7 +191,7 @@ export function FleetListPanel({
                 <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load aircraft list." })}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    {t({ ko: "다시 시도", en: "Retry" })}
+                    {t(L.retry)}
                   </Button>
                 ) : null}
               </div>

@@ -13,6 +13,7 @@ import {
   type DocumentPanelConfig,
   type MasterInfo,
 } from "./document-panel-config";
+import { L } from "@/lib/i18n/common";
 
 interface GenericDocumentCardProps {
   config: DocumentPanelConfig;
@@ -66,7 +67,7 @@ export function GenericDocumentCard({
                 e.stopPropagation();
                 onDelete();
               }}
-              title={t({ ko: "삭제", en: "Delete" })}
+              title={t(L.delete)}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>

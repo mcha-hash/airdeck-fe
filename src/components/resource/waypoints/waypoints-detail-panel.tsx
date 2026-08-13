@@ -22,6 +22,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { useTheme } from "@/components/layout/theme-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import type { Waypoint, WaypointRequest } from "@/services/waypoint";
+import { L } from "@/lib/i18n/common";
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
@@ -376,7 +377,7 @@ export function WaypointsDetailPanel({
           en: "Are you sure you want to delete this waypoint?",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           await onDelete(waypoint!.waypointCode as string);
           onClose();
@@ -759,7 +760,7 @@ export function WaypointsDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (

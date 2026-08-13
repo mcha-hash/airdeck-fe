@@ -67,6 +67,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { HeliportCategoryBadge } from "./heliport-category-badge";
 import { todayInTz } from "@/lib/tz";
 import { FormGrid } from "@/components/common/form-grid";
+import { L } from "@/lib/i18n/common";
 
 // 운영 목적 (heliportSubtype). OFFSHORE 는 형태(heliportForm) 값이라 제외.
 const HELIPORT_SUBTYPE_OPTIONS = [
@@ -707,7 +708,7 @@ export function HeliportsDetailPanel({
         title={t({ ko: "헬기장 삭제", en: "Delete Heliport" })}
         description={t({ ko: "이 헬기장을 삭제하시겠습니까?", en: "Are you sure you want to delete this heliport?" })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           await onDelete(heliport!.id as string);
           onClose();
@@ -942,7 +943,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t({ ko: "상태", en: "Status" })}</Label>
+                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t(L.status)}</Label>
                       {isTypeB ? (
                         <div className="flex h-9 items-center">
                           <StatusBadge config={HELIPORT_STATUS} value={formData.status ?? "INACTIVE"} />
@@ -1587,7 +1588,7 @@ export function HeliportsDetailPanel({
                                         disabled={deleteClearance.isPending || !canWrite("resource")}
                                       >
                                         <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                                        {t({ ko: "삭제", en: "Delete" })}
+                                        {t(L.delete)}
                                       </Button>
                                       <div className="flex gap-2">
                                         <Button
@@ -1597,7 +1598,7 @@ export function HeliportsDetailPanel({
                                           onClick={() => setSelectedClearanceId(null)}
                                           disabled={updateClearance.isPending}
                                         >
-                                          {t({ ko: "취소", en: "Cancel" })}
+                                          {t(L.cancel)}
                                         </Button>
                                         <Button
                                           type="button"
@@ -1787,7 +1788,7 @@ export function HeliportsDetailPanel({
                             onClick={resetClearanceForm}
                             disabled={addClearance.isPending}
                           >
-                            {t({ ko: "취소", en: "Cancel" })}
+                            {t(L.cancel)}
                           </Button>
                           <Button
                             type="button"
@@ -1848,7 +1849,7 @@ export function HeliportsDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (

@@ -42,6 +42,7 @@ import {
   type CrewExperience,
   type CrewExperienceRequest,
 } from "@/services/crew-experience";
+import { L } from "@/lib/i18n/common";
 
 interface CrewExperienceSectionProps {
   crewId: string;
@@ -357,7 +358,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
                             e.stopPropagation();
                             setDeleteTarget(exp);
                           }}
-                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                          aria-label={t(L.delete)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -397,7 +398,7 @@ export function CrewExperienceSection({ crewId }: CrewExperienceSectionProps) {
             deleteTarget?.aircraftType ?? deleteTarget?.experienceType ?? "this item"
           }'?`,
         })}
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={handleDelete}
       />
     </div>
@@ -632,7 +633,7 @@ function ExperienceFormDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSaving}
             >
-              {t({ ko: "취소", en: "Cancel" })}
+              {t(L.cancel)}
             </Button>
             <Button type="submit" disabled={isSaving}>
               {isSaving ? (

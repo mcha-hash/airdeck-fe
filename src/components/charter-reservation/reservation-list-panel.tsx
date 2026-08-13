@@ -31,6 +31,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useIsMobileView } from "@/hooks/use-mobile";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
+import { L } from "@/lib/i18n/common";
 
 interface ReservationListPanelProps {
   reservations: Reservation[];
@@ -106,7 +107,7 @@ export function ReservationListPanel({
         ) : null,
     },
     {
-      header: t({ ko: "상태", en: "Status" }),
+      header: t(L.status),
       cell: (reservation) =>
         reservation.status ? (
           <StatusBadge config={RESERVATION_STATUS} value={reservation.status} />
@@ -165,7 +166,7 @@ export function ReservationListPanel({
               className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("card")}
               data-testid="reservation-view-card"
-              aria-label={t({ ko: "카드 보기", en: "Card view" })}
+              aria-label={t(L.cardView)}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -174,7 +175,7 @@ export function ReservationListPanel({
               size="sm"
               className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("grid")}
-              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+              aria-label={t(L.gridView)}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>

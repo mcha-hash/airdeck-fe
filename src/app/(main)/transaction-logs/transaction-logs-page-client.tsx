@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, Loader2, Globe } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { TRANSACTION_ACTION } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 // date-range 는 일(day) 단위 선택이므로 쿼리 윈도우를 그날 경계로 정규화한다.
 // (BE 는 ISO 시각으로 필터 — from 을 00:00, to 를 23:59:59.999 로 확장해야
@@ -155,7 +156,7 @@ export default function TransactionLogsPageClient() {
           <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
           <p className="text-sm mb-3">Failed to load transaction logs</p>
           <Button size="sm" variant="outline" onClick={() => refetch()}>
-            {t({ ko: "다시 시도", en: "Retry" })}
+            {t(L.retry)}
           </Button>
         </div>
       </div>

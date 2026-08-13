@@ -22,6 +22,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import type { Document } from "@/services/documents";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { isWithinInterval, parseISO } from "date-fns";
+import { L } from "@/lib/i18n/common";
 
 type DocWithId = Document & { id: string };
 
@@ -131,7 +132,7 @@ export function TakeoffLandingPermitListPanel() {
               e.stopPropagation();
               requestDelete(doc);
             }}
-            title={t({ ko: "삭제", en: "Delete" })}
+            title={t(L.delete)}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -203,7 +204,7 @@ export function TakeoffLandingPermitListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
-              aria-label={t({ ko: "카드 보기", en: "Card view" })}
+              aria-label={t(L.cardView)}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -212,7 +213,7 @@ export function TakeoffLandingPermitListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
-              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+              aria-label={t(L.gridView)}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -312,7 +313,7 @@ export function TakeoffLandingPermitListPanel() {
             ""
           )
         }
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={handleConfirmDelete}
       />
     </div>

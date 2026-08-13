@@ -28,6 +28,7 @@ import { HELIPORT_STATUS } from "@/lib/status";
 import { useLanguage } from "@/components/layout/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { usePermissions } from "@/hooks/use-permissions";
+import { L } from "@/lib/i18n/common";
 
 interface HeliportsListPanelProps {
   heliports: Heliport[];
@@ -87,7 +88,7 @@ export function HeliportsListPanel({
           h.heliportType ? <HeliportCategoryBadge heliportType={h.heliportType} /> : "-",
       },
       {
-        header: t({ ko: "상태", en: "Status" }),
+        header: t(L.status),
         cell: (h) => (
           <StatusBadge
             config={HELIPORT_STATUS}
@@ -139,7 +140,7 @@ export function HeliportsListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("card")}
-                aria-label={t({ ko: "카드 보기", en: "Card view" })}
+                aria-label={t(L.cardView)}
               >
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
@@ -148,7 +149,7 @@ export function HeliportsListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("grid")}
-                aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+                aria-label={t(L.gridView)}
               >
                 <TableOfContents className="h-3.5 w-3.5" />
               </Button>
@@ -185,7 +186,7 @@ export function HeliportsListPanel({
                 <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load heliport list." })}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    {t({ ko: "다시 시도", en: "Retry" })}
+                    {t(L.retry)}
                   </Button>
                 ) : null}
               </div>

@@ -26,6 +26,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { opsClearanceSchema, flattenIssues } from "@/lib/form-validation";
 import type { OpsClearance, OpsClearanceRequest } from "@/services/ops-clearance";
 import { OPS_CLEARANCE_STATUS, statusLabel } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 interface OpsClearancesDetailPanelProps {
   clearance: OpsClearance | null;
@@ -153,7 +154,7 @@ export function OpsClearancesDetailPanel({
           en: "Are you sure you want to delete this ops clearance?",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           await onDelete(clearance!.clearanceNo as string);
           onClose();
@@ -265,7 +266,7 @@ export function OpsClearancesDetailPanel({
                       htmlFor="status"
                       className="text-xs font-medium text-muted-foreground"
                     >
-                      {t({ ko: "상태", en: "Status" })}
+                      {t(L.status)}
                     </Label>
                     <Select
                       value={form.status}
@@ -446,7 +447,7 @@ export function OpsClearancesDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (

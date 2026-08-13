@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { RoleResponse, RoleRequest } from "@/services/role";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 interface RoleDetailPanelProps {
   role: RoleResponse | null;
@@ -87,7 +88,7 @@ export function RoleDetailPanel({
         title={t({ ko: "역할 삭제", en: "Delete Role" })}
         description={t({ ko: "이 역할을 삭제하시겠습니까?", en: "Are you sure you want to delete this role?" })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={() => {
           if (role?.userId) onDelete(role.userId);
         }}
@@ -265,7 +266,7 @@ export function RoleDetailPanel({
         {/* 3. Footer */}
         <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isLoading}>
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}

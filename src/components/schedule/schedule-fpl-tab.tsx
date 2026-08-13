@@ -92,6 +92,7 @@ import {
   deriveFromWeightBalance,
   hasPicAssigned,
 } from "@/lib/flightplan-derive";
+import { L } from "@/lib/i18n/common";
 
 // file-metadata entityType: BE 합의 후 정식 enum 으로 이전 권장.
 const FPL_FILE_ENTITY_TYPE = "FPL";
@@ -1201,7 +1202,7 @@ export function ScheduleFplTab({
               <SelectValue
                 placeholder={
                   versionsQuery.isPending
-                    ? t({ ko: "불러오는 중...", en: "Loading..." })
+                    ? t(L.loading)
                     : versionsQuery.isError
                       ? t({ ko: "이력 오류", en: "Error" })
                       : !versionsQuery.data || versionsQuery.data.length === 0
@@ -1326,7 +1327,7 @@ export function ScheduleFplTab({
             >
               {filesQuery.isPending ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                  {t(L.loading)}
                 </p>
               ) : files.length === 0 ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
@@ -1357,7 +1358,7 @@ export function ScheduleFplTab({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground"
-                          title={t({ ko: "다운로드", en: "Download" })}
+                          title={t(L.download)}
                         >
                           <Download className="h-3.5 w-3.5" />
                         </a>
@@ -1372,7 +1373,7 @@ export function ScheduleFplTab({
                             handleDeleteFile(f.id!, f.originalFilename)
                           }
                           disabled={deleteFileMutation.isPending}
-                          title={t({ ko: "삭제", en: "Delete" })}
+                          title={t(L.delete)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -1512,10 +1513,7 @@ export function ScheduleFplTab({
                               )}
                               placeholder={
                                 heliportsQuery.isPending
-                                  ? t({
-                                      ko: "불러오는 중...",
-                                      en: "Loading...",
-                                    })
+                                  ? t(L.loading)
                                   : t({
                                       ko: "비행장 선택",
                                       en: "Select aerodrome",
@@ -1563,10 +1561,7 @@ export function ScheduleFplTab({
                               )}
                               placeholder={
                                 aircraftsQuery.isPending
-                                  ? t({
-                                      ko: "불러오는 중...",
-                                      en: "Loading...",
-                                    })
+                                  ? t(L.loading)
                                   : t({
                                       ko: "항공기 선택",
                                       en: "Select aircraft",

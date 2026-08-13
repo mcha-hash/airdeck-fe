@@ -53,6 +53,7 @@ import {
   type SeatOverride,
   type SeatPlanCell,
 } from "@/lib/crew-auto-assign-day";
+import { L } from "@/lib/i18n/common";
 
 // 배정/해제 API 호출 동시성 상한 — maxTryPerSeat × N 직렬 호출로 느려지는 것을 막는다.
 const CONCURRENCY = 4;
@@ -622,7 +623,7 @@ export function CrewAutoAssignDayDialog({
           {phase === "preview" && (
             <>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
-                {t({ ko: "취소", en: "Cancel" })}
+                {t(L.cancel)}
               </Button>
               <Button onClick={handleApply} disabled={actionCount === 0}>
                 {t({ ko: `적용 (${actionCount})`, en: `Apply (${actionCount})` })}

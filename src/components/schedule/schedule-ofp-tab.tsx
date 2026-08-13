@@ -55,6 +55,7 @@ import { calculateOfp, type OfpLegResult } from "@/lib/ofp-calc";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { safePdfFilename } from "@/lib/ofp-pdf";
 import { OfpLegTable, tip } from "@/components/schedule/ofp-leg-table";
+import { L } from "@/lib/i18n/common";
 
 interface Props {
   scheduleId: string;
@@ -386,7 +387,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                 >
                   {savedListQuery.isPending ? (
                     <p className="text-xs text-muted-foreground px-2 py-1">
-                      {t({ ko: "불러오는 중...", en: "Loading..." })}
+                      {t(L.loading)}
                     </p>
                   ) : savedListQuery.isError ? (
                     <p className="text-xs text-destructive px-2 py-1">
@@ -447,7 +448,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                              aria-label={t({ ko: "다운로드", en: "Download" })}
+                              aria-label={t(L.download)}
                             >
                               <Download className="h-3.5 w-3.5" />
                             </a>

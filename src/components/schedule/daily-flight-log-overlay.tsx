@@ -62,6 +62,7 @@ import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 // PDF 생성기는 무거워서 동적 import — /schedule 최초 청크에서 분리한다.
 // safePdfFilename 은 가벼운 유틸이라 원본 모듈(@/lib/pdf-utils)에서 정적으로 가져온다.
 import { safePdfFilename } from "@/lib/pdf-utils";
+import { L } from "@/lib/i18n/common";
 
 interface DailyFlightLogOverlayProps {
   mode: "view" | "create";
@@ -464,7 +465,7 @@ function ViewForm({
             >
               {historyQuery.isPending ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                  {t(L.loading)}
                 </p>
               ) : historyQuery.isError ? (
                 <p className="text-xs text-destructive px-2 py-1">
@@ -507,7 +508,7 @@ function ViewForm({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
-                      title={t({ ko: "다운로드", en: "Download" })}
+                      title={t(L.download)}
                     >
                       <Download className="h-3.5 w-3.5" />
                     </a>
@@ -1120,7 +1121,7 @@ function CreateForm({
           onClick={onClose}
           disabled={createMutation.isPending}
         >
-          {t({ ko: "취소", en: "Cancel" })}
+          {t(L.cancel)}
         </Button>
         <Button
           type="button"

@@ -6,6 +6,7 @@ import {
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
 import { CREW_ROLE, CREW_STATUS, MISSION_TYPE } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 export interface CrewFilterValues {
   keyword?: string;
@@ -35,7 +36,7 @@ const config: FilterFieldConfig[] = [
   {
     type: "select",
     name: "status",
-    label: { ko: "상태", en: "Status" },
+    label: L.status,
     options: [ALL_OPTION, ...Object.keys(CREW_STATUS)],
     minWidth: "120px",
   },

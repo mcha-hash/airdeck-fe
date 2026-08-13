@@ -14,6 +14,7 @@ import {
 } from "./heliport-clearances-filters";
 import type { Clearance } from "@/services/heliport";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 export type ClearanceExpiryStatus = "EXPIRED" | "EXPIRING" | "VALID" | "UNKNOWN";
 
@@ -116,7 +117,7 @@ export function HeliportClearancesListPanel({
       cellClassName: "font-mono",
     },
     {
-      header: t({ ko: "상태", en: "Status" }),
+      header: t(L.status),
       cell: (r) => <ExpiryStatusBadge row={r} />,
     },
   ];
@@ -155,7 +156,7 @@ export function HeliportClearancesListPanel({
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    {t({ ko: "다시 시도", en: "Retry" })}
+                    {t(L.retry)}
                   </Button>
                 ) : null}
               </div>

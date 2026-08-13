@@ -17,6 +17,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HeliportCombobox } from "@/components/common/domain-comboboxes";
+import { L } from "@/lib/i18n/common";
 
 interface RouteSegmentDefaultDetailPanelProps {
   item: RouteSegmentDefaultResponse | null;
@@ -105,7 +106,7 @@ export function RouteSegmentDefaultDetailPanel({
           en: "Are you sure you want to delete this fuel default?",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={() => {
           if (item?.id) onDelete(item.id);
         }}
@@ -341,7 +342,7 @@ export function RouteSegmentDefaultDetailPanel({
             onClick={onClose}
             disabled={isSaving}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button
             type="submit"

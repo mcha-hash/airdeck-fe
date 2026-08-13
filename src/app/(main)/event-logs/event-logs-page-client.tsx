@@ -10,6 +10,7 @@ import type { EventLogFilterValues } from "@/components/event-logs/event-log-fil
 import { Button } from "@/components/ui/button";
 import { AlertCircle, Loader2, ScrollText } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 export default function EventLogsPageClient() {
   const { t } = useLanguage();
@@ -73,7 +74,7 @@ export default function EventLogsPageClient() {
           <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
           <p className="text-sm mb-3">Failed to load event logs</p>
           <Button size="sm" variant="outline" onClick={() => refetch()}>
-            {t({ ko: "다시 시도", en: "Retry" })}
+            {t(L.retry)}
           </Button>
         </div>
       </div>

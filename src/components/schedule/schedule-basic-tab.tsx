@@ -24,6 +24,7 @@ import type { Aircraft } from "@/services/aircraft";
 import type { Heliport } from "@/services/heliport";
 import { toRoutePoint } from "@/lib/route-point";
 import { FormGrid } from "@/components/common/form-grid";
+import { L } from "@/lib/i18n/common";
 
 // mapbox-gl + three.js 가 무거워 지도를 안 보는 사용자도 비용을 지불하므로 client-only 지연 로딩.
 const RouteMap = dynamic(
@@ -115,7 +116,7 @@ export function ScheduleBasicTab({
               )}
               placeholder={
                 isAircraftsPending
-                  ? t({ ko: "불러오는 중...", en: "Loading..." })
+                  ? t(L.loading)
                   : t({ ko: "기체 선택", en: "Select aircraft" })
               }
               searchPlaceholder={t({
@@ -171,7 +172,7 @@ export function ScheduleBasicTab({
               )}
               placeholder={
                 isHeliportsPending
-                  ? t({ ko: "불러오는 중...", en: "Loading..." })
+                  ? t(L.loading)
                   : t({ ko: "헬기장 선택", en: "Select heliport" })
               }
               searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}
@@ -207,7 +208,7 @@ export function ScheduleBasicTab({
               )}
               placeholder={
                 isHeliportsPending
-                  ? t({ ko: "불러오는 중...", en: "Loading..." })
+                  ? t(L.loading)
                   : t({ ko: "헬기장 선택", en: "Select heliport" })
               }
               searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}

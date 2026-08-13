@@ -84,6 +84,7 @@ import {
   getStatusConfig,
   statusLabel,
 } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 type LangMap = { ko: string; en: string };
 
@@ -507,7 +508,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
               <SelectValue
                 placeholder={
                   versionsQuery.isPending
-                    ? t({ ko: "불러오는 중...", en: "Loading..." })
+                    ? t(L.loading)
                     : versionsQuery.isError
                       ? t({ ko: "이력 오류", en: "Error" })
                       : !versionsQuery.data || versionsQuery.data.length === 0
@@ -633,7 +634,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             >
               {historyQuery.isPending ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                  {t(L.loading)}
                 </p>
               ) : historyQuery.isError ? (
                 <p className="text-xs text-destructive px-2 py-1">
@@ -676,7 +677,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
-                      title={t({ ko: "다운로드", en: "Download" })}
+                      title={t(L.download)}
                     >
                       <Download className="h-3.5 w-3.5" />
                     </a>
@@ -728,7 +729,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
               }}
               data-testid="briefing-anchor-retry"
             >
-              {t({ ko: "다시 시도", en: "Retry" })}
+              {t(L.retry)}
             </Button>
           </div>
         ) : versionsQuery.isPending ? (

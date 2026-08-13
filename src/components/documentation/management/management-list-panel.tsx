@@ -50,6 +50,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { ManagementCard } from "./management-card";
+import { L } from "@/lib/i18n/common";
 
 type LangMap = { ko: string; en: string };
 
@@ -151,7 +152,7 @@ function ViewModeToggle({
         size="sm"
         className="h-7 px-2"
         onClick={() => onChange("card")}
-        aria-label={t({ ko: "카드 보기", en: "Card view" })}
+        aria-label={t(L.cardView)}
       >
         <LayoutList className="h-3.5 w-3.5" />
       </Button>
@@ -160,7 +161,7 @@ function ViewModeToggle({
         size="sm"
         className="h-7 px-2"
         onClick={() => onChange("grid")}
-        aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+        aria-label={t(L.gridView)}
       >
         <TableOfContents className="h-3.5 w-3.5" />
       </Button>
@@ -424,7 +425,7 @@ function TrashSection({
           ko: "이 항목이 영구 삭제됩니다. 복구할 수 없습니다.",
           en: "This item will be permanently deleted. This cannot be undone.",
         })}
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         type="danger"
         onConfirm={handlePurgeConfirm}
       />
@@ -586,7 +587,7 @@ function DocDataGrid({
         </p>
         {onRetry && (
           <Button size="sm" variant="outline" onClick={onRetry}>
-            {t({ ko: "다시 시도", en: "Retry" })}
+            {t(L.retry)}
           </Button>
         )}
       </div>

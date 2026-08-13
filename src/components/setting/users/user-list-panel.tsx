@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { useIsMobileView } from "@/hooks/use-mobile";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 interface UserListPanelProps {
   users: UserResponse[];
@@ -76,7 +77,7 @@ function buildColumns(
       accessorKey: "organization",
     },
     {
-      header: t({ ko: "상태", en: "Status" }),
+      header: t(L.status),
       cell: (user) => (
         <Badge
           variant={user.status === "ACTIVE" ? "default" : "outline"}

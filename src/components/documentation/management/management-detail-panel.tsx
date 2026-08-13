@@ -9,6 +9,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { getBaseUrl } from "@/lib/api/base-url";
 import { usePdfDocumentBlob } from "@/hooks/use-pdf-document-blob";
 import { useManagementStore } from "@/store/use-management-store";
+import { L } from "@/lib/i18n/common";
 
 // PDF 뷰어는 client-only (pdfjs-dist 가 브라우저 globals 참조 → SSR 차단 필요).
 // briefing-detail-panel 과 동일한 FplPdfViewer 재사용.
@@ -93,7 +94,7 @@ export function ManagementDetailPanel() {
               <Button variant="outline" size="sm" asChild>
                 <a href={downloadUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드", en: "Download" })}
+                  {t(L.download)}
                 </a>
               </Button>
             )}
@@ -113,7 +114,7 @@ export function ManagementDetailPanel() {
           <div className="flex items-center justify-center h-full p-8 gap-2">
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 불러오는 중...", en: "Loading PDF..." })}
+              {t(L.loadingPdf)}
             </p>
           </div>
         ) : errorMsg ? (

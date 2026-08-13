@@ -16,6 +16,7 @@ import {
 import { useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { cn } from "@/lib/utils";
+import { L } from "@/lib/i18n/common";
 
 export default function SessionsPage() {
   return (
@@ -75,7 +76,7 @@ function SessionsContent() {
             })}
           </p>
           <Button size="sm" variant="outline" onClick={() => refetch()}>
-            {t({ ko: "다시 시도", en: "Retry" })}
+            {t(L.retry)}
           </Button>
         </div>
       </div>

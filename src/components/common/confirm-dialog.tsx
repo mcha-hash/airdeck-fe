@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { Kbd } from "@/components/ui/kbd";
+import { L } from "@/lib/i18n/common";
 
 type ConfirmationType = "info" | "warning" | "danger" | "success";
 
@@ -77,7 +78,7 @@ export function ConfirmationModal({
   // 호출처가 prop 을 안 넘긴 경우 i18n 기본값. 한글 리터럴 default 시 영문 모드
   // 에서도 "취소"/"확인" 이 노출되던 혼재 버그 방지.
   const resolvedConfirmText = confirmText ?? t({ ko: "확인", en: "Confirm" });
-  const resolvedCancelText = cancelText ?? t({ ko: "취소", en: "Cancel" });
+  const resolvedCancelText = cancelText ?? t(L.cancel);
 
   const handleConfirm = () => {
     onConfirm();

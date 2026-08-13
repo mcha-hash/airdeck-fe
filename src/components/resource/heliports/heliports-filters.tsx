@@ -7,6 +7,7 @@ import {
 } from "@/components/common/dynamic-filters";
 import { HELIPORT_STATUS } from "@/lib/status";
 import { CATEGORY_META } from "./heliport-category-badge";
+import { L } from "@/lib/i18n/common";
 
 export interface HeliportFilterValues {
   keyword?: string;
@@ -35,7 +36,7 @@ const config: FilterFieldConfig[] = [
   {
     type: "select",
     name: "status",
-    label: { ko: "상태", en: "Status" },
+    label: L.status,
     options: [ALL_OPTION, ...Object.keys(HELIPORT_STATUS)],
     minWidth: "120px",
   },

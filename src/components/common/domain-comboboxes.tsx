@@ -27,6 +27,7 @@ import { useCrewList, type Crew } from "@/services/crew";
 import { usePassengerList, type Passenger } from "@/services/passenger";
 import { displayPassengerEmail } from "@/lib/passenger-email";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 interface BaseProps {
   value: string;
@@ -77,7 +78,7 @@ export function CompanyCombobox({
       )}
       placeholder={
         query.isPending
-          ? t({ ko: "불러오는 중...", en: "Loading..." })
+          ? t(L.loading)
           : placeholder ?? t({ ko: "회사 선택", en: "Select company" })
       }
       searchPlaceholder={t({
@@ -129,7 +130,7 @@ export function HeliportCombobox({
       )}
       placeholder={
         query.isPending
-          ? t({ ko: "불러오는 중...", en: "Loading..." })
+          ? t(L.loading)
           : placeholder ?? t({ ko: "헬리포트 선택", en: "Select heliport" })
       }
       searchPlaceholder={t({
@@ -190,7 +191,7 @@ export function AircraftCombobox({
       )}
       placeholder={
         query.isPending
-          ? t({ ko: "불러오는 중...", en: "Loading..." })
+          ? t(L.loading)
           : placeholder ?? t({ ko: "기체 선택", en: "Select aircraft" })
       }
       searchPlaceholder={t({
@@ -278,7 +279,7 @@ export function CrewCombobox({
       )}
       placeholder={
         query.isPending
-          ? t({ ko: "불러오는 중...", en: "Loading..." })
+          ? t(L.loading)
           : placeholder ?? t({ ko: "승무원 선택", en: "Select crew" })
       }
       searchPlaceholder={t({
@@ -345,7 +346,7 @@ export function PassengerCombobox({
       }}
       placeholder={
         query.isPending
-          ? t({ ko: "불러오는 중...", en: "Loading..." })
+          ? t(L.loading)
           : placeholder ?? t({ ko: "탑승객 선택", en: "Select passenger" })
       }
       searchPlaceholder={t({

@@ -27,6 +27,7 @@ import {
 } from "@/components/common/dynamic-filters";
 import { cn } from "@/lib/utils";
 import { useIsMobileView } from "@/hooks/use-mobile";
+import { L } from "@/lib/i18n/common";
 
 interface ScheduleFilters {
   contractId?: string;
@@ -606,8 +607,8 @@ function SchedulePageInner() {
           ko: `선택한 ${ofpSelection.size}건의 스케줄을 삭제합니다. 이 작업은 되돌릴 수 없습니다.`,
           en: `Delete ${ofpSelection.size} selected schedule(s). This cannot be undone.`,
         })}
-        confirmText={t({ ko: "삭제", en: "Delete" })}
-        cancelText={t({ ko: "취소", en: "Cancel" })}
+        confirmText={t(L.delete)}
+        cancelText={t(L.cancel)}
         onConfirm={confirmBulkDelete}
       />
       <ConfirmationModal
@@ -620,7 +621,7 @@ function SchedulePageInner() {
           en: `Release ${selectedTripIds.length} trip(s) containing the selected schedules. All linked legs will be unlinked and the OFP document deleted.`,
         })}
         confirmText={t({ ko: "해제", en: "Release" })}
-        cancelText={t({ ko: "취소", en: "Cancel" })}
+        cancelText={t(L.cancel)}
         confirmKey="r"
         onConfirm={confirmReleaseTrips}
       />

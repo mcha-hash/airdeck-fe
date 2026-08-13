@@ -31,6 +31,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { militaryPermitSchema, flattenIssues } from "@/lib/form-validation";
 import type { MilitaryPermit, MilitaryPermitRequest } from "@/services/military-permit";
 import { MILITARY_PERMIT_STATUS, statusLabel } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 // mapbox-gl + three.js 가 무거워 지도를 안 보는 사용자도 비용을 지불하므로 client-only 지연 로딩.
 const RouteMap = dynamic(
@@ -225,7 +226,7 @@ export function MilitaryPermitsDetailPanel({
           en: "Are you sure you want to delete this military permit?",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           await onDelete(permit!.permitNo as string);
           onClose();
@@ -343,7 +344,7 @@ export function MilitaryPermitsDetailPanel({
                       htmlFor="status"
                       className="text-xs font-medium text-muted-foreground"
                     >
-                      {t({ ko: "상태", en: "Status" })}
+                      {t(L.status)}
                     </Label>
                     <Select
                       value={form.status}
@@ -677,7 +678,7 @@ export function MilitaryPermitsDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (

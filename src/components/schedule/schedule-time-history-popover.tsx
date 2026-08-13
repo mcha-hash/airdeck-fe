@@ -20,6 +20,7 @@ import {
   useTransactionLogHistory,
   type TransactionLog,
 } from "@/services/transaction-logs";
+import { L } from "@/lib/i18n/common";
 
 /** 트랜잭션 로그의 endpoint 값 — BE 는 하위 경로가 아니라 BASE 를 기록한다(실측). */
 const SCHEDULE_ENDPOINT = "/api/v1/operational-schedules";
@@ -135,7 +136,7 @@ export function ScheduleTimeHistoryPopover({
       >
         {query.isPending ? (
           <p className="px-2 py-1 text-xs text-muted-foreground">
-            {t({ ko: "불러오는 중...", en: "Loading..." })}
+            {t(L.loading)}
           </p>
         ) : query.isError ? (
           <p className="px-2 py-1 text-xs text-muted-foreground">

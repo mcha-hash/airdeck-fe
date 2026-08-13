@@ -13,6 +13,7 @@ import { ConfirmationModal } from "@/components/common/confirm-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { L } from "@/lib/i18n/common";
 
 interface VipTypeDetailPanelProps {
   vipType: VipTypeResponse | null;
@@ -88,7 +89,7 @@ export function VipTypeDetailPanel({
           en: "Are you sure you want to delete this VIP type? This may affect linked passenger data.",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={() => {
           if (vipType?.code) onDelete(vipType.code);
         }}
@@ -271,7 +272,7 @@ export function VipTypeDetailPanel({
         {/* Footer */}
         <div className="border-t border-border p-4 bg-background flex items-center justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isSaving || !canWrite("resource")}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}

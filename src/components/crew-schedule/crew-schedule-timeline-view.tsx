@@ -111,6 +111,7 @@ import {
   DUTY_TONE_BAR,
   dutyOnlyItems,
 } from "@/lib/crew-duty-limit";
+import { L } from "@/lib/i18n/common";
 
 // 휴식 앵커 옵션 — 셀은 이미 (크루, 날짜) 단일 스코프라 그룹 키는 상수 하나면 충분.
 // (커넥터는 BE 정본 tripId 기준인 collectTripChains 로 분리됨)
@@ -1788,7 +1789,7 @@ export function CrewScheduleTimelineView({
         }
         type={pendingSwap?.warn ? "warning" : "info"}
         confirmText={t({ ko: "교환", en: "Swap" })}
-        cancelText={t({ ko: "취소", en: "Cancel" })}
+        cancelText={t(L.cancel)}
         onConfirm={handleConfirmSwap}
       />
 

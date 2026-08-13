@@ -45,6 +45,7 @@ import {
   PASSENGER_ID_TYPE,
   statusLabel,
 } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 interface PassengersDetailPanelProps {
   passenger: Passenger | null;
@@ -193,7 +194,7 @@ export function PassengersDetailPanel({
         title={t({ ko: "탑승객 삭제", en: "Delete Passenger" })}
         description={t({ ko: "이 탑승객을 삭제하시겠습니까?", en: "Are you sure you want to delete this passenger?" })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           if (!passenger?.id) return;
           await onDelete(passenger.id);
@@ -779,7 +780,7 @@ export function PassengersDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (

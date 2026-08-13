@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 
 type UserFormField = "fullName" | "email" | "userId" | "password";
 
@@ -159,7 +160,7 @@ export function UserDetailPanel({
         title={t({ ko: "사용자 삭제", en: "Delete User" })}
         description={t({ ko: "이 사용자를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this user? This action cannot be undone." })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={() => {
           if (user?.id) onDelete(user.id);
           onClose();
@@ -317,7 +318,7 @@ export function UserDetailPanel({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-sm">{t({ ko: "상태", en: "Status" })}</Label>
+                        <Label className="text-sm">{t(L.status)}</Label>
                         <div className="flex items-center gap-2 pt-2">
                           <Checkbox
                             id="enabled"
@@ -516,7 +517,7 @@ export function UserDetailPanel({
             onClick={onClose}
             disabled={isLoading}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isLoading}>
             {isLoading ? (
@@ -653,7 +654,7 @@ function ResetPasswordDialog({
               onClick={() => onOpenChange(false)}
               disabled={pending}
             >
-              {t({ ko: "취소", en: "Cancel" })}
+              {t(L.cancel)}
             </Button>
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

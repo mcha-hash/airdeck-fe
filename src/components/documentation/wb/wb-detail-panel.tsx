@@ -19,6 +19,7 @@ import { usePdfDocumentBlob } from "@/hooks/use-pdf-document-blob";
 import { useWbStore } from "@/store/use-wb-store";
 import { useScheduleList } from "@/services/schedule";
 import { getDocumentFileUrl } from "@/services/documents";
+import { L } from "@/lib/i18n/common";
 
 // PDF 뷰어는 client-only.
 // react-pdf 의 pdfjs-dist 가 module-top-level 에서 DOMMatrix (브라우저 globals) 참조 →
@@ -106,7 +107,7 @@ export function WbDetailPanel() {
               <Button variant="outline" size="sm" asChild>
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드", en: "Download" })}
+                  {t(L.download)}
                 </a>
               </Button>
             )}
@@ -148,7 +149,7 @@ export function WbDetailPanel() {
           <div className="flex items-center justify-center h-full p-8 gap-2">
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 불러오는 중...", en: "Loading PDF..." })}
+              {t(L.loadingPdf)}
             </p>
           </div>
         ) : errorMsg ? (

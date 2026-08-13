@@ -56,6 +56,7 @@ import { CREW_ROLE, MISSION_TYPE, statusLabel } from "@/lib/status";
 import { usePermissions } from "@/hooks/use-permissions";
 import { CrewCombobox } from "@/components/common/domain-comboboxes";
 import { FormGrid } from "@/components/common/form-grid";
+import { L } from "@/lib/i18n/common";
 
 interface CrewDetailPanelProps {
   crewMember: Crew | null;
@@ -250,7 +251,7 @@ export function CrewDetailPanel({
         title={t({ ko: "승무원 삭제", en: "Delete Crew Member" })}
         description={t({ ko: "이 승무원을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this crew member? This action cannot be undone." })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           await onDelete(crewMember!.id as string);
           onClose();
@@ -987,7 +988,7 @@ export function CrewDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (

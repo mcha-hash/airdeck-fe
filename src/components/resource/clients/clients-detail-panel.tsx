@@ -24,6 +24,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { COMPANY_CATEGORY, COMPANY_STATUS, statusLabel } from "@/lib/status";
 import { usePermissions } from "@/hooks/use-permissions";
 import { FormGrid } from "@/components/common/form-grid";
+import { L } from "@/lib/i18n/common";
 
 interface ClientsDetailPanelProps {
   client: Company | null;
@@ -255,7 +256,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t({ ko: "상태", en: "Status" })}</Label>
+                      <Label htmlFor="status" className="text-xs font-medium text-muted-foreground">{t(L.status)}</Label>
                       <Select
                         value={formData.status ?? "ACTIVE"}
                         onValueChange={(v) => update("status", v)}
@@ -394,7 +395,7 @@ export function ClientsDetailPanel({
             onClick={onClose}
             disabled={isBusy}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button type="submit" disabled={isBusy || !canWrite("resource")}>
             {isSaving ? (
@@ -418,8 +419,8 @@ export function ClientsDetailPanel({
         type="danger"
         title={t({ ko: "거래처 삭제", en: "Delete Client" })}
         description={t({ ko: "이 거래처를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this client? This action cannot be undone." })}
-        confirmText={t({ ko: "삭제", en: "Delete" })}
-        cancelText={t({ ko: "취소", en: "Cancel" })}
+        confirmText={t(L.delete)}
+        cancelText={t(L.cancel)}
         onConfirm={async () => {
           if (!client?.id) return;
           await onDelete(client.id);

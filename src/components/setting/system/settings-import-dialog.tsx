@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useImportSettings, type SettingScope } from "@/services/settings";
+import { L } from "@/lib/i18n/common";
 
 interface Props {
   scope: SettingScope;
@@ -220,7 +221,7 @@ export function SettingsImportDialog({ scope, open, onOpenChange }: Props) {
             variant="outline"
             onClick={() => onOpenChange(false)}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button
             type="button"

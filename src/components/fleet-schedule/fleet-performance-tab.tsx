@@ -19,6 +19,7 @@ import {
   rangeDays,
   shiftDate,
 } from "@/lib/performance-period";
+import { L } from "@/lib/i18n/common";
 
 /** BE 가 강제하는 운항이력 조회 기간 상한. 초과 시 400 을 내므로 FE 가 먼저 막는다. */
 const MAX_RANGE_DAYS = 90;
@@ -159,7 +160,7 @@ export function FleetPerformanceTab({
       ) : query.isPending && canQuery ? (
         <div className="rounded-lg border border-dashed p-8 text-center">
           <p className="text-sm text-muted-foreground">
-            {t({ ko: "불러오는 중...", en: "Loading..." })}
+            {t(L.loading)}
           </p>
         </div>
       ) : (
@@ -250,7 +251,7 @@ export function FleetPerformanceTab({
                         {t({ ko: "연료", en: "Fuel" })}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "상태", en: "Status" })}
+                        {t(L.status)}
                       </th>
                     </tr>
                   </thead>

@@ -10,6 +10,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { useTakeoffLandingPermitStore } from "@/store/use-takeoff-landing-permit-store";
 import { useScheduleList } from "@/services/schedule";
 import { getDocumentFileUrl, useDocumentList } from "@/services/documents";
+import { L } from "@/lib/i18n/common";
 
 export function TakeoffLandingPermitDetailPanel() {
   const { t } = useLanguage();
@@ -93,13 +94,13 @@ export function TakeoffLandingPermitDetailPanel() {
             <Button variant="outline" size="sm" asChild>
               <a href={downloadUrl} target="_blank" rel="noopener noreferrer">
                 <Download className="mr-1.5 h-3.5 w-3.5" />
-                {t({ ko: "다운로드", en: "Download" })}
+                {t(L.download)}
               </a>
             </Button>
           ) : (
             <Button variant="outline" size="sm" disabled>
               <Download className="mr-1.5 h-3.5 w-3.5" />
-              {t({ ko: "다운로드", en: "Download" })}
+              {t(L.download)}
             </Button>
           )}
         </div>
@@ -196,7 +197,7 @@ export function TakeoffLandingPermitDetailPanel() {
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
-                            title={t({ ko: "다운로드", en: "Download" })}
+                            title={t(L.download)}
                           >
                             <Download className="h-3.5 w-3.5" />
                           </a>

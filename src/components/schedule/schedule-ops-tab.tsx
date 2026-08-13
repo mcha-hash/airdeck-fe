@@ -41,6 +41,7 @@ import { formatDateTimeByLang } from "@/lib/tz";
 import { cn } from "@/lib/utils";
 import type { Heliport } from "@/services/heliport";
 import type { ScheduleCrew } from "@/services/schedule";
+import { L } from "@/lib/i18n/common";
 
 
 // 섹션별 입력 이력 팝오버가 보여줄 필드. 모듈 상수로 둬야 매 렌더 새 배열이 되지 않는다.
@@ -510,7 +511,7 @@ export function ScheduleOpsTab({
               en: "All legs in this trip will be unlinked and the OFP document will be deleted. To undo, create the OFP again.",
             })}
             confirmText={t({ ko: "해제", en: "Release" })}
-            cancelText={t({ ko: "취소", en: "Cancel" })}
+            cancelText={t(L.cancel)}
             confirmKey="r"
             onConfirm={confirmReleaseTrip}
           />

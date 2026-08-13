@@ -14,6 +14,7 @@ import {
 } from "@/services/documents";
 import { safeUploadFilename } from "@/lib/pdf-utils";
 import { ApiError } from "@/lib/api/types";
+import { L } from "@/lib/i18n/common";
 
 type LangMap = { ko: string; en: string };
 
@@ -125,7 +126,7 @@ export function DocumentAttachmentSection({
 
       {filesQuery.isPending ? (
         <p className="text-xs text-muted-foreground py-2">
-          {t({ ko: "불러오는 중...", en: "Loading..." })}
+          {t(L.loading)}
         </p>
       ) : files.length === 0 ? (
         <div className="rounded-lg border border-dashed p-6 text-center">
@@ -160,7 +161,7 @@ export function DocumentAttachmentSection({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground flex-none"
-                title={t({ ko: "다운로드", en: "Download" })}
+                title={t(L.download)}
                 data-testid={`${testIdPrefix}-download-${f.id}`}
               >
                 <Download className="h-3.5 w-3.5" />

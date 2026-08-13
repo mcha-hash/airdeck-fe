@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { checkPdfBlob, downloadBlob, pdfBlobIssueMessage } from "@/lib/pdf-utils";
+import { L } from "@/lib/i18n/common";
 
 // PDF 뷰어 — client-only (pdfjs-dist 가 브라우저 globals 의존).
 const FplPdfViewer = dynamic(
@@ -266,7 +267,7 @@ export function PdfPreviewDialog({
             }
           >
             <Download className="mr-1.5 h-4 w-4" />
-            {t({ ko: "다운로드", en: "Download" })}
+            {t(L.download)}
           </Button>
           {onUpload ? (
             <Button

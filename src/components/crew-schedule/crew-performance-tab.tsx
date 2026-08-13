@@ -18,6 +18,7 @@ import {
   rangeDays,
   shiftDate,
 } from "@/lib/performance-period";
+import { L } from "@/lib/i18n/common";
 
 /** 실적 = 종결된 운항. 기단 실적 탭(BE /history)의 모집단과 동일하게 맞춘다. */
 const SETTLED_STATUS = ["FINISHED", "CANCELED"];
@@ -142,7 +143,7 @@ export function CrewPerformanceTab({ employeeNo }: CrewPerformanceTabProps) {
       ) : query.isPending && canQuery ? (
         <div className="rounded-lg border border-dashed p-8 text-center">
           <p className="text-sm text-muted-foreground">
-            {t({ ko: "불러오는 중...", en: "Loading..." })}
+            {t(L.loading)}
           </p>
         </div>
       ) : (
@@ -241,7 +242,7 @@ export function CrewPerformanceTab({ employeeNo }: CrewPerformanceTabProps) {
                         {t({ ko: "이/착륙", en: "T/L" })}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "상태", en: "Status" })}
+                        {t(L.status)}
                       </th>
                     </tr>
                   </thead>

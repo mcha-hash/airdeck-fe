@@ -17,6 +17,7 @@ import { usePdfDocumentBlob } from "@/hooks/use-pdf-document-blob";
 import { useFlightCareerCertificateStore } from "@/store/use-flight-career-certificate-store";
 import { useCrewList } from "@/services/crew";
 import { getDocumentFileUrl } from "@/services/documents";
+import { L } from "@/lib/i18n/common";
 
 // PDF 뷰어는 client-only. logbook/WB detail 패널과 동일하게 FplPdfViewer 를 재사용.
 const FplPdfViewer = dynamic(
@@ -101,7 +102,7 @@ export function FlightCareerCertificateDetailPanel() {
               <Button variant="outline" size="sm" asChild>
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드", en: "Download" })}
+                  {t(L.download)}
                 </a>
               </Button>
             )}
@@ -156,7 +157,7 @@ export function FlightCareerCertificateDetailPanel() {
           <div className="flex items-center justify-center h-full p-8 gap-2">
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 불러오는 중...", en: "Loading PDF..." })}
+              {t(L.loadingPdf)}
             </p>
           </div>
         ) : errorMsg ? (

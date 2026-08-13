@@ -17,6 +17,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { summarizeAipNotam } from "@/lib/notam-geo";
 import { decodeNotam, NOTAM_FIELD_LABELS, type Bilingual } from "@/lib/notam-decode";
 import type { AipNotam } from "@/services/weather";
+import { L } from "@/lib/i18n/common";
 
 interface NotamListPanelProps {
   location: string | null;
@@ -272,7 +273,7 @@ export function NotamListPanel({
           </p>
           {onRetry ? (
             <Button size="sm" variant="outline" onClick={onRetry}>
-              {t({ ko: "다시 시도", en: "Retry" })}
+              {t(L.retry)}
             </Button>
           ) : null}
         </div>

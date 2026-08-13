@@ -6,6 +6,7 @@ import {
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
 import { FLEET_STATUS, AIRCRAFT_TYPE } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 export interface FleetFilterValues {
   keyword?: string;
@@ -27,7 +28,7 @@ const fleetFilterConfig: FilterFieldConfig[] = [
   {
     type: "select",
     name: "status",
-    label: { ko: "상태", en: "Status" },
+    label: L.status,
     options: [ALL_OPTION, ...Object.keys(FLEET_STATUS)],
     minWidth: "120px",
   },

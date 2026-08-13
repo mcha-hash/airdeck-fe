@@ -74,6 +74,7 @@ import { ScheduleEditDialog } from "./schedule-edit-dialog";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import { FormGrid } from "@/components/common/form-grid";
+import { L } from "@/lib/i18n/common";
 
 interface ReservationDetailPanelProps {
   reservationId: string | null;
@@ -934,7 +935,7 @@ export function ReservationDetailPanel({
           en: "Are you sure you want to delete this charter? This action cannot be undone.",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           if (!reservationId) return;
           try {
@@ -962,7 +963,7 @@ export function ReservationDetailPanel({
           en: "Are you sure you want to delete this flight schedule?",
         })}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={async () => {
           if (!deleteScheduleId) return;
           try {
@@ -1674,7 +1675,7 @@ export function ReservationDetailPanel({
                                 {t({ ko: "부기장", en: "SIC" })}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                                {t({ ko: "상태", en: "Status" })}
+                                {t(L.status)}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t({ ko: "액션", en: "Actions" })}
@@ -1875,7 +1876,7 @@ export function ReservationDetailPanel({
                                           );
                                         }
                                       }}
-                                      aria-label={t({ ko: "삭제", en: "Delete" })}
+                                      aria-label={t(L.delete)}
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -1989,7 +1990,7 @@ export function ReservationDetailPanel({
             onClick={onClose}
             disabled={isSaving}
           >
-            {t({ ko: "취소", en: "Cancel" })}
+            {t(L.cancel)}
           </Button>
           <Button
             type="submit"

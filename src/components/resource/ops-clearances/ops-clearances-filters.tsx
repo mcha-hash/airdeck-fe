@@ -6,6 +6,7 @@ import {
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
 import { OPS_CLEARANCE_STATUS } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 export interface OpsClearanceFilterValues {
   keyword?: string;
@@ -26,7 +27,7 @@ const config: FilterFieldConfig[] = [
   {
     type: "select",
     name: "status",
-    label: { ko: "상태", en: "Status" },
+    label: L.status,
     options: [ALL_OPTION, ...Object.keys(OPS_CLEARANCE_STATUS)],
     minWidth: "120px",
   },

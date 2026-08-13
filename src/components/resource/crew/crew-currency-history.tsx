@@ -12,6 +12,7 @@ import {
   isNightTime,
   nightContribution,
 } from "@/lib/crew-currency";
+import { L } from "@/lib/i18n/common";
 
 // 자격유지 야간(②)·계기(③) 카운트의 근거 목록. 팝오버가 열릴 때만 마운트되므로
 // 조회도 그 시점에 시작된다(카드 렌더만으로는 요청이 나가지 않는다).
@@ -307,7 +308,7 @@ export function InstrumentHistoryList({
       }
     >
       {schedulesQuery.isPending ? (
-        <Message text={t({ ko: "불러오는 중...", en: "Loading..." })} />
+        <Message text={t(L.loading)} />
       ) : events.length === 0 ? (
         <Message
           text={t({

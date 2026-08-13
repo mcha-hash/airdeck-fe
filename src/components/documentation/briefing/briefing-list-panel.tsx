@@ -32,6 +32,7 @@ import type { Document } from "@/services/documents";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { isWithinInterval, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
+import { L } from "@/lib/i18n/common";
 
 type DocRow = Document & { id: string };
 
@@ -265,7 +266,7 @@ export function BriefingListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
-              aria-label={t({ ko: "카드 보기", en: "Card view" })}
+              aria-label={t(L.cardView)}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -274,7 +275,7 @@ export function BriefingListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
-              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+              aria-label={t(L.gridView)}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -350,7 +351,7 @@ export function BriefingListPanel() {
                         ))}
                         <th
                           className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs w-12"
-                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                          aria-label={t(L.delete)}
                         />
                       </tr>
                     </thead>
@@ -432,7 +433,7 @@ export function BriefingListPanel() {
                                         e.stopPropagation();
                                         requestDelete(doc);
                                       }}
-                                      title={t({ ko: "삭제", en: "Delete" })}
+                                      title={t(L.delete)}
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
@@ -484,7 +485,7 @@ export function BriefingListPanel() {
             ""
           )
         }
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={handleConfirmDelete}
       />
     </div>

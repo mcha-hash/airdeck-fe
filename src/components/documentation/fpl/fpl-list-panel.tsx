@@ -34,6 +34,7 @@ import { FplFilters } from "./fpl-filters";
 import type { FilterRecord } from "@/components/common/dynamic-filters";
 import { type ColumnDef } from "@/components/common/data-table";
 import { ConfirmationModal } from "@/components/common/confirm-dialog";
+import { L } from "@/lib/i18n/common";
 
 // DataTable 은 { id: string } 제약 — wrapper 타입
 type DocRow = Document & { id: string };
@@ -130,7 +131,7 @@ const buildColumns = (
     cellClassName: "text-xs",
   },
   {
-    header: t({ ko: "상태", en: "Status" }),
+    header: t(L.status),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return (
@@ -304,7 +305,7 @@ export function FplListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("card")}
-              aria-label={t({ ko: "카드 보기", en: "Card view" })}
+              aria-label={t(L.cardView)}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -313,7 +314,7 @@ export function FplListPanel() {
               size="sm"
               className="h-7 px-2"
               onClick={() => setViewMode("grid")}
-              aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+              aria-label={t(L.gridView)}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
@@ -394,7 +395,7 @@ export function FplListPanel() {
                         ))}
                         <th
                           className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs w-12"
-                          aria-label={t({ ko: "삭제", en: "Delete" })}
+                          aria-label={t(L.delete)}
                         />
                       </tr>
                     </thead>
@@ -457,7 +458,7 @@ export function FplListPanel() {
                                       e.stopPropagation();
                                       requestDelete(doc);
                                     }}
-                                    title={t({ ko: "삭제", en: "Delete" })}
+                                    title={t(L.delete)}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </Button>
@@ -509,7 +510,7 @@ export function FplListPanel() {
             ""
           )
         }
-        confirmText={t({ ko: "삭제", en: "Delete" })}
+        confirmText={t(L.delete)}
         onConfirm={handleConfirmDelete}
       />
     </div>
@@ -613,7 +614,7 @@ function FplCard({
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 px-2 py-1 rounded hover:bg-primary/5 transition-colors"
-              title={t({ ko: "다운로드", en: "Download" })}
+              title={t(L.download)}
             >
               <Download className="h-3.5 w-3.5" />
               <span>{t({ ko: "다운로드", en: "DL" })}</span>
@@ -629,7 +630,7 @@ function FplCard({
                 e.stopPropagation();
                 onDelete();
               }}
-              title={t({ ko: "삭제", en: "Delete" })}
+              title={t(L.delete)}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>

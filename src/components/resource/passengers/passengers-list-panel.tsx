@@ -27,6 +27,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { ExpiryCell } from "@/components/common/expiry-cell";
 import { NationalityFlag } from "@/components/common/nationality-flag";
 import { usePermissions } from "@/hooks/use-permissions";
+import { L } from "@/lib/i18n/common";
 
 interface PassengersListPanelProps {
   passengers: Passenger[];
@@ -139,7 +140,7 @@ export function PassengersListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("card")}
-                aria-label={t({ ko: "카드 보기", en: "Card view" })}
+                aria-label={t(L.cardView)}
               >
                 <LayoutList className="h-3.5 w-3.5" />
               </Button>
@@ -148,7 +149,7 @@ export function PassengersListPanel({
                 size="sm"
                 className="h-7 px-2"
                 onClick={() => onViewModeChange("grid")}
-                aria-label={t({ ko: "그리드 보기", en: "Grid view" })}
+                aria-label={t(L.gridView)}
               >
                 <TableOfContents className="h-3.5 w-3.5" />
               </Button>
@@ -185,7 +186,7 @@ export function PassengersListPanel({
                 <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load passenger list." })}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
-                    {t({ ko: "다시 시도", en: "Retry" })}
+                    {t(L.retry)}
                   </Button>
                 ) : null}
               </div>

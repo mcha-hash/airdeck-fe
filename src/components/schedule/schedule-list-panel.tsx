@@ -88,6 +88,7 @@ import { findCrewBySeat } from "@/lib/crew-seat";
 import { countMissingCrewSeats } from "@/lib/crew-auto-assign-day";
 import { CrewAutoAssignDayDialog } from "./crew-auto-assign-day-dialog";
 import { cn } from "@/lib/utils";
+import { L } from "@/lib/i18n/common";
 
 // 상태 전이 옵션 — 상세 패널과 동일하게 6개 모두 노출(FE 사전 가드 없음, 룰은 BE 강제).
 const SCHEDULE_STATUS_OPTIONS = Object.keys(SCHEDULE_STATUS);
@@ -1170,7 +1171,7 @@ export function ScheduleListPanel({
       cellClassName: "whitespace-nowrap",
     },
     {
-      header: t({ ko: "상태", en: "Status" }),
+      header: t(L.status),
       // 배지 클릭 → 상태 전이 메뉴(6개 모두 노출). 행 선택과 겹치지 않게 stopPropagation.
       cell: (schedule) => {
         if (!schedule.status) return null;
@@ -2262,7 +2263,7 @@ export function ScheduleListPanel({
           en: `Confirm ${bulkConfirmTarget?.schedules.length ?? 0} PLANNED schedule(s) on ${bulkConfirmTarget?.label ?? ""}.`,
         })}
         confirmText={t({ ko: "일괄 확정", en: "Confirm all" })}
-        cancelText={t({ ko: "취소", en: "Cancel" })}
+        cancelText={t(L.cancel)}
         onConfirm={runBulkConfirm}
       />
       {/* 날짜 그룹 승무원 자동배정 — 미리보기 후 적용/되돌리기 */}
@@ -2355,7 +2356,7 @@ export function ScheduleListPanel({
                   size="sm"
                   className="h-7 px-2"
                   onClick={() => onViewModeChange("card")}
-                  aria-label={t({ ko: "카드 보기", en: "Card view" })}
+                  aria-label={t(L.cardView)}
                 >
                   <LayoutList className="h-3.5 w-3.5" />
                 </Button>
@@ -2365,7 +2366,7 @@ export function ScheduleListPanel({
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "카드 보기", en: "Card view" })}
+                {t(L.cardView)}
               </TooltipContent>
             </Tooltip>
             <Tooltip>

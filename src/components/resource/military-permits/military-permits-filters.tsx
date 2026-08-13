@@ -6,6 +6,7 @@ import {
   FilterFieldConfig,
 } from "@/components/common/dynamic-filters";
 import { MILITARY_PERMIT_STATUS } from "@/lib/status";
+import { L } from "@/lib/i18n/common";
 
 export interface MilitaryPermitFilterValues {
   keyword?: string;
@@ -26,7 +27,7 @@ const config: FilterFieldConfig[] = [
   {
     type: "select",
     name: "status",
-    label: { ko: "상태", en: "Status" },
+    label: L.status,
     options: [ALL_OPTION, ...Object.keys(MILITARY_PERMIT_STATUS)],
     minWidth: "120px",
   },

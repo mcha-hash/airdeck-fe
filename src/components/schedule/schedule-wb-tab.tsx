@@ -49,6 +49,7 @@ import {
 } from "@/components/documentation/wb/wb-manifest-calculator";
 import { safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
+import { L } from "@/lib/i18n/common";
 
 // W&B 문서 entityType 상수 — FPL 탭의 FPL_FILE_ENTITY_TYPE 패턴 그대로
 const WB_FILE_ENTITY_TYPE = "WB";
@@ -234,7 +235,7 @@ export function ScheduleWbTab({
               <SelectValue
                 placeholder={
                   versionsQuery.isPending
-                    ? t({ ko: "불러오는 중...", en: "Loading..." })
+                    ? t(L.loading)
                     : versionsQuery.isError
                       ? t({ ko: "이력 오류", en: "Error" })
                       : !versionsQuery.data || versionsQuery.data.length === 0
@@ -355,7 +356,7 @@ export function ScheduleWbTab({
             >
               {filesQuery.isPending ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({ ko: "불러오는 중...", en: "Loading..." })}
+                  {t(L.loading)}
                 </p>
               ) : files.length === 0 ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
@@ -389,7 +390,7 @@ export function ScheduleWbTab({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center justify-center h-7 w-7 rounded hover:bg-accent text-muted-foreground"
-                          title={t({ ko: "다운로드", en: "Download" })}
+                          title={t(L.download)}
                         >
                           <Download className="h-3.5 w-3.5" />
                         </a>
@@ -404,7 +405,7 @@ export function ScheduleWbTab({
                             handleDeleteFile(f.id!, f.originalFilename)
                           }
                           disabled={deleteFileMutation.isPending}
-                          title={t({ ko: "삭제", en: "Delete" })}
+                          title={t(L.delete)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
