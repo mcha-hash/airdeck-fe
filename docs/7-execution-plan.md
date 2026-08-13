@@ -404,8 +404,8 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 
 ### 5.8 mock 잔여 정리
 
-- [ ] Impl: `src/data/mock-data.ts` 완전 삭제
-- [ ] Impl: `src/data/mock-daily-flight-log.ts` 완전 삭제
+- [x] Impl: `src/data/mock-data.ts` 완전 삭제
+- [x] Impl: `src/data/mock-daily-flight-log.ts` 완전 삭제
 - [ ] Impl: `src/types/mock-types.ts` 삭제 또는 `api.ts` 재 export 로 대체
 - [ ] Test: `Grep: from "@/data/mock` 0건
 - [ ] Test: `npx tsc --noEmit` 통과

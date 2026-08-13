@@ -2,9 +2,9 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 2.0.0      |
+| 버전        | 2.1.0      |
 | 작성일      | 2026-04-16 |
-| 최종 수정일 | 2026-07-07 |
+| 최종 수정일 | 2026-08-13 |
 | 작성자      | junghoon   |
 
 ### 참조 문서
@@ -32,6 +32,7 @@
 | 1.9.0 | 2026-05-13 | junghoon | §16.5 readOnly prop 패턴 가이드 추가 (schedule 탭 재사용 시 편집 전용 누수 점검: hook enabled, 폼 컨트롤 disabled, 자동 보정 로직 분기) |
 | 1.10.0 | 2026-05-18 | junghoon | §13.2 도메인 옵션(B부류) 통합 — 컴포넌트 내부에 분산되어 있던 9종(`COMPANY_CATEGORY` / `AIRCRAFT_TYPE` / `PASSENGER_GENDER` / `PASSENGER_INTERNAL_EXTERNAL` / `PASSENGER_ID_TYPE` / `CREW_ROLE` / `RISK_LEVEL` / `MILITARY_PERMIT_STATUS` / `OPS_CLEARANCE_STATUS`)을 `src/lib/status.ts` 로 일원화 + `statusLabel(t, label)` 헬퍼 신설. `StatusConfig.label` 타입을 `string | LangMap` 으로 정정 (다국어 대응) |
 | 2.0.0 | 2026-07-07 | junghoon | 기술 스택 현행화 (React Query 5, @react-pdf/renderer 4.5, next-themes 0.4, Zod 4.3, Recharts 3.8, Three.js 0.184), 라우트 트리 전수 갱신 (11개 문서, 10개 리소스, 5개 설정, 신규 fleet-schedule/event-logs/transaction-logs), 공통 컴포넌트 20+종 추가 (pdf-preview-dialog, form-grid, paginated-*, photo-*, etc.), 스토어 17개 일원화, 모바일 반응형 시스템 §4.7 신설, 데이터 레이어 API 연동 완료 반영, 환경 변수 NEXT_PUBLIC_APP_VERSION/BUILD_TIME 추가, CREW_ROLE C/F/DISP 정정 (PIC/SIC/MECHANIC 폐기), 인증 HttpOnly 쿠키 명시 |
+| 2.1.0 | 2026-08-13 | junghoon | §4.3.1 파일 분할 기준 신설 (500줄 초과 시 분리 대상·이동처, 선제 분할 금지). `src/data/` mock 잔재 정정 — §2.1 트리 / §2.2 표 / §9 경로 별칭 예시 / §10 네이밍 표 / §11 체크리스트 / §15.3 i18n 제외 표에서 제거, §10 서비스 파일 네이밍을 실제(`schedule.ts`)에 맞게 `-service` 접미사에서 도메인명으로 정정 |
 
 ---
 
@@ -68,7 +69,6 @@ src/
 ├── app/                    # Next.js App Router (라우팅, 레이아웃)
 ├── assets/                 # 정적 자산 (폰트, 이미지)
 ├── components/             # React 컴포넌트
-├── data/                   # Mock 데이터
 ├── hooks/                  # 커스텀 훅
 ├── lib/                    # 유틸리티 함수
 ├── services/               # API 서비스 레이어 (API 연동 시 생성)
@@ -82,7 +82,6 @@ src/
 | ------------- | ------------------------------- | ------------------------------------------ |
 | `app/`        | 라우팅, 레이아웃, 페이지 진입점 | 비즈니스 로직 최소화, 컴포넌트 조합만 담당 |
 | `components/` | UI 컴포넌트                     | 기능별 하위 폴더로 분류                    |
-| `data/`       | Mock 데이터                     | `mock-*.ts` 네이밍, API 연동 시 제거 예정  |
 | `hooks/`      | 커스텀 React 훅                 | `use-*.ts(x)` 네이밍                       |
 | `lib/`        | 프레임워크 무관 유틸리티        | React 의존 없는 순수 함수                  |
 | `services/`   | API 호출 레이어                 | 모든 데이터 통신은 이 레이어를 통해 수행   |
@@ -240,6 +239,21 @@ components/<feature>/
 | setting/sessions                | O    | O          | O            | -       | -        |
 | event-logs                      | O    | O          | O            | O       | -        |
 | transaction-logs                | O    | O          | O            | O       | -        |
+
+#### 4.3.1 파일 분할 기준
+
+한 파일이 **500줄**을 넘으면 아래 순서로 분리한다. 기존 파일의 선제 분할은 하지 않으며,
+**그 파일을 수정할 일이 생겼을 때 함께 적용**한다 (외과적 수정 원칙).
+
+| 분리 대상         | 옮길 곳                                              |
+| ----------------- | ---------------------------------------------------- |
+| 탭 콘텐츠         | `<feature>-<tab>-tab.tsx`                            |
+| 리스트 행/셀 렌더 | `<feature>-row.tsx` / `<feature>-cell.tsx`           |
+| 파생 계산·변환    | `lib/<domain>.ts` (React 의존 없는 순수 함수)        |
+| 다이얼로그        | `<feature>-<action>-dialog.tsx`                      |
+
+**분리하지 않는 것**: 단일 폼의 필드 나열, 한 번만 쓰는 작은 헬퍼.
+파일 수를 늘리는 것 자체가 목적이 아니다.
 
 ### 4.4 공통 컴포넌트 목록
 
@@ -563,7 +577,7 @@ public/                             # Next.js 정적 파일 서빙
 ```typescript
 // O
 import { Button } from "@/components/ui/button";
-import { mockData } from "@/data/mock-data";
+import { getStatusConfig } from "@/lib/status";
 
 // X
 import { Button } from "../../components/ui/button";
@@ -578,9 +592,8 @@ import { Button } from "../../components/ui/button";
 | 파일/폴더     | `kebab-case`         | `fleet-detail-panel.tsx`        |
 | 컴포넌트 함수 | `PascalCase`         | `FleetDetailPanel`              |
 | 훅 파일       | `use-` 접두사        | `use-daily-flight-log-store.ts` |
-| Mock 데이터   | `mock-` 접두사       | `mock-data.ts`                  |
 | 타입 파일     | 도메인명             | `documentation.ts`              |
-| 서비스 파일   | `-service` 접미사    | `schedule-service.ts`           |
+| 서비스 파일   | 도메인명`.ts`        | `schedule.ts`                   |
 | 테스트 파일       | `.test.ts(x)` 확장자       | `schedule-service.test.ts`      |
 | 테스트 폴더       | `__test__/`               | `services/__test__/`            |
 | E2E 테스트 파일   | `.spec.ts` 확장자          | `login.spec.ts`                 |
@@ -596,23 +609,20 @@ import { Button } from "../../components/ui/button";
 1. 타입 정의
    └── types/<feature>.ts
 
-2. Mock 데이터 (API 연동 전)
-   └── data/mock-<feature>.ts
-
-3. 컴포넌트 생성 (List-Detail 패턴)
+2. 컴포넌트 생성 (List-Detail 패턴)
    └── components/<feature>/
        ├── <feature>-card.tsx
        ├── <feature>-list-panel.tsx
        ├── <feature>-detail-panel.tsx
        └── <feature>-filters.tsx
 
-4. 스토어 생성 (필요 시)
+3. 스토어 생성 (필요 시)
    └── store/use-<feature>-store.ts
 
-5. 페이지 생성
+4. 페이지 생성
    └── app/(main)/<feature>/page.tsx
 
-6. LNB 메뉴 등록
+5. LNB 메뉴 등록
    └── components/layout/app-lnb.tsx에 메뉴 항목 추가
 ```
 
@@ -940,7 +950,6 @@ export function LanguageToggle() {
 | 코드 주석                  | //, /* */, {/* */}                               |
 | 테스트 파일                | `__test__/**`, `*.test.*` — 테스트 코드 영역      |
 | 로깅                       | `src/services/*` 의 console.log/error            |
-| Mock 데이터                | `src/data/mock-data.ts` (임시, API 연동 후 제거) |
 | BE 응답 그대로            | status enum 라벨 등 서버 값 (별도 매핑 시는 포함) |
 | 기술 aria-label           | "Card view", "Loading", "Toggle Sidebar" 등 스크린리더 표준 |
 | Dev 페이지                | `src/app/(main)/dev/**` (LNB 미노출)             |

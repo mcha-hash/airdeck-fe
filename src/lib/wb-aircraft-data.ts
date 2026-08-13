@@ -1,4 +1,4 @@
-// AW-139 W&B 기준값 — 출처: src/data/AW139 W&B Manifest(2025.05.07).xlsx
+// AW-139 W&B 기준값 — 출처: docs/archive/첨부 2. AW139 W&B Manifest(2025.05.07) (1).xlsx
 // 검증 일자: 2026-05-12 (sheet1 / sheet3 / sheet4 / BEW 시트 셀 직접 확인)
 //
 // 검증된 정확값:
