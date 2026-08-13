@@ -2,7 +2,7 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.0.5      |
+| 버전        | 1.0.6      |
 | 작성일      | 2026-08-05 |
 | 최종 수정일 | 2026-08-13 |
 | 작성자      | junghoon   |
@@ -24,6 +24,7 @@
 | 1.0.3 | 2026-08-05 | junghoon | 결함 3건 수정 완료 반영 — FDP 초과 표시 재스케일, FPL Item 18 `TALT/` 통일, OFP 기체 제원 미등록 시 폴백 제거+경고. 인벤토리 98파일/968케이스 |
 | 1.0.4 | 2026-08-05 | junghoon | 실측 정정 — E2E 환경·상태 오류 반영. dev 환경 부재(NXDOMAIN) 확인, auth E2E 실패 상태(session/security spec) 기록, P0 E2E 착수 선행 조건 명시. §1.3 교훈 E2E 영역 적용 |
 | 1.0.5 | 2026-08-13 | junghoon | 실측 재정정 — 인벤토리 178파일로 갱신, E2E 7스펙(업무 4종 신설) 반영, CI 테스트 게이트 신설 완료(`test.yml` + `deploy.yml` `workflow_run` 체이닝) 반영, §7 2·3단계 완료·4단계 부분 완료로 갱신, dev 환경 도메인 표기 오류(`dev.` → `dev-`) 정정, OPERATOR 의 resource write 범위를 "확인 필요"에서 "확인된 의도"로 확정 |
+| 1.0.6 | 2026-08-13 | junghoon | §5.1 정정 — CI 에 타입 검사·린트 게이트 신설(`test.yml` 에 `npx tsc --noEmit` + `npm run lint` 추가, `docs/16-refactoring.md` §3). "`next build` 가 ESLint 에러를 잡는다"는 서술이 거짓임을 실측 확인 후 정정(Next.js 16 은 빌드 중 ESLint 미실행 — `next lint` 제거) |
 
 ---
 
@@ -185,7 +186,7 @@ E2E 스펙 7개 / `test()` 선언 25개:
 
 | 워크플로 | 트리거 | 잡 |
 | --- | --- | --- |
-| `test.yml` (name: `Test`) | `push: [main]`, `pull_request: [main]` | `test` — checkout → setup-node 20(npm 캐시) → `npm ci` → `npm test` |
+| `test.yml` (name: `Test`) | `push: [main]`, `pull_request: [main]` | `test` — checkout → setup-node 20(npm 캐시) → `npm ci` → `npx tsc --noEmit` → `npm run lint` → `npm test` |
 | `deploy.yml` | `workflow_run: {workflows: [Test], branches: [main], types: [completed]}`, `workflow_dispatch` | `build`(GHCR push) → `deploy`(dev EC2 self-hosted runner, Podman 교체) |
 | `release-please.yml` | 릴리스 PR 자동화 | 버전/체인지로그 + `deploy-ops`(dev 이미지를 `:latest` 로 재태깅해 ops 승격) |
 
@@ -197,7 +198,9 @@ E2E 스펙 7개 / `test()` 선언 25개:
 - `workflow_dispatch` 수동 실행은 테스트 게이트를 우회한다(긴급 재배포용, 의도된 예외).
 - `test.yml` 은 `concurrency: test-${{ github.ref }}` + `cancel-in-progress: true` — jest 는 부수효과가 없어 진행 중 취소가 안전하다는 판단(배포 쪽은 반대로 `cancel-in-progress: false`).
 
-`npm run build`(`next build`)도 여전히 게이트다 — `next.config.ts` 에 `typescript.ignoreBuildErrors`/`eslint.ignoreDuringBuilds` 무시 설정이 없어 타입·ESLint 에러가 있으면 이미지 빌드가 실패한다.
+**타입 검사·린트도 CI 게이트다 (2026-08-13 신설).** `test.yml` 이 `npm test` 앞에서 `npx tsc --noEmit` 과 `npm run lint` 를 실행한다 — 앞의 둘이 더 빨리 실패하므로 러너 시간을 아끼는 배치다. `--max-warnings 0` 은 붙이지 않았다(현재 경고 18건이 있어 즉시 CI 가 빨개진다). `eslint` 는 에러가 없으면 exit 0 이므로 지금 상태 그대로 통과한다.
+
+`npm run build`(`next build`)는 **타입 검사 한정으로** 여전히 게이트다 — `next.config.ts` 에 `typescript.ignoreBuildErrors` 무시 설정이 없어 타입 에러가 있으면 이미지 빌드가 실패한다. **다만 ESLint 는 잡지 못한다** — Next.js 16 부터 `next build` 는 ESLint 를 실행하지 않는다(`next lint` 커맨드 제거). 실측 근거: 프로젝트 next `16.2.4`, `npx next --help` 에 `lint` 커맨드 없음, `node_modules/next/dist/lib/eslint/` 디렉토리 부재. 따라서 `eslint.config.mjs` 의 `react-compiler/react-compiler: "error"` 규칙은 위 `npm run lint` 스텝이 생기기 전까지 CI·빌드 어디에서도 실행되지 않았다(`.husky/` 에도 `commit-msg` 만 있어 커밋 훅 경로도 없었다).
 
 **남은 공백은 Playwright 뿐이다.** E2E 는 어떤 워크플로에도 들어 있지 않다.
 
