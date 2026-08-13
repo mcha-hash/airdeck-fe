@@ -2,7 +2,7 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.0.6      |
+| 버전        | 1.0.7      |
 | 작성일      | 2026-08-05 |
 | 최종 수정일 | 2026-08-13 |
 | 작성자      | junghoon   |
@@ -24,7 +24,8 @@
 | 1.0.3 | 2026-08-05 | junghoon | 결함 3건 수정 완료 반영 — FDP 초과 표시 재스케일, FPL Item 18 `TALT/` 통일, OFP 기체 제원 미등록 시 폴백 제거+경고. 인벤토리 98파일/968케이스 |
 | 1.0.4 | 2026-08-05 | junghoon | 실측 정정 — E2E 환경·상태 오류 반영. dev 환경 부재(NXDOMAIN) 확인, auth E2E 실패 상태(session/security spec) 기록, P0 E2E 착수 선행 조건 명시. §1.3 교훈 E2E 영역 적용 |
 | 1.0.5 | 2026-08-13 | junghoon | 실측 재정정 — 인벤토리 178파일로 갱신, E2E 7스펙(업무 4종 신설) 반영, CI 테스트 게이트 신설 완료(`test.yml` + `deploy.yml` `workflow_run` 체이닝) 반영, §7 2·3단계 완료·4단계 부분 완료로 갱신, dev 환경 도메인 표기 오류(`dev.` → `dev-`) 정정, OPERATOR 의 resource write 범위를 "확인 필요"에서 "확인된 의도"로 확정 |
-| 1.0.6 | 2026-08-13 | junghoon | §5.1 정정 — CI 에 타입 검사·린트 게이트 신설(`test.yml` 에 `npx tsc --noEmit` + `npm run lint` 추가, `docs/16-refactoring.md` §3). "`next build` 가 ESLint 에러를 잡는다"는 서술이 거짓임을 실측 확인 후 정정(Next.js 16 은 빌드 중 ESLint 미실행 — `next lint` 제거) |
+| 1.0.6 | 2026-08-13 | junghoon | §5.1 정정 — CI 에 타입 검사·린트 게이트 신설(`test.yml` 에 `npx tsc --noEmit` + `npm run lint` 추가, `docs/archive/16-refactoring.md` §3). "`next build` 가 ESLint 에러를 잡는다"는 서술이 거짓임을 실측 확인 후 정정(Next.js 16 은 빌드 중 ESLint 미실행 — `next lint` 제거) |
+| 1.0.7 | 2026-08-13 | junghoon | 인벤토리 갱신 — `readOnly` 누수·hydration 회귀 테스트 5종 신설 반영(컴포넌트 24→29, 합계 178→183 파일 / 1,429→1,444 선언). 실행 기준 `npm test` 출력은 183 스위트 / 1,514 케이스 |
 
 ---
 
@@ -50,9 +51,9 @@
 | 서비스 | Jest | `src/services/__test__/` | 32 | API 서비스 레이어 — 요청 URL/쿼리 파라미터 직렬화, 키 팩토리, BE 응답 특이사항(`{ content: [...] }` 언래핑 등). `apiClient` mock 기반, 실 네트워크 없음 |
 | 페이지 골든패스 | Jest + RTL | `src/app/(main)/**/__test__/page.test.tsx` | 41 | 목록 로드 → 렌더 / 빈 목록 / 에러 3케이스 반복 패턴 (예: `schedule/__test__/page.test.tsx`). 일부는 mutation body 까지 단언(§1.2) |
 | 스토어 | Jest | `src/store/**/__test__/` | 17 | zustand 스토어 상태 전이·셀렉터 |
-| 컴포넌트 | Jest + RTL | `components/{common 6, layout 5, schedule 4, crew-schedule 2, providers 2, dashboard 1, documentation/generic 1, documentation/wb 1, notam 1, resource/heliports 1}/__test__/` | 24 | 개별 컴포넌트 DOM 단위 + 순수 함수 헬퍼(`expiry-helpers` 등) |
+| 컴포넌트 | Jest + RTL | `components/{common 6, layout 5, schedule 7, crew-schedule 2, providers 2, resource/heliports 2, fleet-schedule 1, dashboard 1, documentation/generic 1, documentation/wb 1, notam 1}/__test__/` | 29 | 개별 컴포넌트 DOM 단위 + 순수 함수 헬퍼(`expiry-helpers` 등) + **`readOnly` 누수·hydration 회귀 5종**(2026-08-13 신설) |
 | 훅/타입/기타 lib | Jest | `hooks/` 8, `lib/api/` 2, `lib/auth/` 1, `types/` 1 각 `__test__/` | 12 | `usePermissions` 등 훅 로직, apiClient, 타입 가드 |
-| **합계** | | | **178개 파일 / `it`·`test` 선언 1,429개** | `it.each` 9개가 런타임에 다중 케이스로 전개되므로 실제 실행 케이스는 이보다 많다. 정확한 수치는 그 시점의 `npm test` 출력이 정본(§1.3 결론) |
+| **합계** | | | **183개 파일 / `it`·`test` 선언 1,444개** | `it.each` 9개가 런타임에 다중 케이스로 전개되므로 실제 실행 케이스는 이보다 많다. 정확한 수치는 그 시점의 `npm test` 출력이 정본(§1.3 결론) |
 | E2E | Playwright | `e2e/` | **7** | 아래 표 참조 |
 
 E2E 스펙 7개 / `test()` 선언 25개:

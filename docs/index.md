@@ -15,7 +15,6 @@
 | [13-cloud-ops-runbook.md](./13-cloud-ops-runbook.md) | 배포/인프라 장애 진단·복구 (dev/ops 2환경, 아키텍처, 박스 접속 `aws_airdeck`, 이슈 7종 카탈로그, 진단 명령) | 사이트 다운·502 에러·배포 실패 시, EC2 박스에 붙어야 할 때 (팀 3인용 실행 매뉴얼) |
 | [14-performance-optimization.md](./14-performance-optimization.md) | 저사양 PC 성능 개선안 카탈로그 (번들·런타임렌더·네트워크·상세/PDF·SSR/CSR 5축 + P0~P2 로드맵) — **§3 에 A~R 18개 항목별 이행 상태 표기**(완료 10·조치중 1·미착수 7) | 성능 작업 착수, "이건 이미 고쳤나?" 확인, 무거운 페이지 원인 추적, 리팩토링 우선순위 판단 |
 | [15-test-plan.md](./15-test-plan.md) | 테스트 자산 현황(Jest 178파일 / E2E 7스펙 인벤토리·공백 진단)·레벨 정의·E2E 시나리오 P0~P2·CI 테스트 게이트 실상(`test.yml` → `deploy.yml` `workflow_run` 체이닝)·3인 팀 운영 원칙·단계별 진행 상태 | 테스트 작성 우선순위 판단, CI 게이트 구조 확인·확장 시, 신규 E2E 스펙 착수 시 |
-| [16-refactoring.md](./16-refactoring.md) | 구조 진단 기반 개선 실행 지시 (P0 CI 게이트·회귀 테스트·문서 정비·i18n 상수화) + **코드 분할 재작업 금지 기록**(§7) + 파일 소유권 맵·작업 규칙 | 리팩토링 착수 시, 성능/번들 작업 착수 전(§7 확인), 여러 세션이 동시에 코드 수정할 때 충돌 회피 |
 | [aip-weather-be-issues.md](./aip-weather-be-issues.md) | BE 협의 요청 (Open-Meteo 돌풍 모델 혼합·일일 한도 소진·헬리포트 좌표 오등록·KMA_METAR 장애) | 기상 API 통합 이슈 추적, 기상값 정확성 검증, 폴백 전략 협의 |
 
 ## description/ — 인프라·배포 상세 (HTML)

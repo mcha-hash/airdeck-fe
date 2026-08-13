@@ -2,7 +2,7 @@
 
 | 항목        | 내용       |
 | ----------- | ---------- |
-| 버전        | 1.1.0      |
+| 버전        | 1.2.0      |
 | 작성일      | 2026-07-01 |
 | 최종 수정일 | 2026-08-13 |
 | 작성자      | junghoon (멀티에이전트 분석 종합) |
@@ -14,6 +14,7 @@
 | ----- | ---------- | -------- | --------- |
 | 1.0.0 | 2026-07-01 | junghoon | 최초 작성 — 5축 전수 분석, A~R 18개 개선안 + P0~P2 우선순위 로드맵 |
 | 1.1.0 | 2026-08-13 | junghoon | **이행 상태 반영** — 문서가 "진단만 완료, 구현 미착수"로 오인돼 온 것을 정정. 18개 항목 중 10개 완료·1개 조치 중·7개 미착수를 §3 표에 상태 열로 명시. 항목 D 의 전제("`schedule-list-panel` 은 `todayStr` 만 쓴다") 를 실측으로 정정 |
+| 1.2.0 | 2026-08-13 | junghoon | §2 에 "정적 import 존재 = 코드 분할 미착수" 오전제 행 추가 — 소비처 `next/dynamic`·`import type`·모듈 내부 `await import` 3가지 경우를 역추적해야 판정 가능. `docs/archive/16-refactoring.md` §7(재작업 금지 기록)의 내용을 흡수하고 상호참조를 §2 로 대체(해당 문서는 전 항목 완료 후 archive 로 이동) |
 
 ## 0. 이 문서의 위치
 
@@ -46,6 +47,7 @@
 | three.js가 transaction-logs에서 사용됨 | **오직 `route-map.tsx` 1곳**에서만 사용(3D 노선 아크). transaction-logs의 "Globe"는 lucide 아이콘. **제거 대상 아님**, 지연 로딩만 적용 | `src/components/schedule/route-map.tsx:6` (유일 import) |
 | 인증은 localStorage 토큰(`token-storage.ts`) | **HttpOnly Cookie 기반**. `token-storage.ts`는 존재하지 않음(있는 것은 `token-expiry.ts`). BE가 `Set-Cookie`로 access/refresh 발급, 응답 바디 토큰은 FE가 무시 | `src/services/auth.ts:1-2,34`. `docs/4-project-structure.md §9.1`의 "localStorage 관리" 서술은 **outdated → 정정 필요** |
 | lucide-react/date-fns barrel import 비용 큼 | Next.js 16 `optimizePackageImports` **기본 목록에 이미 포함**(lucide-react·date-fns·recharts). 추가 설정 실익 낮음. `@radix-ui/*`는 컴포넌트별 개별 패키지라 애초 해당 없음 | Next.js 기본 config |
+| 정적 `import` 문이 남아 있으면 코드 분할 미착수 | **틀렸다.** 아래 3가지는 정적 import 가 보여도 초기 번들에 없다 — ① **소비처가 이미 `next/dynamic` 뒤**(`route-map.tsx` 는 mapbox+three 를 정적 import 하지만 소비처 4곳 전부 `dynamic({ssr:false})`) ② **`import type`**(컴파일 시 소거 — `heliports`·`waypoints` detail-panel) ③ **모듈 내부 `await import`**(`lib/*-pdf.ts` 9개가 `import type { DocumentProps }` + 함수 안에서 동적 로드). **grep 결과를 소비처와 모듈 내부까지 역추적한 뒤 판정할 것** | 2026-08-13 전면 재검증 — mapbox·three·recharts·@react-pdf/renderer 4종 모두 완료 상태로 확인(§3 표 A·F·G·H·J 및 아래 §4 각 절). 이 함정으로 §4-G 진단이 실제로 틀렸다 |
 
 > 인증이 HttpOnly 쿠키라는 사실은 **미들웨어/서버 컴포넌트가 요청 Cookie 헤더를 읽을 수 있음**을 의미한다(§6의 AuthGate 개선안 성립 근거). "클라이언트 전용이라 서버 활용 불가"는 틀린 전제.
 
@@ -111,7 +113,7 @@
 > `Promise.all([import("@react-pdf/renderer"), import(".../document")])` 로 무거운 것을 전부 지연 로드하고 있었다(§7 참조).
 > 즉 **@react-pdf/renderer 는 애초에 초기 번들에 없었고**, 이번 조치의 실제 효과는 래퍼 모듈과 그 타입 참조를 청크에서 빼는 정도다.
 > 정적 `import` 문 존재만으로 "코드 분할 미착수" 를 판정하면 안 된다 — 소비처와 모듈 내부까지 역추적해야 한다.
-> 같은 함정에 대한 전면 재검증은 `docs/16-refactoring.md` §7(재작업 금지 목록) 참조.
+> 같은 함정의 일반형과 전면 재검증 결과는 **§2 "분석 전 정정된 전제"** 마지막 행 참조.
 > 조치 자체는 나머지 8개 호출부와 패턴을 통일하는 의미가 있어 되돌리지 않는다.
 
 - **수정안**: `generateBlob` prop을 async로 감싸 내부 동적 import. `lib/*-pdf.ts`는 이미 `type` import로 타입 분리돼 있어 런타임 import만 지연하면 타입 안전 유지.
