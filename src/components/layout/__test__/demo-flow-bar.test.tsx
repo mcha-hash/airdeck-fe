@@ -44,7 +44,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
     expect(screen.queryByTestId("demo-flow-bar")).not.toBeInTheDocument();
   });
 
-  it("업무 흐름 8단계를 순서대로 노출한다 (대시보드로 마감)", () => {
+  it("업무 흐름 7단계를 순서대로 노출한다 (대시보드로 마감)", () => {
     render(<DemoFlowBar />);
     toggle();
 
@@ -53,9 +53,8 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       "운항 스케줄",
       "기단 스케줄",
       "승무원 스케줄",
-      "브리핑 시트",
       "항공고시보 (NOTAM)",
-      "운항일지",
+      "운항 문서",
       "대시보드",
     ];
     labels.forEach((label, index) => {
@@ -80,10 +79,10 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
     toggle();
 
     expect(
-      screen.getByRole("button", { name: "6 항공고시보 (NOTAM)" })
+      screen.getByRole("button", { name: "5 항공고시보 (NOTAM)" })
     ).toHaveAttribute("aria-current", "page");
     expect(
-      screen.getByRole("button", { name: "8 대시보드" })
+      screen.getByRole("button", { name: "7 대시보드" })
     ).not.toHaveAttribute("aria-current");
   });
 
@@ -94,9 +93,9 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
 
     expect(screen.queryByTestId("demo-flow-caption")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "5 브리핑 시트" }));
+    await user.click(screen.getByRole("button", { name: "6 운항 문서" }));
     expect(screen.getByTestId("demo-flow-caption")).toHaveTextContent(
-      "확정된 브리핑 시트가 스케줄별로 모입니다"
+      "운항에서 만들어진 문서가 종류별로 모입니다"
     );
   });
 
@@ -108,8 +107,8 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
     await user.hover(screen.getByRole("button", { name: "4 승무원 스케줄" }));
 
     const caption = screen.getByTestId("demo-flow-caption");
-    expect(caption).toHaveTextContent("4 / 8");
-    expect(caption).toHaveTextContent("휴식·근무 자동 검증");
+    expect(caption).toHaveTextContent("4 / 7");
+    expect(caption).toHaveTextContent("동승·중복 자동 검증");
     expect(caption).toHaveTextContent("드래그 편집·맞교환");
     expect(caption).toHaveTextContent("경력 문서 자동 생성");
   });
@@ -122,12 +121,12 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
     render(<DemoFlowBar />);
     toggle();
 
-    // 브리핑 시트: "스케줄별 자동 수집"·"PDF 확인·다운로드"는 target 있음,
+    // 운항 문서: "자동 수집·보관"·"PDF 확인·다운로드"는 target 있음,
     // "개정 이력"은 target 없음 — 한 단계 안에서 둘 다 확인할 수 있다.
-    await user.click(screen.getByRole("button", { name: "5 브리핑 시트" }));
+    await user.click(screen.getByRole("button", { name: "6 운항 문서" }));
 
     const locatable = screen.getByRole("button", {
-      name: "스케줄별 자동 수집",
+      name: "자동 수집·보관",
     });
     expect(locatable.className).toContain("rounded-full");
     expect(locatable.querySelector("svg")).not.toBeNull();
@@ -150,14 +149,14 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
     render(<DemoFlowBar />);
     toggle();
 
-    await user.hover(screen.getByRole("button", { name: "6 항공고시보 (NOTAM)" }));
+    await user.hover(screen.getByRole("button", { name: "5 항공고시보 (NOTAM)" }));
     expect(screen.getByTestId("demo-flow-caption")).toHaveTextContent(
       "항공고시보를 수집해"
     );
     expect(pushMock).not.toHaveBeenCalled();
 
     await user.unhover(
-      screen.getByRole("button", { name: "6 항공고시보 (NOTAM)" })
+      screen.getByRole("button", { name: "5 항공고시보 (NOTAM)" })
     );
     expect(screen.queryByTestId("demo-flow-caption")).not.toBeInTheDocument();
   });
@@ -197,7 +196,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
     );
   });
 
-  it("8단계에 없는 화면으로 옮기면 설명이 사라진다", async () => {
+  it("7단계에 없는 화면으로 옮기면 설명이 사라진다", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<DemoFlowBar />);
     toggle();
@@ -289,7 +288,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
 
       expect(
         screen.getByRole("button", { name: "운항 타임라인" })
@@ -298,7 +297,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
 
     it("호버 미리보기 중인 배지는 조건이 모두 갖춰져도 버튼이 아니다", async () => {
       // 조건 ②(고정된 설명일 것) 만 단독으로 어긋나게 만든다.
-      // 경로는 /notam, 대상 2종은 DOM 에 있고, 고정은 브리핑(대상 셀렉터가 겹침)에
+      // 경로는 /notam, 대상 2종은 DOM 에 있고, 고정은 운항 문서(다른 화면)에
       // 두어 항공고시보 배지의 나머지 조건(①③④)은 모두 충족된 상태다.
       currentPath = "/notam";
       mountTarget("data-demo-region", "panel-left");
@@ -307,9 +306,9 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "5 브리핑 시트" }));
+      await user.click(screen.getByRole("button", { name: "6 운항 문서" }));
       await user.hover(
-        screen.getByRole("button", { name: "6 항공고시보 (NOTAM)" })
+        screen.getByRole("button", { name: "5 항공고시보 (NOTAM)" })
       );
 
       expect(screen.getByTestId("demo-flow-caption")).toHaveTextContent(
@@ -319,7 +318,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
 
       // 같은 단계를 클릭으로 고정하면(=호버 미리보기가 아니게 되면) 버튼이 된다.
       await user.click(
-        screen.getByRole("button", { name: "6 항공고시보 (NOTAM)" })
+        screen.getByRole("button", { name: "5 항공고시보 (NOTAM)" })
       );
       expect(screen.getByRole("button", { name: "공항별 수집·조회" })).toBeVisible();
     });
@@ -331,7 +330,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
 
       expect(
@@ -348,7 +347,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
 
       expect(
@@ -364,7 +363,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
       expect(screen.getByTestId("demo-spotlight")).toBeInTheDocument();
 
@@ -382,7 +381,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
 
       const overlay = screen.getByTestId("demo-spotlight");
@@ -402,7 +401,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
       expect(
         screen.getByRole("button", { name: "운항 타임라인" })
@@ -423,7 +422,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
       await user.click(screen.getByRole("button", { name: "조치 필요 자동 감지" }));
 
@@ -447,7 +446,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
       expect(screen.getByTestId("demo-spotlight")).toBeInTheDocument();
 
@@ -462,7 +461,7 @@ describe("DemoFlowBar — 시연 흐름 바", () => {
       render(<DemoFlowBar />);
       toggle();
 
-      await user.click(screen.getByRole("button", { name: "8 대시보드" }));
+      await user.click(screen.getByRole("button", { name: "7 대시보드" }));
       await user.click(screen.getByRole("button", { name: "운항 타임라인" }));
       expect(screen.getByTestId("demo-spotlight")).toBeInTheDocument();
 

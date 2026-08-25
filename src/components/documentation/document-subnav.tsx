@@ -119,7 +119,12 @@ export function DocumentSubnav() {
   return (
     <div className="border-b border-border">
       <div className="relative bg-[color:color-mix(in_oklab,var(--muted)_40%,var(--background))]">
-      <nav className="flex gap-1 overflow-x-auto scrollbar-thin-themed">
+      {/* data-demo-region: 시연 흐름 바(Shift+D)의 "문서 종류별 정리" 배지가
+          이 탭 줄을 지목한다 — 문서 화면 어디에 있든 같은 줄이 보인다. */}
+      <nav
+        className="flex gap-1 overflow-x-auto scrollbar-thin-themed"
+        data-demo-region="document-types"
+      >
         {tabs.map((tab) => {
           const isActive =
             pathname === tab.href || pathname.startsWith(tab.href);

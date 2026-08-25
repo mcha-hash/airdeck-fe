@@ -5,9 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Calendar,
   CalendarClock,
-  ClipboardList,
-  ClipboardPen,
   Crosshair,
+  FileText,
   Kanban,
   LayoutDashboard,
   Megaphone,
@@ -24,14 +23,16 @@ import { DemoSpotlight } from "./demo-spotlight";
 // 시연 흐름 바 — Shift+D 로만 열리는 시연 진행자 전용 도구.
 // 평상시에는 렌더되지 않으므로 일반 사용자 화면에 노출되지 않는다.
 //
-// 단계 순서는 업무 흐름을 따른다: 접수 → 편성 → 자원(기체·승무원) → 브리핑 →
-// 항공고시보 → 일지 → 대시보드. 대시보드를 마지막에 두어 "매일 아침 여기서 다시
+// 단계 순서는 업무 흐름을 따른다: 접수 → 편성 → 자원(기체·승무원) → 항공고시보 →
+// 운항 문서 → 대시보드. 대시보드를 마지막에 두어 "매일 아침 여기서 다시
 // 시작한다" 로 닫는다.
 //
 // caption·points 는 **그 화면에 실제로 있는 것만** 적는다. 다른 화면에 있는 기능을
 // 여기에 적으면 청중이 없는 것을 찾게 된다.
 // 라벨과 아이콘은 LNB(app-lnb.tsx)의 것을 재사용한다 — 같은 화면을 두 이름으로
-// 부르지 않기 위함이다.
+// 부르지 않기 위함이다. 단 "운항 문서" 는 예외로 LNB 에 대응 항목이 없다 — 문서
+// 화면들은 목록·버전·PDF 구조가 동일해 브리핑·운항일지를 따로 두면 같은 설명이
+// 반복될 뿐이라 한 단계로 묶었다.
 
 type LangMap = { ko: string; en: string };
 
@@ -131,8 +132,8 @@ const DEMO_STEPS: DemoStep[] = [
       {
         label: { ko: "승무원 자동배정", en: "Auto-assign crew" },
         detail: {
-          ko: "기장·부기장 빈 자리를 자격·휴식·중복 규정을 따져 자동으로 채웁니다. 결손 인원 수가 버튼에 함께 표시됩니다.",
-          en: "Empty pilot seats are filled automatically against qualification, rest and overlap rules; the shortfall count shows on the button.",
+          ko: "기장·부기장 빈 자리를 자격·면허·동승 금지를 따져 자동으로 채웁니다. 결손 편 수가 버튼에 함께 표시됩니다.",
+          en: "Empty pilot seats are filled automatically against qualification, licence validity and pairing restrictions; the number of short-crewed flights shows on the button.",
         },
         target: '[data-testid="crew-auto-assign-day-button"]',
       },
@@ -147,10 +148,26 @@ const DEMO_STEPS: DemoStep[] = [
       {
         label: { ko: "운항 문서 자동 생성", en: "Documents generated" },
         detail: {
-          ko: "비행계획서·중량/평형·탑승객 명단·브리핑 시트가 입력값에서 자동 생성됩니다. 비행계획서는 자동 채우기로 필수 항목을 메웁니다.",
-          en: "Flight plan, weight & balance, passenger manifest and briefing sheet are generated from the entered data; the flight plan auto-fills its required fields.",
+          ko: "비행계획서·중량/평형·탑승객 명단이 입력값에서 자동 생성되고, 브리핑 시트는 기상·항공고시보·비행계획을 자동으로 끌어와 조립됩니다.",
+          en: "Flight plan, weight & balance and passenger manifest are generated from the entered data; the briefing sheet pulls in weather, NOTAMs and the flight plan.",
         },
         target: '[data-demo-region="schedule-documents"]',
+      },
+      {
+        label: { ko: "입력 이력", en: "Value history" },
+        detail: {
+          ko: "운항 탭에서 이착륙·엔진 시각을 누가 언제 어떤 값에서 어떤 값으로 바꿨는지 펼쳐 봅니다.",
+          en: "The Ops tab shows who changed the actual and engine times, when, and from which value to which.",
+        },
+        target: '[data-demo-region="schedule-ops-tab"]',
+      },
+      {
+        label: { ko: "운항일지 자동 집계", en: "Daily log auto-tallied" },
+        detail: {
+          ko: "그날의 편수·완료·취소·지연·비행시간·승객 수가 스케줄에서 자동으로 집계돼 일지에 채워집니다.",
+          en: "The day's flight count, completions, cancellations, delays, flight hours and passengers are tallied from the schedules into the log.",
+        },
+        target: '[data-testid="create-daily-flight-log-button"]',
       },
     ],
   },
@@ -192,16 +209,16 @@ const DEMO_STEPS: DemoStep[] = [
     href: "/crew-schedule",
     icon: <UserCheck className="size-5" />,
     caption: {
-      ko: "승무원 배정을 타임라인에서 조정합니다. 옮길 때마다 휴식 시간과 근무 한도를 자동으로 검증해 위반을 막습니다.",
-      en: "Crew assignments are adjusted on the timeline — every move is checked against rest and duty limits.",
+      ko: "승무원 배정을 타임라인에서 조정합니다. 옮길 때마다 동승 금지와 운항 중복을 검사해 위반을 막고, 휴식 시간이 모자라면 경고합니다.",
+      en: "Crew assignments are adjusted on the timeline — pairing restrictions and overlapping flights block a move, and short rest is flagged.",
     },
     // target 없음: 이 화면도 타임라인 자체가 화면 전체라 지목할 부분 영역이 없다.
     points: [
       {
-        label: { ko: "휴식·근무 자동 검증", en: "Rest & duty auto-checked" },
+        label: { ko: "동승·중복 자동 검증", en: "Pairing & overlap checked" },
         detail: {
-          ko: "옮길 때마다 휴식 시간·근무 한도·동승금지·중복 배정을 검사해, 위반이면 이동을 막고 이유를 알려줍니다.",
-          en: "Every move is checked against rest time, duty limits, pairing restrictions and double-booking — violations are blocked with the reason shown.",
+          ko: "옮길 때마다 검사해 동승금지와 운항 중복은 이동을 막고, 휴식 시간이 모자라면 이유와 함께 경고합니다.",
+          en: "Every move is checked — pairing restrictions and overlapping flights block the move, while short rest is flagged with the reason shown.",
         },
       },
       {
@@ -218,39 +235,12 @@ const DEMO_STEPS: DemoStep[] = [
           en: "Flight experience certificates and career records are generated from completed flight records.",
         },
       },
-    ],
-  },
-  {
-    title: { ko: "브리핑 시트", en: "Briefing Sheet" },
-    href: "/documentation/briefing",
-    icon: <ClipboardPen className="size-5" />,
-    caption: {
-      ko: "확정된 브리핑 시트가 스케줄별로 모입니다. 개정 이력과 함께 PDF로 확인합니다.",
-      en: "Confirmed briefing sheets are collected by schedule and reviewed as PDFs with their revisions.",
-    },
-    points: [
       {
-        label: { ko: "스케줄별 자동 수집", en: "Collected by schedule" },
+        label: { ko: "자격유지 자동 판정", en: "Currency auto-checked" },
         detail: {
-          ko: "확정된 브리핑이 스케줄 번호별로 묶여 모입니다. 연결편은 구간 범위가 함께 표시됩니다.",
-          en: "Confirmed briefings are grouped by schedule number; connecting flights show their leg range.",
+          ko: "최근 비행경험·야간·계기 3개 요건을 운항 기록에서 집계해 충족 여부와 만료일을 판정하고, 근거가 된 운항 이력까지 펼쳐 봅니다.",
+          en: "Recent experience, night and instrument requirements are tallied from flight records into a met/expiry verdict, with the underlying flights listed.",
         },
-        target: '[data-demo-region="briefing-groups"]',
-      },
-      {
-        label: { ko: "개정 이력", en: "Revisions" },
-        detail: {
-          ko: "같은 스케줄의 브리핑이 개정될 때마다 버전이 쌓여, 어느 판을 배포했는지 남습니다.",
-          en: "Each revision of a schedule's briefing adds a version, keeping a record of which one was distributed.",
-        },
-      },
-      {
-        label: { ko: "PDF 확인·다운로드", en: "View & download PDF" },
-        detail: {
-          ko: "브리핑 원본 PDF를 화면에서 바로 확인하고 내려받습니다.",
-          en: "The briefing PDF is viewed and downloaded directly in the panel.",
-        },
-        target: '[data-demo-region="briefing-pdf"]',
       },
     ],
   },
@@ -259,8 +249,8 @@ const DEMO_STEPS: DemoStep[] = [
     href: "/notam",
     icon: <Megaphone className="size-5" />,
     caption: {
-      ko: "항공고시보를 수집해 공항별로 보여주고, 계획된 경로에 저촉되는 항목을 자동으로 판정합니다.",
-      en: "NOTAMs are collected by airport and automatically checked against the planned route.",
+      ko: "항공고시보를 수집해 공항별로 보여주고, 해당 공역을 지도 위에 함께 표시합니다.",
+      en: "NOTAMs are collected by airport and their airspaces are shown together on the map.",
     },
     points: [
       {
@@ -272,46 +262,54 @@ const DEMO_STEPS: DemoStep[] = [
         target: '[data-demo-region="notam-search"]',
       },
       {
-        label: { ko: "경로 저촉 자동 판정", en: "Route conflicts detected" },
+        label: { ko: "공역 지도 표시", en: "Airspace on the map" },
         detail: {
-          ko: "계획된 경로에 걸리는 항공고시보를 지도 위에 자동으로 표시합니다.",
-          en: "NOTAMs affecting the planned route are highlighted automatically on the map.",
+          ko: "수집된 항공고시보의 공역이 지도에 함께 그려지고, 지도에서 고르면 해당 항목으로 이어집니다.",
+          en: "Each NOTAM's airspace is drawn on the map; picking one there opens that item.",
         },
         target: '[data-demo-region="panel-left"]',
       },
     ],
   },
   {
-    title: { ko: "운항일지", en: "Daily Flight Log" },
-    href: "/documentation/daily-flight-log",
-    icon: <ClipboardList className="size-5" />,
+    title: { ko: "운항 문서", en: "Flight Documents" },
+    href: "/documentation/briefing",
+    icon: <FileText className="size-5" />,
     caption: {
-      ko: "마감된 하루의 운항 결과가 일자별 일지로 남습니다. 개정 이력과 함께 PDF로 확인합니다.",
-      en: "Each day's closed-out operations remain as a dated log, reviewed as a PDF with its revisions.",
+      ko: "운항에서 만들어진 문서가 종류별로 모입니다. 확정된 문서는 자동으로 정리되고, 개정 이력과 함께 PDF로 확인합니다.",
+      en: "Documents produced by operations are collected by type — confirmed ones are filed automatically and reviewed as PDFs with their revisions.",
     },
     points: [
       {
-        label: { ko: "일자별 자동 보관", en: "Archived by date" },
+        label: { ko: "문서 종류별 정리", en: "Filed by type" },
         detail: {
-          ko: "마감된 운항일지가 날짜별로 정리돼 남습니다.",
-          en: "Closed-out daily logs are kept organised by date.",
+          ko: "브리핑 시트·운항일지·비행계획서·중량평형 등 운항관리 문서가 종류별로 나뉘어, 위에서 골라 가며 봅니다.",
+          en: "Briefing sheets, daily flight logs, flight plans, weight & balance and the rest are split by type and picked from the bar above.",
         },
-        target: '[data-demo-region="dfl-groups"]',
+        target: '[data-demo-region="document-types"]',
+      },
+      {
+        label: { ko: "자동 수집·보관", en: "Collected automatically" },
+        detail: {
+          ko: "확정된 문서가 스케줄 번호별·날짜별로 묶여 모입니다. 연결편은 구간 범위가 함께 표시됩니다.",
+          en: "Confirmed documents are grouped by schedule number or date; connecting flights show their leg range.",
+        },
+        target: '[data-demo-region="briefing-groups"]',
       },
       {
         label: { ko: "개정 이력", en: "Revisions" },
         detail: {
-          ko: "같은 날짜의 일지가 다시 작성되면 개정본으로 쌓입니다.",
-          en: "Rewriting a day's log adds it as a revision rather than replacing it.",
+          ko: "같은 대상의 문서가 개정될 때마다 버전이 쌓여, 어느 판을 배포했는지 남습니다.",
+          en: "Each revision adds a version, keeping a record of which one was distributed.",
         },
       },
       {
         label: { ko: "PDF 확인·다운로드", en: "View & download PDF" },
         detail: {
-          ko: "일지 PDF를 화면에서 바로 확인하고 내려받습니다.",
-          en: "The daily log PDF is viewed and downloaded directly in the panel.",
+          ko: "문서 원본 PDF를 화면에서 바로 확인하고 내려받습니다.",
+          en: "The document PDF is viewed and downloaded directly in the panel.",
         },
-        target: '[data-demo-region="dfl-pdf"]',
+        target: '[data-demo-region="briefing-pdf"]',
       },
     ],
   },
@@ -343,8 +341,8 @@ const DEMO_STEPS: DemoStep[] = [
       {
         label: { ko: "자원 가용성", en: "Resource availability" },
         detail: {
-          ko: "가용 기체와 승무원 수가 집계돼, 추가 편성이 가능한지 바로 판단됩니다.",
-          en: "Available aircraft and crew are tallied so extra flights can be judged feasible at a glance.",
+          ko: "가용 기체 수와 만료 임박 건수가 집계돼, 추가 편성이 가능한지 바로 판단됩니다.",
+          en: "Available aircraft and expiring permits are tallied so extra flights can be judged feasible at a glance.",
         },
         target: '[data-testid="dashboard-kpi-row"]',
       },
@@ -396,7 +394,7 @@ export function DemoFlowBar() {
     if (syncedPathRef.current === pathname) return;
     syncedPathRef.current = pathname;
     const index = DEMO_STEPS.findIndex((step) => step.href === pathname);
-    // 8단계에 없는 화면으로 갔다면 설명을 남겨두지 않는다(남으면 그게 오해다).
+    // 7단계에 없는 화면으로 갔다면 설명을 남겨두지 않는다(남으면 그게 오해다).
     setPinned(index === -1 ? null : index);
     setSelectedPoint(null);
   }, [open, pathname]);
@@ -561,51 +559,46 @@ export function DemoFlowBar() {
 
         <div className="flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-lg border bg-popover p-1.5 shadow-lg">
           {/*
-            8단계가 좁은 화면에서 넘치면 이 안쪽만 가로로 스크롤된다 — 바 닫기
+            7단계가 좁은 화면에서 넘치면 이 안쪽만 가로로 스크롤된다 — 바 닫기
             버튼은 스크롤 영역 밖에 둬서 스크롤해야만 닫을 수 있는 상황을
-            막는다. 스크롤 가능하다는 신호가 없으면 뒤에 더 있는 단계를
-            놓치므로 양쪽에 옅은 페이드를 둔다(9-style-guide.md §8 서브내비게이션
-            스크롤 페이드 표준 패턴). 단, 그 패턴의 `md:hidden` 은 붙이지 않는다
-            — 이 바는 전폭 서브내비게이션과 달리 자기 자신의 max-width 로
-            데스크톱에서도 얼마든지 넘칠 수 있다.
+            막는다. 스크롤 페이드(9-style-guide.md §8)는 두지 않는다 — 그 패턴은
+            `md:hidden` 이 전제라 데스크톱 폭에서는 첫·마지막 단계만 덮는 장식
+            잔상이 되고, 각 버튼의 순번과 캡션의 `n / 7` 카운터가 이미 전체
+            개수를 알려준다.
           */}
-          <div className="relative flex min-w-0 items-center">
-            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-4 bg-gradient-to-r from-popover to-transparent" />
-            <div className="flex items-center gap-1 overflow-x-auto px-0.5">
-              {DEMO_STEPS.map((step, index) => {
-                const active = index === activeIndex;
-                return (
-                  <Button
-                    key={step.href}
-                    variant={active ? "default" : "ghost"}
-                    size="sm"
-                    onClick={() => {
-                      setPinned(index);
-                      router.push(step.href);
-                    }}
-                    onMouseEnter={() => setHovered(index)}
-                    onMouseLeave={() => setHovered(null)}
-                    onFocus={() => setHovered(index)}
-                    onBlur={() => setHovered(null)}
-                    aria-current={active ? "page" : undefined}
-                    className="shrink-0"
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto px-0.5">
+            {DEMO_STEPS.map((step, index) => {
+              const active = index === activeIndex;
+              return (
+                <Button
+                  key={step.href}
+                  variant={active ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => {
+                    setPinned(index);
+                    router.push(step.href);
+                  }}
+                  onMouseEnter={() => setHovered(index)}
+                  onMouseLeave={() => setHovered(null)}
+                  onFocus={() => setHovered(index)}
+                  onBlur={() => setHovered(null)}
+                  aria-current={active ? "page" : undefined}
+                  className="shrink-0"
+                >
+                  <span
+                    className={cn(
+                      "tabular-nums",
+                      active
+                        ? "text-primary-foreground/70"
+                        : "text-muted-foreground"
+                    )}
                   >
-                    <span
-                      className={cn(
-                        "tabular-nums",
-                        active
-                          ? "text-primary-foreground/70"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      {index + 1}
-                    </span>
-                    {t(step.title)}
-                  </Button>
-                );
-              })}
-            </div>
-            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-4 bg-gradient-to-l from-popover to-transparent" />
+                    {index + 1}
+                  </span>
+                  {t(step.title)}
+                </Button>
+              );
+            })}
           </div>
 
           <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />

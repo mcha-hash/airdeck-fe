@@ -1579,7 +1579,9 @@ export function ScheduleDetailPanel({
               <TabsTrigger value="basic">
                 {t({ ko: "기본", en: "Basic" })}
               </TabsTrigger>
-              <TabsTrigger value="ops">
+              {/* data-demo-region: 시연 흐름 바(Shift+D)의 "입력 이력" 배지가
+                  이 탭을 지목한다 — 이착륙·엔진 시각 이력이 이 안에 있다. */}
+              <TabsTrigger value="ops" data-demo-region="schedule-ops-tab">
                 {t({ ko: "운항", en: "Ops" })}
                 {(departureOverdue || arrivalOverdue) && (
                   <TabAlert
