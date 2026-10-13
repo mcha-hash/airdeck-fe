@@ -3,7 +3,9 @@ import {
   buildPaxMailSubject,
   buildGmailComposeUrl,
   buildAdaptivePaxMail,
+  buildCharterPaxMailBody,
   GMAIL_URL_WARN_LEN,
+  type PaxMailCharter,
   type PaxMailLeg,
   type PaxMailSummary,
 } from "@/lib/pax-mail-body";
@@ -355,5 +357,54 @@ describe("buildAdaptivePaxMail — URL 길이 경계", () => {
       warnLen: exact.urlLength - 1,
     });
     expect(overBoundary.summarized).toBe(true);
+  });
+});
+
+describe("장기전세 본문 — 첨부 대신 양식 내용", () => {
+  const CHARTER: PaxMailCharter = {
+    flightDate: "2026-10-13",
+    aircraftId: "HL9609",
+    routeChain: "수원-구미-수원",
+    segments: [
+      {
+        label: "수원-구미",
+        rows: [
+          { name: "홍길동", baggageKg: 12 },
+          { name: "김철수", baggageKg: null },
+        ],
+      },
+      { label: "구미-수원", rows: [] },
+    ],
+  };
+
+  it("비행계획·구간별 성명·수화물을 싣고 서약문·첨부 안내는 넣지 않는다", () => {
+    const body = buildCharterPaxMailBody({ charter: CHARTER, lang: "ko" });
+    expect(body).toContain("2026-10-13 · HL9609 장기전세 운항 탑승객 명단입니다.");
+    expect(body).toContain("일자: 2026-10-13 / 등록기호: HL9609");
+    expect(body).toContain("경로: 수원-구미-수원 / 비행목적: 인원수송(장기전세)");
+    expect(body).toContain("[수원-구미] 승객 2명");
+    expect(body).toContain("1. 홍길동 | 수화물 12kg");
+    expect(body).toContain("2. 김철수 | 수화물 -");
+    expect(body).toContain("[구미-수원] 승객 0명\n- 승객 없음");
+    expect(body).toContain("총 승객 2명 (구간별 합계)");
+    expect(body).not.toContain("첨부");
+    expect(body).not.toContain("서약");
+    expect(body).not.toContain("생년월일");
+  });
+
+  it("buildAdaptivePaxMail — charter 가 있으면 장기전세 본문을 쓰고 길어도 축약하지 않는다", () => {
+    const legs = [leg("RKSS", "RKPC", 30), leg("RKPC", "RKSS", 30)];
+    const mail = buildAdaptivePaxMail({
+      to: "a@x.com",
+      legs,
+      summary: SUMMARY,
+      lang: "ko",
+      charter: CHARTER,
+      warnLen: 10,
+    });
+    expect(mail.summarized).toBe(false);
+    expect(mail.body).toBe(
+      buildCharterPaxMailBody({ charter: CHARTER, lang: "ko" }),
+    );
   });
 });

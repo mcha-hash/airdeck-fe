@@ -13,6 +13,7 @@
  */
 import React from "react";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/__test-utils__/render";
 import { Tabs } from "@/components/ui/tabs";
 import { SchedulePaxTab } from "@/components/schedule/schedule-pax-tab";
@@ -141,5 +142,50 @@ describe("SchedulePaxTab — onUpdate 미전달 시 행 편집 버튼 게이팅"
     expect(
       screen.getByTestId(`edit-passenger-button-${ENTRIES[0].passengerId}`),
     ).toBeInTheDocument();
+  });
+});
+
+describe("SchedulePaxTab — 메일 본문 발송은 장기전세 운항에만", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    getMock.mockResolvedValue([]);
+  });
+
+  // 메일 버튼 활성 조건(배정 승무원 + 마스터 email). flightDate 를 비워 연결편 조회 없이 단일 구간으로 둔다.
+  const mailProps = (reservationContractId?: string): Partial<PaxTabProps> => ({
+    crews: [{ crewId: "P001", role: "C" }],
+    crewList: [
+      { employeeNo: "P001", crewName: "김기장", email: "pic@example.com" },
+    ] as PaxTabProps["crewList"],
+    flightSummary: {
+      scheduleNo: "SCH-1",
+      aircraftId: "HL9609",
+      departureHeliportId: "RKSS",
+      arrivalHeliportId: "RKPC",
+      reservationContractId,
+    },
+  });
+
+  test("장기전세 운항(계약 연결)이면 PDF 첨부 단계 없이 양식 내용을 본문에 싣는다", async () => {
+    renderPaxTab(mailProps("CT-1"));
+    await userEvent.click(screen.getByTestId("pax-send-mail-button"));
+
+    expect(await screen.findByTestId("pax-mail-charter-guide")).toBeInTheDocument();
+    expect(screen.queryByTestId("pax-mail-download-pdf")).not.toBeInTheDocument();
+    const body = (screen.getByTestId("pax-mail-body-preview") as HTMLTextAreaElement).value;
+    expect(body).toContain("[2. Passenger Details]");
+    expect(body).toContain("1. 홍길동 | Baggage 10kg");
+    expect(body).not.toContain("Attachment");
+  });
+
+  test("일반 운항이면 기존처럼 PDF 첨부 안내와 다운로드 버튼을 유지한다 (대조군)", async () => {
+    renderPaxTab(mailProps(undefined));
+    await userEvent.click(screen.getByTestId("pax-send-mail-button"));
+
+    expect(await screen.findByTestId("pax-mail-download-pdf")).toBeInTheDocument();
+    expect(screen.queryByTestId("pax-mail-charter-guide")).not.toBeInTheDocument();
+    const body = (screen.getByTestId("pax-mail-body-preview") as HTMLTextAreaElement).value;
+    expect(body).toContain("Attachment");
+    expect(body).not.toContain("Passenger Details");
   });
 });

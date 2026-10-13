@@ -5,6 +5,8 @@
 // 조용히 잘라내므로, 임계 초과 시 상세 명단을 빼고 여정 요약만 남기는 적응형 빌드가
 // 필요하다. 그 임계 판정을 테스트할 수 있도록 컴포넌트에서 분리했다.
 
+import type { CharterSegment } from "@/lib/pax-charter-legs";
+
 export type PaxMailLang = "ko" | "en";
 
 /** 명단 표의 한 행 (승무원·승객 공용) */
@@ -219,6 +221,96 @@ export function buildPaxMailBody({
   return lines.join("\n");
 }
 
+/** 장기전세 양식 본문 — 첨부 PDF 대신 양식 1·2번(비행계획·탑승자 인적사항)을 본문에 싣는다. */
+export interface PaxMailCharter {
+  flightDate?: string;
+  aircraftId?: string;
+  /** "수원-구미-수원" */
+  routeChain: string;
+  /** 체크된 구간 순서대로 */
+  segments: CharterSegment[];
+}
+
+/**
+ * 장기전세 본문. 서약문·개인정보 동의·서명란(양식 3·4번)은 메일 본문으로 대신할 수 없어 싣지 않는다.
+ * 첨부가 없으므로 첨부 안내 문구도 넣지 않는다.
+ */
+export function buildCharterPaxMailBody({
+  charter,
+  lang,
+}: {
+  charter: PaxMailCharter;
+  lang: PaxMailLang;
+}): string {
+  const lines: string[] = [];
+  lines.push(tr(lang, { ko: "안녕하세요,", en: "Hello," }));
+  lines.push("");
+
+  const head = [charter.flightDate, charter.aircraftId]
+    .filter((p): p is string => !!p)
+    .join(" · ");
+  lines.push(
+    tr(lang, {
+      ko: head
+        ? `${head} 장기전세 운항 탑승객 명단입니다.`
+        : "장기전세 운항 탑승객 명단입니다.",
+      en: head
+        ? `Passenger manifest — ${head} (long-term charter).`
+        : "Passenger manifest (long-term charter).",
+    }),
+  );
+  lines.push("");
+
+  lines.push(tr(lang, { ko: "[1. 비행계획]", en: "[1. Flight Plan]" }));
+  lines.push(
+    tr(lang, {
+      ko: `일자: ${charter.flightDate || "-"} / 등록기호: ${charter.aircraftId || "-"}`,
+      en: `Date: ${charter.flightDate || "-"} / Registration: ${charter.aircraftId || "-"}`,
+    }),
+  );
+  lines.push(
+    tr(lang, {
+      ko: `경로: ${charter.routeChain || "-"} / 비행목적: 인원수송(장기전세)`,
+      en: `Route: ${charter.routeChain || "-"} / Purpose: Passenger Transport (Long-term Charter)`,
+    }),
+  );
+  lines.push("");
+
+  lines.push(
+    tr(lang, { ko: "[2. 탑승자 인적사항]", en: "[2. Passenger Details]" }),
+  );
+  let total = 0;
+  for (const seg of charter.segments) {
+    total += seg.rows.length;
+    lines.push(
+      `[${seg.label || "-"}] ${tr(lang, {
+        ko: `승객 ${seg.rows.length}명`,
+        en: `${seg.rows.length} pax`,
+      })}`,
+    );
+    if (seg.rows.length === 0) {
+      lines.push(tr(lang, { ko: "- 승객 없음", en: "- No passengers" }));
+    }
+    seg.rows.forEach((r, i) => {
+      const bag = r.baggageKg !== null ? `${r.baggageKg}kg` : "-";
+      lines.push(
+        `${i + 1}. ${r.name || "-"} | ${tr(lang, { ko: "수화물", en: "Baggage" })} ${bag}`,
+      );
+    });
+    lines.push("");
+  }
+
+  lines.push(
+    tr(lang, {
+      ko: `총 승객 ${total}명 (구간별 합계)`,
+      en: `Total ${total} pax (sum across segments)`,
+    }),
+  );
+  lines.push("");
+  lines.push(tr(lang, { ko: "감사합니다.", en: "Thank you." }));
+  return lines.join("\n");
+}
+
 export function buildPaxMailSubject({
   legs,
   summary,
@@ -279,21 +371,29 @@ export interface AdaptivePaxMail {
  * 상세 본문으로 만든 URL 이 임계를 넘으면 상세를 빼고 재빌드한다.
  * 상세 명단은 첨부 PDF 에 전부 들어 있으므로 정보 손실은 없다.
  * 단일 구간은 축약해도 남는 게 없어 항상 상세를 유지한다(기존 동작 보존).
+ * 장기전세(charter)는 첨부 없이 본문이 명단의 유일한 사본이라 축약하지 않는다.
  */
 export function buildAdaptivePaxMail({
   to,
   legs,
   summary,
   lang,
+  charter,
   warnLen = GMAIL_URL_WARN_LEN,
 }: {
   to: string;
   legs: PaxMailLeg[];
   summary?: PaxMailSummary;
   lang: PaxMailLang;
+  charter?: PaxMailCharter;
   warnLen?: number;
 }): AdaptivePaxMail {
   const subject = buildPaxMailSubject({ legs, summary, lang });
+  if (charter) {
+    const body = buildCharterPaxMailBody({ charter, lang });
+    const url = buildGmailComposeUrl({ to, subject, body });
+    return { subject, body, url, urlLength: url.length, summarized: false };
+  }
   const body = buildPaxMailBody({ legs, summary, lang, detail: true });
   const url = buildGmailComposeUrl({ to, subject, body });
   if (url.length <= warnLen || legs.length <= 1) {

@@ -625,6 +625,9 @@ export function SchedulePaxTab({
   // ─── 장기전세 양식 데이터 — 연결편 전 구간 + 구간별 탑승객 ────────────────
   // 양식 구분이 LONG_TERM_CHARTER 일 때만 조회한다(REGULAR 은 추가 네트워크 0).
   const isCharterManifest = paxUploadManifestType === "LONG_TERM_CHARTER";
+  // 메일 본문 발송은 장기전세 "운항"에만 적용한다 — 사용자가 바꿀 수 있는 PDF 양식 선택값이 아니라
+  // 운항 자체(전세 계약 연결)로 판정해, 일반 운항이 본문 발송으로 바뀌지 않게 한다.
+  const isCharterMail = isContractSchedule;
 
   // 다구간 통합 발송 후보 판정 축 — trip(OFP) 우선, 없으면 예약계약.
   // 둘 다 없으면 구간을 신뢰할 수 없어 단일 구간으로 유지한다
@@ -968,8 +971,23 @@ export function SchedulePaxTab({
   });
 
   const mailRecipients = [...Array.from(selectedEmails), ...extraEmails];
+
+  // 장기전세는 첨부 PDF 대신 양식 내용을 본문에 싣는다. 구간은 수신자와 같은 기준(체크된 구간).
+  const includedMailLegs = mailLegViews.filter((l) => includedLegIds.has(l.id));
+  const mailCharterLegs = buildCharterLegs({
+    legs: includedMailLegs.map((l) => ({
+      id: l.id,
+      departureHeliportId: l.departure,
+      arrivalHeliportId: l.arrival,
+    })),
+    passengersByLegId: Object.fromEntries(
+      includedMailLegs.map((l) => [l.id, l.passengers]),
+    ),
+    heliportNameByCode,
+  });
+
   // Gmail 은 URL 이 길면 본문을 조용히 잘라내므로, 임계 초과 시 상세 명단을 빼고
-  // 여정 요약만 남긴다(상세는 첨부 PDF 에 전부 들어 있어 정보 손실 없음).
+  // 여정 요약만 남긴다(상세는 첨부 PDF 에 전부 들어 있어 정보 손실 없음). 장기전세는 축약 안 함.
   const mailPayload = buildAdaptivePaxMail({
     to: mailRecipients.join(","),
     legs: mailBodyLegs,
@@ -981,6 +999,14 @@ export function SchedulePaxTab({
         }
       : undefined,
     lang,
+    charter: isCharterMail
+      ? {
+          flightDate: flightSummary?.flightDate,
+          aircraftId: flightSummary?.aircraftId,
+          routeChain: mailCharterLegs.routeChain,
+          segments: mailCharterLegs.segmentPairs.flat(),
+        }
+      : undefined,
   });
   const mailUrlOverLimit = mailPayload.urlLength > GMAIL_URL_WARN_LEN;
 
@@ -1961,30 +1987,42 @@ export function SchedulePaxTab({
                   })}
                 </span>
               )}
-              <span className="block">
-                {t({
-                  ko: "Gmail 의 첨부 자동화는 보안상 불가능합니다. 다음 순서로 진행하세요:",
-                  en: "Gmail does not support attachment auto-fill. Follow these steps:",
-                })}
-              </span>
-              <span className="block pl-2 text-xs">
-                {t({
-                  ko: `① 'PDF 다운로드' 클릭 → 양식 PDF 저장 (양식: ${manifestTypeLabel} / ${pdfScopeLabel})`,
-                  en: `① Click 'Download PDF' → save the manifest PDF (form: ${manifestTypeLabel} / ${pdfScopeLabel})`,
-                })}
-              </span>
-              <span className="block pl-2 text-xs">
-                {t({
-                  ko: "② 'Gmail 열기' 클릭 → 본문 prefill 된 작성창 팝업",
-                  en: "② Click 'Open in Gmail' → compose popup with prefilled body",
-                })}
-              </span>
-              <span className="block pl-2 text-xs">
-                {t({
-                  ko: "③ 다운로드한 PDF 를 Gmail 작성창에 드래그하여 첨부",
-                  en: "③ Drag the downloaded PDF into the Gmail compose window",
-                })}
-              </span>
+              {isCharterMail ? (
+                // 장기전세 — 첨부 없이 양식 내용(비행계획·탑승자 인적사항)을 본문에 싣는다.
+                <span className="block" data-testid="pax-mail-charter-guide">
+                  {t({
+                    ko: "장기전세 양식은 PDF 첨부 없이 명단을 본문에 넣어 발송합니다. 'Gmail 열기' 후 본문을 확인하고 발송하세요.",
+                    en: "For the long-term charter form, the manifest goes in the body instead of a PDF attachment. Open in Gmail, review the body, then send.",
+                  })}
+                </span>
+              ) : (
+                <>
+                  <span className="block">
+                    {t({
+                      ko: "Gmail 의 첨부 자동화는 보안상 불가능합니다. 다음 순서로 진행하세요:",
+                      en: "Gmail does not support attachment auto-fill. Follow these steps:",
+                    })}
+                  </span>
+                  <span className="block pl-2 text-xs">
+                    {t({
+                      ko: `① 'PDF 다운로드' 클릭 → 양식 PDF 저장 (양식: ${manifestTypeLabel} / ${pdfScopeLabel})`,
+                      en: `① Click 'Download PDF' → save the manifest PDF (form: ${manifestTypeLabel} / ${pdfScopeLabel})`,
+                    })}
+                  </span>
+                  <span className="block pl-2 text-xs">
+                    {t({
+                      ko: "② 'Gmail 열기' 클릭 → 본문 prefill 된 작성창 팝업",
+                      en: "② Click 'Open in Gmail' → compose popup with prefilled body",
+                    })}
+                  </span>
+                  <span className="block pl-2 text-xs">
+                    {t({
+                      ko: "③ 다운로드한 PDF 를 Gmail 작성창에 드래그하여 첨부",
+                      en: "③ Drag the downloaded PDF into the Gmail compose window",
+                    })}
+                  </span>
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
 
@@ -2233,33 +2271,37 @@ export function SchedulePaxTab({
           </div>
 
           <DialogFooter className="flex-none flex-col sm:flex-row gap-2 sm:gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleDownloadPdf}
-              disabled={isGeneratingPdf}
-              data-testid="pax-mail-download-pdf"
-              className="sm:mr-auto"
-              title={t({
-                ko: `양식 PDF 다운로드 (① 단계) — 양식: ${manifestTypeLabel} / ${pdfScopeLabel}`,
-                en: `Download manifest PDF (step ①) — form: ${manifestTypeLabel} / ${pdfScopeLabel}`,
-              })}
-            >
-              {isGeneratingPdf ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-              ) : (
-                <Printer className="mr-1.5 h-4 w-4" />
-              )}
-              {t({
-                ko: `① PDF 다운로드 (${manifestTypeLabel})`,
-                en: `① Download PDF (${manifestTypeLabel})`,
-              })}
-            </Button>
+            {/* 장기전세는 첨부 대신 본문 발송이라 PDF 다운로드 단계가 없다. */}
+            {!isCharterMail && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleDownloadPdf}
+                disabled={isGeneratingPdf}
+                data-testid="pax-mail-download-pdf"
+                className="sm:mr-auto"
+                title={t({
+                  ko: `양식 PDF 다운로드 (① 단계) — 양식: ${manifestTypeLabel} / ${pdfScopeLabel}`,
+                  en: `Download manifest PDF (step ①) — form: ${manifestTypeLabel} / ${pdfScopeLabel}`,
+                })}
+              >
+                {isGeneratingPdf ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <Printer className="mr-1.5 h-4 w-4" />
+                )}
+                {t({
+                  ko: `① PDF 다운로드 (${manifestTypeLabel})`,
+                  en: `① Download PDF (${manifestTypeLabel})`,
+                })}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
               onClick={handleCopyBody}
               data-testid="pax-mail-copy-body"
+              className={cn(isCharterMail && "sm:mr-auto")}
               title={t({
                 ko: "본문을 클립보드에 복사 (Gmail 이 본문을 잘랐을 때 붙여넣기)",
                 en: "Copy the body to the clipboard (paste it if Gmail truncates it)",
@@ -2292,10 +2334,15 @@ export function SchedulePaxTab({
               }
             >
               <Mail className="mr-1.5 h-4 w-4" />
-              {t({
-                ko: `② Gmail 열기 (${mailRecipients.length})`,
-                en: `② Open in Gmail (${mailRecipients.length})`,
-              })}
+              {isCharterMail
+                ? t({
+                    ko: `Gmail 열기 (${mailRecipients.length})`,
+                    en: `Open in Gmail (${mailRecipients.length})`,
+                  })
+                : t({
+                    ko: `② Gmail 열기 (${mailRecipients.length})`,
+                    en: `② Open in Gmail (${mailRecipients.length})`,
+                  })}
             </Button>
           </DialogFooter>
         </DialogContent>
