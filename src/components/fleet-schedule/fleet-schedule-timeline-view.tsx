@@ -82,6 +82,7 @@ import {
   timeToMinutes,
 } from "@/components/common/timeline-primitives";
 import { collectTripChains, collectTripLegs } from "@/lib/trip-legs";
+import { fillsSecondSeat } from "@/lib/crew-seat";
 import { L } from "@/lib/i18n/common";
 
 // 그룹(멀티선택) 이동 멤버 — 시각-only 동시 shift 대상. 각자 자기 행·날짜·허용범위 보유.
@@ -2126,7 +2127,8 @@ export function FleetScheduleTimelineView({
                             const legMissesSic = (leg: Schedule) => {
                               const cl = leg.crew ?? [];
                               const legHasPic = cl.some((c) => crewSeat(c) === "C");
-                              const legHasSic = cl.some((c) => crewSeat(c) === "F");
+                              // 교관·심사관·학생 임무도 부기장 좌석을 채운 것으로 본다(훈련·검정비행).
+                              const legHasSic = cl.some((c) => fillsSecondSeat(crewSeat(c)));
                               return (
                                 legHasPic &&
                                 !legHasSic &&

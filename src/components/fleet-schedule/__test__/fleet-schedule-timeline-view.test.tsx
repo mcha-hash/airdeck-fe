@@ -153,3 +153,36 @@ describe("FleetScheduleTimelineView — readOnly 누수", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("FleetScheduleTimelineView — 훈련·검정비행 SIC 미배정 배지", () => {
+  async function renderWithCrew(crew: { crewId: string; role: string; mission: string }[]) {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <FleetScheduleTimelineView
+        aircrafts={[AIRCRAFT]}
+        schedules={[{ ...makeSchedule(), crew } as unknown as Schedule]}
+        selectedId={null}
+        onSelect={jest.fn()}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("fleet-schedule-timeline")).toBeInTheDocument(),
+    );
+    await goToNextRange(user);
+    await waitFor(() => expect(screen.getByText("HL9609")).toBeInTheDocument());
+  }
+
+  test("교관(T) + 기장(C) 배정이면 SIC 미배정 배지가 뜨지 않는다", async () => {
+    await renderWithCrew([
+      { crewId: "P001", role: "C", mission: "C" },
+      { crewId: "P002", role: "C", mission: "T" },
+    ]);
+    expect(screen.queryByLabelText("SIC 미배정")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("PIC 미배정")).not.toBeInTheDocument();
+  });
+
+  test("기장(C)만 배정이면 SIC 미배정 배지가 뜬다 (대조군)", async () => {
+    await renderWithCrew([{ crewId: "P001", role: "C", mission: "C" }]);
+    expect(screen.getByLabelText("SIC 미배정")).toBeInTheDocument();
+  });
+});

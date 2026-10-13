@@ -41,6 +41,7 @@ import {
 } from "@/services/schedule";
 import { useCrewList } from "@/services/crew";
 import { collectTripLegs, filterLegsWithoutCrew } from "@/lib/trip-legs";
+import { fillsSecondSeat } from "@/lib/crew-seat";
 import {
   computeCandidatesByRole,
   autoAssignSeats,
@@ -120,7 +121,7 @@ export function CrewAssignMiniDialog({
       (c) => (c.mission ?? "").toUpperCase() === "C",
     )
       ? "C"
-      : !currentCrews.some((c) => (c.mission ?? "").toUpperCase() === "F")
+      : !currentCrews.some((c) => fillsSecondSeat(c.mission))
         ? "F"
         : "C";
     setMission(nextMission);
@@ -201,14 +202,15 @@ export function CrewAssignMiniDialog({
     const effectiveLegs = isChain ? chainLegs : [schedule];
     const legCrew = (leg: Schedule) =>
       leg.id === scheduleId ? crews : (leg.crew ?? []);
+    // 부기장(F) 좌석은 교관·심사관·학생 임무가 앉아 있어도 채워진 것으로 본다(훈련·검정비행).
+    const seatFilled = (c: { mission?: string | null }, m: "C" | "F") =>
+      m === "F"
+        ? fillsSecondSeat(c.mission)
+        : (c.mission ?? "").toUpperCase() === m;
     const missingLegIdsByMission: Record<string, string[]> = {};
     for (const m of ["C", "F"] as const) {
       missingLegIdsByMission[m] = effectiveLegs
-        .filter(
-          (l) =>
-            l.id &&
-            !legCrew(l).some((c) => (c.mission ?? "").toUpperCase() === m),
-        )
+        .filter((l) => l.id && !legCrew(l).some((c) => seatFilled(c, m)))
         .map((l) => l.id as string);
     }
     const targetRoles = (["C", "F"] as const).filter(
@@ -217,8 +219,8 @@ export function CrewAssignMiniDialog({
     if (targetRoles.length === 0) {
       toast.info(
         t({
-          ko: "기장(C)/부기장(F) 이 모두 배정되어 있습니다.",
-          en: "Captain (C) and First Officer (F) are already assigned.",
+          ko: "기장(C)/부기장(F) 좌석이 모두 채워져 있습니다.",
+          en: "Captain (C) and First Officer (F) seats are already filled.",
         }),
       );
       return;

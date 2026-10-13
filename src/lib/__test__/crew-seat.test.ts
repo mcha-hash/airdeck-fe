@@ -1,4 +1,4 @@
-import { findCrewBySeat } from "../crew-seat";
+import { fillsSecondSeat, findCrewBySeat } from "../crew-seat";
 
 type CrewEntry = { role?: string | null; mission?: string | null; name?: string };
 
@@ -61,5 +61,16 @@ describe("findCrewBySeat — 좌석(mission 기준, role fallback)", () => {
   test("role 도 대소문자 무관 매칭", () => {
     const crew: CrewEntry[] = [{ role: "c", mission: undefined, name: "소문자role" }];
     expect(findCrewBySeat(crew, "C")?.name).toBe("소문자role");
+  });
+});
+
+describe("fillsSecondSeat — 부기장 좌석 점유 판정", () => {
+  test("부기장·교관·심사관·학생은 부기장 좌석을 채운다 (대소문자 무관)", () => {
+    for (const m of ["F", "T", "H", "S", "t"]) expect(fillsSecondSeat(m)).toBe(true);
+  });
+
+  test("기장·관찰자·운항관리사·빈 값은 부기장 좌석이 아니다", () => {
+    for (const m of ["C", "O", "DISP", "", null, undefined])
+      expect(fillsSecondSeat(m)).toBe(false);
   });
 });
