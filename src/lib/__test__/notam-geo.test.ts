@@ -1,5 +1,8 @@
 import {
+  belowCruiseOnly,
   buildNotamFeatures,
+  cruisingLevelToFL,
+  notamLowerFL,
   buildNotamLabelFeatures,
   conflictingOnly,
   dedupeNotamBody,
@@ -680,5 +683,43 @@ describe("seriesLabel — 겹친 시리즈 라벨 문자열", () => {
   test("빈 입력은 빈 문자열", () => {
     expect(seriesLabel([])).toBe("");
     expect(seriesLabel(["", " "])).toBe(" ");
+  });
+});
+
+describe("브리핑 NOTAM 고도 필터 — 순항고도보다 높은 공역 제외", () => {
+  // Q) FIR/QCODE/traffic/purpose/scope/하한/상한/좌표
+  const q = (no: string, lower: string, upper: string) => ({
+    notamNo: no,
+    fullText: `${no} NOTAMN\nQ) RKRR/QRTCA/IV/BO/W/${lower}/${upper}/3712N12701E005\nE) TEST`,
+  });
+
+  test("notamLowerFL — Q라인 하한(FL)을 읽고, 좌표가 없어도 읽는다", () => {
+    expect(notamLowerFL(q("A1/26", "000", "050").fullText)).toBe(0);
+    expect(notamLowerFL(q("A2/26", "100", "999").fullText)).toBe(100);
+    expect(notamLowerFL("X NOTAMN\nQ) RKRR/QXXXX/IV/BO/W/030/050/\nE) X")).toBe(30);
+    expect(notamLowerFL("E) NO Q LINE")).toBeNull();
+    expect(notamLowerFL(undefined)).toBeNull();
+  });
+
+  test("cruisingLevelToFL — A(100ft)·F(FL) 3자리만 읽고 나머지는 null", () => {
+    expect(cruisingLevelToFL("A025")).toBe(25);
+    expect(cruisingLevelToFL("f050")).toBe(50);
+    expect(cruisingLevelToFL("VFR")).toBeNull();
+    expect(cruisingLevelToFL("")).toBeNull();
+    expect(cruisingLevelToFL(undefined)).toBeNull();
+  });
+
+  test("belowCruiseOnly — 하한이 순항고도보다 높은 건만 빠지고, 고도 미상은 남는다", () => {
+    const low = q("A1/26", "000", "050");
+    const atCruise = q("A2/26", "025", "050");
+    const high = q("A3/26", "100", "999");
+    const unknown = { notamNo: "A4/26", fullText: "A4/26 NOTAMN\nE) NO Q" };
+    const kept = belowCruiseOnly([low, atCruise, high, unknown], 25).map((n) => n.notamNo);
+    expect(kept).toEqual(["A1/26", "A2/26", "A4/26"]);
+  });
+
+  test("belowCruiseOnly — 순항고도를 모르면 아무것도 빼지 않는다", () => {
+    const list = [q("A3/26", "100", "999")];
+    expect(belowCruiseOnly(list, null)).toBe(list);
   });
 });

@@ -477,6 +477,9 @@ export type NotamRoutePoint = components["schemas"]["Point"];
 /** 항로 회랑 반경(NM). BE 기본값과 동일 — 헬기 단거리 적정성은 실측 후 조정 예정. */
 export const NOTAM_CORRIDOR_NM = 30;
 
+/** 브리핑 시트 전용 회랑 반경(NM) — 헬기 단거리 운항에 30NM 은 무관한 NOTAM 이 과다해 좁힌다(현업 요청). 지도는 위 기본값 유지. */
+export const BRIEFING_NOTAM_CORRIDOR_NM = 10;
+
 /**
  * 운항일 + "HH:mm[:ss]" → 경로 저촉 조회용 KST date-time 문자열.
  * BE 안내 예시가 오프셋 없는 로컬 표기("2026-07-28T09:00")라 그대로 맞춘다.
@@ -512,6 +515,8 @@ export const notamRouteKeys = {
 export async function fetchNotamRoute(body: {
   date: string;
   corridorNm?: number;
+  /** V(VFR)/I(IFR) — 미지정 시 BE 가 전부 포함(안전측 기본값) */
+  flightRule?: "V" | "I";
   points: NotamRoutePoint[];
 }): Promise<NotamRouteItem[]> {
   return apiClient.post<NotamRouteItem[]>("/api/v1/aip/notam/route", body, {

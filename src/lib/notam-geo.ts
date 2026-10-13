@@ -115,6 +115,33 @@ export function parseQLine(fullText: string | undefined | null): NotamGeo | null
   };
 }
 
+/** Q라인 하한 고도(FL). parseQLine 과 달리 좌표·반경이 없어도 읽는다. 읽을 수 없으면 null. */
+export function notamLowerFL(fullText: string | undefined | null): number | null {
+  const q = (fullText ?? "").match(/Q\)([^\r\n]+)/);
+  if (!q) return null;
+  const parts = q[1].trim().split("/");
+  const lower = (parts[parts.length - 3] ?? "").trim();
+  return /^\d{3}$/.test(lower) ? Number(lower) : null;
+}
+
+/** FPL 순항고도 → FL. "A025"(2,500ft)=25, "F050"=50. "VFR"·미입력 등 읽을 수 없으면 null. */
+export function cruisingLevelToFL(level: string | undefined | null): number | null {
+  const m = (level ?? "").trim().toUpperCase().match(/^([AF])(\d{3})$/);
+  return m ? Number(m[2]) : null;
+}
+
+/**
+ * 하한 고도가 순항고도보다 높은 NOTAM 을 걷어낸다 — 헬기가 들어갈 일 없는 고고도 공역(현업 요청).
+ * 순항고도를 모르거나(null) NOTAM 하한을 읽을 수 없으면 남긴다(안전측).
+ */
+export function belowCruiseOnly<T extends NotamLike>(list: T[], cruiseFL: number | null): T[] {
+  if (cruiseFL === null) return list;
+  return list.filter((n) => {
+    const lower = notamLowerFL(n.fullText);
+    return lower === null || lower <= cruiseFL;
+  });
+}
+
 // FL 값 → 표기. 0=GND(지표), 999=UNL(무제한), 그 외 FLnnn.
 function flLabel(n: number): string {
   if (!Number.isFinite(n)) return "";
