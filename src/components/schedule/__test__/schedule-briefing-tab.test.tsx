@@ -34,6 +34,19 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), warning: jest.fn(), error: jest.fn() },
 }));
 
+// 차트 브라우저 보관소(IndexedDB) — jsdom 에 IndexedDB 가 없어 메모리 Map 으로 대체.
+const chartStore = new Map<string, unknown>();
+jest.mock("@/lib/briefing-chart-store", () => {
+  const actual = jest.requireActual("@/lib/briefing-chart-store");
+  return {
+    ...actual,
+    loadBriefingCharts: async (key: string) => chartStore.get(key) ?? null,
+    saveBriefingCharts: async (key: string, charts: unknown) => {
+      chartStore.set(key, charts);
+    },
+  };
+});
+
 function scheduleDetailFor(id: string) {
   return {
     id,
@@ -87,6 +100,7 @@ describe("ScheduleBriefingTab — scheduleId 전환 시 charts 첨부 리셋 (�
     postMock.mockReset();
     putMock.mockReset();
     patchMock.mockReset();
+    chartStore.clear();
     setupMocks({ "sch-1": [], "sch-2": [] });
   });
 
@@ -119,6 +133,26 @@ describe("ScheduleBriefingTab — scheduleId 전환 시 charts 첨부 리셋 (�
     // 스케줄 B 의 브리핑 PDF 에 A 의 차트가 그대로 임베드·업로드된다(회귀 방지).
     const imgAfterSwitch = screen.queryByAltText("NOTAM Map");
     expect(imgAfterSwitch).not.toBeInTheDocument();
+  });
+
+  test("첨부한 차트는 브리핑 문서별로 보관돼 그 스케줄로 돌아오면 복원된다", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithProviders(
+      <ScheduleBriefingTab scheduleId="sch-1" />,
+    );
+    await waitForFormMounted();
+    const inputs = screen
+      .getByTestId("briefing-charts-section")
+      .querySelectorAll('input[type="file"]');
+    await user.upload(inputs[0] as HTMLInputElement, makePngFile("sigwx.png"));
+    expect(await screen.findByAltText("Low-Level SIGWX")).toBeInTheDocument();
+
+    rerender(<ScheduleBriefingTab scheduleId="sch-2" />);
+    await waitForFormMounted();
+    expect(screen.queryByAltText("Low-Level SIGWX")).not.toBeInTheDocument();
+
+    rerender(<ScheduleBriefingTab scheduleId="sch-1" />);
+    expect(await screen.findByAltText("Low-Level SIGWX")).toBeInTheDocument();
   });
 });
 

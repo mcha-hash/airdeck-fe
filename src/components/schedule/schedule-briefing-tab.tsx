@@ -54,6 +54,7 @@ import {
   useDocumentList,
   getDocumentFileUrl,
   useUploadDocument,
+  fetchDocumentFileBlob,
 } from "@/services/documents";
 import { useFlightplan } from "@/services/flightplan";
 import { useAircraftDetail } from "@/services/aircraft";
@@ -62,21 +63,30 @@ import {
   fetchNotamRoute,
   kstDateTime,
   ENROUTE_WEATHER_STATIONS,
-  NOTAM_CORRIDOR_NM,
+  BRIEFING_NOTAM_CORRIDOR_NM,
   type NotamRoutePoint,
 } from "@/services/weather";
 import { useHeliportList } from "@/services/heliport";
 import { toRoutePoint } from "@/lib/route-point";
+import { metarCandidates, type MetarCandidate } from "@/lib/metar-station";
+import {
+  EMPTY_CHARTS,
+  loadBriefingCharts,
+  saveBriefingCharts,
+  type ChartImages,
+} from "@/lib/briefing-chart-store";
 import { collectTripLegs } from "@/lib/trip-legs";
 import {
+  belowCruiseOnly,
   compareNotamRoute,
   conflictingOnly,
+  cruisingLevelToFL,
   dedupeNotamBody,
   inForceNotams,
   summarizeAipNotam,
 } from "@/lib/notam-geo";
 import { buildIcaoFplMessage } from "@/lib/flightplan-icao";
-import { safePdfFilename } from "@/lib/pdf-utils";
+import { mergePdfBlobs, safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
@@ -95,14 +105,6 @@ interface Props {
 // BE BriefingSheetRequest.riskLevel enum = LOW/MEDIUM/HIGH (CRITICAL 미지원).
 // RISK_LEVEL 상수엔 CRITICAL 도 있으나 배지 표시용 — 입력 드롭다운은 BE 가 받는 3종으로 제한.
 const BRIEFING_RISK_LEVELS = ["LOW", "MEDIUM", "HIGH"] as const;
-
-// 첨부 차트 3종 — 정부 항공기상·NOTAM 사이트에서 수동 캡처한 이미지(data URL).
-// BE 미저장(PDF 생성 시에만 사용) → 로컬 state 만 보유.
-type ChartImages = {
-  sigwx: string;
-  windTemp: string;
-  notam: string;
-};
 
 /** 차트 이미지 업로드 슬롯 — 파일 선택 또는 클립보드 붙여넣기(캡처) → data URL. */
 function ChartUploadSlot({
@@ -309,12 +311,14 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
   // 명시적 version 전환 플래그 — dirty 가드 우회용 (FPL 패턴).
   const versionSwitchRef = React.useRef<number | null>(null);
 
-  // 첨부 차트 — PDF 임베드 전용(BE 미저장). 수동 캡처 이미지 data URL.
-  const [charts, setCharts] = React.useState<ChartImages>({
-    sigwx: "",
-    windTemp: "",
-    notam: "",
-  });
+  // 첨부 차트 3종 — 정부 항공기상·NOTAM 사이트에서 수동 캡처한 이미지(data URL).
+  // BE 저장 필드가 없어 브리핑 문서 키(briefingKey)별로 브라우저(IndexedDB)에 보관한다.
+  const [charts, setCharts] = React.useState<ChartImages>(EMPTY_CHARTS);
+  const updateCharts = (patch: Partial<ChartImages>) => {
+    const next = { ...charts, ...patch };
+    setCharts(next);
+    if (briefingKey) void saveBriefingCharts(briefingKey, next);
+  };
 
   // scheduleId·문서 키 변경 시 폼·상태 즉시 리셋 — 이전 스케줄/문서 데이터 누수 방지.
   // (앵커가 뒤늦게 1편째로 바뀌면 폼이 다른 문서를 대상으로 남는 것을 막는다)
@@ -324,10 +328,22 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     setFormHydrated(false);
     setSelectedVersion(undefined);
     versionSwitchRef.current = null;
-    // charts 는 BE 미저장 로컬 업로드라 hydrate 로 덮이지 않는다. 여기서 비우지 않으면 이전
-    // 스케줄에 첨부한 차트가 남아 다음 스케줄의 브리핑 PDF 에 그대로 임베드·업로드된다.
-    setCharts({ sigwx: "", windTemp: "", notam: "" });
+    // charts 는 BE hydrate 대상이 아니다. 여기서 비우지 않으면 이전 스케줄에 첨부한 차트가
+    // 남아 다음 스케줄의 브리핑 PDF 에 그대로 임베드·업로드된다. 비운 뒤 아래 effect 가 복원.
+    setCharts(EMPTY_CHARTS);
   }, [scheduleId, briefingKey]);
+
+  // 브라우저에 보관해 둔 이 문서의 차트 복원
+  React.useEffect(() => {
+    if (!briefingKey) return;
+    let cancelled = false;
+    void loadBriefingCharts(briefingKey).then((saved) => {
+      if (!cancelled && saved) setCharts(saved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [briefingKey]);
 
   // 선택 version 의 브리핑으로 폼 hydrate. 편집 중(dirty)이면 덮지 않음 — 명시적 version 전환은 우회.
   React.useEffect(() => {
@@ -828,8 +844,8 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     {t({
-                      ko: "정부 항공기상·NOTAM 사이트에서 캡처한 이미지를 첨부하면 PDF에 포함됩니다. 저장되지 않고 PDF 생성 시에만 사용됩니다.",
-                      en: "Capture charts from government weather/NOTAM sites and attach them here to embed in the PDF. Not stored — used only when generating the PDF.",
+                      ko: "정부 항공기상·NOTAM 사이트에서 캡처한 이미지를 첨부하면 PDF에 포함됩니다. 첨부하면 이 PC의 브라우저에 자동 저장됩니다(다른 PC·사용자에게는 보이지 않음).",
+                      en: "Capture charts from government weather/NOTAM sites and attach them here to embed in the PDF. Attached charts are saved automatically in this browser (not visible on other PCs or to other users).",
                     })}
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -837,28 +853,22 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                       label={t({ ko: "저고도 SIGWX 예보", en: "Low-Level SIGWX" })}
                       href="https://global.amo.go.kr/forecast/sigwx-altitude.do"
                       value={charts.sigwx}
-                      onChange={(dataUrl) =>
-                        setCharts((prev) => ({ ...prev, sigwx: dataUrl }))
-                      }
-                      onClear={() => setCharts((prev) => ({ ...prev, sigwx: "" }))}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
+                      onChange={(dataUrl) => updateCharts({ sigwx: dataUrl })}
+                      onClear={() => updateCharts({ sigwx: "" })}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
                     />
                     <ChartUploadSlot
                       label={t({ ko: "한반도 바람·기온", en: "Wind / Temp" })}
                       href="https://global.amo.go.kr/weatherMap/detail-wind-temp.do"
                       value={charts.windTemp}
-                      onChange={(dataUrl) =>
-                        setCharts((prev) => ({ ...prev, windTemp: dataUrl }))
-                      }
-                      onClear={() => setCharts((prev) => ({ ...prev, windTemp: "" }))}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
+                      onChange={(dataUrl) => updateCharts({ windTemp: dataUrl })}
+                      onClear={() => updateCharts({ windTemp: "" })}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
                     />
                     <ChartUploadSlot
                       label={t({ ko: "NOTAM 지도", en: "NOTAM Map" })}
                       href="https://aim.koca.go.kr/xNotam/index.do?type=map&language=ko_KR"
                       value={charts.notam}
-                      onChange={(dataUrl) =>
-                        setCharts((prev) => ({ ...prev, notam: dataUrl }))
-                      }
-                      onClear={() => setCharts((prev) => ({ ...prev, notam: "" }))}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
+                      onChange={(dataUrl) => updateCharts({ notam: dataUrl })}
+                      onClear={() => updateCharts({ notam: "" })}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
                     />
                   </div>
                 </div>
@@ -971,8 +981,8 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
         onOpenChange={setPreviewOpen}
         title={t({ ko: "브리핑 시트 PDF 미리보기", en: "Briefing Sheet PDF Preview" })}
         description={t({
-          ko: "현재 브리핑 내용으로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
-          en: "Auto-generated from current briefing. Preview, then download or upload directly to BE.",
+          ko: "현재 브리핑 내용으로 자동 생성된 PDF 입니다. 저장된 OFP·W&B PDF 가 있으면 뒤에 함께 붙습니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
+          en: "Auto-generated from current briefing, with saved OFP and W&B PDFs appended when available. Preview, then download or upload directly to BE.",
         })}
         generateBlob={async () => {
           const fpl = fplQuery.data;
@@ -982,25 +992,82 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           const depHeli = pdfLegs[0]?.departureHeliportId;
           const arrHeli = pdfLegs[pdfLegs.length - 1]?.arrivalHeliportId;
 
-          // 기상 조회 대상 — 레그별 출발 · 도착 · 항로 고정 공항(서로 중복 제외).
-          const wxStations: { icao: string; label?: string }[] = [];
-          const pushStation = (
-            icao: string | null | undefined,
-            label?: string,
-          ) => {
-            if (!icao || wxStations.some((s) => s.icao === icao)) return;
-            wxStations.push({ icao, label });
-          };
+          // 브리핑 뒤에 붙일 첨부 — 앞 탭에서 작성·저장한 최신 PDF. OFP 는 연결편 단위
+          // (tripId = ofpId), W&B 는 구간별. 저장본이 없으면 건너뛴다. 기상 조회와 병렬로 받는다.
+          const appendixPromise = Promise.all([
+            sched?.tripId
+              ? fetchDocumentFileBlob("ofp", sched.tripId)
+              : Promise.resolve(null),
+            ...pdfLegs.map((leg) =>
+              leg.id ? fetchDocumentFileBlob("wb", leg.id) : Promise.resolve(null),
+            ),
+          ]);
+
+          const heliports = heliportsQuery.data ?? [];
+
+          // 기상 조회 대상 — 레그별 출발·도착 헬기장(중복 제외) + 항로 고정 공항.
+          // 헬기장 코드가 기상 관측소가 아니면(장외이착륙장 등) 무자료라, metarCandidates 가
+          // 준 후보(마스터 ICAO → 인근 관측 공항 순)를 METAR 가 나올 때까지 차례로 시도한다.
+          const endpointCodes: string[] = [];
           for (const leg of pdfLegs) {
-            pushStation(leg.departureHeliportId);
-            pushStation(leg.arrivalHeliportId);
+            for (const code of [leg.departureHeliportId, leg.arrivalHeliportId]) {
+              if (code && !endpointCodes.includes(code)) endpointCodes.push(code);
+            }
           }
-          for (const s of ENROUTE_WEATHER_STATIONS) pushStation(s.icao, s.label);
+          const fetchStationWx = async (icao: string) => {
+            const [metar, taf] = await Promise.all([
+              fetchAirportWeather(icao, "METAR").catch(() => null),
+              fetchAirportWeather(icao, "TAF").catch(() => null),
+            ]);
+            return { metar: metar?.rawText ?? undefined, taf: taf?.rawText ?? undefined };
+          };
+          const fetchWeather = async () => {
+            const endpointWx = await Promise.all(
+              endpointCodes.map(async (code) => {
+                const found = metarCandidates(code, heliports);
+                const candidates: MetarCandidate[] =
+                  found.length > 0 ? found : [{ icao: code, nearby: false }];
+                const labelOf = (c: MetarCandidate) =>
+                  c.nearby
+                    ? t({
+                        ko: `${code} 인근 · ${c.label ?? ""}`,
+                        en: `near ${code} · ${c.label ?? ""}`,
+                      })
+                    : undefined;
+                for (const c of candidates) {
+                  const wx = await fetchStationWx(c.icao);
+                  if (wx.metar) return { icaoCode: c.icao, label: labelOf(c), ...wx };
+                }
+                return { icaoCode: candidates[0].icao, label: labelOf(candidates[0]) };
+              }),
+            );
+            const result: {
+              icaoCode: string;
+              label?: string;
+              metar?: string;
+              taf?: string;
+            }[] = [];
+            for (const w of endpointWx) {
+              if (!result.some((r) => r.icaoCode === w.icaoCode)) result.push(w);
+            }
+            const enroute = await Promise.all(
+              ENROUTE_WEATHER_STATIONS.filter(
+                (s) => !result.some((r) => r.icaoCode === s.icao),
+              ).map(async (s) => ({
+                icaoCode: s.icao,
+                label: s.label,
+                ...(await fetchStationWx(s.icao)),
+              })),
+            );
+            return [...result, ...enroute];
+          };
+
+          // 비행규칙 — V/I 만 BE 에 넘겨 계기·시계 전용 NOTAM 을 거른다. 혼합(Y/Z)·미상은 전부 포함.
+          const rule = (fpl?.flightRules ?? sched?.flightRule ?? "").toUpperCase();
+          const notamFlightRule = rule === "V" || rule === "I" ? rule : undefined;
 
           // NOTAM 경로 저촉 조회 지점 — 레그 순서대로 출발 → (경유) → 도착 좌표.
           // 좌표가 없으면 그 지점은 건너뛴다.
-          // (기상은 여전히 공항 단위 조회라 위 wxStations 세트를 그대로 쓴다)
-          const heliports = heliportsQuery.data ?? [];
           const notamPoints: NotamRoutePoint[] = [];
           for (const [i, leg] of pdfLegs.entries()) {
             const depPoint = toRoutePoint(leg.departureHeliportId, heliports);
@@ -1031,24 +1098,12 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           // NOTAM 은 경로 저촉 조회(POST /aip/notam/route) — BE 가 항로 회랑·시각·항목
           // 3조건으로 판정한 결과만 받는다. 기존의 "수도권 고정 4개 공항" 근사를 대체.
           const [weather, routeNotams] = await Promise.all([
-            Promise.all(
-              wxStations.map(async (s) => {
-                const [metar, taf] = await Promise.all([
-                  fetchAirportWeather(s.icao, "METAR").catch(() => null),
-                  fetchAirportWeather(s.icao, "TAF").catch(() => null),
-                ]);
-                return {
-                  icaoCode: s.icao,
-                  label: s.label,
-                  metar: metar?.rawText,
-                  taf: taf?.rawText,
-                };
-              }),
-            ),
+            fetchWeather(),
             notamPoints.length >= 2 && sched?.flightDate
               ? fetchNotamRoute({
                   date: sched.flightDate,
-                  corridorNm: NOTAM_CORRIDOR_NM,
+                  corridorNm: BRIEFING_NOTAM_CORRIDOR_NM,
+                  flightRule: notamFlightRule,
                   points: notamPoints,
                 }).catch(() => null)
               : Promise.resolve(null),
@@ -1059,7 +1114,10 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           // BE 는 거리로만 목록을 만들어 실측 204건이 오는데(RKSS→RKPC), 이 셋을 거치면
           // 브리핑에 실을 만한 20여 건이 된다. 정렬은 BE 가 안 해서 FE 기준으로 세운다.
           const notamDedupe = dedupeNotamBody(
-            conflictingOnly(inForceNotams(routeNotams ?? [])),
+            belowCruiseOnly(
+              conflictingOnly(inForceNotams(routeNotams ?? [])),
+              cruisingLevelToFL(fpl?.cruisingLevel),
+            ),
           );
           const notams = notamDedupe.items.sort(compareNotamRoute).map((n) => ({
             icaoCode: n.location ?? "",
@@ -1119,7 +1177,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           const { generateBriefingPdfBlob } = await import(
             "@/lib/briefing-pdf"
           );
-          return generateBriefingPdfBlob({
+          const briefingBlob = await generateBriefingPdfBlob({
             schedule: {
               // 연결편이면 문서가 쌓이는 앵커(1편째) 편명 — 파일명·문서함과 일치시킨다.
               scheduleNo: pdfLegs[0]?.scheduleNo ?? sched?.scheduleNo,
@@ -1170,6 +1228,10 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             fplMessage,
             fplTitle,
           });
+          const appendix = (await appendixPromise).filter(
+            (b): b is Blob => b !== null,
+          );
+          return mergePdfBlobs(briefingBlob, appendix);
         }}
         filename={safePdfFilename({
           prefix: "BRIEFING",
