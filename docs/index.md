@@ -16,6 +16,7 @@
 | [14-performance-optimization.md](./14-performance-optimization.md) | 저사양 PC 성능 개선안 카탈로그 (번들·런타임렌더·네트워크·상세/PDF·SSR/CSR 5축 + P0~P2 로드맵) — **§3 에 A~R 18개 항목별 이행 상태 표기**(완료 10·조치중 1·미착수 7) | 성능 작업 착수, "이건 이미 고쳤나?" 확인, 무거운 페이지 원인 추적, 리팩토링 우선순위 판단 |
 | [15-test-plan.md](./15-test-plan.md) | 테스트 자산 현황(Jest 178파일 / E2E 7스펙 인벤토리·공백 진단)·레벨 정의·E2E 시나리오 P0~P2·CI 테스트 게이트 실상(`test.yml` → `deploy.yml` `workflow_run` 체이닝)·3인 팀 운영 원칙·단계별 진행 상태 | 테스트 작성 우선순위 판단, CI 게이트 구조 확인·확장 시, 신규 E2E 스펙 착수 시 |
 | [aip-weather-be-issues.md](./aip-weather-be-issues.md) | BE 협의 요청 (Open-Meteo 돌풍 모델 혼합·일일 한도 소진·헬리포트 좌표 오등록·KMA_METAR 장애) | 기상 API 통합 이슈 추적, 기상값 정확성 검증, 폴백 전략 협의 |
+| [briefing-chart-be-request.md](./briefing-chart-be-request.md) | BE 요청 (브리핑 첨부 차트 SIGWX·WINTEM·NOTAM 지도 저장 API) | 브리핑 차트 저장 BE 협의, 임시 브라우저 보관 교체 시점 |
 
 ## description/ — 인프라·배포 상세 (HTML)
 
