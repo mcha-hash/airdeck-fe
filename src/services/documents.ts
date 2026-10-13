@@ -131,6 +131,25 @@ export async function fetchDocumentGlobalList(
 }
 
 /**
+ * 최신(또는 지정 revision) 파일 Blob. 미작성(404)·조회 실패는 null —
+ * 브리핑 PDF 에 OFP·W&B 를 덧붙이는 등 "있으면 쓰는" 용도라 정상 케이스로 다룬다.
+ */
+export async function fetchDocumentFileBlob(
+  type: DocumentType,
+  key: string,
+  version?: number
+): Promise<Blob | null> {
+  try {
+    return await apiClient.getBlob(`${BASE}/${type}/${key}/file`, {
+      query: version !== undefined ? { version } : undefined,
+      skipErrorToast: true,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 파일 다운로드 URL — `<a href={url} download>` 또는 `window.open(url)` 사용.
  */
 export function getDocumentFileUrl(

@@ -97,6 +97,38 @@ export function pdfBlobIssueMessage(issue: PdfBlobIssue): string {
     : "Not a valid PDF (missing %PDF- header).";
 }
 
+function readBlobBytes(blob: Blob): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error ?? new Error("Blob read failed"));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+/**
+ * 본문 PDF 뒤에 첨부 PDF 들을 순서대로 이어 붙인다(브리핑 + OFP + W&B 등).
+ * 첨부 중 PDF 가 아니거나 깨진 것은 건너뛴다 — 본문 PDF 생성까지 막지 않는다.
+ * pdf-lib 는 합칠 때만 필요해 동적 import 로 지연 로드한다.
+ */
+export async function mergePdfBlobs(main: Blob, appendix: Blob[]): Promise<Blob> {
+  if (appendix.length === 0) return main;
+  const { PDFDocument } = await import("pdf-lib");
+  const merged = await PDFDocument.load(await readBlobBytes(main));
+  for (const blob of appendix) {
+    try {
+      if ((await checkPdfBlob(blob)) !== null) continue;
+      const src = await PDFDocument.load(await readBlobBytes(blob));
+      const pages = await merged.copyPages(src, src.getPageIndices());
+      for (const p of pages) merged.addPage(p);
+    } catch {
+      // 깨진 첨부는 건너뛴다
+    }
+  }
+  const bytes = await merged.save();
+  return new Blob([bytes as BlobPart], { type: "application/pdf" });
+}
+
 /** Blob 을 브라우저에서 즉시 다운로드 트리거. */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
