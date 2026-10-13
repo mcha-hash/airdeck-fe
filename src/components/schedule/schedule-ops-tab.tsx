@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Shield,
   Info,
+  UserCheck,
 } from "lucide-react";
 import { TimePickerHybrid } from "../ui/custom/time-picker-hybrid";
 import { ScheduleOpsDurationGantt } from "./schedule-ops-duration-gantt";
@@ -93,11 +94,11 @@ interface ScheduleOpsTabProps {
   landingCount: string;
   onLandingByChange: (v: string) => void;
   onLandingCountChange: (v: string) => void;
-  /** BE 에 저장된 원본 이착륙 수행자·횟수 (dirty 추적용, "시간 기록" 버튼 활성 판정에 사용) */
+  /** 이착륙 수행자·횟수 저장 — 운항 후 로그북 기준 입력이라 시각 저장과 분리된 별도 버튼 */
+  onRecordPerformers: () => void;
+  isPerformersPending: boolean;
+  /** BE 에 저장된 원본 이착륙 수행자·횟수 (dirty 추적용, "수행자 저장" 버튼 활성 판정에 사용) */
   savedTakeoffBy: string;
-  /** 이착륙 수행자 기본값(기장 사번) — 저장값이 없고 이 값 그대로면 사용자가 확인한 게 아니라
-   *  dirty 로 보지 않는다(확인 없이 들어간 기본값이 저장되지 않도록). */
-  defaultPerformerBy?: string;
   savedTakeoffCount: string;
   savedLandingBy: string;
   savedLandingCount: string;
@@ -208,8 +209,9 @@ export function ScheduleOpsTab({
   landingCount,
   onLandingByChange,
   onLandingCountChange,
+  onRecordPerformers,
+  isPerformersPending,
   savedTakeoffBy,
-  defaultPerformerBy = "",
   savedTakeoffCount,
   savedLandingBy,
   savedLandingCount,
@@ -369,20 +371,16 @@ export function ScheduleOpsTab({
       : undefined;
 
   // 작업 2 (옵션 B): dirty 추적 — 변경된 필드가 있어야 Record Times 버튼 활성
-  // 이착륙 수행자·횟수도 같은 버튼(시간 기록)으로 저장되므로 dirty 판정에 포함.
   const atdDirty = atd !== savedAtd;
   const ataDirty = ata !== savedAta;
-  const takeoffByDirty =
-    takeoffBy !== savedTakeoffBy &&
-    !(!savedTakeoffBy && takeoffBy === defaultPerformerBy);
+  const hasTimesChange = atdDirty || ataDirty;
+  // 이착륙 수행자·횟수는 별도 "수행자 저장" 버튼으로 저장.
+  // 저장값이 없을 때 미리 채워진 기장 기본값도 그대로 저장할 수 있도록 dirty 로 본다.
+  const takeoffByDirty = takeoffBy !== savedTakeoffBy;
   const takeoffCountDirty = takeoffCount !== savedTakeoffCount;
-  const landingByDirty =
-    landingBy !== savedLandingBy &&
-    !(!savedLandingBy && landingBy === defaultPerformerBy);
+  const landingByDirty = landingBy !== savedLandingBy;
   const landingCountDirty = landingCount !== savedLandingCount;
-  const hasTimesChange =
-    atdDirty ||
-    ataDirty ||
+  const hasPerformersChange =
     takeoffByDirty ||
     takeoffCountDirty ||
     landingByDirty ||
@@ -608,64 +606,6 @@ export function ScheduleOpsTab({
                     })}
                   </p>
                 )}
-                {/* 이륙 수행자·횟수 — 배정 crew 중에서만 선택(BE: SCH_033), 횟수는 1 이상(BE: SCH_034), 둘 다 미입력 허용 */}
-                <div className="flex items-end gap-2 pt-1">
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <Label className="text-xs text-muted-foreground">
-                      {t({ ko: "이륙 수행자", en: "Takeoff By" })}
-                    </Label>
-                    <SearchableCombobox
-                      items={crews}
-                      value={takeoffBy}
-                      onChange={(k) => onTakeoffByChange(k)}
-                      getKey={(c) => c.crewId ?? c.employeeNo ?? ""}
-                      getSearchText={(c) => `${crewNameOf(c)} ${crewKeyOf(c)}`}
-                      renderItem={(c) => {
-                        const name = crewNameOf(c);
-                        const key = crewKeyOf(c);
-                        return (
-                          <>
-                            <span>{name}</span>
-                            {name !== key && (
-                              <span className="ml-1.5 font-mono text-xs text-muted-foreground">
-                                {key}
-                              </span>
-                            )}
-                          </>
-                        );
-                      }}
-                      placeholder={
-                        isCrewsPending
-                          ? t({ ko: "로딩 중…", en: "Loading…" })
-                          : t({ ko: "미지정", en: "Unset" })
-                      }
-                      disabled={isCrewsPending}
-                      className="h-9 text-sm"
-                      data-testid="takeoff-by-combobox"
-                    />
-                  </div>
-                  <div className="w-20 shrink-0 space-y-1">
-                    <Label className="text-xs text-muted-foreground">
-                      {t({ ko: "횟수", en: "Count" })}
-                    </Label>
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      step={1}
-                      value={takeoffCount}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        onTakeoffCountChange(
-                          v === "" ? "" : String(Math.max(1, Math.floor(Number(v) || 1)))
-                        );
-                      }}
-                      placeholder="1"
-                      className="h-9 text-sm font-mono"
-                      data-testid="takeoff-count-input"
-                    />
-                  </div>
-                </div>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
@@ -717,73 +657,8 @@ export function ScheduleOpsTab({
                         })}
                   </p>
                 )}
-                {/* 착륙 수행자·횟수 — 배정 crew 중에서만 선택(BE: SCH_033), 횟수는 1 이상(BE: SCH_034), 둘 다 미입력 허용 */}
-                <div className="flex items-end gap-2 pt-1">
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <Label className="text-xs text-muted-foreground">
-                      {t({ ko: "착륙 수행자", en: "Landing By" })}
-                    </Label>
-                    <SearchableCombobox
-                      items={crews}
-                      value={landingBy}
-                      onChange={(k) => onLandingByChange(k)}
-                      getKey={(c) => c.crewId ?? c.employeeNo ?? ""}
-                      getSearchText={(c) => `${crewNameOf(c)} ${crewKeyOf(c)}`}
-                      renderItem={(c) => {
-                        const name = crewNameOf(c);
-                        const key = crewKeyOf(c);
-                        return (
-                          <>
-                            <span>{name}</span>
-                            {name !== key && (
-                              <span className="ml-1.5 font-mono text-xs text-muted-foreground">
-                                {key}
-                              </span>
-                            )}
-                          </>
-                        );
-                      }}
-                      placeholder={
-                        isCrewsPending
-                          ? t({ ko: "로딩 중…", en: "Loading…" })
-                          : t({ ko: "미지정", en: "Unset" })
-                      }
-                      disabled={isCrewsPending}
-                      className="h-9 text-sm"
-                      data-testid="landing-by-combobox"
-                    />
-                  </div>
-                  <div className="w-20 shrink-0 space-y-1">
-                    <Label className="text-xs text-muted-foreground">
-                      {t({ ko: "횟수", en: "Count" })}
-                    </Label>
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      step={1}
-                      value={landingCount}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        onLandingCountChange(
-                          v === "" ? "" : String(Math.max(1, Math.floor(Number(v) || 1)))
-                        );
-                      }}
-                      placeholder="1"
-                      className="h-9 text-sm font-mono"
-                      data-testid="landing-count-input"
-                    />
-                  </div>
-                </div>
               </div>
             </FormGrid>
-            <p className="text-xs text-muted-foreground flex items-center gap-1">
-              <Info className="h-3 w-3 shrink-0" />
-              {t({
-                ko: "이착륙 수행자·횟수는 승무원 자격유지(최근비행경험·야간비행) 산정의 원천입니다.",
-                en: "Takeoff/landing performer and count are the source data for crew currency (recent experience, night flying) calculations.",
-              })}
-            </p>
             <Button
               type="button"
               size="sm"
@@ -799,7 +674,7 @@ export function ScheduleOpsTab({
                   : undefined
               }
             >
-              {t({ ko: "시각 및 수행자 저장", en: "Save Times & Operators" })}
+              {t({ ko: "시각 저장", en: "Save Times" })}
             </Button>
             {/* 운항관리사 허가 — PATCH /operational-schedules/{id}/dispatch-approval.
                 허가 후에만 Engine On/Off 입력·기록된 ATD/ATA 정정이 가능(BE: SCH_037/038). */}
@@ -1184,6 +1059,161 @@ export function ScheduleOpsTab({
                     })}
               </p>
             )}
+          </div>
+          {/* 이착륙 수행자·횟수 — 운항 후 실제 로그북을 보고 입력하므로 엔진 시각·연료량 아래에 둔다.
+              시각과 같은 PATCH /operational-schedules/{id}/operation 이지만 저장 버튼은 분리. */}
+          <div
+            className="rounded-lg border p-3 space-y-3 bg-card"
+            data-testid="schedule-performer-section"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-primary" />
+                {t({ ko: "이착륙 수행자", en: "Takeoff/Landing Performers" })}
+              </h3>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onRecordPerformers}
+                disabled={isPerformersPending || !hasPerformersChange}
+                data-testid="record-performers-button"
+                title={
+                  !hasPerformersChange
+                    ? t({
+                        ko: "변경된 수행자 정보가 없습니다.",
+                        en: "No performer changes to save.",
+                      })
+                    : undefined
+                }
+              >
+                {t({ ko: "수행자 저장", en: "Save Performers" })}
+              </Button>
+            </div>
+            <FormGrid cols={2} gap="sm">
+              {/* 이륙 수행자·횟수 — 배정 crew 중에서만 선택(BE: SCH_033), 횟수는 1 이상(BE: SCH_034), 둘 다 미입력 허용 */}
+              <div className="flex items-end gap-2">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <Label className="text-xs text-muted-foreground">
+                    {t({ ko: "이륙 수행자", en: "Takeoff By" })}
+                  </Label>
+                  <SearchableCombobox
+                    items={crews}
+                    value={takeoffBy}
+                    onChange={(k) => onTakeoffByChange(k)}
+                    getKey={(c) => c.crewId ?? c.employeeNo ?? ""}
+                    getSearchText={(c) => `${crewNameOf(c)} ${crewKeyOf(c)}`}
+                    renderItem={(c) => {
+                      const name = crewNameOf(c);
+                      const key = crewKeyOf(c);
+                      return (
+                        <>
+                          <span>{name}</span>
+                          {name !== key && (
+                            <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                              {key}
+                            </span>
+                          )}
+                        </>
+                      );
+                    }}
+                    placeholder={
+                      isCrewsPending
+                        ? t({ ko: "로딩 중…", en: "Loading…" })
+                        : t({ ko: "미지정", en: "Unset" })
+                    }
+                    disabled={isCrewsPending}
+                    className="h-9 text-sm"
+                    data-testid="takeoff-by-combobox"
+                  />
+                </div>
+                <div className="w-20 shrink-0 space-y-1">
+                  <Label className="text-xs text-muted-foreground">
+                    {t({ ko: "횟수", en: "Count" })}
+                  </Label>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    value={takeoffCount}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      onTakeoffCountChange(
+                        v === "" ? "" : String(Math.max(1, Math.floor(Number(v) || 1)))
+                      );
+                    }}
+                    placeholder="1"
+                    className="h-9 text-sm font-mono"
+                    data-testid="takeoff-count-input"
+                  />
+                </div>
+              </div>
+              {/* 착륙 수행자·횟수 — 배정 crew 중에서만 선택(BE: SCH_033), 횟수는 1 이상(BE: SCH_034), 둘 다 미입력 허용 */}
+              <div className="flex items-end gap-2">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <Label className="text-xs text-muted-foreground">
+                    {t({ ko: "착륙 수행자", en: "Landing By" })}
+                  </Label>
+                  <SearchableCombobox
+                    items={crews}
+                    value={landingBy}
+                    onChange={(k) => onLandingByChange(k)}
+                    getKey={(c) => c.crewId ?? c.employeeNo ?? ""}
+                    getSearchText={(c) => `${crewNameOf(c)} ${crewKeyOf(c)}`}
+                    renderItem={(c) => {
+                      const name = crewNameOf(c);
+                      const key = crewKeyOf(c);
+                      return (
+                        <>
+                          <span>{name}</span>
+                          {name !== key && (
+                            <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                              {key}
+                            </span>
+                          )}
+                        </>
+                      );
+                    }}
+                    placeholder={
+                      isCrewsPending
+                        ? t({ ko: "로딩 중…", en: "Loading…" })
+                        : t({ ko: "미지정", en: "Unset" })
+                    }
+                    disabled={isCrewsPending}
+                    className="h-9 text-sm"
+                    data-testid="landing-by-combobox"
+                  />
+                </div>
+                <div className="w-20 shrink-0 space-y-1">
+                  <Label className="text-xs text-muted-foreground">
+                    {t({ ko: "횟수", en: "Count" })}
+                  </Label>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    value={landingCount}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      onLandingCountChange(
+                        v === "" ? "" : String(Math.max(1, Math.floor(Number(v) || 1)))
+                      );
+                    }}
+                    placeholder="1"
+                    className="h-9 text-sm font-mono"
+                    data-testid="landing-count-input"
+                  />
+                </div>
+              </div>
+            </FormGrid>
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <Info className="h-3 w-3 shrink-0" />
+              {t({
+                ko: "이착륙 수행자·횟수는 승무원 자격유지(최근비행경험·야간비행) 산정의 원천입니다.",
+                en: "Takeoff/landing performer and count are the source data for crew currency (recent experience, night flying) calculations.",
+              })}
+            </p>
           </div>
           {/* 회항 처리 — PATCH /schedules/{id}/divert. 상태 제한 없음. arrivalHeliportId + divertReason 필수. */}
           <div

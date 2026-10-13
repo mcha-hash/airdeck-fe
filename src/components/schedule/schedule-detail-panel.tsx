@@ -259,10 +259,11 @@ export function ScheduleDetailPanel({
   const statusMutation = useChangeScheduleStatus();
   // ATD/ATA 단독 clear 전용 — actual-times endpoint 유지(다른 화면 재사용 대비).
   const timesMutation = useRecordActualTimes();
-  // 운항 실적 통합 기록 — "시간 기록"·"엔진시각 기록" 버튼은 각각 독립된 pending 상태를 가져야 하므로
-  // 훅을 두 번 호출해 인스턴스를 분리한다.
+  // 운항 실적 통합 기록 — "시간 기록"·"엔진시각 기록"·"수행자 저장" 버튼은 각각 독립된 pending 상태를
+  // 가져야 하므로 훅을 버튼별로 호출해 인스턴스를 분리한다.
   const recordTimesMutation = useRecordOperation();
   const recordEngineMutation = useRecordOperation();
+  const recordPerformersMutation = useRecordOperation();
   const dispatchApprovalMutation = useSetDispatchApproval();
   const durationsQuery = useFlightDurations(isCreating ? null : scheduleId);
   const delayReasonMutation = useUpdateDelayReason();
@@ -338,10 +339,6 @@ export function ScheduleDetailPanel({
   const [briefingTime, setBriefingTime] = React.useState("");
   const dutyReportTouchedRef = React.useRef(false);
   const briefingTouchedRef = React.useRef(false);
-  // 이착륙 수행자는 기장을 기본값으로 미리 채워 보여주되, 사용자가 직접 손댄 경우에만
-  // 저장한다 — 확인 없이 들어간 기본값이 서버에 기록되지 않도록. (출두·브리핑과 동일 패턴)
-  const takeoffByTouchedRef = React.useRef(false);
-  const landingByTouchedRef = React.useRef(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState("PLANNED");
   const [cancelReason, setCancelReason] = React.useState("");
@@ -384,8 +381,6 @@ export function ScheduleDetailPanel({
       setDutyReportTime("");
       setBriefingTime("");
       dutyReportTouchedRef.current = false;
-      takeoffByTouchedRef.current = false;
-      landingByTouchedRef.current = false;
       briefingTouchedRef.current = false;
       setNextStatus("PLANNED");
       setCancelReason("");
@@ -444,8 +439,6 @@ export function ScheduleDetailPanel({
       setEngineOn(formatLocalTime(schedule?.engineOn ?? fb?.engineOn));
       setEngineOff(formatLocalTime(schedule?.engineOff ?? fb?.engineOff));
       dutyReportTouchedRef.current = false;
-      takeoffByTouchedRef.current = false;
-      landingByTouchedRef.current = false;
       briefingTouchedRef.current = false;
       const status = schedule?.status ?? fb?.status;
       const normalizedCurrent = status
@@ -795,31 +788,12 @@ export function ScheduleDetailPanel({
 
     // 작업 2 (옵션 B): dirty 추적 — 변경된 필드만 mutation body 에 포함.
     // 변경되지 않은 필드는 전송하지 않아 실수로 덮어쓰는 것을 방지.
-    // 이착륙 수행자·횟수도 같은 버튼으로 저장(BE: SCH_033/034, 운항관리사 허가는 정정에만 필요).
     const atdDirty = atd !== oldAtd;
     const ataDirty = ata !== oldAta;
-    const savedTakeoffBy = schedule?.takeoffBy ?? "";
-    const savedTakeoffCount =
-      schedule?.takeoffCount != null ? String(schedule.takeoffCount) : "";
-    const savedLandingBy = schedule?.landingBy ?? "";
-    const savedLandingCount =
-      schedule?.landingCount != null ? String(schedule.landingCount) : "";
 
     const mutationBody: OperationPatchRequest = {};
     if (atdDirty) mutationBody.atd = parseLocalTime(atd);
     if (ataDirty) mutationBody.ata = parseLocalTime(ata);
-    if (takeoffByTouchedRef.current && form.takeoffBy !== savedTakeoffBy)
-      mutationBody.takeoffBy = form.takeoffBy || null;
-    if (form.takeoffCount !== savedTakeoffCount)
-      mutationBody.takeoffCount = form.takeoffCount
-        ? Number(form.takeoffCount)
-        : null;
-    if (landingByTouchedRef.current && form.landingBy !== savedLandingBy)
-      mutationBody.landingBy = form.landingBy || null;
-    if (form.landingCount !== savedLandingCount)
-      mutationBody.landingCount = form.landingCount
-        ? Number(form.landingCount)
-        : null;
 
     // FE 사전 가드 없음 — BE 거부 시 apiClient 가 toast.error 자동 표시.
     await recordTimesMutation.mutateAsync({
@@ -853,6 +827,43 @@ export function ScheduleDetailPanel({
         trigger,
       });
     }
+  };
+
+  // 이착륙 수행자·횟수 — 운항 후 로그북 기준으로 별도 저장. 시각과 같은 operation endpoint
+  // (BE: SCH_033/034, 운항관리사 허가는 정정에만 필요). 변경된 필드만 전송.
+  const handleRecordPerformers = async () => {
+    if (!scheduleId) return;
+
+    const savedTakeoffBy = schedule?.takeoffBy ?? "";
+    const savedTakeoffCount =
+      schedule?.takeoffCount != null ? String(schedule.takeoffCount) : "";
+    const savedLandingBy = schedule?.landingBy ?? "";
+    const savedLandingCount =
+      schedule?.landingCount != null ? String(schedule.landingCount) : "";
+
+    const mutationBody: OperationPatchRequest = {};
+    if (form.takeoffBy !== savedTakeoffBy)
+      mutationBody.takeoffBy = form.takeoffBy || null;
+    if (form.takeoffCount !== savedTakeoffCount)
+      mutationBody.takeoffCount = form.takeoffCount
+        ? Number(form.takeoffCount)
+        : null;
+    if (form.landingBy !== savedLandingBy)
+      mutationBody.landingBy = form.landingBy || null;
+    if (form.landingCount !== savedLandingCount)
+      mutationBody.landingCount = form.landingCount
+        ? Number(form.landingCount)
+        : null;
+
+    // FE 사전 가드 없음 — BE 거부 시 apiClient 가 toast.error 자동 표시.
+    await recordPerformersMutation.mutateAsync({
+      id: scheduleId,
+      body: mutationBody,
+    });
+
+    toast.success(
+      t({ ko: "이착륙 수행자가 저장되었습니다.", en: "Takeoff/landing performers saved." })
+    );
   };
 
   // ATD/ATA 개별 clear — BE 에 명시적 null 전송. local state 도 함께 비워 즉시 반영.
@@ -1713,24 +1724,15 @@ export function ScheduleDetailPanel({
                   }
                   takeoffBy={form.takeoffBy}
                   takeoffCount={form.takeoffCount}
-                  onTakeoffByChange={(v) => {
-                    takeoffByTouchedRef.current = true;
-                    update({ takeoffBy: v });
-                  }}
+                  onTakeoffByChange={(v) => update({ takeoffBy: v })}
                   onTakeoffCountChange={(v) => update({ takeoffCount: v })}
                   landingBy={form.landingBy}
                   landingCount={form.landingCount}
-                  onLandingByChange={(v) => {
-                    landingByTouchedRef.current = true;
-                    update({ landingBy: v });
-                  }}
+                  onLandingByChange={(v) => update({ landingBy: v })}
                   onLandingCountChange={(v) => update({ landingCount: v })}
+                  onRecordPerformers={handleRecordPerformers}
+                  isPerformersPending={recordPerformersMutation.isPending}
                   savedTakeoffBy={schedule?.takeoffBy ?? ""}
-                  defaultPerformerBy={
-                    (schedule?.crew ?? []).find(
-                      (c) => (c.role ?? "").toUpperCase() === "C",
-                    )?.crewId ?? ""
-                  }
                   savedTakeoffCount={
                     schedule?.takeoffCount != null
                       ? String(schedule.takeoffCount)

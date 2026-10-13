@@ -375,7 +375,7 @@ US-<MODULE>-<NNN>
 - **전제조건**: ATD는 스케줄이 CONFIRMED 이상(CONFIRMED/IN_FLIGHT/FINISHED), ATA는 IN_FLIGHT 이상(IN_FLIGHT/FINISHED) 상태. PLANNED 등 미확정 상태에서는 입력 차단(운항 의미 없음). 단 이미 저장된 ATD/ATA 값이 있으면 상태와 무관하게 사후 보정 입력 허용.
 - **절차**: Ops 탭 → ATD/ATA(`TimePickerHybrid`) 입력 → "기록" 클릭
 - **기대결과**:
-  - "시각 및 수행자 저장" 버튼은 `PATCH /operational-schedules/{id}/operation` (시각·이착륙 수행자 통합 endpoint) 호출
+  - "시각 저장"(ATD/ATA)·"수행자 저장"(이착륙 수행자·횟수, 엔진시각·연료량 아래 별도 카드) 버튼 모두 `PATCH /operational-schedules/{id}/operation` 호출
   - `PATCH /operational-schedules/{id}/actual-times` 는 저장된 ATD/ATA 개별 삭제(Clear 버튼)에만 사용
   - 신규 입력 시 자동 상태 전이 컨펌: ATD만 신규→IN_FLIGHT, ATA 신규→FINISHED
   - 저장된 값 있을 때 Clear 버튼으로 삭제
