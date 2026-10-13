@@ -160,7 +160,7 @@ export function CgEnvelopePdfChart({ variant, result }: CgEnvelopePdfChartProps)
 
   return (
     <View>
-      <Svg viewBox={`0 0 ${CG_SVG_W} ${CG_SVG_H}`} width="100%" height={180}>
+      <Svg viewBox={`0 0 ${CG_SVG_W} ${CG_SVG_H}`} width="100%" height={145}>
         {/* 가로 grid */}
         {yTicks.map((lb) => (
           <Line
@@ -426,7 +426,7 @@ export function WeightBreakdownPdfChart({ result }: WeightBreakdownPdfChartProps
   return (
     <View>
       <View style={{ position: "relative", alignItems: "center" }}>
-        <Svg viewBox={`0 0 ${DONUT_W} ${DONUT_H}`} width="100%" height={140}>
+        <Svg viewBox={`0 0 ${DONUT_W} ${DONUT_H}`} width="100%" height={105}>
           {arcs.map((a) => (
             <Path
               key={a.key}

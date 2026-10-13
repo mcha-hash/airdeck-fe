@@ -62,8 +62,8 @@ const styles = StyleSheet.create({
   page: {
     fontFamily: "Pretendard",
     fontSize: 9,
-    paddingTop: 42,
-    paddingBottom: 42,
+    paddingTop: 28,
+    paddingBottom: 28,
     paddingLeft: 42,
     paddingRight: 42,
     color: C.black,
@@ -71,28 +71,28 @@ const styles = StyleSheet.create({
   // 헤더
   headerBlock: {
     alignItems: "center",
-    paddingBottom: 14,
-    marginBottom: 14,
+    paddingBottom: 8,
+    marginBottom: 8,
     borderBottomWidth: 2,
     borderBottomColor: C.black,
     borderStyle: "solid",
   },
   headerBrand: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: "bold",
     letterSpacing: -0.5,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   headerTitle: {
     fontSize: 14,
     fontWeight: "bold",
-    paddingVertical: 4,
+    paddingVertical: 3,
     paddingHorizontal: 16,
     borderTopWidth: 2,
     borderBottomWidth: 2,
     borderColor: "#cccccc",
     borderStyle: "solid",
-    marginBottom: 6,
+    marginBottom: 4,
   },
   headerMetaLine: { fontSize: 8, textAlign: "center", marginTop: 1 },
 
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     borderColor: C.black,
     borderStyle: "solid",
     padding: 6,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   sectionTitle: {
     fontSize: 8,
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
 
   // 기체 정보 grid
   infoGrid: { flexDirection: "row", flexWrap: "wrap" },
-  infoCell: { width: "25%", paddingRight: 4, paddingBottom: 4 },
+  infoCell: { width: "20%", paddingRight: 4, paddingBottom: 4 },
   infoLabel: {
     fontSize: 7,
     fontWeight: "bold",
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: C.border,
     borderStyle: "solid",
-    paddingVertical: 3,
+    paddingVertical: 2,
     paddingHorizontal: 4,
     fontSize: 8,
     fontWeight: "bold",
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: C.borderSoft,
     borderStyle: "solid",
-    paddingVertical: 3,
+    paddingVertical: 2,
     paddingHorizontal: 4,
     fontSize: 8,
   },
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   metricSub: { fontSize: 7, color: C.muted, marginTop: 1 },
 
   // 시각화
-  vizRow: { flexDirection: "row", marginTop: 4 },
+  vizRow: { flexDirection: "row", marginTop: 2, marginBottom: 4 },
   vizBox: {
     flex: 1,
     borderWidth: 1,
@@ -212,16 +212,16 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: C.black,
     borderStyle: "solid",
-    padding: 6,
-    marginBottom: 6,
+    padding: 4,
+    marginBottom: 4,
     backgroundColor: C.bgInfo,
   },
 
   // 서명
   signatureRow: {
     flexDirection: "row",
-    marginTop: 16,
-    paddingTop: 12,
+    marginTop: 8,
+    paddingTop: 8,
     borderTopWidth: 2,
     borderTopColor: C.black,
     borderStyle: "solid",
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     borderBottomColor: C.black,
     borderStyle: "solid",
     width: "100%",
-    height: 28,
+    height: 24,
   },
   signatureLabel: {
     fontSize: 8,
