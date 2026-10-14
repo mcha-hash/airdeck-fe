@@ -220,6 +220,19 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
       toast.success(
         t({ ko: "OFP 확정 저장 완료", en: "OFP confirmed and saved" }),
       );
+      // 입력값 저장 — 다음에 이 탭을 열거나 '이전 OFP 불러오기' 할 때의 원천.
+      // 확정 때만 저장한다 (PDF 작성마다 저장하면 버전이 쌓인다).
+      try {
+        await updateOfp.mutateAsync({ id: ofpId, body: { legs: draftToOfpLegs(draft!) } });
+      } catch (err) {
+        console.error(err);
+        toast.warning(
+          t({
+            ko: "OFP 입력값을 저장하지 못했습니다. PDF는 확정되었습니다.",
+            en: "Could not save OFP inputs. The PDF was confirmed.",
+          }),
+        );
+      }
       setRejectReason("");
       setPreviewReady(false);
       setPreviewUrl(null);
@@ -595,19 +608,6 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
               legs: draftToOfpLegs(draft!),
             });
             setCreatedOfpId(id);
-          }
-          // 입력값 저장 — 다음에 이 탭을 열거나 '이전 OFP 불러오기' 할 때의 원천.
-          // 저장 실패가 PDF 작성을 막지는 않는다.
-          try {
-            await updateOfp.mutateAsync({ id, body: { legs: draftToOfpLegs(draft!) } });
-          } catch (err) {
-            console.error(err);
-            toast.warning(
-              t({
-                ko: "OFP 입력값을 저장하지 못했습니다. PDF 작성은 계속합니다.",
-                en: "Could not save OFP inputs. Continuing with the PDF.",
-              }),
-            );
           }
           const calc = calculateOfp(draftToCalcInput(draft!));
           const body = buildOfpPdfRequest(draft!, calc, {
