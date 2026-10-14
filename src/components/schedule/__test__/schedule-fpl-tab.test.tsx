@@ -381,3 +381,51 @@ describe("ScheduleFplTab — 버전 전환 잔류 (패턴 4)", () => {
     }
   });
 });
+
+describe("ScheduleFplTab — 이전 FPL 불러오기", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    postMock.mockReset();
+    putMock.mockReset();
+    setupMocks([]);
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => {
+      if (url.startsWith("/api/v1/operational-schedules/")) {
+        return Promise.resolve({
+          id: "sch-1",
+          aircraftId: "HL9609",
+          flightDate: "2026-08-05",
+          etd: "14:20:00",
+          crew: [{ role: "C", crewName: "NOW PIC" }],
+          departureHeliportId: "RKSS",
+          arrivalHeliportId: "RKPC",
+          flightRule: "V",
+        });
+      }
+      if (url === "/api/v1/flightplans") {
+        return Promise.resolve([
+          { ...FPL_ROW_V1, scheduleId: "old-1", regMark: "HL9610", flightRules: "V" },
+        ]);
+      }
+      return base(url);
+    });
+  });
+
+  test("빈 상태에서 같은 구간 이전 FPL 을 고르면 항로는 복사되고 호기·출발시간·기장·운항일은 현재 스케줄 값이 된다", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ScheduleFplTab scheduleId="sch-1" />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("fpl-load-previous-button")).toBeEnabled(),
+    );
+    await user.click(screen.getByTestId("fpl-load-previous-button"));
+    await user.click(await screen.findByTestId("fpl-previous-old-1"));
+
+    await waitFor(() => expect(textboxValue("Route")).toBe(FPL_ROW_V1.route));
+    expect(textboxValue("Remarks")).toBe(FPL_ROW_V1.remarks);
+    expect(textboxValue("Pilot in Command")).toBe("NOW PIC");
+    expect(comboboxText("Registration (REG)")).toContain("HL9609");
+    expect(textboxValue("Date of Flight (DOF)")).toBe("2026-08-05");
+    expect(timeValue("EOBT")).toBe("14:20");
+  });
+});

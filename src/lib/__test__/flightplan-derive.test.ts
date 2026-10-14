@@ -4,7 +4,10 @@ import {
   derivePilotInCommand,
   deriveFromWeightBalance,
   hasPicAssigned,
+  previousFlightplanCandidates,
+  currentFlightOverride,
 } from "@/lib/flightplan-derive";
+import type { Flightplan } from "@/services/flightplan";
 import type { Schedule, ScheduleCrew } from "@/services/schedule";
 import type { Aircraft } from "@/services/aircraft";
 import type { Crew } from "@/services/crew";
@@ -137,5 +140,71 @@ describe("hasPicAssigned", () => {
     ).toBe(false);
     expect(hasPicAssigned([])).toBe(false);
     expect(hasPicAssigned(undefined)).toBe(false);
+  });
+});
+
+describe("previousFlightplanCandidates", () => {
+  const fpl = (p: Partial<Flightplan>) => p as Flightplan;
+  const current = { scheduleId: "now", departure: "RKSS", destination: "RKBE" };
+
+  test("출발·도착이 같은 다른 스케줄만, 스케줄당 최신 버전 1건, 운항일 최신순", () => {
+    const list = [
+      fpl({ scheduleId: "a", version: 1, dof: "2026-09-01", departureAerodrome: "RKSS", destinationAerodrome: "RKBE", route: "OLD" }),
+      fpl({ scheduleId: "a", version: 2, dof: "2026-09-01", departureAerodrome: "RKSS", destinationAerodrome: "RKBE", route: "NEW" }),
+      fpl({ scheduleId: "b", version: 1, dof: "2026-09-05", departureAerodrome: "RKSS", destinationAerodrome: "RKBE" }),
+      fpl({ scheduleId: "c", version: 1, dof: "2026-09-09", departureAerodrome: "RKSS", destinationAerodrome: "RKPC" }),
+      fpl({ scheduleId: "now", version: 1, dof: "2026-09-10", departureAerodrome: "RKSS", destinationAerodrome: "RKBE" }),
+    ];
+    const result = previousFlightplanCandidates(list, current);
+    expect(result.map((f) => f.scheduleId)).toEqual(["b", "a"]);
+    expect(result[1].route).toBe("NEW");
+  });
+
+  test("최대 20건까지만 돌려준다", () => {
+    const list = Array.from({ length: 25 }, (_, i) =>
+      fpl({
+        scheduleId: `s${i}`,
+        dof: `2026-09-${String(i + 1).padStart(2, "0")}`,
+        departureAerodrome: "RKSS",
+        destinationAerodrome: "RKBE",
+      }),
+    );
+    const result = previousFlightplanCandidates(list, current);
+    expect(result).toHaveLength(20);
+    expect(result[0].scheduleId).toBe("s24");
+  });
+
+  test("현재 출발·도착을 모르면 후보 없음", () => {
+    expect(
+      previousFlightplanCandidates(
+        [fpl({ scheduleId: "a", departureAerodrome: "RKSS", destinationAerodrome: "RKBE" })],
+        { ...current, destination: undefined },
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("currentFlightOverride", () => {
+  test("호기·출발시각·운항일·비행규칙·기장을 현재 스케줄 값으로 준다", () => {
+    const schedule = {
+      aircraftId: "HL9610",
+      etd: "14:20:00",
+      flightDate: "2026-10-14",
+      flightRule: "V",
+      crew: [{ role: "C", crewName: "홍길동" }] as ScheduleCrew[],
+    } as Schedule;
+    expect(currentFlightOverride(schedule, [])).toEqual({
+      regMark: "HL9610",
+      departureTime: "14:20:00",
+      dof: "2026-10-14",
+      flightRules: "V",
+      pilotInCommand: "홍길동",
+    });
+  });
+
+  test("기장 미배정이면 이전 기장을 남기지 않도록 undefined 로 비운다", () => {
+    const override = currentFlightOverride({ aircraftId: "HL9610" } as Schedule, []);
+    expect(override).toHaveProperty("pilotInCommand", undefined);
+    expect({ pilotInCommand: "이전 기장", ...override }.pilotInCommand).toBeUndefined();
   });
 });

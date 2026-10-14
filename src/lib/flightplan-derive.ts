@@ -1,5 +1,5 @@
 import type { Schedule, ScheduleCrew } from "@/services/schedule";
-import type { FlightplanRequest } from "@/services/flightplan";
+import type { Flightplan, FlightplanRequest } from "@/services/flightplan";
 import type { Aircraft } from "@/services/aircraft";
 import type { Crew } from "@/services/crew";
 import type { WeightBalance } from "@/services/weight-balance";
@@ -105,4 +105,54 @@ export function hasPicAssigned(
   scheduleCrew: readonly ScheduleCrew[] | undefined | null
 ): boolean {
   return !!scheduleCrew?.some((c) => c.role === "C");
+}
+
+/** 이전 FPL 불러오기 목록 상한 */
+export const PREVIOUS_FPL_LIMIT = 20;
+
+/**
+ * 이전 FPL 불러오기 후보 — 출발·도착 비행장이 같은 다른 스케줄의 FPL.
+ * 스케줄당 최신 버전 1건만 남기고 운항일(dof) 최신순으로 최대 20건.
+ */
+export function previousFlightplanCandidates(
+  list: readonly Flightplan[],
+  current: {
+    scheduleId: string;
+    departure: string | undefined | null;
+    destination: string | undefined | null;
+  },
+): Flightplan[] {
+  if (!current.departure || !current.destination) return [];
+  const latest = new Map<string, Flightplan>();
+  for (const f of list) {
+    if (!f.scheduleId || f.scheduleId === current.scheduleId) continue;
+    if (
+      f.departureAerodrome !== current.departure ||
+      f.destinationAerodrome !== current.destination
+    )
+      continue;
+    const prev = latest.get(f.scheduleId);
+    if (!prev || (f.version ?? 0) > (prev.version ?? 0)) latest.set(f.scheduleId, f);
+  }
+  return [...latest.values()]
+    .sort((a, b) => (b.dof ?? "").localeCompare(a.dof ?? ""))
+    .slice(0, PREVIOUS_FPL_LIMIT);
+}
+
+/**
+ * 이전 FPL 을 복사할 때 현재 스케줄 값으로 덮는 항목 — 호기·출발시각·운항일·비행규칙·기장.
+ * 노선 운항은 항로가 같고 이 항목들만 바뀐다. 스케줄에 값이 없으면 이전 값을 남기지 않고 비운다.
+ */
+export function currentFlightOverride(
+  schedule: Schedule | undefined | null,
+  crewMaster: readonly Crew[] | undefined | null,
+): Partial<FlightplanRequest> {
+  const fromSchedule = deriveFromSchedule(schedule);
+  return {
+    regMark: fromSchedule.regMark,
+    departureTime: fromSchedule.departureTime,
+    dof: fromSchedule.dof,
+    flightRules: fromSchedule.flightRules,
+    pilotInCommand: derivePilotInCommand(schedule?.crew, crewMaster).pilotInCommand,
+  };
 }

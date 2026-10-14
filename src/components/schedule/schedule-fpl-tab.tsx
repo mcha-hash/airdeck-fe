@@ -38,6 +38,7 @@ import { SearchableCombobox } from "@/components/common/searchable-combobox";
 import { FormGrid } from "@/components/common/form-grid";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
+  type Flightplan,
   type FlightplanRequest,
   useUpsertFlightplan,
   useFlightplanVersions,
@@ -91,7 +92,9 @@ import {
   derivePilotInCommand,
   deriveFromWeightBalance,
   hasPicAssigned,
+  currentFlightOverride,
 } from "@/lib/flightplan-derive";
+import { PreviousFlightplanPicker } from "@/components/schedule/previous-flightplan-picker";
 import { L } from "@/lib/i18n/common";
 
 // file-metadata entityType: BE 합의 후 정식 enum 으로 이전 권장.
@@ -707,6 +710,35 @@ export function ScheduleFplTab({
     }
   };
 
+  // 이전 FPL 불러오기 — 노선 운항은 항로가 같으므로 이전 FPL 을 통째로 복사하고
+  // 호기·출발시각·운항일·비행규칙·기장만 현재 스케줄 값으로 덮는다. 저장은 사용자가 한다.
+  const handleLoadPrevious = (prev: Flightplan) => {
+    const copied: Record<string, unknown> = toFlightplanRequest(
+      prev as Record<string, unknown>,
+    );
+    delete copied.version;
+    setDirty(true);
+    setForm({
+      ...FLIGHTPLAN_DEFAULTS,
+      ...(copied as FlightplanRequest),
+      ...currentFlightOverride(scheduleQuery.data, crewListQuery.data),
+    });
+    toast.success(
+      t({
+        ko: `${prev.dof ?? ""} FPL을 불러왔습니다. 확인 후 저장하세요.`,
+        en: `Loaded the FPL from ${prev.dof ?? ""}. Review and save.`,
+      }),
+    );
+    if (!hasPicAssigned(scheduleQuery.data?.crew)) {
+      toast.warning(
+        t({
+          ko: "PIC 미배정 — 승무원 탭에서 PIC를 배정하면 기장이 채워집니다.",
+          en: "PIC not assigned — assign a PIC in the Crew tab to fill it in.",
+        }),
+      );
+    }
+  };
+
   // FPL 미생성 빈 상태 여부 — pending 완료 후, versions 빈 배열이고, 아직 dirty 하지 않을 때.
   const isEmptyState =
     !versionsQuery.isPending && sortedVersions.length === 0 && !dirty;
@@ -1299,6 +1331,15 @@ export function ScheduleFplTab({
               {t({ ko: "자동 채우기", en: "Auto-fill" })}
             </Button>
           )}
+          {!readOnly && !isEmptyState && (
+            <PreviousFlightplanPicker
+              scheduleId={scheduleId}
+              departure={sched?.departureHeliportId}
+              destination={sched?.arrivalHeliportId}
+              onPick={handleLoadPrevious}
+              disabled={scheduleQuery.isPending}
+            />
+          )}
 
           {/* PDF 첨부 파일 목록 — Popover (다운로드/삭제 버튼 필요) */}
           <Popover>
@@ -1449,6 +1490,17 @@ export function ScheduleFplTab({
                   )}
                   {t({ ko: "비행계획서 생성", en: "Create Flight Plan" })}
                 </Button>
+              )}
+              {!readOnly && (
+                <div className="mt-2">
+                  <PreviousFlightplanPicker
+                    scheduleId={scheduleId}
+                    departure={sched?.departureHeliportId}
+                    destination={sched?.arrivalHeliportId}
+                    onPick={handleLoadPrevious}
+                    disabled={scheduleQuery.isPending}
+                  />
+                </div>
               )}
             </div>
           </Card>
