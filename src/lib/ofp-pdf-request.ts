@@ -42,13 +42,9 @@ function ofpSkd(leg: OfpLegDraft, index: number): string {
   return time || "-";
 }
 
-/** draft + 계산결과 → OfpPdfRequest (header + legs[INPUT] + results[SUMMARY+DETAIL]). */
-export function buildOfpPdfRequest(
-  draft: OfpDraft,
-  calc: OfpCalcResult,
-  meta: OfpPdfMeta = {},
-): OfpPdfRequest {
-  const legs: OfpLegApi[] = draft.legs.map((l) => ({
+/** draft 레그 → BE OfpLeg(INPUT). PDF 요청과 OFP 입력값 저장(PUT /ofps/{id} legs) 공용. */
+export function draftToOfpLegs(draft: OfpDraft): OfpLegApi[] {
+  return draft.legs.map((l) => ({
     scheduleId: l.scheduleId,
     sector: l.label,
     rule: l.flightRule,
@@ -61,6 +57,15 @@ export function buildOfpPdfRequest(
     cargoKg: l.cargoKg,
     taxiFuelKg: l.taxiFuelKg,
   }));
+}
+
+/** draft + 계산결과 → OfpPdfRequest (header + legs[INPUT] + results[SUMMARY+DETAIL]). */
+export function buildOfpPdfRequest(
+  draft: OfpDraft,
+  calc: OfpCalcResult,
+  meta: OfpPdfMeta = {},
+): OfpPdfRequest {
+  const legs = draftToOfpLegs(draft);
 
   const results: LegResultApi[] = calc.legs.map((r) => ({
     sector: r.summary.label,

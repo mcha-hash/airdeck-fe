@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { scheduleKeys } from "./schedule";
-import { documentsKeys, type Document } from "./documents";
+import {
+  documentsKeys,
+  fetchDocumentGlobalList,
+  type Document,
+} from "./documents";
 import type { components } from "@/types/api";
 
 export type Ofp = components["schemas"]["OfpResponse"];
@@ -74,6 +78,38 @@ export async function confirmOfpPdf(
 // 반려 — 최신 temp 폐기 + 반려 사유 기록 (confirm 과 나란한 /pdf/reject, 문서 미저장).
 export async function rejectOfp(ofpId: string, reason: string): Promise<Ofp> {
   return apiClient.post<Ofp>(`${BASE}/${ofpId}/pdf/reject`, { reason });
+}
+
+/** 이전 OFP 불러오기 목록 상한 — 최근 OFP 이 건수만큼만 조회한다 (건마다 GET 1회). */
+export const RECENT_OFP_LIMIT = 20;
+
+// 최근 OFP — OFP 목록 API 가 없어 확정 저장 문서 목록에서 ofpId 를 최신순으로 뽑아 단건 조회한다.
+// 조회 실패한 건(삭제된 OFP 등)은 토스트 없이 건너뛴다.
+export async function fetchRecentOfps(excludeId?: string): Promise<Ofp[]> {
+  const docs = await fetchDocumentGlobalList("ofp");
+  const ids = [
+    ...new Set(
+      [...docs]
+        .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+        .map((d) => d.ofpId)
+        .filter((id): id is string => !!id && id !== excludeId),
+    ),
+  ].slice(0, RECENT_OFP_LIMIT);
+  const ofps = await Promise.all(
+    ids.map((id) =>
+      apiClient
+        .get<Ofp>(`${BASE}/${id}`, { skipErrorToast: true })
+        .catch(() => null),
+    ),
+  );
+  return ofps.filter((o): o is Ofp => o !== null);
+}
+
+export function useRecentOfps(excludeId: string | undefined) {
+  return useQuery<Ofp[]>({
+    queryKey: [...ofpKeys.all, "recent", excludeId ?? ""] as const,
+    queryFn: () => fetchRecentOfps(excludeId),
+  });
 }
 
 export function useOfp(id: string | null | undefined) {

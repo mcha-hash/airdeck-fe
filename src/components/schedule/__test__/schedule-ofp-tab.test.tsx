@@ -127,3 +127,61 @@ describe("ScheduleOfpTab — readOnly 누수", () => {
     await waitFor(() => expect(refuel.value).toBe("555"));
   });
 });
+
+describe("ScheduleOfpTab — 입력값 복원·이전 OFP 불러오기", () => {
+  beforeEach(() => {
+    getMock.mockReset();
+    postMock.mockReset();
+    putMock.mockReset();
+    setupMocks();
+  });
+
+  test("이 OFP 에 저장된 레그 입력값으로 표를 복원한다", async () => {
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) =>
+      url === "/api/v1/ofps/ofp-1"
+        ? Promise.resolve({
+            ...OFP,
+            legs: [{ scheduleId: "sch-1", sector: "RKSS - RKPC", refuelKg: 700, distanceNm: 40 }],
+          })
+        : base(url),
+    );
+    renderWithProviders(<ScheduleOfpTab scheduleId="sch-1" />);
+    await waitFor(async () => expect((await waitForLegTable())[0].value).toBe("700"));
+  });
+
+  test("구간 순서가 같은 이전 OFP 의 노선 고정값을 불러온다", async () => {
+    const user = userEvent.setup();
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => {
+      if (url === "/api/v1/documents/ofp/list") {
+        return Promise.resolve([
+          { ofpId: "other", createdAt: "2026-08-03T00:00:00Z" },
+          { ofpId: "old-1", createdAt: "2026-08-04T00:00:00Z" },
+        ]);
+      }
+      if (url === "/api/v1/ofps/other") {
+        return Promise.resolve({ id: "other", legs: [{ sector: "RKSS - RKBE", refuelKg: 1 }] });
+      }
+      if (url === "/api/v1/ofps/old-1") {
+        return Promise.resolve({
+          id: "old-1",
+          members: [{ flightDate: "2026-08-04" }],
+          legs: [{ sector: "RKSS - RKPC", refuelKg: 900, distanceNm: 55, pax: 9 }],
+        });
+      }
+      return base(url);
+    });
+    renderWithProviders(<ScheduleOfpTab scheduleId="sch-1" />);
+    await waitForLegTable();
+
+    await user.click(screen.getByTestId("ofp-load-previous-button"));
+    // 구간 순서가 다른 OFP(other)는 목록에서 빠진다
+    const pick = await screen.findByTestId("ofp-previous-old-1");
+    expect(screen.queryByTestId("ofp-previous-other")).not.toBeInTheDocument();
+    await user.click(pick);
+    await waitFor(() => expect(screen.getAllByRole("spinbutton")[0]).toHaveValue(900));
+    // 승객은 그날 값이라 복사하지 않는다 (스케줄 passengerCount=2 유지)
+    expect(screen.getAllByRole("spinbutton").some((el) => (el as HTMLInputElement).value === "9")).toBe(false);
+  });
+});

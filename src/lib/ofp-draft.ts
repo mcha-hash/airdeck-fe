@@ -16,6 +16,7 @@ import type { FlightRule, OfpCalcInput } from "./ofp-calc";
 import type { Aircraft } from "@/services/aircraft";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
+import type { components } from "@/types/api";
 
 // 현재 운영 fleet 은 AW139 단일. 추후 기종 다변화 시 스케줄/기체 마스터에서 도출.
 const DEFAULT_AIRCRAFT_TYPE = "AW139";
@@ -154,4 +155,78 @@ export function draftToCalcInput(draft: OfpDraft): OfpCalcInput {
       taxiFuelKg: l.taxiFuelKg,
     })),
   };
+}
+
+type SavedOfpLeg = components["schemas"]["OfpLeg"];
+
+const SAVED_TO_DRAFT = {
+  distanceNm: "distanceNm",
+  refuelKg: "refuelKg",
+  altitudeFt: "cruiseAltitudeFt",
+  groundSpeedKt: "groundSpeedKt",
+  taxiFuelKg: "taxiFuelKg",
+  groundTempC: "groundTempC",
+  pax: "pax",
+  cargoKg: "cargoKg",
+} as const;
+
+/** 노선 운항에서 매번 같은 값 — 이전 OFP 불러오기 대상. 승객·화물·지상온도는 그날 값이라 제외. */
+const ROUTE_FIELDS = ["distanceNm", "refuelKg", "altitudeFt", "groundSpeedKt", "taxiFuelKg"] as const;
+const ALL_FIELDS = Object.keys(SAVED_TO_DRAFT) as (keyof typeof SAVED_TO_DRAFT)[];
+
+/** 저장된 레그 입력값 중 정의된 숫자만 드래프트 필드로 옮긴다. */
+function pickNumbers(
+  s: SavedOfpLeg,
+  fields: readonly (keyof typeof SAVED_TO_DRAFT)[],
+): Partial<OfpLegDraft> {
+  const patch: Partial<OfpLegDraft> = {};
+  for (const f of fields) {
+    const v = s[f];
+    if (typeof v === "number") patch[SAVED_TO_DRAFT[f]] = v;
+  }
+  return patch;
+}
+
+/**
+ * 이 OFP 에 저장해 둔 입력값 복원 — 같은 스케줄 레그에 저장값을 덮는다.
+ * 운항종류는 스케줄(basic 탭) 정본을 미러링하는 읽기전용 값이라 복원하지 않는다.
+ */
+export function restoreSavedLegs(
+  draft: OfpDraft,
+  saved: readonly SavedOfpLeg[] | undefined | null,
+): OfpDraft {
+  if (!saved?.length) return draft;
+  return {
+    ...draft,
+    legs: draft.legs.map((l) => {
+      const s = saved.find((x) => x.scheduleId && x.scheduleId === l.scheduleId);
+      return s ? { ...l, ...pickNumbers(s, ALL_FIELDS) } : l;
+    }),
+  };
+}
+
+/**
+ * 이전 OFP 의 노선 고정값(거리·급유·운항고도·GS·TAXI)을 레그 순서대로 복사한다.
+ * 구간 순서가 완전히 같을 때만 복사하고, 아니면 null.
+ */
+export function copyRouteInputs(
+  draft: OfpDraft,
+  source: readonly SavedOfpLeg[] | undefined | null,
+): OfpDraft | null {
+  if (!source?.length || !sameSectors(draft, source)) return null;
+  return {
+    ...draft,
+    legs: draft.legs.map((l, i) => ({ ...l, ...pickNumbers(source[i], ROUTE_FIELDS) })),
+  };
+}
+
+/** 저장된 레그의 구간 순서가 드래프트와 같은지 (예: "RKSS - RKBE" → "RKBE - RKTV" …). */
+export function sameSectors(
+  draft: OfpDraft,
+  source: readonly SavedOfpLeg[],
+): boolean {
+  return (
+    source.length === draft.legs.length &&
+    source.every((s, i) => s.sector === draft.legs[i].label)
+  );
 }

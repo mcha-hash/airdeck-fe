@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,6 +40,9 @@ import { useAircraftDetail } from "@/services/aircraft";
 import {
   useOfp,
   useCreateOfp,
+  useUpdateOfp,
+  ofpKeys,
+  type Ofp,
   useConfirmOfpPdf,
   useRejectOfp,
   createOfpPdfPreview,
@@ -47,14 +51,17 @@ import {
 import {
   buildOfpDraft,
   draftToCalcInput,
+  restoreSavedLegs,
+  copyRouteInputs,
   type OfpDraft,
   type OfpLegDraft,
 } from "@/lib/ofp-draft";
-import { buildOfpPdfRequest } from "@/lib/ofp-pdf-request";
+import { buildOfpPdfRequest, draftToOfpLegs } from "@/lib/ofp-pdf-request";
 import { calculateOfp, type OfpLegResult } from "@/lib/ofp-calc";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
 import { safePdfFilename } from "@/lib/ofp-pdf";
 import { OfpLegTable, tip } from "@/components/schedule/ofp-leg-table";
+import { PreviousOfpPicker } from "@/components/schedule/previous-ofp-picker";
 import { L } from "@/lib/i18n/common";
 
 interface Props {
@@ -90,24 +97,49 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   const aircraftQuery = useAircraftDetail(sched?.aircraftId);
   const aircraft = aircraftQuery.data;
 
+  // 확정된 연결편의 tripId = ofpId. 다편(trip)은 리스트의 "연결편 확정"으로만 묶는다.
+  const tripOfpId = legs.find((s) => s.tripId)?.tripId;
+  // 단독 운항: 확정 없이 'PDF 작성' 시 즉석 생성한 OFP id (스케줄 trip refetch 전까지의 브릿지).
+  // no-ofpId 케이스는 탭 구조상 항상 단독편(legs=[sched]) 이므로 1-leg 자동 생성이 안전하다.
+  const [createdOfpId, setCreatedOfpId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setCreatedOfpId(null);
+  }, [scheduleId]);
+  const ofpId = tripOfpId ?? createdOfpId ?? undefined;
+  const queryClient = useQueryClient();
+  const createOfp = useCreateOfp();
+  const updateOfp = useUpdateOfp();
+  const ofpQuery = useOfp(ofpId);
+  const ofp = ofpQuery.data;
+  const confirmOfp = useConfirmOfpPdf();
+  const rejectOfp = useRejectOfp();
+
   const [draft, setDraft] = React.useState<OfpDraft | null>(null);
 
   // effect 에서 최신 legs 를 dep 없이 참조하기 위한 ref — legs 는 매 렌더 새 배열이라
   // dep 에 넣으면 재빌드 effect 가 편집 중에도 매번 실행됨.
   const legsRef = React.useRef(legs);
+  // 이 OFP 에 저장해 둔 레그 입력값 — 드래프트 빌드 시 복원 원천 (같은 이유로 ref).
+  const savedLegsRef = React.useRef(ofp?.legs);
   React.useEffect(() => {
     legsRef.current = legs;
+    savedLegsRef.current = ofp?.legs;
   });
 
   // 레그 집합(식별자 목록)이 바뀔 때만 드래프트 재빌드 — 사용자 편집 보존.
-  // 기체 제원 조회 중에는 빌드를 미룬다. 제원 없이 먼저 만들면 응답 도착 시 재빌드되어
+  // 기체 제원·저장된 OFP 조회 중에는 빌드를 미룬다. 먼저 만들면 응답 도착 시 재빌드되어
   // 그 사이 편집분이 날아간다.
   const legIdsKey = legs.map((s) => s.id).join(",");
   React.useEffect(() => {
     if (legsRef.current.length === 0) return;
-    if (aircraftQuery.isLoading) return;
-    setDraft(buildOfpDraft(legsRef.current, aircraft));
-  }, [scheduleId, legIdsKey, aircraft, aircraftQuery.isLoading]);
+    if (aircraftQuery.isLoading || ofpQuery.isLoading) return;
+    setDraft(
+      restoreSavedLegs(
+        buildOfpDraft(legsRef.current, aircraft),
+        savedLegsRef.current,
+      ),
+    );
+  }, [scheduleId, legIdsKey, aircraft, aircraftQuery.isLoading, ofpQuery.isLoading]);
 
   const updateLeg = (i: number, patch: Partial<OfpLegDraft>) => {
     if (readOnly) return;
@@ -140,21 +172,6 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   const specMissing =
     !!draft && (draft.dewKg === undefined || draft.mtowKg === undefined);
 
-  // 확정된 연결편의 tripId = ofpId. 다편(trip)은 리스트의 "연결편 확정"으로만 묶는다.
-  const tripOfpId = legs.find((s) => s.tripId)?.tripId;
-  // 단독 운항: 확정 없이 'PDF 작성' 시 즉석 생성한 OFP id (스케줄 trip refetch 전까지의 브릿지).
-  // no-ofpId 케이스는 탭 구조상 항상 단독편(legs=[sched]) 이므로 1-leg 자동 생성이 안전하다.
-  const [createdOfpId, setCreatedOfpId] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    setCreatedOfpId(null);
-  }, [scheduleId]);
-  const ofpId = tripOfpId ?? createdOfpId ?? undefined;
-  const createOfp = useCreateOfp();
-  const ofpQuery = useOfp(ofpId);
-  const ofp = ofpQuery.data;
-  const confirmOfp = useConfirmOfpPdf();
-  const rejectOfp = useRejectOfp();
-
   // 확정·저장된 문서의 전 버전 이력 (revision DESC). "저장본 (N)" 이력 Popover 원천.
   const savedListQuery = useDocumentList("ofp", ofpId);
   const savedDocs = savedListQuery.data ?? [];
@@ -180,6 +197,20 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   });
 
   const isEmptyState = legs.length === 0;
+
+  // 이전 OFP 불러오기 — 노선 운항(장기전세)은 거리·급유가 매번 같다. 목록에서 고른 OFP 의
+  // 노선 고정값을 복사한다 (목록은 구간 순서가 같은 것만 보여 준다).
+  const handleLoadPrevious = (prev: Ofp) => {
+    const copied = draft ? copyRouteInputs(draft, prev.legs) : null;
+    if (!copied) return;
+    setDraft(copied);
+    toast.success(
+      t({
+        ko: `이전 OFP(${prev.members?.[0]?.flightDate ?? ""})의 거리·급유·고도·GS·TAXI를 불러왔습니다.`,
+        en: `Loaded distance, fuel, altitude, GS and taxi from a previous OFP (${prev.members?.[0]?.flightDate ?? ""}).`,
+      }),
+    );
+  };
 
   // 확정 — 미리보기(POST /pdf)로 만들어진 최신 temp 를 previewUrl 로 지정해 document_file 에 저장.
   const handleConfirmPdf = async () => {
@@ -306,6 +337,13 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
 
         {!readOnly && !isEmptyState && (
           <div className="flex items-center gap-2">
+            {draft && (
+              <PreviousOfpPicker
+                draft={draft}
+                ofpId={ofpId}
+                onPick={handleLoadPrevious}
+              />
+            )}
             {(() => {
               const pdfDisabled =
                 !!calcError ||
@@ -550,7 +588,26 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                 t({ ko: "OFP 생성에 실패했습니다.", en: "Failed to create OFP." }),
               );
             }
+            // 방금 만든 OFP 를 현재 입력값과 함께 캐시에 넣어 둔다. 비워 두면 조회가 끝날 때
+            // 드래프트가 저장값(없음)으로 재빌드되어 입력 중이던 값이 날아간다.
+            queryClient.setQueryData<Ofp>(ofpKeys.detail(id), {
+              ...created,
+              legs: draftToOfpLegs(draft!),
+            });
             setCreatedOfpId(id);
+          }
+          // 입력값 저장 — 다음에 이 탭을 열거나 '이전 OFP 불러오기' 할 때의 원천.
+          // 저장 실패가 PDF 작성을 막지는 않는다.
+          try {
+            await updateOfp.mutateAsync({ id, body: { legs: draftToOfpLegs(draft!) } });
+          } catch (err) {
+            console.error(err);
+            toast.warning(
+              t({
+                ko: "OFP 입력값을 저장하지 못했습니다. PDF 작성은 계속합니다.",
+                en: "Could not save OFP inputs. Continuing with the PDF.",
+              }),
+            );
           }
           const calc = calculateOfp(draftToCalcInput(draft!));
           const body = buildOfpPdfRequest(draft!, calc, {

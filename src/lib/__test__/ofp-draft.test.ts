@@ -1,4 +1,10 @@
-import { buildOfpDraft, draftToCalcInput } from "../ofp-draft";
+import {
+  buildOfpDraft,
+  draftToCalcInput,
+  restoreSavedLegs,
+  copyRouteInputs,
+  type OfpDraft,
+} from "../ofp-draft";
 import type { Aircraft } from "@/services/aircraft";
 import type { Schedule } from "@/services/schedule";
 
@@ -117,5 +123,66 @@ describe("draftToCalcInput — 기체 제원 미확정 시 계산 차단", () =>
     const input = draftToCalcInput(draft);
     expect(input.sowKg).toBe(draft.sowKg);
     expect(input.mtowKg).toBe(6400);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 저장 입력값 복원 / 이전 OFP 노선 고정값 복사
+// ─────────────────────────────────────────────────────────────────────────────
+
+function twoLegDraft(): OfpDraft {
+  const draft = buildOfpDraft([
+    { id: "A", aircraftId: "HL9609", flightDate: "2026-10-14", etd: "09:00:00", departureHeliportId: "RKSS", arrivalHeliportId: "RKBE", passengerCount: 3 },
+    { id: "B", aircraftId: "HL9609", flightDate: "2026-10-14", etd: "10:00:00", departureHeliportId: "RKBE", arrivalHeliportId: "RKSS", passengerCount: 0 },
+  ] as unknown as Schedule[]);
+  return draft;
+}
+
+describe("restoreSavedLegs", () => {
+  test("같은 스케줄 레그에 저장한 입력값을 모두 되돌린다 (운항종류 제외)", () => {
+    const restored = restoreSavedLegs(twoLegDraft(), [
+      { scheduleId: "B", rule: "I", distanceNm: 30, refuelKg: 0, altitudeFt: 2500, groundTempC: 20, groundSpeedKt: 120, pax: 5, cargoKg: 10, taxiFuelKg: 0 },
+    ]);
+    expect(restored.legs[0].distanceNm).toBe(0); // 저장값 없는 레그는 그대로
+    expect(restored.legs[1]).toMatchObject({
+      distanceNm: 30,
+      cruiseAltitudeFt: 2500,
+      groundTempC: 20,
+      groundSpeedKt: 120,
+      pax: 5,
+      cargoKg: 10,
+      flightRule: "V",
+    });
+  });
+
+  test("저장값이 없으면 드래프트를 그대로 돌려준다", () => {
+    const draft = twoLegDraft();
+    expect(restoreSavedLegs(draft, [])).toBe(draft);
+  });
+});
+
+describe("copyRouteInputs", () => {
+  const prev = [
+    { sector: "RKSS - RKBE", distanceNm: 30, refuelKg: 1150, altitudeFt: 3000, groundSpeedKt: 130, taxiFuelKg: 45, pax: 9, cargoKg: 50, groundTempC: 30 },
+    { sector: "RKBE - RKSS", distanceNm: 30, refuelKg: 0, altitudeFt: 3000, groundSpeedKt: 130, taxiFuelKg: 0, pax: 9, cargoKg: 50, groundTempC: 30 },
+  ];
+
+  test("구간 순서가 같으면 거리·급유·고도·GS·TAXI 만 복사하고 승객·화물·지상온도는 유지", () => {
+    const copied = copyRouteInputs(twoLegDraft(), prev)!;
+    expect(copied.legs[0]).toMatchObject({
+      distanceNm: 30,
+      refuelKg: 1150,
+      cruiseAltitudeFt: 3000,
+      groundSpeedKt: 130,
+      taxiFuelKg: 45,
+      pax: 3,
+      cargoKg: 0,
+      groundTempC: 15,
+    });
+  });
+
+  test("구간 순서나 개수가 다르면 null", () => {
+    expect(copyRouteInputs(twoLegDraft(), [prev[1], prev[0]])).toBeNull();
+    expect(copyRouteInputs(twoLegDraft(), [prev[0]])).toBeNull();
   });
 });
