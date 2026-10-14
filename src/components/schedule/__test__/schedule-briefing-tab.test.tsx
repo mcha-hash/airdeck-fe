@@ -210,3 +210,73 @@ describe("ScheduleBriefingTab — 버전 전환 잔류 (패턴 4)", () => {
     expect(screen.getByDisplayValue(V1.specialInstructions)).toBeInTheDocument();
   });
 });
+
+describe("ScheduleBriefingTab — NOTAM 선택 첨부", () => {
+  const NOTAMS = [
+    {
+      notamNo: "A0001/26",
+      location: "RKSS",
+      fullText: "A0001/26 NOTAMN\nQ) RKRR/QMRLC/IV/NBO/A/000/999/\nE) RWY 14L CLSD",
+      ecode: "RWY 14L CLSD",
+      conflict: true,
+    },
+    {
+      notamNo: "A0002/26",
+      location: "RKPC",
+      fullText: "A0002/26 NOTAMN\nQ) RKRR/QLRAS/IV/M/A/000/999/\nE) TWY LGT U/S",
+      ecode: "TWY LGT U/S",
+      conflict: true,
+    },
+  ];
+
+  beforeEach(() => {
+    getMock.mockReset();
+    postMock.mockReset();
+    localStorage.clear();
+    getMock.mockImplementation((url: string) => {
+      if (url.startsWith("/api/v1/operational-schedules/")) {
+        return Promise.resolve({
+          id: "sch-1",
+          flightDate: "2026-08-05",
+          departureHeliportId: "RKSS",
+          arrivalHeliportId: "RKPC",
+          etd: "09:00",
+          eta: "10:00",
+        });
+      }
+      if (url.includes("/heliports")) {
+        return Promise.resolve([
+          { heliportCode: "RKSS", latitude: 37.55, longitude: 126.8 },
+          { heliportCode: "RKPC", latitude: 33.5, longitude: 126.49 },
+        ]);
+      }
+      if (url.includes("/flightplans/") || url.includes("/aircrafts/")) {
+        return Promise.reject(Object.assign(new Error("Not Found"), { status: 404 }));
+      }
+      return Promise.resolve([]);
+    });
+    postMock.mockImplementation((url: string) =>
+      url.includes("/aip/notam/route")
+        ? Promise.resolve(NOTAMS)
+        : Promise.resolve({ id: "brief-1", version: 1 }),
+    );
+  });
+
+  test("경로 NOTAM 이 기본 전부 체크로 나오고, 해제한 선택은 다시 열어도 유지된다", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWithProviders(<ScheduleBriefingTab scheduleId="sch-1" />);
+
+    const first = await screen.findByTestId("briefing-notam-A0001/26");
+    const second = screen.getByTestId("briefing-notam-A0002/26");
+    expect(first).toBeChecked();
+    expect(second).toBeChecked();
+
+    await user.click(second);
+    expect(second).not.toBeChecked();
+
+    unmount();
+    renderWithProviders(<ScheduleBriefingTab scheduleId="sch-1" />);
+    expect(await screen.findByTestId("briefing-notam-A0001/26")).toBeChecked();
+    expect(screen.getByTestId("briefing-notam-A0002/26")).not.toBeChecked();
+  });
+});

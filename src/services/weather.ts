@@ -533,11 +533,12 @@ export function useNotamRoute(
   points: NotamRoutePoint[],
   enabled: boolean,
   corridorNm: number = NOTAM_CORRIDOR_NM,
+  flightRule?: "V" | "I",
 ) {
   return useQuery<NotamRouteItem[]>({
-    queryKey: notamRouteKeys.route(date ?? "", corridorNm, points),
+    queryKey: [...notamRouteKeys.route(date ?? "", corridorNm, points), flightRule ?? ""],
     queryFn: () =>
-      fetchNotamRoute({ date: date as string, corridorNm, points }),
+      fetchNotamRoute({ date: date as string, corridorNm, flightRule, points }),
     enabled: enabled && Boolean(date) && points.length >= 2,
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,

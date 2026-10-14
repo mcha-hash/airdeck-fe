@@ -36,6 +36,8 @@ import {
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Tooltip,
   TooltipContent,
@@ -60,10 +62,11 @@ import { useFlightplan } from "@/services/flightplan";
 import { useAircraftDetail } from "@/services/aircraft";
 import {
   fetchAirportWeather,
-  fetchNotamRoute,
+  useNotamRoute,
   kstDateTime,
   ENROUTE_WEATHER_STATIONS,
   BRIEFING_NOTAM_CORRIDOR_NM,
+  type NotamRouteItem,
   type NotamRoutePoint,
 } from "@/services/weather";
 import { useHeliportList } from "@/services/heliport";
@@ -75,6 +78,10 @@ import {
   saveBriefingCharts,
   type ChartImages,
 } from "@/lib/briefing-chart-store";
+import {
+  loadExcludedNotams,
+  saveExcludedNotams,
+} from "@/lib/briefing-notam-store";
 import { collectTripLegs } from "@/lib/trip-legs";
 import {
   belowCruiseOnly,
@@ -88,6 +95,7 @@ import {
 import { buildIcaoFplMessage } from "@/lib/flightplan-icao";
 import { mergePdfBlobs, safePdfFilename } from "@/lib/pdf-utils";
 import { PdfPreviewDialog } from "@/components/common/pdf-preview-dialog";
+import type { BriefingPdfNotam } from "@/components/schedule/briefing-pdf-document";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
   RISK_LEVEL,
@@ -105,6 +113,31 @@ interface Props {
 // BE BriefingSheetRequest.riskLevel enum = LOW/MEDIUM/HIGH (CRITICAL 미지원).
 // RISK_LEVEL 상수엔 CRITICAL 도 있으나 배지 표시용 — 입력 드롭다운은 BE 가 받는 3종으로 제한.
 const BRIEFING_RISK_LEVELS = ["LOW", "MEDIUM", "HIGH"] as const;
+
+/**
+ * 경로 저촉 NOTAM 응답 → 브리핑 항목 (탭 선택 목록·PDF 공용).
+ * 시간 필터는 BE 판정 ②가 이미 했으므로 다시 걸지 않는다. 대신 네 단계로 줄인다:
+ * 취소·교체분 제거 → 참고(저촉 아님) 제거 → 순항고도 초과 제외 → 동일 본문 재발행분 접기.
+ * BE 는 거리로만 목록을 만들어 실측 204건이 오는데(RKSS→RKPC), 이를 거치면
+ * 브리핑에 실을 만한 20여 건이 된다. 정렬은 BE 가 안 해서 FE 기준으로 세운다.
+ */
+function toBriefingNotams(
+  routeNotams: NotamRouteItem[],
+  cruisingLevel: string | undefined | null,
+): BriefingPdfNotam[] {
+  const dedupe = dedupeNotamBody(
+    belowCruiseOnly(
+      conflictingOnly(inForceNotams(routeNotams)),
+      cruisingLevelToFL(cruisingLevel),
+    ),
+  );
+  return dedupe.items.sort(compareNotamRoute).map((n) => ({
+    icaoCode: n.location ?? "",
+    label: undefined,
+    ...summarizeAipNotam(n),
+    dupCount: dedupe.counts.get(n.notamNo ?? "") ?? 1,
+  }));
+}
 
 /** 차트 이미지 업로드 슬롯 — 파일 선택 또는 클립보드 붙여넣기(캡처) → data URL. */
 function ChartUploadSlot({
@@ -253,6 +286,54 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
   // NOTAM 경로 저촉 조회에 출발·도착 좌표가 필요하다(코드만으론 안 됨).
   const heliportsQuery = useHeliportList({});
 
+  // 브리핑 대상 레그 — 연결편이면 trip 전체(legSequence 순), 단독편이면 이 스케줄 1건.
+  const briefingLegs = tripLegs.length > 0 ? tripLegs : sched ? [sched] : [];
+
+  // 비행규칙 — V/I 만 BE 에 넘겨 계기·시계 전용 NOTAM 을 거른다. 혼합(Y/Z)·미상은 전부 포함.
+  const flightRule = (fplQuery.data?.flightRules ?? sched?.flightRule ?? "").toUpperCase();
+  const notamFlightRule = flightRule === "V" || flightRule === "I" ? flightRule : undefined;
+
+  // NOTAM 경로 저촉 조회 지점 — 레그 순서대로 출발 → (경유) → 도착 좌표.
+  // 좌표가 없으면 그 지점은 건너뛴다.
+  const notamPoints: NotamRoutePoint[] = [];
+  for (const [i, leg] of briefingLegs.entries()) {
+    const depPoint = toRoutePoint(leg.departureHeliportId, heliportsQuery.data ?? []);
+    const arrPoint = toRoutePoint(leg.arrivalHeliportId, heliportsQuery.data ?? []);
+    const prev = notamPoints[notamPoints.length - 1];
+    // 연결편 경유지 — 앞 레그의 착륙지와 같은 지점이면 한 점으로 합쳐 이륙 시각만 덧쓴다.
+    if (i > 0 && depPoint && prev && prev.code === depPoint.code) {
+      prev.takeoffTime = kstDateTime(leg.flightDate, leg.etd);
+    } else if (depPoint) {
+      notamPoints.push({
+        code: depPoint.code,
+        latitude: depPoint.lat,
+        longitude: depPoint.lon,
+        takeoffTime: kstDateTime(leg.flightDate, leg.etd),
+      });
+    }
+    if (arrPoint) {
+      notamPoints.push({
+        code: arrPoint.code,
+        latitude: arrPoint.lat,
+        longitude: arrPoint.lon,
+        landingTime: kstDateTime(leg.flightDate, leg.eta),
+      });
+    }
+  }
+
+  // NOTAM 경로 저촉 조회(POST /aip/notam/route) — BE 가 항로 회랑·시각·항목 3조건으로
+  // 판정한 결과. 탭에서 목록으로 보여주고, 사용자가 체크한 것만 PDF 에 싣는다.
+  const notamQuery = useNotamRoute(
+    sched?.flightDate,
+    notamPoints,
+    anchorResolved,
+    BRIEFING_NOTAM_CORRIDOR_NM,
+    notamFlightRule,
+  );
+  const briefingNotams = notamQuery.data
+    ? toBriefingNotams(notamQuery.data, fplQuery.data?.cruisingLevel)
+    : [];
+
   // PDF 미리보기·업로드 — /documents/briefing-sheet (briefingKey 기준)
   const uploadMutation = useUploadDocument("briefing-sheet");
   const [previewOpen, setPreviewOpen] = React.useState(false);
@@ -320,6 +401,13 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     if (briefingKey) void saveBriefingCharts(briefingKey, next);
   };
 
+  // PDF 에서 뺄 NOTAM 번호 — 기본은 전부 첨부. 브리핑 문서 키별로 브라우저에 보관한다.
+  const [excludedNotams, setExcludedNotams] = React.useState<string[]>([]);
+  const updateExcludedNotams = (next: string[]) => {
+    setExcludedNotams(next);
+    if (briefingKey) saveExcludedNotams(briefingKey, next);
+  };
+
   // scheduleId·문서 키 변경 시 폼·상태 즉시 리셋 — 이전 스케줄/문서 데이터 누수 방지.
   // (앵커가 뒤늦게 1편째로 바뀌면 폼이 다른 문서를 대상으로 남는 것을 막는다)
   React.useEffect(() => {
@@ -331,11 +419,13 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     // charts 는 BE hydrate 대상이 아니다. 여기서 비우지 않으면 이전 스케줄에 첨부한 차트가
     // 남아 다음 스케줄의 브리핑 PDF 에 그대로 임베드·업로드된다. 비운 뒤 아래 effect 가 복원.
     setCharts(EMPTY_CHARTS);
+    setExcludedNotams([]);
   }, [scheduleId, briefingKey]);
 
   // 브라우저에 보관해 둔 이 문서의 차트 복원
   React.useEffect(() => {
     if (!briefingKey) return;
+    setExcludedNotams(loadExcludedNotams(briefingKey));
     let cancelled = false;
     void loadBriefingCharts(briefingKey).then((saved) => {
       if (!cancelled && saved) setCharts(saved);
@@ -873,6 +963,139 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   </div>
                 </div>
 
+                {/* 경로 NOTAM — 체크한 항목만 PDF §5 에 첨부 (기본 전부 체크) */}
+                <div
+                  className="rounded-lg border bg-card p-4 space-y-3"
+                  data-testid="briefing-notam-section"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-primary" />
+                      {t({ ko: "NOTAM 첨부", en: "NOTAM Attachments" })}
+                      {briefingNotams.length > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="text-xs font-mono text-muted-foreground"
+                        >
+                          {briefingNotams.filter((n) => !excludedNotams.includes(n.notamId)).length}
+                          {" / "}
+                          {briefingNotams.length}
+                        </Badge>
+                      )}
+                    </h3>
+                    {briefingNotams.length > 0 && (
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs"
+                          onClick={() => updateExcludedNotams([])}
+                        >
+                          {t({ ko: "전체 선택", en: "Select all" })}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs"
+                          onClick={() =>
+                            updateExcludedNotams(briefingNotams.map((n) => n.notamId))
+                          }
+                        >
+                          {t({ ko: "전체 해제", en: "Clear all" })}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t({
+                      ko: "운항 경로에 저촉되는 NOTAM 중 체크한 항목만 PDF에 포함됩니다. 선택은 이 PC의 브라우저에 자동 저장됩니다(다른 PC·사용자에게는 보이지 않음).",
+                      en: "Only the checked NOTAMs on the flight route are included in the PDF. Your selection is saved automatically in this browser (not visible on other PCs or to other users).",
+                    })}
+                  </p>
+                  {notamPoints.length < 2 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t({
+                        ko: "출발·도착 헬기장 좌표가 없어 NOTAM을 조회할 수 없습니다.",
+                        en: "NOTAMs cannot be fetched without departure/arrival heliport coordinates.",
+                      })}
+                    </p>
+                  ) : notamQuery.isPending ? (
+                    <div className="space-y-2">
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  ) : notamQuery.isError ? (
+                    <p className="text-sm text-destructive">
+                      {t({ ko: "NOTAM 조회에 실패했습니다.", en: "Failed to load NOTAMs." })}
+                    </p>
+                  ) : briefingNotams.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t({
+                        ko: "경로에 저촉되는 NOTAM이 없습니다.",
+                        en: "No NOTAMs affect this route.",
+                      })}
+                    </p>
+                  ) : (
+                    <ScrollArea className="rounded-md border [&>[data-slot=scroll-area-viewport]]:max-h-80">
+                      <ul className="divide-y">
+                        {briefingNotams.map((n) => (
+                          <li key={n.notamId}>
+                            {/* relative — Checkbox 의 숨은 absolute input 이 ScrollArea 밖(탭 루트)을 기준 삼아
+                                  잘린 목록 높이만큼 페이지 아래 공백을 만드는 것을 막는다. */}
+                            <label className="relative flex cursor-pointer items-start gap-2 p-2 hover:bg-muted/50">
+                              <Checkbox
+                                className="mt-0.5"
+                                checked={!excludedNotams.includes(n.notamId)}
+                                onCheckedChange={(v) =>
+                                  updateExcludedNotams(
+                                    v === true
+                                      ? excludedNotams.filter((id) => id !== n.notamId)
+                                      : [...excludedNotams, n.notamId],
+                                  )
+                                }
+                                data-testid={`briefing-notam-${n.notamId}`}
+                              />
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="flex items-start gap-2">
+                                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                                    <span className="font-mono text-xs font-semibold">
+                                      {n.location ? `${n.location} · ` : ""}
+                                      {n.notamId}
+                                    </span>
+                                    {n.category && (
+                                      <span className="text-xs text-muted-foreground truncate">
+                                        {n.category}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      "text-xs h-5 px-1.5 shrink-0",
+                                      n.level === "warn"
+                                        ? "bg-destructive/10 text-destructive border-destructive/20"
+                                        : "bg-info/10 text-info border-info/20",
+                                    )}
+                                  >
+                                    {n.level === "warn"
+                                      ? t({ ko: "경고", en: "WARN" })
+                                      : t({ ko: "정보", en: "INFO" })}
+                                  </Badge>
+                                </div>
+                                <p className="text-xs text-foreground line-clamp-2">
+                                  {n.text}
+                                </p>
+                              </div>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </ScrollArea>
+                  )}
+                </div>
+
                 {/* 위험 평가 카드 — 위험 등급 + 위험 평가 텍스트 */}
                 <div className="rounded-lg border bg-card p-4 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -986,8 +1209,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
         })}
         generateBlob={async () => {
           const fpl = fplQuery.data;
-          // PDF 대상 레그 — 연결편이면 trip 전체(legSequence 순), 단독편이면 이 스케줄 1건.
-          const pdfLegs = tripLegs.length > 0 ? tripLegs : sched ? [sched] : [];
+          const pdfLegs = briefingLegs;
           // 구간·기상·NOTAM 은 trip 전체 기준 — 출발지는 1편째, 도착지는 마지막 레그.
           const depHeli = pdfLegs[0]?.departureHeliportId;
           const arrHeli = pdfLegs[pdfLegs.length - 1]?.arrivalHeliportId;
@@ -1062,69 +1284,19 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             return [...result, ...enroute];
           };
 
-          // 비행규칙 — V/I 만 BE 에 넘겨 계기·시계 전용 NOTAM 을 거른다. 혼합(Y/Z)·미상은 전부 포함.
-          const rule = (fpl?.flightRules ?? sched?.flightRule ?? "").toUpperCase();
-          const notamFlightRule = rule === "V" || rule === "I" ? rule : undefined;
-
-          // NOTAM 경로 저촉 조회 지점 — 레그 순서대로 출발 → (경유) → 도착 좌표.
-          // 좌표가 없으면 그 지점은 건너뛴다.
-          const notamPoints: NotamRoutePoint[] = [];
-          for (const [i, leg] of pdfLegs.entries()) {
-            const depPoint = toRoutePoint(leg.departureHeliportId, heliports);
-            const arrPoint = toRoutePoint(leg.arrivalHeliportId, heliports);
-            const prev = notamPoints[notamPoints.length - 1];
-            // 연결편 경유지 — 앞 레그의 착륙지와 같은 지점이면 한 점으로 합쳐 이륙 시각만 덧쓴다.
-            if (i > 0 && depPoint && prev && prev.code === depPoint.code) {
-              prev.takeoffTime = kstDateTime(leg.flightDate, leg.etd);
-            } else if (depPoint) {
-              notamPoints.push({
-                code: depPoint.code,
-                latitude: depPoint.lat,
-                longitude: depPoint.lon,
-                takeoffTime: kstDateTime(leg.flightDate, leg.etd),
-              });
-            }
-            if (arrPoint) {
-              notamPoints.push({
-                code: arrPoint.code,
-                latitude: arrPoint.lat,
-                longitude: arrPoint.lon,
-                landingTime: kstDateTime(leg.flightDate, leg.eta),
-              });
-            }
-          }
-
-          // 기상(METAR/TAF)·NOTAM 외부 API 병렬 조회 — 실패해도 PDF 는 "-" 로 생성.
-          // NOTAM 은 경로 저촉 조회(POST /aip/notam/route) — BE 가 항로 회랑·시각·항목
-          // 3조건으로 판정한 결과만 받는다. 기존의 "수도권 고정 4개 공항" 근사를 대체.
+          // 기상(METAR/TAF) 조회 — 실패해도 PDF 는 "-" 로 생성. NOTAM 목록이 아직 없으면
+          // (조회 중·실패) 여기서 한 번 더 받는다. 탭에서 체크 해제한 NOTAM 은 뺀다.
           const [weather, routeNotams] = await Promise.all([
             fetchWeather(),
-            notamPoints.length >= 2 && sched?.flightDate
-              ? fetchNotamRoute({
-                  date: sched.flightDate,
-                  corridorNm: BRIEFING_NOTAM_CORRIDOR_NM,
-                  flightRule: notamFlightRule,
-                  points: notamPoints,
-                }).catch(() => null)
-              : Promise.resolve(null),
+            notamQuery.data ??
+              (notamPoints.length >= 2 && sched?.flightDate
+                ? notamQuery.refetch().then((r) => r.data ?? null)
+                : Promise.resolve(null)),
           ]);
-
-          // 시간 필터는 BE 판정 ②가 이미 했으므로 다시 걸지 않는다. 대신 세 단계로 줄인다:
-          // 취소·교체분 제거 → 참고(저촉 아님) 제거 → 동일 본문 재발행분 접기.
-          // BE 는 거리로만 목록을 만들어 실측 204건이 오는데(RKSS→RKPC), 이 셋을 거치면
-          // 브리핑에 실을 만한 20여 건이 된다. 정렬은 BE 가 안 해서 FE 기준으로 세운다.
-          const notamDedupe = dedupeNotamBody(
-            belowCruiseOnly(
-              conflictingOnly(inForceNotams(routeNotams ?? [])),
-              cruisingLevelToFL(fpl?.cruisingLevel),
-            ),
-          );
-          const notams = notamDedupe.items.sort(compareNotamRoute).map((n) => ({
-            icaoCode: n.location ?? "",
-            label: undefined,
-            ...summarizeAipNotam(n),
-            dupCount: notamDedupe.counts.get(n.notamNo ?? "") ?? 1,
-          }));
+          const notams = toBriefingNotams(
+            routeNotams ?? [],
+            fpl?.cruisingLevel,
+          ).filter((n) => !excludedNotams.includes(n.notamId));
 
           // ATS FPL 전문(raw ICAO Doc4444) — FPL 데이터 + schedule + 항공기 모델 조립
           const fplMessage = buildIcaoFplMessage({
