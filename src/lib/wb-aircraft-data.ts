@@ -3,7 +3,7 @@
 //
 // 검증된 정확값:
 // - BEW 시트 (sheet9) row 7~12 의 C(kg) / G(arm IN) 컬럼
-// - 각 manifest 시트 (sheet1=HL9609/9610 11석, sheet3=HL9487, sheet4=HL9698) 의 F열 (Arm IN)
+// - 각 manifest 시트 (sheet1=HL9609/9610 11석, sheet4=HL9698) 의 F열 (Arm IN)
 // - 7석 변형 (sheet2 hidden) → BEW!row31/32 참조하나 해당 row 비어있음 → 운영 데이터 미완성 상태
 //   → 본 코드에서 7석 variant 제외. BEW 입력 후 추가 권장.
 //
@@ -110,32 +110,6 @@ export const AW139_VARIANTS: AircraftVariant[] = [
       paxFwd: 134.5,
       paxMid: 188.5,
       paxAft: 220.5,
-      baggage: 283.5,
-      fuel: 245.0,
-    },
-    maxGrossWeightKg: 6400,
-    maxBaggageKg: 200,
-    cgLimitForwardIn: CG_FWD_PLACEHOLDER,
-    cgLimitAftIn: CG_AFT_PLACEHOLDER,
-    cgEnvelope: CG_ENVELOPE_6400KG,
-  },
-
-  // ─── HL9487 (6석 — PAX FWD 없음, MID 2석 + AFT 4석) ───────────────────────
-  // BEW: BEW!row7 → 4726 kg, 208.5082689 IN
-  // Stations: sheet3 F열 (Cockpit=111, MID=186.0, AFT=219.0, Bag=283.5, Fuel=245)
-  // ※ PAX FWD 행 자체가 sheet3 에 없음
-  {
-    id: "HL9487-6",
-    regMark: "HL9487",
-    variantLabel: { ko: "6석 (VIP)", en: "6 seats (VIP)" },
-    seats: { fwd: 0, mid: 2, aft: 4 },
-    basicEmptyWeightKg: 4726,
-    basicEmptyArmIn: 208.51,
-    stations: {
-      cockpit: 111.0,
-      paxFwd: 0, // 미사용
-      paxMid: 186.0,
-      paxAft: 219.0,
       baggage: 283.5,
       fuel: 245.0,
     },

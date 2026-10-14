@@ -511,7 +511,7 @@ export function WbManifestCalculator({
           )}
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-          {/* PAX FWD — 좌석이 있을 때만 표시 (HL9487 / HL9698 등 6석 변형은 FWD 없음).
+          {/* PAX FWD — 좌석이 있을 때만 표시 (HL9698 등 6석 변형은 FWD 없음).
               Radix Select 는 controlled value 와 SelectItem mount race 로 onValueChange("")
               자동 호출 → state 0 으로 reset 되는 known issue 가 있어 Input 으로 통일. */}
           {variant.seats.fwd > 0 && (

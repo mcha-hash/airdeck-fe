@@ -39,7 +39,7 @@ describe("getVariantByReg", () => {
     expect(result[0].id).toBe("HL9609-11");
   });
 
-  test.each(["HL9609", "HL9610", "HL9487", "HL9698"])(
+  test.each(["HL9609", "HL9610", "HL9698"])(
     "%s 는 현재 정확히 1개 variant 와 매칭된다 (7석 variant 미도입 상태)",
     (regMark) => {
       expect(getVariantByReg(regMark)).toHaveLength(1);
@@ -131,9 +131,9 @@ describe("AW139_VARIANTS 데이터 무결성", () => {
     },
   );
 
-  // ─── PAX FWD 좌석 없는 6석 VIP variant (HL9487 / HL9698) ──────────────────
+  // ─── PAX FWD 좌석 없는 6석 VIP variant (HL9698) ──────────────────
   describe("6석 VIP variant (PAX FWD 좌석 없음)", () => {
-    test.each(["HL9487-6", "HL9698-6"])(
+    test.each(["HL9698-6"])(
       "%s: seats.fwd = 0 이고 stations.paxFwd = 0 이다",
       (id) => {
         const variant = getVariant(id);
@@ -155,12 +155,6 @@ describe("AW139_VARIANTS 데이터 무결성", () => {
       const v = getVariant("HL9610-11");
       expect(v?.basicEmptyWeightKg).toBe(4657);
       expect(v?.basicEmptyArmIn).toBeCloseTo(208.48, 2);
-    });
-
-    test("HL9487-6: BEW 4726kg / arm 208.51 IN (원본 208.5082689 반올림)", () => {
-      const v = getVariant("HL9487-6");
-      expect(v?.basicEmptyWeightKg).toBe(4726);
-      expect(v?.basicEmptyArmIn).toBeCloseTo(208.51, 2);
     });
 
     test("HL9698-6: BEW 4883.5kg / arm 208.88 IN (원본 208.878346 반올림), MTOW 7000kg", () => {

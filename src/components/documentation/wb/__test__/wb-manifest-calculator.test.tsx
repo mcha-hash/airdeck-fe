@@ -403,7 +403,7 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
 
 // ─── variant 전환 시 clamp + FWD→MID 재배치 ─────────────────────────────────
 // 기본 variant HL9609-11: seats = { fwd:4, mid:3, aft:4 }
-// 6석 VIP HL9487-6:      seats = { fwd:0, mid:2, aft:4 }
+// 6석 VIP HL9698-6:      seats = { fwd:0, mid:2, aft:4 }
 describe("WbManifestCalculator — variant 전환 clamp + FWD→MID 재배치", () => {
   beforeEach(() => {
     getMock.mockReset();
@@ -452,7 +452,7 @@ describe("WbManifestCalculator — variant 전환 clamp + FWD→MID 재배치", 
     await waitFor(() => expect(findTrigger("PAX AFT")).toHaveValue(3));
   });
 
-  // HL9609(11석, FWD=2) → HL9487(6석 VIP, FWD 0석): FWD 2명 → MID 빈자리로 이동
+  // HL9609(11석, FWD=2) → HL9698(6석 VIP, FWD 0석): FWD 2명 → MID 빈자리로 이동
   test("11석→6석 VIP 전환 시 FWD 인원이 MID 빈자리로 이동된다", async () => {
     const user = userEvent.setup();
     renderWithProviders(<WbManifestCalculator />);
@@ -472,9 +472,9 @@ describe("WbManifestCalculator — variant 전환 clamp + FWD→MID 재배치", 
 
     await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(2));
 
-    // HL9487(6석 VIP, FWD=0, MID=2, AFT=4) 탭으로 전환
-    const hl9487Tab = screen.getByRole("tab", { name: /HL9487/i });
-    await user.click(hl9487Tab);
+    // HL9698(6석 VIP, FWD=0, MID=2, AFT=4) 탭으로 전환
+    const hl9698Tab = screen.getByRole("tab", { name: /HL9698/i });
+    await user.click(hl9698Tab);
 
     // 6석 VIP 는 PAX FWD 입력 필드가 숨겨지므로 MID/AFT 만 확인.
     // FWD 2명 → MID 빈자리(2-1=1)로 1명 이동, 나머지 1명 버림.
@@ -505,8 +505,8 @@ describe("WbManifestCalculator — variant 전환 clamp + FWD→MID 재배치", 
 
     await waitFor(() => expect(findTrigger("PAX FWD")).toHaveValue(4));
 
-    const hl9487Tab = screen.getByRole("tab", { name: /HL9487/i });
-    await user.click(hl9487Tab);
+    const hl9698Tab = screen.getByRole("tab", { name: /HL9698/i });
+    await user.click(hl9698Tab);
 
     // MID: clamp(2,2)=2, 빈자리 0 → FWD 초과분 전부 버림 → 여전히 2
     // AFT: clamp(1,4) = 1
