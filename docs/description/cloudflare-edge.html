@@ -177,7 +177,7 @@
   <header class="masthead">
     <div class="eyebrow">AirDeck 인프라 · 엣지 &amp; DNS</div>
     <h1>Cloudflare 엣지 — 도메인에서 AWS EC2까지</h1>
-    <p class="lede">공개 도메인 <code>pullsky.com</code>은 Cloudflare가 프록시(orange-cloud)하고, 그 뒤 origin은 AWS EC2입니다. 방문자는 Cloudflare 엣지에 접속하고, 엣지가 EC2의 nginx로 트래픽을 전달합니다. <b>2026-08-10 dev/ops 환경 분리</b>로 origin 이 <b>2대</b>가 되었고, 어느 박스로 갈지는 서브도메인이 결정합니다.</p>
+    <p class="lede">공개 도메인 <code>across-system.kr</code>은 Cloudflare가 프록시(orange-cloud)하고, 그 뒤 origin은 AWS EC2입니다. 방문자는 Cloudflare 엣지에 접속하고, 엣지가 EC2의 nginx로 트래픽을 전달합니다. <b>2026-08-10 dev/ops 환경 분리</b>로 origin 이 <b>2대</b>가 되었고, 어느 박스로 갈지는 서브도메인이 결정합니다.</p>
     <div class="metastrip">
       <span class="chip"><span class="dot"></span>등록 <b>가비아</b> · NS <b>Cloudflare</b></span>
       <span class="chip">엣지 <b>Cloudflare Free · Proxied</b></span>
@@ -201,7 +201,7 @@
       <div class="stage client" data-n="0">
         <div class="card">
           <div class="card-top"><span class="card-title">브라우저</span></div>
-          <p><code>https://airdeck.pullsky.com</code> 접속. DNS 조회 결과는 Cloudflare 엣지 IP (실제 EC2 IP는 보이지 않음).</p>
+          <p><code>https://airdeck.across-system.kr</code> 접속. DNS 조회 결과는 Cloudflare 엣지 IP (실제 EC2 IP는 보이지 않음).</p>
         </div>
       </div>
       <div class="flow">↓ TLS 1 · <b>Cloudflare 정식 인증서</b> (브라우저 경고 없음)</div>
@@ -252,7 +252,7 @@
       <span class="sec-num">02</span>
       <div>
         <h2>DNS 레코드 — 두 환경, 두 origin</h2>
-        <p class="sec-sub">pullsky.com 존(zone)을 Cloudflare가 관리 · 2026-08-10 dev/ops 분리로 origin 이 2대가 됨</p>
+        <p class="sec-sub">across-system.kr 존(zone)을 Cloudflare가 관리 · 2026-08-10 dev/ops 분리로 origin 이 2대가 됨</p>
       </div>
     </div>
     <div class="tbl-wrap">
@@ -272,7 +272,7 @@
       <div class="ico">!</div>
       <div>
         <h4><code>dev.airdeck</code> 이 아니라 <code>dev-airdeck</code> — 무료 SSL 은 1단계까지만</h4>
-        <p>Cloudflare 무료 Universal SSL 인증서는 <code>pullsky.com</code> 과 <code>*.pullsky.com</code> <b>1단계까지만</b> 커버합니다. <code>dev.airdeck.pullsky.com</code> 처럼 <b>점이 2개</b>인 이름은 인증서 밖이라 <b>엣지에서 TLS 에러</b>가 납니다 (Advanced Certificate Manager 월 $10 또는 Business 플랜 필요).</p>
+        <p>Cloudflare 무료 Universal SSL 인증서는 <code>across-system.kr</code> 과 <code>*.across-system.kr</code> <b>1단계까지만</b> 커버합니다. <code>dev.airdeck.across-system.kr</code> 처럼 <b>점이 2개</b>인 이름은 인증서 밖이라 <b>엣지에서 TLS 에러</b>가 납니다 (Advanced Certificate Manager 월 $10 또는 Business 플랜 필요).</p>
         <p>그래서 환경 접두를 <b>하이픈</b>으로 붙입니다. 서브시스템이 늘어도 <code>dev-&lt;앱이름&gt;</code> 규칙을 유지하세요.</p>
       </div>
     </div>
@@ -313,7 +313,7 @@
       <div class="ico">!</div>
       <div>
         <h4>브라우저가 self-signed 경고를 안 보는 이유</h4>
-        <p>방문자가 보는 인증서는 <b>Cloudflare가 발급한 정식 인증서</b>(TLS 1 구간)입니다. self-signed 인증서는 CF↔origin(TLS 2) 구간에만 있고, Cloudflare는 "trusted origin"으로 취급해 통과시킵니다. 그래서 <code>airdeck.pullsky.com</code>은 경고 없이 열립니다.</p>
+        <p>방문자가 보는 인증서는 <b>Cloudflare가 발급한 정식 인증서</b>(TLS 1 구간)입니다. self-signed 인증서는 CF↔origin(TLS 2) 구간에만 있고, Cloudflare는 "trusted origin"으로 취급해 통과시킵니다. 그래서 <code>airdeck.across-system.kr</code>은 경고 없이 열립니다.</p>
       </div>
     </div>
   </section>

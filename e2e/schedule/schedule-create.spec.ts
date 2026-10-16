@@ -4,7 +4,7 @@ import { hasCredentials } from "../support/login";
 /**
  * P0 E2E — 운항 스케줄 생성 + 인라인 상태 전이 (계획 §3 P0 #2, US-SCH-002/003).
  *
- * 이 스펙은 실제 운영 BE(https://airdeck.pullsky.com)에 붙는다. 운영 DB 를 오염시키면
+ * 이 스펙은 실제 운영 BE(https://airdeck.across-system.kr)에 붙는다. 운영 DB 를 오염시키면
  * 안 되므로 모든 쓰기 요청(POST/PUT/PATCH/DELETE)을 `page.route` 로 가로채 목킹한다.
  * 조회(GET)는 실 BE 를 그대로 쓴다(읽기 전용이라 안전).
  *

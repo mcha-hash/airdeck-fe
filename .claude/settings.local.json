@@ -10,7 +10,7 @@
       "Bash(node *)",
       "Bash(xargs grep *)",
       "Bash(xargs cat *)",
-      "WebFetch(domain:airdeck-be.pullsky.com)",
+      "WebFetch(domain:airdeck-be.across-system.kr)",
       "Bash(curl *)",
       "Bash(git *)",
       "Bash(bash scripts/deploy.sh)",

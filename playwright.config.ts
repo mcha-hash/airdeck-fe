@@ -10,7 +10,7 @@ loadEnv({ path: path.resolve(__dirname, ".env"), quiet: true });
 /**
  * AirDeck E2E 설정 (Playwright).
  *
- * 기본 baseURL 은 https://airdeck.pullsky.com (nginx 진입점). nginx 가 FE(:3000) 로
+ * 기본 baseURL 은 https://airdeck.across-system.kr (nginx 진입점). nginx 가 FE(:3000) 로
  * 리버스 프록시하므로 외부에선 3000 포트로 직접 접근하지 않는다. BE 도 같은
  * 호스트라 same-site 컨텍스트라서 인증 쿠키도 정상 동작.
  *
@@ -45,7 +45,7 @@ export default defineConfig({
   // 전 카테고리 직렬 실행. 두 가지 이유가 겹친다:
   // 1) 테스트 계정이 E2E_LOGIN_ID 하나뿐이라 여러 워커가 동시에 로그인하면 서버 측
   //    세션이 서로 간섭한다(원래 e2e/auth 에서만 관찰됐으나 스펙이 늘면서 전 카테고리로 확산).
-  // 2) 대상이 실 운영 서버(airdeck.pullsky.com)다. 워커를 늘리면 실제 사용자와 자원을
+  // 2) 대상이 실 운영 서버(airdeck.across-system.kr)다. 워커를 늘리면 실제 사용자와 자원을
   //    다투게 되고, 실측상 page.goto 가 30s 를 넘겨 타임아웃으로 실패했다.
   // 스펙 총량이 작아(25건 내외) 직렬로 돌려도 수 분 수준이라 병렬화 이득이 크지 않다.
   workers: 1,
@@ -69,7 +69,7 @@ export default defineConfig({
       ],
 
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "https://airdeck.pullsky.com",
+    baseURL: process.env.E2E_BASE_URL ?? "https://airdeck.across-system.kr",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

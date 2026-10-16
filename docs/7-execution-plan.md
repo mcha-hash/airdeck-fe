@@ -6,7 +6,7 @@
 | 작성일            | 2026-04-16                                                               |
 | 최종 수정일       | 2026-07-30                                                               |
 | 작성자            | junghoon                                                                 |
-| 백엔드 베이스 URL | `https://airdeck-be.pullsky.com`                                         |
+| 백엔드 베이스 URL | `https://airdeck-be.across-system.kr`                                         |
 | Swagger           | `/swagger-ui/index.html` · 스펙 `/api-docs`                              |
 | 인증              | BE 경유 (POST /api/v1/auth/login), HttpOnly Cookie 기반                 |
 | 데이터 패칭       | TanStack Query                                                           |
@@ -38,7 +38,7 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 ### 1.1 프로젝트 현황 (2026-07-07 기준)
 
 - 프론트엔드 UI/UX 90% 이상 완성 (shadcn/ui + Tailwind).
-- 백엔드 Swagger 제공됨, 베이스 URL `https://airdeck-be.pullsky.com`.
+- 백엔드 Swagger 제공됨, 베이스 URL `https://airdeck-be.across-system.kr`.
 - **Phase 0~5 완료** — 인프라/자원/예약/운항스케줄/문서(5종)/설정/대시보드/세션모니터링 API 연동 완료
 - **Phase 5.5 (운항이력)** 미구현 — `services/history.ts` 부재
 - AWS EC2 배포 구축 완료 (Podman rootless + nginx + GitHub Actions CI/CD)
@@ -700,4 +700,4 @@ v2.0.0 부터 기존 `docs/100-backend-sync.md` (백엔드 API 연동 체크리�
 - [PRD](./2-prd.md) — 기능 요구사항, 우선순위
 - [프로젝트 구조](./4-project-structure.md) — 디렉터리 구조, Status 배지(13), 토스트(12), 환경변수(9.1)
 - [ERD](./6-erd.md) — 데이터 모델
-- Backend Swagger: `https://airdeck-be.pullsky.com/swagger-ui/index.html`
+- Backend Swagger: `https://airdeck-be.across-system.kr/swagger-ui/index.html`

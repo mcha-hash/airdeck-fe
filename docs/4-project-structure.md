@@ -548,7 +548,7 @@ public/                             # Next.js 정적 파일 서빙
 
 | 키                                | 용도                                                                          | 예시 / 비고                                 |
 | --------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL. **로컬 개발 전용** — 배포 이미지는 주입하지 않고 `window.location.origin` 으로 폴백(`src/lib/api/base-url.ts`) | `https://dev-airdeck.pullsky.com` (**dev 기본**. 운영 도메인은 특별한 사유 없으면 금지) |
+| `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL. **로컬 개발 전용** — 배포 이미지는 주입하지 않고 `window.location.origin` 으로 폴백(`src/lib/api/base-url.ts`) | `https://dev-airdeck.across-system.kr` (**dev 기본**. 운영 도메인은 특별한 사유 없으면 금지) |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링)                               | Mapbox 계정에서 발급                        |
 | `NEXT_PUBLIC_APP_VERSION`         | 앱 버전 (package.json에서 자동 주입)                                          | `0.1.5` (next.config.ts에서 설정)           |
 | `NEXT_PUBLIC_BUILD_TIME`          | 빌드 시각 (ISO format, 각 배포마다 갱신)                                     | `2026-07-07T...Z` (next.config.ts에서 설정) |
@@ -833,7 +833,7 @@ import { COMPANY_CATEGORY } from "@/lib/status";
 | 파일 확장자 | `.spec.ts`                                                        |
 | 산출물     | 실패 시 `e2e/results/<카테고리>/`, HTML 리포트 `e2e/report/<카테고리>/` (모두 gitignored) |
 | 자격증명   | `.env.local` 의 `E2E_LOGIN_ID`, `E2E_LOGIN_PASSWORD` (Playwright config 가 dotenv 로 자동 로딩) |
-| 환경       | 실제 Chromium 브라우저 (nginx 진입점 `https://airdeck.pullsky.com`)     |
+| 환경       | 실제 Chromium 브라우저 (nginx 진입점 `https://airdeck.across-system.kr`)     |
 | 적합한 검증 | 쿠키 정책(SameSite/HttpOnly), CORS, 라우팅 가드, 토스트, 카운트다운 1초 갱신, 보안 회귀 |
 
 ### 14.3 npm scripts 매핑

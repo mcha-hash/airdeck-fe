@@ -11,7 +11,7 @@ import { hasCredentials } from "../support/login";
  * arrow.ts)은 lib 단위 테스트가 이미 커버하므로, 여기서는 드래그 → 확정 대기(staging) →
  * 확정/취소로 이어지는 "UI 통합 동작"만 검증한다.
  *
- * 실제 운영 환경(https://airdeck.pullsky.com)에 접속하므로 운영 DB 오염을 막기 위해
+ * 실제 운영 환경(https://airdeck.across-system.kr)에 접속하므로 운영 DB 오염을 막기 위해
  * e2e/schedule/schedule-times.spec.ts 와 동일한 패턴을 따른다 — `**\/api/v1/**` 전부를
  * 가로채는 방어적 라우터로 조회(GET)는 이 스펙의 합성 데이터만 고정 응답하고, 쓰기는
  * 알려진 3개 endpoint(스케줄 PUT, 크루배정 POST, 크루해제 DELETE)만 커스텀 처리하며

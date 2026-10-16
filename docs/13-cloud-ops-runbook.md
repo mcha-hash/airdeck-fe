@@ -107,7 +107,7 @@ dev·ops 는 **동일 아티팩트**를 공유합니다. 검증이 선행되는 
 
 | 항목 | **ops (운영)** | **dev (개발)** |
 | --- | --- | --- |
-| **공개 URL** | `airdeck.pullsky.com` | `dev-airdeck.pullsky.com` |
+| **공개 URL** | `airdeck.across-system.kr` | `dev-airdeck.across-system.kr` |
 | **인스턴스 호스트명** | `ip-172-31-50-207` | `ip-172-31-58-240` |
 | **공인 IP (origin)** | `52.78.171.71` | `43.201.187.104` |
 | **러너 이름 / 레이블** | `ip-172-31-50-207` / **`ops`** | `airdeck-dev` / **`dev`** |
@@ -162,8 +162,8 @@ API 요청 호스트를 확인하세요. 접속한 도메인과 **다른** 호�
 
 | URL | 환경 | 접속할 인스턴스 |
 | --- | --- | --- |
-| `airdeck.pullsky.com` | **ops** | `ip-172-31-50-207` (`52.78.171.71`) |
-| `dev-airdeck.pullsky.com` | **dev** | `ip-172-31-58-240` (`43.201.187.104`) |
+| `airdeck.across-system.kr` | **ops** | `ip-172-31-50-207` (`52.78.171.71`) |
+| `dev-airdeck.across-system.kr` | **dev** | `ip-172-31-58-240` (`43.201.187.104`) |
 
 **EC2 접근:** 로컬 PowerShell 에서 한 줄이면 끝납니다 — 상세는 **§2.3**.
 
@@ -628,7 +628,7 @@ for i in {1..20}; do
 done
 
 # DNS 해석 확인
-nslookup airdeck.pullsky.com 8.8.8.8
+nslookup airdeck.across-system.kr 8.8.8.8
 ```
 
 ### 5.4 nginx

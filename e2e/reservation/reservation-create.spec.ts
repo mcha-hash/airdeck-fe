@@ -4,7 +4,7 @@ import { hasCredentials } from "../support/login";
 /**
  * 전세 운송(예약) 생성 — US-RES-002.
  *
- * 실 운영 환경(https://airdeck.pullsky.com)에 붙는 E2E 이므로 모든 쓰기 요청
+ * 실 운영 환경(https://airdeck.across-system.kr)에 붙는 E2E 이므로 모든 쓰기 요청
  * (POST/PUT/PATCH/DELETE)을 반드시 가로채 운영 DB 오염을 막는다. 조회(GET)는
  * 실 BE 응답을 그대로 쓰되, 생성 직후 상세/목록에 존재하지 않는 mock id 는
  * 결과 확인을 위해 별도로 목킹한다.

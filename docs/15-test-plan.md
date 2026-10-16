@@ -152,15 +152,15 @@ E2E 스펙 7개 / `test()` 선언 25개:
 
 ### 4.1 실 BE 의존 — 환경 선택
 
-`playwright.config.ts` 의 기본 `baseURL` 은 `https://airdeck.pullsky.com`(운영 nginx 진입점)이다. 기존 `e2e/auth/` 3종은 로그인 시도·쿠키 검사·세션 갱신 mock(`page.route`) 위주라 운영 DB에 레코드를 남기지 않는다. 반면 P0 로 제안한 스케줄/예약 생성 CRUD 시나리오는 **실제 레코드를 생성**하므로 운영 환경에서 그대로 돌리면 데이터 오염이 발생한다.
+`playwright.config.ts` 의 기본 `baseURL` 은 `https://airdeck.across-system.kr`(운영 nginx 진입점)이다. 기존 `e2e/auth/` 3종은 로그인 시도·쿠키 검사·세션 갱신 mock(`page.route`) 위주라 운영 DB에 레코드를 남기지 않는다. 반면 P0 로 제안한 스케줄/예약 생성 CRUD 시나리오는 **실제 레코드를 생성**하므로 운영 환경에서 그대로 돌리면 데이터 오염이 발생한다.
 
 **실제 채택된 해법(2026-08-13 정정)**: 별도 dev 환경을 쓰는 대신, **ops 를 대상으로 하되 쓰기 요청을 전부 목킹**하는 방식으로 해결했다. 각 업무 스펙이 `beforeEach` 에서 `**/api/v1/**` 를 가로채 GET/HEAD/OPTIONS 외 모든 메서드를 기본 `abort` 하는 가드를 먼저 등록하고, 그 뒤에 자기가 필요한 쓰기 endpoint 만 정확한 경로로 다시 라우팅해 가짜 응답을 준다(Playwright 는 나중에 등록한 route 가 먼저 매칭). 추가로 `page.on("request")` 로 비-GET 요청을 전량 기록해 개수까지 단언한다. 조회(GET)만 실 BE 를 쓰므로 운영 DB 오염이 구조적으로 차단된다.
 
 | 환경 | 용도 | 근거 |
 | --- | --- | --- |
 | 로컬(`E2E_BASE_URL=http://localhost:3100`, 격리 빌드) | 미커밋 변경의 수동 시각 검증 전용 | 자동화 스위트에는 부적합(수동 리허설 절차, 격리 빌드 필요) |
-| dev(`dev-airdeck.pullsky.com`) | 현재 자동화 스위트에서 미사용 | 2026-08-05 기록의 "NXDOMAIN" 은 **도메인 표기 오류**였다 — 실제 dev 도메인은 `dev.` 이 아니라 `dev-` 접두다(`docs/13-cloud-ops-runbook.md` 의 DNS 표 참조). 환경은 존재하며 `deploy.yml` 이 main push 마다 여기로 배포한다. 다만 위 목킹 방식으로 블로커가 해소돼 E2E 대상으로 쓰지 않는다 |
-| ops(`airdeck.pullsky.com`) | **전 카테고리 기본 대상** (읽기 실 BE + 쓰기 목킹) | `playwright.config.ts` `baseURL` 기본값. auth 3종은 물론 신설된 업무 4종도 이 환경 기준 |
+| dev(`dev-airdeck.across-system.kr`) | 현재 자동화 스위트에서 미사용 | 2026-08-05 기록의 "NXDOMAIN" 은 **도메인 표기 오류**였다 — 실제 dev 도메인은 `dev.` 이 아니라 `dev-` 접두다(`docs/13-cloud-ops-runbook.md` 의 DNS 표 참조). 환경은 존재하며 `deploy.yml` 이 main push 마다 여기로 배포한다. 다만 위 목킹 방식으로 블로커가 해소돼 E2E 대상으로 쓰지 않는다 |
+| ops(`airdeck.across-system.kr`) | **전 카테고리 기본 대상** (읽기 실 BE + 쓰기 목킹) | `playwright.config.ts` `baseURL` 기본값. auth 3종은 물론 신설된 업무 4종도 이 환경 기준 |
 
 ### 4.2 인증 처리 — 기존 패턴 재사용
 

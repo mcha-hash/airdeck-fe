@@ -15,7 +15,7 @@
     "test:e2e:report": "playwright show-report e2e/report/all",
     "test:e2e:report:auth": "playwright show-report e2e/report/auth",
     "init:tailwind": "tailwindcss init -p",
-    "gen:api": "openapi-typescript https://airdeck-be.pullsky.com/api-docs -o src/types/api.ts",
+    "gen:api": "openapi-typescript https://airdeck-be.across-system.kr/api-docs -o src/types/api.ts",
     "deploy": "bash scripts/deploy.sh",
     "commit": "czg",
     "prepare": "husky"

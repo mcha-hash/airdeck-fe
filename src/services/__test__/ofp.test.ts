@@ -86,7 +86,7 @@ describe("PDF 미리보기·확정·반려 흐름", () => {
   test("createOfpPdfPreview — POST /api/v1/ofps/{ofpId}/pdf, header+legs+results 전송", async () => {
     postMock.mockResolvedValue({
       ofpId: "ofp-id-1",
-      previewUrl: "https://airdeck-be.pullsky.com/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz",
+      previewUrl: "https://airdeck-be.across-system.kr/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz",
       sizeBytes: 100,
     });
     const body = {
@@ -101,7 +101,7 @@ describe("PDF 미리보기·확정·반려 흐름", () => {
   test("fetchOfpPdfPreviewBlob — 절대 URL 의 previewUrl 에서 path+token 만 추출해 재요청(host 불일치 회피)", async () => {
     getBlobMock.mockResolvedValue(new Blob());
     await fetchOfpPdfPreviewBlob(
-      "https://airdeck-be.pullsky.com/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz123"
+      "https://airdeck-be.across-system.kr/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz123"
     );
     expect(getBlobMock).toHaveBeenCalledWith(
       "/api/v1/ofps/ofp-id-1/pdf/preview",
@@ -112,7 +112,7 @@ describe("PDF 미리보기·확정·반려 흐름", () => {
   test("fetchOfpPdfPreviewBlob — token 이 없는 previewUrl 은 query 없이 요청", async () => {
     getBlobMock.mockResolvedValue(new Blob());
     await fetchOfpPdfPreviewBlob(
-      "https://airdeck-be.pullsky.com/api/v1/ofps/ofp-id-1/pdf/preview"
+      "https://airdeck-be.across-system.kr/api/v1/ofps/ofp-id-1/pdf/preview"
     );
     expect(getBlobMock).toHaveBeenCalledWith(
       "/api/v1/ofps/ofp-id-1/pdf/preview",
@@ -124,11 +124,11 @@ describe("PDF 미리보기·확정·반려 흐름", () => {
     postMock.mockResolvedValue({ id: "doc-1" });
     await confirmOfpPdf(
       "ofp-id-1",
-      "https://airdeck-be.pullsky.com/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz"
+      "https://airdeck-be.across-system.kr/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz"
     );
     expect(postMock).toHaveBeenCalledWith(
       "/api/v1/ofps/ofp-id-1/pdf/confirm",
-      { previewUrl: "https://airdeck-be.pullsky.com/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz" }
+      { previewUrl: "https://airdeck-be.across-system.kr/api/v1/ofps/ofp-id-1/pdf/preview?token=xYz" }
     );
   });
 

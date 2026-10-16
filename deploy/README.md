@@ -13,7 +13,7 @@
 
 | 항목 | **ops (운영)** | **dev (개발)** |
 | --- | --- | --- |
-| 공개 URL | `airdeck.pullsky.com` | `dev-airdeck.pullsky.com` |
+| 공개 URL | `airdeck.across-system.kr` | `dev-airdeck.across-system.kr` |
 | 호스트명 | `ip-172-31-50-207` | `ip-172-31-58-240` |
 | origin IP | `52.78.171.71` | `43.201.187.104` |
 | 러너 이름 / 레이블 | `ip-172-31-50-207` / `ops` | `airdeck-dev` / `dev` |
@@ -145,7 +145,7 @@ systemctl --user status airdeck-fe.service   # active (running) 확인
 | `dev-airdeck` | A | `43.201.187.104` | Proxied |
 
 > **⚠️ `dev.airdeck` 이 아니라 `dev-airdeck` 이다.** Cloudflare 무료 Universal SSL 은 apex 와
-> `*.도메인` **1단계까지만** 커버한다. `dev.airdeck.pullsky.com` 처럼 점이 2개면 인증서 밖이라
+> `*.도메인` **1단계까지만** 커버한다. `dev.airdeck.across-system.kr` 처럼 점이 2개면 인증서 밖이라
 > 엣지에서 TLS 에러가 난다(Advanced Certificate Manager 월 $10 또는 Business 플랜 필요).
 > 서브시스템이 늘어도 `dev-<앱이름>` 규칙을 유지한다.
 

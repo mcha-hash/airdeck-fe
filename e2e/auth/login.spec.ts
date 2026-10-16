@@ -3,11 +3,11 @@ import { hasCredentials, loginAndReachDashboard } from "../support/login";
 
 /**
  * 로그인 핵심 플로우 검증.
- * 기본 baseURL 은 https://airdeck.pullsky.com (nginx 진입점, BE 와 same-site).
+ * 기본 baseURL 은 https://airdeck.across-system.kr (nginx 진입점, BE 와 same-site).
  *
  * 환경변수:
  *   E2E_LOGIN_ID, E2E_LOGIN_PASSWORD — 테스트 계정
- *   E2E_BASE_URL                    — 대상 FE (기본: https://airdeck.pullsky.com)
+ *   E2E_BASE_URL                    — 대상 FE (기본: https://airdeck.across-system.kr)
  */
 
 test.describe("로그인 플로우", () => {

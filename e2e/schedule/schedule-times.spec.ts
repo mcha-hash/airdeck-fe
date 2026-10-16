@@ -5,7 +5,7 @@ import { hasCredentials } from "../support/login";
  * P0 — ATD/ATA 실제 운항시각 기록 + 자동 상태 전이 (US-SCH-004, B-012/B-013).
  *
  * daily_operation_log(규제 제출용) 의 원천 데이터라 안전 크리티컬(B-012/013)로 지정된 시나리오.
- * 실제 운영 환경(https://airdeck.pullsky.com)에 접속하므로 운영 DB 오염을 막기 위해
+ * 실제 운영 환경(https://airdeck.across-system.kr)에 접속하므로 운영 DB 오염을 막기 위해
  * 모든 쓰기 요청(POST/PUT/PATCH/DELETE)을 `page.route` 로 가로채 가짜 응답을 돌려준다.
  * 존재하지 않는 합성 scheduleId(SCHEDULE_ID)를 쓰기 때문에, 만에 하나 인터셉트가 새어
  * 실제 BE 로 나가면 그 BE 는 404 를 돌려주고 이 스펙의 성공 흐름(토스트·배지 전이)이
