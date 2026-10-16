@@ -2,6 +2,42 @@
 
 이 파일은 [release-please](https://github.com/googleapis/release-please) 가 Conventional Commits 를 기반으로 자동 관리합니다.
 
+## [0.9.3](https://github.com/JH2305/AirDeck/compare/v0.9.2...v0.9.3) (2026-10-16)
+
+
+### 새 기능
+
+* **briefing:** 브리핑 NOTAM 선택 첨부 — 탭 목록 체크한 항목만 PDF 에 포함 ([994326a](https://github.com/JH2305/AirDeck/commit/994326a11f547fe8618b26b27bd7b5ad9417dd18))
+* **briefing:** 브리핑 시트 METAR 보정·차트 저장·OFP/W&B 합본·NOTAM 축소 적용 ([db96a0d](https://github.com/JH2305/AirDeck/commit/db96a0dcaf82c68a63ad458ee9bc77dfa34910ea))
+* **briefing:** 첨부 차트 브라우저(IndexedDB) 보관소 + BE 저장 요청서 ([1d8cdd4](https://github.com/JH2305/AirDeck/commit/1d8cdd4c8fb6ec63bc2fca0793e04834e5b7c610))
+* **demo:** 시연 흐름 바 — 배지 클릭 시 화면 지목 스포트라이트·설명 말풍선 ([1c2932e](https://github.com/JH2305/AirDeck/commit/1c2932e1e5e3a9a7dc86f880cfdbaf859559b2bc))
+* **fpl:** 이전 FPL 불러오기 — 같은 구간 목록에서 선택해 복사 ([072f7b6](https://github.com/JH2305/AirDeck/commit/072f7b6226de06716a1ad67ef72bf6079841dbfd))
+* **notam:** 경로 NOTAM 조회 비행규칙 전달·순항고도 필터·브리핑 전용 회랑 ([925ff44](https://github.com/JH2305/AirDeck/commit/925ff4472aa367eacea53ab2f3059394b5eb53a5))
+* **ofp:** OFP 입력값 저장·복원 + 이전 OFP 불러오기 ([a8fa2f2](https://github.com/JH2305/AirDeck/commit/a8fa2f21bd2d7abbcf6d46860e65ea7bcdf26185))
+* **pdf:** PDF 합본 유틸(mergePdfBlobs) + 문서 파일 Blob 조회 ([dcfbfe2](https://github.com/JH2305/AirDeck/commit/dcfbfe2eda1bf085e170c07bb3b7f4f127696945))
+* **schedule:** 연결편 확정을 후보 배지·기체 그룹 헤더에서 바로 ([fdd62f3](https://github.com/JH2305/AirDeck/commit/fdd62f369daab838adc79ad3107625746cb2f9ef))
+* **schedule:** 이착륙 수행자 입력란을 엔진시각·연료량 아래 별도 카드로 이동 ([2b16178](https://github.com/JH2305/AirDeck/commit/2b16178692b5765c063f9cca97e4e530d258cd1e))
+* **schedule:** 장기전세 운항 승객 명단 메일을 첨부 대신 본문 표기로 발송 ([9822fd7](https://github.com/JH2305/AirDeck/commit/9822fd77b92a86bc247986b3cd74bd178645c5e2))
+* **ui:** LNB 하단 대한항공 로고 + NOTAM 한글 용어를 "항공고시보" 로 통일 ([b0b288a](https://github.com/JH2305/AirDeck/commit/b0b288a621e2498b34998bdfabb29a79c577de66))
+* **weather:** 헬기장 → METAR 조회 관측소 후보 선정 로직 ([0d576f1](https://github.com/JH2305/AirDeck/commit/0d576f12c8ffdc705308b8f23b2b5478744b982c))
+
+
+### 버그 수정
+
+* **charter:** 스케줄 편집의 마스터 PK 필드를 콤보박스로 교체 ([f263a64](https://github.com/JH2305/AirDeck/commit/f263a64165b024860aa851e0fce1dc7c47e594b6))
+* **crew:** 승무원 시간 집계가 전부 "-" 로 표시되던 문제 ([ac2eab5](https://github.com/JH2305/AirDeck/commit/ac2eab5781548dd332be7dd0c0813a7c9bc67ce1))
+* **fleet-schedule:** 교관·심사관·학생 + 기장 편조를 부기장 미배정으로 오탐하지 않음 ([9a92a02](https://github.com/JH2305/AirDeck/commit/9a92a0256472b4a2242c60176864bd5e35d895d6))
+* **ofp:** OFP 입력값은 확정 저장 시에만 저장 — PDF 작성마다 버전 누적 방지 ([1fa93e6](https://github.com/JH2305/AirDeck/commit/1fa93e69bd429d4389469a3b0c25e8e4c2dca37f))
+* **pdf:** 줄바꿈 콜백 5종을 한글 인식 버전으로 통일 ([358eb44](https://github.com/JH2305/AirDeck/commit/358eb448f069c9b9b7346d53847b766c9d876149))
+* **wb:** W&B 매니페스트 PDF를 그래프 포함 1장으로 출력 ([a75697e](https://github.com/JH2305/AirDeck/commit/a75697e3e74264014354e0323583b7f48216c045))
+* 로그인 화면 테마·글자크기 고정 + dev 프록시 기본값을 dev BE 로 ([90e91be](https://github.com/JH2305/AirDeck/commit/90e91be66f87e2b7dd3dc9754a9ded318e600aa9))
+* 자격 만료 판정의 "오늘" 이 UTC 기준이라 새벽에 하루 밀리던 문제 ([5cb5a1b](https://github.com/JH2305/AirDeck/commit/5cb5a1b559c775deb25daf773e17767c67fd9c0b))
+
+
+### 성능 개선
+
+* **crew-schedule:** 근무한도 조회를 화면에 표시되는 승무원으로 한정 ([9349dea](https://github.com/JH2305/AirDeck/commit/9349dea1ad6a80b68889150e9213e61c68ca4084))
+
 ## [0.9.2](https://github.com/JH2305/AirDeck/compare/v0.9.1...v0.9.2) (2026-08-10)
 
 
