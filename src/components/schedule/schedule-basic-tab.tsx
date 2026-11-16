@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/lib/dynamic";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,7 +30,6 @@ import { L } from "@/lib/i18n/common";
 const RouteMap = dynamic(
   () => import("./route-map").then((m) => m.RouteMap),
   {
-    ssr: false,
     loading: () => (
       <div className="h-[452px] w-full animate-pulse rounded-md border border-border bg-muted/20" />
     ),

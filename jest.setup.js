@@ -1,6 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 require("@testing-library/jest-dom");
 
+// TextEncoder/TextDecoder — jsdom 미구현. react-router 가 모듈 로드 시 사용.
+if (typeof globalThis.TextEncoder === "undefined") {
+  const { TextEncoder, TextDecoder } = require("node:util");
+  Object.assign(globalThis, { TextEncoder, TextDecoder });
+}
+
 // window.matchMedia mock — jsdom 미구현. useIsMobileView 등 미디어 쿼리 훅이 사용.
 // matches: false → window.innerWidth 기반 판별은 별도로 innerWidth 를 설정.
 if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {

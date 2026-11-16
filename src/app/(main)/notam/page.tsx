@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/lib/dynamic";
 import { format } from "date-fns";
 import { Info, Map as MapIcon, X } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -35,7 +35,6 @@ import { useLanguage } from "@/components/layout/language-provider";
 // 지도는 mapbox+three.js 라 무겁다 — 다른 화면(schedule-basic-tab)과 같은 지연 로드 패턴.
 const RouteMap = dynamic(
   () => import("@/components/schedule/route-map").then((m) => m.RouteMap),
-  { ssr: false },
 );
 
 // 필터의 유효시각 모드 → active 판정 구간. "지금"은 현재 시점 단일점, 그 외는 하루 전체(KST).

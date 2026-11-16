@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/common/link";
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {

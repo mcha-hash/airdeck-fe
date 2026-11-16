@@ -40,7 +40,7 @@
 
 | 분류          | 기술                               | 비고                            |
 | ------------- | ---------------------------------- | ------------------------------- |
-| 프레임워크    | Next.js 16 (App Router)            | React 19, React Compiler 활성화 |
+| 프레임워크    | Vite 7 + React Router 7 (SPA)      | React 19, React Compiler 활성화 |
 | 언어          | TypeScript (Strict mode)           |                                 |
 | 스타일링      | Tailwind CSS v4                    | PostCSS, OKLCH 색상 체계        |
 | UI 라이브러리 | shadcn/ui (New York)               | Radix UI 기반                   |
@@ -66,7 +66,7 @@
 
 ```
 src/
-├── app/                    # Next.js App Router (라우팅, 레이아웃)
+├── app/                    # 페이지·레이아웃 (라우트 등록은 src/router.tsx)
 ├── assets/                 # 정적 자산 (폰트, 이미지)
 ├── components/             # React 컴포넌트
 ├── hooks/                  # 커스텀 훅
@@ -523,7 +523,9 @@ public/                             # Next.js 정적 파일 서빙
 
 | 파일                                   | 역할                                            |
 | -------------------------------------- | ----------------------------------------------- |
-| `next.config.ts`                       | Next.js 설정 (React Compiler 활성화)            |
+| `vite.config.ts`                       | Vite 설정 (React Compiler, env 주입, dev 프록시) |
+| `index.html` / `src/main.tsx` / `src/router.tsx` | HTML 진입점 / React 진입점 / 라우트 정의 |
+| `deploy/nginx.conf.template`           | 운영 이미지 nginx 설정 (정적 SPA 서빙, :3000)   |
 | `tsconfig.json`                        | TypeScript 컴파일 설정 (Strict mode, 경로 별칭) |
 | `postcss.config.mjs`                   | PostCSS 설정 (Tailwind CSS v4)                  |
 | `eslint.config.mjs`                    | ESLint 설정 (React Compiler 플러그인)           |
@@ -541,8 +543,8 @@ public/                             # Next.js 정적 파일 서빙
 | `.env.example` | 템플릿. 신규 개발자는 `cp .env.example .env` 로 시작 | 추적     |
 
 - `.gitignore` 의 `.env*` 룰로 모든 `.env*` 파일이 자동 제외되며, `!.env.example` 예외로 템플릿만 추적됩니다.
-- Next.js 가 빌드/런타임에 자동 로드하며, 같은 키가 양쪽에 있으면 `.env.local` 이 `.env` 를 덮어씁니다.
-- `NEXT_PUBLIC_` 접두사가 붙은 변수만 클라이언트 번들에 노출됩니다.
+- Vite 가 dev/build 시 자동 로드하며, 같은 키가 양쪽에 있으면 `.env.local` 이 `.env` 를 덮어씁니다.
+- 변수 이름은 기존 `NEXT_PUBLIC_` 접두사를 유지한다. `vite.config.ts` 의 `define` 에 등록된 변수만 `process.env.NEXT_PUBLIC_*` 로 클라이언트 번들에 치환됩니다 (새 변수는 거기에 추가).
 
 **현재 정의된 변수**
 
@@ -550,8 +552,8 @@ public/                             # Next.js 정적 파일 서빙
 | --------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
 | `NEXT_PUBLIC_API_BASE_URL`        | 백엔드 REST API 베이스 URL. **로컬 개발 전용** — 배포 이미지는 주입하지 않고 `window.location.origin` 으로 폴백(`src/lib/api/base-url.ts`) | `https://dev-airdeck.across-system.kr` (**dev 기본**. 운영 도메인은 특별한 사유 없으면 금지) |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Mapbox public access token (헬기장 지도 렌더링)                               | Mapbox 계정에서 발급                        |
-| `NEXT_PUBLIC_APP_VERSION`         | 앱 버전 (package.json에서 자동 주입)                                          | `0.1.5` (next.config.ts에서 설정)           |
-| `NEXT_PUBLIC_BUILD_TIME`          | 빌드 시각 (ISO format, 각 배포마다 갱신)                                     | `2026-07-07T...Z` (next.config.ts에서 설정) |
+| `NEXT_PUBLIC_APP_VERSION`         | 앱 버전 (package.json에서 자동 주입)                                          | `0.1.5` (vite.config.ts에서 설정)           |
+| `NEXT_PUBLIC_BUILD_TIME`          | 빌드 시각 (ISO format, 각 배포마다 갱신)                                     | `2026-07-07T...Z` (vite.config.ts에서 설정) |
 
 > ※ v2.2.0 에서 `keycloak-js` 가 제거되고 BE 경유 인증으로 전환되면서 `NEXT_PUBLIC_AUTH_DISABLED` · `NEXT_PUBLIC_KEYCLOAK_*` 환경변수는 모두 삭제되었다. 토큰은 HttpOnly 쿠키로 자동 관리된다.
 
@@ -817,7 +819,7 @@ import { COMPANY_CATEGORY } from "@/lib/status";
 
 | 항목       | 내용                                                              |
 | ---------- | ----------------------------------------------------------------- |
-| 도구       | Jest + React Testing Library (Next.js 내장 Jest 지원 활용)        |
+| 도구       | Jest (ts-jest) + React Testing Library                            |
 | 파일 위치  | 컴포넌트·모듈 디렉토리 하위 `__test__/` (예: `services/__test__/auth.test.ts`) |
 | 파일 확장자 | `.test.ts` / `.test.tsx`                                          |
 | 실행       | `npm test`                                                        |

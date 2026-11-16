@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/common/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -130,11 +130,8 @@ export function DashboardKpiCard({
   );
 
   const rendered = href ? (
-    // prefetch={false}: 대시보드 KPI 카드 19개가 각 라우트 CSS/JS 를 일괄 prefetch 하면
-    // "preloaded but not used" 콘솔 경고가 다수 발생 → 끔. 클릭 시 라우트 로딩(미세 지연) 감수.
     <Link
       href={href}
-      prefetch={false}
       data-testid={testId}
       className="block h-full"
     >

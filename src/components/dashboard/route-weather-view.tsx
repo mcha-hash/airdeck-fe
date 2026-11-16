@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/lib/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Wind, CloudRain, Thermometer } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -44,7 +44,6 @@ import { useDashboardDateStore } from "@/store/use-dashboard-date-store";
 const RouteMap = dynamic(
   () => import("@/components/schedule/route-map").then((m) => m.RouteMap),
   {
-    ssr: false,
     loading: () => (
       <div className="h-full w-full animate-pulse rounded-md border border-border bg-muted/20" />
     ),

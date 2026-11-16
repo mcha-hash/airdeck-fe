@@ -1,9 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/common/link";
+import { usePathname } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
@@ -430,12 +429,11 @@ export function AppLNB() {
       <SidebarFooter className="items-center border-t border-border py-4">
         {/* 라이트: 원본 색상 그대로. 다크: brightness-0 로 단색 검정화 후 invert 로 흰색 전환
             (대한항공 로고는 단색 fill 이라 invert 단독 사용 시 원색이 반전된 엉뚱한 색이 됨). */}
-        <Image
+        <img
           src="/logo__koreanair.svg"
           alt="Korean Air"
           width={205}
           height={40}
-          unoptimized
           className="h-[30px] w-auto max-w-full dark:brightness-0 dark:invert"
         />
       </SidebarFooter>

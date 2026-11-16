@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/navigation";
 
 // 페이지 네비게이션 단축키 — 글로벌 keydown 리스너.
 // ` (백틱) / 1 / 2 / 3 / 4 키로 주요 페이지 즉시 이동.

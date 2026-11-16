@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { BrandMark } from "@/components/common/brand-mark";
 import { LoginForm } from "@/components/login/login-form";
 
@@ -120,7 +119,7 @@ export default function LoginPage() {
             <span className="font-light text-white/70">DECK</span>
           </span>
           <span>by</span>
-          <Image
+          <img
             src="/across-logo.png"
             alt="ACROSS"
             width={789}

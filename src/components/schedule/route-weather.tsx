@@ -4,7 +4,7 @@
 // 데이터 소스: Open-Meteo 시간별 예보. 마커 위 기상 정보 카드(칩) + 예보 시각 바 + 색 레전드.
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/common/link";
 import {
   ArrowUp,
   ArrowRight,

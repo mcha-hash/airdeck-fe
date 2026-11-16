@@ -1,31 +1,35 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import tseslint from "typescript-eslint";
+import reactHooks from "eslint-plugin-react-hooks";
+import globals from "globals";
 import reactCompiler from "eslint-plugin-react-compiler";
 
 const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
+  ...tseslint.configs.recommended,
 
   {
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node, ...globals.jest },
+    },
     plugins: {
+      "react-hooks": reactHooks,
       "react-compiler": reactCompiler,
     },
     rules: {
+      // 기존 eslint-config-next 와 동일한 hooks 규칙 수준.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+      "@typescript-eslint/no-unused-vars": "warn",
       // 컴파일러 규칙 위반 시 에러로 표시 (혹은 'warn'으로 설정 가능)
       "react-compiler/react-compiler": "error",
     },
   },
 
-  // Override default ignores of eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-    // next.config.ts 의 BUILD_DIST_DIR 로 만드는 격리 빌드(로컬 시각 검증용).
-    ".next-verify/**",
+    "dist/**",
+    "coverage/**",
+    "e2e/report/**",
+    "e2e/results/**",
   ]),
 ]);
 

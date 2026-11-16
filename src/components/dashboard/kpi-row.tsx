@@ -12,7 +12,7 @@ import {
   History,
   Plane,
 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/common/link";
 import { Badge } from "@/components/ui/badge";
 import {
   Popover,

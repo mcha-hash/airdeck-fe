@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link from "@/components/common/link";
 import { Clock, FileText, Navigation, Pencil, User, UserPlus, Users } from "lucide-react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {

@@ -20,12 +20,8 @@
 # 인증 storageState 산출물 — 인증 쿠키가 담긴 민감 파일 (e2e/support/auth.setup.ts 가 생성)
 /e2e/.auth/
 
-# next.js
-/.next/
-# 로컬 시각 검증용 격리 빌드(BUILD_DIST_DIR=.next-verify)
-/.next-verify/
-/out/
-/.swc/
+# vite 빌드 산출물
+/dist/
 
 # production
 /build
@@ -53,7 +49,6 @@ scripts/.telegram-secrets
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 #AI rules
 .cursorrules

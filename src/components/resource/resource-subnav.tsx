@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useEffect } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/common/link";
+import { usePathname } from "@/lib/navigation";
 import {
   Users,
   Plane,

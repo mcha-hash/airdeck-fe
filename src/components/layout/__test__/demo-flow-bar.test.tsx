@@ -8,7 +8,7 @@ import { SHORTCUT_EVENTS } from "@/components/layout/keyboard-shortcuts";
 const pushMock = jest.fn();
 let currentPath = "/dashboard";
 
-jest.mock("next/navigation", () => ({
+jest.mock("@/lib/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
   usePathname: () => currentPath,
 }));

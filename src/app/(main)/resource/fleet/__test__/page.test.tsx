@@ -23,7 +23,7 @@ jest.mock("sonner", () => ({
   },
 }));
 
-jest.mock("next/navigation", () => ({
+jest.mock("@/lib/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   usePathname: () => "/resource/fleet",

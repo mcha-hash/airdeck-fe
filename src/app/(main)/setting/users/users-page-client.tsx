@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams } from "@/lib/navigation";
 import { toast } from "sonner";
 import { ResizablePanel } from "@/components/ui/resizable-panel";
 import { UserListPanel } from "@/components/setting/users/user-list-panel";

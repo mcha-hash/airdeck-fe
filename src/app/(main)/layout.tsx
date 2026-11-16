@@ -14,7 +14,7 @@ export default function MainLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const changelogEntries = getChangelog();
+  const changelogEntries = getChangelog(__CHANGELOG_RAW__, __RELEASE_TIMES_RAW__);
 
   return (
     <AuthGate>

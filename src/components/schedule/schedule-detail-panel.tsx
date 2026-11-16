@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/lib/dynamic";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import Link from "next/link";
+import Link from "@/components/common/link";
 import {
   Loader2,
   Trash2,
@@ -115,19 +115,19 @@ import { L } from "@/lib/i18n/common";
 // recharts(Wb)·PDF 미리보기 등 무거운 코드를 /schedule 초기 청크에서 분리한다.
 const ScheduleFplTab = dynamic(
   () => import("./schedule-fpl-tab").then((m) => m.ScheduleFplTab),
-  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+  { loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
 );
 const ScheduleOfpTab = dynamic(
   () => import("./schedule-ofp-tab").then((m) => m.ScheduleOfpTab),
-  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+  { loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
 );
 const ScheduleWbTab = dynamic(
   () => import("./schedule-wb-tab").then((m) => m.ScheduleWbTab),
-  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+  { loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
 );
 const ScheduleBriefingTab = dynamic(
   () => import("./schedule-briefing-tab").then((m) => m.ScheduleBriefingTab),
-  { ssr: false, loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
+  { loading: () => <div className="h-64 w-full animate-pulse rounded-md border border-border bg-muted/20" /> },
 );
 
 interface ScheduleDetailPanelProps {

@@ -1,8 +1,4 @@
-import fs from "node:fs";
-
-jest.mock("node:fs");
-
-const mockReadFileSync = fs.readFileSync as unknown as jest.Mock;
+import { getChangelog } from "../changelog";
 
 // release-please 표준 포맷 실 샘플 (CHANGELOG.md 발췌, 커밋 링크 포함)
 const SAMPLE_CHANGELOG = `# Changelog
@@ -30,39 +26,16 @@ const SAMPLE_CHANGELOG = `# Changelog
 * NOTAM 화면 3분할 개편 ([8fcb28a](https://github.com/JH2305/AirDeck/commit/8fcb28a))
 `;
 
-function setupFs(opts: {
-  changelog?: string | Error;
-  releaseTimes?: string | Error;
-}) {
-  mockReadFileSync.mockImplementation((p: string) => {
-    const path = String(p);
-    if (path.endsWith("release-times.json")) {
-      if (opts.releaseTimes instanceof Error) throw opts.releaseTimes;
-      if (opts.releaseTimes === undefined) {
-        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-      }
-      return opts.releaseTimes;
-    }
-    if (path.endsWith("CHANGELOG.md")) {
-      if (opts.changelog instanceof Error) throw opts.changelog;
-      if (opts.changelog === undefined) {
-        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-      }
-      return opts.changelog;
-    }
-    throw new Error(`unexpected path: ${path}`);
-  });
+// 파일 부재(undefined) 는 vite.config.ts 와 동일하게 빈 문자열로 넘긴다.
+let input: { changelog?: string; releaseTimes?: string } = {};
+
+function setupFs(opts: { changelog?: string; releaseTimes?: string }) {
+  input = opts;
 }
 
-// jest 모듈 캐시 때문에 매 테스트마다 새로 import (파일 스코프 상태 없음 확인 겸 격리)
 function loadGetChangelog() {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return (require("../changelog") as typeof import("../changelog")).getChangelog;
+  return () => getChangelog(input.changelog ?? "", input.releaseTimes ?? "");
 }
-
-afterEach(() => {
-  jest.resetAllMocks();
-});
 
 describe("getChangelog — CHANGELOG.md 파싱 (release-please 포맷, docs 없음 → 실측 포맷 기준)", () => {
   test("버전 헤딩에서 version/date 를 추출한다", () => {

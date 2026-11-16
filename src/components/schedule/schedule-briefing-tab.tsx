@@ -182,7 +182,6 @@ function ChartUploadSlot({
       {value ? (
         <div className="relative rounded-md border bg-muted/30 p-1">
           {/* 미리보기 — 캡처 이미지라 next/image 대신 native img */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={value}
             alt={label}

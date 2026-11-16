@@ -33,7 +33,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
 const LANG_COOKIE = "lang";
 const LANG_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1년
 
-function readLangCookie(): Lang | null {
+export function readLangCookie(): Lang | null {
   if (typeof document === "undefined") return null;
   const m = document.cookie.match(/(?:^|;\s*)lang=(ko|en)(?:;|$)/);
   return m ? (m[1] as Lang) : null;

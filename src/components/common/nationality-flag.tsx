@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 // 둥근 국기 SVG — public/flags/{cc}.svg (hatscripts/circle-flags MIT 자산을 로컬 호스팅).
@@ -46,7 +45,7 @@ export function NationalityFlag({
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
       {src && (
-        <Image
+        <img
           src={src}
           alt=""
           width={size}

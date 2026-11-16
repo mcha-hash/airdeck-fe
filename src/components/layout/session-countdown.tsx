@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/navigation";
 import { Clock, LogIn, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import {

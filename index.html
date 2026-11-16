@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>ACROSS - AIRDECK</title>
+    <meta
+      name="description"
+      content="Next-generation private aircraft operation management system"
+    />
+    <!--
+      페인트 직전(블로킹)에 실행.
+      - 테마 FOUC 제거: localStorage 의 theme 이 'dark' 면 dark 클래스를 미리 적용(기본 light).
+        /login 은 항상 라이트로 고정되므로 이 경로에서는 dark 클래스를 붙이지 않는다.
+      - 언어: lang 쿠키(ko|en)를 <html lang> 에 반영.
+    -->
+    <script>
+      (function () {
+        try {
+          if (location.pathname !== "/login" && localStorage.getItem("theme") === "dark")
+            document.documentElement.classList.add("dark");
+        } catch (e) {}
+        var m = document.cookie.match(/(?:^|;\s*)lang=(ko|en)(?:;|$)/);
+        if (m) document.documentElement.lang = m[1];
+      })();
+    </script>
+  </head>
+  <!--
+    min-h-screen: 화면 전체 높이 / bg-background: 테마 배경색 /
+    font-sans: 기본 폰트(Pretendard) / antialiased: 폰트 안티앨리어싱
+  -->
+  <body class="min-h-screen bg-background font-sans antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

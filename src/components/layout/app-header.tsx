@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Button } from "@/components/ui/button";

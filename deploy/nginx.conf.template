@@ -1,0 +1,33 @@
+# FE 컨테이너 내부 nginx (정적 SPA 서빙). ${HOSTNAME}·${PORT} 는 컨테이너 시작 시 envsubst 로 치환된다.
+# /api·/keycloak 은 호스트 nginx 가 BE·Keycloak 으로 보내므로 여기까지 오지 않는다.
+server {
+    listen ${HOSTNAME}:${PORT};
+    root /usr/share/nginx/html;
+
+    # 호스트 nginx upstream keepalive 보다 길게 잡아, 연결을 닫는 쪽을 호스트 nginx 로 고정
+    # (짧으면 커넥션 재사용 레이스로 502 "upstream prematurely closed" 유발 가능).
+    keepalive_timeout 65s;
+
+    gzip on;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+
+    # 잘못 라우팅된 API 요청에 index.html(200)을 주면 FE 가 로그인 성공으로 오인한다 → 404.
+    location /api/ {
+        return 404;
+    }
+
+    # 해시가 붙은 빌드 산출물 — 영구 캐시
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # 그 외 경로는 SPA 라우팅 → index.html (항상 최신 버전을 받도록 캐시 금지)
+    location / {
+        try_files $uri /index.html;
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+}

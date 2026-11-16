@@ -35,7 +35,7 @@
 - **제품명**: ACROSS AIRDECK
 - **회사**: K-Aviation
 - **도메인**: 헬리콥터 전세(차터) 운항 관리 시스템
-- **기술 스택**: Next.js App Router (React Compiler), TypeScript, Tailwind CSS v4, shadcn/ui (New York), Zustand 5, React Query 5 (서버 상태), PDF (@react-pdf/renderer 4.5, react-pdf 10.4)
+- **기술 스택**: Vite + React Router SPA (React Compiler), TypeScript, Tailwind CSS v4, shadcn/ui (New York), Zustand 5, React Query 5 (서버 상태), PDF (@react-pdf/renderer 4.5, react-pdf 10.4)
 - **참조 문서**: [도메인 정의서](./1-domain-definition.md)
 
 ### 1.2 제품 목표
@@ -751,14 +751,14 @@
 
 ### 5.5 코딩 컨벤션
 
-#### 5.5.1 Next.js App Router & React 19
+#### 5.5.1 Vite + React Router & React 19
 
 | 항목                   | 규칙                                                                                                  |
 | ---------------------- | ----------------------------------------------------------------------------------------------------- |
 | React Compiler         | 자동 메모이제이션 활용 — `useMemo`, `useCallback` 수동 사용 지양                                      |
 | 수동 메모이제이션 예외 | 외부 라이브러리 참조 동등성 필요 시, 프로파일링으로 병목 확인 시, 부작용 트리거 의존성 배열에 사용 시 |
-| Server Components      | `page.tsx`에서 가능한 한 서버 로직 유지, 클라이언트 번들 최소화                                       |
-| 라우팅                 | `next/navigation` 사용 (`redirect`, `useRouter`, `usePathname`), `next/router` 사용 금지              |
+| 코드분할               | 페이지는 `src/router.tsx` 에서 라우트 단위 lazy 로드, 무거운 컴포넌트는 `@/lib/dynamic` 사용          |
+| 라우팅                 | `@/lib/navigation` 사용 (`useRouter`, `usePathname`, `useSearchParams`), 링크는 `@/components/common/link` |
 
 #### 5.5.2 Tailwind CSS & UI
 
@@ -785,7 +785,7 @@
 **파일 & 디렉토리**:
 
 - 모든 파일/폴더는 `kebab-case` (예: `aircraft-list.tsx`, `use-auth.ts`)
-- Next.js 라우팅 폴더는 URL 구조 준수 (예: `app/dashboard/settings`)
+- 페이지 폴더는 URL 구조 준수 (예: `app/dashboard/settings`), 라우트는 `src/router.tsx` 에 등록
 
 **코드**:
 

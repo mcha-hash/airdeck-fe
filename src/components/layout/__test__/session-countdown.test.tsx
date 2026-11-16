@@ -17,7 +17,7 @@ jest.mock("@/lib/api/client", () => ({
 // handleRefresh 는 소프트 네비게이션(useRouter().replace)을 쓴다 — 토스트가
 // 페인트되기 전에 문서가 파기되는 window.location 하드 네비게이션 문제 회피.
 const replaceMock = jest.fn();
-jest.mock("next/navigation", () => ({
+jest.mock("@/lib/navigation", () => ({
   useRouter: () => ({ replace: replaceMock }),
 }));
 

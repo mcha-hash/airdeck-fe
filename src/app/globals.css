@@ -1,6 +1,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* 기본 폰트 Pretendard (가변 폰트, weight 45~920) */
+@font-face {
+  font-family: "Pretendard";
+  src: url("../assets/fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-display: swap;
+}
+
+:root {
+  --font-pretendard: "Pretendard";
+}
+
 /* RouteMap(노선 미리보기) 한정 — Mapbox 로고/어트리뷰션 숨김. 다른 지도(heliports/waypoints)는 영향 없음. */
 .route-map-mapbox .mapboxgl-ctrl-logo,
 .route-map-mapbox .mapboxgl-ctrl-attrib {

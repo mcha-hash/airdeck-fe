@@ -33,10 +33,9 @@ jobs:
       - run: npm ci
 
       # 타입 검사·린트를 CI 게이트로 승격 (2026-08-13).
-      # Next.js 16 부터 `next build` 가 ESLint 를 실행하지 않는다(next lint 제거). 그 결과
-      # eslint.config.mjs 의 react-compiler 규칙(error)이 어디에서도 실행되지 않는 상태였다.
-      # 이 규칙은 prod 전용 React Compiler 가 만드는 크래시를 잡는 유일한 수단이므로 여기서 돌린다.
-      # 타입 에러는 Dockerfile 의 next build 도 잡지만, 배포 단계라 피드백이 늦어 앞으로 당긴다.
+      # 빌드(vite build)는 ESLint 를 실행하지 않는다. eslint.config.mjs 의 react-compiler 규칙(error)은
+      # prod 전용 React Compiler 가 만드는 크래시를 잡는 유일한 수단이므로 여기서 돌린다.
+      # 타입 에러는 Dockerfile 의 npm run build(tsc --noEmit) 도 잡지만, 배포 단계라 피드백이 늦어 앞으로 당긴다.
       - run: npx tsc --noEmit
       - run: npm run lint
 

@@ -22,7 +22,7 @@ docs
 *.md
 !package.json
 !package-lock.json
-# CHANGELOG.md 는 What's New 가 런타임에 읽으므로 이미지에 포함
+# CHANGELOG.md 는 What's New 가 빌드 시 번들에 포함하므로 빌드 컨텍스트에 포함
 !CHANGELOG.md
 
 # 환경변수 파일은 제외하고 --build-arg 로 명시 주입

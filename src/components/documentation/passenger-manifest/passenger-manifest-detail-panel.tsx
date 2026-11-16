@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import dynamic from "next/dynamic";
+import Link from "@/components/common/link";
+import dynamic from "@/lib/dynamic";
 import {
   UsersRound,
   Calendar,
@@ -31,7 +31,6 @@ const FplPdfViewer = dynamic(
       (m) => m.FplPdfViewer,
     ),
   {
-    ssr: false,
     loading: () => (
       <div className="flex items-center justify-center h-full p-8 gap-2">
         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />

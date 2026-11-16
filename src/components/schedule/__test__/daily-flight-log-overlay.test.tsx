@@ -31,7 +31,7 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), warning: jest.fn(), error: jest.fn() },
 }));
 
-jest.mock("next/navigation", () => ({
+jest.mock("@/lib/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 

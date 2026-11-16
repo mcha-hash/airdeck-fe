@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import type { ElementType } from "react";
-import Link from "next/link";
+import Link from "@/components/common/link";
 import {
   Archive,
   CheckCircle2,

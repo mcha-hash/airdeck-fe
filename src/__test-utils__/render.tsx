@@ -1,6 +1,7 @@
 import React from "react";
 import { render, type RenderOptions } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 import { LanguageProvider } from "@/components/layout/language-provider";
 import { AuthContext, type AuthUser } from "@/components/providers/auth-provider";
 
@@ -33,12 +34,15 @@ export function renderWithProviders(
 
   function AllProviders({ children }: { children: React.ReactNode }) {
     const client = createTestQueryClient();
+    // Link 등 라우터 컨텍스트가 필요한 컴포넌트용.
     return (
-      <QueryClientProvider client={client}>
-        <AuthContext.Provider value={authValue}>
-          <LanguageProvider defaultLang={defaultLang}>{children}</LanguageProvider>
-        </AuthContext.Provider>
-      </QueryClientProvider>
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <AuthContext.Provider value={authValue}>
+            <LanguageProvider defaultLang={defaultLang}>{children}</LanguageProvider>
+          </AuthContext.Provider>
+        </QueryClientProvider>
+      </MemoryRouter>
     );
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
+import dynamic from "@/lib/dynamic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,6 @@ import { L } from "@/lib/i18n/common";
 const RouteMap = dynamic(
   () => import("@/components/schedule/route-map").then((m) => m.RouteMap),
   {
-    ssr: false,
     loading: () => (
       <div className="mt-1 h-[260px] w-full animate-pulse rounded-md border border-border bg-muted/20" />
     ),

@@ -672,7 +672,6 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
               <View key={`chart-${i}`} style={styles.chartItem} wrap={false}>
                 <Text style={styles.chartLabel}>{c.label}</Text>
                 {/* @react-pdf Image — HTML img 아님(alt prop 없음) */}
-                {/* eslint-disable-next-line jsx-a11y/alt-text */}
                 <Image src={c.dataUrl} style={styles.chartImage} />
               </View>
             ))}

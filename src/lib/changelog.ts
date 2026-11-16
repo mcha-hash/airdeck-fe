@@ -1,6 +1,5 @@
-// Server-only — "use client" 금지
-import fs from "node:fs";
-import path from "node:path";
+// CHANGELOG.md·release-times.json 원문은 빌드 시 vite.config.ts 가 읽어
+// __CHANGELOG_RAW__·__RELEASE_TIMES_RAW__ 로 번들에 넣는다. 여기서는 문자열만 파싱한다.
 
 export interface ChangelogItem {
   /** conventional commit scope. `**dashboard:**` 접두에서 추출, 없으면 undefined. */
@@ -54,16 +53,17 @@ function stripEmphasis(s: string): string {
 }
 
 /**
- * 프로젝트 루트 CHANGELOG.md 를 읽어 release-please 포맷으로 파싱.
- * 파일이 없거나 오류 발생 시 빈 배열 반환.
+ * CHANGELOG.md 원문을 release-please 포맷으로 파싱.
+ * 원문이 비었거나 오류 발생 시 빈 배열 반환.
  */
-export function getChangelog(): ChangelogEntry[] {
+export function getChangelog(
+  changelogRaw: string,
+  releaseTimesRaw: string,
+): ChangelogEntry[] {
   try {
-    const filePath = path.resolve(process.cwd(), "CHANGELOG.md");
-    const raw = fs.readFileSync(filePath, "utf-8");
-    const entries = parseChangelog(raw);
+    const entries = parseChangelog(changelogRaw);
     // 버전별 릴리스 시각 병합 — 모든 버전에 날짜+시각을 표기하기 위함.
-    const times = getReleaseTimes();
+    const times = getReleaseTimes(releaseTimesRaw);
     for (const e of entries) {
       const iso = times[e.version];
       if (iso) e.dateTime = iso;
@@ -76,13 +76,12 @@ export function getChangelog(): ChangelogEntry[] {
 
 /**
  * 버전 → 릴리스 시각(ISO) 맵. CI(deploy.yml)가 GitHub Releases 의 published_at 으로
- * `release-times.json` 을 생성해 이미지에 포함. 파일이 없으면(로컬/dev) 빈 맵 →
+ * `release-times.json` 을 생성해 빌드에 포함. 파일이 없으면(로컬/dev) 빈 맵 →
  * 다이얼로그가 최신 항목은 빌드 시각, 그 외는 CHANGELOG 날짜로 폴백한다.
  */
-function getReleaseTimes(): Record<string, string> {
+function getReleaseTimes(raw: string): Record<string, string> {
   try {
-    const p = path.resolve(process.cwd(), "release-times.json");
-    const parsed: unknown = JSON.parse(fs.readFileSync(p, "utf-8"));
+    const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === "object"
       ? (parsed as Record<string, string>)
       : {};

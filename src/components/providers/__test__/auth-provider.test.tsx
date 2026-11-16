@@ -13,7 +13,7 @@ function renderWithProviders(ui: ReactNode) {
 const replaceMock = jest.fn();
 let currentPathname = "/dashboard";
 
-jest.mock("next/navigation", () => ({
+jest.mock("@/lib/navigation", () => ({
   useRouter: () => ({ replace: replaceMock }),
   usePathname: () => currentPathname,
 }));
