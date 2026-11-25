@@ -1,6 +1,7 @@
 import { BrandMark } from "@/components/common/brand-mark";
 import { LoginForm } from "@/components/login/login-form";
 import { useLanguage } from "@/components/layout/language-provider";
+import { LanguageToggle } from "@/components/layout/language-toggle";
 
 // 깊은 네이비 베이스(--login-bg-base) 위에 크기 제각각인 빛 원(orb) 여러 개가
 // 서로 다른 경로·주기로 느리게 떠다닌다. 코어는 토큰 색을 흰색으로 살짝 들어올려 대비 확보,
@@ -98,6 +99,11 @@ export default function LoginPage() {
         </filter>
         <rect width="100%" height="100%" filter="url(#login-grain)" />
       </svg>
+
+      {/* 로그인 전에도 언어 선택 — 선택값은 쿠키·localStorage 에 저장돼 로그인 후에도 유지 */}
+      <div className="absolute top-4 right-4 z-20">
+        <LanguageToggle className="text-white/70 hover:text-white hover:bg-white/10" />
+      </div>
 
       <div className="relative z-10 w-full max-w-md">
         <div className="mb-8 text-center">
