@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import { Clock, Droplet, Users, ListChecks, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,35 +15,29 @@ import { useCountUp } from "@/hooks/use-count-up";
 import { localTimeToMinutes } from "./_constants";
 import { useDashboardDateStore } from "@/store/use-dashboard-date-store";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
-const TITLE: LangMap = { ko: "운항 요약", en: "Dispatch Summary" };
-const ERROR: LangMap = {
-  ko: "운항 정보를 불러올 수 없습니다",
-  en: "Failed to load summary",
-};
+const TITLE: LangMap = { key: "dashboard.dispatch-summary-card.title" };
+const ERROR: LangMap = { key: "dashboard.dispatch-summary-card.error" };
 const LABEL = {
-  flightHours: {
-    ko: "총 비행시간",
-    en: "Total Flight Hours",
-  } satisfies LangMap,
-  fuel: { ko: "소비 연료", en: "Fuel Consumed" } satisfies LangMap,
-  pax: { ko: "누적 탑승객", en: "Total PAX" } satisfies LangMap,
-  doneCanceled: { ko: "완료 / 취소", en: "Done / Canceled" } satisfies LangMap,
+  flightHours: { key: "dashboard.dispatch-summary-card.totalFlightHours" } satisfies LangMap,
+  fuel: { key: "dashboard.dispatch-summary-card.fuelConsumed" } satisfies LangMap,
+  pax: { key: "dashboard.dispatch-summary-card.totalPax" } satisfies LangMap,
+  doneCanceled: { key: "dashboard.dispatch-summary-card.doneCanceled" } satisfies LangMap,
 };
 
-const HOUR_UNIT: LangMap = { ko: "시간", en: "h" };
+const HOUR_UNIT: LangMap = { key: "dashboard.dispatch-summary-card.hourUnit" };
 const FUEL_UNIT = "L";
-const PAX_UNIT: LangMap = { ko: "명", en: "PAX" };
+const PAX_UNIT: LangMap = { key: "dashboard.dispatch-summary-card.paxUnit" };
 
 const OTP_LABEL = {
-  section: { ko: "정시성", en: "On-Time Performance" } satisfies LangMap,
-  onTime: { ko: "정시", en: "On-time" } satisfies LangMap,
-  delayed: { ko: "지연", en: "Delayed" } satisfies LangMap,
-  early: { ko: "조기", en: "Early" } satisfies LangMap,
-  avgDelay: { ko: "평균 지연", en: "Avg Delay" } satisfies LangMap,
-  topReason: { ko: "주요 사유", en: "Top Reason" } satisfies LangMap,
-  min: { ko: "분", en: "min" } satisfies LangMap,
+  section: { key: "dashboard.dispatch-summary-card.onTimePerformance" } satisfies LangMap,
+  onTime: { key: "dashboard.dispatch-summary-card.onTime" } satisfies LangMap,
+  delayed: { key: "dashboard.dispatch-summary-card.delayed" } satisfies LangMap,
+  early: { key: "dashboard.dispatch-summary-card.early" } satisfies LangMap,
+  avgDelay: { key: "dashboard.dispatch-summary-card.avgDelay" } satisfies LangMap,
+  topReason: { key: "dashboard.dispatch-summary-card.topReason" } satisfies LangMap,
+  min: { key: "dashboard.dispatch-summary-card.min" } satisfies LangMap,
 };
 
 interface OtpStats {

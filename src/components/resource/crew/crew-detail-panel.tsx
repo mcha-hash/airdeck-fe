@@ -210,8 +210,8 @@ export function CrewDetailPanel({
 
     const parsed = crewSchema.safeParse(formData);
     if (!parsed.success) {
-      setErrors(flattenIssues(parsed.error.issues));
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      setErrors(flattenIssues(parsed.error.issues, t));
+      toast.error(t("resource.crew.crew-detail-panel.pleaseCheckYourInput"));
       return;
     }
 
@@ -248,8 +248,8 @@ export function CrewDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "승무원 삭제", en: "Delete Crew Member" })}
-        description={t({ ko: "이 승무원을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this crew member? This action cannot be undone." })}
+        title={t("resource.crew.crew-detail-panel.deleteCrewMember")}
+        description={t("resource.crew.crew-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -260,20 +260,20 @@ export function CrewDetailPanel({
       <PromptDialog
         open={deactivateOpen}
         onOpenChange={setDeactivateOpen}
-        title={t({ ko: "승무원 비활성화", en: "Deactivate Crew Member" })}
-        description={t({ ko: "비활성화 사유를 입력하세요. (선택)", en: "Enter a reason for deactivation. (optional)" })}
-        label={t({ ko: "사유", en: "Reason" })}
-        placeholder={t({ ko: "예: 퇴사, 휴직...", en: "e.g., Resigned, On leave..." })}
+        title={t("resource.crew.crew-detail-panel.deactivateCrewMember")}
+        description={t("resource.crew.crew-detail-panel.enterAReasonFor")}
+        label={t("resource.crew.crew-detail-panel.reason")}
+        placeholder={t("resource.crew.crew-detail-panel.eGResignedOn")}
         inputType="text"
         required={false}
-        confirmText={t({ ko: "비활성화", en: "Deactivate" })}
+        confirmText={t("resource.crew.crew-detail-panel.deactivate")}
         onConfirm={async (value) => {
           try {
             await deactivate.mutateAsync({
               id: crewMember!.id as string,
               reason: value || undefined,
             });
-            toast.success(t({ ko: "승무원이 비활성화되었습니다.", en: "Crew member deactivated." }));
+            toast.success(t("resource.crew.crew-detail-panel.crewMemberDeactivated"));
             onClose();
           } catch {
             // apiClient 가 이미 서버 메시지로 toast.error 호출
@@ -283,20 +283,20 @@ export function CrewDetailPanel({
       <PromptDialog
         open={activateOpen}
         onOpenChange={setActivateOpen}
-        title={t({ ko: "승무원 활성화", en: "Activate Crew Member" })}
-        description={t({ ko: "활성화 사유를 입력하세요. (선택)", en: "Enter a reason for activation. (optional)" })}
-        label={t({ ko: "사유", en: "Reason" })}
-        placeholder={t({ ko: "예: 복직, 재계약...", en: "e.g., Returning, Renewed..." })}
+        title={t("resource.crew.crew-detail-panel.activateCrewMember")}
+        description={t("resource.crew.crew-detail-panel.enterAReasonFor_2")}
+        label={t("resource.crew.crew-detail-panel.reason")}
+        placeholder={t("resource.crew.crew-detail-panel.eGReturningRenewed")}
         inputType="text"
         required={false}
-        confirmText={t({ ko: "활성화", en: "Activate" })}
+        confirmText={t("resource.crew.crew-detail-panel.activate")}
         onConfirm={async (value) => {
           try {
             await activate.mutateAsync({
               id: crewMember!.id as string,
               reason: value || undefined,
             });
-            toast.success(t({ ko: "승무원이 활성화되었습니다.", en: "Crew member activated." }));
+            toast.success(t("resource.crew.crew-detail-panel.crewMemberActivated"));
           } catch {
             // apiClient 가 이미 서버 메시지로 toast.error 호출
           }
@@ -323,7 +323,7 @@ export function CrewDetailPanel({
                   id: crewMember.id,
                   file,
                 });
-                toast.success(t({ ko: "사진이 업로드되었습니다.", en: "Photo uploaded." }));
+                toast.success(t("resource.crew.crew-detail-panel.photoUploaded"));
               } catch {
                 // apiClient 가 toast 처리
               }
@@ -332,7 +332,7 @@ export function CrewDetailPanel({
               if (!crewMember?.id) return;
               try {
                 await deletePhotoMutation.mutateAsync(crewMember.id);
-                toast.success(t({ ko: "사진이 삭제되었습니다.", en: "Photo removed." }));
+                toast.success(t("resource.crew.crew-detail-panel.photoRemoved"));
               } catch {
                 // apiClient 가 toast 처리
               }
@@ -342,8 +342,8 @@ export function CrewDetailPanel({
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-semibold leading-tight">
                 {isCreating
-                  ? t({ ko: "신규 승무원", en: "New Crew" })
-                  : t({ ko: "승무원 수정", en: "Edit Crew" })}
+                  ? t("resource.crew.crew-detail-panel.newCrew")
+                  : t("resource.crew.crew-detail-panel.editCrew")}
               </h2>
               {formData.crewRole ? (
                 <StatusBadge config={CREW_ROLE} value={formData.crewRole} />
@@ -352,8 +352,8 @@ export function CrewDetailPanel({
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
                 ? (createTemplate
-                    ? t({ ko: "복사된 값이 적용됨 · 신규 등록", en: "Copied values applied · New registration" })
-                    : t({ ko: "승무원 신규 등록", en: "Register new crew member" }))
+                    ? t("resource.crew.crew-detail-panel.copiedValuesAppliedNew")
+                    : t("resource.crew.crew-detail-panel.registerNewCrewMember"))
                 : `Crew ID: ${crewMember?.id ?? "-"}`}
             </p>
           </div>
@@ -370,16 +370,10 @@ export function CrewDetailPanel({
                 onClick={() => {
                   onCopyTemplate?.(toCopyTemplate(formData));
                   toast.success(
-                    t({
-                      ko: "정보가 복사되었습니다. '새 크루' 등록 시 역할·면허 종류·임무·체중이 자동 입력됩니다.",
-                      en: "Copied. Role, license type, missions, and weight will be pre-filled when you add a new crew.",
-                    }),
+                    t("resource.crew.crew-detail-panel.copiedRoleLicenseType"),
                   );
                 }}
-                title={t({
-                  ko: "이 승무원 정보 복사 (새 크루 등록 시 채워짐)",
-                  en: "Copy this crew's info (pre-fills a new crew form)",
-                })}
+                title={t("resource.crew.crew-detail-panel.copyThisCrewS")}
                 data-testid="crew-copy-button"
               >
                 <Copy className="h-4 w-4" />
@@ -392,7 +386,7 @@ export function CrewDetailPanel({
                   className="max-md:h-10 max-md:w-10"
                   disabled={isBusy || activate.isPending}
                   onClick={handleActivate}
-                  title={t({ ko: "활성화 (재배정 가능 상태로 전환)", en: "Activate (ready for reassignment)" })}
+                  title={t("resource.crew.crew-detail-panel.activateReadyForReassignment")}
                   data-testid="crew-activate-button"
                 >
                   {activate.isPending ? (
@@ -409,7 +403,7 @@ export function CrewDetailPanel({
                   className="max-md:h-10 max-md:w-10"
                   disabled={isBusy || deactivate.isPending}
                   onClick={handleDeactivate}
-                  title={t({ ko: "비활성화 (비행 이력은 그대로 유지)", en: "Deactivate (flight history retained)" })}
+                  title={t("resource.crew.crew-detail-panel.deactivateFlightHistoryRetained")}
                   data-testid="crew-deactivate-button"
                 >
                   {deactivate.isPending ? (
@@ -428,8 +422,8 @@ export function CrewDetailPanel({
                 onClick={() => setDeleteOpen(true)}
                 title={
                   hasFlightHistory
-                    ? t({ ko: "비행 이력이 있어 삭제할 수 없습니다. 비활성화를 사용하세요.", en: "Cannot delete due to flight history. Use deactivate instead." })
-                    : t({ ko: "완전 삭제 (연관 데이터가 있으면 실패할 수 있음)", en: "Hard delete (may fail if related data exists)" })
+                    ? t("resource.crew.crew-detail-panel.cannotDeleteDueTo")
+                    : t("resource.crew.crew-detail-panel.hardDeleteMayFail")
                 }
               >
                 {isDeleting ? (
@@ -463,12 +457,12 @@ export function CrewDetailPanel({
                 isCreating ? "md:grid md:grid-cols-1" : "md:grid md:grid-cols-3",
               )}
             >
-              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+              <TabsTrigger value="profile">{t("resource.crew.crew-detail-panel.profile")}</TabsTrigger>
               {!isCreating && (
-                <TabsTrigger value="experience">{t({ ko: "경력", en: "Experience" })}</TabsTrigger>
+                <TabsTrigger value="experience">{t("resource.crew.crew-detail-panel.experience")}</TabsTrigger>
               )}
               {!isCreating && (
-                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                <TabsTrigger value="system">{t("resource.crew.crew-detail-panel.system")}</TabsTrigger>
               )}
             </TabsList>
           </div>
@@ -484,35 +478,29 @@ export function CrewDetailPanel({
                     <AlertTriangle className="h-4 w-4 mt-0.5 flex-none" />
                     <div className="text-xs leading-relaxed">
                       <p className="font-medium">
-                        {t({
-                          ko: "비행 이력 있음 — 삭제 불가",
-                          en: "Has flight history — cannot delete",
-                        })}
+                        {t("resource.crew.crew-detail-panel.hasFlightHistoryCannot")}
                       </p>
                       <p className="mt-0.5">
-                        {t({
-                          ko: "운용을 중단하려면 상단 ",
-                          en: "To stop operation, use the top ",
-                        })}
-                        <span className="font-semibold">{t({ ko: "비활성화", en: "Deactivate" })}</span>
-                        {t({ ko: " 버튼을 사용하세요.", en: " button." })}
+                        {t("resource.crew.crew-detail-panel.toStopOperationUse")}
+                        <span className="font-semibold">{t("resource.crew.crew-detail-panel.deactivate")}</span>
+                        {t("resource.crew.crew-detail-panel.button")}
                       </p>
                     </div>
                   </div>
                   {/* 4-grid 미니 카드 */}
                   <div className="grid grid-cols-4 gap-2 mt-1">
                     {[
-                      { labelKo: "주간", labelEn: "Weekly", value: flightHoursQuery.data?.weeklyHours },
-                      { labelKo: "월간", labelEn: "Monthly", value: flightHoursQuery.data?.monthlyHours },
-                      { labelKo: "누적", labelEn: "Total", value: flightHoursQuery.data?.totalHours },
-                      { labelKo: "공중비행", labelEn: "Airborne", value: airborneQuery.data?.hours },
-                    ].map(({ labelKo, labelEn, value }) => (
+                      { label: "resource.crew.crew-detail-panel.weekly" as const, value: flightHoursQuery.data?.weeklyHours },
+                      { label: "resource.crew.crew-detail-panel.monthly" as const, value: flightHoursQuery.data?.monthlyHours },
+                      { label: "resource.crew.crew-detail-panel.total" as const, value: flightHoursQuery.data?.totalHours },
+                      { label: "resource.crew.crew-detail-panel.airborne" as const, value: airborneQuery.data?.hours },
+                    ].map(({ label, value }) => (
                       <div
-                        key={labelKo}
+                        key={label}
                         className="rounded-md border border-warning/30 bg-warning/10 p-2 text-center" // 이력 미니카드 — warning 토큰
                       >
                         <p className="text-xs text-warning">
-                          {t({ ko: labelKo, en: labelEn })}
+                          {t(label)}
                         </p>
                         <p className="text-sm font-semibold font-mono text-warning">
                           {value != null ? `${value.toFixed(1)}h` : "-"}
@@ -527,14 +515,14 @@ export function CrewDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 {/* Basic Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.crew.crew-detail-panel.basicInfo")}</h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="employeeNo"
                         className={cn("text-xs font-medium text-muted-foreground", errors.employeeNo && "text-destructive")}
                       >
-                        {t({ ko: "사번 *", en: "Employee No *" })}
+                        {t("resource.crew.crew-detail-panel.employeeNo")}
                       </Label>
                       <Input
                         id="employeeNo"
@@ -559,7 +547,7 @@ export function CrewDetailPanel({
                         htmlFor="crewName"
                         className={cn("text-xs font-medium text-muted-foreground", errors.crewName && "text-destructive")}
                       >
-                        {t({ ko: "성명 (한글) *", en: "Name (KR) *" })}
+                        {t("resource.crew.crew-detail-panel.nameKr")}
                       </Label>
                       <Input
                         id="crewName"
@@ -580,7 +568,7 @@ export function CrewDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="nameEn" className="text-xs font-medium text-muted-foreground">{t({ ko: "성명 (영문)", en: "Name (EN)" })}</Label>
+                      <Label htmlFor="nameEn" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.nameEn")}</Label>
                       <Input
                         id="nameEn"
                         value={formData.nameEn ?? ""}
@@ -591,19 +579,19 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="userId" className="text-xs font-medium text-muted-foreground">{t({ ko: "로그인 ID", en: "User ID" })}</Label>
+                      <Label htmlFor="userId" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.userId")}</Label>
                       <Input
                         id="userId"
                         value={formData.userId ?? ""}
                         onChange={(e) =>
                           update("userId", e.target.value || undefined)
                         }
-                        placeholder={t({ ko: "계정 연결 (선택)", en: "Link account (optional)" })}
+                        placeholder={t("resource.crew.crew-detail-panel.linkAccountOptional")}
                         className="h-9 text-sm font-mono"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="birthDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "생년월일", en: "Birth Date" })}</Label>
+                      <Label htmlFor="birthDate" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.birthDate")}</Label>
                       <DatePickerHybrid
                         id="birthDate"
                         value={formData.birthDate ?? ""}
@@ -612,7 +600,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="hireDate" className="text-xs font-medium text-muted-foreground">{t({ ko: "입사일", en: "Hire Date" })}</Label>
+                      <Label htmlFor="hireDate" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.hireDate")}</Label>
                       <DatePickerHybrid
                         id="hireDate"
                         value={formData.hireDate ?? ""}
@@ -621,7 +609,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t({ ko: "전화", en: "Phone" })}</Label>
+                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.phone")}</Label>
                       <Input
                         id="phone"
                         value={formData.phone ?? ""}
@@ -636,7 +624,7 @@ export function CrewDetailPanel({
                         htmlFor="email"
                         className={cn("text-xs font-medium text-muted-foreground", errors.email && "text-destructive")}
                       >
-                        {t({ ko: "이메일", en: "Email" })}
+                        {t("resource.crew.crew-detail-panel.email")}
                       </Label>
                       <Input
                         id="email"
@@ -659,16 +647,16 @@ export function CrewDetailPanel({
 
                 {/* Role & License */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "역할·면허", en: "Role & License" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.crew.crew-detail-panel.roleLicense")}</h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
-                      <Label htmlFor="crewRole" className="text-xs font-medium text-muted-foreground">{t({ ko: "역할", en: "Role" })}</Label>
+                      <Label htmlFor="crewRole" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.role")}</Label>
                       <Select
                         value={formData.crewRole ?? ""}
                         onValueChange={(v) => update("crewRole", v)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder="Select role" />
+                          <SelectValue placeholder={t("resource.crew.crew-detail-panel.selectRole")} />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.keys(CREW_ROLE).map((k) => (
@@ -691,7 +679,7 @@ export function CrewDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="licenseType" className="text-xs font-medium text-muted-foreground">{t({ ko: "면허 종류", en: "License Type" })}</Label>
+                      <Label htmlFor="licenseType" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.licenseType")}</Label>
                       <Input
                         id="licenseType"
                         value={formData.licenseType ?? ""}
@@ -702,7 +690,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-full">
-                      <Label htmlFor="licenseNo" className="text-xs font-medium text-muted-foreground">{t({ ko: "면허 번호", en: "License No" })}</Label>
+                      <Label htmlFor="licenseNo" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.licenseNo")}</Label>
                       <Input
                         id="licenseNo"
                         value={formData.licenseNo ?? ""}
@@ -722,11 +710,11 @@ export function CrewDetailPanel({
                         return (
                           <div className="flex items-center gap-2">
                             <Label htmlFor="licenseExpiry" className="text-xs font-medium text-muted-foreground">
-                              {t({ ko: "면허 만료일", en: "License Expiry" })}
+                              {t("resource.crew.crew-detail-panel.licenseExpiry")}
                             </Label>
                             {isExpired ? (
                               <Badge variant="outline" className="text-xs px-1.5 py-0 bg-destructive/10 text-destructive border-destructive/20"> {/* 면허 만료 */}
-                                {t({ ko: "만료", en: "Expired" })}
+                                {t("resource.crew.crew-detail-panel.expired")}
                               </Badge>
                             ) : isSoon && days !== null ? (
                               <Badge variant="outline" className="text-xs px-1.5 py-0 bg-warning/10 text-warning border-warning/20"> {/* 면허 임박 */}
@@ -752,11 +740,11 @@ export function CrewDetailPanel({
                         return (
                           <div className="flex items-center gap-2">
                             <Label htmlFor="medicalExpiry" className="text-xs font-medium text-muted-foreground">
-                              {t({ ko: "신검 만료일", en: "Medical Expiry" })}
+                              {t("resource.crew.crew-detail-panel.medicalExpiry")}
                             </Label>
                             {isExpired ? (
                               <Badge variant="outline" className="text-xs px-1.5 py-0 bg-destructive/10 text-destructive border-destructive/20"> {/* 신검 만료 */}
-                                {t({ ko: "만료", en: "Expired" })}
+                                {t("resource.crew.crew-detail-panel.expired")}
                               </Badge>
                             ) : isSoon && days !== null ? (
                               <Badge variant="outline" className="text-xs px-1.5 py-0 bg-warning/10 text-warning border-warning/20"> {/* 신검 임박 */}
@@ -778,7 +766,7 @@ export function CrewDetailPanel({
                 {/* Available Missions — 수행 가능 임무 토글 칩 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "수행 가능 임무", en: "Available Missions" })}
+                    {t("resource.crew.crew-detail-panel.availableMissions")}
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {Object.keys(MISSION_TYPE).map((code) => {
@@ -813,7 +801,7 @@ export function CrewDetailPanel({
                 {/* Hatecrew — 언매칭 승무원 picker */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "언매칭 승무원 (함께 배정 불가)", en: "Unmatched Crew (cannot be co-assigned)" })}
+                    {t("resource.crew.crew-detail-panel.unmatchedCrewCannotBe")}
                   </h3>
                   <CrewCombobox
                     value={hatecrewPicker}
@@ -826,7 +814,7 @@ export function CrewDetailPanel({
                       ...(formData.employeeNo ? [formData.employeeNo] : []),
                       ...(formData.hatecrew ?? []),
                     ]}
-                    placeholder={t({ ko: "승무원 추가", en: "Add crew member" })}
+                    placeholder={t("resource.crew.crew-detail-panel.addCrewMember")}
                   />
                   {(formData.hatecrew ?? []).length > 0 && (
                     <div className="flex flex-wrap gap-2">
@@ -850,7 +838,7 @@ export function CrewDetailPanel({
                                 )
                               }
                               className="ml-0.5 rounded-full text-muted-foreground hover:text-foreground"
-                              aria-label={t({ ko: "제거", en: "Remove" })}
+                              aria-label={t("resource.crew.crew-detail-panel.remove")}
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -873,24 +861,21 @@ export function CrewDetailPanel({
 
                 {/* Stats */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "통계", en: "Stats" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.crew.crew-detail-panel.stats")}</h3>
                   <p className="text-xs text-muted-foreground -mt-2">
-                    {t({
-                      ko: "상태 전이는 상단 헤더의 Ban / Activate 버튼으로만 수행합니다.",
-                      en: "Status transitions are performed only via the Ban / Activate buttons in the header.",
-                    })}
+                    {t("resource.crew.crew-detail-panel.statusTransitionsArePerformed")}
                   </p>
                   {/* BE FlightHoursResponse + 공중비행 KPI 미니 카드 */}
                   {!isCreating && flightHoursQuery.data && (
                     <div className="grid grid-cols-4 gap-2">
                       {[
-                        { labelKo: "주간", labelEn: "Weekly", value: flightHoursQuery.data.weeklyHours },
-                        { labelKo: "월간", labelEn: "Monthly", value: flightHoursQuery.data.monthlyHours },
-                        { labelKo: "누적", labelEn: "Total", value: flightHoursQuery.data.totalHours },
-                        { labelKo: "공중비행", labelEn: "Airborne", value: airborneQuery.data?.hours },
-                      ].map(({ labelKo, labelEn, value }) => (
-                        <div key={labelKo} className="rounded-md border bg-muted/40 p-2 text-center">
-                          <p className="text-xs text-muted-foreground">{t({ ko: labelKo, en: labelEn })}</p>
+                        { label: "resource.crew.crew-detail-panel.weekly" as const, value: flightHoursQuery.data.weeklyHours },
+                        { label: "resource.crew.crew-detail-panel.monthly" as const, value: flightHoursQuery.data.monthlyHours },
+                        { label: "resource.crew.crew-detail-panel.total" as const, value: flightHoursQuery.data.totalHours },
+                        { label: "resource.crew.crew-detail-panel.airborne" as const, value: airborneQuery.data?.hours },
+                      ].map(({ label, value }) => (
+                        <div key={label} className="rounded-md border bg-muted/40 p-2 text-center">
+                          <p className="text-xs text-muted-foreground">{t(label)}</p>
                           <p className="text-sm font-semibold font-mono text-foreground">
                             {value != null ? `${value.toFixed(1)}h` : "-"}
                           </p>
@@ -900,7 +885,7 @@ export function CrewDetailPanel({
                   )}
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
-                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "총 비행시간 (수동)", en: "Total Flight Hours (manual)" })}</Label>
+                      <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.totalFlightHoursManual")}</Label>
                       <Input
                         id="totalFlightHours"
                         type="number"
@@ -914,7 +899,7 @@ export function CrewDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="weightKg" className="text-xs font-medium text-muted-foreground">{t({ ko: "체중 (kg)", en: "Weight (kg)" })}</Label>
+                      <Label htmlFor="weightKg" className="text-xs font-medium text-muted-foreground">{t("resource.crew.crew-detail-panel.weightKg")}</Label>
                       <Input
                         id="weightKg"
                         type="number"
@@ -942,7 +927,7 @@ export function CrewDetailPanel({
               {!isCreating && crewMember && (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t("resource.crew.crew-detail-panel.systemInfo")}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                       <dd className="font-mono">
@@ -958,7 +943,7 @@ export function CrewDetailPanel({
                       </dd>
                       {crewMember.deletedAt ? (
                         <>
-                          <dt className="text-muted-foreground">{t({ ko: "삭제일시", en: "Deleted" })}</dt>
+                          <dt className="text-muted-foreground">{t("resource.crew.crew-detail-panel.deleted")}</dt>
                           <dd className="font-mono">
                             {new Date(crewMember.deletedAt).toLocaleString()}
                           </dd>
@@ -966,7 +951,7 @@ export function CrewDetailPanel({
                       ) : null}
                       {crewMember.deactivateReason ? (
                         <>
-                          <dt className="text-muted-foreground">{t({ ko: "비활성화 사유", en: "Deactivate Reason" })}</dt>
+                          <dt className="text-muted-foreground">{t("resource.crew.crew-detail-panel.deactivateReason")}</dt>
                           <dd className="break-words">
                             {crewMember.deactivateReason}
                           </dd>
@@ -994,12 +979,12 @@ export function CrewDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.crew.crew-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "승무원 저장", en: "Save Crew" })}
+                {t("resource.crew.crew-detail-panel.saveCrew")}
               </>
             )}
           </Button>

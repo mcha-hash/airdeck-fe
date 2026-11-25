@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import {
   CheckCircle2,
@@ -104,7 +105,7 @@ import {
 } from "@/lib/status";
 import { L } from "@/lib/i18n/common";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 interface Props {
   scheduleId: string;
@@ -194,7 +195,7 @@ function ChartUploadSlot({
             className="absolute right-1 top-1 h-6 w-6"
             onClick={onClear}
             disabled={disabled}
-            aria-label={t({ ko: "차트 삭제", en: "Remove chart" })}
+            aria-label={t("schedule.schedule-briefing-tab.removeChart")}
           >
             <X className="h-3.5 w-3.5" />
           </Button>
@@ -234,7 +235,7 @@ function ChartUploadSlot({
 }
 
 export function ScheduleBriefingTab({ scheduleId }: Props) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const scheduleDetail = useScheduleDetail(scheduleId);
   const sched = scheduleDetail.data;
 
@@ -484,10 +485,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     if (effectiveVersion === targetVersion) return;
     if (dirty) {
       toast.warning(
-        t({
-          ko: "편집 중인 내용이 있어 다른 버전을 볼 수 없습니다. 저장하거나 변경을 취소하세요.",
-          en: "You have unsaved changes. Save or discard before switching versions.",
-        }),
+        t("schedule.schedule-briefing-tab.youHaveUnsavedChanges"),
       );
       return;
     }
@@ -506,11 +504,11 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
       setSelectedVersion(undefined);
       versionSwitchRef.current = -1;
       toast.success(
-        t({ ko: "브리핑이 저장되었습니다.", en: "Briefing saved." })
+        t("schedule.schedule-briefing-tab.briefingSaved")
       );
     } catch (err) {
       toast.error(
-        t({ ko: "브리핑 저장 실패", en: "Failed to save briefing" })
+        t("schedule.schedule-briefing-tab.failedToSaveBriefing")
       );
       console.error(err);
     }
@@ -523,11 +521,11 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
     try {
       await confirmMutation.mutateAsync(effectiveVersion);
       toast.success(
-        t({ ko: "브리핑이 확정되었습니다.", en: "Briefing confirmed." })
+        t("schedule.schedule-briefing-tab.briefingConfirmed")
       );
     } catch (err) {
       toast.error(
-        t({ ko: "브리핑 확정 실패", en: "Failed to confirm briefing" })
+        t("schedule.schedule-briefing-tab.failedToConfirmBriefing")
       );
       console.error(err);
     }
@@ -565,13 +563,10 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   // 배지는 span 이라 기본적으로 포커스를 못 받는다 → 키보드로도 툴팁을 열 수
                   // 있게 하고, 툴팁이 안 열리는 터치 환경을 위해 전체 문구를 aria-label 로 남긴다.
                   tabIndex={0}
-                  aria-label={t({
-                    ko: `연결편 전체가 브리핑 1건을 공유합니다 — 1편째(${tripLegs[0]?.scheduleNo ?? ""})에 저장됩니다`,
-                    en: `All legs share one briefing — stored on leg 1 (${tripLegs[0]?.scheduleNo ?? ""})`,
-                  })}
+                  aria-label={t("schedule.schedule-briefing-tab.allLegsShareOne", { p: tripLegs[0]?.scheduleNo ?? "" })}
                 >
                   <Link2 className="h-3.5 w-3.5" />
-                  {t({ ko: "연결편 브리핑", en: "Trip briefing" })}
+                  {t("schedule.schedule-briefing-tab.tripBriefing")}
                 </Badge>
               </TooltipTrigger>
               <TooltipContent
@@ -579,10 +574,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({
-                  ko: `연결편 전체가 브리핑 1건을 공유합니다 — 1편째(${tripLegs[0]?.scheduleNo ?? ""})에 저장됩니다`,
-                  en: `All legs share one briefing — stored on leg 1 (${tripLegs[0]?.scheduleNo ?? ""})`,
-                })}
+                {t("schedule.schedule-briefing-tab.allLegsShareOne", { p: tripLegs[0]?.scheduleNo ?? "" })}
               </TooltipContent>
             </Tooltip>
           )}
@@ -615,10 +607,10 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   versionsQuery.isPending
                     ? t(L.loading)
                     : versionsQuery.isError
-                      ? t({ ko: "이력 오류", en: "Error" })
+                      ? t("schedule.schedule-briefing-tab.error")
                       : !versionsQuery.data || versionsQuery.data.length === 0
-                        ? t({ ko: "이력 없음", en: "No history" })
-                        : t({ ko: "버전 선택", en: "Select version" })
+                        ? t("schedule.schedule-briefing-tab.noHistory")
+                        : t("schedule.schedule-briefing-tab.selectVersion")
                 }
               >
                 {(() => {
@@ -688,7 +680,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             ) : (
               <Save className="mr-1 h-4 w-4" />
             )}
-            {t({ ko: "저장", en: "Save" })}
+            {t("schedule.schedule-briefing-tab.save")}
           </Button>
 
           {/* 확정 — 기존 브리핑이 있고 아직 PIC 미확정일 때만 */}
@@ -705,7 +697,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
               ) : (
                 <CheckCircle2 className="mr-1 h-4 w-4" />
               )}
-              {t({ ko: "브리핑 확정", en: "Confirm" })}
+              {t("schedule.schedule-briefing-tab.confirm")}
             </Button>
           )}
         </div>
@@ -726,7 +718,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>
                   {historyQuery.isPending
-                    ? t({ ko: "PDF 불러오는 중...", en: "Loading PDFs..." })
+                    ? t("schedule.schedule-briefing-tab.loadingPdfs")
                     : `PDF (${documents.length})`}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -743,14 +735,11 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 </p>
               ) : historyQuery.isError ? (
                 <p className="text-xs text-destructive px-2 py-1">
-                  {t({
-                    ko: "이력을 불러오지 못했습니다.",
-                    en: "Failed to load history.",
-                  })}
+                  {t("schedule.schedule-briefing-tab.failedToLoadHistory")}
                 </p>
               ) : documents.length === 0 ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({ ko: "첨부된 PDF가 없습니다.", en: "No attached PDFs." })}
+                  {t("schedule.schedule-briefing-tab.noAttachedPdfs")}
                 </p>
               ) : (
                 documents.map((doc) => (
@@ -799,13 +788,10 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             // 앵커 미확정 구간에서는 미리보기도 금지 — 앵커가 아닌 편명·레그로 PDF 가 만들어진다.
             disabled={!briefingKey}
             data-testid="briefing-preview-pdf-button"
-            title={t({
-              ko: "브리핑 시트 PDF 미리보기 (다운로드·업로드 가능)",
-              en: "Preview Briefing PDF (download / upload)",
-            })}
+            title={t("schedule.schedule-briefing-tab.previewBriefingPdfDownload")}
           >
             <FileText className="mr-1 h-4 w-4" />
-            {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+            {t("schedule.schedule-briefing-tab.previewPdf")}
           </Button>
         </div>
       </div>
@@ -820,10 +806,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           >
             <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-destructive" />
             <p className="mb-3 text-sm text-muted-foreground">
-              {t({
-                ko: "스케줄 정보를 불러오지 못해 브리핑을 열 수 없습니다.",
-                en: "Failed to load schedule info — briefing cannot be opened.",
-              })}
+              {t("schedule.schedule-briefing-tab.failedToLoadSchedule")}
             </p>
             <Button
               size="sm"
@@ -870,7 +853,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                       className="border-success/20 bg-success/10 text-success" // 확정 → success
                     >
                       <CheckCircle2 className="mr-1 h-3 w-3" />
-                      {t({ ko: "PIC 확정", en: "PIC Confirmed" })}
+                      {t("schedule.schedule-briefing-tab.picConfirmed")}
                     </Badge>
                   ) : (
                     <Badge
@@ -878,7 +861,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                       className="border-warning/20 bg-warning/10 text-warning" // 초안/미확정 → warning
                     >
                       <AlertTriangle className="mr-1 h-3 w-3" />
-                      {t({ ko: "초안", en: "Draft" })}
+                      {t("schedule.schedule-briefing-tab.draft")}
                     </Badge>
                   )}
                   {existing?.riskLevel && (
@@ -895,7 +878,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 </div>
                 {existing?.picId && isApproved && (
                   <p className="text-muted-foreground">
-                    {t({ ko: "PIC 확인", en: "PIC" })}: {existing.picId}
+                    {t("schedule.schedule-briefing-tab.pic")}: {existing.picId}
                   </p>
                 )}
               </div>
@@ -905,10 +888,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             {!isExisting && formHydrated && (
               <div className="flex items-center gap-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
                 <Info className="h-4 w-4 flex-none" />
-                {t({
-                  ko: "저장된 브리핑이 없습니다. 내용을 입력하고 저장하세요.",
-                  en: "No briefing saved yet. Fill in the form and save.",
-                })}
+                {t("schedule.schedule-briefing-tab.noBriefingSavedYet")}
               </div>
             )}
 
@@ -923,41 +903,38 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 >
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <ImageIcon className="h-4 w-4 text-primary" />
-                    {t({ ko: "차트 첨부", en: "Chart Attachments" })}
+                    {t("schedule.schedule-briefing-tab.chartAttachments")}
                     <Badge
                       variant="outline"
                       className="text-xs font-mono text-muted-foreground"
                     >
-                      {t({ ko: "PDF 임베드", en: "PDF embed" })}
+                      {t("schedule.schedule-briefing-tab.pdfEmbed")}
                     </Badge>
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    {t({
-                      ko: "정부 항공기상·NOTAM 사이트에서 캡처한 이미지를 첨부하면 PDF에 포함됩니다. 첨부하면 이 PC의 브라우저에 자동 저장됩니다(다른 PC·사용자에게는 보이지 않음).",
-                      en: "Capture charts from government weather/NOTAM sites and attach them here to embed in the PDF. Attached charts are saved automatically in this browser (not visible on other PCs or to other users).",
-                    })}
+                    {t("schedule.schedule-briefing-tab.captureChartsFromGovernment")}
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <ChartUploadSlot
-                      label={t({ ko: "저고도 SIGWX 예보", en: "Low-Level SIGWX" })}
+                      label={t("schedule.schedule-briefing-tab.lowLevelSigwx")}
                       href="https://global.amo.go.kr/forecast/sigwx-altitude.do"
                       value={charts.sigwx}
                       onChange={(dataUrl) => updateCharts({ sigwx: dataUrl })}
-                      onClear={() => updateCharts({ sigwx: "" })}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
+                      onClear={() => updateCharts({ sigwx: "" })}                      pasteHint={t("schedule.schedule-briefing-tab.clickOrPaste")}
                     />
                     <ChartUploadSlot
-                      label={t({ ko: "한반도 바람·기온", en: "Wind / Temp" })}
+                      label={t("schedule.schedule-briefing-tab.windTemp")}
                       href="https://global.amo.go.kr/weatherMap/detail-wind-temp.do"
                       value={charts.windTemp}
                       onChange={(dataUrl) => updateCharts({ windTemp: dataUrl })}
-                      onClear={() => updateCharts({ windTemp: "" })}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
+                      onClear={() => updateCharts({ windTemp: "" })}                      pasteHint={t("schedule.schedule-briefing-tab.clickOrPaste")}
                     />
                     <ChartUploadSlot
-                      label={t({ ko: "NOTAM 지도", en: "NOTAM Map" })}
+                      label={t("schedule.schedule-briefing-tab.notamMap")}
                       href="https://aim.koca.go.kr/xNotam/index.do?type=map&language=ko_KR"
                       value={charts.notam}
                       onChange={(dataUrl) => updateCharts({ notam: dataUrl })}
-                      onClear={() => updateCharts({ notam: "" })}                      pasteHint={t({ ko: "클릭 선택 · 붙여넣기", en: "Click or paste" })}
+                      onClear={() => updateCharts({ notam: "" })}                      pasteHint={t("schedule.schedule-briefing-tab.clickOrPaste")}
                     />
                   </div>
                 </div>
@@ -970,7 +947,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-primary" />
-                      {t({ ko: "NOTAM 첨부", en: "NOTAM Attachments" })}
+                      {t("schedule.schedule-briefing-tab.notamAttachments")}
                       {briefingNotams.length > 0 && (
                         <Badge
                           variant="outline"
@@ -991,7 +968,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                           className="h-7 text-xs"
                           onClick={() => updateExcludedNotams([])}
                         >
-                          {t({ ko: "전체 선택", en: "Select all" })}
+                          {t("schedule.schedule-briefing-tab.selectAll")}
                         </Button>
                         <Button
                           type="button"
@@ -1002,23 +979,17 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                             updateExcludedNotams(briefingNotams.map((n) => n.notamId))
                           }
                         >
-                          {t({ ko: "전체 해제", en: "Clear all" })}
+                          {t("schedule.schedule-briefing-tab.clearAll")}
                         </Button>
                       </div>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {t({
-                      ko: "운항 경로에 저촉되는 NOTAM 중 체크한 항목만 PDF에 포함됩니다. 선택은 이 PC의 브라우저에 자동 저장됩니다(다른 PC·사용자에게는 보이지 않음).",
-                      en: "Only the checked NOTAMs on the flight route are included in the PDF. Your selection is saved automatically in this browser (not visible on other PCs or to other users).",
-                    })}
+                    {t("schedule.schedule-briefing-tab.onlyTheCheckedNotams")}
                   </p>
                   {notamPoints.length < 2 ? (
                     <p className="text-sm text-muted-foreground">
-                      {t({
-                        ko: "출발·도착 헬기장 좌표가 없어 NOTAM을 조회할 수 없습니다.",
-                        en: "NOTAMs cannot be fetched without departure/arrival heliport coordinates.",
-                      })}
+                      {t("schedule.schedule-briefing-tab.notamsCannotBeFetched")}
                     </p>
                   ) : notamQuery.isPending ? (
                     <div className="space-y-2">
@@ -1027,14 +998,11 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                     </div>
                   ) : notamQuery.isError ? (
                     <p className="text-sm text-destructive">
-                      {t({ ko: "NOTAM 조회에 실패했습니다.", en: "Failed to load NOTAMs." })}
+                      {t("schedule.schedule-briefing-tab.failedToLoadNotams")}
                     </p>
                   ) : briefingNotams.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                      {t({
-                        ko: "경로에 저촉되는 NOTAM이 없습니다.",
-                        en: "No NOTAMs affect this route.",
-                      })}
+                      {t("schedule.schedule-briefing-tab.noNotamsAffectThis")}
                     </p>
                   ) : (
                     <ScrollArea className="rounded-md border [&>[data-slot=scroll-area-viewport]]:max-h-80">
@@ -1079,8 +1047,8 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                                     )}
                                   >
                                     {n.level === "warn"
-                                      ? t({ ko: "경고", en: "WARN" })
-                                      : t({ ko: "정보", en: "INFO" })}
+                                      ? t("schedule.schedule-briefing-tab.warn")
+                                      : t("schedule.schedule-briefing-tab.info")}
                                   </Badge>
                                 </div>
                                 <p className="text-xs text-foreground line-clamp-2">
@@ -1099,20 +1067,20 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 <div className="rounded-lg border bg-card p-4 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 text-primary" />
-                    {t({ ko: "위험 평가", en: "Risk Assessment" })}
+                    {t("schedule.schedule-briefing-tab.riskAssessment")}
                   </h3>
                   <BriefingField
-                    label={{ ko: "위험 등급", en: "Risk Level" }}
+                    label={{ key: "schedule.schedule-briefing-tab.riskLevel" }}
                     options={BRIEFING_RISK_LEVELS}
                     value={form.riskLevel ?? ""}
                     onChange={(v) => update("riskLevel", v || undefined)}
                   />
                   <BriefingTextarea
-                    label={{ ko: "위험 평가 내용", en: "Risk Assessment" }}
+                    label={{ key: "schedule.schedule-briefing-tab.riskAssessment_2" }}
                     placeholder={
                       !form.riskLevel
-                        ? { ko: "위험 등급 선택 후 입력 가능", en: "Select a risk level first" }
-                        : { ko: "기상/지형/장비/인적 요인 등", en: "Weather, terrain, equipment, human factors..." }
+                        ? { key: "schedule.schedule-briefing-tab.selectARiskLevel" }
+                        : { key: "schedule.schedule-briefing-tab.weatherTerrainEquipmentHuman" }
                     }
                     rows={3}
                     value={form.riskAssessment ?? ""}
@@ -1125,22 +1093,22 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 <div className="rounded-lg border bg-card p-4 space-y-3">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <FileText className="h-4 w-4 text-primary" />
-                    {t({ ko: "브리핑", en: "Briefing" })}
+                    {t("schedule.schedule-briefing-tab.briefing")}
                   </h3>
                   <BriefingTextarea
-                    label={{ ko: "승무원 브리핑", en: "Crew Briefing" }}
+                    label={{ key: "schedule.schedule-briefing-tab.crewBriefing" }}
                     rows={3}
                     value={form.crewBriefing ?? ""}
                     onChange={(v) => update("crewBriefing", v)}
                   />
                   <BriefingTextarea
-                    label={{ ko: "승객 브리핑", en: "Passenger Briefing" }}
+                    label={{ key: "schedule.schedule-briefing-tab.passengerBriefing" }}
                     rows={3}
                     value={form.passengerBriefing ?? ""}
                     onChange={(v) => update("passengerBriefing", v)}
                   />
                   <BriefingTextarea
-                    label={{ ko: "특이사항", en: "Special Instructions" }}
+                    label={{ key: "schedule.schedule-briefing-tab.specialInstructions" }}
                     rows={2}
                     value={form.specialInstructions ?? ""}
                     onChange={(v) => update("specialInstructions", v)}
@@ -1154,13 +1122,13 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
               <div className="rounded-lg border bg-card p-4 space-y-2" data-testid="briefing-meta-card">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <Info className="h-4 w-4 text-muted-foreground" />
-                  {t({ ko: "시스템 정보", en: "System Info" })}
+                  {t("schedule.schedule-briefing-tab.systemInfo")}
                 </h3>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                   {existing?.briefedBy && (
                     <>
                       <dt className="text-muted-foreground">
-                        {t({ ko: "브리핑 실시자", en: "Briefed By" })}
+                        {t("schedule.schedule-briefing-tab.briefedBy")}
                       </dt>
                       <dd className="text-foreground">
                         {existing.briefedBy}
@@ -1175,7 +1143,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   {existing?.approvedBy && (
                     <>
                       <dt className="text-muted-foreground">
-                        {t({ ko: "승인자", en: "Approved By" })}
+                        {t("schedule.schedule-briefing-tab.approvedBy")}
                       </dt>
                       <dd className="text-foreground">{existing.approvedBy}</dd>
                     </>
@@ -1183,7 +1151,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   {existing?.weatherCacheId && (
                     <>
                       <dt className="text-muted-foreground">
-                        {t({ ko: "기상 캐시 ID", en: "Weather Cache ID" })}
+                        {t("schedule.schedule-briefing-tab.weatherCacheId")}
                       </dt>
                       <dd className="font-mono text-xs text-muted-foreground truncate">
                         {existing.weatherCacheId}
@@ -1201,11 +1169,8 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
       <PdfPreviewDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
-        title={t({ ko: "브리핑 시트 PDF 미리보기", en: "Briefing Sheet PDF Preview" })}
-        description={t({
-          ko: "현재 브리핑 내용으로 자동 생성된 PDF 입니다. 저장된 OFP·W&B PDF 가 있으면 뒤에 함께 붙습니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
-          en: "Auto-generated from current briefing, with saved OFP and W&B PDFs appended when available. Preview, then download or upload directly to BE.",
-        })}
+        title={t("schedule.schedule-briefing-tab.briefingSheetPdfPreview")}
+        description={t("schedule.schedule-briefing-tab.autoGeneratedFromCurrent")}
         generateBlob={async () => {
           const fpl = fplQuery.data;
           const pdfLegs = briefingLegs;
@@ -1250,10 +1215,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                   found.length > 0 ? found : [{ icao: code, nearby: false }];
                 const labelOf = (c: MetarCandidate) =>
                   c.nearby
-                    ? t({
-                        ko: `${code} 인근 · ${c.label ?? ""}`,
-                        en: `near ${code} · ${c.label ?? ""}`,
-                      })
+                    ? t("schedule.schedule-briefing-tab.nearCodeP", { code, station: c.label ? t(c.label) : "" })
                     : undefined;
                 for (const c of candidates) {
                   const wx = await fetchStationWx(c.icao);
@@ -1276,7 +1238,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
                 (s) => !result.some((r) => r.icaoCode === s.icao),
               ).map(async (s) => ({
                 icaoCode: s.icao,
-                label: s.label,
+                label: t(s.label),
                 ...(await fetchStationWx(s.icao)),
               })),
             );
@@ -1332,15 +1294,15 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           // 첨부 차트 — 업로드된 것만 (라벨 + data URL)
           const chartList = [
             {
-              label: t({ ko: "저고도 SIGWX 예보", en: "Low-Level SIGWX" }),
+              label: t("schedule.schedule-briefing-tab.lowLevelSigwx"),
               dataUrl: charts.sigwx,
             },
             {
-              label: t({ ko: "한반도 바람·기온", en: "Wind / Temp" }),
+              label: t("schedule.schedule-briefing-tab.windTemp"),
               dataUrl: charts.windTemp,
             },
             {
-              label: t({ ko: "NOTAM 지도", en: "NOTAM Map" }),
+              label: t("schedule.schedule-briefing-tab.notamMap"),
               dataUrl: charts.notam,
             },
           ].filter((c) => c.dataUrl);
@@ -1398,6 +1360,7 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
             charts: chartList,
             fplMessage,
             fplTitle,
+            lang,
           });
           const appendix = (await appendixPromise).filter(
             (b): b is Blob => b !== null,
@@ -1416,22 +1379,19 @@ export function ScheduleBriefingTab({ scheduleId }: Props) {
           try {
             await uploadMutation.mutateAsync({ key: briefingKey, file });
             toast.success(
-              t({ ko: `${file.name} 업로드 완료`, en: `Uploaded ${file.name}` })
+              t("schedule.schedule-briefing-tab.uploadedName", { name: file.name })
             );
             setPreviewOpen(false);
           } catch (err) {
             toast.error(
-              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" })
+              t("schedule.schedule-briefing-tab.failedToUploadPdf")
             );
             console.error(err);
           }
         }}
         uploadPending={uploadMutation.isPending}
         canUpload={!!briefingKey}
-        uploadDisabledTitle={t({
-          ko: "스케줄 저장 후 업로드 가능",
-          en: "Save schedule before uploading",
-        })}
+        uploadDisabledTitle={t("schedule.schedule-briefing-tab.saveScheduleBeforeUploading")}
         testIdPrefix="briefing-preview"
       />
     </div>

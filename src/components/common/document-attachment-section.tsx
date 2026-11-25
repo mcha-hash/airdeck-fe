@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { Download, FileText } from "lucide-react";
@@ -16,7 +17,7 @@ import { safeUploadFilename } from "@/lib/pdf-utils";
 import { ApiError } from "@/lib/api/types";
 import { L } from "@/lib/i18n/common";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 interface DocumentAttachmentSectionProps {
   /**
@@ -91,14 +92,8 @@ export function DocumentAttachmentSection({
                 await uploadMutation.mutateAsync({ key: documentKey, file });
                 toast.success(
                   renamed
-                    ? t({
-                        ko: `${safeName} 업로드 완료 (파일명이 자동 변경됨)`,
-                        en: `Uploaded as ${safeName} (filename auto-corrected)`,
-                      })
-                    : t({
-                        ko: `${file.name} 업로드 완료`,
-                        en: `Uploaded ${file.name}`,
-                      }),
+                    ? t("common.document-attachment-section.uploadedAsSafenameFilename", { safeName })
+                    : t("common.document-attachment-section.uploadedName", { name: file.name }),
                 );
               } catch (err) {
                 // ApiError 는 apiClient 가 이미 BE 사유로 toast 를 띄운다 — 중복 방지.
@@ -118,8 +113,8 @@ export function DocumentAttachmentSection({
           >
             <FileText className="h-3.5 w-3.5" />
             {uploadPending
-              ? t({ ko: "업로드 중...", en: "Uploading..." })
-              : t({ ko: "PDF 업로드", en: "Upload PDF" })}
+              ? t("common.document-attachment-section.uploading")
+              : t("common.document-attachment-section.uploadPdf")}
           </span>
         </label>
       </div>
@@ -133,10 +128,7 @@ export function DocumentAttachmentSection({
           <div className="mx-auto mb-2 opacity-30 w-fit">{icon}</div>
           <p className="text-sm text-muted-foreground">{t(emptyMessage)}</p>
           <p className="text-xs text-muted-foreground mt-1">
-            {t({
-              ko: "위 [PDF 업로드] 버튼으로 파일을 추가하세요.",
-              en: "Use the Upload PDF button above to add a file.",
-            })}
+            {t("common.document-attachment-section.useTheUploadPdf")}
           </p>
         </div>
       ) : (

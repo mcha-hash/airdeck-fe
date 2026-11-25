@@ -33,6 +33,7 @@
 | 1.10.0 | 2026-05-18 | junghoon | §13.2 도메인 옵션(B부류) 통합 — 컴포넌트 내부에 분산되어 있던 9종(`COMPANY_CATEGORY` / `AIRCRAFT_TYPE` / `PASSENGER_GENDER` / `PASSENGER_INTERNAL_EXTERNAL` / `PASSENGER_ID_TYPE` / `CREW_ROLE` / `RISK_LEVEL` / `MILITARY_PERMIT_STATUS` / `OPS_CLEARANCE_STATUS`)을 `src/lib/status.ts` 로 일원화 + `statusLabel(t, label)` 헬퍼 신설. `StatusConfig.label` 타입을 `string | LangMap` 으로 정정 (다국어 대응) |
 | 2.0.0 | 2026-07-07 | junghoon | 기술 스택 현행화 (React Query 5, @react-pdf/renderer 4.5, next-themes 0.4, Zod 4.3, Recharts 3.8, Three.js 0.184), 라우트 트리 전수 갱신 (11개 문서, 10개 리소스, 5개 설정, 신규 fleet-schedule/event-logs/transaction-logs), 공통 컴포넌트 20+종 추가 (pdf-preview-dialog, form-grid, paginated-*, photo-*, etc.), 스토어 17개 일원화, 모바일 반응형 시스템 §4.7 신설, 데이터 레이어 API 연동 완료 반영, 환경 변수 NEXT_PUBLIC_APP_VERSION/BUILD_TIME 추가, CREW_ROLE C/F/DISP 정정 (PIC/SIC/MECHANIC 폐기), 인증 HttpOnly 쿠키 명시 |
 | 2.1.0 | 2026-08-13 | junghoon | §4.3.1 파일 분할 기준 신설 (500줄 초과 시 분리 대상·이동처, 선제 분할 금지). `src/data/` mock 잔재 정정 — §2.1 트리 / §2.2 표 / §9 경로 별칭 예시 / §10 네이밍 표 / §11 체크리스트 / §15.3 i18n 제외 표에서 제거, §10 서비스 파일 네이밍을 실제(`schedule.ts`)에 맞게 `-service` 접미사에서 도메인명으로 정정 |
+| 2.2.0 | 2026-11-25 | Claude | §15 i18n 전면 개편 — 일본어(ja) 추가, 인라인 `t({ ko, en })` 폐지, 문구는 `src/locales/{ko,en,ja}.ts` 에 같은 키로 1:1:1 분리 |
 
 ---
 
@@ -695,7 +696,7 @@ persistentToast.warning("세션이 곧 만료됩니다");
 
 ```typescript
 export interface StatusConfig {
-  label: string | LangMap; // LangMap = { ko: string; en: string } — 다국어 라벨 (i18n 적용 완료, v1.10.0)
+  label: string | Msg; // Msg = 언어 파일 키 참조 (§15.3)
   color: string; // "bg-X/10 text-Y border-Z/20" 순서 유지
   icon?: ElementType; // lucide-react 아이콘 (선택)
 }
@@ -863,288 +864,83 @@ import { COMPANY_CATEGORY } from "@/lib/status";
 
 ---
 
-## 15. i18n (한영 변환)
+## 15. i18n (한국어 · 영어 · 일본어)
 
-사용자에게 노출되는 모든 텍스트는 한국어/영문 이중 제공을 기본으로 한다. 인프라는 간단하고 재사용 가능한 인라인 번역 패턴을 따르며, 신규 화면·컴포넌트 추가 시 본 섹션의 체크리스트를 기본으로 적용한다.
+사용자에게 노출되는 모든 텍스트는 한국어(ko) · 영어(en) · 일본어(ja) 3개 언어로 제공한다. **문구 본문은 언어별 파일에만 두고, 코드에는 키만 둔다.** 세 파일은 같은 키를 1:1:1 로 가진다.
 
-### 15.1 인프라 구성
+### 15.1 구성
 
-| 항목       | 파일                                      | 비고                                                                 |
-| ---------- | ----------------------------------------- | -------------------------------------------------------------------- |
-| Provider   | `src/components/layout/language-provider.tsx` | `LanguageProvider` + `useLanguage()` 훅                                |
-| 토글 UI    | `src/components/layout/language-toggle.tsx`   | `LanguageToggle` (헤더 KO/EN 버튼)                                    |
-| 설정       | 아래 15.2 섹션 참조                       | defaultLang `"en"`, localStorage 영속화, `document.documentElement.lang` |
+| 항목 | 파일 | 비고 |
+| --- | --- | --- |
+| 한국어 문구 | `src/locales/ko.ts` | 키 목록의 기준. `MessageKey = keyof typeof ko` |
+| 영어 문구 | `src/locales/en.ts` | `Record<MessageKey, string>` — 키가 빠지면 타입 검사 실패 |
+| 일본어 문구 | `src/locales/ja.ts` | `Record<MessageKey, string>` — 키가 빠지면 타입 검사 실패 |
+| 조회 함수·타입 | `src/lib/i18n/index.ts` | `Lang`, `MessageKey`, `Msg`, `TFn`, `translate()` |
+| 공통 문구 상수 | `src/lib/i18n/common.ts` | `L.delete`, `L.cancel` 등 (값은 `{ key }`) |
+| Provider | `src/components/layout/language-provider.tsx` | `LanguageProvider` + `useLanguage()` |
+| 언어 선택 UI | `src/components/layout/language-toggle.tsx` | 헤더 드롭다운 (한국어 / English / 日本語) |
 
-**훅 인터페이스**:
-
-```typescript
-const { lang, toggleLang, t } = useLanguage();
-
-// lang: "ko" | "en" — 현재 언어
-// toggleLang(): void — 언어 전환 (localStorage 동기화)
-// t(map: LangMap): string — 번역 헬퍼, map = { ko: string; en: string }
-```
-
-### 15.2 인프라 상세
-
-**LanguageProvider**
-
-```tsx
-// src/components/layout/language-provider.tsx
-export function LanguageProvider({
-  children,
-  defaultLang = "en",  // 기본 언어는 영문
-}: LanguageProviderProps) {
-  // 마운트 시 localStorage.lang 복원
-  // 언어 전환 시 localStorage + document.documentElement.lang 동기화
-  const t = (map: LangMap): string => map[lang];
-  return <LanguageContext.Provider>{children}</LanguageContext.Provider>;
-}
-```
-
-**LanguageToggle**
-
-```tsx
-// src/components/layout/language-toggle.tsx
-export function LanguageToggle() {
-  const { lang, toggleLang, t } = useLanguage();
-  return (
-    <Button
-      onClick={toggleLang}
-      aria-label={t({ ko: "언어 전환", en: "Toggle language" })}
-    >
-      <Languages /> KO/EN 라벨
-    </Button>
-  );
-}
-```
-
-**설정 정합**
-
-- 기본 언어: `defaultLang = "en"` (LanguageProvider)
-- 루트 HTML: `<html lang="en" suppressHydrationWarning>` (app/layout.tsx)
-- 영속화: `localStorage.lang` (useEffect hook)
-- 접근성: `document.documentElement.lang` 동기화 (toggle 시)
-
-### 15.3 사용 규칙
-
-**원칙**: 사용자 노출 텍스트는 모두 `t({ ko, en })` 으로 감싼다. 한글-only 또는 영문-only 하드코딩 금지.
-
-**적용 대상** (사용자에게 직접 노출되는 영역):
-
-| 카테고리           | 예시                                                |
-| ------------------ | --------------------------------------------------- |
-| JSX 텍스트 노드    | `<p>`, `<span>`, `<h1-h6>`, `<dt>`, `<dd>`, 버튼 children |
-| HTML attribute     | `placeholder`, `title`, `aria-label`, `alt`, `description`, `label` |
-| Toast 메시지       | `toast.success()`, `toast.error()`, `persistentToast.*()` |
-| 동적 템플릿        | `${var}건`, `${var}명` 등 문자열 템플릿 (ko/en 분리) |
-| Dialog props       | `ConfirmationModal` / `PromptDialog` 의 title/description/label/confirmText/cancelText |
-| 카드/테이블 라벨   | 리스트 카드 제목, 테이블 컬럼 헤더                 |
-| PageHeader         | title/description (union type `string \| LangMap` 허용) |
-| FilterFieldConfig  | label/placeholder (union type `string \| LangMap` 허용) |
-| StatusConfig       | label (union type `string \| LangMap` 허용)       |
-
-**제외 대상** (i18n 불필요):
-
-| 카테고리                    | 사유                                              |
-| -------------------------- | ------------------------------------------------- |
-| 항공 약어                  | ETD, ETA, ATD, ATA, PIC, SIC, MTOW, AOC, FPL, W&B, IATA, ICAO, NM, ft — 양 언어 동일 |
-| 코드 주석                  | //, /* */, {/* */}                               |
-| 테스트 파일                | `__test__/**`, `*.test.*` — 테스트 코드 영역      |
-| 로깅                       | `src/services/*` 의 console.log/error            |
-| BE 응답 그대로            | status enum 라벨 등 서버 값 (별도 매핑 시는 포함) |
-| 기술 aria-label           | "Card view", "Loading", "Toggle Sidebar" 등 스크린리더 표준 |
-| Dev 페이지                | `src/app/(main)/dev/**` (LNB 미노출)             |
-
-### 15.4 특수 규칙
-
-언어별 형식이 크게 다르거나 약어 번역이 필요한 항목들:
-
-| 항목     | 규칙                                                                       | 예시                                                  |
-| -------- | -------------------------------------------------------------------------- | ----------------------------------------------------- |
-| PAX      | 약어 번역 필수: 한글 "승객", 영문 "PAX" 유지                              | `t({ ko: "승객", en: "PAX" })`                        |
-| PAX (수량) | 한글: "명", 영문: 숫자만                                                   | `t({ ko: \`${n}명\`, en: \`${n}\` })`                 |
-| 카운트   | 한글: "~건", 영문: "~ total" 표준화                                      | `t({ ko: \`총 ${n}건\`, en: \`${n} total\` })`        |
-| 동적 변수 | ko/en 양쪽에 동일한 변수 삽입 (일관성 유지)                               | `t({ ko: \`${exp.type} 삭제?\`, en: \`Delete ${exp.type}?\` })` |
-| 단위     | 단위 텍스트도 모두 변환 (예: 일, 시간)                                    | `t({ ko: "하루", en: "1 day" })`                      |
-
-### 15.5 구현 패턴
-
-**기본 사용**:
+- 기본 언어 `"en"`. 선택값은 `lang` 쿠키(1년) + `localStorage.lang` 에 저장하고 `<html lang>` 을 맞춘다 (`index.html` 스크립트가 첫 렌더 전에 쿠키를 읽는다).
 
 ```typescript
-import { useLanguage } from "@/components/layout/language-provider";
-
-export function MyPanel() {
-  const { t } = useLanguage();
-  
-  return (
-    <div>
-      <h1>{t({ ko: "예약", en: "Reservation" })}</h1>
-      <p>{t({ ko: "새로운 예약을 생성하세요.", en: "Create a new reservation." })}</p>
-      <button title={t({ ko: "저장", en: "Save" })}>
-        {t({ ko: "저장", en: "Save" })}
-      </button>
-    </div>
-  );
-}
+const { lang, setLang, t } = useLanguage();
+// lang: "ko" | "en" | "ja"
+// setLang(lang): 언어 변경
+// t(key, params?) / t(msg): 현재 언어 문구
 ```
 
-**Placeholder/Title**:
+### 15.2 키와 문구
 
-```tsx
-<Input
-  placeholder={t({ ko: "예: AW139", en: "e.g., AW139" })}
-  title={t({ ko: "항공기 기종", en: "Aircraft Type" })}
-/>
-```
-
-**Toast**:
+- 키 = `<네임스페이스>.<camelCase 이름>`. 네임스페이스는 파일 경로에서 `src/`, `components/`, `app/(main)/`, 확장자를 떼고 `/` → `.` (예: `src/components/schedule/schedule-fpl-tab.tsx` → `schedule.schedule-fpl-tab.*`). 여러 화면이 같이 쓰는 문구는 `common.*`.
+- 변수는 `{name}` 자리표시자로 쓰고 `t("key", { name })` 으로 넘긴다. 언어마다 어순이 달라도 된다.
+- 일본어는 실제 번역을 넣는다(영어 복사 금지). 항공 약어(ETD, FPL, W&B 등)·단위는 세 언어 동일.
 
 ```typescript
-import { toast } from "sonner";
-
-// 일반 토스트
-toast.success(t({ ko: "저장되었습니다.", en: "Saved successfully." }));
-
-// 영구 토스트 (섹션 12 참조)
-import { persistentToast } from "@/lib/toast";
-persistentToast.error(t({ 
-  ko: "권한이 없어 저장할 수 없습니다.", 
-  en: "Permission denied. Cannot save." 
-}));
+// ko.ts:  "schedule.page.legCount": "구간 {count}개",
+// en.ts:  "schedule.page.legCount": "{count} legs",
+// ja.ts:  "schedule.page.legCount": "区間 {count}件",
+<p>{t("schedule.page.legCount", { count: legs.length })}</p>
 ```
 
-**Dialog**:
+### 15.3 값으로 넘기는 문구 (`Msg`)
 
-```tsx
-<ConfirmationModal
-  title={t({ ko: "정말 삭제하시겠습니까?", en: "Delete this item?" })}
-  description={t({ 
-    ko: `${item.name} 항목을 영구 삭제합니다.`, 
-    en: `The item "${item.name}" will be permanently deleted.` 
-  })}
-  confirmText={t({ ko: "삭제", en: "Delete" })}
-/>
+상수·props·설정 객체에는 문구 대신 `Msg` 를 넣는다: 키 문자열, 또는 `{ key, params? }`.
+
+```typescript
+const TITLE: Msg = { key: "dashboard.action-required-panel.title" };
+<PageHeader title={{ key: "schedule.page.title" }} />   // string | Msg 를 받는 prop
+const label = typeof title === "string" ? title : t(title);
 ```
 
-**동적 템플릿**:
+- 배열·객체 리터럴 안에서 `key` 가 `string` 으로 넓어지면 `as const` 또는 `: Msg` 로 좁힌다.
+- React 밖(순수 함수, PDF 생성, `apiClient`)은 `translate(lang, msg, params)` 를 쓰고 `lang` 을 인자로 받는다.
+- 날짜·숫자 로케일은 `Record<Lang, string>` 표로 고른다 (`{ ko: "ko-KR", en: "en-US", ja: "ja-JP" }`). `lang === "ko" ? … : …` 분기로 문구를 고르지 않는다.
 
-```tsx
-// ✓ 올바름 — ko/en 분리
-<p>{t({ ko: `총 ${list.length}건`, en: `${list.length} total` })}</p>
+### 15.4 예외 — 언어 파일에 넣지 않는 문자열
 
-// ✓ 올바름 — PAX 특수 규칙
-<span>{t({ ko: `최대 ${maxPax}명`, en: `Max ${maxPax} PAX` })}</span>
+| 항목 | 사유 |
+| --- | --- |
+| 항상 한국어로 출력하는 PDF 서식 6종 (비행경력증명서 · 비행경험증명서 · 일일비행일지 · W&B 적재표 · 기체 로그북 · OFP) | 제출용 서식이라 화면 언어와 무관 (2026-11-25 결정). 이 문서들이 `Msg` 를 받으면 `translate("ko", msg)` |
+| 항공 약어 · 단위 · 상표명 | 세 언어 동일 (ETD, kt, MTOW, AIRDECK 로고 등) |
+| 주석, 테스트 이름, `console.*` 로그 | 화면 비노출 |
+| BE 값과 대조하는 데이터 문자열 | 표시용이 아님 |
 
-// ✗ 잘못됨 — 영문-only
-<p>total {list.length}</p>
+### 15.5 PDF 의 일본어
 
-// ✗ 잘못됨 — 한글-only
-<p>총 {list.length}건</p>
-```
+화면 언어를 따르는 PDF(탑승자 명단 · 비행계획 · 브리핑)는 `lang === "ja"` 일 때 `fontFamily: ["Pretendard", "NotoSansJP"]` 로 글자 단위 대체를 쓴다(한글은 Pretendard, 가나·한자는 Noto Sans JP). 폰트: `public/fonts/NotoSansJP-{Regular,Bold}.otf` (SIL OFL 1.1, `public/fonts/NotoSansJP-LICENSE.txt`). ko/en 에서는 Pretendard 만 내려받는다.
 
-**Module-scope 함정**:
+### 15.6 새 문구 추가 체크리스트
 
-```tsx
-// ✗ 잘못됨 — module scope 에서 t 호출 불가
-const columns = [
-  { header: t({ ko: "이름", en: "Name" }), ... }  // Error: t 정의되지 않음
-];
+1. `ko.ts` · `en.ts` · `ja.ts` 세 파일에 같은 키를 추가한다 (파일은 키 이름순 정렬).
+2. 코드에서는 `t("키")` 또는 `{ key: "키" }` 로만 참조한다. 한국어·영어 문장을 코드에 직접 쓰지 않는다.
+3. `npx tsc --noEmit` — 한 파일이라도 키가 빠지면 실패한다.
+4. 테스트는 기본 `en` 으로 렌더된다(`renderWithProviders({ defaultLang })` 로 변경 가능).
 
-// ✓ 올바름 — 컴포넌트 내부 useMemo 로 이동
-export function MyTable() {
-  const { t } = useLanguage();
-  const columns = useMemo(() => [
-    { header: t({ ko: "이름", en: "Name" }), ... }
-  ], [t]);
-  return <DataTable columns={columns} />;
-}
-```
+### 15.7 주의 사항
 
-**Map 콜백 shadowing**:
-
-```tsx
-// ✗ 잘못됨 — 인자 t가 useLanguage의 t를 가림
-list.map((t) => <div>{t.name}</div>)
-
-// ✓ 올바름 — 다른 인자명 사용
-list.map((item) => <div>{item.name}</div>)
-```
-
-**Union prop (LangMap 허용)**:
-
-`PageHeader.title`, `FilterFieldConfig.label`, `StatusConfig.label` 등이 `string | LangMap` 을 허용하는 경우:
-
-```tsx
-// ✓ 둘 다 가능 — 호출부에서 선택
-<PageHeader title="Static Title" />
-<PageHeader title={{ ko: "동적 제목", en: "Dynamic Title" }} />
-
-// 자식 컴포넌트에서 자동 처리
-const displayTitle = typeof title === "string" ? title : t(title);
-```
-
-### 15.6 신규 화면/컴포넌트 체크리스트
-
-새 기능 추가 시 i18n 을 기본으로 포함시킨다.
-
-| 단계 | 작업                                                       | 검증                                            |
-| ---- | ---------------------------------------------------------- | ----------------------------------------------- |
-| 1    | 컴포넌트 함수 내부에 `const { t } = useLanguage()` 추가   | lint 에러 없음                                  |
-| 2    | 모든 사용자 노출 텍스트를 `t({ ko, en })` 으로 감싸기     | jsx 텍스트 노드 모두 변환                      |
-| 3    | `placeholder`, `title`, `aria-label`, `alt` 등 attribute 처리 | attribute 누락 없음                             |
-| 4    | Dialog/Modal 의 title/description/confirmText/cancelText 처리 | 모든 prop 변환 완료                             |
-| 5    | 동적 템플릿 리터럴은 ko/en 양쪽 분리 작성                | 변수 일치, 단위 표기 확인                      |
-| 6    | 항공 약어는 그대로 두되 PAX 만 예외 처리                  | PAX → "승객" (한글), "PAX" (영문)              |
-| 7    | Toast/persistentToast 메시지 변환                          | 섹션 12 reference 확인, 중복 호출 금지        |
-| 8    | 코드 리뷰 시 grep 으로 잔여 한글/영문-only 확인           | 다음 15.7 점검 명령 수행                       |
-
-### 15.7 점검(검증) 명령
-
-변환 작업 후 grep 으로 빠진 항목을 검증한다.
-
-```bash
-# 잔여 한글 (사용자 노출 컴포넌트 영역)
-grep -rn "[가-힣]" src/components --include="*.tsx" | grep -v "/__test__/"
-
-# placeholder 의 한글
-grep -rnE 'placeholder=\"[^\"]*[가-힣]' src/components
-
-# title 의 한글
-grep -rnE 'title=\"[^\"]*[가-힣]' src/components
-
-# aria-label 의 한글
-grep -rnE 'aria-label=\"[^\"]*[가-힣]' src/components
-
-# toast 의 한글 (quote 단순 확인용)
-grep -rn 'toast\.\w+\(' src --include="*.tsx" \
-  | grep -E '["'\''][^"'\'']*(한|글|명|건)' \
-  | head -20
-
-# t({ 호출 건수 — 신규 파일에서 0개면 누락 가능성
-grep -rn "t({" src/components/<new-feature> --include="*.tsx"
-```
-
-### 15.8 주의 사항
-
-- **반복 호출 금지**: `t({ ko, en })` 은 매번 객체를 생성하므로, 같은 문자열을 여러 번 쓸 때는 `const msg = t(...); <span>{msg}</span> ... <span>{msg}</span>` 로 변수화.
-- **useLanguage 외부 호출 금지**: Context 훅이므로 컴포넌트 내부(또는 컴포넌트를 호출하는 함수)에서만 사용. Module-scope 함수, 유틸리티는 t 를 인자로 받는 형태로 변환.
-- **다국어 지원 단계적**: 현재는 한영 이중만 지원. 향후 다국어(중국어, 일본어 등) 추가 시 LangMap type 을 확장하고 t 로직만 유지하면 됨.
-- **토스트 메시지 중복 제거**: `apiClient` 가 HTTP 실패 시 자동 `toast.error()` 를 호출하므로, 호출부에서 동일 에러를 다시 토스트 금지. 필요 시 `persistentToast` 로 승격 (섹션 12.4 참조).
-- **테스트 내 i18n**: jest 테스트에서 `useLanguage` 를 테스트하려면 `LanguageProvider` 로 감싼 test render 필요. Mock Provider 만들기: `<LanguageProvider><Component /></LanguageProvider>` 형태로 감싸서 테스트.
-
-### 15.9 마이그레이션 및 점진적 적용
-
-라운드 1~5 에서 250건 이상의 텍스트 변환이 완료되었으며, 신규 화면은 본 섹션의 규칙을 default 로 적용한다. 기존 컴포넌트 중 미변환 영역은 다음 기준으로 우선순위를 정한다:
-
-1. **높음**: 사용자 페이싱 텍스트 (타이틀, 버튼, 라벨) — 즉시 변환
-2. **중간**: 동적 메시지 (toast, modal) — 다음 스프린트 변환
-3. **낮음**: 에러 로그, 개발자 화면 — 필요 시 점진적 변환
-
----
-
-라운드 1~5 누적 변환 약 250건+ 적용 완료. 신규 화면은 본 컨벤션을 default 로 작성한다.
+- **useLanguage 외부 호출 금지**: Context 훅이므로 컴포넌트 안에서만 쓴다. 유틸리티는 `t` 또는 `lang` 을 인자로 받는다.
+- **Map 콜백 shadowing**: `list.map((t) => …)` 처럼 인자 이름을 `t` 로 쓰면 번역 함수가 가려진다.
+- **토스트 중복 금지**: `apiClient` 가 HTTP 실패 시 자동 `toast.error()` 를 호출하므로 호출부에서 같은 에러를 다시 토스트하지 않는다 (섹션 12.4).
 
 ---
 

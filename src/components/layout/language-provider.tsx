@@ -6,12 +6,9 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { type Lang, type TFn, translate } from "@/lib/i18n";
 
-// 지원 언어 타입
-type Lang = "ko" | "en";
-
-// 번역 맵 타입 — 호출부에서 객체 리터럴로 직접 전달
-type LangMap = { ko: string; en: string };
+export type { Lang };
 
 type LanguageProviderProps = {
   children: React.ReactNode;
@@ -20,8 +17,8 @@ type LanguageProviderProps = {
 
 type LanguageContextType = {
   lang: Lang;
-  toggleLang: () => void;
-  t: (map: LangMap) => string;
+  setLang: (lang: Lang) => void;
+  t: TFn;
 };
 
 const LanguageContext = createContext<LanguageContextType | undefined>(
@@ -35,7 +32,7 @@ const LANG_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1년
 
 export function readLangCookie(): Lang | null {
   if (typeof document === "undefined") return null;
-  const m = document.cookie.match(/(?:^|;\s*)lang=(ko|en)(?:;|$)/);
+  const m = document.cookie.match(/(?:^|;\s*)lang=(ko|en|ja)(?:;|$)/);
   return m ? (m[1] as Lang) : null;
 }
 
@@ -50,7 +47,7 @@ export function LanguageProvider({
 }: LanguageProviderProps) {
   // SSR/CSR 동일하게 항상 defaultLang 으로 시작 → hydration mismatch 방지.
   // localStorage 동기화는 mount 후 useEffect 에서 처리 (Next.js 권장 패턴).
-  const [lang, setLang] = useState<Lang>(defaultLang);
+  const [lang, setLangState] = useState<Lang>(defaultLang);
 
   // mount 1회만 실행.
   // 쿠키가 있으면 루트 레이아웃 SSR 이 이미 그 값을 defaultLang 으로 주입했으므로
@@ -60,26 +57,26 @@ export function LanguageProvider({
   useEffect(() => {
     if (readLangCookie()) return; // 쿠키 기반 SSR 값 신뢰
     const saved = localStorage.getItem("lang") as Lang | null;
-    if (saved === "ko" || saved === "en") {
-      if (saved !== lang) setLang(saved);
+    if (saved === "ko" || saved === "en" || saved === "ja") {
+      if (saved !== lang) setLangState(saved);
       writeLangCookie(saved);
     }
     // mount 만 실행 — deps 의도적 누락.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // lang 변경 시 document attribute 만 동기화. localStorage 는 toggleLang 이 직접 set.
+  // lang 변경 시 document attribute 만 동기화. localStorage 는 setLang 이 직접 set.
   useEffect(() => {
     document.documentElement.setAttribute("lang", lang);
   }, [lang]);
 
-  const toggleLang = () => {
-    const newLang: Lang = lang === "ko" ? "en" : "ko";
+  const setLang = (newLang: Lang) => {
+    if (newLang === lang) return;
     // flushSync 로 React batching 을 강제 종료해 view-transition snapshot 이
     // 새 DOM 을 반영하도록 보장. 미지원 브라우저(Firefox stable 등)는 즉시 전환으로 fallback.
     const apply = () => {
       flushSync(() => {
-        setLang(newLang);
+        setLangState(newLang);
       });
       localStorage.setItem("lang", newLang);
       writeLangCookie(newLang);
@@ -96,11 +93,11 @@ export function LanguageProvider({
     }
   };
 
-  // 인라인 번역 헬퍼 — 카탈로그 없이 호출부에서 직접 맵 전달
-  const t = (map: LangMap): string => map[lang];
+  // 문구 조회 — 본문은 src/locales/{ko,en,ja}.ts
+  const t: TFn = (msg, params) => translate(lang, msg, params);
 
   return (
-    <LanguageContext.Provider value={{ lang, toggleLang, t }}>
+    <LanguageContext.Provider value={{ lang, setLang, t }}>
       {children}
     </LanguageContext.Provider>
   );

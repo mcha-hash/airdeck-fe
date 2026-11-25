@@ -133,12 +133,12 @@ export function FleetDetailPanel({
 
     const nextErrors: typeof errors = {};
     if (!formData.registrationNo?.trim()) {
-      nextErrors.registrationNo = "필수 항목입니다.";
+      nextErrors.registrationNo = t("resource.fleet.fleet-detail-panel.required");
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
+      toast.error(t("resource.fleet.fleet-detail-panel.pleaseFillRequiredFields"));
       return;
     }
 
@@ -165,8 +165,8 @@ export function FleetDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "항공기 삭제", en: "Delete Aircraft" })}
-        description={t({ ko: "이 항공기를 삭제하시겠습니까?", en: "Are you sure you want to delete this aircraft?" })}
+        title={t("resource.fleet.fleet-detail-panel.deleteAircraft")}
+        description={t("resource.fleet.fleet-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -196,7 +196,7 @@ export function FleetDetailPanel({
                   id: aircraft.registrationNo,
                   file,
                 });
-                toast.success(t({ ko: "사진이 업로드되었습니다.", en: "Photo uploaded." }));
+                toast.success(t("resource.fleet.fleet-detail-panel.photoUploaded"));
               } catch {
                 // apiClient 가 toast 처리
               }
@@ -205,7 +205,7 @@ export function FleetDetailPanel({
               if (!aircraft?.registrationNo) return;
               try {
                 await deletePhotoMutation.mutateAsync(aircraft.registrationNo);
-                toast.success(t({ ko: "사진이 삭제되었습니다.", en: "Photo removed." }));
+                toast.success(t("resource.fleet.fleet-detail-panel.photoRemoved"));
               } catch {
                 // apiClient 가 toast 처리
               }
@@ -214,13 +214,13 @@ export function FleetDetailPanel({
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-foreground leading-tight">
               {isCreating
-                ? t({ ko: "신규 항공기", en: "New Aircraft" })
-                : t({ ko: "항공기 수정", en: "Edit Aircraft" })}
+                ? t("resource.fleet.fleet-detail-panel.newAircraft")
+                : t("resource.fleet.fleet-detail-panel.editAircraft")}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
-                ? t({ ko: "새 항공기를 기체 목록에 등록합니다", en: "Register a new aircraft to the fleet" })
-                : t({ ko: `등록번호: ${aircraft?.registrationNo ?? "-"}`, en: `Registration: ${aircraft?.registrationNo ?? "-"}` })}
+                ? t("resource.fleet.fleet-detail-panel.registerANewAircraft")
+                : t("resource.fleet.fleet-detail-panel.registrationP", { p: aircraft?.registrationNo ?? "-" })}
             </p>
           </div>
         </div>
@@ -263,11 +263,11 @@ export function FleetDetailPanel({
                 isCreating ? "md:grid md:grid-cols-3" : "md:grid md:grid-cols-4",
               )}
             >
-              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
-              <TabsTrigger value="specs">{t({ ko: "제원", en: "Specs" })}</TabsTrigger>
-              <TabsTrigger value="certifications">{t({ ko: "인증", en: "Certifications" })}</TabsTrigger>
+              <TabsTrigger value="profile">{t("resource.fleet.fleet-detail-panel.profile")}</TabsTrigger>
+              <TabsTrigger value="specs">{t("resource.fleet.fleet-detail-panel.specs")}</TabsTrigger>
+              <TabsTrigger value="certifications">{t("resource.fleet.fleet-detail-panel.certifications")}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                <TabsTrigger value="system">{t("resource.fleet.fleet-detail-panel.system")}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -277,7 +277,7 @@ export function FleetDetailPanel({
               {/* Profile 탭 */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "항공기 프로필", en: "Aircraft Profile" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.fleet.fleet-detail-panel.aircraftProfile")}</h3>
                   <FormGrid cols={2} gap="sm">
                     {/* registrationNo */}
                     <div className="space-y-1.5 col-span-full">
@@ -288,7 +288,7 @@ export function FleetDetailPanel({
                           errors.registrationNo && "text-destructive"
                         )}
                       >
-                        {t({ ko: "등록번호", en: "Registration No" })} *
+                        {t("resource.fleet.fleet-detail-panel.registrationNo")} *
                       </Label>
                       <Input
                         id="registrationNo"
@@ -296,7 +296,7 @@ export function FleetDetailPanel({
                         onChange={(e) =>
                           updateField("registrationNo", e.target.value)
                         }
-                        placeholder="e.g. HL-9201"
+                        placeholder={t("resource.fleet.fleet-detail-panel.eGHl9201")}
                         required
                         aria-invalid={!!errors.registrationNo}
                         className={cn(
@@ -315,7 +315,7 @@ export function FleetDetailPanel({
                     {/* aircraftType */}
                     <div className="space-y-1.5">
                       <Label htmlFor="aircraftType" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "기종", en: "Aircraft Type" })}
+                        {t("resource.fleet.fleet-detail-panel.aircraftType")}
                       </Label>
                       {/* BE enum 확정 전 기본값 */}
                       <Select
@@ -323,7 +323,7 @@ export function FleetDetailPanel({
                         onValueChange={(v) => updateField("aircraftType", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                          <SelectValue placeholder={t("resource.fleet.fleet-detail-panel.select")} />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.keys(AIRCRAFT_TYPE).map((k) => (
@@ -338,7 +338,7 @@ export function FleetDetailPanel({
                     {/* aircraftModel */}
                     <div className="space-y-1.5">
                       <Label htmlFor="aircraftModel" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "모델", en: "Aircraft Model" })}
+                        {t("resource.fleet.fleet-detail-panel.aircraftModel")}
                       </Label>
                       <Input
                         id="aircraftModel"
@@ -346,7 +346,7 @@ export function FleetDetailPanel({
                         onChange={(e) =>
                           updateField("aircraftModel", e.target.value || undefined)
                         }
-                        placeholder="e.g. AW139"
+                        placeholder={t("resource.fleet.fleet-detail-panel.eGAw139")}
                         className="h-9 text-sm"
                       />
                     </div>
@@ -354,7 +354,7 @@ export function FleetDetailPanel({
                     {/* manufacturer */}
                     <div className="space-y-1.5">
                       <Label htmlFor="manufacturer" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "제조사", en: "Manufacturer" })}
+                        {t("resource.fleet.fleet-detail-panel.manufacturer")}
                       </Label>
                       <Input
                         id="manufacturer"
@@ -369,7 +369,7 @@ export function FleetDetailPanel({
                     {/* serialNo */}
                     <div className="space-y-1.5">
                       <Label htmlFor="serialNo" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "제조번호", en: "Serial No" })}
+                        {t("resource.fleet.fleet-detail-panel.serialNo")}
                       </Label>
                       <Input
                         id="serialNo"
@@ -384,7 +384,7 @@ export function FleetDetailPanel({
                     {/* manufactureDate */}
                     <div className="space-y-1.5">
                       <Label htmlFor="manufactureDate" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "제조일", en: "Manufacture Date" })}
+                        {t("resource.fleet.fleet-detail-panel.manufactureDate")}
                       </Label>
                       <DatePickerHybrid
                         id="manufactureDate"
@@ -451,12 +451,12 @@ export function FleetDetailPanel({
               {/* Specs 탭 */}
               <TabsContent value="specs" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "제원", en: "Specifications" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.fleet.fleet-detail-panel.specifications")}</h3>
                   <FormGrid cols={2} gap="sm">
                     {/* maxPassenger */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxPassenger" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "최대 승객", en: "Max Passenger" })}
+                        {t("resource.fleet.fleet-detail-panel.maxPassenger")}
                       </Label>
                       <Input
                         id="maxPassenger"
@@ -474,7 +474,7 @@ export function FleetDetailPanel({
                     {/* maxWeightKg */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxWeightKg" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "최대 중량 (kg)", en: "Max Weight (kg)" })}
+                        {t("resource.fleet.fleet-detail-panel.maxWeightKg")}
                       </Label>
                       <Input
                         id="maxWeightKg"
@@ -492,7 +492,7 @@ export function FleetDetailPanel({
                     {/* emptyWeightKg */}
                     <div className="space-y-1.5">
                       <Label htmlFor="emptyWeightKg" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "자중 (kg)", en: "Empty Weight (kg)" })}
+                        {t("resource.fleet.fleet-detail-panel.emptyWeightKg")}
                       </Label>
                       <Input
                         id="emptyWeightKg"
@@ -510,7 +510,7 @@ export function FleetDetailPanel({
                     {/* maxZeroFuelWeight */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxZeroFuelWeight" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "최대 무연료 중량 (kg)", en: "Max Zero Fuel Weight (kg)" })}
+                        {t("resource.fleet.fleet-detail-panel.maxZeroFuelWeight")}
                       </Label>
                       <Input
                         id="maxZeroFuelWeight"
@@ -528,7 +528,7 @@ export function FleetDetailPanel({
                     {/* maxLandingWeight */}
                     <div className="space-y-1.5">
                       <Label htmlFor="maxLandingWeight" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "최대 착륙 중량 (kg)", en: "Max Landing Weight (kg)" })}
+                        {t("resource.fleet.fleet-detail-panel.maxLandingWeightKg")}
                       </Label>
                       <Input
                         id="maxLandingWeight"
@@ -546,7 +546,7 @@ export function FleetDetailPanel({
                     {/* fuelCapacityLiter */}
                     <div className="space-y-1.5">
                       <Label htmlFor="fuelCapacityLiter" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "연료 용량 (L)", en: "Fuel Capacity (L)" })}
+                        {t("resource.fleet.fleet-detail-panel.fuelCapacityL")}
                       </Label>
                       <Input
                         id="fuelCapacityLiter"
@@ -564,7 +564,7 @@ export function FleetDetailPanel({
                     {/* cruiseSpeedKt */}
                     <div className="space-y-1.5">
                       <Label htmlFor="cruiseSpeedKt" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "순항 속도 (kt)", en: "Cruise Speed (kt)" })}
+                        {t("resource.fleet.fleet-detail-panel.cruiseSpeedKt")}
                       </Label>
                       <Input
                         id="cruiseSpeedKt"
@@ -588,7 +588,7 @@ export function FleetDetailPanel({
                     {/* rangeNm */}
                     <div className="space-y-1.5">
                       <Label htmlFor="rangeNm" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "항속거리 (NM)", en: "Range (NM)" })}
+                        {t("resource.fleet.fleet-detail-panel.rangeNm")}
                       </Label>
                       <Input
                         id="rangeNm"
@@ -606,7 +606,7 @@ export function FleetDetailPanel({
                     {/* emptyWeightCg */}
                     <div className="space-y-1.5">
                       <Label htmlFor="emptyWeightCg" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "자중 무게중심", en: "Empty Weight CG" })}
+                        {t("resource.fleet.fleet-detail-panel.emptyWeightCg")}
                       </Label>
                       <Input
                         id="emptyWeightCg"
@@ -624,7 +624,7 @@ export function FleetDetailPanel({
                     {/* cgForwardLimit */}
                     <div className="space-y-1.5">
                       <Label htmlFor="cgForwardLimit" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "무게중심 전방 한계", en: "CG Forward Limit" })}
+                        {t("resource.fleet.fleet-detail-panel.cgForwardLimit")}
                       </Label>
                       <Input
                         id="cgForwardLimit"
@@ -642,7 +642,7 @@ export function FleetDetailPanel({
                     {/* cgAftLimit */}
                     <div className="space-y-1.5">
                       <Label htmlFor="cgAftLimit" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "무게중심 후방 한계", en: "CG Aft Limit" })}
+                        {t("resource.fleet.fleet-detail-panel.cgAftLimit")}
                       </Label>
                       <Input
                         id="cgAftLimit"
@@ -660,7 +660,7 @@ export function FleetDetailPanel({
                     {/* totalFlightHours */}
                     <div className="space-y-1.5">
                       <Label htmlFor="totalFlightHours" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "총 비행시간", en: "Total Flight Hours" })}
+                        {t("resource.fleet.fleet-detail-panel.totalFlightHours")}
                       </Label>
                       <Input
                         id="totalFlightHours"
@@ -681,12 +681,12 @@ export function FleetDetailPanel({
               {/* Certifications 탭 */}
               <TabsContent value="certifications" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "인증·자격", en: "Certifications" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.fleet.fleet-detail-panel.certifications_2")}</h3>
                   <FormGrid cols={2} gap="sm">
                     {/* registrationExpiry */}
                     <div className="space-y-1.5">
                       <Label htmlFor="registrationExpiry" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "등록 만료", en: "Registration Expiry" })}
+                        {t("resource.fleet.fleet-detail-panel.registrationExpiry")}
                       </Label>
                       <DatePickerHybrid
                         id="registrationExpiry"
@@ -699,7 +699,7 @@ export function FleetDetailPanel({
                     {/* insuranceExpiry */}
                     <div className="space-y-1.5">
                       <Label htmlFor="insuranceExpiry" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "보험 만료", en: "Insurance Expiry" })}
+                        {t("resource.fleet.fleet-detail-panel.insuranceExpiry")}
                       </Label>
                       <DatePickerHybrid
                         id="insuranceExpiry"
@@ -712,7 +712,7 @@ export function FleetDetailPanel({
                     {/* aocNo */}
                     <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="aocNo" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "AOC 번호", en: "AOC No" })}
+                        {t("resource.fleet.fleet-detail-panel.aocNo")}
                       </Label>
                       <Input
                         id="aocNo"
@@ -727,7 +727,7 @@ export function FleetDetailPanel({
                     {/* memo */}
                     <div className="space-y-1.5 col-span-full">
                       <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "메모", en: "Memo" })}
+                        {t("resource.fleet.fleet-detail-panel.memo")}
                       </Label>
                       <Textarea
                         id="memo"
@@ -747,7 +747,7 @@ export function FleetDetailPanel({
               {!isCreating && aircraft ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t("resource.fleet.fleet-detail-panel.systemInfo")}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                       <dd className="font-mono">
@@ -783,12 +783,12 @@ export function FleetDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.fleet.fleet-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "항공기 저장", en: "Save Aircraft" })}
+                {t("resource.fleet.fleet-detail-panel.saveAircraft")}
               </>
             )}
           </Button>

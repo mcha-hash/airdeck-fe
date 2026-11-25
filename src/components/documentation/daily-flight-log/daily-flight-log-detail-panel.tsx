@@ -67,7 +67,7 @@ export function DailyFlightLogDetailPanel({ doc }: { doc?: DocType }) {
                 variant="outline"
                 className="font-mono bg-primary/10 text-primary border-primary/20"
               >
-                v{doc.version} {t({ ko: "표시 중", en: "viewing" })}
+                v{doc.version} {t("documentation.daily-flight-log.daily-flight-log-detail-panel.viewing")}
               </Badge>
             )}
             <Badge variant="outline" className="font-mono">
@@ -91,7 +91,7 @@ export function DailyFlightLogDetailPanel({ doc }: { doc?: DocType }) {
           )}
           {doc?.createdBy && (
             <p className="text-xs text-muted-foreground">
-              {t({ ko: "등록자", en: "Created by" })}: {doc.createdBy}
+              {t("documentation.daily-flight-log.daily-flight-log-detail-panel.createdBy")}: {doc.createdBy}
             </p>
           )}
         </div>
@@ -102,7 +102,7 @@ export function DailyFlightLogDetailPanel({ doc }: { doc?: DocType }) {
         {!pdfUrl ? (
           <div className="flex items-center justify-center h-full p-8">
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 정보가 없습니다.", en: "No PDF available." })}
+              {t("documentation.daily-flight-log.daily-flight-log-detail-panel.noPdfAvailable")}
             </p>
           </div>
         ) : loading ? (
@@ -116,7 +116,7 @@ export function DailyFlightLogDetailPanel({ doc }: { doc?: DocType }) {
           <div className="flex flex-col items-center justify-center h-full p-8 gap-2">
             <AlertCircle className="h-6 w-6 text-destructive" />
             <p className="text-sm text-destructive">
-              {t({ ko: "PDF 불러오기 실패", en: "Failed to load PDF" })}
+              {t("documentation.daily-flight-log.daily-flight-log-detail-panel.failedToLoadPdf")}
             </p>
             <p className="text-xs text-muted-foreground font-mono">
               {errorMsg}
@@ -125,7 +125,7 @@ export function DailyFlightLogDetailPanel({ doc }: { doc?: DocType }) {
               <Button variant="outline" size="sm" asChild className="mt-2">
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드 시도", en: "Try download" })}
+                  {t("documentation.daily-flight-log.daily-flight-log-detail-panel.tryDownload")}
                 </a>
               </Button>
             )}

@@ -29,83 +29,83 @@ import { useLanguage } from "@/components/layout/language-provider";
 // 한영 병기 — sidebar(app-lnb) 매핑과 동일 기준
 const tabs = [
   {
-    name: { ko: "운항일지", en: "Daily Flight Log" },
+    name: { key: "documentation.document-subnav.name" },
     href: "/documentation/daily-flight-log",
     icon: ClipboardList,
   },
   {
-    name: { ko: "운항 FPL", en: "Operational FPL" },
+    name: { key: "documentation.document-subnav.name_2" },
     href: "/documentation/operational-fpl",
     icon: SquareChartGantt,
   },
-  { name: { ko: "중량/평형", en: "W&B" }, href: "/documentation/wb", icon: Diameter },
-  { name: { ko: "브리핑 시트", en: "Briefing Sheet" }, href: "/documentation/briefing", icon: FileText },
+  { name: { key: "documentation.document-subnav.name_3" }, href: "/documentation/wb", icon: Diameter },
+  { name: { key: "documentation.document-subnav.name_4" }, href: "/documentation/briefing", icon: FileText },
   {
-    name: { ko: "로그북", en: "Logbook" },
+    name: { key: "documentation.document-subnav.name_5" },
     href: "/documentation/logbook",
     icon: Notebook,
   },
   {
-    name: { ko: "감항증명서", en: "Airworthiness Cert." },
+    name: { key: "documentation.document-subnav.name_6" },
     href: "/documentation/airworthiness-certificate",
     icon: ShieldCheck,
   },
   {
-    name: { ko: "운용한계지정서", en: "Operating Limitations" },
+    name: { key: "documentation.document-subnav.name_7" },
     href: "/documentation/operating-limitations",
     icon: Gauge,
   },
   {
-    name: { ko: "소음증명서", en: "Noise Cert." },
+    name: { key: "documentation.document-subnav.name_8" },
     href: "/documentation/noise-certificate",
     icon: Volume2,
   },
   {
-    name: { ko: "등록증명서", en: "Registration Cert." },
+    name: { key: "documentation.document-subnav.name_9" },
     href: "/documentation/registration-certificate",
     icon: FileBadge,
   },
   {
-    name: { ko: "무선국 허가증", en: "Radio Station License" },
+    name: { key: "documentation.document-subnav.name_10" },
     href: "/documentation/radio-station-license",
     icon: RadioTower,
   },
   {
-    name: { ko: "탑승객 명단", en: "Passenger Manifest" },
+    name: { key: "documentation.document-subnav.name_11" },
     href: "/documentation/passenger-manifest",
     icon: UsersRound,
   },
   {
-    name: { ko: "이착륙 허가", en: "Takeoff/Landing Permit" },
+    name: { key: "documentation.document-subnav.name_12" },
     href: "/documentation/takeoff-landing-permit",
     icon: Stamp,
   },
   {
-    name: { ko: "장외 이착륙장 허가", en: "Off-Airport Landing Permit" },
+    name: { key: "documentation.document-subnav.name_13" },
     href: "/documentation/off-airport-landing-permit",
     icon: MapPinCheck,
   },
   {
-    name: { ko: "비행 경험 증명", en: "Flight Experience Cert." },
+    name: { key: "documentation.document-subnav.name_14" },
     href: "/documentation/flight-experience-certificate",
     icon: Award,
   },
   {
-    name: { ko: "비행 경력 증명", en: "Flight Career Cert." },
+    name: { key: "documentation.document-subnav.name_15" },
     href: "/documentation/flight-career-certificate",
     icon: ScrollText,
   },
   {
-    name: { ko: "비행 경험 보유", en: "Flight Experience Retention" },
+    name: { key: "documentation.document-subnav.name_16" },
     href: "/documentation/flight-experience-retention",
     icon: Briefcase,
   },
   {
-    name: { ko: "문서 관리", en: "Document Management" },
+    name: { key: "documentation.document-subnav.name_17" },
     href: "/documentation/management",
     icon: BookMarked,
   },
-];
+] as const;
 
 export function DocumentSubnav() {
   const pathname = usePathname();

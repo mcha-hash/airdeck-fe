@@ -41,7 +41,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 // 비밀번호 변경은 설정 필드가 없는 특수 카테고리 — 좌측 네비에만 추가하고
 // 우측은 전용 PasswordChangeSection 으로 분기한다.
 const SECURITY = "Security" as const;
-const SECURITY_LABEL = { ko: "보안", en: "Security" };
+const SECURITY_LABEL = { key: "setting.user-settings.user-settings-form.securityLabel" } as const;
 
 type SelectedGroup = UserSettingCategory | typeof SECURITY;
 
@@ -129,7 +129,7 @@ export function UserSettingsForm() {
     }
     try {
       await updateMutation.mutateAsync(body);
-      toast.success(t({ ko: `${changedFields.length}개 설정이 저장되었습니다.`, en: `${changedFields.length} setting(s) saved.` }));
+      toast.success(t("setting.user-settings.user-settings-form.changedfieldscountSettingSSaved", { changedFieldsCount: changedFields.length }));
       setOriginal((prev) => ({ ...prev, ...body }));
     } catch {
       // apiClient toast
@@ -152,7 +152,7 @@ export function UserSettingsForm() {
         <div className="flex-1 min-h-0 p-4">
           <Card className="p-8">
             <div className="text-center text-destructive">
-              <p>{t({ ko: "사용자 설정을 불러오지 못했습니다", en: "Failed to load user settings" })}</p>
+              <p>{t("setting.user-settings.user-settings-form.failedToLoadUser")}</p>
             </div>
           </Card>
         </div>
@@ -172,7 +172,7 @@ export function UserSettingsForm() {
       <div className="flex-none px-4 py-3 border-b border-border">
         <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
           <UserCog className="h-3.5 w-3.5" />
-          {t({ ko: "카테고리", en: "Categories" })}
+          {t("setting.user-settings.user-settings-form.categories")}
         </h3>
       </div>
       <ScrollArea className="flex-1 min-h-0">
@@ -246,16 +246,10 @@ export function UserSettingsForm() {
           </h2>
           <p className="text-xs text-muted-foreground">
             {isSecurity
-              ? t({ ko: "비밀번호 변경", en: "Change password" })
-              : t({
-                  ko: `${selectedFields.length}개 설정`,
-                  en: `${selectedFields.length} setting(s)`,
-                })}
+              ? t("setting.user-settings.user-settings-form.changePassword")
+              : t("setting.user-settings.user-settings-form.selectedfieldscountSettingS", { selectedFieldsCount: selectedFields.length })}
             {!isSecurity && changedInSelected > 0
-              ? t({
-                  ko: ` · ${changedInSelected}건 수정됨`,
-                  en: ` · ${changedInSelected} changed`,
-                })
+              ? t("setting.user-settings.user-settings-form.changedinselectedChanged", { changedInSelected })
               : ""}
           </p>
         </div>
@@ -346,7 +340,7 @@ export function UserSettingsForm() {
                       onValueChange={(v) => handleChange(field, v)}
                     >
                       <SelectTrigger id={field} className="h-9 text-sm">
-                        <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                        <SelectValue placeholder={t("setting.user-settings.user-settings-form.select")} />
                       </SelectTrigger>
                       <SelectContent>
                         {meta.options.map((opt) => (
@@ -427,11 +421,8 @@ export function UserSettingsForm() {
       <div className="flex-none border-t border-border bg-background p-4 flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground min-w-0 flex-1 truncate">
           {isDirty
-            ? t({
-                ko: `${changedFields.length}개 변경사항`,
-                en: `${changedFields.length} unsaved change(s)`,
-              })
-            : t({ ko: "변경사항 없음", en: "No changes" })}
+            ? t("setting.user-settings.user-settings-form.changedfieldscountUnsavedChangeS", { changedFieldsCount: changedFields.length })
+            : t("setting.user-settings.user-settings-form.noChanges")}
         </p>
         <Button
           onClick={handleSave}
@@ -439,7 +430,7 @@ export function UserSettingsForm() {
           data-testid="user-settings-save"
           className="flex-none"
         >
-          {t({ ko: "변경사항 저장", en: "Save Changes" })}
+          {t("setting.user-settings.user-settings-form.saveChanges")}
         </Button>
       </div>
         </>

@@ -64,7 +64,7 @@ export function EventLogDetailPanel({
       { id: log.id, isRead: nextIsRead },
       {
         onSuccess: () => {
-          toast.success(t({ ko: "읽음 상태가 변경되었습니다.", en: "Read status updated." }));
+          toast.success(t("event-logs.event-log-detail-panel.readStatusUpdated"));
         },
       }
     );
@@ -76,7 +76,7 @@ export function EventLogDetailPanel({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <ScrollText className="h-5 w-5 text-primary" />
-            Event Log
+            {t("event-logs.event-log-detail-panel.eventLog")}
           </h2>
           <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">
             {log?.id ?? "-"}
@@ -90,17 +90,17 @@ export function EventLogDetailPanel({
               size="sm"
               onClick={handleToggleRead}
               disabled={markRead.isPending}
-              aria-label={log.isRead === true ? t({ ko: "안읽음으로 표시", en: "Mark as Unread" }) : t({ ko: "읽음으로 표시", en: "Mark as Read" })}
+              aria-label={log.isRead === true ? t("event-logs.event-log-detail-panel.markAsUnread") : t("event-logs.event-log-detail-panel.markAsRead")}
             >
               {log.isRead === true ? (
                 <>
                   <Mail className="h-4 w-4 mr-1" />
-                  <span className="text-xs">{t({ ko: "안읽음", en: "Unread" })}</span>
+                  <span className="text-xs">{t("event-logs.event-log-detail-panel.unread")}</span>
                 </>
               ) : (
                 <>
                   <MailOpen className="h-4 w-4 mr-1" />
-                  <span className="text-xs">{t({ ko: "읽음", en: "Read" })}</span>
+                  <span className="text-xs">{t("event-logs.event-log-detail-panel.read")}</span>
                 </>
               )}
             </Button>
@@ -117,7 +117,7 @@ export function EventLogDetailPanel({
             <>
               <div className="rounded-lg border p-4 space-y-3 bg-card">
                 <h3 className="text-sm font-semibold text-foreground">
-                  {log.title ?? "(no title)"}
+                  {log.title ?? t("event-logs.event-log-detail-panel.noTitle")}
                 </h3>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {log.severity && (
@@ -149,38 +149,38 @@ export function EventLogDetailPanel({
 
               <div className="rounded-lg border p-4 space-y-3 bg-card">
                 <h3 className="text-sm font-semibold text-foreground">
-                  {t({ ko: "컨텍스트", en: "Context" })}
+                  {t("event-logs.event-log-detail-panel.context")}
                 </h3>
                 <dl className="grid grid-cols-2 gap-3">
-                  <DetailField label={t({ ko: "소스 테이블", en: "Source Table" })}>
+                  <DetailField label={t("event-logs.event-log-detail-panel.sourceTable")}>
                     <span className="font-mono">
                       {log.sourceTable ?? "-"}
                     </span>
                   </DetailField>
-                  <DetailField label={t({ ko: "소스 ID", en: "Source ID" })}>
+                  <DetailField label={t("event-logs.event-log-detail-panel.sourceId")}>
                     <span className="font-mono break-all">
                       {log.sourceId ?? "-"}
                     </span>
                   </DetailField>
-                  <DetailField label={t({ ko: "수행자", en: "Action By" })}>
+                  <DetailField label={t("event-logs.event-log-detail-panel.actionBy")}>
                     {log.actionBy ?? "-"}
                   </DetailField>
-                  <DetailField label={t({ ko: "수행일시", en: "Action At" })}>
+                  <DetailField label={t("event-logs.event-log-detail-panel.actionAt")}>
                     <span className="font-mono">
                       {formatDateTimeByLang(log.actionAt, lang)}
                     </span>
                   </DetailField>
-                  <DetailField label={t({ ko: "IP 주소", en: "IP Address" })}>
+                  <DetailField label={t("event-logs.event-log-detail-panel.ipAddress")}>
                     <span className="font-mono">{log.ipAddress ?? "-"}</span>
                   </DetailField>
-                  <DetailField label={t({ ko: "User Agent", en: "User Agent" })}>
+                  <DetailField label={t("event-logs.event-log-detail-panel.userAgent")}>
                     <span className="font-mono text-xs truncate">
                       {log.userAgent ?? "-"}
                     </span>
                   </DetailField>
                   {log.targetUsers && (
                     <div className="col-span-2">
-                      <DetailField label={t({ ko: "대상 사용자", en: "Target Users" })}>
+                      <DetailField label={t("event-logs.event-log-detail-panel.targetUsers")}>
                         <span className="font-mono text-xs break-all">
                           {log.targetUsers}
                         </span>
@@ -188,7 +188,7 @@ export function EventLogDetailPanel({
                     </div>
                   )}
                   {log.readAt && (
-                    <DetailField label={t({ ko: "읽은 시각", en: "Read At" })}>
+                    <DetailField label={t("event-logs.event-log-detail-panel.readAt")}>
                       <span className="font-mono">
                         {formatDateTimeByLang(log.readAt, lang)}
                       </span>
@@ -200,12 +200,12 @@ export function EventLogDetailPanel({
               {(log.oldValue || log.newValue) && (
                 <div className="rounded-lg border p-4 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold text-foreground">
-                    {t({ ko: "변경 내용", en: "Changes" })}
+                    {t("event-logs.event-log-detail-panel.changes")}
                   </h3>
                   {log.oldValue && (
                     <div className="space-y-1">
                       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Old Value
+                        {t("event-logs.event-log-detail-panel.oldValue")}
                       </p>
                       <pre className="rounded-md bg-muted/50 p-3 text-xs overflow-x-auto font-mono">
                         {prettyJson(log.oldValue)}
@@ -215,7 +215,7 @@ export function EventLogDetailPanel({
                   {log.newValue && (
                     <div className="space-y-1">
                       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        New Value
+                        {t("event-logs.event-log-detail-panel.newValue")}
                       </p>
                       <pre className="rounded-md bg-muted/50 p-3 text-xs overflow-x-auto font-mono">
                         {prettyJson(log.newValue)}
@@ -228,11 +228,11 @@ export function EventLogDetailPanel({
           ) : detailQuery.isLoading ? (
             <div className="text-center text-muted-foreground py-8">
               <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-              <p className="text-sm">{t({ ko: "불러오는 중…", en: "Loading…" })}</p>
+              <p className="text-sm">{t("event-logs.event-log-detail-panel.loading")}</p>
             </div>
           ) : (
             <div className="text-center text-muted-foreground py-8">
-              <p className="text-sm">{t({ ko: "로그를 찾을 수 없습니다.", en: "Log not found." })}</p>
+              <p className="text-sm">{t("event-logs.event-log-detail-panel.logNotFound")}</p>
             </div>
           )}
         </div>

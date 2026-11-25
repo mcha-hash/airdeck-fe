@@ -122,9 +122,9 @@ export function OpsClearancesDetailPanel({
     });
 
     if (!parsed.success) {
-      const flat = flattenIssues(parsed.error.issues);
+      const flat = flattenIssues(parsed.error.issues, t);
       setErrors(flat);
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      toast.error(t("resource.ops-clearances.ops-clearances-detail-panel.pleaseCheckYourInput"));
       return;
     }
 
@@ -148,11 +148,8 @@ export function OpsClearancesDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "운항 허가 삭제", en: "Delete Ops Clearance" })}
-        description={t({
-          ko: "이 운항 허가를 삭제하시겠습니까?",
-          en: "Are you sure you want to delete this ops clearance?",
-        })}
+        title={t("resource.ops-clearances.ops-clearances-detail-panel.deleteOpsClearance")}
+        description={t("resource.ops-clearances.ops-clearances-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -167,12 +164,12 @@ export function OpsClearancesDetailPanel({
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Stamp className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 운항 허가", en: "New Ops Clearance" })
-              : t({ ko: "운항 허가 수정", en: "Edit Ops Clearance" })}
+              ? t("resource.ops-clearances.ops-clearances-detail-panel.newOpsClearance")
+              : t("resource.ops-clearances.ops-clearances-detail-panel.editOpsClearance")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({ ko: "운항 허가 신규 등록", en: "Register new ops clearance" })
+              ? t("resource.ops-clearances.ops-clearances-detail-panel.registerNewOpsClearance")
               : `Clearance No: ${clearance?.clearanceNo ?? "-"}`}
           </p>
         </div>
@@ -215,11 +212,11 @@ export function OpsClearancesDetailPanel({
               )}
             >
               <TabsTrigger value="info">
-                {t({ ko: "기본 정보", en: "Info" })}
+                {t("resource.ops-clearances.ops-clearances-detail-panel.info")}
               </TabsTrigger>
               {!isCreating ? (
                 <TabsTrigger value="system">
-                  {t({ ko: "시스템", en: "System" })}
+                  {t("resource.ops-clearances.ops-clearances-detail-panel.system")}
                 </TabsTrigger>
               ) : null}
             </TabsList>
@@ -234,14 +231,14 @@ export function OpsClearancesDetailPanel({
                 {/* 식별 정보 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "식별 정보", en: "Identification" })}
+                    {t("resource.ops-clearances.ops-clearances-detail-panel.identification")}
                   </h3>
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="clearanceNo"
                       className={cn("text-xs font-medium text-muted-foreground", errors.clearanceNo && "text-destructive")}
                     >
-                      {t({ ko: "허가 번호 *", en: "Clearance No *" })}
+                      {t("resource.ops-clearances.ops-clearances-detail-panel.clearanceNo")}
                     </Label>
                     <Input
                       id="clearanceNo"
@@ -255,7 +252,7 @@ export function OpsClearancesDetailPanel({
                         !isCreating && "bg-muted text-muted-foreground cursor-not-allowed",
                         errors.clearanceNo && "border-destructive focus-visible:ring-destructive/50"
                       )}
-                      placeholder="e.g. OPS-2026-0001"
+                      placeholder={t("resource.ops-clearances.ops-clearances-detail-panel.clearanceNoPlaceholder")}
                     />
                     {errors.clearanceNo && (
                       <p className="text-xs text-destructive">{errors.clearanceNo}</p>
@@ -274,13 +271,13 @@ export function OpsClearancesDetailPanel({
                     >
                       <SelectTrigger id="status" className="h-9 text-sm">
                         <SelectValue
-                          placeholder={t({ ko: "선택", en: "Select" })}
+                          placeholder={t("resource.ops-clearances.ops-clearances-detail-panel.select")}
                         />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__NONE__">
                           <span className="text-muted-foreground">
-                            {t({ ko: "— 없음 —", en: "— None —" })}
+                            {t("resource.ops-clearances.ops-clearances-detail-panel.none")}
                           </span>
                         </SelectItem>
                         {Object.keys(OPS_CLEARANCE_STATUS).map((k) => (
@@ -296,11 +293,11 @@ export function OpsClearancesDetailPanel({
                 {/* 스케줄 연결 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "연결 스케줄", en: "Linked Schedule" })}
+                    {t("resource.ops-clearances.ops-clearances-detail-panel.linkedSchedule")}
                   </h3>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-medium text-muted-foreground">
-                      {t({ ko: "스케줄 (선택)", en: "Schedule (optional)" })}
+                      {t("resource.ops-clearances.ops-clearances-detail-panel.scheduleOptional")}
                     </Label>
                     <SearchableCombobox
                       items={schedules}
@@ -314,18 +311,13 @@ export function OpsClearancesDetailPanel({
                       renderSelected={(s) => (
                         <span className="font-mono text-xs">{formatScheduleLabel(s)}</span>
                       )}
-                      placeholder={t({
-                        ko: schedulesLoading ? "불러오는 중…" : "스케줄 선택",
-                        en: schedulesLoading ? "Loading…" : "Select schedule",
-                      })}
-                      searchPlaceholder={t({
-                        ko: "스케줄 번호 / 날짜 / 노선",
-                        en: "Schedule No / Date / Route",
-                      })}
-                      emptyMessage={t({
-                        ko: "일치하는 스케줄 없음",
-                        en: "No matching schedule",
-                      })}
+                      placeholder={t(
+                        schedulesLoading
+                          ? L.loading
+                          : "resource.ops-clearances.ops-clearances-detail-panel.selectSchedule"
+                      )}
+                      searchPlaceholder={t("resource.ops-clearances.ops-clearances-detail-panel.scheduleNoDateRoute")}
+                      emptyMessage={t("resource.ops-clearances.ops-clearances-detail-panel.noMatchingSchedule")}
                       disabled={schedulesLoading}
                     />
                   </div>
@@ -334,12 +326,12 @@ export function OpsClearancesDetailPanel({
                 {/* 유효기간 및 승인 정보 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "유효기간 및 승인 정보", en: "Validity & Approval" })}
+                    {t("resource.ops-clearances.ops-clearances-detail-panel.validityApproval")}
                   </h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "유효 시작일", en: "Valid From" })}
+                        {t("resource.ops-clearances.ops-clearances-detail-panel.validFrom")}
                       </Label>
                       <DatePickerHybrid
                         value={form.validFrom}
@@ -349,7 +341,7 @@ export function OpsClearancesDetailPanel({
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "유효 종료일", en: "Valid To" })}
+                        {t("resource.ops-clearances.ops-clearances-detail-panel.validTo")}
                       </Label>
                       <DatePickerHybrid
                         value={form.validTo}
@@ -363,17 +355,14 @@ export function OpsClearancesDetailPanel({
                       htmlFor="approver"
                       className="text-xs font-medium text-muted-foreground"
                     >
-                      {t({ ko: "승인자", en: "Approver" })}
+                      {t("resource.ops-clearances.ops-clearances-detail-panel.approver")}
                     </Label>
                     <Input
                       id="approver"
                       value={form.approver}
                       onChange={(e) => update("approver", e.target.value)}
                       className="h-9 text-sm"
-                      placeholder={t({
-                        ko: "예: 홍길동",
-                        en: "e.g. Hong Gil-dong",
-                      })}
+                      placeholder={t("resource.ops-clearances.ops-clearances-detail-panel.eGHongGil")}
                     />
                   </div>
                 </div>
@@ -381,14 +370,14 @@ export function OpsClearancesDetailPanel({
                 {/* 메모 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "메모", en: "Memo" })}
+                    {t("resource.ops-clearances.ops-clearances-detail-panel.memo")}
                   </h3>
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="memo"
                       className="text-xs font-medium text-muted-foreground"
                     >
-                      {t({ ko: "메모 (선택)", en: "Memo (optional)" })}
+                      {t("resource.ops-clearances.ops-clearances-detail-panel.memoOptional")}
                     </Label>
                     <Textarea
                       id="memo"
@@ -396,10 +385,7 @@ export function OpsClearancesDetailPanel({
                       onChange={(e) => update("memo", e.target.value)}
                       className="text-sm resize-none"
                       rows={3}
-                      placeholder={t({
-                        ko: "운항과 정기허가 등 비고 사항",
-                        en: "Notes, e.g. regular ops dept clearance",
-                      })}
+                      placeholder={t("resource.ops-clearances.ops-clearances-detail-panel.notesEGRegular")}
                     />
                   </div>
                 </div>
@@ -411,7 +397,7 @@ export function OpsClearancesDetailPanel({
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                     <h3 className="text-sm font-semibold">
-                      {t({ ko: "시스템 정보", en: "System Info" })}
+                      {t("resource.ops-clearances.ops-clearances-detail-panel.systemInfo")}
                     </h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">
@@ -453,12 +439,12 @@ export function OpsClearancesDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.ops-clearances.ops-clearances-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "운항 허가 저장", en: "Save Clearance" })}
+                {t("resource.ops-clearances.ops-clearances-detail-panel.saveClearance")}
               </>
             )}
           </Button>

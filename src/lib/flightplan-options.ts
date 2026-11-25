@@ -1,8 +1,9 @@
+import type { Msg } from "@/lib/i18n";
 // ICAO Doc 4444 비행계획서 고정 코드 옵션 정의.
 // Select 콤보박스용 옵션 상수 — FPL 도메인 전용.
 // status.ts 의 StatusConfig(배지 렌더용) 와는 별개 자료구조임.
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 export interface FlightplanCodeOption {
   /** ICAO 코드 (단일 알파벳 또는 짧은 코드) — SelectItem 좌측에 font-mono 로 노출 */
@@ -13,17 +14,17 @@ export interface FlightplanCodeOption {
 
 // Flight Rules
 export const FLIGHT_RULES_OPTIONS: readonly FlightplanCodeOption[] = [
-  { value: "I", label: { ko: "계기 (IFR)", en: "IFR" } },
-  { value: "V", label: { ko: "시계 (VFR)", en: "VFR" } },
-  { value: "Y", label: { ko: "IFR → VFR", en: "IFR → VFR" } },
-  { value: "Z", label: { ko: "VFR → IFR", en: "VFR → IFR" } },
+  { value: "I", label: { key: "lib.flightplan-options.label" } },
+  { value: "V", label: { key: "lib.flightplan-options.label_2" } },
+  { value: "Y", label: { key: "lib.flightplan-options.label_3" } },
+  { value: "Z", label: { key: "lib.flightplan-options.label_4" } },
 ] as const;
 
 // Type of Flight
 export const FLIGHT_TYPE_OPTIONS: readonly FlightplanCodeOption[] = [
-  { value: "S", label: { ko: "정기 운송", en: "Scheduled" } },
-  { value: "N", label: { ko: "비정기 운송", en: "Non-scheduled" } },
-  { value: "G", label: { ko: "일반항공", en: "General aviation" } },
-  { value: "M", label: { ko: "군용", en: "Military" } },
-  { value: "X", label: { ko: "기타", en: "Other" } },
+  { value: "S", label: { key: "lib.flightplan-options.label_5" } },
+  { value: "N", label: { key: "lib.flightplan-options.label_6" } },
+  { value: "G", label: { key: "lib.flightplan-options.label_7" } },
+  { value: "M", label: { key: "lib.flightplan-options.label_8" } },
+  { value: "X", label: { key: "lib.flightplan-options.label_9" } },
 ] as const;

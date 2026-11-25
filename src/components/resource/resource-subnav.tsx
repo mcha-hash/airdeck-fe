@@ -21,17 +21,17 @@ import { useLanguage } from "@/components/layout/language-provider";
 
 // 한영 병기 — sidebar(app-lnb) 매핑과 동일 기준
 const tabs = [
-  { name: { ko: "거래처", en: "Clients" }, href: "/resource/clients", icon: Building2 },
-  { name: { ko: "크루", en: "Crew" }, href: "/resource/crew", icon: Briefcase },
-  { name: { ko: "기체", en: "Fleet" }, href: "/resource/fleet", icon: Plane },
-  { name: { ko: "헬리포트", en: "Heliports" }, href: "/resource/heliports", icon: MapPin },
-  { name: { ko: "웨이포인트", en: "Waypoints" }, href: "/resource/waypoints", icon: Navigation },
-  { name: { ko: "군 허가", en: "Military Permits" }, href: "/resource/military-permits", icon: Shield },
-  { name: { ko: "운항 허가", en: "Ops Clearances" }, href: "/resource/ops-clearances", icon: Stamp },
-  { name: { ko: "승객", en: "Passengers" }, href: "/resource/passengers", icon: Users },
-  { name: { ko: "VIP 유형", en: "VIP Types" }, href: "/resource/vip-types", icon: Crown },
-  { name: { ko: "연료 기본값", en: "Fuel Defaults" }, href: "/resource/fuel-defaults", icon: Fuel },
-];
+  { name: { key: "resource.resource-subnav.name" }, href: "/resource/clients", icon: Building2 },
+  { name: { key: "resource.resource-subnav.name_2" }, href: "/resource/crew", icon: Briefcase },
+  { name: { key: "resource.resource-subnav.name_3" }, href: "/resource/fleet", icon: Plane },
+  { name: { key: "resource.resource-subnav.name_4" }, href: "/resource/heliports", icon: MapPin },
+  { name: { key: "resource.resource-subnav.name_5" }, href: "/resource/waypoints", icon: Navigation },
+  { name: { key: "resource.resource-subnav.name_6" }, href: "/resource/military-permits", icon: Shield },
+  { name: { key: "resource.resource-subnav.name_7" }, href: "/resource/ops-clearances", icon: Stamp },
+  { name: { key: "resource.resource-subnav.name_8" }, href: "/resource/passengers", icon: Users },
+  { name: { key: "resource.resource-subnav.name_9" }, href: "/resource/vip-types", icon: Crown },
+  { name: { key: "resource.resource-subnav.name_10" }, href: "/resource/fuel-defaults", icon: Fuel },
+] as const;
 
 export function ResourceSubnav() {
   const pathname = usePathname();

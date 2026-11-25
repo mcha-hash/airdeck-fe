@@ -1,5 +1,6 @@
 "use client";
 
+import { translate, type Msg } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,7 +37,7 @@ import { useIsMobileView } from "@/hooks/use-mobile";
 export type DateRangePresetKey = "today" | "next7" | "next30" | "thisMonth";
 
 // 한영 번역 맵 타입
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 export type FilterValue = string | { from?: Date; to?: Date } | undefined;
 
@@ -46,7 +47,7 @@ export type FilterValue = string | { from?: Date; to?: Date } | undefined;
 export type FilterOption = string | LangMap;
 
 // 필터 select/combobox 의 "전체" 옵션 공용 상수 — 값은 항상 "All" 로 고정(optionValue 가 en 사용).
-export const ALL_OPTION: FilterOption = { ko: "전체", en: "All" };
+export const ALL_OPTION: FilterOption = { key: "common.dynamic-filters.allOption" };
 
 export type FilterFieldConfig = {
   type: "text" | "select" | "combobox" | "date-range";
@@ -59,9 +60,9 @@ export type FilterFieldConfig = {
   presets?: readonly DateRangePresetKey[]; // date-range 전용 빠른 선택 버튼
 };
 
-// FilterOption → 실제 값(en 고정)
+// FilterOption → 실제 값(en 고정 — 화면 언어와 무관해야 한다)
 function optionValue(option: FilterOption): string {
-  return typeof option === "string" ? option : option.en;
+  return typeof option === "string" ? option : translate("en", option);
 }
 
 // FilterOption → 표시 텍스트(언어별)
@@ -70,12 +71,12 @@ function optionLabel(option: FilterOption, t: (m: LangMap) => string): string {
 }
 
 // preset 라벨은 aria-label 용 — 한영화 대상
-type PresetLangMap = { ko: string; en: string };
+type PresetLangMap = Msg;
 const PRESET_LABEL_MAP: Record<DateRangePresetKey, PresetLangMap> = {
-  today: { ko: "오늘", en: "Today" },
-  next7: { ko: "7일", en: "Next 7d" },
-  next30: { ko: "30일", en: "Next 30d" },
-  thisMonth: { ko: "이번 달", en: "This Month" },
+  today: { key: "common.dynamic-filters.today" },
+  next7: { key: "common.dynamic-filters.next7" },
+  next30: { key: "common.dynamic-filters.next30" },
+  thisMonth: { key: "common.dynamic-filters.thisMonth" },
 };
 
 // 좁은 셀에서도 한 줄에 들어가도록 표시는 축약, 접근성 라벨은 풀 표기 유지.
@@ -354,7 +355,7 @@ export function DynamicFilters({
                             format(dateRange.from, "MM/dd/yyyy")
                           )
                         ) : (
-                          placeholder || t({ ko: "기간 선택", en: "Select period" })
+                          placeholder || t("common.dynamic-filters.selectPeriod")
                         )}
                       </Button>
                     </PopoverTrigger>
@@ -417,7 +418,7 @@ export function DynamicFilters({
             className="w-full flex items-center gap-2 text-xs font-medium text-foreground"
           >
             <Filter className="h-3.5 w-3.5 shrink-0" />
-            <span>{t({ ko: "필터", en: "Filters" })}</span>
+            <span>{t("common.dynamic-filters.filters")}</span>
             {activeFilterCount > 0 && (
               <span className="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold h-4 min-w-4 px-1 leading-none tabular-nums">
                 {activeFilterCount}
@@ -442,7 +443,7 @@ export function DynamicFilters({
                 <div className="flex items-center gap-1.5">
                   <Button onClick={handleSearch} size="sm" className="h-8 text-sm">
                     <Search className="mr-1.5 h-3.5 w-3.5" />
-                    {t({ ko: "검색", en: "Search" })}
+                    {t("common.dynamic-filters.search")}
                   </Button>
                   {hasFilters && (
                     <Button
@@ -451,7 +452,7 @@ export function DynamicFilters({
                       size="sm"
                       className="h-8 text-sm"
                     >
-                      {t({ ko: "초기화", en: "Clear" })}
+                      {t("common.dynamic-filters.clear")}
                     </Button>
                   )}
                 </div>
@@ -470,14 +471,14 @@ export function DynamicFilters({
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-xs font-medium text-foreground">
             <Filter className="h-3.5 w-3.5" />
-            <span>{t({ ko: "필터", en: "Filters" })}</span>
+            <span>{t("common.dynamic-filters.filters")}</span>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             {filterConfig.map((field, idx) => renderField(field, idx))}
             <div className="flex items-center gap-1.5">
               <Button onClick={handleSearch} size="sm" className="h-8 text-sm">
                 <Search className="mr-1.5 h-3.5 w-3.5" />
-                {t({ ko: "검색", en: "Search" })}
+                {t("common.dynamic-filters.search")}
               </Button>
               {hasFilters && (
                 <Button
@@ -486,7 +487,7 @@ export function DynamicFilters({
                   size="sm"
                   className="h-8 text-sm"
                 >
-                  {t({ ko: "초기화", en: "Clear" })}
+                  {t("common.dynamic-filters.clear")}
                 </Button>
               )}
             </div>
@@ -543,7 +544,7 @@ function ComboboxField({
           className="h-8 w-full justify-between text-sm font-normal"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
-            {value || placeholder || t({ ko: "선택", en: "Select" })}
+            {value || placeholder || t("common.dynamic-filters.select")}
           </span>
           <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
         </Button>
@@ -555,7 +556,7 @@ function ComboboxField({
       >
         <div className="p-2 border-b border-border">
           <Input
-            placeholder={t({ ko: "검색...", en: "Search..." })}
+            placeholder={t("common.dynamic-filters.search_2")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="h-8 text-sm"
@@ -575,12 +576,12 @@ function ComboboxField({
               setOpen(false);
             }}
           >
-            <span>{t({ ko: "전체", en: "All" })}</span>
+            <span>{t("common.dynamic-filters.allOption")}</span>
             {!value && <Check className="h-3.5 w-3.5" />}
           </button>
           {filtered.length === 0 ? (
             <div className="text-xs text-muted-foreground text-center py-4">
-              {t({ ko: "일치 없음", en: "No matches" })}
+              {t("common.dynamic-filters.noMatches")}
             </div>
           ) : (
             filtered.map((opt) => (

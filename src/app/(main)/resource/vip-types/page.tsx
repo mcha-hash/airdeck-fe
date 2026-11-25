@@ -74,14 +74,14 @@ function VipTypesPageInner() {
         const updated = await updateMutation.mutateAsync({ code: selectedItem.code, body: request });
         setSelectedItem(updated);
         toast.success(
-          t({ ko: "VIP 유형이 저장되었습니다.", en: "VIP type saved successfully." })
+          t("resource.vip-types.page.vipTypeSavedSuccessfully")
         );
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
         toast.success(
-          t({ ko: "VIP 유형이 등록되었습니다.", en: "VIP type registered successfully." })
+          t("resource.vip-types.page.vipTypeRegisteredSuccessfully")
         );
       }
     } catch {
@@ -94,7 +94,7 @@ function VipTypesPageInner() {
       await deleteMutation.mutateAsync(code);
       if (selectedItem?.code === code) setSelectedItem(null);
       toast.success(
-        t({ ko: "VIP 유형이 삭제되었습니다.", en: "VIP type deleted successfully." })
+        t("resource.vip-types.page.vipTypeDeletedSuccessfully")
       );
     } catch {
       // noop
@@ -145,13 +145,10 @@ function VipTypesPageInner() {
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
                 <p className="text-sm font-medium mb-2">
-                  {t({ ko: "선택된 VIP 유형 없음", en: "No VIP Type Selected" })}
+                  {t("resource.vip-types.page.noVipTypeSelected")}
                 </p>
                 <p className="text-xs mb-4">
-                  {t({
-                    ko: "목록에서 VIP 유형을 선택하여 상세를 확인하세요",
-                    en: "Select a VIP type from the list to view details",
-                  })}
+                  {t("resource.vip-types.page.selectAVipType")}
                 </p>
                 <Button
                   onClick={() => {
@@ -162,7 +159,7 @@ function VipTypesPageInner() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 VIP 유형 등록", en: "Create New VIP Type" })}
+                  {t("resource.vip-types.page.createNewVipType")}
                 </Button>
               </div>
             </div>

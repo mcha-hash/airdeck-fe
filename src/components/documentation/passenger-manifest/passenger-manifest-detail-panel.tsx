@@ -72,13 +72,10 @@ export function PassengerManifestDetailPanel() {
         <div className="text-center text-muted-foreground">
           <UsersRound className="mx-auto h-12 w-12 opacity-20 mb-4" />
           <p className="text-sm font-medium">
-            {t({ ko: "선택된 탑승객 명단 없음", en: "No manifest selected" })}
+            {t("documentation.passenger-manifest.passenger-manifest-detail-panel.noManifestSelected")}
           </p>
           <p className="text-xs">
-            {t({
-              ko: "목록에서 탑승객 명단을 선택하세요",
-              en: "Select a passenger manifest from the list",
-            })}
+            {t("documentation.passenger-manifest.passenger-manifest-detail-panel.selectAPassengerManifest")}
           </p>
         </div>
       </div>
@@ -98,10 +95,7 @@ export function PassengerManifestDetailPanel() {
                   schedule?.flightDate ? `&date=${schedule.flightDate}` : ""
                 }`}
                 className="truncate inline-flex items-center gap-1 hover:text-primary hover:underline transition-colors min-w-0"
-                title={t({
-                  ko: "운항 스케줄로 이동",
-                  en: "Open in Schedule",
-                })}
+                title={t("documentation.passenger-manifest.passenger-manifest-detail-panel.openInSchedule")}
                 data-testid="pax-manifest-detail-schedule-link"
               >
                 <span className="truncate">
@@ -119,11 +113,11 @@ export function PassengerManifestDetailPanel() {
                 variant="outline"
                 className="font-mono bg-primary/10 text-primary border-primary/20"
               >
-                v{selectedDoc.version} {t({ ko: "표시 중", en: "viewing" })}
+                v{selectedDoc.version} {t("documentation.passenger-manifest.passenger-manifest-detail-panel.viewing")}
               </Badge>
             )}
             <Badge variant="outline" className="font-mono">
-              {t({ ko: "탑승객 명단", en: "PAX Manifest" })}
+              {t("documentation.passenger-manifest.passenger-manifest-detail-panel.paxManifest")}
             </Badge>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild>
@@ -172,7 +166,7 @@ export function PassengerManifestDetailPanel() {
         {!pdfUrl ? (
           <div className="flex items-center justify-center h-full p-8">
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 정보가 없습니다.", en: "No PDF available." })}
+              {t("documentation.passenger-manifest.passenger-manifest-detail-panel.noPdfAvailable")}
             </p>
           </div>
         ) : loading ? (
@@ -186,14 +180,14 @@ export function PassengerManifestDetailPanel() {
           <div className="flex flex-col items-center justify-center h-full p-8 gap-2">
             <AlertCircle className="h-6 w-6 text-destructive" />
             <p className="text-sm text-destructive">
-              {t({ ko: "PDF 불러오기 실패", en: "Failed to load PDF" })}
+              {t("documentation.passenger-manifest.passenger-manifest-detail-panel.failedToLoadPdf")}
             </p>
             <p className="text-xs text-muted-foreground font-mono">{errorMsg}</p>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild className="mt-2">
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드 시도", en: "Try download" })}
+                  {t("documentation.passenger-manifest.passenger-manifest-detail-panel.tryDownload")}
                 </a>
               </Button>
             )}

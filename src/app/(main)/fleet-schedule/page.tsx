@@ -40,11 +40,8 @@ function FleetSchedulePageInner() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "기단 스케줄", en: "Fleet Schedule" }}
-        description={{
-          ko: "기체별 운항 배정과 가동률을 관리합니다",
-          en: "Monitor and manage aircraft-level flight assignments and utilization",
-        }}
+        title={{ key: "fleet-schedule.page.fleetSchedule" }}
+        description={{ key: "fleet-schedule.page.monitorAndManageAircraft" }}
       />
 
       <div className="flex-1 overflow-hidden py-4">
@@ -54,10 +51,7 @@ function FleetSchedulePageInner() {
               className="flex-1 flex items-center justify-center text-sm text-destructive"
               data-testid="fleet-schedule-error"
             >
-              {t({
-                ko: "기체/스케줄 데이터를 불러오지 못했습니다",
-                en: "Failed to load aircraft/schedule data",
-              })}
+              {t("fleet-schedule.page.failedToLoadAircraft")}
             </div>
           ) : (
             <FleetScheduleTimelineView
@@ -81,13 +75,10 @@ function FleetSchedulePageInner() {
         <DialogContent className="sm:max-w-4xl p-0 overflow-hidden h-[80vh]">
           {/* Radix Dialog 는 a11y 위해 Title 필수 — 시각 헤더는 패널 내부에 이미 있어 sr-only 로만 노출. */}
           <DialogTitle className="sr-only">
-            {t({ ko: "기체 상세", en: "Aircraft Detail" })}
+            {t("fleet-schedule.page.aircraftDetail")}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {t({
-              ko: "기체 정보와 운항 배정 상세",
-              en: "Aircraft info and flight assignments",
-            })}
+            {t("fleet-schedule.page.aircraftInfoAndFlight")}
           </DialogDescription>
           {selectedItem && (
             <FleetScheduleDetailPanel

@@ -21,8 +21,8 @@ export function GenericDocumentFilters({
     {
       type: "date-range",
       name: "dateRange",
-      label: { ko: "등록 기간", en: "Created Period" },
-      placeholder: { ko: "날짜 선택", en: "Select date" },
+      label: { key: "documentation.generic.generic-document-filters.label" },
+      placeholder: { key: "documentation.generic.generic-document-filters.placeholder" },
       minWidth: "220px",
     },
     {
@@ -35,7 +35,7 @@ export function GenericDocumentFilters({
     {
       type: "text",
       name: "filename",
-      label: { ko: "파일명", en: "Filename" },
+      label: { key: "documentation.generic.generic-document-filters.label_2" },
       placeholder: config.filenamePlaceholder,
       minWidth: "160px",
     },

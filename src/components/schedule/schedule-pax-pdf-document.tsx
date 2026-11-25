@@ -10,6 +10,8 @@ import {
   Font,
 } from "@react-pdf/renderer";
 import type { CharterPaxRow, CharterSegment } from "@/lib/pax-charter-legs";
+import { translate, type Lang } from "@/lib/i18n";
+import { pdfFontFamily } from "@/lib/pdf-font";
 
 // 한글 폰트 등록 — 모듈 로드 시 1회. /public/fonts 의 ttf 를 dev/prod 모두 같은 path 로 fetch.
 // @react-pdf/renderer 는 client 환경에서 window.location.origin 기준으로 상대 경로를 절대 URL 로 풀어 fetch.
@@ -21,10 +23,10 @@ Font.register({
   ],
 });
 
-// CJK(한글) 만 글자 단위 split → 좁은 컬럼에서 한글 wrap 회피.
+// CJK(한글·가나·한자) 만 글자 단위 split → 좁은 컬럼에서 CJK wrap 회피.
 // 영문/숫자/하이픈 단어("SCH-2026-001" 등) 는 단어 통째로 유지 → 작은 폭에서 글자별 wrap 방지.
 Font.registerHyphenationCallback((word) => {
-  if (/[ㄱ-힝]/.test(word)) return Array.from(word);
+  if (/[ㄱ-힝぀-ヿ一-鿿]/.test(word)) return Array.from(word);
   return [word];
 });
 
@@ -61,6 +63,7 @@ export interface PaxRegularProps {
   operatorLabel?: string;
   /** 양식 발행 일자 (오늘) — 한국식 표기 yyyy년 mm월 dd일 */
   printedDateKo?: string;
+  lang?: Lang;
 }
 
 /** 장기전세 양식 props — 연결편 전 구간을 한 장에 담는다 */
@@ -75,16 +78,20 @@ export interface PaxCharterProps {
   segmentPairs: CharterSegment[][];
   operatorLabel?: string;
   printedDateKo?: string;
-  lang?: "ko" | "en";
+  lang?: Lang;
 }
 
 export type SchedulePaxPdfDocumentProps =
   | ({ manifestType?: "REGULAR" } & PaxRegularProps)
   | ({ manifestType: "LONG_TERM_CHARTER" } & PaxCharterProps);
 
-function nowKoreanDate(): string {
+function nowPrintDate(lang: Lang): string {
   const d = new Date();
-  return `${d.getFullYear()}년 ${String(d.getMonth() + 1).padStart(2, "0")}월 ${String(d.getDate()).padStart(2, "0")}일`;
+  return translate(lang, L.printDate, {
+    year: d.getFullYear(),
+    month: String(d.getMonth() + 1).padStart(2, "0"),
+    day: String(d.getDate()).padStart(2, "0"),
+  });
 }
 
 /** 양식 가독성용 — 최소 row 수 (빈 row 채워 표 모양 유지). REGULAR 전용. */
@@ -95,25 +102,61 @@ const MIN_PASSENGER_ROWS = 10;
 // 탑승객이 조용히 빠지면 안 되므로 "고정"이 아니라 "최소"로 취급한다.
 const CHARTER_PASSENGER_MIN_ROWS = 9;
 
-// 장기전세 양식 라벨 — PDF 는 ko 기본, en 옵션. 호출부에서 lang 지정.
+// 양식 라벨 — 호출부에서 화면 언어(lang)를 넘긴다. 미지정 시 ko.
 const L = {
-  section2: { ko: "2. 탑승자 인적사항", en: "2. Passenger Details" },
-  date: { ko: "일자", en: "Date" },
-  registration: { ko: "등록기호", en: "Registration" },
-  departure: { ko: "출발지", en: "Departure" },
-  destination: { ko: "목적지", en: "Destination" },
-  purpose: { ko: "비행목적", en: "Purpose of Flight" },
-  no: { ko: "구분", en: "No" },
-  segment: { ko: "구간", en: "Segment" },
-  baggage: { ko: "수화물", en: "Baggage" },
-  baggageUnit: { ko: "(kg)", en: "(kg)" },
-  purposeCharter: {
-    ko: "인원수송(장기전세)",
-    en: "Passenger Transport (Long-term Charter)",
-  },
+  title: { key: "schedule.schedule-pax-pdf-document.title" },
+  section1: { key: "schedule.schedule-pax-pdf-document.section1" },
+  section2Regular: { key: "schedule.schedule-pax-pdf-document.section2Regular" },
+  pilot: { key: "schedule.schedule-pax-pdf-document.pilot" },
+  purposeDefault: { key: "schedule.schedule-pax-pdf-document.purposeDefault" },
+  kind: { key: "schedule.schedule-pax-pdf-document.kind" },
+  name: { key: "schedule.schedule-pax-pdf-document.name" },
+  birthDate: { key: "schedule.schedule-pax-pdf-document.birthDate" },
+  address: { key: "schedule.schedule-pax-pdf-document.address" },
+  note: { key: "schedule.schedule-pax-pdf-document.note" },
+  crew: { key: "schedule.schedule-pax-pdf-document.crew" },
+  passenger: { key: "schedule.schedule-pax-pdf-document.passenger" },
+  kindNote: { key: "schedule.schedule-pax-pdf-document.kindNote" },
+  consentPurpose: { key: "schedule.schedule-pax-pdf-document.consentPurpose" },
+  consentItems: { key: "schedule.schedule-pax-pdf-document.consentItems" },
+  consentPeriod: { key: "schedule.schedule-pax-pdf-document.consentPeriod" },
+  consentThirdParty: { key: "schedule.schedule-pax-pdf-document.consentThirdParty" },
+  consentPurposeValue: { key: "schedule.schedule-pax-pdf-document.consentPurposeValue" },
+  consentItemsValue: { key: "schedule.schedule-pax-pdf-document.consentItemsValue" },
+  consentPeriodValue: { key: "schedule.schedule-pax-pdf-document.consentPeriodValue" },
+  consentThirdPartyValue: { key: "schedule.schedule-pax-pdf-document.consentThirdPartyValue" },
+  section3: { key: "schedule.schedule-pax-pdf-document.section3" },
+  pledgeLine1: { key: "schedule.schedule-pax-pdf-document.pledgeLine1" },
+  pledgeLine2: { key: "schedule.schedule-pax-pdf-document.pledgeLine2" },
+  privacyLine1: { key: "schedule.schedule-pax-pdf-document.privacyLine1" },
+  privacyLine2: { key: "schedule.schedule-pax-pdf-document.privacyLine2" },
+  refuseNote: { key: "schedule.schedule-pax-pdf-document.refuseNote" },
+  traineeNote: { key: "schedule.schedule-pax-pdf-document.traineeNote" },
+  operatorName: { key: "schedule.schedule-pax-pdf-document.operatorName" },
+  ownerOrPic: { key: "schedule.schedule-pax-pdf-document.ownerOrPic" },
+  seal: { key: "schedule.schedule-pax-pdf-document.seal" },
+  section4: { key: "schedule.schedule-pax-pdf-document.section4" },
+  confirmText: { key: "schedule.schedule-pax-pdf-document.confirmText" },
+  dateBlank: { key: "schedule.schedule-pax-pdf-document.dateBlank" },
+  confirmer: { key: "schedule.schedule-pax-pdf-document.confirmer" },
+  affiliationLabel: { key: "schedule.schedule-pax-pdf-document.affiliationLabel" },
+  nameLabel: { key: "schedule.schedule-pax-pdf-document.nameLabel" },
+  operatorDefault: { key: "schedule.schedule-pax-pdf-document.operatorDefault" },
+  printDate: { key: "schedule.schedule-pax-pdf-document.printDate" },
+  section2: { key: "schedule.schedule-pax-pdf-document.section2" },
+  date: { key: "schedule.schedule-pax-pdf-document.date" },
+  registration: { key: "schedule.schedule-pax-pdf-document.registration" },
+  departure: { key: "schedule.schedule-pax-pdf-document.departure" },
+  destination: { key: "schedule.schedule-pax-pdf-document.destination" },
+  purpose: { key: "schedule.schedule-pax-pdf-document.purpose" },
+  no: { key: "schedule.schedule-pax-pdf-document.no" },
+  segment: { key: "schedule.schedule-pax-pdf-document.segment" },
+  baggage: { key: "schedule.schedule-pax-pdf-document.baggage" },
+  baggageUnit: { key: "schedule.schedule-pax-pdf-document.baggageUnit" },
+  purposeCharter: { key: "schedule.schedule-pax-pdf-document.purposeCharter" },
 } as const;
-function tr(lang: "ko" | "en", key: keyof typeof L): string {
-  return L[key][lang];
+function tr(lang: Lang, key: keyof typeof L): string {
+  return translate(lang, L[key]);
 }
 
 const C = {
@@ -237,15 +280,23 @@ function PageNumber() {
 // 셀 단위로 쪼개져 첫 셀만 하단 여백 밖으로 밀려나고 나머지 셀이 다음 페이지로 흩어진다.
 
 /** Section 1 — 비행계획 (6 동일 column) */
-function FlightPlanTable(props: PaxRegularProps) {
-  const headers = ["일자", "등록기호", "출발지", "목적지", "조종사", "비행목적"];
+function FlightPlanTable(props: PaxRegularProps & { lang: Lang }) {
+  const { lang } = props;
+  const headers = [
+    tr(lang, "date"),
+    tr(lang, "registration"),
+    tr(lang, "departure"),
+    tr(lang, "destination"),
+    tr(lang, "pilot"),
+    tr(lang, "purpose"),
+  ];
   const values = [
     props.flightDate || "-",
     props.aircraftId || "-",
     props.departure || "-",
     props.arrival || "-",
     props.pilotName || "-",
-    props.flightPurpose ?? "인원수송",
+    props.flightPurpose ?? tr(lang, "purposeDefault"),
   ];
   return (
     <View style={styles.table}>
@@ -271,23 +322,23 @@ function FlightPlanTable(props: PaxRegularProps) {
 // 성명·주소는 flex:1 로 잔여 폭 균등 분배.
 const PAX_COL = { kind: 56, birth: 90, note: 66 } as const;
 
-function PassengerTableHeader() {
+function PassengerTableHeader({ lang }: { lang: Lang }) {
   return (
     <View style={styles.row} wrap={false}>
       <View style={[styles.cell, styles.thGray, { width: PAX_COL.kind }]}>
-        <Text>구분</Text>
+        <Text>{tr(lang, "kind")}</Text>
       </View>
       <View style={[styles.cell, styles.thGray, { flex: 1 }]}>
-        <Text>성명</Text>
+        <Text>{tr(lang, "name")}</Text>
       </View>
       <View style={[styles.cell, styles.thGray, { width: PAX_COL.birth }]}>
-        <Text>생년월일</Text>
+        <Text>{tr(lang, "birthDate")}</Text>
       </View>
       <View style={[styles.cell, styles.thGray, { flex: 1 }]}>
-        <Text>주 소</Text>
+        <Text>{tr(lang, "address")}</Text>
       </View>
       <View style={[styles.cell, styles.thGray, { width: PAX_COL.note }]}>
-        <Text>비고</Text>
+        <Text>{tr(lang, "note")}</Text>
       </View>
     </View>
   );
@@ -298,19 +349,20 @@ function PassengerTable(props: {
   crewRows: PaxPdfCrew[];
   passengerRows: PaxPdfPassenger[];
   operatorLabel: string;
+  lang: Lang;
 }) {
-  const { crewRows, passengerRows, operatorLabel } = props;
+  const { crewRows, passengerRows, operatorLabel, lang } = props;
   const totalRows = crewRows.length + passengerRows.length;
   const fillerCount = Math.max(0, MIN_PASSENGER_ROWS - totalRows);
   const W = PAX_COL;
 
   return (
     <View style={styles.table}>
-      <PassengerTableHeader />
+      <PassengerTableHeader lang={lang} />
       {crewRows.map((c, i) => (
         <View key={`crew-${i}-${c.empNo}`} style={styles.row} wrap={false}>
           <View style={[styles.cell, styles.center, { width: W.kind }]}>
-            <Text>승무원</Text>
+            <Text>{tr(lang, "crew")}</Text>
           </View>
           <View style={[styles.cell, { flex: 1 }]}>
             <Text>{c.name}</Text>
@@ -329,7 +381,7 @@ function PassengerTable(props: {
       {passengerRows.map((p, i) => (
         <View key={`pax-${i}-${p.name}`} style={styles.row} wrap={false}>
           <View style={[styles.cell, styles.center, { width: W.kind }]}>
-            <Text>승객</Text>
+            <Text>{tr(lang, "passenger")}</Text>
           </View>
           <View style={[styles.cell, { flex: 1 }]}>
             <Text>{p.name}</Text>
@@ -369,14 +421,19 @@ function PassengerTable(props: {
 }
 
 /** Section 3 — 개인정보 수집/이용 동의 (4 동일 column) */
-function ConsentTable() {
+function ConsentTable({ lang }: { lang: Lang }) {
   const headers = [
-    "수집, 이용목적",
-    "수집항목",
-    "보유 및 이용기간",
-    "개인정보 제3자 제공여부",
+    tr(lang, "consentPurpose"),
+    tr(lang, "consentItems"),
+    tr(lang, "consentPeriod"),
+    tr(lang, "consentThirdParty"),
   ];
-  const values = ["보호구역 출입", "상기내용과 동일", "1년", "미제공"];
+  const values = [
+    tr(lang, "consentPurposeValue"),
+    tr(lang, "consentItemsValue"),
+    tr(lang, "consentPeriodValue"),
+    tr(lang, "consentThirdPartyValue"),
+  ];
   return (
     // 2행짜리 작은 표 — 헤더와 값이 다른 페이지로 갈리지 않게 통째로 이동시킨다.
     <View style={styles.table} wrap={false}>
@@ -409,7 +466,7 @@ function CharterFlightPlanTable(props: {
   aircraftId: string;
   routeChain: string;
   flightPurpose: string;
-  lang: "ko" | "en";
+  lang: Lang;
 }) {
   const { lang } = props;
   const headers = [
@@ -455,7 +512,7 @@ function CharterSegmentTable({
   lang = "ko",
 }: {
   pair?: CharterSegment[];
-  lang?: "ko" | "en";
+  lang?: Lang;
 }) {
   const W = CHARTER_COL;
   const left = pair[0];
@@ -541,77 +598,67 @@ function ConsentSections({
   operatorLabel,
   printDate,
   showTraineeNote = false,
+  lang,
 }: {
   operatorLabel: string;
   printDate: string;
   /** 적색 "교육생 이동지역 통제" 주석 — REGULAR 양식에만 존재 */
   showTraineeNote?: boolean;
+  lang: Lang;
 }) {
   return (
     <>
       {/* 3. 이동경로 + 개인정보 동의 — 서약문·동의표·서명란은 한 덩어리로 유지 */}
       <View style={styles.section} wrap={false}>
-        <Text style={styles.sectionTitle}>
-          3. 이동경로(계류장지역 탑승객 이동 및 운송수단):
-        </Text>
-        <Text style={styles.consent}>
-          상기와 같이 경항공기 탑승객(승무원포함) 명단을 제출하며, 항공관련
-          법규와
-        </Text>
-        <Text style={styles.consent}>
-          한국공항공사 보안 및 이동지역 관련 규정 등을 준수할 것을 서약합니다.
-        </Text>
+        <Text style={styles.sectionTitle}>{tr(lang, "section3")}</Text>
+        <Text style={styles.consent}>{tr(lang, "pledgeLine1")}</Text>
+        <Text style={styles.consent}>{tr(lang, "pledgeLine2")}</Text>
         <Text style={[styles.consent, { marginTop: 4 }]}>
-          또한 상기 개인정보에 관련 사항이 「개인정보보호법」 등 관련 법률에
-          따라 아래와 같이
+          {tr(lang, "privacyLine1")}
         </Text>
-        <Text style={styles.consent}>
-          개인정보가 활용됨을 인지하고 이에 동의합니다.
-        </Text>
+        <Text style={styles.consent}>{tr(lang, "privacyLine2")}</Text>
         <View style={{ marginTop: 6 }}>
-          <ConsentTable />
+          <ConsentTable lang={lang} />
         </View>
-        <Text style={styles.smallNote9}>
-          ※ 상기 개인정보의 제공은 거부할 수 있으며, 거부시 보호구역 출입이
-          제한될 수 있습니다.
-        </Text>
+        <Text style={styles.smallNote9}>{tr(lang, "refuseNote")}</Text>
         {showTraineeNote ? (
-          <Text style={styles.redNote}>
-            ※ 민간항공 운항시 여객과 섞임 방지를 위하여 인솔자 책임아래 교육생
-            이동지역 이동을 통제한다.
-          </Text>
+          <Text style={styles.redNote}>{tr(lang, "traineeNote")}</Text>
         ) : null}
         <Text style={styles.printDate}>{printDate}</Text>
         <View style={styles.operatorRow}>
           <Text>
-            <Text style={{ fontWeight: "bold" }}>경항공기 업체명 : </Text>
+            <Text style={{ fontWeight: "bold" }}>{tr(lang, "operatorName")}</Text>
             {operatorLabel}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-            <Text style={{ fontWeight: "bold" }}>사업자 또는 기장 : </Text>
+            <Text style={{ fontWeight: "bold" }}>{tr(lang, "ownerOrPic")}</Text>
             <View style={styles.inkBlankWide} />
-            <Text> (인)</Text>
+            <Text>{tr(lang, "seal")}</Text>
           </View>
         </View>
       </View>
 
       {/* 4. 확인자 — 안내문과 서명란이 갈리지 않게 한 덩어리로 유지 */}
       <View style={styles.section} wrap={false}>
-        <Text style={styles.sectionTitle}>4. 확인자</Text>
+        <Text style={styles.sectionTitle}>{tr(lang, "section4")}</Text>
         <Text style={[styles.consent, { fontSize: 10 }]}>
-          상기 탑승객(승무원 포함) 명단을 확인함.
+          {tr(lang, "confirmText")}
         </Text>
-        <Text style={[styles.printDate, { marginTop: 6 }]}>년    월    일</Text>
+        <Text style={[styles.printDate, { marginTop: 6 }]}>
+          {tr(lang, "dateBlank")}
+        </Text>
         <View style={styles.confirmRow}>
-          <Text style={{ fontWeight: "bold", marginRight: 12 }}>확인자</Text>
+          <Text style={{ fontWeight: "bold", marginRight: 12 }}>
+            {tr(lang, "confirmer")}
+          </Text>
           <View style={styles.confirmCell}>
-            <Text>소속: </Text>
+            <Text>{tr(lang, "affiliationLabel")}</Text>
             <View style={styles.inkBlankWide} />
           </View>
           <View style={styles.confirmCell}>
-            <Text>성명: </Text>
+            <Text>{tr(lang, "nameLabel")}</Text>
             <View style={styles.inkBlankWide} />
-            <Text> (인)</Text>
+            <Text>{tr(lang, "seal")}</Text>
           </View>
         </View>
       </View>
@@ -626,22 +673,25 @@ function CharterManifestDocument({
   routeChain,
   flightPurpose,
   segmentPairs = [],
-  operatorLabel = "케이에비에이션 ㈜",
+  operatorLabel,
   printedDateKo,
   lang = "ko",
 }: PaxCharterProps) {
-  const printDate = printedDateKo ? printedDateKo : nowKoreanDate();
+  const printDate = printedDateKo ? printedDateKo : nowPrintDate(lang);
   // 구간이 하나도 없어도 빈 표 1개는 그려 양식 모양을 유지.
   const pairs = segmentPairs.length > 0 ? segmentPairs : [[]];
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
-        <Text style={styles.title}>경항공기 탑승객 명단</Text>
+      <Page
+        size="A4"
+        style={[styles.page, { fontFamily: pdfFontFamily(lang) }]}
+      >
+        <Text style={styles.title}>{tr(lang, "title")}</Text>
 
         {/* 1. 비행계획 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>1. 비행계획</Text>
+          <Text style={styles.sectionTitle}>{tr(lang, "section1")}</Text>
           <CharterFlightPlanTable
             flightDate={flightDate}
             aircraftId={aircraftId}
@@ -673,8 +723,9 @@ function CharterManifestDocument({
         <View style={{ height: 14 }} />
 
         <ConsentSections
-          operatorLabel={operatorLabel}
+          operatorLabel={operatorLabel ?? tr(lang, "operatorDefault")}
           printDate={printDate}
+          lang={lang}
         />
         <PageNumber />
       </Page>
@@ -687,37 +738,41 @@ export function SchedulePaxPdfDocument(props: SchedulePaxPdfDocumentProps) {
     return <CharterManifestDocument {...props} />;
   }
 
-  const operatorLabel = props.operatorLabel ?? "케이에비에이션 ㈜";
-  const printDate = props.printedDateKo ?? nowKoreanDate();
+  const lang = props.lang ?? "ko";
+  const operatorLabel = props.operatorLabel ?? tr(lang, "operatorDefault");
+  const printDate = props.printedDateKo ?? nowPrintDate(lang);
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
-        <Text style={styles.title}>경항공기 탑승객 명단</Text>
+      <Page
+        size="A4"
+        style={[styles.page, { fontFamily: pdfFontFamily(lang) }]}
+      >
+        <Text style={styles.title}>{tr(lang, "title")}</Text>
 
         {/* 1. 비행계획 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>1. 비행계획</Text>
-          <FlightPlanTable {...props} />
+          <Text style={styles.sectionTitle}>{tr(lang, "section1")}</Text>
+          <FlightPlanTable {...props} lang={lang} />
         </View>
 
         {/* 2. 탑승자 인적사항 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>2. 탑승자(승무원 포함) 인적사항</Text>
+          <Text style={styles.sectionTitle}>{tr(lang, "section2Regular")}</Text>
           <PassengerTable
             crewRows={props.crewRows}
             passengerRows={props.passengerRows}
             operatorLabel={operatorLabel}
+            lang={lang}
           />
-          <Text style={styles.smallNote}>
-            ※ 구분: 승무원, 일반탑승객으로 구분(승무원 경우 담당직무 표시)
-          </Text>
+          <Text style={styles.smallNote}>{tr(lang, "kindNote")}</Text>
         </View>
 
         <ConsentSections
           operatorLabel={operatorLabel}
           printDate={printDate}
           showTraineeNote
+          lang={lang}
         />
         <PageNumber />
       </Page>

@@ -181,7 +181,7 @@ export function TimePickerHybrid({
         <PopoverContent className="w-auto p-0" align="start">
           <div className="flex flex-col sm:flex-row p-4 gap-4">
             <div className="flex flex-col items-center gap-2">
-              <Label className="text-xs font-semibold">{t({ ko: "시", en: "Hour" })}</Label>
+              <Label className="text-xs font-semibold">{t("ui.custom.time-picker-hybrid.hour")}</Label>
               <div
                 ref={hourListRef}
                 className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar"
@@ -205,7 +205,7 @@ export function TimePickerHybrid({
               <span className="text-muted-foreground font-bold">:</span>
             </div>
             <div className="flex flex-col items-center gap-2">
-              <Label className="text-xs font-semibold">{t({ ko: "분", en: "Min" })}</Label>
+              <Label className="text-xs font-semibold">{t("ui.custom.time-picker-hybrid.min")}</Label>
               <div
                 ref={minuteListRef}
                 className="h-[200px] w-[60px] overflow-y-auto border rounded-md custom-scrollbar"

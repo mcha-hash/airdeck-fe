@@ -12,11 +12,8 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-4 w-full h-full overflow-y-auto md:overflow-hidden">
       <PageHeader
-        title={{ ko: "대시보드", en: "Dashboard" }}
-        description={{
-          ko: "당일 운항 현황과 자원 가용성을 한눈에 확인합니다",
-          en: "At-a-glance view of today's operations and resource availability",
-        }}
+        title={{ key: "dashboard.page.dashboard" }}
+        description={{ key: "dashboard.page.atAGlanceView" }}
       >
         <DashboardRefreshBar />
       </PageHeader>

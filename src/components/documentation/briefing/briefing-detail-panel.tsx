@@ -74,13 +74,10 @@ export function BriefingDetailPanel() {
         <div className="text-center text-muted-foreground">
           <Info className="mx-auto h-12 w-12 opacity-20 mb-4" />
           <p className="text-sm font-medium">
-            {t({ ko: "선택된 브리핑 없음", en: "No briefing selected" })}
+            {t("documentation.briefing.briefing-detail-panel.noBriefingSelected")}
           </p>
           <p className="text-xs">
-            {t({
-              ko: "목록에서 브리핑 시트를 선택하세요",
-              en: "Select a briefing sheet from the list",
-            })}
+            {t("documentation.briefing.briefing-detail-panel.selectABriefingSheet")}
           </p>
         </div>
       </div>
@@ -105,10 +102,7 @@ export function BriefingDetailPanel() {
                   schedule?.flightDate ? `&date=${schedule.flightDate}` : ""
                 }`}
                 className="truncate inline-flex items-center gap-1 hover:text-primary hover:underline transition-colors min-w-0"
-                title={t({
-                  ko: "운항 스케줄로 이동",
-                  en: "Open in Schedule",
-                })}
+                title={t("documentation.briefing.briefing-detail-panel.openInSchedule")}
                 data-testid="briefing-detail-schedule-link"
               >
                 <span className="truncate">
@@ -126,11 +120,11 @@ export function BriefingDetailPanel() {
                 variant="outline"
                 className="font-mono bg-primary/10 text-primary border-primary/20"
               >
-                v{selectedDoc.version} {t({ ko: "표시 중", en: "viewing" })}
+                v{selectedDoc.version} {t("documentation.briefing.briefing-detail-panel.viewing")}
               </Badge>
             )}
             <Badge variant="outline" className="font-mono">
-              {t({ ko: "브리핑", en: "Briefing" })}
+              {t("documentation.briefing.briefing-detail-panel.briefing")}
             </Badge>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild>
@@ -171,7 +165,7 @@ export function BriefingDetailPanel() {
         {!pdfUrl ? (
           <div className="flex items-center justify-center h-full p-8">
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 정보가 없습니다.", en: "No PDF available." })}
+              {t("documentation.briefing.briefing-detail-panel.noPdfAvailable")}
             </p>
           </div>
         ) : loading ? (
@@ -185,14 +179,14 @@ export function BriefingDetailPanel() {
           <div className="flex flex-col items-center justify-center h-full p-8 gap-2">
             <AlertCircle className="h-6 w-6 text-destructive" />
             <p className="text-sm text-destructive">
-              {t({ ko: "PDF 불러오기 실패", en: "Failed to load PDF" })}
+              {t("documentation.briefing.briefing-detail-panel.failedToLoadPdf")}
             </p>
             <p className="text-xs text-muted-foreground font-mono">{errorMsg}</p>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild className="mt-2">
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드 시도", en: "Try download" })}
+                  {t("documentation.briefing.briefing-detail-panel.tryDownload")}
                 </a>
               </Button>
             )}

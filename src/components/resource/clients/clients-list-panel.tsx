@@ -58,27 +58,27 @@ export function ClientsListPanel({
   const columns = React.useMemo<ColumnDef<Company & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "사업자번호", en: "Business No" }),
+        header: t("resource.clients.clients-list-panel.businessNo"),
         cell: (c) => c.businessNo ?? "-",
         cellClassName: "font-mono",
       },
       {
-        header: t({ ko: "거래처명", en: "Company" }),
+        header: t("resource.clients.clients-list-panel.company"),
         cell: (c) => c.companyName ?? "-",
         cellClassName: "font-medium",
       },
-      { header: t({ ko: "대표", en: "CEO" }), cell: (c) => c.ceoName ?? "-" },
+      { header: t("resource.clients.clients-list-panel.ceo"), cell: (c) => c.ceoName ?? "-" },
       {
-        header: t({ ko: "담당자", en: "Contact" }),
+        header: t("resource.clients.clients-list-panel.contact"),
         cell: (c) => c.contactPerson ?? "-",
       },
       {
-        header: t({ ko: "전화", en: "Phone" }),
+        header: t("resource.clients.clients-list-panel.phone"),
         cell: (c) => c.phone ?? c.contactPhone ?? "-",
         cellClassName: "font-mono",
       },
       {
-        header: t({ ko: "카테고리", en: "Category" }),
+        header: t("resource.clients.clients-list-panel.category"),
         cell: (c) =>
           c.category ? (
             <StatusBadge config={COMPANY_CATEGORY} value={c.category.toUpperCase()} />
@@ -106,7 +106,7 @@ export function ClientsListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({ ko: `총 ${clients.length}건`, en: `${clients.length} total` })
+              ? t("resource.clients.clients-list-panel.clientscountTotal", { clientsCount: clients.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -133,7 +133,7 @@ export function ClientsListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 거래처", en: "New Client" })}
+                {t("resource.clients.clients-list-panel.newClient")}
               </Button>
             )}
           </div>
@@ -149,7 +149,7 @@ export function ClientsListPanel({
                 data-testid="client-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">{t({ ko: "거래처 불러오는 중…", en: "Loading clients…" })}</p>
+                <p className="text-sm">{t("resource.clients.clients-list-panel.loadingClients")}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -159,7 +159,7 @@ export function ClientsListPanel({
                 data-testid="client-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load client list." })}</p>
+                <p className="text-sm mb-3">{t("resource.clients.clients-list-panel.failedToLoadClient")}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
                     {t(L.retry)}
@@ -174,7 +174,7 @@ export function ClientsListPanel({
                 data-testid="client-empty"
               >
                 <Building2 className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t({ ko: "거래처가 없습니다", en: "No clients found" })}</p>
+                <p className="text-sm">{t("resource.clients.clients-list-panel.noClientsFound")}</p>
               </div>
             </Card>
           ) : viewMode === "card" ? (

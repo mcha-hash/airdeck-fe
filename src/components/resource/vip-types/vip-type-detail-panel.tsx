@@ -60,14 +60,14 @@ export function VipTypeDetailPanel({
 
     let hasError = false;
     if (!code.trim()) {
-      setCodeError(t({ ko: "필수 항목입니다.", en: "Required." }));
+      setCodeError(t("resource.vip-types.vip-type-detail-panel.required"));
       hasError = true;
     } else if (!/^[A-Z0-9]+$/.test(code.trim())) {
-      setCodeError(t({ ko: "대문자 영숫자만 입력 가능합니다.", en: "Uppercase letters and digits only." }));
+      setCodeError(t("resource.vip-types.vip-type-detail-panel.uppercaseLettersAndDigits"));
       hasError = true;
     }
     if (!name.trim()) {
-      setNameError(t({ ko: "필수 항목입니다.", en: "Required." }));
+      setNameError(t("resource.vip-types.vip-type-detail-panel.required"));
       hasError = true;
     }
     if (hasError) return;
@@ -83,11 +83,8 @@ export function VipTypeDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "VIP 유형 삭제", en: "Delete VIP Type" })}
-        description={t({
-          ko: "이 VIP 유형을 삭제하시겠습니까? 연결된 승객 데이터에 영향이 있을 수 있습니다.",
-          en: "Are you sure you want to delete this VIP type? This may affect linked passenger data.",
-        })}
+        title={t("resource.vip-types.vip-type-detail-panel.deleteVipType")}
+        description={t("resource.vip-types.vip-type-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={() => {
@@ -101,12 +98,12 @@ export function VipTypeDetailPanel({
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Crown className="h-5 w-5 text-amber-500" />
             {isCreating
-              ? t({ ko: "신규 VIP 유형", en: "New VIP Type" })
-              : t({ ko: "VIP 유형 설정", en: "VIP Type Settings" })}
+              ? t("resource.vip-types.vip-type-detail-panel.newVipType")
+              : t("resource.vip-types.vip-type-detail-panel.vipTypeSettings")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({ ko: "새 VIP 유형 코드 등록", en: "Register a new VIP type code" })
+              ? t("resource.vip-types.vip-type-detail-panel.registerANewVip")
               : `Code: ${vipType?.code}`}
           </p>
         </div>
@@ -141,9 +138,9 @@ export function VipTypeDetailPanel({
                 isCreating ? "md:grid md:grid-cols-1" : "md:grid md:grid-cols-2",
               )}
             >
-              <TabsTrigger value="profile">{t({ ko: "기본 정보", en: "Basic Info" })}</TabsTrigger>
+              <TabsTrigger value="profile">{t("resource.vip-types.vip-type-detail-panel.basicInfo")}</TabsTrigger>
               {!isCreating && (
-                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                <TabsTrigger value="system">{t("resource.vip-types.vip-type-detail-panel.system")}</TabsTrigger>
               )}
             </TabsList>
           </div>
@@ -159,7 +156,7 @@ export function VipTypeDetailPanel({
                         htmlFor="vipTypeCode"
                         className={cn("text-sm", codeError && "text-destructive")}
                       >
-                        {t({ ko: "코드 (PK) *", en: "Code (PK) *" })}
+                        {t("resource.vip-types.vip-type-detail-panel.codePk")}
                       </Label>
                       <Input
                         id="vipTypeCode"
@@ -168,7 +165,7 @@ export function VipTypeDetailPanel({
                           setCode(e.target.value.toUpperCase());
                           if (codeError) setCodeError(undefined);
                         }}
-                        placeholder="예: KIP"
+                        placeholder={t("resource.vip-types.vip-type-detail-panel.eGKip")}
                         required
                         disabled={!isCreating}
                         aria-invalid={!!codeError}
@@ -182,11 +179,11 @@ export function VipTypeDetailPanel({
                         <p className="text-destructive text-xs">{codeError}</p>
                       ) : !isCreating ? (
                         <p className="text-xs text-muted-foreground">
-                          {t({ ko: "코드는 생성 후 변경 불가입니다.", en: "Code cannot be changed after creation." })}
+                          {t("resource.vip-types.vip-type-detail-panel.codeCannotBeChanged")}
                         </p>
                       ) : (
                         <p className="text-xs text-muted-foreground">
-                          {t({ ko: "대문자 영숫자만 허용 (예: KIP, SIP)", en: "Uppercase letters and digits only (e.g. KIP, SIP)" })}
+                          {t("resource.vip-types.vip-type-detail-panel.uppercaseLettersAndDigits_2")}
                         </p>
                       )}
                     </div>
@@ -197,7 +194,7 @@ export function VipTypeDetailPanel({
                         htmlFor="vipTypeName"
                         className={cn("text-sm", nameError && "text-destructive")}
                       >
-                        {t({ ko: "표시명 *", en: "Display Name *" })}
+                        {t("resource.vip-types.vip-type-detail-panel.displayName")}
                       </Label>
                       <Input
                         id="vipTypeName"
@@ -206,7 +203,7 @@ export function VipTypeDetailPanel({
                           setName(e.target.value);
                           if (nameError) setNameError(undefined);
                         }}
-                        placeholder={t({ ko: "예: KE VIP", en: "e.g. KE VIP" })}
+                        placeholder={t("resource.vip-types.vip-type-detail-panel.eGKeVip")}
                         required
                         aria-invalid={!!nameError}
                         className={cn(
@@ -223,13 +220,13 @@ export function VipTypeDetailPanel({
                     {/* Description */}
                     <div className="space-y-1.5">
                       <Label htmlFor="vipTypeDesc" className="text-sm">
-                        {t({ ko: "설명", en: "Description" })}
+                        {t("resource.vip-types.vip-type-detail-panel.description")}
                       </Label>
                       <Textarea
                         id="vipTypeDesc"
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
-                        placeholder={t({ ko: "예: 대한항공 VIP 승객", en: "e.g. Korean Air VIP passenger" })}
+                        placeholder={t("resource.vip-types.vip-type-detail-panel.eGKoreanAir")}
                         className="resize-none text-sm"
                         rows={2}
                         data-testid="vip-type-description-input"
@@ -243,14 +240,14 @@ export function VipTypeDetailPanel({
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                         <Settings className="h-4 w-4 text-primary" />
-                        {t({ ko: "시스템 정보", en: "System Info" })}
+                        {t("resource.vip-types.vip-type-detail-panel.systemInfo")}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                        <dt className="text-muted-foreground">{t({ ko: "코드", en: "Code" })}</dt>
+                        <dt className="text-muted-foreground">{t("resource.vip-types.vip-type-detail-panel.code")}</dt>
                         <dd className="font-mono break-all">{vipType.code}</dd>
                         {vipType.createdAt && (
                           <>
-                            <dt className="text-muted-foreground">{t({ ko: "생성일시", en: "Created At" })}</dt>
+                            <dt className="text-muted-foreground">{t("resource.vip-types.vip-type-detail-panel.createdAt")}</dt>
                             <dd className="font-mono">{vipType.createdAt}</dd>
                           </>
                         )}
@@ -276,7 +273,7 @@ export function VipTypeDetailPanel({
           </Button>
           <Button type="submit" disabled={isSaving || !canWrite("resource")}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {t({ ko: "저장", en: "Save" })}
+            {t("resource.vip-types.vip-type-detail-panel.save")}
           </Button>
         </div>
       </form>

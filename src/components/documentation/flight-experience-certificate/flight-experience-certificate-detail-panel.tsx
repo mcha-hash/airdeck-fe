@@ -61,13 +61,10 @@ export function FlightExperienceCertificateDetailPanel() {
         <div className="text-center text-muted-foreground">
           <Award className="mx-auto h-12 w-12 opacity-20 mb-4" />
           <p className="text-sm font-medium">
-            {t({ ko: "선택된 증명서 없음", en: "No certificate selected" })}
+            {t("documentation.flight-experience-certificate.flight-experience-certificate-detail-panel.noCertificateSelected")}
           </p>
           <p className="text-xs">
-            {t({
-              ko: "목록에서 비행 경험 증명서를 선택하세요",
-              en: "Select a flight experience certificate from the list",
-            })}
+            {t("documentation.flight-experience-certificate.flight-experience-certificate-detail-panel.selectAFlightExperience")}
           </p>
         </div>
       </div>
@@ -90,11 +87,11 @@ export function FlightExperienceCertificateDetailPanel() {
                 variant="outline"
                 className="font-mono bg-primary/10 text-primary border-primary/20"
               >
-                v{selectedDoc.version} {t({ ko: "표시 중", en: "viewing" })}
+                v{selectedDoc.version} {t("documentation.flight-experience-certificate.flight-experience-certificate-detail-panel.viewing")}
               </Badge>
             )}
             <Badge variant="outline" className="font-mono">
-              {t({ ko: "Experience Cert", en: "Experience Cert" })}
+              {t("documentation.flight-experience-certificate.flight-experience-certificate-detail-panel.experienceCert")}
             </Badge>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild>
@@ -147,7 +144,7 @@ export function FlightExperienceCertificateDetailPanel() {
         {!pdfUrl ? (
           <div className="flex items-center justify-center h-full p-8">
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 정보가 없습니다.", en: "No PDF available." })}
+              {t("documentation.flight-experience-certificate.flight-experience-certificate-detail-panel.noPdfAvailable")}
             </p>
           </div>
         ) : loading ? (
@@ -161,14 +158,14 @@ export function FlightExperienceCertificateDetailPanel() {
           <div className="flex flex-col items-center justify-center h-full p-8 gap-2">
             <AlertCircle className="h-6 w-6 text-destructive" />
             <p className="text-sm text-destructive">
-              {t({ ko: "PDF 불러오기 실패", en: "Failed to load PDF" })}
+              {t("documentation.flight-experience-certificate.flight-experience-certificate-detail-panel.failedToLoadPdf")}
             </p>
             <p className="text-xs text-muted-foreground font-mono">{errorMsg}</p>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild className="mt-2">
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드 시도", en: "Try download" })}
+                  {t("documentation.flight-experience-certificate.flight-experience-certificate-detail-panel.tryDownload")}
                 </a>
               </Button>
             )}

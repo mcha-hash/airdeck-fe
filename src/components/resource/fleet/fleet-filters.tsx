@@ -22,8 +22,8 @@ const fleetFilterConfig: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "등록번호 / 기종 / 제조사", en: "Reg. No. / Model / Manufacturer" },
+    label: { key: "resource.fleet.fleet-filters.label" },
+    placeholder: { key: "resource.fleet.fleet-filters.placeholder" },
   },
   {
     type: "select",
@@ -35,7 +35,7 @@ const fleetFilterConfig: FilterFieldConfig[] = [
   {
     type: "select",
     name: "aircraftType",
-    label: { ko: "기체 타입", en: "Aircraft Type" },
+    label: { key: "resource.fleet.fleet-filters.label_2" },
     options: [ALL_OPTION, ...Object.keys(AIRCRAFT_TYPE)],
     minWidth: "130px",
   },

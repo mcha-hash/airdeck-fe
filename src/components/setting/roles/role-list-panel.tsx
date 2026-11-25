@@ -31,11 +31,11 @@ export function RoleListPanel({
       <div className="flex-none flex items-center justify-between">
         <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
           <ShieldCheck className="h-4 w-4" />
-          {t({ ko: "시스템 역할", en: "System Roles" })}
+          {t("setting.roles.role-list-panel.systemRoles")}
         </h3>
         <Button size="sm" onClick={onCreate} className="h-8 text-xs">
           <Plus className="mr-1.5 h-3.5 w-3.5" />
-          {t({ ko: "새 역할", en: "New Role" })}
+          {t("setting.roles.role-list-panel.newRole")}
         </Button>
       </div>
 
@@ -45,7 +45,7 @@ export function RoleListPanel({
             <Card className="p-12 border-dashed bg-muted/5 text-center">
               <ShieldCheck className="h-12 w-12 mx-auto mb-3 opacity-20" />
               <p className="text-sm font-medium text-muted-foreground">
-                {t({ ko: "등록된 역할이 없습니다", en: "No roles defined" })}
+                {t("setting.roles.role-list-panel.noRolesDefined")}
               </p>
             </Card>
           ) : (

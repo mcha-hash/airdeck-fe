@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import Link from "@/components/common/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 type Tint = "default" | "success" | "warning" | "destructive";
 

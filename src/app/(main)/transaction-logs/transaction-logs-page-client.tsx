@@ -154,7 +154,7 @@ export default function TransactionLogsPageClient() {
       <div className="flex items-center justify-center h-full">
         <div className="text-center text-muted-foreground">
           <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-          <p className="text-sm mb-3">Failed to load transaction logs</p>
+          <p className="text-sm mb-3">{t("transaction-logs.transaction-logs-page-client.failedToLoadTransactionLogs")}</p>
           <Button size="sm" variant="outline" onClick={() => refetch()}>
             {t(L.retry)}
           </Button>
@@ -208,16 +208,10 @@ export default function TransactionLogsPageClient() {
                     <Globe className="h-6 w-6" />
                   </div>
                   <p className="text-sm font-medium mb-2">
-                    {t({
-                      ko: "선택된 트랜잭션 없음",
-                      en: "No Transaction Selected",
-                    })}
+                    {t("transaction-logs.transaction-logs-page-client.noTransactionSelected")}
                   </p>
                   <p className="text-xs">
-                    {t({
-                      ko: "리스트에서 로그를 선택하면 상세 정보가 표시됩니다",
-                      en: "Select a log from the list to view details",
-                    })}
+                    {t("transaction-logs.transaction-logs-page-client.selectALogFrom")}
                   </p>
                 </div>
               </div>

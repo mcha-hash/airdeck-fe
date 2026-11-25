@@ -21,8 +21,8 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "허가번호 / 발급부대", en: "Permit No / Authority" },
+    label: { key: "resource.military-permits.military-permits-filters.label" },
+    placeholder: { key: "resource.military-permits.military-permits-filters.placeholder" },
   },
   {
     type: "select",

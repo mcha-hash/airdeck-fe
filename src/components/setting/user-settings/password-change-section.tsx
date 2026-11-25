@@ -35,7 +35,7 @@ export function PasswordChangeSection() {
     if (!canSubmit) return;
     try {
       await changePassword.mutateAsync({ currentPassword, newPassword });
-      toast.success(t({ ko: "비밀번호가 변경되었습니다.", en: "Password changed." }));
+      toast.success(t("setting.user-settings.password-change-section.passwordChanged"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -52,10 +52,10 @@ export function PasswordChangeSection() {
             <div className="flex items-center gap-2 pb-1 border-b border-border">
               <KeyRound className="h-4 w-4 text-muted-foreground flex-none" />
               <span className="text-sm font-semibold text-foreground">
-                {t({ ko: "비밀번호 변경", en: "Change Password" })}
+                {t("setting.user-settings.password-change-section.changePassword")}
               </span>
               <span className="text-xs text-muted-foreground ml-1">
-                {t({ ko: `(${MIN_LEN}~${MAX_LEN}자)`, en: `(${MIN_LEN}–${MAX_LEN} chars)` })}
+                {t("setting.user-settings.password-change-section.minLenMaxLen", { MIN_LEN, MAX_LEN })}
               </span>
             </div>
 
@@ -64,7 +64,7 @@ export function PasswordChangeSection() {
               data-testid="user-setting-row-currentPassword"
             >
               <Label htmlFor="currentPassword" className="text-sm font-medium">
-                {t({ ko: "현재 비밀번호", en: "Current Password" })}
+                {t("setting.user-settings.password-change-section.currentPassword")}
               </Label>
               <Input
                 id="currentPassword"
@@ -82,7 +82,7 @@ export function PasswordChangeSection() {
               data-testid="user-setting-row-newPassword"
             >
               <Label htmlFor="newPassword" className="text-sm font-medium">
-                {t({ ko: "새 비밀번호", en: "New Password" })}
+                {t("setting.user-settings.password-change-section.newPassword")}
               </Label>
               <Input
                 id="newPassword"
@@ -95,10 +95,7 @@ export function PasswordChangeSection() {
               />
               {newPassword.length > 0 && !lengthValid && (
                 <p className="text-xs text-destructive">
-                  {t({
-                    ko: `${MIN_LEN}~${MAX_LEN}자로 입력해 주세요.`,
-                    en: `Must be ${MIN_LEN}–${MAX_LEN} characters.`,
-                  })}
+                  {t("setting.user-settings.password-change-section.mustBeMinLen", { MIN_LEN, MAX_LEN })}
                 </p>
               )}
             </div>
@@ -108,7 +105,7 @@ export function PasswordChangeSection() {
               data-testid="user-setting-row-confirmPassword"
             >
               <Label htmlFor="confirmPassword" className="text-sm font-medium">
-                {t({ ko: "새 비밀번호 확인", en: "Confirm New Password" })}
+                {t("setting.user-settings.password-change-section.confirmNewPassword")}
               </Label>
               <Input
                 id="confirmPassword"
@@ -121,10 +118,7 @@ export function PasswordChangeSection() {
               />
               {confirmPassword.length > 0 && !confirmValid && (
                 <p className="text-xs text-destructive">
-                  {t({
-                    ko: "새 비밀번호가 일치하지 않습니다.",
-                    en: "Passwords do not match.",
-                  })}
+                  {t("setting.user-settings.password-change-section.passwordsDoNotMatch")}
                 </p>
               )}
             </div>
@@ -137,7 +131,7 @@ export function PasswordChangeSection() {
           disabled={!canSubmit}
           data-testid="password-change-submit"
         >
-          {t({ ko: "비밀번호 변경", en: "Change Password" })}
+          {t("setting.user-settings.password-change-section.changePassword")}
         </Button>
       </div>
     </div>

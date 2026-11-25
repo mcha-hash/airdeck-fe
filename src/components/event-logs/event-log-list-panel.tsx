@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { EVENT_SEVERITY } from "@/lib/status";
-import { useLanguage } from "@/components/layout/language-provider";
+import { type Lang, useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { useIsMobileView } from "@/hooks/use-mobile";
 import { L } from "@/lib/i18n/common";
@@ -47,12 +48,12 @@ interface EventLogListPanelProps {
 }
 
 function buildColumns(
-  lang: "ko" | "en",
-  t: (m: { ko: string; en: string }) => string
+  lang: Lang,
+  t: TFn
 ): ColumnDef<SystemEventLog & { id: string }>[] {
   return [
   {
-    header: t({ ko: "수행일시", en: "Time" }),
+    header: t("event-logs.event-log-list-panel.time"),
     cell: (log) => (
       <span className="font-mono text-xs whitespace-nowrap">
         {formatDateTimeByLang(log.actionAt, lang)}
@@ -61,7 +62,7 @@ function buildColumns(
     cellClassName: "text-muted-foreground",
   },
   {
-    header: t({ ko: "심각도", en: "Severity" }),
+    header: t("event-logs.event-log-list-panel.severity"),
     cell: (log) =>
       log.severity ? (
         <StatusBadge
@@ -71,7 +72,7 @@ function buildColumns(
       ) : null,
   },
   {
-    header: t({ ko: "카테고리", en: "Category" }),
+    header: t("event-logs.event-log-list-panel.category"),
     cell: (log) =>
       log.eventCategory ? (
         <Badge variant="secondary" className="text-xs h-5">
@@ -82,13 +83,13 @@ function buildColumns(
       ),
   },
   {
-    header: t({ ko: "제목", en: "Title" }),
+    header: t("event-logs.event-log-list-panel.title"),
     cell: (log) => (
       <div className="flex items-center gap-1.5 min-w-0">
         {log.isRead === false && (
           <span
             className="h-1.5 w-1.5 rounded-full bg-info flex-none"
-            aria-label="unread"
+            aria-label={t("event-logs.event-log-list-panel.unread")}
           />
         )}
         <span className="truncate">{log.title ?? "-"}</span>
@@ -97,7 +98,7 @@ function buildColumns(
     cellClassName: "max-w-[280px] truncate",
   },
   {
-    header: t({ ko: "수행자", en: "By" }),
+    header: t("event-logs.event-log-list-panel.by"),
     cell: (log) => log.actionBy ?? "-",
     cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
   },
@@ -133,7 +134,7 @@ export function EventLogListPanel({
     if (unreadIds.length === 0) return;
     markAllRead.mutate(unreadIds, {
       onSuccess: () =>
-        toast.success(t({ ko: `${unreadIds.length}건 읽음 처리되었습니다.`, en: `${unreadIds.length} item(s) marked as read.` })),
+        toast.success(t("event-logs.event-log-list-panel.unreadidscountItemSMarked", { unreadIdsCount: unreadIds.length })),
     });
   };
 
@@ -144,7 +145,7 @@ export function EventLogListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({ ko: `총 ${logs.length}건`, en: `${logs.length} total` })
+              ? t("event-logs.event-log-list-panel.logscountTotal", { logsCount: logs.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -154,7 +155,7 @@ export function EventLogListPanel({
                 size="sm"
                 className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("card")}
-                aria-label="Card view"
+                aria-label={t(L.cardView)}
                 data-testid="event-log-view-card"
               >
                 <LayoutList className="h-3.5 w-3.5" />
@@ -164,7 +165,7 @@ export function EventLogListPanel({
                 size="sm"
                 className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("grid")}
-                aria-label="Grid view"
+                aria-label={t(L.gridView)}
                 data-testid="event-log-view-grid"
               >
                 <TableOfContents className="h-3.5 w-3.5" />
@@ -182,7 +183,7 @@ export function EventLogListPanel({
               ) : (
                 <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
               )}
-              {t({ ko: "모두 읽음", en: "Mark all as read" })}{unreadIds.length > 0 ? ` (${unreadIds.length})` : ""}
+              {t("event-logs.event-log-list-panel.markAllAsRead")}{unreadIds.length > 0 ? ` (${unreadIds.length})` : ""}
             </Button>
           </div>
         </div>
@@ -197,7 +198,7 @@ export function EventLogListPanel({
                 data-testid="event-log-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">{t({ ko: "이벤트 로그 불러오는 중…", en: "Loading event logs…" })}</p>
+                <p className="text-sm">{t("event-logs.event-log-list-panel.loadingEventLogs")}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -207,7 +208,7 @@ export function EventLogListPanel({
                 data-testid="event-log-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">{t({ ko: "로그를 불러오지 못했습니다.", en: "Failed to load logs." })}</p>
+                <p className="text-sm mb-3">{t("event-logs.event-log-list-panel.failedToLoadLogs")}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
                     {t(L.retry)}
@@ -222,7 +223,7 @@ export function EventLogListPanel({
                 data-testid="event-log-empty"
               >
                 <ScrollText className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                <p className="text-sm">{t({ ko: "등록된 이벤트 로그가 없습니다", en: "No event logs found" })}</p>
+                <p className="text-sm">{t("event-logs.event-log-list-panel.noEventLogsFound")}</p>
               </div>
             </Card>
           ) : effectiveViewMode === "card" ? (

@@ -19,13 +19,13 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "헬리포트 / 허가번호", en: "Heliport / Clearance No" },
+    label: { key: "resource.heliport-clearances.heliport-clearances-filters.label" },
+    placeholder: { key: "resource.heliport-clearances.heliport-clearances-filters.placeholder" },
   },
   {
     type: "select",
     name: "status",
-    label: { ko: "만료 상태", en: "Expiry Status" },
+    label: { key: "resource.heliport-clearances.heliport-clearances-filters.label_2" },
     options: [ALL_OPTION, "EXPIRED", "EXPIRING", "VALID"],
     minWidth: "140px",
   },

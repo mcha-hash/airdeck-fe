@@ -11,6 +11,8 @@ import {
   Image,
 } from "@react-pdf/renderer";
 import { NOTAM_WARN_COLOR, NOTAM_INFO_COLOR } from "@/lib/notam-geo";
+import { translate, type Lang } from "@/lib/i18n";
+import { pdfFontFamily } from "@/lib/pdf-font";
 
 // 한글 폰트 등록 — 모듈 로드 시 1회. FPL/PAX 와 동일한 Pretendard ttf 재사용.
 Font.register({
@@ -21,10 +23,10 @@ Font.register({
   ],
 });
 
-// CJK(한글) 만 글자 단위 split → 좁은 컬럼에서 한글 wrap 회피.
+// CJK(한글·가나·한자) 만 글자 단위 split → 좁은 컬럼에서 CJK wrap 회피.
 // 영문/숫자/하이픈 단어("SCH-2026-001" 등) 는 단어 통째로 유지 → 작은 폭에서 글자별 wrap 방지.
 Font.registerHyphenationCallback((word) => {
-  if (/[ㄱ-힝]/.test(word)) return Array.from(word);
+  if (/[ㄱ-힝぀-ヿ一-鿿]/.test(word)) return Array.from(word);
   return [word];
 });
 
@@ -134,8 +136,8 @@ export interface BriefingPdfDocumentProps {
   fplTitle?: string;
   /** PDF 상단·푸터 timestamp — 호출부에서 지정 가능 */
   printedAt?: string;
-  /** PDF 라벨 언어. ko 기본, en 옵션. */
-  lang?: "ko" | "en";
+  /** PDF 라벨 언어 — 호출부에서 화면 언어를 넘긴다. 미지정 시 ko. */
+  lang?: Lang;
 }
 
 function fmtString(v: string | undefined | null): string {
@@ -155,51 +157,53 @@ function nowKst(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())} KST`;
 }
 
-// 다국어 라벨 — PDF 는 ko 기본, en 옵션. 호출부에서 lang 지정.
+// 다국어 라벨 — 호출부에서 화면 언어(lang)를 넘긴다. 미지정 시 ko.
 const L = {
-  flightInfo: { ko: "FPL", en: "FPL" },
-  scheduleNo: { ko: "스케줄 No", en: "Schedule No" },
-  flightDate: { ko: "운항일", en: "Flight Date" },
-  aircraft: { ko: "항공기", en: "Aircraft" },
-  route: { ko: "구간", en: "Route" },
-  briefingNo: { ko: "브리핑 No", en: "Briefing No" },
-  legsTitle: { ko: "연결편 레그", en: "Trip Legs" },
-  callsign: { ko: "콜사인", en: "Callsign" },
-  flightRules: { ko: "비행 규칙", en: "Flight Rules" },
-  etd: { ko: "EOBT", en: "EOBT" },
-  totalEet: { ko: "Total EET", en: "Total EET" },
-  cruisingSpeed: { ko: "순항 속도", en: "Cruise Speed" },
-  cruisingLevel: { ko: "순항 고도", en: "Cruise Level" },
-  pic: { ko: "기장 (PIC)", en: "PIC" },
-  personsOnBoard: { ko: "탑승 인원", en: "Persons on Board" },
-  fplRoute: { ko: "경로 (ROUTE)", en: "Route" },
-  riskTitle: { ko: "위험 평가", en: "Risk Assessment" },
-  riskLevel: { ko: "위험 등급", en: "Risk Level" },
-  riskAssessment: { ko: "위험 평가 내용", en: "Assessment" },
-  briefingTitle: { ko: "브리핑", en: "Briefing" },
-  crewBriefing: { ko: "승무원 브리핑", en: "Crew Briefing" },
-  passengerBriefing: { ko: "승객 브리핑", en: "Passenger Briefing" },
-  specialInstructions: { ko: "특이사항", en: "Special Instructions" },
-  weatherTitle: { ko: "기상", en: "Weather" },
-  weatherSummary: { ko: "기상 개황", en: "Weather Summary" },
-  chartsTitle: { ko: "차트", en: "Charts" },
-  notamTitle: { ko: "NOTAM", en: "NOTAM" },
-  notamSummary: { ko: "NOTAM 요약", en: "NOTAM Summary" },
-  noData: { ko: "데이터 없음", en: "No data" },
-  effective: { ko: "유효", en: "Effective" },
-  notamAdvisory: { ko: "참고", en: "ADVISORY" },
-  notamReissued: { ko: "동일 내용 재발행", en: "reissued" },
-  notamLevelWarn: { ko: "경고", en: "WARN" },
-  notamLevelInfo: { ko: "정보", en: "INFO" },
-  picSign: { ko: "PIC 서명", en: "PIC Signature" },
-  dispSign: { ko: "디스패처 서명", en: "Dispatcher Signature" },
-  legal: {
-    ko: "본 문서는 K-Aviation의 자산이며 대외비로 관리되어야 합니다.",
-    en: "This document is the property of K-Aviation and must be handled as confidential.",
-  },
+  flightInfo: { key: "schedule.briefing-pdf-document.flightInfo" },
+  scheduleNo: { key: "schedule.briefing-pdf-document.scheduleNo" },
+  flightDate: { key: "schedule.briefing-pdf-document.flightDate" },
+  aircraft: { key: "schedule.briefing-pdf-document.aircraft" },
+  route: { key: "schedule.briefing-pdf-document.route" },
+  briefingNo: { key: "schedule.briefing-pdf-document.briefingNo" },
+  legsTitle: { key: "schedule.briefing-pdf-document.legsTitle" },
+  callsign: { key: "schedule.briefing-pdf-document.callsign" },
+  flightRules: { key: "schedule.briefing-pdf-document.flightRules" },
+  etd: { key: "schedule.briefing-pdf-document.etd" },
+  totalEet: { key: "schedule.briefing-pdf-document.totalEet" },
+  cruisingSpeed: { key: "schedule.briefing-pdf-document.cruisingSpeed" },
+  cruisingLevel: { key: "schedule.briefing-pdf-document.cruisingLevel" },
+  pic: { key: "schedule.briefing-pdf-document.pic" },
+  personsOnBoard: { key: "schedule.briefing-pdf-document.personsOnBoard" },
+  fplRoute: { key: "schedule.briefing-pdf-document.fplRoute" },
+  riskTitle: { key: "schedule.briefing-pdf-document.riskTitle" },
+  riskLevel: { key: "schedule.briefing-pdf-document.riskLevel" },
+  riskAssessment: { key: "schedule.briefing-pdf-document.riskAssessment" },
+  briefingTitle: { key: "schedule.briefing-pdf-document.briefingTitle" },
+  crewBriefing: { key: "schedule.briefing-pdf-document.crewBriefing" },
+  passengerBriefing: { key: "schedule.briefing-pdf-document.passengerBriefing" },
+  specialInstructions: { key: "schedule.briefing-pdf-document.specialInstructions" },
+  weatherTitle: { key: "schedule.briefing-pdf-document.weatherTitle" },
+  weatherSummary: { key: "schedule.briefing-pdf-document.weatherSummary" },
+  chartsTitle: { key: "schedule.briefing-pdf-document.chartsTitle" },
+  notamTitle: { key: "schedule.briefing-pdf-document.notamTitle" },
+  notamSummary: { key: "schedule.briefing-pdf-document.notamSummary" },
+  noData: { key: "schedule.briefing-pdf-document.noData" },
+  effective: { key: "schedule.briefing-pdf-document.effective" },
+  notamAdvisory: { key: "schedule.briefing-pdf-document.notamAdvisory" },
+  notamReissued: { key: "schedule.briefing-pdf-document.notamReissued" },
+  notamLevelWarn: { key: "schedule.briefing-pdf-document.notamLevelWarn" },
+  notamLevelInfo: { key: "schedule.briefing-pdf-document.notamLevelInfo" },
+  picSign: { key: "schedule.briefing-pdf-document.picSign" },
+  dispSign: { key: "schedule.briefing-pdf-document.dispSign" },
+  legal: { key: "schedule.briefing-pdf-document.legal" },
+  headerTitle: { key: "schedule.briefing-pdf-document.headerTitle" },
+  scheduleNoMeta: { key: "schedule.briefing-pdf-document.scheduleNoMeta" },
+  dateMeta: { key: "schedule.briefing-pdf-document.dateMeta" },
+  printedMeta: { key: "schedule.briefing-pdf-document.printedMeta" },
+  copyright: { key: "schedule.briefing-pdf-document.copyright" },
 } as const;
-function tr(lang: "ko" | "en", key: keyof typeof L): string {
-  return L[key][lang];
+function tr(lang: Lang, key: keyof typeof L): string {
+  return translate(lang, L[key]);
 }
 
 const C = {
@@ -480,23 +484,29 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" style={[styles.page, { fontFamily: pdfFontFamily(lang) }]}>
         {/* 헤더 */}
         <View style={styles.headerBlock} wrap={false}>
           <Text style={styles.headerBrand}>K-AVIATION</Text>
-          <Text style={styles.headerTitle}>BRIEFING SHEET (브리핑 시트)</Text>
+          <Text style={styles.headerTitle}>{tr(lang, "headerTitle")}</Text>
           <Text style={styles.headerMetaLine}>
-            Schedule No: {fmtString(schedule.scheduleNo)}
+            {translate(lang, L.scheduleNoMeta, {
+              scheduleNo: fmtString(schedule.scheduleNo),
+            })}
           </Text>
           <Text style={styles.headerMetaLine}>
-            Date: {fmtString(schedule.flightDate)}
+            {translate(lang, L.dateMeta, {
+              date: fmtString(schedule.flightDate),
+            })}
           </Text>
           {isMultiLeg ? (
             <Text style={styles.headerMetaLine}>
               {tr(lang, "legsTitle")}: {legs.length}
             </Text>
           ) : null}
-          <Text style={styles.headerMetaLine}>Printed: {printedAt}</Text>
+          <Text style={styles.headerMetaLine}>
+            {translate(lang, L.printedMeta, { printedAt })}
+          </Text>
         </View>
 
         {/* §1 운항 정보 (schedule + FPL 요약) */}
@@ -801,7 +811,7 @@ export function BriefingPdfDocument(props: BriefingPdfDocumentProps) {
         <View style={styles.footer} wrap={false}>
           <Text style={styles.footerText}>{tr(lang, "legal")}</Text>
           <Text style={styles.footerText}>
-            © 2026 K-Aviation. All rights reserved. · Printed: {printedAt}
+            {translate(lang, L.copyright, { printedAt })}
           </Text>
         </View>
       </Page>

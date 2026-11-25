@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -78,9 +79,10 @@ function resolveLabel(s: SettingResponse, t: (m: LangMap) => string): string {
   return (s.settingKey ?? "-").replace(/_/g, " ");
 }
 
-function resolveDescription(s: SettingResponse): string | undefined {
+function resolveDescription(s: SettingResponse, t: (m: LangMap) => string): string | undefined {
   if (s.description && s.description.trim()) return s.description;
-  return getSettingMeta(s.settingKey)?.description;
+  const desc = getSettingMeta(s.settingKey)?.description;
+  return desc ? t(desc) : undefined;
 }
 
 function isSensitive(s: SettingResponse): boolean {
@@ -195,10 +197,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
     }
     if (failCount === 0) {
       toast.success(
-        t({
-          ko: `${successCount}개 설정이 저장되었습니다.`,
-          en: `${successCount} setting(s) saved.`,
-        }),
+        t("setting.system.system-settings-form.successcountSettingSSaved", { successCount }),
       );
       setOriginal((prev) => {
         const next = { ...prev };
@@ -207,10 +206,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
       });
     } else {
       toast.error(
-        t({
-          ko: `${successCount}개 저장, ${failCount}개 실패`,
-          en: `${successCount} saved, ${failCount} failed.`,
-        }),
+        t("setting.system.system-settings-form.successcountSavedFailcountFailed", { successCount, failCount }),
       );
     }
   };
@@ -222,10 +218,10 @@ function ScopePanel({ scope }: ScopePanelProps) {
       setOriginal((prev) => ({ ...prev, [key]: newValue }));
       setDirty((prev) => ({ ...prev, [key]: newValue }));
       toast.success(
-        t({ ko: `${key} 기본값으로 복원`, en: `${key} reset to default` }),
+        t("setting.system.system-settings-form.keyResetToDefault", { key }),
       );
     } catch {
-      toast.error(t({ ko: "기본값 복원 실패", en: "Failed to reset" }));
+      toast.error(t("setting.system.system-settings-form.failedToReset"));
     }
   };
 
@@ -245,7 +241,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
         <div className="flex-1 min-h-0 p-4">
           <Card className="p-8">
             <div className="text-center text-destructive">
-              <p>{t({ ko: "설정을 불러오지 못했습니다.", en: "Failed to load settings" })}</p>
+              <p>{t("setting.system.system-settings-form.failedToLoadSettings")}</p>
             </div>
           </Card>
         </div>
@@ -259,7 +255,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
         <div className="flex-1 min-h-0 p-4">
           <Card className="p-8">
             <div className="text-center text-muted-foreground">
-              <p>{t({ ko: "설정이 없습니다.", en: "No settings found" })}</p>
+              <p>{t("setting.system.system-settings-form.noSettingsFound")}</p>
             </div>
           </Card>
         </div>
@@ -277,7 +273,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
       <div className="flex-none px-4 py-3 border-b border-border">
         <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          {t({ ko: "카테고리", en: "Categories" })}
+          {t("setting.system.system-settings-form.categories")}
         </h3>
       </div>
       <ScrollArea className="flex-1 min-h-0">
@@ -343,9 +339,9 @@ function ScopePanel({ scope }: ScopePanelProps) {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            {selectedItems.length} {t({ ko: "개 설정", en: "settings" })}
+            {selectedItems.length} {t("setting.system.system-settings-form.settings")}
             {changedInSelected > 0
-              ? ` · ${changedInSelected} ${t({ ko: "건 수정됨", en: "changed" })}`
+              ? ` · ${changedInSelected} ${t("setting.system.system-settings-form.changed")}`
               : ""}
           </p>
         </div>
@@ -355,10 +351,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
           {selectedItems.length === 0 ? (
             <div className="rounded-lg border border-dashed p-8 text-center">
               <p className="text-sm text-muted-foreground">
-                {t({
-                  ko: "이 카테고리에 설정이 없습니다.",
-                  en: "No settings in this category.",
-                })}
+                {t("setting.system.system-settings-form.noSettingsInThis")}
               </p>
             </div>
           ) : (
@@ -367,7 +360,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
               const currentValue = dirty[key] ?? "";
               const type = s.settingType ?? "STRING";
               const labelText = resolveLabel(s, t);
-              const descText = resolveDescription(s);
+              const descText = resolveDescription(s, t);
               const sensitive = isSensitive(s);
               const isChanged = currentValue !== (original[key] ?? "");
 
@@ -432,10 +425,7 @@ function ScopePanel({ scope }: ScopePanelProps) {
                           onChange={(e) => handleChange(key, e.target.value)}
                           placeholder={
                             sensitive
-                              ? t({
-                                  ko: "(마스킹 — 새 값 입력 시 저장)",
-                                  en: "(masked — enter a new value to save)",
-                                })
+                              ? t("setting.system.system-settings-form.maskedEnterANew")
                               : undefined
                           }
                           className="h-9 text-sm flex-1"
@@ -463,17 +453,14 @@ function ScopePanel({ scope }: ScopePanelProps) {
       <div className="flex-none border-t border-border bg-background p-4 flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
           {isDirty
-            ? t({
-                ko: `${changedKeys.length}개 변경사항`,
-                en: `${changedKeys.length} change(s)`,
-              })
-            : t({ ko: "변경사항 없음", en: "No changes" })}
+            ? t("setting.system.system-settings-form.changedkeyscountChangeS", { changedKeysCount: changedKeys.length })
+            : t("setting.system.system-settings-form.noChanges")}
         </p>
         <Button
           onClick={handleSave}
           disabled={!isDirty || updateMutation.isPending}
         >
-          {t({ ko: "변경사항 저장", en: "Save Changes" })}
+          {t("setting.system.system-settings-form.saveChanges")}
         </Button>
       </div>
     </div>
@@ -503,7 +490,7 @@ function ResetKeyButton({
 }: {
   onReset: () => void;
   isPending: boolean;
-  t: (m: { ko: string; en: string }) => string;
+  t: TFn;
 }) {
   return (
     <Tooltip>
@@ -515,7 +502,7 @@ function ResetKeyButton({
           className="h-8 w-8 text-muted-foreground hover:text-foreground flex-none"
           onClick={onReset}
           disabled={isPending}
-          aria-label={t({ ko: "기본값으로 복원", en: "Reset to default" })}
+          aria-label={t("setting.system.system-settings-form.resetToDefault")}
         >
           {isPending ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -525,7 +512,7 @@ function ResetKeyButton({
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top" hideArrow className="bg-popover text-popover-foreground border border-border shadow-md">
-        {t({ ko: "기본값으로 복원", en: "Reset to default" })}
+        {t("setting.system.system-settings-form.resetToDefault")}
       </TooltipContent>
     </Tooltip>
   );
@@ -561,10 +548,10 @@ export function SystemSettingsForm() {
       a.remove();
       URL.revokeObjectURL(url);
       toast.success(
-        t({ ko: "설정을 내보냈습니다.", en: "Settings exported." }),
+        t("setting.system.system-settings-form.settingsExported"),
       );
     } catch (err) {
-      toast.error(t({ ko: "내보내기 실패", en: "Export failed" }));
+      toast.error(t("setting.system.system-settings-form.exportFailed"));
       console.error(err);
     }
   };
@@ -573,13 +560,10 @@ export function SystemSettingsForm() {
     try {
       await resetAllMutation.mutateAsync();
       toast.success(
-        t({
-          ko: `${scope} 설정 전체를 기본값으로 복원했습니다.`,
-          en: `All ${scope} settings reset to defaults.`,
-        }),
+        t("setting.system.system-settings-form.allScopeSettingsReset", { scope }),
       );
     } catch {
-      toast.error(t({ ko: "초기화 실패", en: "Reset failed" }));
+      toast.error(t("setting.system.system-settings-form.resetFailed"));
     }
   };
 
@@ -588,16 +572,10 @@ export function SystemSettingsForm() {
       <ConfirmationModal
         open={resetAllOpen}
         onOpenChange={setResetAllOpen}
-        title={t({
-          ko: `${scope} 설정 전체 초기화`,
-          en: `Reset all ${scope} settings`,
-        })}
-        description={t({
-          ko: `${scope} scope 의 모든 설정을 기본값으로 되돌립니다. 진행하시겠습니까?`,
-          en: `All ${scope}-scoped settings will be reset to their defaults. Continue?`,
-        })}
+        title={t("setting.system.system-settings-form.resetAllScopeSettings", { scope })}
+        description={t("setting.system.system-settings-form.allScopeScopedSettings", { scope })}
         type="warning"
-        confirmText={t({ ko: "초기화", en: "Reset" })}
+        confirmText={t("setting.system.system-settings-form.reset")}
         onConfirm={handleResetAllConfirm}
       />
 
@@ -612,10 +590,10 @@ export function SystemSettingsForm() {
         <Tabs value={scope} onValueChange={(v) => setScope(v as SettingScope)}>
           <TabsList>
             <TabsTrigger value="SERVER">
-              {t({ ko: "서버", en: "Server" })}
+              {t("setting.system.system-settings-form.server")}
             </TabsTrigger>
             <TabsTrigger value="FRONT">
-              {t({ ko: "프론트엔드", en: "Frontend" })}
+              {t("setting.system.system-settings-form.frontend")}
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -628,7 +606,7 @@ export function SystemSettingsForm() {
             onClick={() => setImportOpen(true)}
           >
             <Upload className="mr-1.5 h-3.5 w-3.5" />
-            {t({ ko: "가져오기", en: "Import" })}
+            {t("setting.system.system-settings-form.import")}
           </Button>
           <Button
             type="button"
@@ -637,7 +615,7 @@ export function SystemSettingsForm() {
             onClick={handleExport}
           >
             <Download className="mr-1.5 h-3.5 w-3.5" />
-            {t({ ko: "내보내기", en: "Export" })}
+            {t("setting.system.system-settings-form.export")}
           </Button>
           <Button
             type="button"
@@ -651,7 +629,7 @@ export function SystemSettingsForm() {
             ) : (
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
             )}
-            {t({ ko: "전체 초기화", en: "Reset All" })}
+            {t("setting.system.system-settings-form.resetAll")}
           </Button>
         </div>
       </div>
@@ -662,10 +640,7 @@ export function SystemSettingsForm() {
         <div className="flex-none border-b border-warning/30 bg-warning/10 dark:bg-warning/15 px-4 py-2 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-warning flex-none" />
           <p className="text-xs text-warning flex-1">
-            {t({
-              ko: `${scope} 설정 변경이 반영되려면 서버 재시작이 필요합니다.`,
-              en: `Server restart required to apply ${scope} setting changes.`,
-            })}
+            {t("setting.system.system-settings-form.serverRestartRequiredTo", { scope })}
           </p>
         </div>
       )}

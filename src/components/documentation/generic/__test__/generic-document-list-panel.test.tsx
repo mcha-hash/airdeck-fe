@@ -33,18 +33,18 @@ const CONFIG: DocumentPanelConfig = {
   docType: "off-airport-landing-permit",
   keyField: "heliportCode",
   icon: MapPinCheck,
-  title: { ko: "장외 이착륙장 허가", en: "Heliport Landing Permit" },
-  badgeLabel: { ko: "장외 허가", en: "Landing Permit" },
-  emptyMessage: { ko: "허가 없음", en: "No permits found" },
-  noSelectionMessage: { ko: "선택 없음", en: "None selected" },
-  deleteTitle: { ko: "삭제", en: "Delete Permit" },
-  deleteDescription: { ko: "삭제할까요?", en: "Delete this?" },
-  masterFilterLabel: { ko: "코드 / 명칭", en: "Code / Name" },
+  title: { key: "documentation.off-airport-landing-permit.config.title" },
+  badgeLabel: { key: "documentation.off-airport-landing-permit.config.badgeLabel" },
+  emptyMessage: { key: "documentation.off-airport-landing-permit.config.emptyMessage" },
+  noSelectionMessage: { key: "documentation.off-airport-landing-permit.config.noSelectionMessage" },
+  deleteTitle: { key: "documentation.off-airport-landing-permit.config.deleteTitle" },
+  deleteDescription: { key: "documentation.off-airport-landing-permit.config.deleteDescription" },
+  masterFilterLabel: { key: "documentation.off-airport-landing-permit.config.masterFilterLabel" },
   masterFilterPlaceholder: "RK...",
   filenamePlaceholder: "HP-...",
-  codeColumnLabel: { ko: "헬리포트 코드", en: "Heliport Code" },
-  primaryColumnLabel: { ko: "명칭", en: "Name" },
-  secondaryColumnLabel: { ko: "지역", en: "Region" },
+  codeColumnLabel: { key: "documentation.off-airport-landing-permit.config.codeColumnLabel" },
+  primaryColumnLabel: { key: "documentation.off-airport-landing-permit.config.primaryColumnLabel" },
+  secondaryColumnLabel: { key: "documentation.off-airport-landing-permit.config.secondaryColumnLabel" },
 };
 
 const DOCS: Document[] = [
@@ -126,7 +126,7 @@ describe("GenericDocumentListPanel", () => {
     globalListMock.mockReturnValue({ data: [], isLoading: false });
     renderWithProviders(<GenericDocumentListPanel config={CONFIG} />);
 
-    expect(screen.getByText("No permits found")).toBeInTheDocument();
+    expect(screen.getByText("No heliport landing permits found")).toBeInTheDocument();
   });
 
   test("삭제 확인 시 heliportCode 를 key 로 삭제를 호출한다", async () => {

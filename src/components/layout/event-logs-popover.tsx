@@ -67,7 +67,7 @@ export function EventLogsPopover() {
     markRead.mutate(
       { id, isRead: true },
       {
-        onSuccess: () => toast.success(t({ ko: "읽음 처리되었습니다.", en: "Marked as read." })),
+        onSuccess: () => toast.success(t("layout.event-logs-popover.markedAsRead")),
       }
     );
   };
@@ -77,7 +77,7 @@ export function EventLogsPopover() {
     if (unreadIds.length === 0) return;
     markAllRead.mutate(unreadIds, {
       onSuccess: () =>
-        toast.success(t({ ko: `${unreadIds.length}건 읽음 처리되었습니다.`, en: `${unreadIds.length} item(s) marked as read.` })),
+        toast.success(t("layout.event-logs-popover.unreadidscountItemSMarked", { unreadIdsCount: unreadIds.length })),
     });
   };
 
@@ -87,7 +87,7 @@ export function EventLogsPopover() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Event Logs"
+          aria-label={t("layout.event-logs-popover.eventLogs")}
           className={cn(
             "relative",
             open && "bg-primary/10 text-primary hover:bg-primary/15"
@@ -98,7 +98,7 @@ export function EventLogsPopover() {
           {unread > 0 && (
             <span
               className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-bold min-w-[18px] h-[18px] px-1 ring-2 ring-background"
-              aria-label={`${unread} unread`}
+              aria-label={t("layout.event-logs-popover.unreadCount", { count: unread })}
               data-testid="event-logs-popover-badge"
             >
               {unread > 99 ? "99+" : unread}
@@ -115,13 +115,13 @@ export function EventLogsPopover() {
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <ScrollText className="h-4 w-4 text-primary" />
-            <h3 className="text-sm font-semibold">Event Logs</h3>
+            <h3 className="text-sm font-semibold">{t("layout.event-logs-popover.eventLogs")}</h3>
             {unread > 0 && (
               <Badge
                 variant="outline"
                 className="text-xs h-5 bg-info/10 text-info border-info/20"
               >
-                {unread} unread
+                {t("layout.event-logs-popover.unreadCount", { count: unread })}
               </Badge>
             )}
           </div>
@@ -133,8 +133,8 @@ export function EventLogsPopover() {
                 className="h-7 w-7"
                 onClick={handleMarkAllRead}
                 disabled={markAllRead.isPending}
-                aria-label={t({ ko: "모두 읽음", en: "Mark all as read" })}
-                title={t({ ko: "모두 읽음", en: "Mark all as read" })}
+                aria-label={t("layout.event-logs-popover.markAllAsRead")}
+                title={t("layout.event-logs-popover.markAllAsRead")}
                 data-testid="event-logs-popover-mark-all-read"
               >
                 {markAllRead.isPending ? (
@@ -153,7 +153,7 @@ export function EventLogsPopover() {
               data-testid="event-logs-popover-view-all"
             >
               <Link href="/event-logs">
-                View All
+                {t("layout.event-logs-popover.viewAll")}
                 <ArrowRight className="ml-1 h-3 w-3" />
               </Link>
             </Button>
@@ -168,7 +168,7 @@ export function EventLogsPopover() {
           ) : isError ? (
             <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
               <AlertTriangle className="h-6 w-6 text-destructive mb-2" />
-              <p className="text-xs">{t({ ko: "로그를 불러오지 못했습니다.", en: "Failed to load logs." })}</p>
+              <p className="text-xs">{t("layout.event-logs-popover.failedToLoadLogs")}</p>
             </div>
           ) : sorted.length === 0 ? (
             <div
@@ -176,7 +176,7 @@ export function EventLogsPopover() {
               data-testid="event-logs-popover-empty"
             >
               <ScrollText className="h-8 w-8 opacity-40 mb-2" />
-              <p className="text-xs">{t({ ko: "최근 이벤트가 없습니다.", en: "No recent events." })}</p>
+              <p className="text-xs">{t("layout.event-logs-popover.noRecentEvents")}</p>
             </div>
           ) : (
             <ScrollArea className="h-[420px]">
@@ -207,12 +207,12 @@ export function EventLogsPopover() {
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <p className="text-xs font-medium truncate min-w-0">
-                            {log.title ?? "(no title)"}
+                            {log.title ?? t("layout.event-logs-popover.noTitle")}
                           </p>
                           {isUnread && (
                             <span
                               className="h-1.5 w-1.5 rounded-full bg-info flex-none"
-                              aria-label="unread"
+                              aria-label={t("layout.event-logs-popover.unread")}
                             />
                           )}
                         </div>
@@ -233,8 +233,8 @@ export function EventLogsPopover() {
                             className="h-7 w-7 text-muted-foreground hover:text-info hover:bg-info/10"
                             onClick={(e) => handleMarkRead(e, log.id!)}
                             disabled={markRead.isPending}
-                            aria-label={t({ ko: "읽음 처리", en: "Mark as read" })}
-                            title={t({ ko: "읽음 처리", en: "Mark as read" })}
+                            aria-label={t("layout.event-logs-popover.markAsRead")}
+                            title={t("layout.event-logs-popover.markAsRead")}
                             data-testid={`event-logs-popover-mark-read-${log.id}`}
                           >
                             <Check className="h-3.5 w-3.5" />
@@ -251,10 +251,7 @@ export function EventLogsPopover() {
 
         {total > 0 && (
           <div className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-            {t({
-              ko: `전체 ${total}건 · 스크롤로 전체 로그 확인`,
-              en: `${total} total · scroll to view all logs`,
-            })}
+            {t("layout.event-logs-popover.totalTotalScrollTo", { total })}
           </div>
         )}
       </PopoverContent>

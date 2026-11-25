@@ -27,16 +27,16 @@ export function ReservationFilters({
     {
       type: "combobox",
       name: "contractNo",
-      label: { ko: "계약 번호", en: "Contract No." },
-      placeholder: { ko: "계약 선택", en: "Select contract" },
+      label: { key: "charter-reservation.reservation-filters.label" },
+      placeholder: { key: "charter-reservation.reservation-filters.placeholder" },
       options: contractNoOptions,
       minWidth: "160px",
     },
     {
       type: "combobox",
       name: "companyName",
-      label: { ko: "거래처", en: "Company" },
-      placeholder: { ko: "거래처 선택", en: "Select company" },
+      label: { key: "charter-reservation.reservation-filters.label_2" },
+      placeholder: { key: "charter-reservation.reservation-filters.placeholder_2" },
       options: companyOptions,
       minWidth: "160px",
     },
@@ -45,8 +45,8 @@ export function ReservationFilters({
     {
       type: "date-range",
       name: "dateRange",
-      label: { ko: "비행 기간", en: "Flight Period" },
-      placeholder: { ko: "기간 선택", en: "Select period" },
+      label: { key: "charter-reservation.reservation-filters.label_3" },
+      placeholder: { key: "charter-reservation.reservation-filters.placeholder_3" },
       minWidth: "260px",
       // 디폴트: 오늘 ~ +29일 (next30 preset). 예약은 운항보다 호흡이 길어 진행 중/예정 계약을 한 번에 본다.
       defaultValue: getPresetRange("next30"),

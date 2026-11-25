@@ -72,11 +72,11 @@ export function RouteSegmentDefaultDetailPanel({
 
     let hasError = false;
     if (!departureCode.trim()) {
-      setDepartureError(t({ ko: "필수 항목입니다.", en: "Required." }));
+      setDepartureError(t("resource.fuel-defaults.route-segment-default-detail-panel.required"));
       hasError = true;
     }
     if (!arrivalCode.trim()) {
-      setArrivalError(t({ ko: "필수 항목입니다.", en: "Required." }));
+      setArrivalError(t("resource.fuel-defaults.route-segment-default-detail-panel.required"));
       hasError = true;
     }
     if (hasError) return;
@@ -100,11 +100,8 @@ export function RouteSegmentDefaultDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "연료 기본값 삭제", en: "Delete Fuel Default" })}
-        description={t({
-          ko: "이 연료 기본값을 삭제하시겠습니까?",
-          en: "Are you sure you want to delete this fuel default?",
-        })}
+        title={t("resource.fuel-defaults.route-segment-default-detail-panel.deleteFuelDefault")}
+        description={t("resource.fuel-defaults.route-segment-default-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={() => {
@@ -118,15 +115,12 @@ export function RouteSegmentDefaultDetailPanel({
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Fuel className="h-5 w-5 text-blue-500" />
             {isCreating
-              ? t({ ko: "신규 연료 기본값", en: "New Fuel Default" })
-              : t({ ko: "연료 기본값 설정", en: "Fuel Default Settings" })}
+              ? t("resource.fuel-defaults.route-segment-default-detail-panel.newFuelDefault")
+              : t("resource.fuel-defaults.route-segment-default-detail-panel.fuelDefaultSettings")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({
-                  ko: "출발·도착 구간의 기본 연료량 등록",
-                  en: "Register default fuel for a route segment",
-                })
+              ? t("resource.fuel-defaults.route-segment-default-detail-panel.registerDefaultFuelFor")
               : `${item?.departureHeliportCode ?? "-"} → ${item?.arrivalHeliportCode ?? "-"}`}
           </p>
         </div>
@@ -166,11 +160,11 @@ export function RouteSegmentDefaultDetailPanel({
               )}
             >
               <TabsTrigger value="profile">
-                {t({ ko: "기본 정보", en: "Basic Info" })}
+                {t("resource.fuel-defaults.route-segment-default-detail-panel.basicInfo")}
               </TabsTrigger>
               {!isCreating && (
                 <TabsTrigger value="system">
-                  {t({ ko: "시스템", en: "System" })}
+                  {t("resource.fuel-defaults.route-segment-default-detail-panel.system")}
                 </TabsTrigger>
               )}
             </TabsList>
@@ -190,7 +184,7 @@ export function RouteSegmentDefaultDetailPanel({
                           departureError && "text-destructive",
                         )}
                       >
-                        {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
+                        {t("resource.fuel-defaults.route-segment-default-detail-panel.departureHeliport")}
                       </Label>
                       <HeliportCombobox
                         value={departureCode}
@@ -200,10 +194,7 @@ export function RouteSegmentDefaultDetailPanel({
                         }}
                         error={!!departureError}
                         disabled={!isCreating}
-                        placeholder={t({
-                          ko: "출발 헬리포트 선택",
-                          en: "Select departure heliport",
-                        })}
+                        placeholder={t("resource.fuel-defaults.route-segment-default-detail-panel.selectDepartureHeliport")}
                         data-testid="fuel-default-departure-combo"
                       />
                       {departureError ? (
@@ -212,10 +203,7 @@ export function RouteSegmentDefaultDetailPanel({
                         </p>
                       ) : !isCreating ? (
                         <p className="text-xs text-muted-foreground">
-                          {t({
-                            ko: "출발지는 생성 후 변경 불가입니다.",
-                            en: "Departure cannot be changed after creation.",
-                          })}
+                          {t("resource.fuel-defaults.route-segment-default-detail-panel.departureCannotBeChanged")}
                         </p>
                       ) : null}
                     </div>
@@ -229,7 +217,7 @@ export function RouteSegmentDefaultDetailPanel({
                           arrivalError && "text-destructive",
                         )}
                       >
-                        {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
+                        {t("resource.fuel-defaults.route-segment-default-detail-panel.arrivalHeliport")}
                       </Label>
                       <HeliportCombobox
                         value={arrivalCode}
@@ -239,10 +227,7 @@ export function RouteSegmentDefaultDetailPanel({
                         }}
                         error={!!arrivalError}
                         disabled={!isCreating}
-                        placeholder={t({
-                          ko: "도착 헬리포트 선택",
-                          en: "Select arrival heliport",
-                        })}
+                        placeholder={t("resource.fuel-defaults.route-segment-default-detail-panel.selectArrivalHeliport")}
                         data-testid="fuel-default-arrival-combo"
                       />
                       {arrivalError ? (
@@ -251,10 +236,7 @@ export function RouteSegmentDefaultDetailPanel({
                         </p>
                       ) : !isCreating ? (
                         <p className="text-xs text-muted-foreground">
-                          {t({
-                            ko: "도착지는 생성 후 변경 불가입니다.",
-                            en: "Arrival cannot be changed after creation.",
-                          })}
+                          {t("resource.fuel-defaults.route-segment-default-detail-panel.arrivalCannotBeChanged")}
                         </p>
                       ) : null}
                     </div>
@@ -262,7 +244,7 @@ export function RouteSegmentDefaultDetailPanel({
                     {/* 기본 연료량 */}
                     <div className="space-y-1.5">
                       <Label htmlFor="fuelKg" className="text-sm">
-                        {t({ ko: "기본 연료량 (kg)", en: "Default Fuel (kg)" })}
+                        {t("resource.fuel-defaults.route-segment-default-detail-panel.defaultFuelKg")}
                       </Label>
                       <Input
                         id="fuelKg"
@@ -270,7 +252,7 @@ export function RouteSegmentDefaultDetailPanel({
                         min={0}
                         value={fuelKg}
                         onChange={(e) => setFuelKg(e.target.value)}
-                        placeholder="예: 500"
+                        placeholder={t("resource.fuel-defaults.route-segment-default-detail-panel.eG500")}
                         className="h-9 text-sm"
                         data-testid="fuel-default-fuel-kg-input"
                       />
@@ -279,16 +261,13 @@ export function RouteSegmentDefaultDetailPanel({
                     {/* 비고 */}
                     <div className="space-y-1.5">
                       <Label htmlFor="remark" className="text-sm">
-                        {t({ ko: "비고", en: "Remark" })}
+                        {t("resource.fuel-defaults.route-segment-default-detail-panel.remark")}
                       </Label>
                       <Textarea
                         id="remark"
                         value={remark}
                         onChange={(e) => setRemark(e.target.value)}
-                        placeholder={t({
-                          ko: "예: 우기 추가 연료 포함",
-                          en: "e.g. Includes extra fuel for rainy season",
-                        })}
+                        placeholder={t("resource.fuel-defaults.route-segment-default-detail-panel.eGIncludesExtra")}
                         className="resize-none text-sm"
                         rows={2}
                         data-testid="fuel-default-remark-input"
@@ -302,17 +281,17 @@ export function RouteSegmentDefaultDetailPanel({
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                         <Settings className="h-4 w-4 text-primary" />
-                        {t({ ko: "시스템 정보", en: "System Info" })}
+                        {t("resource.fuel-defaults.route-segment-default-detail-panel.systemInfo")}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">
-                          {t({ ko: "ID", en: "ID" })}
+                          {t("resource.fuel-defaults.route-segment-default-detail-panel.id")}
                         </dt>
                         <dd className="font-mono break-all">{item.id}</dd>
                         {item.createdAt && (
                           <>
                             <dt className="text-muted-foreground">
-                              {t({ ko: "생성일시", en: "Created At" })}
+                              {t("resource.fuel-defaults.route-segment-default-detail-panel.createdAt")}
                             </dt>
                             <dd className="font-mono">{item.createdAt}</dd>
                           </>
@@ -353,7 +332,7 @@ export function RouteSegmentDefaultDetailPanel({
             ) : (
               <Save className="mr-2 h-4 w-4" />
             )}
-            {t({ ko: "저장", en: "Save" })}
+            {t("resource.fuel-defaults.route-segment-default-detail-panel.save")}
           </Button>
         </div>
       </form>

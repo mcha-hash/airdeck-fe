@@ -45,7 +45,7 @@ export function ExpiryCell({ date, warnDays = 30, className, variant = "badge" }
             {date}
           </span>
           <span className="text-xs font-semibold text-destructive uppercase tracking-wide">
-            ({t({ ko: "만료", en: "EXPIRED" })})
+            ({t("common.expiry-cell.expired")})
           </span>
         </span>
       );
@@ -85,7 +85,7 @@ export function ExpiryCell({ date, warnDays = 30, className, variant = "badge" }
       <span className={cn("inline-flex items-center gap-1.5", className)}>
         <span className="font-mono text-xs text-destructive">{date}</span>
         <Badge variant="outline" className="text-xs h-5 px-1.5 bg-destructive/10 text-destructive border-destructive/30">
-          {t({ ko: "만료", en: "EXPIRED" })}
+          {t("common.expiry-cell.expired")}
         </Badge>
       </span>
     );

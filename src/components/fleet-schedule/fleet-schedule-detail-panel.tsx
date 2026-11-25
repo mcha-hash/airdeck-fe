@@ -1,5 +1,7 @@
 "use client";
 
+import { LOCALE_BY_LANG } from "@/lib/i18n";
+import type { Lang, Msg } from "@/lib/i18n";
 import * as React from "react";
 import Link from "@/components/common/link";
 import { toast } from "sonner";
@@ -66,12 +68,12 @@ interface FleetScheduleDetailPanelProps {
   onClose?: () => void;
 }
 
-function formatDate(val: string | undefined): string {
+function formatDate(val: string | undefined, lang: Lang): string {
   if (!val) return "-";
   try {
     const d = new Date(val);
     if (Number.isNaN(d.getTime())) return val;
-    return d.toLocaleDateString("ko-KR", {
+    return d.toLocaleDateString(LOCALE_BY_LANG[lang], {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -151,7 +153,7 @@ function SpecItem({ label, value }: { label: string; value: React.ReactNode }) {
 
 // 인증·만료 행 — 날짜 + 임박도 배지(만료/D-7=red, ≤30=yellow, 그 외 muted).
 function ExpiryRow({ label, dateStr }: { label: string; dateStr?: string }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const days = daysUntil(dateStr);
   let badge: React.ReactNode = null;
   if (dateStr && days !== null) {
@@ -167,7 +169,7 @@ function ExpiryRow({ label, dateStr }: { label: string; dateStr?: string }) {
         variant="outline"
         className={cn("text-xs h-5 px-1.5 tabular-nums", tone)}
       >
-        {days < 0 ? t({ ko: "만료", en: "Expired" }) : `D-${days}`}
+        {days < 0 ? t("fleet-schedule.fleet-schedule-detail-panel.expired") : `D-${days}`}
       </Badge>
     );
   }
@@ -175,7 +177,7 @@ function ExpiryRow({ label, dateStr }: { label: string; dateStr?: string }) {
     <div className="flex items-center justify-between gap-4 py-1.5">
       <dt className="text-xs text-muted-foreground shrink-0">{label}</dt>
       <dd className="text-sm text-foreground flex items-center gap-2">
-        <span className="tabular-nums">{formatDate(dateStr)}</span>
+        <span className="tabular-nums">{formatDate(dateStr, lang)}</span>
         {badge}
       </dd>
     </div>
@@ -220,79 +222,49 @@ const AIRWORTHINESS_DOC_TYPE = "airworthiness-certificate" as const;
 const AIRCRAFT_DOC_SECTIONS: ReadonlyArray<{
   docType: DocumentType;
   Icon: LucideIcon;
-  title: { ko: string; en: string };
-  emptyMessage: { ko: string; en: string };
-  uploadErrorMessage: { ko: string; en: string };
+  title: Msg;
+  emptyMessage: Msg;
+  uploadErrorMessage: Msg;
   testIdPrefix: string;
 }> = [
   {
     docType: AIRWORTHINESS_DOC_TYPE,
     Icon: ShieldCheck,
-    title: { ko: "감항증명서", en: "Airworthiness Cert." },
-    emptyMessage: {
-      ko: "첨부된 감항증명서 PDF가 없습니다.",
-      en: "No airworthiness certificate PDFs attached.",
-    },
-    uploadErrorMessage: {
-      ko: "감항증명서 업로드 실패",
-      en: "Failed to upload airworthiness certificate",
-    },
+    title: { key: "fleet-schedule.fleet-schedule-detail-panel.title" },
+    emptyMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.emptyMessage" },
+    uploadErrorMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.uploadErrorMessage" },
     testIdPrefix: "fleet-airworthiness",
   },
   {
     docType: "operating-limitations",
     Icon: Gauge,
-    title: { ko: "운용한계지정서", en: "Operating Limitations" },
-    emptyMessage: {
-      ko: "첨부된 운용한계지정서 PDF가 없습니다.",
-      en: "No operating limitations PDFs attached.",
-    },
-    uploadErrorMessage: {
-      ko: "운용한계지정서 업로드 실패",
-      en: "Failed to upload operating limitations",
-    },
+    title: { key: "fleet-schedule.fleet-schedule-detail-panel.title_2" },
+    emptyMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.emptyMessage_2" },
+    uploadErrorMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.uploadErrorMessage_2" },
     testIdPrefix: "fleet-operating-limitations",
   },
   {
     docType: "noise-certificate",
     Icon: Volume2,
-    title: { ko: "소음증명서", en: "Noise Cert." },
-    emptyMessage: {
-      ko: "첨부된 소음증명서 PDF가 없습니다.",
-      en: "No noise certificate PDFs attached.",
-    },
-    uploadErrorMessage: {
-      ko: "소음증명서 업로드 실패",
-      en: "Failed to upload noise certificate",
-    },
+    title: { key: "fleet-schedule.fleet-schedule-detail-panel.title_3" },
+    emptyMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.emptyMessage_3" },
+    uploadErrorMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.uploadErrorMessage_3" },
     testIdPrefix: "fleet-noise-certificate",
   },
   {
     docType: "registration-certificate",
     Icon: FileBadge,
-    title: { ko: "등록증명서", en: "Registration Cert." },
-    emptyMessage: {
-      ko: "첨부된 등록증명서 PDF가 없습니다.",
-      en: "No registration certificate PDFs attached.",
-    },
-    uploadErrorMessage: {
-      ko: "등록증명서 업로드 실패",
-      en: "Failed to upload registration certificate",
-    },
+    title: { key: "fleet-schedule.fleet-schedule-detail-panel.title_4" },
+    emptyMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.emptyMessage_4" },
+    uploadErrorMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.uploadErrorMessage_4" },
     testIdPrefix: "fleet-registration-certificate",
   },
   {
     docType: "radio-station-license",
     Icon: RadioTower,
-    title: { ko: "무선국 허가증", en: "Radio Station License" },
-    emptyMessage: {
-      ko: "첨부된 무선국 허가증 PDF가 없습니다.",
-      en: "No radio station license PDFs attached.",
-    },
-    uploadErrorMessage: {
-      ko: "무선국 허가증 업로드 실패",
-      en: "Failed to upload radio station license",
-    },
+    title: { key: "fleet-schedule.fleet-schedule-detail-panel.title_5" },
+    emptyMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.emptyMessage_5" },
+    uploadErrorMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.uploadErrorMessage_5" },
     testIdPrefix: "fleet-radio-station-license",
   },
 ];
@@ -302,7 +274,7 @@ export function FleetScheduleDetailPanel({
   schedules = [],
   referenceDate,
 }: FleetScheduleDetailPanelProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const regNo = aircraft.registrationNo;
 
@@ -598,47 +570,47 @@ export function FleetScheduleDetailPanel({
     [
       aircraft.maxPassenger != null && {
         key: "pax",
-        label: t({ ko: "최대 승객", en: "Max PAX" }),
-        value: `${aircraft.maxPassenger}${t({ ko: "명", en: "" })}`,
+        label: t("fleet-schedule.fleet-schedule-detail-panel.maxPax"),
+        value: `${aircraft.maxPassenger}${t("fleet-schedule.fleet-schedule-detail-panel.text")}`,
       },
       aircraft.maxWeightKg != null && {
         key: "mtow",
-        label: t({ ko: "최대 중량", en: "Max Weight" }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.maxWeight"),
         value: `${aircraft.maxWeightKg} kg`,
       },
       aircraft.maxLandingWeight != null && {
         key: "mlw",
-        label: t({ ko: "최대 착륙중량", en: "Max Landing" }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.maxLanding"),
         value: `${aircraft.maxLandingWeight} kg`,
       },
       aircraft.maxZeroFuelWeight != null && {
         key: "mzfw",
-        label: t({ ko: "최대 무연료중량", en: "Max Zero-Fuel" }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.maxZeroFuel"),
         value: `${aircraft.maxZeroFuelWeight} kg`,
       },
       aircraft.emptyWeightKg != null && {
         key: "ew",
-        label: t({ ko: "자체 중량", en: "Empty Weight" }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.emptyWeight"),
         value: `${aircraft.emptyWeightKg} kg`,
       },
       aircraft.fuelCapacityLiter != null && {
         key: "fuel",
-        label: t({ ko: "연료 용량", en: "Fuel Cap." }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.fuelCap"),
         value: `${aircraft.fuelCapacityLiter} L`,
       },
       aircraft.cruiseSpeedKt != null && {
         key: "spd",
-        label: t({ ko: "순항 속도", en: "Cruise Spd" }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.cruiseSpd"),
         value: <SpeedKt value={aircraft.cruiseSpeedKt} mode="inline" />,
       },
       aircraft.rangeNm != null && {
         key: "rng",
-        label: t({ ko: "항속 거리", en: "Range" }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.range"),
         value: `${aircraft.rangeNm} nm`,
       },
       aircraft.totalFlightHours != null && {
         key: "tfh",
-        label: t({ ko: "누적 비행시간", en: "Total Hours" }),
+        label: t("fleet-schedule.fleet-schedule-detail-panel.totalHours"),
         value: `${aircraft.totalFlightHours} h`,
       },
     ] as const
@@ -687,7 +659,7 @@ export function FleetScheduleDetailPanel({
                   className="text-xs bg-warning/10 text-warning border-warning/20 flex items-center gap-1"
                 >
                   <AlertTriangle className="h-3 w-3" />
-                  {t({ ko: "점검 중", en: "Under Maintenance" })}
+                  {t("fleet-schedule.fleet-schedule-detail-panel.underMaintenance")}
                 </Badge>
               )}
             </div>
@@ -710,10 +682,7 @@ export function FleetScheduleDetailPanel({
                 >
                   <div className="space-y-1">
                     <p className="font-semibold">
-                      {t({
-                        ko: "기체 관리에서 열기",
-                        en: "Open in Fleet management",
-                      })}
+                      {t("fleet-schedule.fleet-schedule-detail-panel.openInFleetManagement")}
                     </p>
                     <p className="font-mono text-xs opacity-80">{regNo}</p>
                   </div>
@@ -730,7 +699,7 @@ export function FleetScheduleDetailPanel({
           <div className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
-              {t({ ko: "이번 주", en: "This Week" })}
+              {t("fleet-schedule.fleet-schedule-detail-panel.thisWeek")}
               <span className="ml-1 font-mono text-muted-foreground/70">({weeklySubLabel})</span>
             </span>
             <span className="text-sm font-semibold text-foreground">{flightHours.weeklyHours}h</span>
@@ -738,7 +707,7 @@ export function FleetScheduleDetailPanel({
           <div className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
-              {t({ ko: "이번 달", en: "This Month" })}
+              {t("fleet-schedule.fleet-schedule-detail-panel.thisMonth")}
               <span className="ml-1 font-mono text-muted-foreground/70">({monthlySubLabel})</span>
             </span>
             <span className="text-sm font-semibold text-foreground">{flightHours.monthlyHours}h</span>
@@ -746,24 +715,24 @@ export function FleetScheduleDetailPanel({
           <div className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
-              {t({ ko: "누적(연)", en: "YTD" })}
+              {t("fleet-schedule.fleet-schedule-detail-panel.ytd")}
               <span className="ml-1 font-mono text-muted-foreground/70">({yearlySubLabel})</span>
             </span>
             <span className="text-sm font-semibold text-foreground">{flightHours.totalHours}h</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground">{t({ ko: "스케줄", en: "Schedules" })}</span>
+            <span className="text-xs text-muted-foreground">{t("fleet-schedule.fleet-schedule-detail-panel.schedules")}</span>
             <span className="text-sm font-semibold text-foreground">{assignedSchedules.length}</span>
             {assignedSchedules.length > 0 && (
               <span className="text-xs text-muted-foreground">
-                ({t({ ko: "예정", en: "Upcoming" })}{" "}
+                ({t("fleet-schedule.fleet-schedule-detail-panel.upcoming")}{" "}
                 <span className="font-semibold text-foreground">{statusCount.upcoming}</span>
                 <span className="mx-1">·</span>
-                {t({ ko: "운항중", en: "Active" })}{" "}
+                {t("fleet-schedule.fleet-schedule-detail-panel.active")}{" "}
                 <span className="font-semibold text-foreground">{statusCount.inFlight}</span>
                 <span className="mx-1">·</span>
-                {t({ ko: "완료", en: "Done" })}{" "}
+                {t("fleet-schedule.fleet-schedule-detail-panel.done")}{" "}
                 <span className="font-semibold text-foreground">{statusCount.finished}</span>)
               </span>
             )}
@@ -775,9 +744,9 @@ export function FleetScheduleDetailPanel({
       <Tabs defaultValue="info" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         <div className="px-4 mt-4 mb-4 flex-none">
           <TabsList className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] [&>button]:shrink-0 md:overflow-visible md:grid md:grid-cols-6">
-            <TabsTrigger value="info">{t({ ko: "기체 정보", en: "Aircraft Info" })}</TabsTrigger>
+            <TabsTrigger value="info">{t("fleet-schedule.fleet-schedule-detail-panel.aircraftInfo")}</TabsTrigger>
             <TabsTrigger value="schedules">
-              {t({ ko: "스케줄", en: "Schedules" })}
+              {t("fleet-schedule.fleet-schedule-detail-panel.schedules")}
               {assignedSchedules.length > 0 && (
                 <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
                   {assignedSchedules.length}
@@ -785,10 +754,10 @@ export function FleetScheduleDetailPanel({
               )}
             </TabsTrigger>
             <TabsTrigger value="performance">
-              {t({ ko: "실적 조회", en: "Performance" })}
+              {t("fleet-schedule.fleet-schedule-detail-panel.performance")}
             </TabsTrigger>
             <TabsTrigger value="logbook">
-              {t({ ko: "로그북", en: "Logbook" })}
+              {t("fleet-schedule.fleet-schedule-detail-panel.logbook")}
               {logbookFiles.length > 0 && (
                 <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
                   {logbookFiles.length}
@@ -796,7 +765,7 @@ export function FleetScheduleDetailPanel({
               )}
             </TabsTrigger>
             <TabsTrigger value="documents">
-              {t({ ko: "서류", en: "Documents" })}
+              {t("fleet-schedule.fleet-schedule-detail-panel.documents")}
               {/* 감항증명서 1종이 아니라 5종 중 첨부된 종수 — 기존 배지는 나머지 4종을 세지 않았다. */}
               {attachedTypeCount > 0 && (
                 <Badge variant="secondary" className="ml-1 text-xs px-1 py-0">
@@ -804,7 +773,7 @@ export function FleetScheduleDetailPanel({
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+            <TabsTrigger value="system">{t("fleet-schedule.fleet-schedule-detail-panel.system")}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -817,38 +786,38 @@ export function FleetScheduleDetailPanel({
             />
 
             <SectionCard
-              title={t({ ko: "식별 정보", en: "Identification" })}
+              title={t("fleet-schedule.fleet-schedule-detail-panel.identification")}
               icon={<Plane className="h-4 w-4 text-primary" />}
             >
               <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
-                  label={t({ ko: "등록번호", en: "Reg No" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.regNo")}
                   value={aircraft.registrationNo}
                   mono
                 />
                 <InfoRow
-                  label={t({ ko: "기종", en: "Aircraft Type" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.aircraftType")}
                   value={aircraft.aircraftType ?? "-"}
                 />
                 <InfoRow
-                  label={t({ ko: "모델", en: "Model" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.model")}
                   value={aircraft.aircraftModel ?? "-"}
                 />
                 <InfoRow
-                  label={t({ ko: "제조사", en: "Manufacturer" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.manufacturer")}
                   value={aircraft.manufacturer ?? "-"}
                 />
                 <InfoRow
-                  label={t({ ko: "일련번호", en: "Serial No" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.serialNo")}
                   value={aircraft.serialNo ?? "-"}
                   mono
                 />
                 <InfoRow
-                  label={t({ ko: "제조일", en: "Manufacture Date" })}
-                  value={formatDate(aircraft.manufactureDate)}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.manufactureDate")}
+                  value={formatDate(aircraft.manufactureDate, lang)}
                 />
                 <InfoRow
-                  label={t({ ko: "AOC 번호", en: "AOC No" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.aocNo")}
                   value={aircraft.aocNo ?? "-"}
                   mono
                 />
@@ -857,7 +826,7 @@ export function FleetScheduleDetailPanel({
 
             {specItems.length > 0 && (
               <SectionCard
-                title={t({ ko: "제원 · 성능", en: "Specifications" })}
+                title={t("fleet-schedule.fleet-schedule-detail-panel.specifications")}
                 icon={<Gauge className="h-4 w-4 text-primary" />}
               >
                 <dl className="grid grid-cols-2 gap-2">
@@ -870,31 +839,31 @@ export function FleetScheduleDetailPanel({
 
             {hasExpiry && (
               <SectionCard
-                title={t({ ko: "인증 · 만료", en: "Certifications & Expiry" })}
+                title={t("fleet-schedule.fleet-schedule-detail-panel.certificationsExpiry")}
                 icon={<ShieldCheck className="h-4 w-4 text-primary" />}
               >
                 <dl className="-my-1.5 divide-y divide-border/60">
                   {aircraft.airworthinessExpiry && (
                     <ExpiryRow
-                      label={t({ ko: "감항 만료", en: "Airworthiness" })}
+                      label={t("fleet-schedule.fleet-schedule-detail-panel.airworthiness")}
                       dateStr={aircraft.airworthinessExpiry}
                     />
                   )}
                   {aircraft.inspectionExpiry && (
                     <ExpiryRow
-                      label={t({ ko: "점검 만료", en: "Inspection" })}
+                      label={t("fleet-schedule.fleet-schedule-detail-panel.inspection")}
                       dateStr={aircraft.inspectionExpiry}
                     />
                   )}
                   {aircraft.registrationExpiry && (
                     <ExpiryRow
-                      label={t({ ko: "등록 만료", en: "Registration" })}
+                      label={t("fleet-schedule.fleet-schedule-detail-panel.registration")}
                       dateStr={aircraft.registrationExpiry}
                     />
                   )}
                   {aircraft.insuranceExpiry && (
                     <ExpiryRow
-                      label={t({ ko: "보험 만료", en: "Insurance" })}
+                      label={t("fleet-schedule.fleet-schedule-detail-panel.insurance")}
                       dateStr={aircraft.insuranceExpiry}
                     />
                   )}
@@ -903,7 +872,7 @@ export function FleetScheduleDetailPanel({
             )}
 
             {aircraft.memo && (
-              <SectionCard title={t({ ko: "비고", en: "Memo" })}>
+              <SectionCard title={t("fleet-schedule.fleet-schedule-detail-panel.memo")}>
                 <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
                   {aircraft.memo}
                 </p>
@@ -915,10 +884,7 @@ export function FleetScheduleDetailPanel({
           <TabsContent value="schedules" className="p-4 mt-0">
             {assignedSchedules.length === 0 ? (
               <EmptyState
-                message={t({
-                  ko: "배정된 운항 스케줄이 없습니다.",
-                  en: "No assigned flight schedules.",
-                })}
+                message={t("fleet-schedule.fleet-schedule-detail-panel.noAssignedFlightSchedules")}
               />
             ) : (
               <div className="space-y-3">
@@ -960,22 +926,22 @@ export function FleetScheduleDetailPanel({
                     {
                       count: todayCnt,
                       color: "bg-destructive/70",
-                      label: t({ ko: "오늘", en: "Today" }),
+                      label: t("fleet-schedule.fleet-schedule-detail-panel.today"),
                     },
                     {
                       count: thisWeekCnt,
                       color: "bg-warning/70",
-                      label: t({ ko: "이번 주", en: "This Week" }),
+                      label: t("fleet-schedule.fleet-schedule-detail-panel.thisWeek"),
                     },
                     {
                       count: nextWeekCnt,
                       color: "bg-primary/60",
-                      label: t({ ko: "다음 주", en: "Next Week" }),
+                      label: t("fleet-schedule.fleet-schedule-detail-panel.nextWeek"),
                     },
                     {
                       count: laterCnt,
                       color: "bg-muted-foreground/40",
-                      label: t({ ko: "이후", en: "Later" }),
+                      label: t("fleet-schedule.fleet-schedule-detail-panel.later"),
                     },
                   ].filter((s) => s.count > 0);
 
@@ -983,10 +949,10 @@ export function FleetScheduleDetailPanel({
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-muted-foreground">
-                          {t({ ko: "예정 운항 시점 분포", en: "Upcoming Distribution by Time" })}
+                          {t("fleet-schedule.fleet-schedule-detail-panel.upcomingDistributionByTime")}
                         </span>
                         <span className="text-xs font-mono text-muted-foreground tabular-nums">
-                          {total} {t({ ko: "건", en: "flights" })}
+                          {total} {t("fleet-schedule.fleet-schedule-detail-panel.flights")}
                         </span>
                       </div>
                       <div className="flex h-2 w-full rounded-full overflow-hidden bg-muted border border-border/60">
@@ -1021,10 +987,7 @@ export function FleetScheduleDetailPanel({
                   (showPast ? (
                     <div className="flex items-center justify-end gap-2 px-0.5">
                       <span className="text-xs text-muted-foreground">
-                        {t({
-                          ko: `지난 스케줄 ${pastCount}건 표시 중`,
-                          en: `Showing ${pastCount} past schedule${pastCount === 1 ? "" : "s"}`,
-                        })}
+                        {t("fleet-schedule.fleet-schedule-detail-panel.showingPastcountPastSchedule", { pastCount, p: pastCount === 1 ? "" : "s" })}
                       </span>
                       <Button
                         type="button"
@@ -1035,7 +998,7 @@ export function FleetScheduleDetailPanel({
                         aria-pressed={showPast}
                       >
                         <EyeOff className="mr-1.5 h-3.5 w-3.5" />
-                        {t({ ko: "숨기기", en: "Hide" })}
+                        {t("fleet-schedule.fleet-schedule-detail-panel.hide")}
                       </Button>
                     </div>
                   ) : (
@@ -1047,13 +1010,10 @@ export function FleetScheduleDetailPanel({
                     >
                       <EyeOff className="h-4 w-4 text-warning shrink-0" />
                       <span className="flex-1 text-xs font-medium text-warning">
-                        {t({
-                          ko: `지난 스케줄 ${pastCount}건이 숨겨져 있습니다`,
-                          en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"} hidden`,
-                        })}
+                        {t("fleet-schedule.fleet-schedule-detail-panel.pastcountPastScheduleP", { pastCount, p: pastCount === 1 ? "" : "s" })}
                       </span>
                       <span className="text-xs font-semibold text-warning shrink-0 underline underline-offset-2">
-                        {t({ ko: "모두 보기", en: "Show all" })}
+                        {t("fleet-schedule.fleet-schedule-detail-panel.showAll")}
                       </span>
                     </button>
                   ))}
@@ -1061,10 +1021,7 @@ export function FleetScheduleDetailPanel({
                 {/* 스케줄 목록 — 컴팩트 테이블 (reservation Schedules 탭 컨벤션. 기체 컬럼은 기체 패널이라 생략) */}
                 {visibleSchedules.length === 0 ? (
                   <EmptyState
-                    message={t({
-                      ko: `모두 지난 스케줄입니다. '모두 보기' 로 ${pastCount}건을 확인하세요.`,
-                      en: `All schedules are in the past. Click 'Show all' to view ${pastCount}.`,
-                    })}
+                    message={t("fleet-schedule.fleet-schedule-detail-panel.allSchedulesAreIn", { pastCount })}
                   />
                 ) : (
                   <div className="border border-border rounded-lg overflow-hidden">
@@ -1073,22 +1030,22 @@ export function FleetScheduleDetailPanel({
                         <thead className="bg-muted/50 border-b border-border">
                           <tr>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                              {t({ ko: "운항일", en: "Date" })}
+                              {t("fleet-schedule.fleet-schedule-detail-panel.date")}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                              {t({ ko: "노선", en: "Route" })}
+                              {t("fleet-schedule.fleet-schedule-detail-panel.route")}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                              {t({ ko: "기장", en: "PIC" })}
+                              {t("fleet-schedule.fleet-schedule-detail-panel.pic")}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                              {t({ ko: "부기장", en: "SIC" })}
+                              {t("fleet-schedule.fleet-schedule-detail-panel.sic")}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                               {t(L.status)}
                             </th>
                             <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                              {t({ ko: "액션", en: "Actions" })}
+                              {t("fleet-schedule.fleet-schedule-detail-panel.actions")}
                             </th>
                           </tr>
                         </thead>
@@ -1229,7 +1186,7 @@ export function FleetScheduleDetailPanel({
                                         variant="outline"
                                         className="bg-muted text-muted-foreground border-border text-xs shrink-0"
                                       >
-                                        {t({ ko: "지남", en: "Past" })}
+                                        {t("fleet-schedule.fleet-schedule-detail-panel.past")}
                                       </Badge>
                                     ) : null}
                                   </div>
@@ -1246,10 +1203,7 @@ export function FleetScheduleDetailPanel({
                                         e.stopPropagation();
                                         openInSchedule();
                                       }}
-                                      aria-label={t({
-                                        ko: "스케줄 페이지에서 열기",
-                                        en: "Open in Schedule page",
-                                      })}
+                                      aria-label={t("fleet-schedule.fleet-schedule-detail-panel.openInSchedulePage")}
                                       data-testid={`fleet-schedule-row-open-${s.id}`}
                                     >
                                       <ExternalLink className="h-3.5 w-3.5" />
@@ -1309,20 +1263,20 @@ export function FleetScheduleDetailPanel({
           <TabsContent value="logbook" className="p-4 mt-0 space-y-3">
             {/* 운항 기록 표 */}
             <SectionCard
-              title={t({ ko: "운항 기록", en: "Flight Records" })}
+              title={t("fleet-schedule.fleet-schedule-detail-panel.flightRecords")}
               icon={<Notebook className="h-4 w-4 text-primary" />}
             >
               {/* 액션 바 — 합계 정보 + PDF 미리보기 (가로 양식) */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span>
-                    {t({ ko: "총 건수", en: "Entries" })}:{" "}
+                    {t("fleet-schedule.fleet-schedule-detail-panel.entries")}:{" "}
                     <span className="font-semibold text-foreground">
                       {logbookRows.length}
                     </span>
                   </span>
                   <span>
-                    {t({ ko: "총 시간", en: "Total Hours" })}:{" "}
+                    {t("fleet-schedule.fleet-schedule-detail-panel.totalHours_2")}:{" "}
                     <span className="font-semibold text-foreground tabular-nums">
                       {totalLogbookHours.toFixed(1)}h
                     </span>
@@ -1334,13 +1288,10 @@ export function FleetScheduleDetailPanel({
                   onClick={() => setLogbookPreviewOpen(true)}
                   disabled={logbookRows.length === 0}
                   data-testid="fleet-logbook-preview-button"
-                  title={t({
-                    ko: "기단 로그북 PDF 미리보기 (가로 양식, 다운로드·업로드)",
-                    en: "Preview aircraft logbook PDF (landscape — download / upload)",
-                  })}
+                  title={t("fleet-schedule.fleet-schedule-detail-panel.previewAircraftLogbookPdf")}
                 >
                   <FileText className="mr-1 h-4 w-4" />
-                  {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+                  {t("fleet-schedule.fleet-schedule-detail-panel.previewPdf")}
                 </Button>
               </div>
 
@@ -1348,10 +1299,7 @@ export function FleetScheduleDetailPanel({
                   Pilot Logbook 항목(Block/Air/LDG/Night/V-I) + Journey Log 항목(UTC 시각/연료/Snag) 통합. */}
               {logbookRows.length === 0 ? (
                 <EmptyState
-                  message={t({
-                    ko: "완료된 운항 기록이 없습니다.",
-                    en: "No completed flight records.",
-                  })}
+                  message={t("fleet-schedule.fleet-schedule-detail-panel.noCompletedFlightRecords")}
                 />
               ) : (
                 <div className="rounded-lg border bg-card overflow-clip">
@@ -1360,19 +1308,19 @@ export function FleetScheduleDetailPanel({
                       <thead className="bg-muted/50 border-b border-border">
                         <tr>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "날짜", en: "Date" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.date_2")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "스케줄 No", en: "Sch No" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.schNo")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "콜사인", en: "Callsign" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.callsign")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "출발", en: "From" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.from")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "도착", en: "To" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.to")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                             ETD
@@ -1387,16 +1335,16 @@ export function FleetScheduleDetailPanel({
                             ATA
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "BLK(h)", en: "BLK(h)" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.blkH")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "AIR(h)", en: "AIR(h)" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.airH")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                             LDG
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "야간", en: "Night" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.night")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                             V/I
@@ -1408,16 +1356,16 @@ export function FleetScheduleDetailPanel({
                             SIC
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "연료(출)", en: "Fuel(D)" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.fuelD")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "연료(도)", en: "Fuel(A)" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.fuelA")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "정비요구", en: "Snag" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.snag")}
                           </th>
                           <th className="px-2 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                            {t({ ko: "비고", en: "Remarks" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.remarks")}
                           </th>
                         </tr>
                       </thead>
@@ -1468,7 +1416,7 @@ export function FleetScheduleDetailPanel({
                         {/* 합계 행 — Block/Air/LDG 합산 (셀 20개: Date + SchNo + Callsign + From + To + ETD + ATD + ETA + ATA + BLK + AIR + LDG + Night + V/I + PIC + SIC + FuelD + FuelA + Snag + Remarks) */}
                         <tr className="bg-muted/60 border-t-2 border-border font-semibold">
                           <td className="px-2 py-2 text-center">
-                            {t({ ko: "합계", en: "Total" })}
+                            {t("fleet-schedule.fleet-schedule-detail-panel.total")}
                           </td>
                           <td className="px-2 py-2 text-center">-</td>
                           <td className="px-2 py-2 text-center">-</td>
@@ -1503,7 +1451,7 @@ export function FleetScheduleDetailPanel({
 
             {/* 첨부 PDF 목록 — 미리보기에서 업로드한 양식 또는 외부 PDF */}
             <SectionCard
-              title={t({ ko: "첨부된 로그북 PDF", en: "Attached Logbook PDFs" })}
+              title={t("fleet-schedule.fleet-schedule-detail-panel.attachedLogbookPdfs")}
               icon={<FileText className="h-4 w-4 text-primary" />}
             >
               {logbookFilesQuery.isPending ? (
@@ -1514,16 +1462,10 @@ export function FleetScheduleDetailPanel({
                 <div className="rounded-lg border border-dashed p-6 text-center">
                   <FileText className="h-8 w-8 mx-auto mb-2 opacity-30" />
                   <p className="text-sm text-muted-foreground">
-                    {t({
-                      ko: "첨부된 로그북 PDF가 없습니다.",
-                      en: "No logbook PDFs attached.",
-                    })}
+                    {t("fleet-schedule.fleet-schedule-detail-panel.noLogbookPdfsAttached")}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {t({
-                      ko: "위 [PDF 미리보기] 에서 가로 양식을 생성·업로드하세요.",
-                      en: "Generate and upload via the Preview PDF button above.",
-                    })}
+                    {t("fleet-schedule.fleet-schedule-detail-panel.generateAndUploadVia")}
                   </p>
                 </div>
               ) : (
@@ -1566,14 +1508,8 @@ export function FleetScheduleDetailPanel({
             <PdfPreviewDialog
               open={logbookPreviewOpen}
               onOpenChange={setLogbookPreviewOpen}
-              title={t({
-                ko: "기단 로그북 PDF 미리보기",
-                en: "Aircraft Logbook PDF Preview",
-              })}
-              description={t({
-                ko: "현재 기단의 완료된 운항 기록으로 자동 생성된 가로 양식 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
-                en: "Auto-generated landscape PDF from this aircraft's completed flights. Preview, then download or upload directly to BE.",
-              })}
+              title={t("fleet-schedule.fleet-schedule-detail-panel.aircraftLogbookPdfPreview")}
+              description={t("fleet-schedule.fleet-schedule-detail-panel.autoGeneratedLandscapePdf")}
               generateBlob={async () => {
                 const { generateAircraftLogbookPdfBlob } = await import(
                   "@/lib/aircraft-logbook-pdf"
@@ -1590,25 +1526,19 @@ export function FleetScheduleDetailPanel({
                 try {
                   await logbookUploadMutation.mutateAsync({ key: regNo, file });
                   toast.success(
-                    t({
-                      ko: `${file.name} 업로드 완료`,
-                      en: `Uploaded ${file.name}`,
-                    }),
+                    t("fleet-schedule.fleet-schedule-detail-panel.uploadedName", { name: file.name }),
                   );
                   setLogbookPreviewOpen(false);
                 } catch (err) {
                   toast.error(
-                    t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+                    t("fleet-schedule.fleet-schedule-detail-panel.failedToUploadPdf"),
                   );
                   console.error(err);
                 }
               }}
               uploadPending={logbookUploadMutation.isPending}
               canUpload={!!regNo}
-              uploadDisabledTitle={t({
-                ko: "기단번호가 없어 업로드 불가",
-                en: "Missing registration no.",
-              })}
+              uploadDisabledTitle={t("fleet-schedule.fleet-schedule-detail-panel.missingRegistrationNo")}
               testIdPrefix="fleet-logbook-preview"
             />
 
@@ -1619,10 +1549,7 @@ export function FleetScheduleDetailPanel({
             {/* 기단(registrationNo) 단위 문서 5종 — 접힌 리스트 자체가 "무엇이 빠졌는지"
                 요약 역할을 한다. 펼친 행만 업로드·첨부목록을 렌더한다. */}
             <SectionCard
-              title={t({
-                ko: `서류 (${AIRCRAFT_DOC_SECTIONS.length}종 중 ${attachedTypeCount}종 첨부)`,
-                en: `Documents (${attachedTypeCount}/${AIRCRAFT_DOC_SECTIONS.length} attached)`,
-              })}
+              title={t("fleet-schedule.fleet-schedule-detail-panel.documentsAttachedtypecountAircraftDoc", { AIRCRAFT_DOC_SECTIONSCount: AIRCRAFT_DOC_SECTIONS.length, attachedTypeCount })}
               icon={<FileText className="h-4 w-4 text-primary" />}
             >
               <div className="-my-1 divide-y divide-border/60">
@@ -1645,23 +1572,23 @@ export function FleetScheduleDetailPanel({
 
           {/* Tab: 시스템 */}
           <TabsContent value="system" className="p-4 mt-0">
-            <SectionCard title={t({ ko: "시스템 정보", en: "System Info" })}>
+            <SectionCard title={t("fleet-schedule.fleet-schedule-detail-panel.systemInfo")}>
               <dl className="-my-1.5 divide-y divide-border/60">
                 <InfoRow
-                  label={t({ ko: "등록번호 (PK)", en: "Reg No (PK)" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.regNoPk")}
                   value={aircraft.registrationNo}
                   mono
                 />
                 <InfoRow
-                  label={t({ ko: "ID (shim)", en: "ID (shim)" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.idShim")}
                   value={aircraft.id ?? aircraft.registrationNo}
                   mono
                 />
                 <InfoRow
-                  label={t({ ko: "생성일시", en: "Created" })}
+                  label={t("fleet-schedule.fleet-schedule-detail-panel.created")}
                   value={
                     (aircraft as { createdAt?: string }).createdAt
-                      ? new Date((aircraft as { createdAt?: string }).createdAt!).toLocaleString("ko-KR")
+                      ? new Date((aircraft as { createdAt?: string }).createdAt!).toLocaleString(LOCALE_BY_LANG[lang])
                       : "-"
                   }
                 />
@@ -1669,7 +1596,7 @@ export function FleetScheduleDetailPanel({
                   label={t(L.updatedAt)}
                   value={
                     (aircraft as { updatedAt?: string }).updatedAt
-                      ? new Date((aircraft as { updatedAt?: string }).updatedAt!).toLocaleString("ko-KR")
+                      ? new Date((aircraft as { updatedAt?: string }).updatedAt!).toLocaleString(LOCALE_BY_LANG[lang])
                       : "-"
                   }
                 />

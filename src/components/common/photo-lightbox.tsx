@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { useLanguage } from "@/components/layout/language-provider";
 
 interface PhotoLightboxProps {
   open: boolean;
@@ -25,6 +26,7 @@ export function PhotoLightbox({
   blob,
   alt,
 }: PhotoLightboxProps) {
+  const { t } = useLanguage();
   const [url, setUrl] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -44,7 +46,7 @@ export function PhotoLightbox({
         showCloseButton
       >
         <VisuallyHidden>
-          <DialogTitle>{alt ?? "Photo"}</DialogTitle>
+          <DialogTitle>{alt ?? t("common.photo-lightbox.photo")}</DialogTitle>
         </VisuallyHidden>
         {url ? (
           <img
@@ -55,7 +57,7 @@ export function PhotoLightbox({
           />
         ) : (
           <div className="h-64 flex items-center justify-center text-sm text-white/70">
-            사진을 불러올 수 없습니다.
+            {t("common.photo-lightbox.cannotLoadPhoto")}
           </div>
         )}
       </DialogContent>

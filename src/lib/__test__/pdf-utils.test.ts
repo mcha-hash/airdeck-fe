@@ -80,8 +80,13 @@ describe("pdfBlobIssueMessage — checkPdfBlob 결과 → 사용자 문구 (언�
     );
   });
 
-  test("lang 이 ko/en 외 다른 값이면 en 취급", () => {
+  test("lang=ja 이면 일본어 문구", () => {
     localStorage.setItem("lang", "ja");
+    expect(pdfBlobIssueMessage("empty")).toBe("空のレスポンスです (0 bytes)。");
+  });
+
+  test("lang 이 ko/en/ja 외 다른 값이면 en 취급", () => {
+    localStorage.setItem("lang", "fr");
     expect(pdfBlobIssueMessage("empty")).toBe("The response is empty (0 bytes).");
   });
 });

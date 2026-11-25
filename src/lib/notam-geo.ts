@@ -2,6 +2,7 @@
 // 라이브 FIR(RKRR) 1244건 실측: Q라인 100% 존재·파싱 성공, 반경 max 60NM(전역 999 없음).
 import type { Feature, Point, Polygon } from "geojson";
 import type { components } from "@/types/api";
+import { type Lang, translate } from "@/lib/i18n";
 
 type AipNotam = components["schemas"]["AipNotam"];
 type NotamRouteItem = components["schemas"]["NotamRouteResponse"];
@@ -157,23 +158,25 @@ export function fmtAltitude(lowerFL: number, upperFL: number): string {
   return lo || hi ? `${lo}–${hi}` : "";
 }
 
-// FL 값 → 한글 라벨(상세 항목표 전용, flLabel 의 병기 버전).
-function flLabelKo(n: number): string {
+// FL 값 → 풀이 라벨(상세 항목표 전용, flLabel 의 병기 버전).
+function flLabelDetail(n: number, lang: Lang): string {
   if (!Number.isFinite(n)) return "";
-  if (n <= 0) return "지표";
-  if (n >= 999) return "무제한";
-  return `비행고도 ${String(n).padStart(3, "0")}`;
+  if (n <= 0) return translate(lang, "lib.notam-geo.ground");
+  if (n >= 999) return translate(lang, "lib.notam-geo.unlimited");
+  return translate(lang, "lib.notam-geo.flightLevel", { fl: String(n).padStart(3, "0") });
 }
 
-// 고도대 한글 병기 — "GND–UNL (지표~무제한)". GND/UNL/FLnnn 표기가 낯선 사용자를 위해
-// 원문 뒤에 괄호로 뜻을 더한다. /notam 상세·지도 팝업 상세 항목표 전용 — 요약 배지·PDF
-// 는 공간이 좁아 fmtAltitude() 원문만 그대로 쓴다.
-export function fmtAltitudeKo(lowerFL: number, upperFL: number): string {
-  const en = fmtAltitude(lowerFL, upperFL);
-  if (!en) return en;
-  const lo = flLabelKo(lowerFL);
-  const hi = flLabelKo(upperFL);
-  return lo || hi ? `${en} (${lo}~${hi})` : en;
+// 고도대 풀이 병기 — ko "GND–UNL (지표~무제한)". GND/UNL/FLnnn 표기가 낯선 사용자를 위해
+// 원문 뒤에 괄호로 뜻을 더한다(en 은 문구 파일에서 원문만 남긴다). /notam 상세·지도 팝업
+// 상세 항목표 전용 — 요약 배지·PDF 는 공간이 좁아 fmtAltitude() 원문만 그대로 쓴다.
+export function fmtAltitudeDetail(lowerFL: number, upperFL: number, lang: Lang): string {
+  const raw = fmtAltitude(lowerFL, upperFL);
+  if (!raw) return raw;
+  const lo = flLabelDetail(lowerFL, lang);
+  const hi = flLabelDetail(upperFL, lang);
+  return lo || hi
+    ? translate(lang, "lib.notam-geo.altitudeDetail", { altitude: raw, lower: lo, upper: hi })
+    : raw;
 }
 
 // NOTAM 유효기간(fullText B)시작 C)종료, yyMMddhhmm) → "MM-DD HH:mm ~ MM-DD HH:mm".

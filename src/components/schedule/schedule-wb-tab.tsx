@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import {
   History,
@@ -183,13 +184,10 @@ export function ScheduleWbTab({
     try {
       await deleteFileMutation.mutateAsync(_id);
       toast.success(
-        t({
-          ko: `${name ?? "파일"} 삭제 완료`,
-          en: `Deleted ${name ?? "file"}`,
-        }),
+        t("schedule.schedule-wb-tab.deletedP2", { name: name ?? t("schedule.schedule-wb-tab.file") }),
       );
     } catch (err) {
-      toast.error(t({ ko: "파일 삭제 실패", en: "Failed to delete file" }));
+      toast.error(t("schedule.schedule-wb-tab.failedToDeleteFile"));
       console.error(err);
     }
   };
@@ -237,10 +235,10 @@ export function ScheduleWbTab({
                   versionsQuery.isPending
                     ? t(L.loading)
                     : versionsQuery.isError
-                      ? t({ ko: "이력 오류", en: "Error" })
+                      ? t("schedule.schedule-wb-tab.error")
                       : !versionsQuery.data || versionsQuery.data.length === 0
-                        ? t({ ko: "이력 없음", en: "No history" })
-                        : t({ ko: "버전 선택", en: "Select version" })
+                        ? t("schedule.schedule-wb-tab.noHistory")
+                        : t("schedule.schedule-wb-tab.selectVersion")
                 }
               >
                 {(() => {
@@ -309,17 +307,14 @@ export function ScheduleWbTab({
                     ) : (
                       <Save className="mr-1 h-4 w-4" />
                     )}
-                    {t({ ko: "저장", en: "Save" })}
+                    {t("schedule.schedule-wb-tab.save")}
                   </Button>
                 </span>
               </TooltipTrigger>
               {!wbActions.hasSchedule && (
                 <TooltipContent side="top" hideArrow className="bg-popover text-popover-foreground border border-border shadow-md">
                   <p className="text-xs">
-                    {t({
-                      ko: "스케줄을 선택해야 저장할 수 있습니다",
-                      en: "Select a schedule to save",
-                    })}
+                    {t("schedule.schedule-wb-tab.selectAScheduleTo")}
                   </p>
                 </TooltipContent>
               )}
@@ -343,7 +338,7 @@ export function ScheduleWbTab({
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>
                   {filesQuery.isPending
-                    ? t({ ko: "PDF 불러오는 중...", en: "Loading PDFs..." })
+                    ? t("schedule.schedule-wb-tab.loadingPdfs")
                     : `PDF (${files.length})`}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -360,10 +355,7 @@ export function ScheduleWbTab({
                 </p>
               ) : files.length === 0 ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({
-                    ko: "첨부된 PDF가 없습니다.",
-                    en: "No attached PDFs.",
-                  })}
+                  {t("schedule.schedule-wb-tab.noAttachedPdfs")}
                 </p>
               ) : (
                 files.map((f) => (
@@ -424,13 +416,10 @@ export function ScheduleWbTab({
               onClick={() => setPreviewOpen(true)}
               disabled={!wbActions.canPreview}
               data-testid="wb-preview-pdf-button"
-              title={t({
-                ko: "W&B PDF 미리보기 (다운로드·업로드 가능)",
-                en: "Preview W&B PDF (download / upload)",
-              })}
+              title={t("schedule.schedule-wb-tab.previewWBPdf")}
             >
               <FileText className="mr-1 h-4 w-4" />
-              {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+              {t("schedule.schedule-wb-tab.previewPdf")}
             </Button>
           )}
         </div>
@@ -448,16 +437,10 @@ export function ScheduleWbTab({
             <div className="text-center text-muted-foreground">
               <Scale className="h-12 w-12 mx-auto mb-3 opacity-20" />
               <p className="text-sm font-medium">
-                {t({
-                  ko: "이 스케줄에 대한 W&B가 아직 생성되지 않았습니다.",
-                  en: "No W&B has been created for this schedule yet.",
-                })}
+                {t("schedule.schedule-wb-tab.noWBHas")}
               </p>
               <p className="text-xs mt-1">
-                {t({
-                  ko: "W&B 명세서를 새로 생성하시겠습니까?",
-                  en: "Would you like to create a new W&B manifest?",
-                })}
+                {t("schedule.schedule-wb-tab.wouldYouLikeTo")}
               </p>
               {!readOnly && (
                 <Button
@@ -468,7 +451,7 @@ export function ScheduleWbTab({
                   data-testid="wb-create-button"
                 >
                   <Scale className="mr-1 h-4 w-4" />
-                  {t({ ko: "W&B 생성", en: "Create W&B" })}
+                  {t("schedule.schedule-wb-tab.createWB")}
                 </Button>
               )}
             </div>
@@ -487,16 +470,11 @@ export function ScheduleWbTab({
       <PdfPreviewDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
-        title={t({ ko: "W&B PDF 미리보기", en: "W&B PDF Preview" })}
-        description={t({
-          ko: "현재 W&B 계산 결과로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
-          en: "Auto-generated from current W&B calculation. Preview, then download or upload directly to BE.",
-        })}
+        title={t("schedule.schedule-wb-tab.wBPdfPreview")}
+        description={t("schedule.schedule-wb-tab.autoGeneratedFromCurrent")}
         generateBlob={async () => {
           if (!previewData) {
-            throw new Error(
-              "W&B 데이터가 준비되지 않았습니다. variant + result 가 필요합니다.",
-            );
+            throw new Error(t("schedule.schedule-wb-tab.wbDataNotReady"));
           }
           const { generateWbManifestPdfBlob } = await import(
             "@/lib/wb-manifest-pdf"
@@ -513,25 +491,19 @@ export function ScheduleWbTab({
           try {
             await uploadFileMutation.mutateAsync(file);
             toast.success(
-              t({
-                ko: `${file.name} 업로드 완료`,
-                en: `Uploaded ${file.name}`,
-              }),
+              t("schedule.schedule-wb-tab.uploadedName", { name: file.name }),
             );
             setPreviewOpen(false);
           } catch (err) {
             toast.error(
-              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+              t("schedule.schedule-wb-tab.failedToUploadPdf"),
             );
             console.error(err);
           }
         }}
         uploadPending={uploadFileMutation.isPending}
         canUpload={!!scheduleId}
-        uploadDisabledTitle={t({
-          ko: "스케줄 저장 후 업로드 가능",
-          en: "Save schedule before uploading",
-        })}
+        uploadDisabledTitle={t("schedule.schedule-wb-tab.saveScheduleBeforeUploading")}
         testIdPrefix="wb-preview"
       />
     </div>
@@ -541,27 +513,27 @@ export function ScheduleWbTab({
 // 작성 타이밍 advisory 배지 — 예정 출발 2h~1.5h 전 권장. 차단이 아니라 안내.
 const WB_TIMING_BADGE: Record<
   Exclude<WbTimingStatus, "unknown">,
-  { color: string; label: { ko: string; en: string } }
+  { color: string; label: Msg }
 > = {
   recommended: {
     color: "bg-success/10 text-success border-success/20",            // 권장 시점 → success
-    label: { ko: "권장 작성 시점", en: "Recommended now" },
+    label: { key: "schedule.schedule-wb-tab.label" },
   },
   "too-early": {
     color: "bg-muted text-muted-foreground border-border",             // 이른 작성 → muted
-    label: { ko: "이른 작성", en: "Early" },
+    label: { key: "schedule.schedule-wb-tab.label_2" },
   },
   "past-window": {
     color: "bg-warning/10 text-warning border-warning/20",            // 권장 시점 지남 → warning
-    label: { ko: "권장 시점 지남", en: "Past window" },
+    label: { key: "schedule.schedule-wb-tab.label_3" },
   },
   imminent: {
     color: "bg-destructive/10 text-destructive border-destructive/20", // 출발 임박 → destructive
-    label: { ko: "출발 임박", en: "Imminent" },
+    label: { key: "schedule.schedule-wb-tab.label_4" },
   },
   departed: {
     color: "bg-muted text-muted-foreground border-border",             // 출발 지남 → muted
-    label: { ko: "출발 지남", en: "Departed" },
+    label: { key: "schedule.schedule-wb-tab.label_5" },
   },
 };
 
@@ -610,10 +582,7 @@ function WbTimingBadge({
       </TooltipTrigger>
       <TooltipContent side="bottom" hideArrow className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md">
         <p className="text-xs leading-relaxed">
-          {t({
-            ko: "W&B 는 예정 출발 2시간~1시간 30분 전 작성을 권장합니다. (안내일 뿐 작성은 항상 가능)",
-            en: "W&B is recommended 2h–1.5h before departure. (Advisory only — you can always edit.)",
-          })}
+          {t("schedule.schedule-wb-tab.wBIsRecommended")}
         </p>
       </TooltipContent>
     </Tooltip>

@@ -83,8 +83,7 @@ export function NightHistoryList({
   takeoffs: number;
   landings: number;
 }) {
-  const { t, lang } = useLanguage();
-  const ko = lang === "ko";
+  const { t } = useLanguage();
 
   const end = todayInTz();
   const schedulesQuery = useScheduleList({
@@ -167,22 +166,16 @@ export function NightHistoryList({
 
   return (
     <ListShell
-      title={t({
-        ko: `최근 ${windowDays}일 야간 이착륙`,
-        en: `Night takeoffs/landings, last ${windowDays} days`,
-      })}
+      title={t("resource.crew.crew-currency-history.nightTakeoffsLandingsLast", { windowDays })}
       subtitle={
-        ko ? `이륙 ${takeoffs} · 착륙 ${landings}` : `T/O ${takeoffs} · LDG ${landings}`
+        t("resource.crew.crew-currency-history.tOTakeoffsLdg", { takeoffs, landings })
       }
     >
       {loading ? (
-        <Message text={t({ ko: "일출·일몰 조회 중...", en: "Loading sun times..." })} />
+        <Message text={t("resource.crew.crew-currency-history.loadingSunTimes")} />
       ) : rows.length === 0 ? (
         <Message
-          text={t({
-            ko: `최근 ${windowDays}일 내 야간 이착륙이 없습니다.`,
-            en: `No night takeoffs or landings in the last ${windowDays} days.`,
-          })}
+          text={t("resource.crew.crew-currency-history.noNightTakeoffsOr", { windowDays })}
         />
       ) : (
         <>
@@ -212,14 +205,14 @@ export function NightHistoryList({
                       {r.unknown
                         ? "?"
                         : r.nightButNotMine
-                          ? t({ ko: "야간(타인)", en: "night (other)" })
+                          ? t("resource.crew.crew-currency-history.nightOther")
                           : [
                               r.countedTakeoffs > 0
-                                ? (ko ? "이" : "T/O") +
+                                ? t("resource.crew.crew-currency-history.takeoffShort") +
                                   (r.countedTakeoffs > 1 ? `${r.countedTakeoffs}` : "")
                                 : null,
                               r.countedLandings > 0
-                                ? (ko ? "착" : "LDG") +
+                                ? t("resource.crew.crew-currency-history.landingShort") +
                                   (r.countedLandings > 1 ? `${r.countedLandings}` : "")
                                 : null,
                             ]
@@ -235,10 +228,7 @@ export function NightHistoryList({
                     <button
                       type="button"
                       onClick={() => openScheduleTab(scheduleId, r.date)}
-                      aria-label={t({
-                        ko: `${r.date} ${r.scheduleNo || "-"} 운항 상세로 이동`,
-                        en: `Open flight detail for ${r.scheduleNo || r.date}`,
-                      })}
+                      aria-label={t("resource.crew.crew-currency-history.openFlightDetailFor", { date: r.date, scheduleNo: r.scheduleNo || "-" })}
                       className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-left hover:bg-muted/60 transition-colors"
                     >
                       {rowContent}
@@ -253,15 +243,9 @@ export function NightHistoryList({
             })}
           </ul>
           <p className="px-3 py-2 text-xs text-muted-foreground border-t">
-            {t({
-              ko: "이착륙 시각이 일출 전이거나 일몰 후이고, 본인이 수행한 건만 산입됩니다.",
-              en: "Counted only when the time is before sunrise or after sunset and you performed it.",
-            })}
+            {t("resource.crew.crew-currency-history.countedOnlyWhenThe")}
             {unknownCount > 0 &&
-              t({
-                ko: ` 좌표·일출 정보가 없어 ${unknownCount}건은 판정하지 못했습니다(?).`,
-                en: ` ${unknownCount} flight(s) could not be determined (?) — missing coordinates or sun data.`,
-              })}
+              t("resource.crew.crew-currency-history.unknowncountFlightSCould", { unknownCount })}
           </p>
         </>
       )}
@@ -282,8 +266,7 @@ export function InstrumentHistoryList({
   hours: number;
   approaches: number;
 }) {
-  const { t, lang } = useLanguage();
-  const ko = lang === "ko";
+  const { t } = useLanguage();
 
   const end = todayInTz();
   const schedulesQuery = useScheduleList({
@@ -299,22 +282,16 @@ export function InstrumentHistoryList({
 
   return (
     <ListShell
-      title={t({
-        ko: `최근 ${windowMonths}개월 계기 운항`,
-        en: `Instrument legs, last ${windowMonths} months`,
-      })}
+      title={t("resource.crew.crew-currency-history.instrumentLegsLastWindowmonths", { windowMonths })}
       subtitle={
-        ko ? `${hours}시간 · 접근 ${approaches}회` : `${hours}h · Appr ${approaches}`
+        t("resource.crew.crew-currency-history.hoursHApprApproaches", { hours, approaches })
       }
     >
       {schedulesQuery.isPending ? (
         <Message text={t(L.loading)} />
       ) : events.length === 0 ? (
         <Message
-          text={t({
-            ko: "창 내 계기(I/Y/Z) 운항이 없습니다.",
-            en: "No instrument (I/Y/Z) flights in the window.",
-          })}
+          text={t("resource.crew.crew-currency-history.noInstrumentIY")}
         />
       ) : (
         <>
@@ -346,10 +323,7 @@ export function InstrumentHistoryList({
                     <button
                       type="button"
                       onClick={() => openScheduleTab(scheduleId, e.date)}
-                      aria-label={t({
-                        ko: `${e.date} ${e.scheduleNo || "-"} 운항 상세로 이동`,
-                        en: `Open flight detail for ${e.scheduleNo || e.date}`,
-                      })}
+                      aria-label={t("resource.crew.crew-currency-history.openFlightDetailFor", { date: e.date, scheduleNo: e.scheduleNo || "-" })}
                       className="w-full px-3 py-1.5 flex items-center gap-2 text-xs text-left hover:bg-muted/60 transition-colors"
                     >
                       {rowContent}
@@ -364,10 +338,7 @@ export function InstrumentHistoryList({
             })}
           </ul>
           <p className="px-3 py-2 text-xs text-muted-foreground border-t">
-            {t({
-              ko: "비행규칙이 I/Y/Z 인 운항이 계기접근 1회로 산입됩니다.",
-              en: "Each leg with flight rule I/Y/Z counts as one approach.",
-            })}
+            {t("resource.crew.crew-currency-history.eachLegWithFlight")}
           </p>
         </>
       )}

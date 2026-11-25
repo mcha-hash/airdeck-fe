@@ -31,6 +31,10 @@ import {
   type MasterInfo,
 } from "./document-panel-config";
 import { L } from "@/lib/i18n/common";
+import type { Msg } from "@/lib/i18n";
+
+// 문구 참조의 키 문자열 — React key 용
+const msgKey = (m: Msg): string => (typeof m === "string" ? m : m.key);
 
 // 자연키(등록번호/헬리포트 코드) 기준 그룹 — 같은 키의 revision 을 한 섹션으로 묶는다.
 interface DocGroup {
@@ -94,7 +98,7 @@ export function GenericDocumentListPanel({
     const target = deleteTarget;
     const targetCode = target ? getDocCode(target, keyField) : undefined;
     if (!target || !targetCode) {
-      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      toast.error(t("documentation.generic.generic-document-list-panel.missingTargetInfo"));
       return;
     }
     try {
@@ -102,7 +106,7 @@ export function GenericDocumentListPanel({
         key: targetCode,
         version: target.version ?? undefined,
       });
-      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      toast.success(t("documentation.generic.generic-document-list-panel.deleted"));
       // 삭제한 항목이 현재 선택 중이면 선택 해제
       const selectedKeyMatch =
         selectedDoc &&
@@ -110,7 +114,7 @@ export function GenericDocumentListPanel({
         (selectedDoc.version ?? 0) === (target.version ?? 0);
       if (selectedKeyMatch) setSelectedDoc(null);
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      toast.error(t("documentation.generic.generic-document-list-panel.deleteFailed"));
       console.error(err);
     } finally {
       setDeleteTarget(null);
@@ -157,13 +161,13 @@ export function GenericDocumentListPanel({
     return true;
   });
 
-  const columnLabels = [
+  const columnLabels: Msg[] = [
     config.codeColumnLabel,
     config.primaryColumnLabel,
-    { ko: "버전", en: "Version" },
+    { key: "documentation.generic.generic-document-list-panel.version" },
     config.secondaryColumnLabel,
     L.createdAt,
-    { ko: "파일명", en: "Filename" },
+    { key: "documentation.generic.generic-document-list-panel.filename" },
   ];
 
   const selectedKey = selectedDoc ? getDocRowKey(selectedDoc, keyField) : null;
@@ -174,7 +178,7 @@ export function GenericDocumentListPanel({
         <Icon className="h-12 w-12 mx-auto mb-3 opacity-20" />
         <p className="text-sm font-medium">{t(config.emptyMessage)}</p>
         <p className="text-xs">
-          {t({ ko: "필터를 조정해보세요", en: "Try adjusting your filters" })}
+          {t("documentation.generic.generic-document-list-panel.tryAdjustingYourFilters")}
         </p>
       </div>
     </Card>
@@ -249,7 +253,7 @@ export function GenericDocumentListPanel({
                   <tr>
                     {columnLabels.map((label) => (
                       <th
-                        key={label.en}
+                        key={msgKey(label)}
                         className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs"
                       >
                         {t(label)}
@@ -275,7 +279,7 @@ export function GenericDocumentListPanel({
                               <Icon className="h-3.5 w-3.5 text-primary" />
                               <span className="font-mono">
                                 {group.code === ORPHAN
-                                  ? t({ ko: "기타", en: "Others" })
+                                  ? t("documentation.generic.generic-document-list-panel.others")
                                   : group.code}
                               </span>
                               {group.master?.primary && (
@@ -295,10 +299,7 @@ export function GenericDocumentListPanel({
                               >
                                 {/* 수량 표현은 언어별 어순이 달라 숫자를 t() 안으로 흡수한다
                                     (ko "개정본 2건" / en "2 revisions"). */}
-                                {t({
-                                  ko: `개정본 ${group.docs.length}건`,
-                                  en: `${group.docs.length} revision${group.docs.length === 1 ? "" : "s"}`,
-                                })}
+                                {t("documentation.generic.generic-document-list-panel.docscountRevisionP", { docsCount: group.docs.length, p: group.docs.length === 1 ? "" : "s" })}
                               </Badge>
                             </div>
                           </td>

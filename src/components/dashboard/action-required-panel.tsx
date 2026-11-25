@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import Link from "@/components/common/link";
 import {
@@ -37,7 +38,7 @@ import {
 } from "./expiry-helpers";
 import { todayInTz } from "./_constants";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 type Severity = "critical" | "warn";
 
 interface ActionItem {
@@ -48,11 +49,8 @@ interface ActionItem {
   href: string;
 }
 
-const TITLE: LangMap = { ko: "조치 필요", en: "Action Required" };
-const EMPTY_LABEL: LangMap = {
-  ko: "조치 필요 없음",
-  en: "No action required",
-};
+const TITLE: LangMap = { key: "dashboard.action-required-panel.title" };
+const EMPTY_LABEL: LangMap = { key: "dashboard.action-required-panel.emptyLabel" };
 
 // 준비 미비 체크 — CONFIRMED 스케줄에서 누락 항목 묶음
 function missingItems(s: {
@@ -67,11 +65,11 @@ function missingItems(s: {
     s.crew.some(
       (c) => (c.role ?? "").toUpperCase() === "C"
     );
-  if (!hasPic) missing.push({ ko: "기장", en: "PIC" });
-  if (!s.fplId) missing.push({ ko: "FPL", en: "FPL" });
-  if (!s.wbId) missing.push({ ko: "W&B", en: "W&B" });
+  if (!hasPic) missing.push({ key: "dashboard.action-required-panel.pic" });
+  if (!s.fplId) missing.push({ key: "dashboard.action-required-panel.fpl" });
+  if (!s.wbId) missing.push({ key: "dashboard.action-required-panel.wB" });
   if (!s.briefingSheetId)
-    missing.push({ ko: "브리핑", en: "Briefing" });
+    missing.push({ key: "dashboard.action-required-panel.briefing" });
   return missing;
 }
 
@@ -117,8 +115,8 @@ export function ActionRequiredPanel() {
       id: `dep-overdue-${s.id ?? s.scheduleNo}`,
       severity: "critical",
       label: {
-        ko: `ATD 미기록 · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
-        en: `ATD missing · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
+        key: "dashboard.action-required-panel.atdMissing",
+        params: { schedule: `${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd() },
       },
       href: `/schedule?id=${s.id}&date=${s.flightDate ?? today}`,
     });
@@ -131,8 +129,8 @@ export function ActionRequiredPanel() {
       id: `arr-overdue-${s.id ?? s.scheduleNo}`,
       severity: "critical",
       label: {
-        ko: `ATA 미기록 · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
-        en: `ATA missing · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
+        key: "dashboard.action-required-panel.ataMissing",
+        params: { schedule: `${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd() },
       },
       href: `/schedule?id=${s.id}&date=${s.flightDate ?? today}`,
     });
@@ -143,15 +141,11 @@ export function ActionRequiredPanel() {
     if ((s.status ?? "").toUpperCase() !== "CONFIRMED") continue;
     const missing = missingItems(s);
     if (missing.length === 0) continue;
-    const chipKo = missing.map((m) => m.ko).join("·");
-    const chipEn = missing.map((m) => m.en).join("·");
+    const missingText = missing.map((m) => t(m)).join("·");
     items.push({
       id: `readiness-${s.id ?? s.scheduleNo}`,
       severity: "warn",
-      label: {
-        ko: `준비 미비(${chipKo}) · ${s.scheduleNo ?? "—"}`,
-        en: `Not ready(${chipEn}) · ${s.scheduleNo ?? "—"}`,
-      },
+      label: { key: "dashboard.action-required-panel.label", params: { missing: missingText, scheduleNo: s.scheduleNo ?? "—" } },
       href: `/schedule?id=${s.id}&date=${s.flightDate ?? today}`,
     });
   }
@@ -169,10 +163,10 @@ export function ActionRequiredPanel() {
       id: `unconfirmed-${s.id ?? s.scheduleNo}`,
       severity: dDays === 0 ? "critical" : "warn",
       label: {
-        ko: `미확정 임박 · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
-        en: `Not confirmed · ${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd(),
+        key: "dashboard.action-required-panel.notConfirmed",
+        params: { schedule: `${s.scheduleNo ?? "—"} ${s.callsign ?? ""}`.trimEnd() },
       },
-      chips: [{ ko: `D-${dDays}`, en: `D-${dDays}` }],
+      chips: [{ key: "dashboard.action-required-panel.dDdays", params: { dDays } }],
       href: `/schedule?id=${s.id}&date=${s.flightDate ?? today}`,
     });
   }
@@ -180,33 +174,32 @@ export function ActionRequiredPanel() {
   // ── 만료 임박 (≤7일 critical, ≤30일 warn) ─────────────────────────────
   const expiringAircraft = findExpiringAircraft(aircraftQuery.data ?? []);
   for (const a of expiringAircraft) {
-    const reasonKo = a.reason === "registration" ? "등록 만료" : "보험 만료";
-    const reasonEn =
-      a.reason === "registration" ? "Registration" : "Insurance";
+    const reason = t(
+      a.reason === "registration"
+        ? "dashboard.action-required-panel.reasonRegistration"
+        : "dashboard.action-required-panel.reasonInsurance"
+    );
     items.push({
       id: `ac-expiry-${a.registrationNo}-${a.reason}`,
       severity: a.daysLeft <= EXPIRY_CRITICAL_DAYS ? "critical" : "warn",
-      label: {
-        ko: `기체 ${reasonKo} · ${a.registrationNo}`,
-        en: `Aircraft ${reasonEn} · ${a.registrationNo}`,
-      },
-      chips: [{ ko: `D-${a.daysLeft}`, en: `D-${a.daysLeft}` }],
+      label: { key: "dashboard.action-required-panel.label_2", params: { reason, registrationNo: a.registrationNo } },
+      chips: [{ key: "dashboard.action-required-panel.dDaysleft", params: { daysLeft: a.daysLeft } }],
       href: `/resource/fleet?id=${encodeURIComponent(a.registrationNo)}`,
     });
   }
 
   const expiringCrew = findExpiringCrew(crewQuery.data ?? []);
   for (const c of expiringCrew) {
-    const reasonKo = c.reason === "license" ? "면허 만료" : "신검 만료";
-    const reasonEn = c.reason === "license" ? "License" : "Medical";
+    const reason = t(
+      c.reason === "license"
+        ? "dashboard.action-required-panel.reasonLicense"
+        : "dashboard.action-required-panel.reasonMedical"
+    );
     items.push({
       id: `crew-expiry-${c.employeeNo}-${c.reason}`,
       severity: c.daysLeft <= EXPIRY_CRITICAL_DAYS ? "critical" : "warn",
-      label: {
-        ko: `승무원 ${reasonKo} · ${c.crewName}`,
-        en: `Crew ${reasonEn} · ${c.crewName}`,
-      },
-      chips: [{ ko: `D-${c.daysLeft}`, en: `D-${c.daysLeft}` }],
+      label: { key: "dashboard.action-required-panel.label_3", params: { reason, crewName: c.crewName } },
+      chips: [{ key: "dashboard.action-required-panel.dDaysleft", params: { daysLeft: c.daysLeft } }],
       href: `/resource/crew?id=${encodeURIComponent(c.employeeNo)}`,
     });
   }
@@ -222,11 +215,8 @@ export function ActionRequiredPanel() {
     items.push({
       id: `cl-expiry-${cl.clearanceId}`,
       severity: cl.daysLeft <= clearanceCriticalDays ? "critical" : "warn",
-      label: {
-        ko: `헬리포트 허가 만료 · ${heliportLabel} ${cl.clearanceType}`,
-        en: `Heliport Clearance · ${heliportLabel} ${cl.clearanceType}`,
-      },
-      chips: [{ ko: `D-${cl.daysLeft}`, en: `D-${cl.daysLeft}` }],
+      label: { key: "dashboard.action-required-panel.label_4", params: { heliportLabel, clearanceType: cl.clearanceType } },
+      chips: [{ key: "dashboard.action-required-panel.dDaysleft", params: { daysLeft: cl.daysLeft } }],
       href: `/resource/heliports?id=${encodeURIComponent(cl.heliportId)}`,
     });
   }
@@ -239,11 +229,8 @@ export function ActionRequiredPanel() {
     items.push({
       id: `ops-cl-expiry-${oc.clearanceNo}`,
       severity: oc.daysLeft <= clearanceCriticalDays ? "critical" : "warn",
-      label: {
-        ko: `부정기 운항허가 만료 · ${oc.clearanceNo}`,
-        en: `Ops Clearance · ${oc.clearanceNo}`,
-      },
-      chips: [{ ko: `D-${oc.daysLeft}`, en: `D-${oc.daysLeft}` }],
+      label: { key: "dashboard.action-required-panel.label_5", params: { clearanceNo: oc.clearanceNo } },
+      chips: [{ key: "dashboard.action-required-panel.dDaysleft", params: { daysLeft: oc.daysLeft } }],
       href: `/resource/ops-clearances?id=${encodeURIComponent(oc.clearanceNo)}`,
     });
   }
@@ -256,11 +243,8 @@ export function ActionRequiredPanel() {
     items.push({
       id: `mil-permit-expiry-${mp.permitNo}`,
       severity: mp.daysLeft <= clearanceCriticalDays ? "critical" : "warn",
-      label: {
-        ko: `군허가 만료 · ${mp.permitNo}`,
-        en: `Military Permit · ${mp.permitNo}`,
-      },
-      chips: [{ ko: `D-${mp.daysLeft}`, en: `D-${mp.daysLeft}` }],
+      label: { key: "dashboard.action-required-panel.label_6", params: { permitNo: mp.permitNo } },
+      chips: [{ key: "dashboard.action-required-panel.dDaysleft", params: { daysLeft: mp.daysLeft } }],
       href: `/resource/military-permits?id=${encodeURIComponent(mp.permitNo)}`,
     });
   }

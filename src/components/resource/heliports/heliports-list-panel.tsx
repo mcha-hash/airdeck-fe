@@ -61,14 +61,14 @@ export function HeliportsListPanel({
   const columns = React.useMemo<ColumnDef<Heliport & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "코드", en: "Code" }),
+        header: t("resource.heliports.heliports-list-panel.code"),
         cell: (h) => h.heliportCode ?? "-",
         cellClassName: "font-mono font-medium",
       },
-      { header: t({ ko: "이름", en: "Name" }), cell: (h) => h.heliportName ?? "-" },
-      { header: t({ ko: "지역", en: "Region" }), cell: (h) => h.region ?? "-" },
+      { header: t("resource.heliports.heliports-list-panel.name"), cell: (h) => h.heliportName ?? "-" },
+      { header: t("resource.heliports.heliports-list-panel.region"), cell: (h) => h.region ?? "-" },
       {
-        header: t({ ko: "유형", en: "Type" }),
+        header: t("resource.heliports.heliports-list-panel.type"),
         cell: (h) =>
           h.heliportSubtype ? (
             <Badge
@@ -83,7 +83,7 @@ export function HeliportsListPanel({
           ),
       },
       {
-        header: t({ ko: "분류", en: "Category" }),
+        header: t("resource.heliports.heliports-list-panel.category"),
         cell: (h) =>
           h.heliportType ? <HeliportCategoryBadge heliportType={h.heliportType} /> : "-",
       },
@@ -97,17 +97,17 @@ export function HeliportsListPanel({
         ),
       },
       {
-        header: t({ ko: "연락처", en: "Contact Phone" }),
+        header: t("resource.heliports.heliports-list-panel.contactPhone"),
         cell: (h) => h.contactPhone ?? "-",
         cellClassName: "font-mono text-xs whitespace-nowrap",
       },
       {
-        header: t({ ko: "운영시간", en: "Operating Hours" }),
+        header: t("resource.heliports.heliports-list-panel.operatingHours"),
         cell: (h) => h.operatingHours ?? "-",
         cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
       },
       {
-        header: t({ ko: "시설", en: "Facilities" }),
+        header: t("resource.heliports.heliports-list-panel.facilities"),
         cell: (h) =>
           h.fuelAvailable || h.nightOps || h.obstacleFree ? (
             <HeliportFacilityBadges
@@ -130,7 +130,7 @@ export function HeliportsListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({ ko: `총 ${heliports.length}건`, en: `${heliports.length} total` })
+              ? t("resource.heliports.heliports-list-panel.heliportscountTotal", { heliportsCount: heliports.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -157,7 +157,7 @@ export function HeliportsListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 헬기장", en: "New Heliport" })}
+                {t("resource.heliports.heliports-list-panel.newHeliport")}
               </Button>
             )}
           </div>
@@ -173,7 +173,7 @@ export function HeliportsListPanel({
                 data-testid="heliport-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">{t({ ko: "헬기장 불러오는 중…", en: "Loading heliports…" })}</p>
+                <p className="text-sm">{t("resource.heliports.heliports-list-panel.loadingHeliports")}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -183,7 +183,7 @@ export function HeliportsListPanel({
                 data-testid="heliport-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load heliport list." })}</p>
+                <p className="text-sm mb-3">{t("resource.heliports.heliports-list-panel.failedToLoadHeliport")}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
                     {t(L.retry)}
@@ -198,7 +198,7 @@ export function HeliportsListPanel({
                 data-testid="heliport-empty"
               >
                 <MapPin className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t({ ko: "헬기장이 없습니다", en: "No heliports found" })}</p>
+                <p className="text-sm">{t("resource.heliports.heliports-list-panel.noHeliportsFound")}</p>
               </div>
             </Card>
           ) : viewMode === "card" ? (

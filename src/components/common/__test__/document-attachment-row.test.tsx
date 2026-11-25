@@ -16,9 +16,9 @@ const PROPS = {
   documentKey: "HL1001",
   docType: "noise-certificate" as const,
   Icon: ShieldCheck,
-  title: { ko: "소음증명서", en: "Noise Cert." },
-  emptyMessage: { ko: "없습니다", en: "No files attached." },
-  uploadErrorMessage: { ko: "실패", en: "Upload failed" },
+  title: { key: "fleet-schedule.fleet-schedule-detail-panel.title_3" } as const,
+  emptyMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.emptyMessage_3" } as const,
+  uploadErrorMessage: { key: "fleet-schedule.fleet-schedule-detail-panel.uploadErrorMessage_3" } as const,
   testIdPrefix: "fleet-noise",
 };
 
@@ -54,7 +54,7 @@ describe("DocumentAttachmentRow", () => {
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Upload PDF")).toBeInTheDocument();
-    expect(screen.getByText("No files attached.")).toBeInTheDocument();
+    expect(screen.getByText("No noise certificate PDFs attached.")).toBeInTheDocument();
   });
 
   test("다시 클릭하면 접힌다", () => {

@@ -21,7 +21,7 @@ describe("metarCandidates — 브리핑 METAR 조회 관측소 후보", () => {
     // 수원 비행장 인근 좌표
     const list = [hp({ heliportCode: "SWX", latitude: 37.25, longitude: 127.01 })];
     const c = metarCandidates("SWX", list);
-    expect(c[0]).toEqual({ icao: "RKSW", nearby: true, label: "수원" });
+    expect(c[0]).toEqual({ icao: "RKSW", nearby: true, label: { key: "lib.metar-station.rksw" } });
     expect(c).toHaveLength(3);
     expect(c.every((x) => x.nearby)).toBe(true);
   });

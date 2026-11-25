@@ -9,10 +9,14 @@ import {
 import { DayButton, DayPicker, getDefaultClassNames } from 'react-day-picker'
 import { ko } from 'date-fns/locale/ko'
 import { enUS } from 'date-fns/locale/en-US'
+import { ja } from 'date-fns/locale/ja'
 
 import { cn } from '@/lib/utils'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { useLanguage } from '@/components/layout/language-provider'
+import { useLanguage, type Lang } from '@/components/layout/language-provider'
+import type { Locale } from 'date-fns'
+
+const DATE_FNS_LOCALE: Record<Lang, Locale> = { ko, en: enUS, ja }
 
 function Calendar({
   className,
@@ -33,7 +37,7 @@ function Calendar({
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      locale={locale ?? (lang === 'ko' ? ko : enUS)}
+      locale={locale ?? DATE_FNS_LOCALE[lang]}
       className={cn(
         'bg-background group/calendar p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent',
         String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,

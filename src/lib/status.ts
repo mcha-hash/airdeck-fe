@@ -1,3 +1,4 @@
+import type { Msg } from "@/lib/i18n";
 import type { ElementType } from "react";
 import {
   CheckCircle,
@@ -9,7 +10,7 @@ import {
 } from "lucide-react";
 
 // 한영 번역 맵 타입
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 export interface StatusConfig {
   label: string | LangMap;
@@ -45,32 +46,32 @@ export function getTimelineBarClass(
 // Schedule: UPPERCASE 키 (사용처는 .toUpperCase() 로 정규화하여 조회)
 export const SCHEDULE_STATUS: Record<string, StatusConfig> = {
   PENDING: {
-    label: { ko: "대기", en: "PENDING" },
+    label: { key: "lib.status.label" },
     // 경고·주의(대기/지연 임박)
     color: "bg-warning/10 text-warning border-warning/20",
   },
   PLANNED: {
-    label: { ko: "계획", en: "PLANNED" },
+    label: { key: "lib.status.label_2" },
     // 중립·계획
     color: "bg-muted text-muted-foreground border-muted",
   },
   CONFIRMED: {
-    label: { ko: "확정", en: "CONFIRMED" },
+    label: { key: "lib.status.label_3" },
     // 운항 확정 → info
     color: "bg-info/10 text-info border-info/20",
   },
   IN_FLIGHT: {
-    label: { ko: "운항 중", en: "IN FLIGHT" },
+    label: { key: "lib.status.label_4" },
     // 정상 운항 중
     color: "bg-success/10 text-success border-success/20",
   },
   FINISHED: {
-    label: { ko: "완료", en: "FINISHED" },
+    label: { key: "lib.status.label_5" },
     // 완료/FINISHED — 카테고리 purple 유지
     color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
   },
   CANCELED: {
-    label: { ko: "취소", en: "CANCELED" },
+    label: { key: "lib.status.label_6" },
     // 취소·오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
@@ -79,31 +80,31 @@ export const SCHEDULE_STATUS: Record<string, StatusConfig> = {
 // Fleet: UPPERCASE_SNAKE 키 + icon
 export const FLEET_STATUS: Record<string, StatusConfig> = {
   AVAILABLE: {
-    label: { ko: "가용", en: "AVAILABLE" },
+    label: { key: "lib.status.label_7" },
     // 가용=정상
     color: "bg-success/10 text-success border-success/20",
     icon: CheckCircle,
   },
   IN_FLIGHT: {
-    label: { ko: "운항 중", en: "IN FLIGHT" },
+    label: { key: "lib.status.label_4" },
     // 항공기 상태 카테고리 — 파란색 유지
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
     icon: Plane,
   },
   MAINTENANCE: {
-    label: { ko: "정비", en: "MAINTENANCE" },
+    label: { key: "lib.status.label_8" },
     // 정비 카테고리 유형 분류 — 유지
     color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20 dark:bg-yellow-500/20 dark:text-yellow-400 dark:border-yellow-500/30",
     icon: Wrench,
   },
   GROUNDED: {
-    label: { ko: "운항정지", en: "GROUNDED" },
+    label: { key: "lib.status.label_9" },
     // 위험·운항정지
     color: "bg-destructive/10 text-destructive border-destructive/20",
     icon: ShieldAlert,
   },
   RETIRED: {
-    label: { ko: "퇴역", en: "RETIRED" },
+    label: { key: "lib.status.label_10" },
     // 비활성·종료
     color: "bg-muted text-muted-foreground border-muted",
     icon: Archive,
@@ -113,27 +114,27 @@ export const FLEET_STATUS: Record<string, StatusConfig> = {
 // Reservation Status: UPPERCASE 키 — ERD v2.0.0 5단계 (style-guide §3 기준)
 export const RESERVATION_STATUS: Record<string, StatusConfig> = {
   DRAFT: {
-    label: { ko: "작성 중", en: "DRAFT" },
+    label: { key: "lib.status.label_11" },
     // 중립·초안
     color: "bg-muted text-muted-foreground border-muted",
   },
   CONFIRMED: {
-    label: { ko: "확정", en: "CONFIRMED" },
+    label: { key: "lib.status.label_3" },
     // 확정=정상·성공
     color: "bg-success/10 text-success border-success/20",
   },
   EXECUTING: {
-    label: { ko: "실행 중", en: "EXECUTING" },
+    label: { key: "lib.status.label_12" },
     // 프로세스 진행 카테고리 — 파란색 유지
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   COMPLETED: {
-    label: { ko: "완료", en: "COMPLETED" },
+    label: { key: "lib.status.label_13" },
     // 완료 — 카테고리 purple 유지
     color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
   },
   CANCELED: {
-    label: { ko: "취소", en: "CANCELED" },
+    label: { key: "lib.status.label_6" },
     // 취소·오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
@@ -142,31 +143,31 @@ export const RESERVATION_STATUS: Record<string, StatusConfig> = {
 // Reservation Purpose: UPPERCASE 키 — 기존 반투명 그대로 유지
 export const RESERVATION_PURPOSE: Record<string, StatusConfig> = {
   VIP: {
-    label: { ko: "VIP", en: "VIP" },
+    label: { key: "lib.status.label_14" },
     color: "bg-lime-500/5 text-lime-600 border-lime-500/30 dark:bg-lime-500/15 dark:text-lime-400 dark:border-lime-500/30",
   },
   MEDICAL: {
-    label: { ko: "의료", en: "MEDICAL" },
+    label: { key: "lib.status.label_15" },
     color: "bg-pink-500/5 text-pink-600 border-pink-500/30 dark:bg-pink-500/15 dark:text-pink-400 dark:border-pink-500/30",
   },
   CARGO: {
-    label: { ko: "화물", en: "CARGO" },
+    label: { key: "lib.status.label_16" },
     color: "bg-amber-500/5 text-amber-600 border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-400 dark:border-amber-500/30",
   },
   SURVEY: {
-    label: { ko: "측량", en: "SURVEY" },
+    label: { key: "lib.status.label_17" },
     color: "bg-green-500/5 text-green-600 border-green-500/30 dark:bg-green-500/15 dark:text-green-400 dark:border-green-500/30",
   },
   TRAINING: {
-    label: { ko: "훈련", en: "TRAINING" },
+    label: { key: "lib.status.label_18" },
     color: "bg-blue-500/5 text-blue-600 border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/30",
   },
   CHARTER: {
-    label: { ko: "전세", en: "CHARTER" },
+    label: { key: "lib.status.label_19" },
     color: "bg-purple-500/5 text-purple-600 border-purple-500/30 dark:bg-purple-500/15 dark:text-purple-400 dark:border-purple-500/30",
   },
   EMERGENCY: {
-    label: { ko: "긴급", en: "EMERGENCY" },
+    label: { key: "lib.status.label_20" },
     // 운항 목적 카테고리 분류 — 유지
     color: "bg-red-500/5 text-red-600 border-red-500/30 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/30",
   },
@@ -175,12 +176,12 @@ export const RESERVATION_PURPOSE: Record<string, StatusConfig> = {
 // Passenger: UPPERCASE (ACTIVE/INACTIVE 는 색만으로 구분 — 아이콘 없이 status 배지 톤 통일)
 export const PASSENGER_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "활성", en: "ACTIVE" },
+    label: { key: "lib.status.label_21" },
     // 활성=정상
     color: "bg-success/10 text-success border-success/20",
   },
   INACTIVE: {
-    label: { ko: "비활성", en: "INACTIVE" },
+    label: { key: "lib.status.label_22" },
     // 비활성=중립
     color: "bg-muted text-muted-foreground border-muted",
   },
@@ -190,27 +191,27 @@ export const PASSENGER_STATUS: Record<string, StatusConfig> = {
 // BE OpenAPI 의 boardingStatus enum 과 일치 — BOOKED / CHECKED_IN / BOARDED / NO_SHOW / CANCELED.
 export const PASSENGER_BOARDING_STATUS: Record<string, StatusConfig> = {
   BOOKED: {
-    label: { ko: "예약", en: "BOOKED" },
+    label: { key: "lib.status.label_23" },
     // 중립·대기
     color: "bg-muted text-muted-foreground border-muted",
   },
   CHECKED_IN: {
-    label: { ko: "체크인", en: "CHECKED IN" },
+    label: { key: "lib.status.label_24" },
     // 탑승 진행 단계 카테고리 — 파란색 유지
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   BOARDED: {
-    label: { ko: "탑승", en: "BOARDED" },
+    label: { key: "lib.status.label_25" },
     // 탑승 완료=정상
     color: "bg-success/10 text-success border-success/20",
   },
   NO_SHOW: {
-    label: { ko: "미탑승", en: "NO SHOW" },
+    label: { key: "lib.status.label_26" },
     // 미탑승=오류·위험
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
   CANCELED: {
-    label: { ko: "취소", en: "CANCELED" },
+    label: { key: "lib.status.label_6" },
     // 취소·중립
     color: "bg-muted text-muted-foreground border-muted",
   },
@@ -219,12 +220,12 @@ export const PASSENGER_BOARDING_STATUS: Record<string, StatusConfig> = {
 // Heliport: UPPERCASE
 export const HELIPORT_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "활성", en: "ACTIVE" },
+    label: { key: "lib.status.label_21" },
     // 활성=정상
     color: "bg-success/10 text-success border-success/20",
   },
   INACTIVE: {
-    label: { ko: "비활성", en: "INACTIVE" },
+    label: { key: "lib.status.label_22" },
     // 비활성=중립
     color: "bg-muted text-muted-foreground border-muted",
   },
@@ -233,12 +234,12 @@ export const HELIPORT_STATUS: Record<string, StatusConfig> = {
 // Crew: UPPERCASE (ACTIVE/INACTIVE 는 색만으로 구분 — 아이콘 없이 status 배지 톤 통일)
 export const CREW_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "활성", en: "ACTIVE" },
+    label: { key: "lib.status.label_21" },
     // 활성=정상
     color: "bg-success/10 text-success border-success/20",
   },
   INACTIVE: {
-    label: { ko: "비활성", en: "INACTIVE" },
+    label: { key: "lib.status.label_22" },
     // 비활성=중립
     color: "bg-muted text-muted-foreground border-muted",
   },
@@ -247,12 +248,12 @@ export const CREW_STATUS: Record<string, StatusConfig> = {
 // Company: UPPERCASE
 export const COMPANY_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "활성", en: "ACTIVE" },
+    label: { key: "lib.status.label_21" },
     // 활성=정상
     color: "bg-success/10 text-success border-success/20",
   },
   INACTIVE: {
-    label: { ko: "비활성", en: "INACTIVE" },
+    label: { key: "lib.status.label_22" },
     // 비활성=중립
     color: "bg-muted text-muted-foreground border-muted",
   },
@@ -261,27 +262,27 @@ export const COMPANY_STATUS: Record<string, StatusConfig> = {
 // Event log severity: UPPERCASE
 export const EVENT_SEVERITY: Record<string, StatusConfig> = {
   INFO: {
-    label: { ko: "정보", en: "INFO" },
+    label: { key: "lib.status.label_27" },
     // 정보 의미
     color: "bg-info/10 text-info border-info/20",
   },
   WARNING: {
-    label: { ko: "경고", en: "WARNING" },
+    label: { key: "lib.status.label_28" },
     // 경고 의미
     color: "bg-warning/10 text-warning border-warning/20",
   },
   ERROR: {
-    label: { ko: "오류", en: "ERROR" },
+    label: { key: "lib.status.label_29" },
     // 오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
   CRITICAL: {
-    label: { ko: "심각", en: "CRITICAL" },
+    label: { key: "lib.status.label_30" },
     // 심각=오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
   DEBUG: {
-    label: { ko: "디버그", en: "DEBUG" },
+    label: { key: "lib.status.label_31" },
     // 중립·디버그
     color: "bg-muted text-muted-foreground border-muted",
   },
@@ -293,27 +294,27 @@ export const EVENT_SEVERITY: Record<string, StatusConfig> = {
 // Company.category — BE enum 미확정 (자유 string). ComboboxHybrid 에서 자유 입력도 허용.
 export const COMPANY_CATEGORY: Record<string, StatusConfig> = {
   CHARTER: {
-    label: { ko: "전세", en: "Charter" },
+    label: { key: "lib.status.label_32" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   MAINTENANCE: {
-    label: { ko: "정비", en: "Maintenance" },
+    label: { key: "lib.status.label_33" },
     color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
   },
   FUEL: {
-    label: { ko: "연료", en: "Fuel" },
+    label: { key: "lib.status.label_34" },
     color: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30",
   },
   GOVERNMENT: {
-    label: { ko: "정부", en: "Government" },
+    label: { key: "lib.status.label_35" },
     color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
   },
   MEDICAL: {
-    label: { ko: "의료", en: "Medical" },
+    label: { key: "lib.status.label_36" },
     color: "bg-pink-500/10 text-pink-600 border-pink-500/20 dark:bg-pink-500/20 dark:text-pink-400 dark:border-pink-500/30",
   },
   OTHER: {
-    label: { ko: "기타", en: "Other" },
+    label: { key: "lib.status.label_37" },
     // 기타·fallback=중립
     color: "bg-muted text-muted-foreground border-muted",
   },
@@ -322,16 +323,16 @@ export const COMPANY_CATEGORY: Record<string, StatusConfig> = {
 // Aircraft.aircraftType — BE enum 미확정
 export const AIRCRAFT_TYPE: Record<string, StatusConfig> = {
   HELICOPTER: {
-    label: { ko: "헬리콥터", en: "Helicopter" },
+    label: { key: "lib.status.label_38" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   FIXED_WING: {
-    label: { ko: "고정익", en: "Fixed Wing" },
+    label: { key: "lib.status.label_39" },
     // 항공기 유형 분류 — 카테고리 green 유지
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
   },
   UAV: {
-    label: { ko: "무인기", en: "UAV" },
+    label: { key: "lib.status.label_40" },
     color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
   },
 };
@@ -340,11 +341,11 @@ export const AIRCRAFT_TYPE: Record<string, StatusConfig> = {
 // BE customer_passenger.gender 는 단일 문자 코드 "M" / "F" 자연키.
 export const PASSENGER_GENDER: Record<string, StatusConfig> = {
   M: {
-    label: { ko: "남성", en: "Male" },
+    label: { key: "lib.status.label_41" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   F: {
-    label: { ko: "여성", en: "Female" },
+    label: { key: "lib.status.label_42" },
     color: "bg-pink-500/10 text-pink-600 border-pink-500/20 dark:bg-pink-500/20 dark:text-pink-400 dark:border-pink-500/30",
   },
 };
@@ -352,11 +353,11 @@ export const PASSENGER_GENDER: Record<string, StatusConfig> = {
 // Passenger.internalExternal
 export const PASSENGER_INTERNAL_EXTERNAL: Record<string, StatusConfig> = {
   INTERNAL: {
-    label: { ko: "내부", en: "Internal" },
+    label: { key: "lib.status.label_43" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   EXTERNAL: {
-    label: { ko: "외부", en: "External" },
+    label: { key: "lib.status.label_44" },
     color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
   },
 };
@@ -364,20 +365,20 @@ export const PASSENGER_INTERNAL_EXTERNAL: Record<string, StatusConfig> = {
 // Passenger.idType
 export const PASSENGER_ID_TYPE: Record<string, StatusConfig> = {
   RRN: {
-    label: { ko: "주민등록번호", en: "RRN" },
+    label: { key: "lib.status.label_45" },
     // ID 유형 중립 분류
     color: "bg-muted text-muted-foreground border-muted",
   },
   PASSPORT: {
-    label: { ko: "여권", en: "Passport" },
+    label: { key: "lib.status.label_46" },
     color: "bg-muted text-muted-foreground border-muted",
   },
   DRIVER_LICENSE: {
-    label: { ko: "운전면허", en: "Driver License" },
+    label: { key: "lib.status.label_47" },
     color: "bg-muted text-muted-foreground border-muted",
   },
   OTHER: {
-    label: { ko: "기타", en: "Other" },
+    label: { key: "lib.status.label_37" },
     color: "bg-muted text-muted-foreground border-muted",
   },
 };
@@ -386,16 +387,16 @@ export const PASSENGER_ID_TYPE: Record<string, StatusConfig> = {
 // v0.104: 이전 PIC/SIC/MECHANIC 폐기. role 은 이 3종만 운영 (S/T/H/O 는 역할이 아니라 MISSION_TYPE).
 export const CREW_ROLE: Record<string, StatusConfig> = {
   C: {
-    label: { ko: "기장", en: "Captain" },
+    label: { key: "lib.status.label_48" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   F: {
-    label: { ko: "부기장", en: "First Officer" },
+    label: { key: "lib.status.label_49" },
     // 역할 분류 — 카테고리 green 유지
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
   },
   DISP: {
-    label: { ko: "운항관리사", en: "Dispatcher" },
+    label: { key: "lib.status.label_50" },
     color: "bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30",
   },
 };
@@ -404,34 +405,34 @@ export const CREW_ROLE: Record<string, StatusConfig> = {
 // crew_member.availableMission 은 이 코드들 중에서 선택, 배정 시 mission 은 해당 승무원 availableMission 으로 제한.
 export const MISSION_TYPE: Record<string, StatusConfig> = {
   C: {
-    label: { ko: "기장", en: "Captain" },
+    label: { key: "lib.status.label_48" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   F: {
-    label: { ko: "부기장", en: "First Officer" },
+    label: { key: "lib.status.label_49" },
     // 역할 분류 — 카테고리 green 유지
     color: "bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30",
   },
   S: {
-    label: { ko: "학생", en: "Student" },
+    label: { key: "lib.status.label_51" },
     color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
   },
   T: {
-    label: { ko: "교관", en: "Instructor" },
+    label: { key: "lib.status.label_52" },
     color: "bg-violet-500/10 text-violet-600 border-violet-500/20 dark:bg-violet-500/20 dark:text-violet-400 dark:border-violet-500/30",
   },
   H: {
-    label: { ko: "심사관", en: "Examiner" },
+    label: { key: "lib.status.label_53" },
     // 역할 분류 — 카테고리 rose 유지
     color: "bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-400 dark:border-rose-500/30",
   },
   O: {
-    label: { ko: "관찰자", en: "Observer" },
+    label: { key: "lib.status.label_54" },
     // 역할 분류 — 카테고리 slate 유지
     color: "bg-slate-500/10 text-slate-600 border-slate-500/20 dark:bg-slate-500/20 dark:text-slate-400 dark:border-slate-500/30",
   },
   DISP: {
-    label: { ko: "운항관리사", en: "Dispatcher" },
+    label: { key: "lib.status.label_50" },
     color: "bg-cyan-500/10 text-cyan-600 border-cyan-500/20 dark:bg-cyan-500/20 dark:text-cyan-400 dark:border-cyan-500/30",
   },
 };
@@ -439,22 +440,22 @@ export const MISSION_TYPE: Record<string, StatusConfig> = {
 // BriefingSheet.riskLevel — BE enum 미확정 (sync 시점 추정값).
 export const RISK_LEVEL: Record<string, StatusConfig> = {
   LOW: {
-    label: { ko: "낮음", en: "Low" },
+    label: { key: "lib.status.label_55" },
     // 낮음=정상·안전
     color: "bg-success/10 text-success border-success/20",
   },
   MEDIUM: {
-    label: { ko: "보통", en: "Medium" },
+    label: { key: "lib.status.label_56" },
     // 보통 위험=경고
     color: "bg-warning/10 text-warning border-warning/20",
   },
   HIGH: {
-    label: { ko: "높음", en: "High" },
+    label: { key: "lib.status.label_57" },
     // 높음 위험 — 카테고리 orange 유지
     color: "bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30",
   },
   CRITICAL: {
-    label: { ko: "심각", en: "Critical" },
+    label: { key: "lib.status.label_58" },
     // 심각=위험·오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
@@ -464,17 +465,17 @@ export const RISK_LEVEL: Record<string, StatusConfig> = {
 // ko 는 허가 도메인 어휘(유효/만료/취소) 유지 — 엔티티 활성/비활성과 다른 세트.
 export const MILITARY_PERMIT_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "유효", en: "ACTIVE" },
+    label: { key: "lib.status.label_59" },
     // 유효=정상
     color: "bg-success/10 text-success border-success/20",
   },
   EXPIRED: {
-    label: { ko: "만료", en: "EXPIRED" },
+    label: { key: "lib.status.label_60" },
     // 만료=경고
     color: "bg-warning/10 text-warning border-warning/20",
   },
   REVOKED: {
-    label: { ko: "취소", en: "REVOKED" },
+    label: { key: "lib.status.label_61" },
     // 취소=오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
@@ -484,11 +485,11 @@ export const MILITARY_PERMIT_STATUS: Record<string, StatusConfig> = {
 // 만료(amber)가 아니라 단순 존재 유무라 없음은 중립 톤. 아이콘 없음(활성/비활성 계열 관례).
 export const DOCUMENT_ATTACHMENT_STATUS: Record<string, StatusConfig> = {
   ATTACHED: {
-    label: { ko: "첨부", en: "ATTACHED" },
+    label: { key: "lib.status.label_62" },
     color: "bg-success/10 text-success border-success/20",
   },
   MISSING: {
-    label: { ko: "없음", en: "MISSING" },
+    label: { key: "lib.status.label_63" },
     color: FALLBACK_COLOR,
   },
 };
@@ -497,15 +498,15 @@ export const DOCUMENT_ATTACHMENT_STATUS: Record<string, StatusConfig> = {
 // UNKNOWN 은 장애가 아니라 "기동 후 아직 시도 기록 없음" 이라 중립 톤을 쓴다.
 export const AIP_SOURCE_STATUS: Record<string, StatusConfig> = {
   UP: {
-    label: { ko: "정상", en: "UP" },
+    label: { key: "lib.status.label_64" },
     color: "bg-success/10 text-success border-success/20",
   },
   DOWN: {
-    label: { ko: "장애", en: "DOWN" },
+    label: { key: "lib.status.label_65" },
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
   UNKNOWN: {
-    label: { ko: "미확인", en: "UNKNOWN" },
+    label: { key: "lib.status.label_66" },
     color: FALLBACK_COLOR,
   },
 };
@@ -514,17 +515,17 @@ export const AIP_SOURCE_STATUS: Record<string, StatusConfig> = {
 // OpsClearanceResponse.status 는 string 자유형식 (example: APPROVED). fallback 은 getStatusConfig 가 처리.
 export const OPS_CLEARANCE_STATUS: Record<string, StatusConfig> = {
   ACTIVE: {
-    label: { ko: "유효", en: "ACTIVE" },
+    label: { key: "lib.status.label_59" },
     // 유효=정상
     color: "bg-success/10 text-success border-success/20",
   },
   EXPIRED: {
-    label: { ko: "만료", en: "EXPIRED" },
+    label: { key: "lib.status.label_60" },
     // 만료=경고
     color: "bg-warning/10 text-warning border-warning/20",
   },
   SUSPENDED: {
-    label: { ko: "정지", en: "SUSPENDED" },
+    label: { key: "lib.status.label_67" },
     // 정지=위험·오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },
@@ -535,15 +536,15 @@ export const OPS_CLEARANCE_STATUS: Record<string, StatusConfig> = {
 // 존 코드(FWD/MID/AFT)는 항공 표준 약어라 양 언어 동일 표기(PAX 약어와 같은 정책).
 export const CABIN_ZONE: Record<string, StatusConfig> = {
   FWD: {
-    label: { ko: "FWD", en: "FWD" },
+    label: { key: "lib.status.label_68" },
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   MID: {
-    label: { ko: "MID", en: "MID" },
+    label: { key: "lib.status.label_69" },
     color: "bg-teal-500/10 text-teal-600 border-teal-500/20 dark:bg-teal-500/20 dark:text-teal-400 dark:border-teal-500/30",
   },
   AFT: {
-    label: { ko: "AFT", en: "AFT" },
+    label: { key: "lib.status.label_70" },
     color: "bg-violet-500/10 text-violet-600 border-violet-500/20 dark:bg-violet-500/20 dark:text-violet-400 dark:border-violet-500/30",
   },
 };
@@ -552,19 +553,19 @@ export const CABIN_ZONE: Record<string, StatusConfig> = {
 // 면허·신검 만료 D-N 패턴과 동일 색계. 파생 로직은 src/lib/crew-currency.ts.
 export const CURRENCY_STATUS: Record<string, StatusConfig> = {
   VALID: {
-    label: { ko: "정상", en: "Current" },
+    label: { key: "lib.status.label_71" },
     // 정상=성공
     color: "bg-success/10 text-success border-success/20",
     icon: CheckCircle,
   },
   WARNING: {
-    label: { ko: "임박", en: "Expiring" },
+    label: { key: "lib.status.label_72" },
     // 임박=경고
     color: "bg-warning/10 text-warning border-warning/20",
     icon: AlertTriangle,
   },
   EXPIRED: {
-    label: { ko: "만료", en: "Expired" },
+    label: { key: "lib.status.label_73" },
     // 만료=오류
     color: "bg-destructive/10 text-destructive border-destructive/20",
     icon: ShieldAlert,
@@ -573,7 +574,7 @@ export const CURRENCY_STATUS: Record<string, StatusConfig> = {
 
 // LangMap | string 라벨을 현재 언어 텍스트로 풀어주는 헬퍼. SelectItem 등 raw 텍스트 필요 시 사용.
 // (t 는 useLanguage().t — 컴포넌트에서 직접 전달)
-type LangMap_ = { ko: string; en: string };
+type LangMap_ = Msg;
 export function statusLabel(
   t: (m: LangMap_) => string,
   label: string | LangMap_,
@@ -584,22 +585,22 @@ export function statusLabel(
 // TransactionLog.action — HTTP method 기반 (POST/PUT/PATCH/DELETE)
 export const TRANSACTION_ACTION: Record<string, StatusConfig> = {
   POST: {
-    label: { ko: "생성", en: "POST" },
+    label: { key: "lib.status.label_74" },
     // 생성=성공·diff추가
     color: "bg-success/10 text-success border-success/20",
   },
   PUT: {
-    label: { ko: "전체수정", en: "PUT" },
+    label: { key: "lib.status.label_75" },
     // HTTP method 카테고리 — 파란색 유지
     color: "bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30",
   },
   PATCH: {
-    label: { ko: "부분수정", en: "PATCH" },
+    label: { key: "lib.status.label_76" },
     // HTTP method 카테고리 — amber 유지
     color: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30",
   },
   DELETE: {
-    label: { ko: "삭제", en: "DELETE" },
+    label: { key: "lib.status.label_77" },
     // 삭제=오류·diff제거
     color: "bg-destructive/10 text-destructive border-destructive/20",
   },

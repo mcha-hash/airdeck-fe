@@ -44,7 +44,7 @@ function ExpiryStatusBadge({ row }: { row: ClearanceRow }) {
         variant="outline"
         className="text-xs h-5 bg-destructive/10 text-destructive border-destructive/20"
       >
-        {t({ ko: "만료됨", en: "EXPIRED" })}
+        {t("resource.heliport-clearances.heliport-clearances-list-panel.expired")}
       </Badge>
     );
   }
@@ -64,7 +64,7 @@ function ExpiryStatusBadge({ row }: { row: ClearanceRow }) {
         variant="outline"
         className="text-xs h-5 bg-success/10 text-success border-success/20"
       >
-        {t({ ko: "유효", en: "VALID" })}
+        {t("resource.heliport-clearances.heliport-clearances-list-panel.valid")}
       </Badge>
     );
   }
@@ -83,7 +83,7 @@ export function HeliportClearancesListPanel({
 
   const columns: ColumnDef<ClearanceRow>[] = [
     {
-      header: t({ ko: "헬리포트", en: "Heliport" }),
+      header: t("resource.heliport-clearances.heliport-clearances-list-panel.heliport"),
       cell: (r) => (
         <div className="flex flex-col items-center">
           <span className="text-sm">{r.heliportName ?? r.heliportId ?? "-"}</span>
@@ -96,20 +96,20 @@ export function HeliportClearancesListPanel({
       ),
     },
     {
-      header: t({ ko: "허가 유형", en: "Type" }),
+      header: t("resource.heliport-clearances.heliport-clearances-list-panel.type"),
       cell: (r) => r.clearanceType ?? "-",
     },
     {
-      header: t({ ko: "허가번호", en: "Clearance No" }),
+      header: t("resource.heliport-clearances.heliport-clearances-list-panel.clearanceNo"),
       cell: (r) => r.clearanceNo ?? "-",
       cellClassName: "font-mono",
     },
     {
-      header: t({ ko: "발급처", en: "Issuer" }),
+      header: t("resource.heliport-clearances.heliport-clearances-list-panel.issuer"),
       cell: (r) => r.issuerCompany ?? "-",
     },
     {
-      header: t({ ko: "유효기간", en: "Valid Period" }),
+      header: t("resource.heliport-clearances.heliport-clearances-list-panel.validPeriod"),
       cell: (r) =>
         r.validFrom || r.validTo
           ? `${r.validFrom ?? "—"} ~ ${r.validTo ?? "—"}`
@@ -128,7 +128,7 @@ export function HeliportClearancesListPanel({
         <HeliportClearancesFilters onFilter={onFilter} />
         <div className="text-xs text-muted-foreground">
           {!isLoading && !isError
-            ? t({ ko: `총 ${rows.length}건`, en: `${rows.length} total` })
+            ? t("resource.heliport-clearances.heliport-clearances-list-panel.rowscountTotal", { rowsCount: rows.length })
             : ""}
         </div>
       </div>
@@ -140,7 +140,7 @@ export function HeliportClearancesListPanel({
               <div className="text-center text-muted-foreground">
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
                 <p className="text-sm">
-                  {t({ ko: "허가 불러오는 중…", en: "Loading clearances…" })}
+                  {t("resource.heliport-clearances.heliport-clearances-list-panel.loadingClearances")}
                 </p>
               </div>
             </Card>
@@ -149,10 +149,7 @@ export function HeliportClearancesListPanel({
               <div className="text-center text-muted-foreground">
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({
-                    ko: "목록을 불러오지 못했습니다.",
-                    en: "Failed to load clearance list.",
-                  })}
+                  {t("resource.heliport-clearances.heliport-clearances-list-panel.failedToLoadClearance")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -166,7 +163,7 @@ export function HeliportClearancesListPanel({
               <div className="text-center text-muted-foreground">
                 <EmptyIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({ ko: "등록된 허가가 없습니다", en: "No clearances found" })}
+                  {t("resource.heliport-clearances.heliport-clearances-list-panel.noClearancesFound")}
                 </p>
               </div>
             </Card>

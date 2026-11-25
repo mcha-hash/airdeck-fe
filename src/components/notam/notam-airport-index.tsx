@@ -45,7 +45,7 @@ export function NotamAirportIndex({
     >
       <div className="flex-none text-xs text-muted-foreground">
         {!isLoading && !isError
-          ? t({ ko: `공항 ${airports.length}개`, en: `${airports.length} airports` })
+          ? t("notam.notam-airport-index.airportscountAirports", { airportsCount: airports.length })
           : ""}
       </div>
 
@@ -59,7 +59,7 @@ export function NotamAirportIndex({
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
                 <p className="text-sm">
-                  {t({ ko: "NOTAM 불러오는 중…", en: "Loading NOTAMs…" })}
+                  {t("notam.notam-airport-index.loadingNotams")}
                 </p>
               </div>
             </Card>
@@ -71,7 +71,7 @@ export function NotamAirportIndex({
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({ ko: "NOTAM을 불러오지 못했습니다.", en: "Failed to load NOTAMs." })}
+                  {t("notam.notam-airport-index.failedToLoadNotams")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -88,7 +88,7 @@ export function NotamAirportIndex({
               >
                 <MapPin className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({ ko: "표시할 공항이 없습니다", en: "No airports found" })}
+                  {t("notam.notam-airport-index.noAirportsFound")}
                 </p>
               </div>
             </Card>
@@ -119,10 +119,7 @@ export function NotamAirportIndex({
                   )}
                   title={
                     a.warnCount > 0
-                      ? t({
-                          ko: `경고 ${a.warnCount}건 포함`,
-                          en: `includes ${a.warnCount} warning`,
-                        })
+                      ? t("notam.notam-airport-index.includesWarncountWarning", { warnCount: a.warnCount })
                       : undefined
                   }
                 >

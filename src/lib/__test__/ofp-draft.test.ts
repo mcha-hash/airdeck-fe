@@ -70,7 +70,7 @@ describe("buildOfpDraft — BE 기체 마스터 보충", () => {
     expect(draft.dewKg).toBe(4200);
     expect(draft.mtowKg).toBe(6800);
     expect(draft.sowKg).toBeGreaterThan(4200);
-    expect(() => draftToCalcInput(draft)).not.toThrow();
+    expect(() => draftToCalcInput(draft, "ko")).not.toThrow();
   });
 
   test("W&B 마스터에 있는 등록기호는 기체 마스터가 아닌 W&B 실측값을 쓴다", () => {
@@ -115,12 +115,12 @@ describe("buildOfpDraft — 정상 등록기호 (회귀 방지)", () => {
 describe("draftToCalcInput — 기체 제원 미확정 시 계산 차단", () => {
   test("dewKg/mtowKg 가 undefined 인 드래프트는 예외를 던진다 (NaN·0 전파 금지)", () => {
     const draft = buildOfpDraft([mkSchedule({ aircraftId: "HL0000" })]);
-    expect(() => draftToCalcInput(draft)).toThrow();
+    expect(() => draftToCalcInput(draft, "ko")).toThrow();
   });
 
   test("정상 등록기호 드래프트는 예외 없이 OfpCalcInput 을 반환한다", () => {
     const draft = buildOfpDraft([mkSchedule({ aircraftId: "HL9610" })]);
-    const input = draftToCalcInput(draft);
+    const input = draftToCalcInput(draft, "ko");
     expect(input.sowKg).toBe(draft.sowKg);
     expect(input.mtowKg).toBe(6400);
   });

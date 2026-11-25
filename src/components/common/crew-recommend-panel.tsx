@@ -89,19 +89,16 @@ export function CrewRecommendPanel({
     <div className={compact ? "space-y-2" : "space-y-3"}>
       <div className={cn("space-y-1.5", !compact && "mx-1")}>
         <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {t({
-            ko: `${missionLabel} 후보 (${list.length})`,
-            en: `${missionLabel} Candidates (${list.length})`,
-          })}
+          {t("common.crew-recommend-panel.missionlabelCandidatesListcount", { missionLabel, listCount: list.length })}
         </h4>
 
         {isAlreadyAssigned ? (
           <p className="text-xs text-muted-foreground px-1">
-            {t({ ko: "이미 배정됨", en: "Already assigned" })}
+            {t("common.crew-recommend-panel.alreadyAssigned")}
           </p>
         ) : list.length === 0 ? (
           <p className="text-xs text-muted-foreground px-1">
-            {t({ ko: "배정 가능한 후보 없음", en: "No eligible candidates" })}
+            {t("common.crew-recommend-panel.noEligibleCandidates")}
           </p>
         ) : (
           <ul className="space-y-1">
@@ -116,7 +113,7 @@ export function CrewRecommendPanel({
               if (candidate.busy) {
                 badges.push(
                   <span key="busy" className={badgeClass("warning")}>
-                    ⚠ {t({ ko: "시간대 겹침", en: "Time conflict" })}
+                    ⚠ {t("common.crew-recommend-panel.timeConflict")}
                   </span>,
                 );
               }
@@ -127,7 +124,7 @@ export function CrewRecommendPanel({
                 if (diff != null && diff <= 14 && diff >= 0) {
                   badges.push(
                     <span key="license" className={badgeClass("warning")}>
-                      ⚠ {t({ ko: "라이선스", en: "License" })} D-{diff}
+                      ⚠ {t("common.crew-recommend-panel.license")} D-{diff}
                     </span>,
                   );
                 }
@@ -139,7 +136,7 @@ export function CrewRecommendPanel({
                 if (diff != null && diff <= 14 && diff >= 0) {
                   badges.push(
                     <span key="medical" className={badgeClass("warning")}>
-                      ⚠ {t({ ko: "신검", en: "Medical" })} D-{diff}
+                      ⚠ {t("common.crew-recommend-panel.medical")} D-{diff}
                     </span>,
                   );
                 }
@@ -152,7 +149,7 @@ export function CrewRecommendPanel({
               if (hasPairingBlock) {
                 badges.push(
                   <span key="hatecrew" className={badgeClass("destructive")}>
-                    ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
+                    ⚠ {t("common.crew-recommend-panel.pairingBlocked")}
                   </span>,
                 );
               }
@@ -260,7 +257,7 @@ export function CrewRecommendPanel({
             })}
             {overflow > 0 && (
               <li className="px-1 text-xs text-muted-foreground">
-                {t({ ko: `+${overflow}명 더`, en: `+${overflow} more` })}
+                {t("common.crew-recommend-panel.overflowMore", { overflow })}
               </li>
             )}
           </ul>

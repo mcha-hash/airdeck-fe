@@ -29,17 +29,14 @@ export default function DocumentationLayout({
     <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
       <div className="text-center text-muted-foreground">
         <p className="text-sm font-medium mb-2">
-          {t({ ko: "선택된 항목 없음", en: "No item selected" })}
+          {t("documentation.layout.noItemSelected")}
         </p>
         <p className="text-xs mb-4">
-          {t({
-            ko: "목록에서 항목을 선택하여 상세를 확인하세요",
-            en: "Select an item from the list to view details",
-          })}
+          {t("documentation.layout.selectAnItemFrom")}
         </p>
         <Button onClick={handleCreate} variant="outline" size="sm">
           <Plus className="mr-2 h-4 w-4" />
-          {t({ ko: "새 문서 등록", en: "Create New Document" })}
+          {t("documentation.layout.createNewDocument")}
         </Button>
       </div>
     </div>
@@ -55,7 +52,7 @@ export default function DocumentationLayout({
             onClick={() => setRightPanel(null)}
           >
             <ChevronLeft className="h-4 w-4 mr-1" />
-            {t({ ko: "목록", en: "List" })}
+            {t("documentation.layout.list")}
           </Button>
         </div>
       )}
@@ -68,8 +65,8 @@ export default function DocumentationLayout({
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "문서", en: "Document" }}
-        description={{ ko: "운항 관련 문서를 관리합니다", en: "Manage operational documents" }}
+        title={{ key: "documentation.layout.document" }}
+        description={{ key: "documentation.layout.manageOperationalDocuments" }}
       />
       <DocumentSubnav />
       <div className="flex-1 overflow-hidden">

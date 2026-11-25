@@ -218,10 +218,7 @@ export function CrewAssignMiniDialog({
     );
     if (targetRoles.length === 0) {
       toast.info(
-        t({
-          ko: "기장(C)/부기장(F) 좌석이 모두 채워져 있습니다.",
-          en: "Captain (C) and First Officer (F) seats are already filled.",
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.captainCAndFirst"),
       );
       return;
     }
@@ -238,10 +235,7 @@ export function CrewAssignMiniDialog({
 
     if (targetRoles.every((r) => candidatesByRole[r].length === 0)) {
       toast.warning(
-        t({
-          ko: "배정 가능한 후보가 없습니다. (ACTIVE · 역할 매칭 · 면허/신검 유효)",
-          en: "No eligible candidates (ACTIVE · role match · license/medical valid).",
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.noEligibleCandidatesActive"),
       );
       return;
     }
@@ -293,38 +287,27 @@ export function CrewAssignMiniDialog({
     // 결과 요약 toast
     if (picked.length === 0) {
       toast.warning(
-        t({
-          ko: `자동 배정 실패 — 모든 후보가 BE 룰에 의해 거부되었습니다 (같은 날짜 중복 배정 등). 수동 배정으로 진행해 주세요.`,
-          en: `Auto-assign failed — all candidates rejected by BE rules (e.g. same-day duplicate). Use manual assignment.`,
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.autoAssignFailedAll"),
       );
       return;
     }
-    const summaryKo = picked
-      .map(
-        (p) =>
-          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1}개 구간·30일 ${p.recentHours.toFixed(1)}h)`,
-      )
-      .join(", ");
-    const summaryEn = picked
-      .map(
-        (p) =>
-          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1} legs·30d ${p.recentHours.toFixed(1)}h)`,
+    const summary = picked
+      .map((p) =>
+        t("fleet-schedule.crew-assign-mini-dialog.pickSummary", {
+          seat: p.seat,
+          name: p.name,
+          legs: filledLegCountBySeat[p.seat] ?? 1,
+          hours: p.recentHours.toFixed(1),
+        }),
       )
       .join(", ");
     if (rejectedRoles.length > 0) {
       toast.warning(
-        t({
-          ko: `자동 배정: ${summaryKo} (${rejectedRoles.join("/")} 후보 모두 BE 거부 — 수동 확인 필요)`,
-          en: `Auto-assigned: ${summaryEn} (${rejectedRoles.join("/")} all rejected by BE — manual check needed)`,
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.autoAssignedSummaryenP", { summary, roles: rejectedRoles.join("/") }),
       );
     } else {
       toast.success(
-        t({
-          ko: `자동 배정 완료: ${summaryKo}`,
-          en: `Auto-assigned: ${summaryEn}`,
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.autoAssignedSummaryen", { summary }),
       );
     }
   };
@@ -332,19 +315,13 @@ export function CrewAssignMiniDialog({
   const handleAdd = async () => {
     if (!crewId || !mission) {
       toast.error(
-        t({
-          ko: "임무와 승무원을 선택해주세요.",
-          en: "Please select mission and crew.",
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.pleaseSelectMissionAnd"),
       );
       return;
     }
     if (currentMissionTaken) {
       toast.error(
-        t({
-          ko: `${mission} 좌석은 이미 배정되어 있습니다.`,
-          en: `Mission ${mission} (seat) is already assigned.`,
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.missionMissionSeatIs", { mission }),
       );
       return;
     }
@@ -365,19 +342,13 @@ export function CrewAssignMiniDialog({
         const skipped = chainIds.length - targetIds.length;
         if (targetIds.length === 0) {
           toast.info(
-            t({
-              ko: "모든 편에 이미 배정되어 있습니다.",
-              en: "Already assigned to every leg.",
-            }),
+            t("fleet-schedule.crew-assign-mini-dialog.alreadyAssignedToEvery"),
           );
           return;
         }
         const skippedText =
           skipped > 0
-            ? t({
-                ko: ` (${skipped}개 편은 이미 배정되어 있어 건너뜀)`,
-                en: ` (${skipped} legs already assigned, skipped)`,
-              })
+            ? t("fleet-schedule.crew-assign-mini-dialog.skippedLegsAlreadyAssigned", { skipped })
             : "";
         const results = await Promise.allSettled(
           targetIds.map((id) =>
@@ -393,29 +364,20 @@ export function CrewAssignMiniDialog({
         if (ok > 0) {
           toast.success(
             fail === 0
-              ? t({
-                  ko: `연결편 ${ok}개 편에 승무원이 배정되었습니다.${skippedText}`,
-                  en: `Crew assigned to ${ok} connected legs.${skippedText}`,
-                })
-              : t({
-                  ko: `${ok}개 편 배정, ${fail}개 편 실패 (${failedIds.map(legLabel).join(", ")}).`,
-                  en: `${ok} legs assigned, ${fail} failed (${failedIds.map(legLabel).join(", ")}).`,
-                }),
+              ? t("fleet-schedule.crew-assign-mini-dialog.crewAssignedToOk", { ok, skippedText })
+              : t("fleet-schedule.crew-assign-mini-dialog.okLegsAssignedFail", { ok, fail, p: failedIds.map(legLabel).join(", ") }),
           );
           setCrewId("");
         } else {
           toast.error(
-            t({
-              ko: "연결편 승무원 배정에 실패했습니다.",
-              en: "Failed to assign crew to connected legs.",
-            }),
+            t("fleet-schedule.crew-assign-mini-dialog.failedToAssignCrew"),
           );
         }
         return;
       }
       await assignMutation.mutateAsync(body);
       toast.success(
-        t({ ko: "승무원이 배정되었습니다.", en: "Crew assigned." }),
+        t("fleet-schedule.crew-assign-mini-dialog.crewAssigned"),
       );
       setCrewId("");
     } catch (err) {
@@ -440,28 +402,19 @@ export function CrewAssignMiniDialog({
         if (ok > 0) {
           toast.success(
             fail === 0
-              ? t({
-                  ko: "연결편 승무원이 해제되었습니다.",
-                  en: "Crew unassigned from connected legs.",
-                })
-              : t({
-                  ko: `${ok}개 편 해제, ${fail}개 편 실패 (${failedIds.map(legLabel).join(", ")}).`,
-                  en: `${ok} legs unassigned, ${fail} failed (${failedIds.map(legLabel).join(", ")}).`,
-                }),
+              ? t("fleet-schedule.crew-assign-mini-dialog.crewUnassignedFromConnected")
+              : t("fleet-schedule.crew-assign-mini-dialog.okLegsUnassignedFail", { ok, fail, p: failedIds.map(legLabel).join(", ") }),
           );
         } else {
           toast.error(
-            t({
-              ko: "연결편 승무원 해제에 실패했습니다.",
-              en: "Failed to unassign crew from connected legs.",
-            }),
+            t("fleet-schedule.crew-assign-mini-dialog.failedToUnassignCrew"),
           );
         }
         return;
       }
       await removeMutation.mutateAsync(targetCrewId);
       toast.success(
-        t({ ko: "승무원이 해제되었습니다.", en: "Crew unassigned." }),
+        t("fleet-schedule.crew-assign-mini-dialog.crewUnassigned"),
       );
     } catch (err) {
       console.error("[crew-remove-mini] failed", err);
@@ -483,10 +436,7 @@ export function CrewAssignMiniDialog({
       crews.some((c) => (c.mission ?? "").toUpperCase() === recommendMission)
     ) {
       toast.error(
-        t({
-          ko: `${recommendMission} 좌석은 이미 배정되어 있습니다.`,
-          en: `Mission ${recommendMission} is already assigned.`,
-        }),
+        t("fleet-schedule.crew-assign-mini-dialog.missionRecommendmissionIsAlready", { recommendMission }),
       );
       return;
     }
@@ -522,7 +472,7 @@ export function CrewAssignMiniDialog({
       }
       setSelectedRecommend("");
       invalidateChain();
-      toast.success(t({ ko: "배정 완료", en: "Assigned" }));
+      toast.success(t("fleet-schedule.crew-assign-mini-dialog.assigned"));
     } catch (err) {
       console.error(
         `[confirm-recommend] failed ${recommendMission}=${selectedRecommend}`,
@@ -545,7 +495,7 @@ export function CrewAssignMiniDialog({
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
               <DialogTitle className="text-base font-semibold">
-                {t({ ko: "승무원 배정", en: "Crew Assignment" })}
+                {t("fleet-schedule.crew-assign-mini-dialog.crewAssignment")}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 <span className="font-mono font-medium text-foreground">
@@ -572,10 +522,7 @@ export function CrewAssignMiniDialog({
           <div className="flex items-start gap-2 rounded-md border border-info/20 bg-info/10 px-2.5 py-2 text-xs text-info">
             <Link2 className="h-3.5 w-3.5 shrink-0 mt-px" />
             <span className="min-w-0">
-              {t({
-                ko: `연결편 ${chainIds.length}개 구간 — 배정·해제가 전 구간에 적용됩니다.`,
-                en: `Connected trip with ${chainIds.length} legs — assign and unassign apply to all of them.`,
-              })}
+              {t("fleet-schedule.crew-assign-mini-dialog.connectedTripWithChainidscount", { chainIdsCount: chainIds.length })}
             </span>
           </div>
         )}
@@ -590,7 +537,7 @@ export function CrewAssignMiniDialog({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                    {t({ ko: "현재 배정", en: "Assigned" })}
+                    {t("fleet-schedule.crew-assign-mini-dialog.assigned_2")}
                   </h3>
                   <span className="text-xs font-mono text-muted-foreground">
                     ({crews.length})
@@ -605,10 +552,7 @@ export function CrewAssignMiniDialog({
                     className="h-7 text-xs gap-1"
                     onClick={handleAutoAssign}
                     disabled={autoAssigning || assignMutation.isPending}
-                    title={t({
-                      ko: "기장(C)/부기장(F) 빈 자리를 자동으로 채웁니다. BE 가 거부하면 다음 후보로 자동 재시도 (ACTIVE · 면허·신검 유효 · 시간대 비충돌 우선 · 최근 30일 비행시간 적은 순)",
-                      en: "Auto-fill empty Captain (C)/First Officer (F) with silent retry on BE rejection (ACTIVE · license/medical valid · prefer no time conflict · sorted by recent 30d hours asc)",
-                    })}
+                    title={t("fleet-schedule.crew-assign-mini-dialog.autoFillEmptyCaptain")}
                     data-testid="crew-auto-assign-button"
                   >
                     <Wand2
@@ -618,8 +562,8 @@ export function CrewAssignMiniDialog({
                       )}
                     />
                     {autoAssigning
-                      ? t({ ko: "배정 중…", en: "Assigning…" })
-                      : t({ ko: "자동 배정", en: "Auto Assign" })}
+                      ? t("fleet-schedule.crew-assign-mini-dialog.assigning")
+                      : t("fleet-schedule.crew-assign-mini-dialog.autoAssign")}
                   </Button>
                   <Button
                     type="button"
@@ -636,14 +580,11 @@ export function CrewAssignMiniDialog({
                       });
                     }}
                     aria-pressed={showRecommend}
-                    title={t({
-                      ko: "추천 후보를 옆에 펼쳐 비교 후 선택",
-                      en: "Show recommended candidates alongside for comparison",
-                    })}
+                    title={t("fleet-schedule.crew-assign-mini-dialog.showRecommendedCandidatesAlongside")}
                     data-testid="crew-recommend-button"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    {t({ ko: "추천", en: "Recommend" })}
+                    {t("fleet-schedule.crew-assign-mini-dialog.recommend")}
                   </Button>
                 </div>
               </div>
@@ -651,7 +592,7 @@ export function CrewAssignMiniDialog({
                 <div className="flex flex-col items-center gap-2 py-5 text-center text-muted-foreground">
                   <Users className="h-8 w-8 opacity-20" />
                   <p className="text-xs">
-                    {t({ ko: "배정된 승무원 없음", en: "No crew assigned" })}
+                    {t("fleet-schedule.crew-assign-mini-dialog.noCrewAssigned")}
                   </p>
                 </div>
               ) : (
@@ -699,7 +640,7 @@ export function CrewAssignMiniDialog({
                             (removeMutation.isPending &&
                               removeMutation.variables === c.crewId)
                           }
-                          aria-label={t({ ko: "해제", en: "Remove" })}
+                          aria-label={t("fleet-schedule.crew-assign-mini-dialog.remove")}
                         >
                           <X className="h-3.5 w-3.5" />
                         </Button>
@@ -715,7 +656,7 @@ export function CrewAssignMiniDialog({
             {/* 추가 폼 */}
             <section className="space-y-3">
               <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({ ko: "승무원 추가", en: "Add Crew" })}
+                {t("fleet-schedule.crew-assign-mini-dialog.addCrew")}
               </h3>
               <div className="flex flex-col gap-2">
                 <Select
@@ -750,7 +691,7 @@ export function CrewAssignMiniDialog({
                             <span>{statusLabel(t, MISSION_TYPE[k].label)}</span>
                             {taken ? (
                               <span className="text-muted-foreground text-xs">
-                                {t({ ko: "(배정됨)", en: "(assigned)" })}
+                                {t("fleet-schedule.crew-assign-mini-dialog.assigned_3")}
                               </span>
                             ) : null}
                           </span>
@@ -766,10 +707,7 @@ export function CrewAssignMiniDialog({
                   excludeEmployeeNos={assignedKeys}
                   warnEmployeeNos={hatecrewWarnKeys}
                   className="h-9"
-                  placeholder={t({
-                    ko: "수행 가능 승무원 검색",
-                    en: "Search eligible crew",
-                  })}
+                  placeholder={t("fleet-schedule.crew-assign-mini-dialog.searchEligibleCrew")}
                 />
               </div>
               <Button
@@ -780,11 +718,8 @@ export function CrewAssignMiniDialog({
                 className="w-full"
               >
                 {currentMissionTaken
-                  ? t({
-                      ko: `${mission} 좌석 이미 배정됨`,
-                      en: `Mission ${mission} already assigned`,
-                    })
-                  : t({ ko: "추가", en: "Add" })}
+                  ? t("fleet-schedule.crew-assign-mini-dialog.missionMissionAlreadyAssigned", { mission })
+                  : t("fleet-schedule.crew-assign-mini-dialog.add")}
               </Button>
             </section>
           </div>
@@ -793,12 +728,12 @@ export function CrewAssignMiniDialog({
           {showRecommend && (
             <div className="md:border-l md:pl-4 md:flex-1 md:basis-0 min-w-0 shrink-0 flex flex-col min-h-0">
               <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
-                {t({ ko: "추천 후보", en: "Recommendations" })}
+                {t("fleet-schedule.crew-assign-mini-dialog.recommendations")}
               </h3>
               {/* mission Select — ScrollArea 바깥(고정 헤더)에 둬 보더/포커스 링 클리핑 회피 + 스크롤 시 고정 */}
               <div className="flex items-center gap-2 mb-3 px-0.5">
                 <span className="text-xs text-muted-foreground shrink-0">
-                  {t({ ko: "좌석", en: "Mission" })}
+                  {t("fleet-schedule.crew-assign-mini-dialog.mission")}
                 </span>
                 <Select
                   value={recommendMission}
@@ -832,7 +767,7 @@ export function CrewAssignMiniDialog({
                             <span>{statusLabel(t, MISSION_TYPE[k].label)}</span>
                             {taken ? (
                               <span className="text-muted-foreground text-xs">
-                                {t({ ko: "(배정됨)", en: "(assigned)" })}
+                                {t("fleet-schedule.crew-assign-mini-dialog.assigned_3")}
                               </span>
                             ) : null}
                           </span>
@@ -861,8 +796,8 @@ export function CrewAssignMiniDialog({
                   disabled={!selectedRecommend || confirmingRecommend}
                 >
                   {confirmingRecommend
-                    ? t({ ko: "배정 중…", en: "Assigning…" })
-                    : t({ ko: "선택 확정", en: "Assign selected" })}
+                    ? t("fleet-schedule.crew-assign-mini-dialog.assigning")
+                    : t("fleet-schedule.crew-assign-mini-dialog.assignSelected")}
                 </Button>
               </div>
             </div>
@@ -871,7 +806,7 @@ export function CrewAssignMiniDialog({
 
         <DialogFooter className="mt-1">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t({ ko: "닫기", en: "Close" })}
+            {t("fleet-schedule.crew-assign-mini-dialog.close")}
           </Button>
         </DialogFooter>
       </DialogContent>

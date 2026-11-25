@@ -4,6 +4,7 @@ import {
   getVariantByReg,
 } from "../wb-aircraft-data";
 import { kgToLb } from "../wb-calculator";
+import { translate } from "@/lib/i18n";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // getVariant — 등록기호/id 없을 때 조용한 기본값(0) 반환 여부 검증 (안전 핵심)
@@ -88,7 +89,9 @@ describe("AW139_VARIANTS 데이터 무결성", () => {
     "%s: 좌석 수 합계가 variantLabel 인원수와 일치한다",
     (_id, variant) => {
       const seatTotal = variant.seats.fwd + variant.seats.mid + variant.seats.aft;
-      const labelCount = Number(variant.variantLabel.en.match(/^(\d+)/)?.[1]);
+      const labelCount = Number(
+        translate("en", variant.variantLabel).match(/^(\d+)/)?.[1],
+      );
       expect(seatTotal).toBe(labelCount);
     },
   );

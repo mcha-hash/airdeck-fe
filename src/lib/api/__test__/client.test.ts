@@ -229,6 +229,18 @@ describe("api client", () => {
       });
     });
 
+    test("body 가 없으면 권한 안내 문구로 대체 (ja)", async () => {
+      localStorage.setItem("lang", "ja");
+      mockFetchOnce(403, {});
+
+      await expect(
+        request("/api/v1/aircraft", { method: "POST" })
+      ).rejects.toMatchObject({
+        status: 403,
+        message: "この操作を行う権限がありません。管理者にお問い合わせください。",
+      });
+    });
+
     test("HTML 응답도 마크업 대신 권한 안내 문구", async () => {
       localStorage.setItem("lang", "ko");
       mockFetchOnce(403, "<html><body>Forbidden</body></html>", "text/html");

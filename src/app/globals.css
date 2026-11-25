@@ -526,7 +526,7 @@ neutral
 stone*/
 
 /* View Transitions API — 한영 토글 시 앱 전체에 cross-fade 효과.
-   `language-provider.toggleLang` 이 document.startViewTransition 으로 setLang 을 감싸면
+   `language-provider.setLang` 이 document.startViewTransition 으로 setLang 을 감싸면
    브라우저가 자동으로 old/new snapshot 을 cross-fade. 아래는 그 duration·easing 만 통일. */
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root),

@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -47,7 +48,7 @@ type DocGroup = {
 function groupBySchedule(
   docs: Document[],
   scheduleById: Map<string, Schedule>,
-  t: (m: { ko: string; en: string }) => string
+  t: TFn
 ): DocGroup[] {
   const map = new Map<string, Document[]>();
   for (const doc of docs) {
@@ -63,7 +64,7 @@ function groupBySchedule(
     const schedule = scheduleById.get(scheduleId);
     const scheduleNo =
       scheduleId === "__orphan__"
-        ? t({ ko: "기타", en: "Others" })
+        ? t("documentation.wb.wb-list-panel.others")
         : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
     groups.push({ scheduleId, scheduleNo, docs: list });
   }
@@ -78,10 +79,10 @@ function groupBySchedule(
 
 const buildColumns = (
   scheduleById: Map<string, Schedule>,
-  t: (m: { ko: string; en: string }) => string
+  t: TFn
 ): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "스케줄 번호", en: "Schedule No" }),
+    header: t("documentation.wb.wb-list-panel.scheduleNo"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? doc.docDate ?? doc.id.slice(0, 8);
@@ -89,12 +90,12 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
+    header: t("documentation.wb.wb-list-panel.version"),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "날짜", en: "Date" }),
+    header: t("documentation.wb.wb-list-panel.date"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.flightDate ?? doc.docDate ?? "-";
@@ -102,7 +103,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: t({ ko: "등록기호", en: "Reg Mark" }),
+    header: t("documentation.wb.wb-list-panel.regMark"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.aircraftId ?? "-";
@@ -110,7 +111,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: t({ ko: "노선", en: "Route" }),
+    header: t("documentation.wb.wb-list-panel.route"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       if (!s) return "-";
@@ -124,7 +125,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: t({ ko: "파일명", en: "Filename" }),
+    header: t("documentation.wb.wb-list-panel.filename"),
     cell: (doc) => doc.originalFilename ?? "-",
     cellClassName:
       "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
@@ -148,7 +149,7 @@ export function WbListPanel() {
   const handleConfirmDelete = async () => {
     const target = deleteTarget;
     if (!target?.scheduleId) {
-      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      toast.error(t("documentation.wb.wb-list-panel.missingTargetInfo"));
       return;
     }
     try {
@@ -156,14 +157,14 @@ export function WbListPanel() {
         key: target.scheduleId,
         version: target.version ?? undefined,
       });
-      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      toast.success(t("documentation.wb.wb-list-panel.deleted"));
       const selectedMatch =
         selectedDoc &&
         selectedDoc.scheduleId === target.scheduleId &&
         (selectedDoc.version ?? 0) === (target.version ?? 0);
       if (selectedMatch) setSelectedDoc(null);
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      toast.error(t("documentation.wb.wb-list-panel.deleteFailed"));
       console.error(err);
     } finally {
       setDeleteTarget(null);
@@ -234,7 +235,7 @@ export function WbListPanel() {
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">
-            {t({ ko: "Weight & Balance", en: "Weight & Balance" })}
+            {t("documentation.wb.wb-list-panel.weightBalance")}
           </h2>
         </div>
 
@@ -277,13 +278,10 @@ export function WbListPanel() {
               <div className="text-center text-muted-foreground">
                 <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">
-                  {t({ ko: "W&B 문서가 없습니다", en: "No W&B documents found" })}
+                  {t("documentation.wb.wb-list-panel.noWBDocuments")}
                 </p>
                 <p className="text-xs">
-                  {t({
-                    ko: "필터를 조정해보세요",
-                    en: "Try adjusting your filters",
-                  })}
+                  {t("documentation.wb.wb-list-panel.tryAdjustingYourFilters")}
                 </p>
               </div>
             </Card>
@@ -316,7 +314,7 @@ export function WbListPanel() {
                     <div className="text-center text-muted-foreground">
                       <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
                       <p className="text-sm font-medium">
-                        {t({ ko: "W&B 문서가 없습니다", en: "No W&B documents found" })}
+                        {t("documentation.wb.wb-list-panel.noWBDocuments")}
                       </p>
                     </div>
                   </Card>
@@ -360,7 +358,7 @@ export function WbListPanel() {
                                   <span className="text-muted-foreground">·</span>
                                   <Badge variant="outline" className="font-mono text-xs">
                                     {group.docs.length}{" "}
-                                    {t({ ko: "개정본", en: "revisions" })}
+                                    {t("documentation.wb.wb-list-panel.revisions")}
                                   </Badge>
                                 </div>
                               </td>
@@ -424,14 +422,11 @@ export function WbListPanel() {
           if (!o) setDeleteTarget(null);
         }}
         type="danger"
-        title={t({ ko: "W&B 삭제", en: "Delete W&B" })}
+        title={t("documentation.wb.wb-list-panel.deleteWB")}
         description={
           deleteTarget ? (
             <>
-              {t({
-                ko: "다음 W&B 문서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-                en: "Delete the following W&B document? This action cannot be undone.",
-              })}
+              {t("documentation.wb.wb-list-panel.deleteTheFollowingW")}
               <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
                 <div className="font-mono font-semibold">
                   {deleteTarget.scheduleId ?? "-"}{" "}

@@ -92,14 +92,14 @@ function OpsClearancesPageInner() {
         const updated = await updateMutation.mutateAsync({ clearanceNo, body: request });
         setSelectedItem(updated);
         toast.success(
-          t({ ko: "운항 허가 정보가 저장되었습니다.", en: "Ops clearance saved successfully." })
+          t("resource.ops-clearances.page.opsClearanceSavedSuccessfully")
         );
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
         toast.success(
-          t({ ko: "운항 허가가 등록되었습니다.", en: "Ops clearance registered successfully." })
+          t("resource.ops-clearances.page.opsClearanceRegisteredSuccessfully")
         );
       }
     } catch {
@@ -112,7 +112,7 @@ function OpsClearancesPageInner() {
       await deleteMutation.mutateAsync(clearanceNo);
       if (selectedItem?.clearanceNo === clearanceNo) setSelectedItem(null);
       toast.success(
-        t({ ko: "운항 허가가 삭제되었습니다.", en: "Ops clearance deleted successfully." })
+        t("resource.ops-clearances.page.opsClearanceDeletedSuccessfully")
       );
     } catch {
       // noop
@@ -167,13 +167,10 @@ function OpsClearancesPageInner() {
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
                 <p className="text-sm font-medium mb-2">
-                  {t({ ko: "선택된 운항 허가 없음", en: "No Clearance Selected" })}
+                  {t("resource.ops-clearances.page.noClearanceSelected")}
                 </p>
                 <p className="text-xs mb-4">
-                  {t({
-                    ko: "목록에서 운항 허가를 선택하여 상세를 확인하세요",
-                    en: "Select a clearance from the list to view details",
-                  })}
+                  {t("resource.ops-clearances.page.selectAClearanceFrom")}
                 </p>
                 <Button
                   onClick={() => {
@@ -184,7 +181,7 @@ function OpsClearancesPageInner() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 운항 허가 등록", en: "Create New Clearance" })}
+                  {t("resource.ops-clearances.page.createNewClearance")}
                 </Button>
               </div>
             </div>

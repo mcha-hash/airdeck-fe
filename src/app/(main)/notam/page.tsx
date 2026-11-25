@@ -207,16 +207,13 @@ export default function NotamPage() {
     />
   );
 
-  const coverageNotice = t({
-    ko: "본 화면은 항공정보(AIS) NOTAM 수집 데이터를 표시합니다. 수집 범위는 2026-06-26 이후 약 39일치, 총 14개 공항으로 제한되며 장기(PERM) NOTAM은 누락될 수 있습니다. 참고용 — 공식 브리핑을 대체하지 않습니다.",
-    en: "This screen shows collected AIS NOTAM data. Coverage is limited to about 39 days since 2026-06-26 across 14 airports, and long-term (PERM) NOTAMs may be missing. Advisory only — not a substitute for an official briefing.",
-  });
+  const coverageNotice = t("notam.page.thisScreenShowsCollected");
 
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "항공고시보 (NOTAM)", en: "NOTAM" }}
-        description={{ ko: "공항별 항공고시보 조회", en: "Airport NOTAM lookup" }}
+        title={{ key: "notam.page.notam" }}
+        description={{ key: "notam.page.airportNotamLookup" }}
       >
         {/* 모바일에서만 — 지도를 전체화면 오버레이로 연다(데스크톱은 좌측 컬럼에 상시 노출).
             아래 isMobileView(1024px) 분기와 짝을 맞춰야 하므로 lg:hidden. */}
@@ -228,7 +225,7 @@ export default function NotamPage() {
           onClick={() => setMobileMapOpen(true)}
         >
           <MapIcon className="h-4 w-4 mr-1" />
-          {t({ ko: "지도", en: "Map" })}
+          {t("notam.page.map")}
         </Button>
         {/* 수집 범위 고지 — 상시 배너는 지도 세로 공간을 잠식해 툴팁으로 옮겼다. */}
         <Tooltip>
@@ -238,7 +235,7 @@ export default function NotamPage() {
               variant="ghost"
               size="icon"
               className="h-8 w-8 text-muted-foreground"
-              aria-label={t({ ko: "데이터 수집 범위", en: "Data coverage" })}
+              aria-label={t("notam.page.dataCoverage")}
             >
               <Info className="h-4 w-4" />
             </Button>
@@ -277,7 +274,7 @@ export default function NotamPage() {
               <div className="absolute inset-0 z-30 flex flex-col bg-background animate-in fade-in duration-200 motion-reduce:animate-none">
                 <div className="flex-none flex items-center justify-between gap-2 border-b border-border px-3 py-2">
                   <span className="text-sm font-medium">
-                    {t({ ko: "공역 지도", en: "Airspace Map" })}
+                    {t("notam.page.airspaceMap")}
                   </span>
                   <Button
                     type="button"
@@ -285,7 +282,7 @@ export default function NotamPage() {
                     size="icon"
                     className="h-8 w-8"
                     onClick={() => setMobileMapOpen(false)}
-                    aria-label={t({ ko: "지도 닫기", en: "Close map" })}
+                    aria-label={t("notam.page.closeMap")}
                   >
                     <X className="h-4 w-4" />
                   </Button>

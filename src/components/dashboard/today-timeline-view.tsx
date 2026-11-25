@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import Link from "@/components/common/link";
 import { cn } from "@/lib/utils";
@@ -62,13 +63,10 @@ function useNowMinutesInRange(): { minutes: number; label: string } | null {
   return { minutes, label };
 }
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
-const UNASSIGNED: LangMap = { ko: "미배정", en: "Unassigned" };
-const SCHEDULE_NAV_HINT: LangMap = {
-  ko: "클릭하면 운항 스케줄 관리로 이동합니다",
-  en: "Click to open in Schedule Management",
-};
+const UNASSIGNED: LangMap = { key: "dashboard.today-timeline-view.unassigned" };
+const SCHEDULE_NAV_HINT: LangMap = { key: "dashboard.today-timeline-view.scheduleNavHint" };
 
 const TIME_MARKERS = [6, 8, 10, 12, 14, 16, 18, 20, 22];
 const TIMELINE_START_MIN = TIMELINE_START_HOUR * 60;

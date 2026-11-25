@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { translate } from "@/lib/i18n";
 import {
   Calculator,
   Save,
@@ -326,7 +327,8 @@ export function WbManifestCalculator({
           aircraft: {
             type: variant.regMark,
             regNo: variant.regMark,
-            seatConfig: variant.variantLabel.ko,
+            // BE 저장값은 화면 언어와 무관하게 기존대로 한국어.
+            seatConfig: translate("ko", variant.variantLabel),
             maxGrossWeightKg: variant.maxGrossWeightKg,
           },
           load: loadBody,
@@ -334,7 +336,7 @@ export function WbManifestCalculator({
         });
       }
       toast.success(
-        t({ ko: "W&B 저장 완료", en: "W&B saved successfully" })
+        t("documentation.wb.wb-manifest-calculator.wBSavedSuccessfully")
       );
     } catch {
       // apiClient 가 자동 toast.error 호출
@@ -417,7 +419,7 @@ export function WbManifestCalculator({
         <div className="flex items-center gap-2">
           <Calculator className="h-4 w-4 text-primary flex-none" />
           <h2 className="text-base font-bold">
-            {t({ ko: "W&B 계산기", en: "W&B Calculator" })}
+            {t("documentation.wb.wb-manifest-calculator.wBCalculator")}
           </h2>
         </div>
         <Tabs value={variantId} onValueChange={setVariantId}>
@@ -451,18 +453,15 @@ export function WbManifestCalculator({
                 >
                   <Save className="h-3.5 w-3.5" />
                   {isSaving
-                    ? t({ ko: "저장 중…", en: "Saving…" })
-                    : t({ ko: "저장", en: "Save" })}
+                    ? t("documentation.wb.wb-manifest-calculator.saving")
+                    : t("documentation.wb.wb-manifest-calculator.save")}
                 </Button>
               </span>
             </TooltipTrigger>
             {!scheduleId && (
               <TooltipContent side="top" hideArrow className="bg-popover text-popover-foreground border border-border shadow-md">
                 <p className="text-xs">
-                  {t({
-                    ko: "스케줄을 선택해야 저장할 수 있습니다",
-                    en: "Select a schedule to save",
-                  })}
+                  {t("documentation.wb.wb-manifest-calculator.selectAScheduleTo")}
                 </p>
               </TooltipContent>
             )}
@@ -474,7 +473,7 @@ export function WbManifestCalculator({
       <div className="rounded-lg border p-3 space-y-2 bg-card">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <Plane className="h-4 w-4 text-primary" />
-          {t({ ko: "기체 정보", en: "Aircraft Information" })}
+          {t("documentation.wb.wb-manifest-calculator.aircraftInformation")}
         </h3>
         <div className="flex items-center gap-1.5 flex-wrap">
           <Badge variant="secondary" className="font-mono text-xs">
@@ -493,7 +492,7 @@ export function WbManifestCalculator({
       <div className="rounded-lg border p-3 space-y-2 bg-card">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <ClipboardList className="h-4 w-4 text-primary" />
-          {t({ ko: "입력값", en: "Inputs" })}
+          {t("documentation.wb.wb-manifest-calculator.inputs")}
           {result && (
             <Badge
               variant="outline"
@@ -505,8 +504,8 @@ export function WbManifestCalculator({
               )}
             >
               {result.isSummer
-                ? t({ ko: "하계 75 kg/인", en: "Summer 75 kg/pax" })
-                : t({ ko: "동계 77 kg/인", en: "Winter 77 kg/pax" })}
+                ? t("documentation.wb.wb-manifest-calculator.summer75KgPax")
+                : t("documentation.wb.wb-manifest-calculator.winter77KgPax")}
             </Badge>
           )}
         </h3>
@@ -605,7 +604,7 @@ export function WbManifestCalculator({
           {/* 수하물 */}
           <div className="space-y-0.5">
             <Label className="text-xs text-muted-foreground">
-              {t({ ko: "수하물 (kg)", en: "Baggage (kg)" })} (0~
+              {t("documentation.wb.wb-manifest-calculator.baggageKg")} (0~
               {variant.maxBaggageKg})
             </Label>
             <Input
@@ -629,10 +628,7 @@ export function WbManifestCalculator({
             />
             {baggageKg > variant.maxBaggageKg && (
               <p className="text-xs text-destructive">
-                {t({
-                  ko: `최대 ${variant.maxBaggageKg} kg 초과`,
-                  en: `Exceeds max ${variant.maxBaggageKg} kg`,
-                })}
+                {t("documentation.wb.wb-manifest-calculator.exceedsMaxMaxbaggagekgKg", { maxBaggageKg: variant.maxBaggageKg })}
               </p>
             )}
           </div>
@@ -640,7 +636,7 @@ export function WbManifestCalculator({
           {/* 연료 */}
           <div className="space-y-0.5">
             <Label className="text-xs text-muted-foreground">
-              {t({ ko: "연료 (kg)", en: "Fuel (kg)" })}
+              {t("documentation.wb.wb-manifest-calculator.fuelKg")}
             </Label>
             <Input
               type="number"
@@ -664,18 +660,18 @@ export function WbManifestCalculator({
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Scale className="h-4 w-4 text-primary" />
-              {t({ ko: "W&B 결과표", en: "W&B Results" })}
+              {t("documentation.wb.wb-manifest-calculator.wBResults")}
             </h3>
             {/* 한계 준수 배지 */}
             {result.withinLimits ? (
               <Badge className="bg-success text-success-foreground gap-1 text-xs">
                 <CheckCircle className="h-3 w-3" />
-                {t({ ko: "한계 내", en: "Within Limits" })}
+                {t("documentation.wb.wb-manifest-calculator.withinLimits")}
               </Badge>
             ) : (
               <Badge className="bg-destructive text-destructive-foreground gap-1 text-xs">
                 <AlertTriangle className="h-3 w-3" />
-                {t({ ko: "한계 초과", en: "Out of Limits" })}
+                {t("documentation.wb.wb-manifest-calculator.outOfLimits")}
               </Badge>
             )}
           </div>
@@ -685,34 +681,22 @@ export function WbManifestCalculator({
               <div className="mb-2 space-y-1">
                 {result.exceedances.maxGrossWeight && (
                   <ExceedanceAlert
-                    message={t({
-                      ko: `이륙 중량 초과: ${result.takeoffWeightKg.toFixed(0)} kg > ${variant.maxGrossWeightKg.toLocaleString()} kg`,
-                      en: `TOW exceeded: ${result.takeoffWeightKg.toFixed(0)} kg > ${variant.maxGrossWeightKg.toLocaleString()} kg`,
-                    })}
+                    message={t("documentation.wb.wb-manifest-calculator.towExceededPKg", { p: result.takeoffWeightKg.toFixed(0), p2: variant.maxGrossWeightKg.toLocaleString() })}
                   />
                 )}
                 {result.exceedances.baggage && (
                   <ExceedanceAlert
-                    message={t({
-                      ko: `수하물 초과: ${baggageKg} kg > ${variant.maxBaggageKg} kg`,
-                      en: `Baggage exceeded: ${baggageKg} kg > ${variant.maxBaggageKg} kg`,
-                    })}
+                    message={t("documentation.wb.wb-manifest-calculator.baggageExceededBaggagekgKg", { baggageKg, maxBaggageKg: variant.maxBaggageKg })}
                   />
                 )}
                 {result.exceedances.cgForward && (
                   <ExceedanceAlert
-                    message={t({
-                      ko: `CG 전방 초과: ${result.cgIn.toFixed(2)} IN < ${variant.cgLimitForwardIn} IN`,
-                      en: `CG forward limit: ${result.cgIn.toFixed(2)} IN < ${variant.cgLimitForwardIn} IN`,
-                    })}
+                    message={t("documentation.wb.wb-manifest-calculator.cgForwardLimitP", { p: result.cgIn.toFixed(2), cgLimitForwardIn: variant.cgLimitForwardIn })}
                   />
                 )}
                 {result.exceedances.cgAft && (
                   <ExceedanceAlert
-                    message={t({
-                      ko: `CG 후방 초과: ${result.cgIn.toFixed(2)} IN > ${variant.cgLimitAftIn} IN`,
-                      en: `CG aft limit: ${result.cgIn.toFixed(2)} IN > ${variant.cgLimitAftIn} IN`,
-                    })}
+                    message={t("documentation.wb.wb-manifest-calculator.cgAftLimitP", { p: result.cgIn.toFixed(2), cgLimitAftIn: variant.cgLimitAftIn })}
                   />
                 )}
               </div>
@@ -724,22 +708,22 @@ export function WbManifestCalculator({
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
                     <th className="px-2 py-1 text-center font-medium text-muted-foreground">
-                      {t({ ko: "항목", en: "Items" })}
+                      {t("documentation.wb.wb-manifest-calculator.items")}
                     </th>
                     <th className="px-2 py-1 text-center font-medium text-muted-foreground">
-                      {t({ ko: "수", en: "Count" })}
+                      {t("documentation.wb.wb-manifest-calculator.count")}
                     </th>
                     <th className="px-2 py-1 text-center font-medium text-muted-foreground">
-                      {t({ ko: "중량 (KG)", en: "Wt (KG)" })}
+                      {t("documentation.wb.wb-manifest-calculator.wtKg")}
                     </th>
                     <th className="px-2 py-1 text-center font-medium text-muted-foreground">
-                      {t({ ko: "중량 (LB)", en: "Wt (LB)" })}
+                      {t("documentation.wb.wb-manifest-calculator.wtLb")}
                     </th>
                     <th className="px-2 py-1 text-center font-medium text-muted-foreground">
-                      {t({ ko: "모멘트암 (IN)", en: "Arm (IN)" })}
+                      {t("documentation.wb.wb-manifest-calculator.armIn")}
                     </th>
                     <th className="px-2 py-1 text-center font-medium text-muted-foreground">
-                      {t({ ko: "모멘트/100", en: "Moment/100" })}
+                      {t("documentation.wb.wb-manifest-calculator.moment100")}
                     </th>
                   </tr>
                 </thead>
@@ -794,10 +778,7 @@ export function WbManifestCalculator({
                         </TooltipTrigger>
                         <TooltipContent side="top" hideArrow className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md">
                           <p className="text-xs">
-                            {t({
-                              ko: "CG 엔벨로프 한계값은 placeholder (205~225 IN). 실운항 전 TCDS 확인 필요.",
-                              en: "CG envelope limits are placeholder (205~225 IN). Verify with TCDS before operational use.",
-                            })}
+                            {t("documentation.wb.wb-manifest-calculator.cgEnvelopeLimitsAre")}
                           </p>
                         </TooltipContent>
                       </Tooltip>
@@ -817,7 +798,7 @@ export function WbManifestCalculator({
           <div className="rounded-lg border p-3 space-y-2 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-primary" />
-              {t({ ko: "중량 분포", en: "Weight Breakdown" })}
+              {t("documentation.wb.wb-manifest-calculator.weightBreakdown")}
             </h3>
             <WbWeightBreakdownChart result={result} />
           </div>
@@ -826,7 +807,7 @@ export function WbManifestCalculator({
           <div className="rounded-lg border p-3 space-y-2 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Crosshair className="h-4 w-4 text-primary" />
-              {t({ ko: "CG 엔벨로프", en: "CG Envelope" })}
+              {t("documentation.wb.wb-manifest-calculator.cgEnvelope")}
             </h3>
             <WbCgEnvelopeChart variant={variant} result={result} />
           </div>

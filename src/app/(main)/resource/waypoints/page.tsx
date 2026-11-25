@@ -76,14 +76,14 @@ function WaypointsPageInner() {
         const updated = await updateMutation.mutateAsync({ code, body: request });
         setSelectedItem(updated);
         toast.success(
-          t({ ko: "웨이포인트 정보가 저장되었습니다.", en: "Waypoint info saved successfully." })
+          t("resource.waypoints.page.waypointInfoSavedSuccessfully")
         );
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
         toast.success(
-          t({ ko: "웨이포인트가 등록되었습니다.", en: "Waypoint registered successfully." })
+          t("resource.waypoints.page.waypointRegisteredSuccessfully")
         );
       }
     } catch {
@@ -96,7 +96,7 @@ function WaypointsPageInner() {
       await deleteMutation.mutateAsync(code);
       if (selectedItem?.waypointCode === code) setSelectedItem(null);
       toast.success(
-        t({ ko: "웨이포인트가 삭제되었습니다.", en: "Waypoint deleted successfully." })
+        t("resource.waypoints.page.waypointDeletedSuccessfully")
       );
     } catch {
       // noop
@@ -148,13 +148,10 @@ function WaypointsPageInner() {
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
                 <p className="text-sm font-medium mb-2">
-                  {t({ ko: "선택된 웨이포인트 없음", en: "No Waypoint Selected" })}
+                  {t("resource.waypoints.page.noWaypointSelected")}
                 </p>
                 <p className="text-xs mb-4">
-                  {t({
-                    ko: "목록에서 웨이포인트를 선택하여 상세를 확인하세요",
-                    en: "Select a waypoint from the list to view details",
-                  })}
+                  {t("resource.waypoints.page.selectAWaypointFrom")}
                 </p>
                 <Button
                   onClick={() => {
@@ -165,7 +162,7 @@ function WaypointsPageInner() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 웨이포인트 등록", en: "Create New Waypoint" })}
+                  {t("resource.waypoints.page.createNewWaypoint")}
                 </Button>
               </div>
             </div>

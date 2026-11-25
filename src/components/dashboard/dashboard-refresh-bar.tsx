@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import { RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,10 +11,10 @@ import { aircraftKeys } from "@/services/aircraft";
 import { crewKeys } from "@/services/crew";
 import { heliportKeys } from "@/services/heliport";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
-const LABEL_UPDATED: LangMap = { ko: "업데이트", en: "Updated" };
-const LABEL_REFRESH: LangMap = { ko: "새로고침", en: "Refresh" };
+const LABEL_UPDATED: LangMap = { key: "dashboard.dashboard-refresh-bar.labelUpdated" };
+const LABEL_REFRESH: LangMap = { key: "dashboard.dashboard-refresh-bar.labelRefresh" };
 
 const AUTO_REFRESH_MS = 60_000;
 

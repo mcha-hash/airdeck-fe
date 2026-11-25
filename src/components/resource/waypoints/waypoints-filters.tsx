@@ -17,8 +17,8 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "코드 / 이름", en: "Code / Name" },
+    label: { key: "resource.waypoints.waypoints-filters.label" },
+    placeholder: { key: "resource.waypoints.waypoints-filters.placeholder" },
   },
 ];
 

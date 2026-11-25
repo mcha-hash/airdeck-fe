@@ -109,8 +109,8 @@ export function ReservationCard({
     reservation.internalExternal?.toLowerCase() === "internal" ||
     scheduleCount >= 3;
   const flightType = isRecurring
-    ? t({ ko: "정기", en: "REGULAR" })
-    : t({ ko: "단발", en: "ONE-OFF" });
+    ? t("charter-reservation.reservation-card.regular")
+    : t("charter-reservation.reservation-card.oneOff");
   const flightTypeStyle = isRecurring
     ? "bg-primary/10 text-primary border-primary/20"
     : "bg-muted text-muted-foreground border-border";
@@ -129,21 +129,21 @@ export function ReservationCard({
     ? nextFlightInfo.diff < 0
       ? nextFlightInfo.date
       : nextFlightInfo.diff === 0
-        ? `${nextFlightInfo.date} · ${t({ ko: "오늘", en: "today" })}`
+        ? `${nextFlightInfo.date} · ${t("charter-reservation.reservation-card.today")}`
         : nextFlightInfo.diff === 1
-          ? `${nextFlightInfo.date} · ${t({ ko: "내일", en: "tomorrow" })}`
-          : `${nextFlightInfo.date} · ${t({ ko: `${nextFlightInfo.diff}일 후`, en: `in ${nextFlightInfo.diff}d` })}`
+          ? `${nextFlightInfo.date} · ${t("charter-reservation.reservation-card.tomorrow")}`
+          : `${nextFlightInfo.date} · ${t("charter-reservation.reservation-card.inDiffD", { diff: nextFlightInfo.diff })}`
     : null;
 
   // 기간 진행 라벨
   const progressLabel = progress
     ? progress.ended
-      ? t({ ko: "기간 종료", en: "Period ended" })
+      ? t("charter-reservation.reservation-card.periodEnded")
       : progress.daysToStart !== undefined
-        ? t({ ko: `${progress.daysToStart}일 후 시작`, en: `Starts in ${progress.daysToStart}d` })
+        ? t("charter-reservation.reservation-card.startsInDaystostartD", { daysToStart: progress.daysToStart })
         : progress.remaining === 0
-          ? t({ ko: "오늘 종료", en: "Ends today" })
-          : t({ ko: `${progress.remaining}일 남음`, en: `${progress.remaining}d remaining` })
+          ? t("charter-reservation.reservation-card.endsToday")
+          : t("charter-reservation.reservation-card.remainingDRemaining", { remaining: progress.remaining })
     : "";
 
   const displayedAircrafts = aircrafts.slice(0, 3);
@@ -213,7 +213,7 @@ export function ReservationCard({
           {/* Region */}
           <div className="flex items-center gap-1">
             <MapPin className="h-3 w-3" />
-            <span>{reservation.region || t({ ko: "지역 없음", en: "No region" })}</span>
+            <span>{reservation.region || t("charter-reservation.reservation-card.noRegion")}</span>
           </div>
           {/* Contact person */}
           {reservation.contactPerson ? (
@@ -230,24 +230,24 @@ export function ReservationCard({
             </div>
           ) : null}
           {/* Pax */}
-          <div className="flex items-center gap-1" aria-label="Passengers">
+          <div className="flex items-center gap-1" aria-label={t("charter-reservation.reservation-card.passengers")}>
             <Users className="h-3 w-3" />
             <span className="font-medium text-foreground">
               {reservation.passengerCount ?? 0}
             </span>
-            <span className="hidden @[480px]:inline">{t({ ko: "명", en: "Pax" })}</span>
+            <span className="hidden @[480px]:inline">{t("charter-reservation.reservation-card.pax")}</span>
           </div>
           {/* Segs */}
           <div
             className="flex items-center gap-1"
-            aria-label="Schedules"
+            aria-label={t("charter-reservation.reservation-card.schedules")}
             data-testid={`reservation-segs-${reservation.id ?? ""}`}
           >
             <Calendar className="h-3 w-3" />
             <span className="font-medium text-foreground">
               {scheduleCount}
             </span>
-            <span className="hidden @[480px]:inline">{t({ ko: "편", en: "Segs" })}</span>
+            <span className="hidden @[480px]:inline">{t("charter-reservation.reservation-card.segs")}</span>
           </div>
           {/* createdAt */}
           {reservation.createdAt ? (
@@ -265,7 +265,7 @@ export function ReservationCard({
           <div className="space-y-0.5">
             <div className="flex justify-between items-center text-xs text-muted-foreground">
               <span className="font-medium uppercase tracking-wide">
-                {t({ ko: "기간 진행", en: "Period Progress" })}
+                {t("charter-reservation.reservation-card.periodProgress")}
               </span>
               <span>
                 <span className="font-mono font-medium text-foreground">
@@ -293,18 +293,18 @@ export function ReservationCard({
             {nextFlightLabel ? (
               <div
                 className="flex items-center gap-1"
-                aria-label={t({ ko: "다음 비행", en: "Next flight" })}
+                aria-label={t("charter-reservation.reservation-card.nextFlight")}
                 data-testid={`reservation-next-flight-${reservation.id ?? ""}`}
               >
                 <Calendar className="h-3 w-3 text-primary" />
-                <span className="text-foreground font-medium">{t({ ko: "다음", en: "Next" })}</span>
+                <span className="text-foreground font-medium">{t("charter-reservation.reservation-card.next")}</span>
                 <span className="font-mono">{nextFlightLabel}</span>
               </div>
             ) : null}
             {displayedAircrafts.length > 0 ? (
               <div
                 className="flex items-center gap-1 min-w-0"
-                aria-label="Aircraft"
+                aria-label={t("charter-reservation.reservation-card.aircraft")}
                 data-testid={`reservation-aircrafts-${reservation.id ?? ""}`}
               >
                 <Plane className="h-3 w-3" />

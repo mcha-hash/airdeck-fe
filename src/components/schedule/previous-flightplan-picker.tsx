@@ -43,7 +43,7 @@ export function PreviousFlightplanPicker({
           data-testid="fpl-load-previous-button"
         >
           <History className="mr-1 h-4 w-4" />
-          {t({ ko: "이전 FPL 불러오기", en: "Load previous FPL" })}
+          {t("schedule.previous-flightplan-picker.loadPreviousFpl")}
           <ChevronDown className="ml-1 h-3.5 w-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
@@ -82,7 +82,7 @@ function CandidateList({
   if (listQuery.isError) {
     return (
       <p className="text-xs text-destructive px-2 py-1">
-        {t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load the list." })}
+        {t("schedule.previous-flightplan-picker.failedToLoadThe")}
       </p>
     );
   }
@@ -94,20 +94,14 @@ function CandidateList({
   if (candidates.length === 0) {
     return (
       <p className="text-xs text-muted-foreground px-2 py-1">
-        {t({
-          ko: `${departure ?? "-"} → ${destination ?? "-"} 구간의 이전 FPL이 없습니다.`,
-          en: `No previous FPL for ${departure ?? "-"} → ${destination ?? "-"}.`,
-        })}
+        {t("schedule.previous-flightplan-picker.noPreviousFplFor", { p: departure ?? "-", p2: destination ?? "-" })}
       </p>
     );
   }
   return (
     <>
       <p className="text-xs text-muted-foreground px-2 py-1">
-        {t({
-          ko: "호기·출발시간·기장·운항일은 현재 스케줄 값으로 바뀝니다.",
-          en: "Aircraft, departure time, PIC and date are replaced with this schedule's values.",
-        })}
+        {t("schedule.previous-flightplan-picker.aircraftDepartureTimePic")}
       </p>
       {candidates.map((f) => (
         <button

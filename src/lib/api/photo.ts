@@ -3,7 +3,8 @@
 // - GET: binary blob (*/*)
 // - PUT: multipart/form-data `file` (image/jpeg|png|webp, 5MB max) → PhotoInfoResponse
 // - DELETE: 204
-import { apiClient } from "@/lib/api/client";
+import { apiClient, currentLang } from "@/lib/api/client";
+import { translate, type Msg } from "@/lib/i18n";
 import type { components } from "@/types/api";
 
 export type PhotoInfo = components["schemas"]["PhotoInfoResponse"];
@@ -16,9 +17,12 @@ export const PHOTO_ACCEPTED_MIME = [
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 export class PhotoValidationError extends Error {
-  constructor(message: string) {
-    super(message);
+  /** 문구 키 — React 안에서는 t(err.msg) 로 화면 언어를 따를 수 있다. */
+  readonly msg: Msg;
+  constructor(msg: Msg) {
+    super(translate(currentLang(), msg));
     this.name = "PhotoValidationError";
+    this.msg = msg;
   }
 }
 
@@ -28,12 +32,10 @@ export function validatePhotoFile(file: File): void {
       file.type as (typeof PHOTO_ACCEPTED_MIME)[number]
     )
   ) {
-    throw new PhotoValidationError(
-      "허용되지 않는 형식입니다. JPEG / PNG / WEBP 만 업로드 가능합니다."
-    );
+    throw new PhotoValidationError("lib.api.photo.unsupportedFormat");
   }
   if (file.size > PHOTO_MAX_BYTES) {
-    throw new PhotoValidationError("파일이 5MB를 초과합니다.");
+    throw new PhotoValidationError("lib.api.photo.fileTooLarge");
   }
 }
 

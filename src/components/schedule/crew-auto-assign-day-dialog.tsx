@@ -179,7 +179,7 @@ function SeatEditPopover({
             className="h-6 px-2 text-xs shrink-0 text-muted-foreground hover:text-destructive"
             onClick={() => pick(null)}
           >
-            {t({ ko: "비우기", en: "Clear" })}
+            {t("schedule.crew-auto-assign-day-dialog.clear")}
           </Button>
         </div>
         {bannerReason && (
@@ -196,7 +196,7 @@ function SeatEditPopover({
             }}
             missionFilter={seat}
             warnEmployeeNos={hatecrewWarnKeys}
-            placeholder={t({ ko: "이름/사번으로 검색", en: "Search name/ID" })}
+            placeholder={t("schedule.crew-auto-assign-day-dialog.searchNameId")}
             className="h-8 text-xs"
           />
         </div>
@@ -292,7 +292,7 @@ export function CrewAutoAssignDayDialog({
     setProgress({ done: 0, total });
     const toastId = "crew-auto-assign-day-apply";
     toast.loading(
-      t({ ko: `배정 적용 중… (0/${total})`, en: `Applying… (0/${total})` }),
+      t("schedule.crew-auto-assign-day-dialog.applying0Total", { total }),
       { id: toastId },
     );
 
@@ -318,10 +318,7 @@ export function CrewAutoAssignDayDialog({
       (done, doneTotal) => {
         setProgress({ done, total: doneTotal });
         toast.loading(
-          t({
-            ko: `배정 적용 중… (${done}/${doneTotal})`,
-            en: `Applying… (${done}/${doneTotal})`,
-          }),
+          t("schedule.crew-auto-assign-day-dialog.applyingDoneDonetotal", { done, doneTotal }),
           { id: toastId },
         );
       },
@@ -334,26 +331,17 @@ export function CrewAutoAssignDayDialog({
 
     if (failed.length === 0) {
       toast.success(
-        t({
-          ko: `${succeeded.length}건 배정을 적용했습니다.`,
-          en: `Applied ${succeeded.length} assignment(s).`,
-        }),
+        t("schedule.crew-auto-assign-day-dialog.appliedSucceededcountAssignmentS", { succeededCount: succeeded.length }),
         { id: toastId },
       );
     } else if (succeeded.length === 0) {
       toast.error(
-        t({
-          ko: `배정 적용에 모두 실패했습니다 (${failed.map((a) => legLabelOf(a.scheduleId)).join(", ")}).`,
-          en: `All assignments failed (${failed.map((a) => legLabelOf(a.scheduleId)).join(", ")}).`,
-        }),
+        t("schedule.crew-auto-assign-day-dialog.allAssignmentsFailedP", { p: failed.map((a) => legLabelOf(a.scheduleId)).join(", ") }),
         { id: toastId },
       );
     } else {
       toast.warning(
-        t({
-          ko: `${succeeded.length}건 적용 · 실패: ${failed.map((a) => legLabelOf(a.scheduleId)).join(", ")}`,
-          en: `${succeeded.length} applied · failed: ${failed.map((a) => legLabelOf(a.scheduleId)).join(", ")}`,
-        }),
+        t("schedule.crew-auto-assign-day-dialog.succeededcountAppliedFailedP", { succeededCount: succeeded.length, p: failed.map((a) => legLabelOf(a.scheduleId)).join(", ") }),
         { id: toastId },
       );
     }
@@ -365,7 +353,7 @@ export function CrewAutoAssignDayDialog({
     const total = appliedActions.length;
     const toastId = "crew-auto-assign-day-undo";
     toast.loading(
-      t({ ko: `되돌리는 중… (0/${total})`, en: `Undoing… (0/${total})` }),
+      t("schedule.crew-auto-assign-day-dialog.undoing0Total", { total }),
       { id: toastId },
     );
 
@@ -388,10 +376,7 @@ export function CrewAutoAssignDayDialog({
       },
       (done, doneTotal) => {
         toast.loading(
-          t({
-            ko: `되돌리는 중… (${done}/${doneTotal})`,
-            en: `Undoing… (${done}/${doneTotal})`,
-          }),
+          t("schedule.crew-auto-assign-day-dialog.undoingDoneDonetotal", { done, doneTotal }),
           { id: toastId },
         );
       },
@@ -403,16 +388,13 @@ export function CrewAutoAssignDayDialog({
 
     if (undoFailed.length === 0) {
       toast.success(
-        t({ ko: "배정을 되돌렸습니다.", en: "Assignments undone." }),
+        t("schedule.crew-auto-assign-day-dialog.assignmentsUndone"),
         { id: toastId },
       );
       onOpenChange(false);
     } else {
       toast.warning(
-        t({
-          ko: `일부 되돌리기 실패: ${undoFailed.map((a) => legLabelOf(a.scheduleId)).join(", ")}. 다시 시도해 주세요.`,
-          en: `Some undo(s) failed: ${undoFailed.map((a) => legLabelOf(a.scheduleId)).join(", ")}. Please retry.`,
-        }),
+        t("schedule.crew-auto-assign-day-dialog.someUndoSFailed", { p: undoFailed.map((a) => legLabelOf(a.scheduleId)).join(", ") }),
         { id: toastId },
       );
     }
@@ -458,7 +440,7 @@ export function CrewAutoAssignDayDialog({
           <span className="text-xs text-muted-foreground">-</span>
         ) : cell.kind === "cleared" ? (
           <span className="text-xs text-muted-foreground">
-            {t({ ko: "비움", en: "Cleared" })}
+            {t("schedule.crew-auto-assign-day-dialog.cleared")}
           </span>
         ) : (
           <span className={cn("text-xs", cell.kind === "existing" && "text-muted-foreground")}>
@@ -467,12 +449,12 @@ export function CrewAutoAssignDayDialog({
         )}
         {cell.kind === "existing" && (
           <span className="text-xs text-muted-foreground">
-            ({t({ ko: "기존", en: "existing" })})
+            ({t("schedule.crew-auto-assign-day-dialog.existing")})
           </span>
         )}
         {cell.overridden && (
           <span className="text-xs text-muted-foreground">
-            ({t({ ko: "수동", en: "manual" })})
+            ({t("schedule.crew-auto-assign-day-dialog.manual")})
           </span>
         )}
         {reasonOrWarning && (
@@ -536,21 +518,15 @@ export function CrewAutoAssignDayDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <Wand2 className="h-4 w-4 text-primary" />
-            {t({ ko: "승무원 자동배정", en: "Crew Auto Assign" })}
+            {t("schedule.crew-auto-assign-day-dialog.crewAutoAssign")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             {dateLabel} ·{" "}
-            {t({
-              ko: `결손 편 ${missingLegCount}건`,
-              en: `${missingLegCount} flight(s) with missing seat(s)`,
-            })}
+            {t("schedule.crew-auto-assign-day-dialog.missinglegcountFlightSWith", { missingLegCount })}
             {phase === "preview" && plan && plan.legs.length > 0 && (
               <>
                 {" · "}
-                {t({
-                  ko: "좌석을 클릭하면 인원을 직접 지정할 수 있습니다",
-                  en: "Click a seat to assign a different crew member",
-                })}
+                {t("schedule.crew-auto-assign-day-dialog.clickASeatTo")}
               </>
             )}
           </DialogDescription>
@@ -558,7 +534,7 @@ export function CrewAutoAssignDayDialog({
 
         {!plan || plan.legs.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            {t({ ko: "결손 좌석이 없습니다.", en: "No missing seats." })}
+            {t("schedule.crew-auto-assign-day-dialog.noMissingSeats")}
           </p>
         ) : (
           <div ref={setTableAreaEl} className="h-full min-h-0">
@@ -569,10 +545,10 @@ export function CrewAutoAssignDayDialog({
                     <thead className="sticky top-0 z-20 bg-muted">
                       <tr>
                         <th className="bg-muted px-2 py-1.5 text-left font-semibold text-muted-foreground text-xs border-b border-border">
-                          {t({ ko: "편명", en: "Flight" })}
+                          {t("schedule.crew-auto-assign-day-dialog.flight")}
                         </th>
                         <th className="bg-muted px-2 py-1.5 text-left font-semibold text-muted-foreground text-xs border-b border-border">
-                          {t({ ko: "노선", en: "Route" })}
+                          {t("schedule.crew-auto-assign-day-dialog.route")}
                         </th>
                         <th className="bg-muted px-2 py-1.5 text-left font-semibold text-muted-foreground text-xs border-b border-border w-28">
                           C
@@ -608,10 +584,7 @@ export function CrewAutoAssignDayDialog({
                 {unassignableCount > 0 && phase === "preview" && (
                   <p className="mt-2 flex items-center gap-1 text-xs text-warning">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                    {t({
-                      ko: `${unassignableCount}개 좌석은 후보가 없어 배정되지 않습니다.`,
-                      en: `${unassignableCount} seat(s) have no eligible candidate and will be skipped.`,
-                    })}
+                    {t("schedule.crew-auto-assign-day-dialog.unassignablecountSeatSHave", { unassignableCount })}
                   </p>
                 )}
               </div>
@@ -626,23 +599,20 @@ export function CrewAutoAssignDayDialog({
                 {t(L.cancel)}
               </Button>
               <Button onClick={handleApply} disabled={actionCount === 0}>
-                {t({ ko: `적용 (${actionCount})`, en: `Apply (${actionCount})` })}
+                {t("schedule.crew-auto-assign-day-dialog.applyActioncount", { actionCount })}
               </Button>
             </>
           )}
           {phase === "applying" && (
             <Button disabled className="gap-1.5">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t({
-                ko: `적용 중… (${progress.done}/${progress.total})`,
-                en: `Applying… (${progress.done}/${progress.total})`,
-              })}
+              {t("schedule.crew-auto-assign-day-dialog.applyingDoneTotal", { done: progress.done, total: progress.total })}
             </Button>
           )}
           {phase === "done" && (
             <>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
-                {t({ ko: "닫기", en: "Close" })}
+                {t("schedule.crew-auto-assign-day-dialog.close")}
               </Button>
               <Button
                 variant="outline"
@@ -655,7 +625,7 @@ export function CrewAutoAssignDayDialog({
                 ) : (
                   <RotateCcw className="h-3.5 w-3.5" />
                 )}
-                {t({ ko: "되돌리기", en: "Undo" })}
+                {t("schedule.crew-auto-assign-day-dialog.undo")}
               </Button>
             </>
           )}

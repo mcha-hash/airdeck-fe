@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import { useId, useState } from "react";
 import { format } from "date-fns";
 import {
@@ -49,47 +50,40 @@ import {
   todayInTz,
 } from "./_constants";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 export interface Airport {
   code: string;
   lat: number;
   lon: number;
-  ko: string;
-  en: string;
+  name: Msg;
 }
 
 export const AIRPORTS: Airport[] = [
-  { code: "RKSS", lat: 37.5583, lon: 126.7906, ko: "김포", en: "Gimpo" },
-  { code: "RKSI", lat: 37.4602, lon: 126.4407, ko: "인천", en: "Incheon" },
-  { code: "RKPK", lat: 35.1795, lon: 128.9382, ko: "김해", en: "Gimhae" },
-  { code: "RKPC", lat: 33.5113, lon: 126.493, ko: "제주", en: "Jeju" },
-  { code: "RKTU", lat: 36.7166, lon: 127.499, ko: "청주", en: "Cheongju" },
-  { code: "RKTN", lat: 35.8941, lon: 128.6587, ko: "대구", en: "Daegu" },
-  { code: "RKJB", lat: 34.9913, lon: 126.3826, ko: "무안", en: "Muan" },
-  { code: "RKNY", lat: 38.0612, lon: 128.6694, ko: "양양", en: "Yangyang" },
+  { code: "RKSS", lat: 37.5583, lon: 126.7906, name: { key: "dashboard.today-weather-strip.rkss" } },
+  { code: "RKSI", lat: 37.4602, lon: 126.4407, name: { key: "dashboard.today-weather-strip.rksi" } },
+  { code: "RKPK", lat: 35.1795, lon: 128.9382, name: { key: "dashboard.today-weather-strip.rkpk" } },
+  { code: "RKPC", lat: 33.5113, lon: 126.493, name: { key: "dashboard.today-weather-strip.rkpc" } },
+  { code: "RKTU", lat: 36.7166, lon: 127.499, name: { key: "dashboard.today-weather-strip.rktu" } },
+  { code: "RKTN", lat: 35.8941, lon: 128.6587, name: { key: "dashboard.today-weather-strip.rktn" } },
+  { code: "RKJB", lat: 34.9913, lon: 126.3826, name: { key: "dashboard.today-weather-strip.rkjb" } },
+  { code: "RKNY", lat: 38.0612, lon: 128.6694, name: { key: "dashboard.today-weather-strip.rkny" } },
 ];
 
-const PRECIP: LangMap = { ko: "강수", en: "Precip" };
-const TEMP: LangMap = { ko: "기온", en: "Temp" };
-const WIND: LangMap = { ko: "바람", en: "Wind" };
-const WIND_WARNING: LangMap = { ko: "강풍 경고", en: "Strong wind" };
-const WIND_CAUTION: LangMap = { ko: "강풍 주의", en: "Wind caution" };
-const ERROR: LangMap = {
-  ko: "기상 정보를 불러올 수 없습니다",
-  en: "Weather unavailable",
-};
-const CHART_LABEL: LangMap = {
-  ko: "시간별 기상 차트",
-  en: "Hourly weather chart",
-};
-const PICK_DATE: LangMap = { ko: "날짜 선택", en: "Pick a date" };
-const PREV_DAY: LangMap = { ko: "이전 날짜", en: "Previous day" };
-const NEXT_DAY: LangMap = { ko: "다음 날짜", en: "Next day" };
-const TODAY_BTN: LangMap = { ko: "오늘", en: "Today" };
-const GO_TODAY: LangMap = { ko: "오늘로 이동", en: "Go to today" };
-const SUNRISE: LangMap = { ko: "일출", en: "Sunrise" };
-const SUNSET: LangMap = { ko: "일몰", en: "Sunset" };
+const PRECIP: LangMap = { key: "dashboard.today-weather-strip.precip" };
+const TEMP: LangMap = { key: "dashboard.today-weather-strip.temp" };
+const WIND: LangMap = { key: "dashboard.today-weather-strip.wind" };
+const WIND_WARNING: LangMap = { key: "dashboard.today-weather-strip.windWarning" };
+const WIND_CAUTION: LangMap = { key: "dashboard.today-weather-strip.windCaution" };
+const ERROR: LangMap = { key: "dashboard.today-weather-strip.error" };
+const CHART_LABEL: LangMap = { key: "dashboard.today-weather-strip.chartLabel" };
+const PICK_DATE: LangMap = { key: "dashboard.today-weather-strip.pickDate" };
+const PREV_DAY: LangMap = { key: "dashboard.today-weather-strip.prevDay" };
+const NEXT_DAY: LangMap = { key: "dashboard.today-weather-strip.nextDay" };
+const TODAY_BTN: LangMap = { key: "dashboard.today-weather-strip.todayBtn" };
+const GO_TODAY: LangMap = { key: "dashboard.today-weather-strip.goToday" };
+const SUNRISE: LangMap = { key: "dashboard.today-weather-strip.sunrise" };
+const SUNSET: LangMap = { key: "dashboard.today-weather-strip.sunset" };
 
 const STRIP_HEIGHT = 48;
 const PAD_TOP = 4;
@@ -226,7 +220,7 @@ export function TodayWeatherStrip({
           <SelectContent>
             {AIRPORTS.map((a) => (
               <SelectItem key={a.code} value={a.code} className="text-xs">
-                {`${t({ ko: a.ko, en: a.en })} (${a.code})`}
+                {`${t(a.name)} (${a.code})`}
               </SelectItem>
             ))}
           </SelectContent>

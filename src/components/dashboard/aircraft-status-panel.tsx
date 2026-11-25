@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import type { ElementType } from "react";
 import Link from "@/components/common/link";
@@ -32,29 +33,23 @@ import {
 import { localTimeToMinutes, nowMinutesInTz, todayInTz } from "./_constants";
 import { findInFlight, findNextDeparture } from "./_schedule-select";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
-const EMPTY: LangMap = {
-  ko: "등록된 항공기가 없습니다",
-  en: "No aircraft registered",
-};
-const ERROR: LangMap = {
-  ko: "항공기 정보를 불러올 수 없습니다",
-  en: "Failed to load aircraft",
-};
-const IDLE: LangMap = { ko: "Idle", en: "Idle" };
-const NEXT_PREFIX: LangMap = { ko: "다음", en: "Next" };
-const ETA_PREFIX: LangMap = { ko: "ETA", en: "ETA" };
-const NO_REASON: LangMap = { ko: "사유 미입력", en: "No reason" };
-const OVERDUE: LangMap = { ko: "초과", en: "overdue" };
-const FLIGHTS_UNIT: LangMap = { ko: "편", en: "flt" };
+const EMPTY: LangMap = { key: "dashboard.aircraft-status-panel.empty" };
+const ERROR: LangMap = { key: "dashboard.aircraft-status-panel.error" };
+const IDLE: LangMap = { key: "dashboard.aircraft-status-panel.idle" };
+const NEXT_PREFIX: LangMap = { key: "dashboard.aircraft-status-panel.nextPrefix" };
+const ETA_PREFIX: LangMap = { key: "dashboard.aircraft-status-panel.etaPrefix" };
+const NO_REASON: LangMap = { key: "dashboard.aircraft-status-panel.noReason" };
+const OVERDUE: LangMap = { key: "dashboard.aircraft-status-panel.overdue" };
+const FLIGHTS_UNIT: LangMap = { key: "dashboard.aircraft-status-panel.flightsUnit" };
 
 // 다음 점검·만료 종류 라벨 (정비/운항정지 행 우측 배지)
 const DUE_KIND_LABEL: Record<ServiceDueKind, LangMap> = {
-  inspection: { ko: "점검", en: "Inspection" },
-  airworthiness: { ko: "감항", en: "Airworthiness" },
-  registration: { ko: "등록", en: "Registration" },
-  insurance: { ko: "보험", en: "Insurance" },
+  inspection: { key: "dashboard.aircraft-status-panel.inspection" },
+  airworthiness: { key: "dashboard.aircraft-status-panel.airworthiness" },
+  registration: { key: "dashboard.aircraft-status-panel.registration" },
+  insurance: { key: "dashboard.aircraft-status-panel.insurance" },
 };
 
 type DueTone = "critical" | "warn" | "muted";
@@ -83,27 +78,27 @@ const GROUP_META: Record<
 > = {
   // 그룹 아이콘 색 — 시맨틱 토큰. dark: 팔레트 제거
   AVAILABLE: {
-    label: { ko: "가용", en: "Available" },
+    label: { key: "dashboard.aircraft-status-panel.label" },
     icon: CheckCircle2,
     iconClass: "text-success",
   },
   IN_FLIGHT: {
-    label: { ko: "운항 중", en: "In-Flight" },
+    label: { key: "dashboard.aircraft-status-panel.label_2" },
     icon: Plane,
     iconClass: "text-info",
   },
   MAINTENANCE: {
-    label: { ko: "정비", en: "Maintenance" },
+    label: { key: "dashboard.aircraft-status-panel.label_3" },
     icon: Wrench,
     iconClass: "text-warning",
   },
   GROUNDED: {
-    label: { ko: "운항 정지", en: "Grounded" },
+    label: { key: "dashboard.aircraft-status-panel.label_4" },
     icon: ShieldAlert,
     iconClass: "text-destructive",
   },
   RETIRED: {
-    label: { ko: "퇴역", en: "Retired" },
+    label: { key: "dashboard.aircraft-status-panel.label_5" },
     icon: Archive,
     iconClass: "text-muted-foreground",
   },

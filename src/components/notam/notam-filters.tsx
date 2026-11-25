@@ -90,7 +90,7 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
           모드를 바꿔도 옆 컨트롤이 좌우로 밀리지 않는다. */}
       <div className="shrink-0 space-y-1">
         <Label className="text-xs font-medium text-muted-foreground">
-          {t({ ko: "유효시각", en: "Effective at" })}
+          {t("notam.notam-filters.effectiveAt")}
         </Label>
         <div className="flex items-center gap-1">
           <ToggleGroup
@@ -103,21 +103,21 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
             }}
           >
             <ToggleGroupItem value="now" className="h-8 px-2 text-xs">
-              {t({ ko: "지금", en: "Now" })}
+              {t("notam.notam-filters.now")}
             </ToggleGroupItem>
             <ToggleGroupItem value="today" className="h-8 px-2 text-xs">
-              {t({ ko: "오늘", en: "Today" })}
+              {t("notam.notam-filters.today")}
             </ToggleGroupItem>
             <ToggleGroupItem value="date" className="h-8 px-2 text-xs">
-              {t({ ko: "날짜지정", en: "Date" })}
+              {t("notam.notam-filters.date")}
             </ToggleGroupItem>
           </ToggleGroup>
           <Button
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
-            aria-label={t({ ko: "이전 날", en: "Previous day" })}
-            title={t({ ko: "이전 날", en: "Previous day" })}
+            aria-label={t("notam.notam-filters.previousDay")}
+            title={t("notam.notam-filters.previousDay")}
             onClick={() => handleShiftDay(-1)}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -132,8 +132,8 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
-            aria-label={t({ ko: "다음 날", en: "Next day" })}
-            title={t({ ko: "다음 날", en: "Next day" })}
+            aria-label={t("notam.notam-filters.nextDay")}
+            title={t("notam.notam-filters.nextDay")}
             onClick={() => handleShiftDay(1)}
           >
             <ChevronRight className="h-4 w-4" />
@@ -152,7 +152,7 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
           htmlFor="notam-in-force"
           className="text-xs font-medium text-muted-foreground"
         >
-          {t({ ko: "유효(in-force)만", en: "In-force only" })}
+          {t("notam.notam-filters.inForceOnly")}
         </Label>
       </div>
 
@@ -162,12 +162,12 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
           htmlFor="notam-search"
           className="text-xs font-medium text-muted-foreground"
         >
-          {t({ ko: "검색", en: "Search" })}
+          {t("notam.notam-filters.search")}
         </Label>
         <div className="relative">
           <Input
             id="notam-search"
-            placeholder={t({ ko: "NOTAM 번호 / 본문", en: "NOTAM No. / Text" })}
+            placeholder={t("notam.notam-filters.notamNoText")}
             value={searchDraft}
             onChange={(e) => setSearchDraft(e.target.value)}
             className="h-8 pr-8 text-sm"
@@ -176,7 +176,7 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
             <button
               type="button"
               onClick={() => setSearchDraft("")}
-              aria-label={t({ ko: "검색어 지우기", en: "Clear search" })}
+              aria-label={t("notam.notam-filters.clearSearch")}
               className="absolute top-1/2 right-1 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <X className="h-3.5 w-3.5" />
@@ -192,7 +192,7 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
           size="sm"
           className="h-8 shrink-0 text-sm"
         >
-          {t({ ko: "초기화", en: "Clear" })}
+          {t("notam.notam-filters.clear")}
         </Button>
       )}
     </div>
@@ -217,7 +217,7 @@ export function NotamFiltersBar({ value, onChange }: NotamFiltersBarProps) {
             className="flex w-full items-center gap-2 text-xs font-medium text-foreground"
           >
             <Filter className="h-3.5 w-3.5 shrink-0" />
-            <span>{t({ ko: "필터", en: "Filters" })}</span>
+            <span>{t("notam.notam-filters.filters")}</span>
             {countBadge}
             <ChevronDown
               className={cn(

@@ -6,6 +6,7 @@ import {
   FONT_SIZE_PRESETS,
   groupFieldsByCategory,
 } from "../user-settings-meta";
+import { translate } from "@/lib/i18n";
 
 describe("USER_SETTING_FIELDS — 타입 안전 필드 목록", () => {
   test("USER_SETTING_META 의 키 개수와 정확히 일치한다", () => {
@@ -51,8 +52,8 @@ describe("USER_SETTING_CATEGORY_LABELS — 카테고리 라벨 완전성", () =>
   test("USER_SETTING_CATEGORY_ORDER 의 모든 카테고리에 ko/en 라벨이 있다", () => {
     for (const cat of USER_SETTING_CATEGORY_ORDER) {
       const label = USER_SETTING_CATEGORY_LABELS[cat];
-      expect(label.ko.length).toBeGreaterThan(0);
-      expect(label.en.length).toBeGreaterThan(0);
+      expect(translate("ko", label).length).toBeGreaterThan(0);
+      expect(translate("en", label).length).toBeGreaterThan(0);
     }
   });
 });

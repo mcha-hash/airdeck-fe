@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -46,7 +47,7 @@ type DocGroup = {
 function groupByAircraft(
   docs: Document[],
   aircraftByRegNo: Map<string, Aircraft>,
-  t: (m: { ko: string; en: string }) => string,
+  t: TFn,
 ): DocGroup[] {
   const map = new Map<string, Document[]>();
   for (const doc of docs) {
@@ -61,7 +62,7 @@ function groupByAircraft(
     const aircraft = aircraftByRegNo.get(registrationNo);
     const aircraftLabel =
       registrationNo === "__orphan__"
-        ? t({ ko: "기타", en: "Others" })
+        ? t("documentation.logbook.logbook-list-panel.others")
         : (aircraft?.aircraftModel
             ? `${registrationNo} (${aircraft.aircraftModel})`
             : registrationNo);
@@ -78,15 +79,15 @@ function groupByAircraft(
 
 const buildColumns = (
   aircraftByRegNo: Map<string, Aircraft>,
-  t: (m: { ko: string; en: string }) => string,
+  t: TFn,
 ): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "등록번호", en: "Reg No" }),
+    header: t("documentation.logbook.logbook-list-panel.regNo"),
     cell: (doc) => doc.registrationNo ?? "-",
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "모델", en: "Model" }),
+    header: t("documentation.logbook.logbook-list-panel.model"),
     cell: (doc) => {
       const a = doc.registrationNo
         ? aircraftByRegNo.get(doc.registrationNo)
@@ -96,12 +97,12 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
+    header: t("documentation.logbook.logbook-list-panel.version"),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "제조사", en: "Manufacturer" }),
+    header: t("documentation.logbook.logbook-list-panel.manufacturer"),
     cell: (doc) => {
       const a = doc.registrationNo
         ? aircraftByRegNo.get(doc.registrationNo)
@@ -116,7 +117,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: t({ ko: "파일명", en: "Filename" }),
+    header: t("documentation.logbook.logbook-list-panel.filename"),
     cell: (doc) => doc.originalFilename ?? "-",
     cellClassName:
       "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
@@ -140,7 +141,7 @@ export function LogbookListPanel() {
   const handleConfirmDelete = async () => {
     const target = deleteTarget;
     if (!target?.registrationNo) {
-      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      toast.error(t("documentation.logbook.logbook-list-panel.missingTargetInfo"));
       return;
     }
     try {
@@ -148,7 +149,7 @@ export function LogbookListPanel() {
         key: target.registrationNo,
         version: target.version ?? undefined,
       });
-      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      toast.success(t("documentation.logbook.logbook-list-panel.deleted"));
       // 삭제한 항목이 현재 선택 중이면 선택 해제
       const selectedKeyMatch =
         selectedDoc &&
@@ -156,7 +157,7 @@ export function LogbookListPanel() {
         (selectedDoc.version ?? 0) === (target.version ?? 0);
       if (selectedKeyMatch) setSelectedDoc(null);
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      toast.error(t("documentation.logbook.logbook-list-panel.deleteFailed"));
       console.error(err);
     } finally {
       setDeleteTarget(null);
@@ -232,7 +233,7 @@ export function LogbookListPanel() {
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">
-            {t({ ko: "로그북", en: "Logbook" })}
+            {t("documentation.logbook.logbook-list-panel.logbook")}
           </h2>
         </div>
 
@@ -275,13 +276,10 @@ export function LogbookListPanel() {
               <div className="text-center text-muted-foreground">
                 <Notebook className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">
-                  {t({ ko: "로그북 없음", en: "No logbooks found" })}
+                  {t("documentation.logbook.logbook-list-panel.noLogbooksFound")}
                 </p>
                 <p className="text-xs">
-                  {t({
-                    ko: "필터를 조정해보세요",
-                    en: "Try adjusting your filters",
-                  })}
+                  {t("documentation.logbook.logbook-list-panel.tryAdjustingYourFilters")}
                 </p>
               </div>
             </Card>
@@ -314,7 +312,7 @@ export function LogbookListPanel() {
                     <div className="text-center text-muted-foreground">
                       <Notebook className="h-12 w-12 mx-auto mb-3 opacity-20" />
                       <p className="text-sm font-medium">
-                        {t({ ko: "로그북 없음", en: "No logbooks found" })}
+                        {t("documentation.logbook.logbook-list-panel.noLogbooksFound")}
                       </p>
                     </div>
                   </Card>
@@ -375,7 +373,7 @@ export function LogbookListPanel() {
                                     className="font-mono text-xs"
                                   >
                                     {group.docs.length}{" "}
-                                    {t({ ko: "개정본", en: "revisions" })}
+                                    {t("documentation.logbook.logbook-list-panel.revisions")}
                                   </Badge>
                                 </div>
                               </td>
@@ -442,14 +440,11 @@ export function LogbookListPanel() {
           if (!o) setDeleteTarget(null);
         }}
         type="danger"
-        title={t({ ko: "로그북 삭제", en: "Delete Logbook" })}
+        title={t("documentation.logbook.logbook-list-panel.deleteLogbook")}
         description={
           deleteTarget ? (
             <>
-              {t({
-                ko: "다음 로그북을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-                en: "Delete the following logbook? This action cannot be undone.",
-              })}
+              {t("documentation.logbook.logbook-list-panel.deleteTheFollowingLogbook")}
               <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
                 <div className="font-mono font-semibold">
                   {deleteTarget.registrationNo ?? "-"}{" "}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -55,7 +56,7 @@ type DocGroup = {
 function groupBySchedule(
   docs: Document[],
   scheduleById: Map<string, Schedule>,
-  t: (m: { ko: string; en: string }) => string
+  t: TFn
 ): DocGroup[] {
   const map = new Map<string, Document[]>();
   for (const doc of docs) {
@@ -73,7 +74,7 @@ function groupBySchedule(
     const schedule = scheduleById.get(scheduleId);
     const scheduleNo =
       scheduleId === "__orphan__"
-        ? t({ ko: "기타", en: "Others" })
+        ? t("documentation.briefing.briefing-list-panel.others")
         : (schedule?.scheduleNo ?? scheduleId.slice(0, 8));
     // 같은 trip 의 레그 — collectTripLegs 와 동일 기준(tripId + legSequence).
     // 레그가 1개뿐이면(단독편, 또는 OFP 만 만든 1-leg trip) 빈 배열이라 병기하지 않는다.
@@ -98,10 +99,10 @@ function groupBySchedule(
 // 그리드 뷰용 컬럼 정의 — scheduleById 와 t 를 인자로 받아 컴포넌트 외부에서 호출 가능
 const buildColumns = (
   scheduleById: Map<string, Schedule>,
-  t: (m: { ko: string; en: string }) => string
+  t: TFn
 ): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "스케줄 번호", en: "Schedule No" }),
+    header: t("documentation.briefing.briefing-list-panel.scheduleNo"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.scheduleNo ?? doc.scheduleId?.slice(0, 8) ?? "-";
@@ -109,12 +110,12 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
+    header: t("documentation.briefing.briefing-list-panel.version"),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "날짜", en: "Date" }),
+    header: t("documentation.briefing.briefing-list-panel.date"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.flightDate ?? doc.docDate ?? "-";
@@ -122,7 +123,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: t({ ko: "등록기호", en: "Reg Mark" }),
+    header: t("documentation.briefing.briefing-list-panel.regMark"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       return s?.aircraftId ?? "-";
@@ -130,7 +131,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs",
   },
   {
-    header: t({ ko: "노선", en: "Route" }),
+    header: t("documentation.briefing.briefing-list-panel.route"),
     cell: (doc) => {
       const s = doc.scheduleId ? scheduleById.get(doc.scheduleId) : undefined;
       if (!s) return "-";
@@ -144,7 +145,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: t({ ko: "파일명", en: "Filename" }),
+    header: t("documentation.briefing.briefing-list-panel.filename"),
     cell: (doc) => doc.originalFilename ?? "-",
     cellClassName:
       "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
@@ -171,7 +172,7 @@ export function BriefingListPanel() {
   const handleConfirmDelete = async () => {
     const target = deleteTarget;
     if (!target?.scheduleId) {
-      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      toast.error(t("documentation.briefing.briefing-list-panel.missingTargetInfo"));
       return;
     }
     try {
@@ -179,14 +180,14 @@ export function BriefingListPanel() {
         key: target.scheduleId,
         version: target.version ?? undefined,
       });
-      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      toast.success(t("documentation.briefing.briefing-list-panel.deleted"));
       const selectedMatch =
         selectedDoc &&
         selectedDoc.scheduleId === target.scheduleId &&
         (selectedDoc.version ?? 0) === (target.version ?? 0);
       if (selectedMatch) setSelectedDoc(null);
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      toast.error(t("documentation.briefing.briefing-list-panel.deleteFailed"));
       console.error(err);
     } finally {
       setDeleteTarget(null);
@@ -251,7 +252,7 @@ export function BriefingListPanel() {
         {/* 타이틀 */}
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">
-            {t({ ko: "브리핑 시트", en: "Briefing Sheet" })}
+            {t("documentation.briefing.briefing-list-panel.briefingSheet")}
           </h2>
         </div>
 
@@ -302,10 +303,10 @@ export function BriefingListPanel() {
               <div className="text-center text-muted-foreground">
                 <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">
-                  {t({ ko: "브리핑 시트 없음", en: "No briefing sheets found" })}
+                  {t("documentation.briefing.briefing-list-panel.noBriefingSheetsFound")}
                 </p>
                 <p className="text-xs">
-                  {t({ ko: "필터를 조정해보세요", en: "Try adjusting your filters" })}
+                  {t("documentation.briefing.briefing-list-panel.tryAdjustingYourFilters")}
                 </p>
               </div>
             </Card>
@@ -380,10 +381,7 @@ export function BriefingListPanel() {
                                       className="gap-1 border-info/20 bg-info/10 text-xs font-normal text-info"
                                     >
                                       <Link2 className="h-3 w-3" />
-                                      {t({
-                                        ko: `연결편 ${group.tripLegCount}편`,
-                                        en: `${group.tripLegCount} legs`,
-                                      })}
+                                      {t("documentation.briefing.briefing-list-panel.triplegcountLegs", { tripLegCount: group.tripLegCount })}
                                       {group.tripLastScheduleNo && (
                                         <span className="font-mono">
                                           {group.scheduleNo} ~{" "}
@@ -395,7 +393,7 @@ export function BriefingListPanel() {
                                   <span className="text-muted-foreground">·</span>
                                   <Badge variant="outline" className="font-mono text-xs">
                                     {group.docs.length}{" "}
-                                    {t({ ko: "개정본", en: "revisions" })}
+                                    {t("documentation.briefing.briefing-list-panel.revisions")}
                                   </Badge>
                                 </div>
                               </td>
@@ -459,14 +457,11 @@ export function BriefingListPanel() {
           if (!o) setDeleteTarget(null);
         }}
         type="danger"
-        title={t({ ko: "브리핑 시트 삭제", en: "Delete Briefing Sheet" })}
+        title={t("documentation.briefing.briefing-list-panel.deleteBriefingSheet")}
         description={
           deleteTarget ? (
             <>
-              {t({
-                ko: "다음 브리핑 시트를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-                en: "Delete the following briefing sheet? This action cannot be undone.",
-              })}
+              {t("documentation.briefing.briefing-list-panel.deleteTheFollowingBriefing")}
               <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
                 <div className="font-mono font-semibold">
                   {deleteTarget.scheduleId ?? "-"}{" "}

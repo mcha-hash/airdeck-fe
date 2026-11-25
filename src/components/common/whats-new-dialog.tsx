@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import {
   Dialog,
@@ -14,11 +15,11 @@ import type { ChangelogEntry } from "@/lib/changelog";
 import { cn } from "@/lib/utils";
 
 // 섹션 heading 영어 → 로컬 라벨 매핑
-const SECTION_LABELS: Record<string, { ko: string; en: string }> = {
-  Features: { ko: "새 기능", en: "New features" },
-  "Bug Fixes": { ko: "버그 수정", en: "Bug fixes" },
-  "Performance Improvements": { ko: "성능 개선", en: "Performance" },
-  Documentation: { ko: "문서", en: "Docs" },
+const SECTION_LABELS: Record<string, Msg> = {
+  Features: { key: "common.whats-new-dialog.Features" },
+  "Bug Fixes": { key: "common.whats-new-dialog.bugFixes" },
+  "Performance Improvements": { key: "common.whats-new-dialog.performance" },
+  Documentation: { key: "common.whats-new-dialog.Documentation" },
 };
 
 // 빌드 시각(ISO) → "YYYY-MM-DD HH:mm" (브라우저 로컬 타임). 파싱 실패 시 null.
@@ -57,7 +58,7 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
       <DialogContent className="sm:max-w-lg max-h-[85dvh] flex flex-col gap-0 p-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border flex-none">
           <DialogTitle className="text-lg font-semibold flex items-baseline gap-2">
-            {t({ ko: "업데이트 내역", en: "What's New" })}
+            {t("common.whats-new-dialog.whatSNew")}
             {currentVersion && (
               <span className="text-sm font-mono text-muted-foreground">
                 v{currentVersion}
@@ -70,10 +71,7 @@ export function WhatsNewDialog({ entries }: WhatsNewDialogProps) {
           <div className="px-6 py-4 space-y-6">
             {entries.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4 text-center">
-                {t({
-                  ko: "표시할 변경내역이 없습니다.",
-                  en: "No changelog available.",
-                })}
+                {t("common.whats-new-dialog.noChangelogAvailable")}
               </p>
             ) : (
               entries.map((entry, idx) => {

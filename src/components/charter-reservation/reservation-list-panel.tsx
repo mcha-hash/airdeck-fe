@@ -87,17 +87,17 @@ export function ReservationListPanel({
 
   const columns: ColumnDef<Reservation>[] = [
     {
-      header: t({ ko: "계약번호", en: "Contract No." }),
+      header: t("charter-reservation.reservation-list-panel.contractNo"),
       accessorKey: "contractNo",
     },
     {
-      header: t({ ko: "거래처", en: "Company" }),
+      header: t("charter-reservation.reservation-list-panel.company"),
       cell: (reservation) =>
         (reservation.companyId && companyMap[reservation.companyId]) || "-",
       cellClassName: "max-w-[150px] truncate",
     },
     {
-      header: t({ ko: "목적", en: "Purpose" }),
+      header: t("charter-reservation.reservation-list-panel.purpose"),
       cell: (reservation) =>
         reservation.purpose ? (
           <StatusBadge
@@ -114,7 +114,7 @@ export function ReservationListPanel({
         ) : null,
     },
     {
-      header: t({ ko: "기간", en: "Period" }),
+      header: t("charter-reservation.reservation-list-panel.period"),
       cell: (reservation) => (
         <div>
           {reservation.startDate || "-"}
@@ -125,18 +125,18 @@ export function ReservationListPanel({
       cellClassName: "text-muted-foreground whitespace-nowrap",
     },
     {
-      header: t({ ko: "승객", en: "Pax" }),
+      header: t("charter-reservation.reservation-list-panel.pax"),
       cell: (reservation) => reservation.passengerCount ?? 0,
       cellClassName: "text-center",
     },
     {
-      header: t({ ko: "편수", en: "Segs" }),
+      header: t("charter-reservation.reservation-list-panel.segs"),
       cell: (reservation) =>
         (reservation.id && scheduleCountMap[reservation.id]) ?? 0,
       cellClassName: "text-center",
     },
     {
-      header: t({ ko: "다음 운항", en: "Next Flight" }),
+      header: t("charter-reservation.reservation-list-panel.nextFlight"),
       cell: (reservation) => {
         const d = reservation.id && nextFlightDateMap[reservation.id];
         return d ? <span className="font-mono text-xs">{d}</span> : "-";
@@ -184,7 +184,7 @@ export function ReservationListPanel({
               size="sm"
               className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("timeline")}
-              aria-label={t({ ko: "타임라인 보기", en: "Timeline view" })}
+              aria-label={t("charter-reservation.reservation-list-panel.timelineView")}
             >
               <GanttChartSquare className="h-3.5 w-3.5" />
             </Button>
@@ -194,7 +194,7 @@ export function ReservationListPanel({
             // data-demo-region: 시연 흐름 바(Shift+D)가 "요청 접수" 배지로 이 버튼만 좁게 지목한다.
             <Button size="sm" onClick={onCreate} data-demo-region="charter-intake">
               <Plus className="mr-2 h-4 w-4" />
-              {t({ ko: "새 전세 운송", en: "New Charter" })}
+              {t("charter-reservation.reservation-list-panel.newCharter")}
             </Button>
           )}
         </div>
@@ -215,10 +215,7 @@ export function ReservationListPanel({
                 <Card className="p-8" data-testid="reservation-list-error">
                   <div className="text-center text-destructive">
                     <p className="text-sm">
-                      {t({
-                        ko: "전세 운송 목록을 불러오지 못했습니다",
-                        en: "Failed to load charters",
-                      })}
+                      {t("charter-reservation.reservation-list-panel.failedToLoadCharters")}
                     </p>
                   </div>
                 </Card>
@@ -252,10 +249,7 @@ export function ReservationListPanel({
               <Card className="p-8" data-testid="reservation-list-error">
                 <div className="text-center text-destructive">
                   <p className="text-sm">
-                    {t({
-                      ko: "전세 운송 목록을 불러오지 못했습니다",
-                      en: "Failed to load charters",
-                    })}
+                    {t("charter-reservation.reservation-list-panel.failedToLoadCharters")}
                   </p>
                 </div>
               </Card>
@@ -264,7 +258,7 @@ export function ReservationListPanel({
                 <div className="text-center text-muted-foreground">
                   <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
                   <p className="text-sm">
-                    {t({ ko: "전세 운송이 없습니다", en: "No charters found" })}
+                    {t("charter-reservation.reservation-list-panel.noChartersFound")}
                   </p>
                 </div>
               </Card>

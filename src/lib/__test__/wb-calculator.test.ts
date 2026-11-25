@@ -14,7 +14,7 @@ import type { AircraftVariant } from "../wb-aircraft-data";
 const TEST_VARIANT: AircraftVariant = {
   id: "HL9609-11",
   regMark: "HL9609",
-  variantLabel: { ko: "11석", en: "11 seats" },
+  variantLabel: { key: "lib.wb-aircraft-data.variantLabel" },
   seats: { fwd: 4, mid: 3, aft: 4 },
   basicEmptyWeightKg: 4659,
   basicEmptyArmIn: 210.5,

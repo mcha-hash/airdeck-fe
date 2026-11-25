@@ -1,5 +1,6 @@
 "use client";
 
+import type { MessageKey, Msg } from "@/lib/i18n";
 import * as React from "react";
 import {
   FileText,
@@ -137,7 +138,7 @@ interface Props {
   version?: number;
 }
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 // ICAO Doc 4444 Appendix 2 비행계획서 양식 — 섹션별 그룹.
 // 항공기 유형/WTC·탑재장비(Equipment) 는 항공기 마스터에서 derive 되므로 폼 미포함.
@@ -148,7 +149,8 @@ const SECTIONS: Array<{
   fields: Array<{
     key: keyof FlightplanRequest;
     label: LangMap;
-    placeholder?: string;
+    /** 코드형 예시는 문자열 그대로, 언어별 예시(인명·평문)는 { key } 로 번역. */
+    placeholder?: string | Exclude<Msg, string>;
     multiline?: boolean;
     type?: "number";
     span?: 1 | 2;
@@ -171,41 +173,41 @@ const SECTIONS: Array<{
   }>;
 }> = [
   {
-    title: { ko: "비행 규칙 및 유형", en: "Flight Rules / Type" },
+    title: { key: "schedule.schedule-fpl-tab.title" },
     icon: Settings2,
     fields: [
       {
         key: "flightRules",
-        label: { ko: "비행 규칙", en: "Flight Rules" },
+        label: { key: "schedule.schedule-fpl-tab.label" },
         options: FLIGHT_RULES_OPTIONS,
         derived: true,
       },
       {
         key: "flightType",
-        label: { ko: "비행 유형", en: "Type of Flight" },
+        label: { key: "schedule.schedule-fpl-tab.label_2" },
         options: FLIGHT_TYPE_OPTIONS,
       },
     ],
   },
   {
-    title: { ko: "출발", en: "Departure" },
+    title: { key: "schedule.schedule-fpl-tab.title_2" },
     icon: PlaneTakeoff,
     fields: [
       {
         key: "departureAerodrome",
-        label: { ko: "출발 비행장", en: "Departure Aerodrome" },
+        label: { key: "schedule.schedule-fpl-tab.label_3" },
         placeholder: "RKSS",
         mono: true,
         aerodrome: true,
       },
       {
         key: "departureTime",
-        label: { ko: "EOBT", en: "EOBT" },
+        label: { key: "schedule.schedule-fpl-tab.label_4" },
         time: true,
       },
       {
         key: "departureAlternate",
-        label: { ko: "출발 교체 비행장 (DEP)", en: "Takeoff Alternate (DEP)" },
+        label: { key: "schedule.schedule-fpl-tab.label_5" },
         placeholder: "RKSI",
         mono: true,
         aerodrome: true,
@@ -213,59 +215,59 @@ const SECTIONS: Array<{
     ],
   },
   {
-    title: { ko: "순항 및 경로", en: "Cruise / Route" },
+    title: { key: "schedule.schedule-fpl-tab.title_3" },
     icon: Route,
     fields: [
       {
         key: "cruisingSpeed",
-        label: { ko: "순항 속도", en: "Cruising Speed" },
+        label: { key: "schedule.schedule-fpl-tab.label_6" },
         placeholder: "N0165",
         mono: true,
         unitHint: "speed",
       },
       {
         key: "cruisingLevel",
-        label: { ko: "순항 고도", en: "Cruising Level" },
+        label: { key: "schedule.schedule-fpl-tab.label_7" },
         placeholder: "A025",
         mono: true,
         unitHint: "level",
       },
       {
         key: "route",
-        label: { ko: "경로", en: "Route" },
+        label: { key: "schedule.schedule-fpl-tab.label_8" },
         placeholder: "DCT",
         multiline: true,
       },
     ],
   },
   {
-    title: { ko: "도착 및 교체 비행장", en: "Destination / Alternates" },
+    title: { key: "schedule.schedule-fpl-tab.title_4" },
     icon: PlaneLanding,
     fields: [
       {
         key: "destinationAerodrome",
-        label: { ko: "도착 비행장", en: "Destination" },
+        label: { key: "schedule.schedule-fpl-tab.label_9" },
         placeholder: "RKPC",
         mono: true,
         aerodrome: true,
       },
       {
         key: "totalEet",
-        label: { ko: "총 비행시간 (EET, HHmm)", en: "Total EET (HHmm)" },
+        label: { key: "schedule.schedule-fpl-tab.label_10" },
         placeholder: "0130",
         mono: true,
         duration: true,
       },
       {
         key: "alternateAerodrome",
-        label: { ko: "교체 비행장 1", en: "1st Alternate" },
+        label: { key: "schedule.schedule-fpl-tab.label_11" },
         placeholder: "RKPK",
         mono: true,
         aerodrome: true,
       },
       {
         key: "secondAlternate",
-        label: { ko: "교체 비행장 2", en: "2nd Alternate" },
+        label: { key: "schedule.schedule-fpl-tab.label_12" },
         placeholder: "RKTU",
         mono: true,
         aerodrome: true,
@@ -273,34 +275,34 @@ const SECTIONS: Array<{
     ],
   },
   {
-    title: { ko: "기타 정보", en: "Other Information" },
+    title: { key: "schedule.schedule-fpl-tab.title_5" },
     icon: Info,
     fields: [
       {
         key: "dof",
-        label: { ko: "비행일자 (DOF)", en: "Date of Flight (DOF)" },
+        label: { key: "schedule.schedule-fpl-tab.label_13" },
         date: true,
       },
       {
         key: "operator",
-        label: { ko: "운항사 (OPR)", en: "Operator (OPR)" },
+        label: { key: "schedule.schedule-fpl-tab.label_14" },
         placeholder: "AIRDECK",
       },
       {
         key: "regMark",
-        label: { ko: "등록기호 (REG)", en: "Registration (REG)" },
+        label: { key: "schedule.schedule-fpl-tab.label_15" },
         mono: true,
         aircraft: true,
       },
       {
         key: "selcalCode",
-        label: { ko: "SELCAL 코드 (SEL)", en: "SELCAL Code (SEL)" },
+        label: { key: "schedule.schedule-fpl-tab.label_16" },
         placeholder: "ABCD",
         mono: true,
       },
       {
         key: "otherInfo",
-        label: { ko: "원문 / 기타", en: "Raw / Other" },
+        label: { key: "schedule.schedule-fpl-tab.label_17" },
         placeholder: "SPOT NBR / GIMP KOREAN OC RAMP\nOP:08 PAX FLT",
         multiline: true,
         span: 2,
@@ -308,87 +310,84 @@ const SECTIONS: Array<{
     ],
   },
   {
-    title: { ko: "보충 정보", en: "Supplementary Information" },
+    title: { key: "schedule.schedule-fpl-tab.title_6" },
     icon: ClipboardList,
     fields: [
       {
         key: "endurance",
-        label: { ko: "연료 잔여시간", en: "Endurance" },
+        label: { key: "schedule.schedule-fpl-tab.label_18" },
         placeholder: "0300",
         mono: true,
       },
       {
         key: "personsOnBoard",
-        label: { ko: "탑승 인원", en: "Persons On Board" },
+        label: { key: "schedule.schedule-fpl-tab.label_19" },
         type: "number",
       },
       {
         key: "emergencyEquipment",
-        label: {
-          ko: "비상장비 (R/·S/ 지시자 포함)",
-          en: "Emergency Equipment (incl. R/·S/ indicators)",
-        },
+        label: { key: "schedule.schedule-fpl-tab.label_20" },
         placeholder: "R/VE S/J",
         mono: true,
       },
       {
         key: "pilotInCommand",
-        label: { ko: "기장 (PIC)", en: "Pilot in Command" },
-        placeholder: "홍길동",
+        label: { key: "schedule.schedule-fpl-tab.label_21" },
+        placeholder: { key: "schedule.schedule-fpl-tab.pilotInCommandPlaceholder" },
       },
       {
         key: "sarTime",
-        label: { ko: "SAR 대기시간", en: "SAR Time" },
+        label: { key: "schedule.schedule-fpl-tab.label_22" },
         placeholder: "0030",
         mono: true,
       },
       {
         key: "remarks",
-        label: { ko: "비고", en: "Remarks" },
-        placeholder: "야간 운항",
+        label: { key: "schedule.schedule-fpl-tab.label_23" },
+        placeholder: { key: "schedule.schedule-fpl-tab.remarksPlaceholder" },
         multiline: true,
         span: 2,
       },
       {
         key: "supplementaryInfo",
-        label: { ko: "원문 / 추가", en: "Raw / Additional" },
-        placeholder: "FUEL/0300 PIC/홍길동",
+        label: { key: "schedule.schedule-fpl-tab.label_24" },
+        placeholder: { key: "schedule.schedule-fpl-tab.supplementaryInfoPlaceholder" },
         multiline: true,
         span: 2,
       },
     ],
   },
   {
-    title: { ko: "연료 계획", en: "Fuel Plan" },
+    title: { key: "schedule.schedule-fpl-tab.title_7" },
     icon: Fuel,
     fields: [
       {
         key: "takeoffFuel",
-        label: { ko: "이륙 연료 (kg)", en: "Takeoff Fuel (kg)" },
+        label: { key: "schedule.schedule-fpl-tab.label_25" },
         placeholder: "800",
         type: "number",
       },
       {
         key: "enrouteFuel",
-        label: { ko: "항로 연료 (kg)", en: "Enroute Fuel (kg)" },
+        label: { key: "schedule.schedule-fpl-tab.label_26" },
         placeholder: "600",
         type: "number",
       },
       {
         key: "reserveFuel",
-        label: { ko: "예비 연료 (kg)", en: "Reserve Fuel (kg)" },
+        label: { key: "schedule.schedule-fpl-tab.label_27" },
         placeholder: "200",
         type: "number",
       },
       {
         key: "finalReserveFuel",
-        label: { ko: "최종 예비 연료 (kg)", en: "Final Reserve Fuel (kg)" },
+        label: { key: "schedule.schedule-fpl-tab.label_28" },
         placeholder: "100",
         type: "number",
       },
       {
         key: "diversionFuel",
-        label: { ko: "회항 연료 (kg)", en: "Diversion Fuel (kg)" },
+        label: { key: "schedule.schedule-fpl-tab.label_29" },
         placeholder: "80",
         type: "number",
       },
@@ -401,7 +400,7 @@ export function ScheduleFplTab({
   readOnly = false,
   version,
 }: Props) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // PDF 미리보기 통합 다이얼로그 — open 만 부모가 추적, 나머지는 PdfPreviewDialog 내부에서.
   const [previewOpen, setPreviewOpen] = React.useState(false);
@@ -630,10 +629,7 @@ export function ScheduleFplTab({
     // 편집 중이고 readOnly 가 아니면 toast 경고 후 무시 (편집 손실 방지)
     if (dirty && !readOnly) {
       toast.warning(
-        t({
-          ko: "편집 중인 내용이 있어 다른 버전을 볼 수 없습니다. 저장하거나 변경을 취소하세요.",
-          en: "You have unsaved changes. Save or discard before switching versions.",
-        }),
+        t("schedule.schedule-fpl-tab.youHaveUnsavedChanges"),
       );
       return;
     }
@@ -685,27 +681,18 @@ export function ScheduleFplTab({
 
     if (filled === 0 && kept === 0) {
       toast.warning(
-        t({
-          ko: "자동 채울 데이터가 없습니다. 스케줄을 먼저 저장해 주세요.",
-          en: "No data to auto-fill. Please save the schedule first.",
-        }),
+        t("schedule.schedule-fpl-tab.noDataToAuto"),
       );
       return;
     }
 
     toast.success(
-      t({
-        ko: `${filled}개 필드를 자동 채웠습니다 (${kept}개 유지)`,
-        en: `Auto-filled ${filled} field(s) (${kept} kept)`,
-      }),
+      t("schedule.schedule-fpl-tab.autoFilledFilledField", { filled, kept }),
     );
 
     if (!hasPicAssigned(scheduleCrew)) {
       toast.warning(
-        t({
-          ko: "PIC 미배정 — 승무원 탭에서 먼저 PIC를 배정해 주세요.",
-          en: "PIC not assigned — please assign PIC in the Crew tab first.",
-        }),
+        t("schedule.schedule-fpl-tab.picNotAssignedPlease"),
       );
     }
   };
@@ -724,17 +711,11 @@ export function ScheduleFplTab({
       ...currentFlightOverride(scheduleQuery.data, crewListQuery.data),
     });
     toast.success(
-      t({
-        ko: `${prev.dof ?? ""} FPL을 불러왔습니다. 확인 후 저장하세요.`,
-        en: `Loaded the FPL from ${prev.dof ?? ""}. Review and save.`,
-      }),
+      t("schedule.schedule-fpl-tab.loadedTheFplFrom", { p: prev.dof ?? "" }),
     );
     if (!hasPicAssigned(scheduleQuery.data?.crew)) {
       toast.warning(
-        t({
-          ko: "PIC 미배정 — 승무원 탭에서 PIC를 배정하면 기장이 채워집니다.",
-          en: "PIC not assigned — assign a PIC in the Crew tab to fill it in.",
-        }),
+        t("schedule.schedule-fpl-tab.picNotAssignedAssign"),
       );
     }
   };
@@ -755,39 +736,28 @@ export function ScheduleFplTab({
     // L1 — PIC 배정 검사 (Hard block)
     if (!hasPicAssigned(scheduleCrew)) {
       toast.warning(
-        t({
-          ko: "PIC가 배정되지 않았습니다 — 승무원 탭에서 먼저 PIC를 배정해 주세요.",
-          en: "PIC not assigned — please assign PIC in the Crew tab first.",
-        }),
+        t("schedule.schedule-fpl-tab.picNotAssignedPlease_2"),
       );
       return;
     }
 
     // L2 — 스케줄 핵심 필드 검사 (Hard block)
-    const l2MissingKo: string[] = [];
-    const l2MissingEn: string[] = [];
+    const l2Missing: string[] = [];
     if (!schedule?.aircraftId) {
-      l2MissingKo.push("기체");
-      l2MissingEn.push("aircraft");
+      l2Missing.push(t("schedule.schedule-fpl-tab.aircraft"));
     }
     if (!schedule?.departureHeliportId) {
-      l2MissingKo.push("출발 비행장");
-      l2MissingEn.push("departure aerodrome");
+      l2Missing.push(t("schedule.schedule-fpl-tab.label_3"));
     }
     if (!schedule?.arrivalHeliportId) {
-      l2MissingKo.push("도착 비행장");
-      l2MissingEn.push("destination aerodrome");
+      l2Missing.push(t("schedule.schedule-fpl-tab.label_9"));
     }
     if (!schedule?.etd) {
-      l2MissingKo.push("EOBT");
-      l2MissingEn.push("EOBT");
+      l2Missing.push("EOBT");
     }
-    if (l2MissingKo.length > 0) {
+    if (l2Missing.length > 0) {
       toast.warning(
-        t({
-          ko: `스케줄에 필수 정보가 없습니다 — ${l2MissingKo.join(", ")} 항목을 먼저 입력해 주세요.`,
-          en: `Schedule is missing required info — please fill in ${l2MissingEn.join(", ")} first.`,
-        }),
+        t("schedule.schedule-fpl-tab.scheduleIsMissingRequired", { items: l2Missing.join(", ") }),
       );
       return;
     }
@@ -801,34 +771,24 @@ export function ScheduleFplTab({
     };
 
     // L3 — 폼 mandatory 필드 검사 (derive 후, Hard block)
+    // label: null 이면 약어(EOBT)를 그대로 표시.
     const l3Fields: Array<{
       key: keyof FlightplanRequest;
-      ko: string;
-      en: string;
+      label: MessageKey | null;
     }> = [
-      {
-        key: "departureAerodrome",
-        ko: "출발 비행장",
-        en: "Departure aerodrome",
-      },
-      {
-        key: "destinationAerodrome",
-        ko: "도착 비행장",
-        en: "Destination aerodrome",
-      },
-      { key: "departureTime", ko: "EOBT", en: "EOBT" },
-      { key: "flightRules", ko: "비행 규칙", en: "Flight rules" },
-      { key: "flightType", ko: "비행 유형", en: "Flight type" },
+      { key: "departureAerodrome", label: "schedule.schedule-fpl-tab.label_3" },
+      { key: "destinationAerodrome", label: "schedule.schedule-fpl-tab.label_9" },
+      { key: "departureTime", label: null },
+      { key: "flightRules", label: "schedule.schedule-fpl-tab.label" },
+      { key: "flightType", label: "schedule.schedule-fpl-tab.label_2" },
     ];
-    const l3MissingKo: string[] = [];
-    const l3MissingEn: string[] = [];
+    const l3Missing: string[] = [];
     for (const f of l3Fields) {
       if (!derived[f.key]) {
-        l3MissingKo.push(f.ko);
-        l3MissingEn.push(f.en);
+        l3Missing.push(f.label ? t(f.label) : "EOBT");
       }
     }
-    if (l3MissingKo.length > 0) {
+    if (l3Missing.length > 0) {
       // 이미 채워진 값은 보존하면서 derive 결과를 폼에 반영 후 폼 섹션 노출.
       const derivedEntries = Object.entries(derived).filter(
         ([, v]) => v !== undefined,
@@ -839,10 +799,7 @@ export function ScheduleFplTab({
       setDirty(true);
       setForm(filledForm);
       toast.warning(
-        t({
-          ko: `자동 채우기로 다음 필수 항목을 채울 수 없습니다: ${l3MissingKo.join(", ")}. 폼에서 수동으로 입력해 주세요.`,
-          en: `Auto-fill could not populate required items: ${l3MissingEn.join(", ")}. Please enter them manually.`,
-        }),
+        t("schedule.schedule-fpl-tab.autoFillCouldNot", { items: l3Missing.join(", ") }),
       );
       return;
     }
@@ -873,13 +830,10 @@ export function ScheduleFplTab({
       versionSwitchRef.current = newVersion ?? -1;
       setSelectedVersion(newVersion);
       toast.success(
-        t({
-          ko: "비행계획서가 생성되었습니다.",
-          en: "Flight plan created.",
-        }),
+        t("schedule.schedule-fpl-tab.flightPlanCreated"),
       );
     } catch (err) {
-      toast.error(t({ ko: "생성 실패", en: "Failed to create flight plan" }));
+      toast.error(t("schedule.schedule-fpl-tab.failedToCreateFlight"));
       console.error(err);
     }
   };
@@ -904,13 +858,10 @@ export function ScheduleFplTab({
       versionSwitchRef.current = newVersion ?? -1;
       setSelectedVersion(newVersion);
       toast.success(
-        t({
-          ko: "비행계획서를 저장했습니다.",
-          en: "Flight plan saved.",
-        }),
+        t("schedule.schedule-fpl-tab.flightPlanSaved"),
       );
     } catch (err) {
-      toast.error(t({ ko: "저장 실패", en: "Failed to save" }));
+      toast.error(t("schedule.schedule-fpl-tab.failedToSave"));
       console.error(err);
     }
   };
@@ -953,12 +904,17 @@ export function ScheduleFplTab({
       crewByRole[seat] = romanized || e.crewId;
     }
 
-    const flightRulesLabel = form.flightRules
-      ? FLIGHT_RULES_OPTIONS.find((o) => o.value === form.flightRules)?.label
-          ?.ko
+    const flightRulesOption = form.flightRules
+      ? FLIGHT_RULES_OPTIONS.find((o) => o.value === form.flightRules)
       : undefined;
-    const flightTypeLabel = form.flightType
-      ? FLIGHT_TYPE_OPTIONS.find((o) => o.value === form.flightType)?.label?.ko
+    const flightRulesLabel = flightRulesOption
+      ? t(flightRulesOption.label)
+      : undefined;
+    const flightTypeOption = form.flightType
+      ? FLIGHT_TYPE_OPTIONS.find((o) => o.value === form.flightType)
+      : undefined;
+    const flightTypeLabel = flightTypeOption
+      ? t(flightTypeOption.label)
       : undefined;
 
     const fuelSum = [
@@ -1061,7 +1017,7 @@ export function ScheduleFplTab({
         pilotInCommand: crewByRole["C"],
         supplementaryInfo: form.supplementaryInfo,
         header: {
-          title: "ATS 비행계획서",
+          title: t("schedule.schedule-fpl-tab.atsFlightPlanTitle"),
           inputTime,
           channelId: schedule?.callsign,
         },
@@ -1094,7 +1050,7 @@ export function ScheduleFplTab({
       heliportByCode,
       fuelTotal: fuelSum > 0 ? fuelSum : undefined,
       personsOnBoard,
-      lang: "ko",
+      lang,
     };
   }, [
     scheduleQuery.data,
@@ -1103,16 +1059,15 @@ export function ScheduleFplTab({
     crewListQuery.data,
     form,
     dayLegsQuery.data,
+    t,
+    lang,
   ]);
 
   const handleOpenPreview = () => {
     // form 이 비어있으면 안내 — 빈 미리보기 의미 없음.
     if (Object.keys(form).length === 0) {
       toast.warning(
-        t({
-          ko: "FPL 데이터가 없습니다. 폼을 작성한 뒤 다시 시도하세요.",
-          en: "No FPL data. Fill in the form and try again.",
-        }),
+        t("schedule.schedule-fpl-tab.noFplDataFill"),
       );
       return;
     }
@@ -1125,13 +1080,10 @@ export function ScheduleFplTab({
     try {
       await deleteFileMutation.mutateAsync(_id);
       toast.success(
-        t({
-          ko: `${name ?? "파일"} 삭제 완료`,
-          en: `Deleted ${name ?? "file"}`,
-        }),
+        t("schedule.schedule-fpl-tab.deletedP2", { name: name ?? t("schedule.schedule-fpl-tab.file") }),
       );
     } catch (err) {
-      toast.error(t({ ko: "파일 삭제 실패", en: "Failed to delete file" }));
+      toast.error(t("schedule.schedule-fpl-tab.failedToDeleteFile"));
       console.error(err);
     }
   };
@@ -1156,14 +1108,8 @@ export function ScheduleFplTab({
       <PdfPreviewDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
-        title={t({
-          ko: "비행계획서 PDF 미리보기",
-          en: "Flight Plan PDF Preview",
-        })}
-        description={t({
-          ko: "현재 FPL 데이터로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
-          en: "Auto-generated from current FPL form. Preview, then download or upload directly to BE.",
-        })}
+        title={t("schedule.schedule-fpl-tab.flightPlanPdfPreview")}
+        description={t("schedule.schedule-fpl-tab.autoGeneratedFromCurrent")}
         generateBlob={async () => {
           const { generateFlightplanPdfBlob } = await import(
             "@/lib/flightplan-pdf"
@@ -1180,15 +1126,12 @@ export function ScheduleFplTab({
           try {
             await uploadMutation.mutateAsync(file);
             toast.success(
-              t({
-                ko: `${file.name} 업로드 완료`,
-                en: `Uploaded ${file.name}`,
-              }),
+              t("schedule.schedule-fpl-tab.uploadedName", { name: file.name }),
             );
             setPreviewOpen(false);
           } catch (err) {
             toast.error(
-              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+              t("schedule.schedule-fpl-tab.failedToUploadPdf"),
             );
             console.error(err);
           }
@@ -1236,10 +1179,10 @@ export function ScheduleFplTab({
                   versionsQuery.isPending
                     ? t(L.loading)
                     : versionsQuery.isError
-                      ? t({ ko: "이력 오류", en: "Error" })
+                      ? t("schedule.schedule-fpl-tab.error")
                       : !versionsQuery.data || versionsQuery.data.length === 0
-                        ? t({ ko: "이력 없음", en: "No history" })
-                        : t({ ko: "버전 선택", en: "Select version" })
+                        ? t("schedule.schedule-fpl-tab.noHistory")
+                        : t("schedule.schedule-fpl-tab.selectVersion")
                 }
               >
                 {(() => {
@@ -1311,7 +1254,7 @@ export function ScheduleFplTab({
               ) : (
                 <Save className="mr-1 h-4 w-4" />
               )}
-              {t({ ko: "저장", en: "Save" })}
+              {t("schedule.schedule-fpl-tab.save")}
             </Button>
           )}
         </div>
@@ -1328,7 +1271,7 @@ export function ScheduleFplTab({
               data-testid="fpl-autofill-button"
             >
               <Wand2 className="mr-1 h-4 w-4" />
-              {t({ ko: "자동 채우기", en: "Auto-fill" })}
+              {t("schedule.schedule-fpl-tab.autoFill")}
             </Button>
           )}
           {!readOnly && !isEmptyState && (
@@ -1355,7 +1298,7 @@ export function ScheduleFplTab({
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>
                   {filesQuery.isPending
-                    ? t({ ko: "PDF 불러오는 중...", en: "Loading PDFs..." })
+                    ? t("schedule.schedule-fpl-tab.loadingPdfs")
                     : `PDF (${files.length})`}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1372,7 +1315,7 @@ export function ScheduleFplTab({
                 </p>
               ) : files.length === 0 ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({ ko: "첨부된 PDF가 없습니다.", en: "No attached PDFs." })}
+                  {t("schedule.schedule-fpl-tab.noAttachedPdfs")}
                 </p>
               ) : (
                 files.map((f) => (
@@ -1433,13 +1376,10 @@ export function ScheduleFplTab({
               onClick={handleOpenPreview}
               disabled={isEmptyState}
               data-testid="fpl-preview-pdf-button"
-              title={t({
-                ko: "비행계획서 PDF 미리보기 (다운로드·업로드 가능)",
-                en: "Preview FPL PDF (download / upload)",
-              })}
+              title={t("schedule.schedule-fpl-tab.previewFplPdfDownload")}
             >
               <FileText className="mr-1 h-4 w-4" />
-              {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+              {t("schedule.schedule-fpl-tab.previewPdf")}
             </Button>
           )}
         </div>
@@ -1463,16 +1403,10 @@ export function ScheduleFplTab({
             <div className="text-center text-muted-foreground">
               <FilePlus2 className="h-12 w-12 mx-auto mb-3 opacity-20" />
               <p className="text-sm font-medium">
-                {t({
-                  ko: "이 스케줄에 대한 FPL이 아직 생성되지 않았습니다.",
-                  en: "No FPL has been created for this schedule yet.",
-                })}
+                {t("schedule.schedule-fpl-tab.noFplHasBeen")}
               </p>
               <p className="text-xs mt-1">
-                {t({
-                  ko: "비행계획서를 새로 생성하시겠습니까?",
-                  en: "Would you like to create a new flight plan?",
-                })}
+                {t("schedule.schedule-fpl-tab.wouldYouLikeTo")}
               </p>
               {!readOnly && (
                 <Button
@@ -1488,7 +1422,7 @@ export function ScheduleFplTab({
                   ) : (
                     <FilePlus2 className="mr-1 h-4 w-4" />
                   )}
-                  {t({ ko: "비행계획서 생성", en: "Create Flight Plan" })}
+                  {t("schedule.schedule-fpl-tab.createFlightPlan")}
                 </Button>
               )}
               {!readOnly && (
@@ -1514,7 +1448,7 @@ export function ScheduleFplTab({
               const SectionIcon = section.icon;
               return (
                 <div
-                  key={section.title.en}
+                  key={typeof section.title === "string" ? section.title : section.title.key}
                   className="rounded-lg border p-3 space-y-2 bg-card"
                 >
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -1566,19 +1500,10 @@ export function ScheduleFplTab({
                               placeholder={
                                 heliportsQuery.isPending
                                   ? t(L.loading)
-                                  : t({
-                                      ko: "비행장 선택",
-                                      en: "Select aerodrome",
-                                    })
+                                  : t("schedule.schedule-fpl-tab.selectAerodrome")
                               }
-                              searchPlaceholder={t({
-                                ko: "코드·이름 검색",
-                                en: "Search code or name",
-                              })}
-                              emptyMessage={t({
-                                ko: "검색 결과 없음",
-                                en: "No matches",
-                              })}
+                              searchPlaceholder={t("schedule.schedule-fpl-tab.searchCodeOrName")}
+                              emptyMessage={t("schedule.schedule-fpl-tab.noMatches")}
                               disabled={readOnly || heliportsQuery.isPending}
                             />
                           ) : field.aircraft ? (
@@ -1614,19 +1539,10 @@ export function ScheduleFplTab({
                               placeholder={
                                 aircraftsQuery.isPending
                                   ? t(L.loading)
-                                  : t({
-                                      ko: "항공기 선택",
-                                      en: "Select aircraft",
-                                    })
+                                  : t("schedule.schedule-fpl-tab.selectAircraft")
                               }
-                              searchPlaceholder={t({
-                                ko: "등록기호·모델 검색",
-                                en: "Search registration or model",
-                              })}
-                              emptyMessage={t({
-                                ko: "검색 결과 없음",
-                                en: "No matches",
-                              })}
+                              searchPlaceholder={t("schedule.schedule-fpl-tab.searchRegistrationOrModel")}
+                              emptyMessage={t("schedule.schedule-fpl-tab.noMatches")}
                               disabled={readOnly || aircraftsQuery.isPending}
                             />
                           ) : field.date ? (
@@ -1682,10 +1598,7 @@ export function ScheduleFplTab({
                                     {/* SelectValue children — Radix 의 ItemText 자동 추출이
                                   다중 span children 에서 실패하므로 명시적으로 렌더. */}
                                     <SelectValue
-                                      placeholder={t({
-                                        ko: "선택",
-                                        en: "Select",
-                                      })}
+                                      placeholder={t("schedule.schedule-fpl-tab.select")}
                                     >
                                       {currentOpt ? (
                                         <span className="flex items-center gap-2">
@@ -1718,7 +1631,11 @@ export function ScheduleFplTab({
                             <Textarea
                               rows={2}
                               value={(form[field.key] as string) ?? ""}
-                              placeholder={field.placeholder}
+                              placeholder={
+                                typeof field.placeholder === "object"
+                                  ? t(field.placeholder)
+                                  : field.placeholder
+                              }
                               onChange={(e) =>
                                 update(
                                   field.key,
@@ -1737,7 +1654,11 @@ export function ScheduleFplTab({
                                   ? ""
                                   : String(form[field.key])
                               }
-                              placeholder={field.placeholder}
+                              placeholder={
+                                typeof field.placeholder === "object"
+                                  ? t(field.placeholder)
+                                  : field.placeholder
+                              }
                               onChange={(e) => {
                                 const v = e.target.value;
                                 if (field.type === "number") {
@@ -1780,10 +1701,7 @@ export function ScheduleFplTab({
                             })()}
                           {field.derived && (
                             <p className="text-xs text-muted-foreground">
-                              {t({
-                                ko: "기본 탭의 비행 규칙과 동기화됨 (여기선 편집 불가)",
-                                en: "Synced from Basic tab (read-only here)",
-                              })}
+                              {t("schedule.schedule-fpl-tab.syncedFromBasicTab")}
                             </p>
                           )}
                         </div>

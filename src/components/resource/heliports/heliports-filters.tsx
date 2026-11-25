@@ -23,13 +23,13 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "코드 / 이름 / 지역", en: "Code / Name / Region" },
+    label: { key: "resource.heliports.heliports-filters.label" },
+    placeholder: { key: "resource.heliports.heliports-filters.placeholder" },
   },
   {
     type: "select",
     name: "heliportType",
-    label: { ko: "분류", en: "Category" },
+    label: { key: "resource.heliports.heliports-filters.label_2" },
     options: [ALL_OPTION, ...Object.keys(CATEGORY_META)],
     minWidth: "130px",
   },

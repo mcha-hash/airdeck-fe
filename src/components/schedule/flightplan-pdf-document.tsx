@@ -9,6 +9,8 @@ import {
   StyleSheet,
   Font,
 } from "@react-pdf/renderer";
+import { translate, type Lang } from "@/lib/i18n";
+import { pdfFontFamily } from "@/lib/pdf-font";
 
 // 한글 폰트 등록 — 모듈 로드 시 1회. PAX 와 동일한 Pretendard ttf 재사용.
 Font.register({
@@ -19,10 +21,10 @@ Font.register({
   ],
 });
 
-// CJK(한글) 만 글자 단위 split → 좁은 컬럼에서 한글 wrap 회피.
+// CJK(한글·가나·한자) 만 글자 단위 split → 좁은 컬럼에서 CJK wrap 회피.
 // 영문/숫자/하이픈 단어("SCH-2026-001" 등) 는 단어 통째로 유지 → 작은 폭에서 글자별 wrap 방지.
 Font.registerHyphenationCallback((word) => {
-  if (/[ㄱ-힝]/.test(word)) return Array.from(word);
+  if (/[ㄱ-힝぀-ヿ一-鿿]/.test(word)) return Array.from(word);
   return [word];
 });
 
@@ -84,8 +86,8 @@ export interface FlightplanPdfDocumentProps {
   personsOnBoard?: number;
   /** PDF 상단·푸터 timestamp — 호출부에서 지정 가능 */
   printedAt?: string;
-  /** 다국어 t 함수 호출 결과를 PDF 컴포넌트로 전달하기 위한 label 번역기. ko 만 사용. */
-  lang?: "ko" | "en";
+  /** PDF 라벨 언어 — 호출부에서 화면 언어를 넘긴다. 미지정 시 ko. */
+  lang?: Lang;
   /** 출력 양식 — "form"(라벨식, 기본) | "ats"(ICAO ATS 전문). */
   mode?: "form" | "ats";
   /** ATS 전문 파트(제목 한글·본문 ASCII·주석). mode="ats" 일 때 사용. buildAtsFplParts 산출. */
@@ -119,51 +121,62 @@ function aerodromeLabel(
   return name ? `${code} (${name})` : code;
 }
 
-// 다국어 라벨 — PDF 는 ko 기본, en 옵션. 호출부에서 lang 지정.
+// 다국어 라벨 — 호출부에서 화면 언어(lang)를 넘긴다. 미지정 시 ko.
 const L = {
-  flightInfo: { ko: "운항 정보", en: "Flight Information" },
-  flightRulesType: { ko: "비행 규칙 및 유형", en: "Flight Rules / Type" },
-  flightRules: { ko: "비행 규칙", en: "Flight Rules" },
-  flightType: { ko: "비행 유형", en: "Type of Flight" },
-  departure: { ko: "출발", en: "Departure" },
-  departureAerodrome: { ko: "출발 비행장", en: "Aerodrome" },
-  depAlt: { ko: "출발 교체 (DEP)", en: "Takeoff Alt (DEP)" },
-  destAlt: { ko: "도착 및 교체 비행장", en: "Destination / Alternates" },
-  destination: { ko: "도착 비행장", en: "Destination" },
-  alt1: { ko: "교체 비행장 1", en: "1st Alternate" },
-  alt2: { ko: "교체 비행장 2", en: "2nd Alternate" },
-  cruise: { ko: "순항 및 경로", en: "Cruise / Route" },
-  cruisingSpeed: { ko: "순항 속도", en: "Cruising Speed" },
-  cruisingLevel: { ko: "순항 고도", en: "Cruising Level" },
-  route: { ko: "경로", en: "Route" },
-  fuelPlan: { ko: "연료 계획 (kg)", en: "Fuel Plan (kg)" },
-  takeoff: { ko: "Takeoff", en: "Takeoff" },
-  enroute: { ko: "Enroute", en: "Enroute" },
-  reserve: { ko: "Reserve", en: "Reserve" },
-  finalRes: { ko: "Final Res.", en: "Final Res." },
-  diversion: { ko: "Diversion", en: "Diversion" },
-  total: { ko: "합계", en: "Total" },
-  crewPersons: { ko: "승무원 / 탑승객", en: "Crew / Persons" },
-  pic: { ko: "기장 (PIC)", en: "PIC" },
-  personsOnBoard: { ko: "탑승 인원", en: "Persons on Board" },
-  supplementary: { ko: "비상 / 보충 정보", en: "Emergency / Supplementary" },
-  endurance: { ko: "연료 잔여시간", en: "Endurance" },
-  sarTime: { ko: "SAR 대기시간", en: "SAR Time" },
-  emergencyEquipment: { ko: "비상장비", en: "Emergency Equipment" },
-  remarks: { ko: "비고", en: "Remarks" },
-  otherInfo: { ko: "원문 / 기타", en: "Other Info (Raw)" },
-  supplementaryRaw: { ko: "원문 / 추가", en: "Supplementary (Raw)" },
-  picSign: { ko: "PIC 서명", en: "PIC Signature" },
-  dispSign: { ko: "디스패처 서명", en: "Dispatcher Signature" },
-  atsAccept: { ko: "ATS 접수", en: "ATS Acceptance" },
-  atsSub: { ko: "(일시 / 서명)", en: "(Date / Time / Sign)" },
-  legal: {
-    ko: "본 문서는 K-Aviation의 자산이며 대외비로 관리되어야 합니다.",
-    en: "This document is the property of K-Aviation and must be handled as confidential.",
-  },
+  flightInfo: { key: "schedule.flightplan-pdf-document.flightInfo" },
+  flightRulesType: { key: "schedule.flightplan-pdf-document.flightRulesType" },
+  flightRules: { key: "schedule.flightplan-pdf-document.flightRules" },
+  flightType: { key: "schedule.flightplan-pdf-document.flightType" },
+  departure: { key: "schedule.flightplan-pdf-document.departure" },
+  departureAerodrome: { key: "schedule.flightplan-pdf-document.departureAerodrome" },
+  depAlt: { key: "schedule.flightplan-pdf-document.depAlt" },
+  destAlt: { key: "schedule.flightplan-pdf-document.destAlt" },
+  destination: { key: "schedule.flightplan-pdf-document.destination" },
+  alt1: { key: "schedule.flightplan-pdf-document.alt1" },
+  alt2: { key: "schedule.flightplan-pdf-document.alt2" },
+  cruise: { key: "schedule.flightplan-pdf-document.cruise" },
+  cruisingSpeed: { key: "schedule.flightplan-pdf-document.cruisingSpeed" },
+  cruisingLevel: { key: "schedule.flightplan-pdf-document.cruisingLevel" },
+  route: { key: "schedule.flightplan-pdf-document.route" },
+  fuelPlan: { key: "schedule.flightplan-pdf-document.fuelPlan" },
+  takeoff: { key: "schedule.flightplan-pdf-document.takeoff" },
+  enroute: { key: "schedule.flightplan-pdf-document.enroute" },
+  reserve: { key: "schedule.flightplan-pdf-document.reserve" },
+  finalRes: { key: "schedule.flightplan-pdf-document.finalRes" },
+  diversion: { key: "schedule.flightplan-pdf-document.diversion" },
+  total: { key: "schedule.flightplan-pdf-document.total" },
+  crewPersons: { key: "schedule.flightplan-pdf-document.crewPersons" },
+  pic: { key: "schedule.flightplan-pdf-document.pic" },
+  personsOnBoard: { key: "schedule.flightplan-pdf-document.personsOnBoard" },
+  supplementary: { key: "schedule.flightplan-pdf-document.supplementary" },
+  endurance: { key: "schedule.flightplan-pdf-document.endurance" },
+  sarTime: { key: "schedule.flightplan-pdf-document.sarTime" },
+  emergencyEquipment: { key: "schedule.flightplan-pdf-document.emergencyEquipment" },
+  remarks: { key: "schedule.flightplan-pdf-document.remarks" },
+  otherInfo: { key: "schedule.flightplan-pdf-document.otherInfo" },
+  supplementaryRaw: { key: "schedule.flightplan-pdf-document.supplementaryRaw" },
+  picSign: { key: "schedule.flightplan-pdf-document.picSign" },
+  dispSign: { key: "schedule.flightplan-pdf-document.dispSign" },
+  atsAccept: { key: "schedule.flightplan-pdf-document.atsAccept" },
+  atsSub: { key: "schedule.flightplan-pdf-document.atsSub" },
+  legal: { key: "schedule.flightplan-pdf-document.legal" },
+  generatedAt: { key: "schedule.flightplan-pdf-document.generatedAt" },
+  headerTitle: { key: "schedule.flightplan-pdf-document.headerTitle" },
+  scheduleNoMeta: { key: "schedule.flightplan-pdf-document.scheduleNoMeta" },
+  dofMeta: { key: "schedule.flightplan-pdf-document.dofMeta" },
+  printedMeta: { key: "schedule.flightplan-pdf-document.printedMeta" },
+  scheduleNo: { key: "schedule.flightplan-pdf-document.scheduleNo" },
+  callsign: { key: "schedule.flightplan-pdf-document.callsign" },
+  registration: { key: "schedule.flightplan-pdf-document.registration" },
+  aircraftModel: { key: "schedule.flightplan-pdf-document.aircraftModel" },
+  operator: { key: "schedule.flightplan-pdf-document.operator" },
+  selcal: { key: "schedule.flightplan-pdf-document.selcal" },
+  totalEet: { key: "schedule.flightplan-pdf-document.totalEet" },
+  mechanic: { key: "schedule.flightplan-pdf-document.mechanic" },
+  copyright: { key: "schedule.flightplan-pdf-document.copyright" },
 } as const;
-function tr(lang: "ko" | "en", key: keyof typeof L): string {
-  return L[key][lang];
+function tr(lang: Lang, key: keyof typeof L): string {
+  return translate(lang, L[key]);
 }
 
 const C = {
@@ -245,7 +258,6 @@ const styles = StyleSheet.create({
 
   // ATS 전문 모드 — 제목/주석은 Pretendard(한글), 본문은 Courier(내장 모노스페이스, ASCII)
   atsTitle: {
-    fontFamily: "Pretendard",
     fontSize: 13,
     fontWeight: "bold",
     textAlign: "center",
@@ -257,13 +269,11 @@ const styles = StyleSheet.create({
     lineHeight: 1.5,
   },
   atsNote: {
-    fontFamily: "Pretendard",
     fontSize: 8,
     color: "#b45309", // amber-700 — 확인필요 경고
     marginTop: 14,
   },
   atsFooter: {
-    fontFamily: "Pretendard",
     fontSize: 7,
     color: "#6b7280",
     marginTop: 24,
@@ -411,14 +421,14 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
   if (mode === "ats" && atsParts) {
     return (
       <Document>
-        <Page size="A4" style={styles.page}>
+        <Page size="A4" style={[styles.page, { fontFamily: pdfFontFamily(lang) }]}>
           <Text style={styles.atsTitle}>{atsParts.title}</Text>
           <Text style={styles.atsMono}>{atsParts.mono}</Text>
           {atsParts.note ? (
             <Text style={styles.atsNote}>{atsParts.note}</Text>
           ) : null}
           <Text style={styles.atsFooter}>
-            {lang === "ko" ? "생성" : "Generated"}: {printedAt}
+            {translate(lang, L.generatedAt, { printedAt })}
           </Text>
         </Page>
       </Document>
@@ -438,18 +448,24 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" style={[styles.page, { fontFamily: pdfFontFamily(lang) }]}>
         {/* 헤더 */}
         <View style={styles.headerBlock} wrap={false}>
           <Text style={styles.headerBrand}>K-AVIATION</Text>
-          <Text style={styles.headerTitle}>FLIGHT PLAN (비행계획서)</Text>
+          <Text style={styles.headerTitle}>{tr(lang, "headerTitle")}</Text>
           <Text style={styles.headerMetaLine}>
-            Schedule No: {fmtString(schedule.scheduleNo)}
+            {translate(lang, L.scheduleNoMeta, {
+              scheduleNo: fmtString(schedule.scheduleNo),
+            })}
           </Text>
           <Text style={styles.headerMetaLine}>
-            Date of Flight (DOF): {fmtString(fpl.dof ?? schedule.flightDate)}
+            {translate(lang, L.dofMeta, {
+              dof: fmtString(fpl.dof ?? schedule.flightDate),
+            })}
           </Text>
-          <Text style={styles.headerMetaLine}>Printed: {printedAt}</Text>
+          <Text style={styles.headerMetaLine}>
+            {translate(lang, L.printedMeta, { printedAt })}
+          </Text>
         </View>
 
         {/* §1 운항 정보 */}
@@ -460,37 +476,37 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
             </GridCell>
             <GridCell cols={3}>
               <Field
-                label={lang === "ko" ? "스케줄 No" : "Schedule No"}
+                label={tr(lang, "scheduleNo")}
                 value={fmtString(schedule.scheduleNo)}
               />
             </GridCell>
             <GridCell cols={3}>
               <Field
-                label={lang === "ko" ? "콜사인" : "Callsign"}
+                label={tr(lang, "callsign")}
                 value={fmtString(schedule.callsign)}
               />
             </GridCell>
             <GridCell cols={3}>
               <Field
-                label={lang === "ko" ? "등록기호 (REG)" : "Registration (REG)"}
+                label={tr(lang, "registration")}
                 value={fmtString(fpl.regMark ?? schedule.aircraftId)}
               />
             </GridCell>
             <GridCell cols={3}>
               <Field
-                label={lang === "ko" ? "항공기 모델" : "Aircraft Model"}
+                label={tr(lang, "aircraftModel")}
                 value={fmtString(schedule.aircraftModel)}
               />
             </GridCell>
             <GridCell cols={3}>
               <Field
-                label={lang === "ko" ? "운항사 (OPR)" : "Operator (OPR)"}
+                label={tr(lang, "operator")}
                 value={fmtString(fpl.operator)}
               />
             </GridCell>
             <GridCell cols={3}>
               <Field
-                label={lang === "ko" ? "SELCAL 코드" : "SELCAL"}
+                label={tr(lang, "selcal")}
                 value={fmtString(fpl.selcalCode)}
               />
             </GridCell>
@@ -541,7 +557,7 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
                   heliportByCode,
                 )}
               />
-              <Row label="Total EET" value={fmtString(fpl.totalEet)} />
+              <Row label={tr(lang, "totalEet")} value={fmtString(fpl.totalEet)} />
               <Row
                 label={tr(lang, "alt1")}
                 value={aerodromeLabel(fpl.alternateAerodrome, heliportByCode)}
@@ -620,7 +636,7 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
             </GridCell>
             <GridCell cols={4}>
               <Field
-                label="Mechanic"
+                label={tr(lang, "mechanic")}
                 value={fmtString(crewByRole.MECHANIC ?? crewByRole.Loadmaster)}
               />
             </GridCell>
@@ -700,7 +716,7 @@ export function FlightplanPdfDocument(props: FlightplanPdfDocumentProps) {
         <View style={styles.footer} wrap={false}>
           <Text style={styles.footerText}>{tr(lang, "legal")}</Text>
           <Text style={styles.footerText}>
-            © 2026 K-Aviation. All rights reserved. · Printed: {printedAt}
+            {translate(lang, L.copyright, { printedAt })}
           </Text>
         </View>
       </Page>

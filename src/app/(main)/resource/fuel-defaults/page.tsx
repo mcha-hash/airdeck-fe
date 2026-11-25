@@ -82,20 +82,14 @@ function FuelDefaultsPageInner() {
         });
         setSelectedItem(updated);
         toast.success(
-          t({
-            ko: "연료 기본값이 저장되었습니다.",
-            en: "Fuel default saved successfully.",
-          }),
+          t("resource.fuel-defaults.page.fuelDefaultSavedSuccessfully"),
         );
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
         toast.success(
-          t({
-            ko: "연료 기본값이 등록되었습니다.",
-            en: "Fuel default registered successfully.",
-          }),
+          t("resource.fuel-defaults.page.fuelDefaultRegisteredSuccessfully"),
         );
       }
     } catch {
@@ -108,10 +102,7 @@ function FuelDefaultsPageInner() {
       await deleteMutation.mutateAsync(id);
       if (selectedItem?.id === id) setSelectedItem(null);
       toast.success(
-        t({
-          ko: "연료 기본값이 삭제되었습니다.",
-          en: "Fuel default deleted successfully.",
-        }),
+        t("resource.fuel-defaults.page.fuelDefaultDeletedSuccessfully"),
       );
     } catch {
       // noop
@@ -162,16 +153,10 @@ function FuelDefaultsPageInner() {
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
                 <p className="text-sm font-medium mb-2">
-                  {t({
-                    ko: "선택된 연료 기본값 없음",
-                    en: "No Fuel Default Selected",
-                  })}
+                  {t("resource.fuel-defaults.page.noFuelDefaultSelected")}
                 </p>
                 <p className="text-xs mb-4">
-                  {t({
-                    ko: "목록에서 항목을 선택하여 상세를 확인하세요",
-                    en: "Select an item from the list to view details",
-                  })}
+                  {t("resource.fuel-defaults.page.selectAnItemFrom")}
                 </p>
                 <Button
                   onClick={() => {
@@ -182,7 +167,7 @@ function FuelDefaultsPageInner() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 연료 기본값 등록", en: "Create New Fuel Default" })}
+                  {t("resource.fuel-defaults.page.createNewFuelDefault")}
                 </Button>
               </div>
             </div>

@@ -99,7 +99,7 @@ export function PhotoUploader({
             <button
               type="button"
               className="relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 group"
-              aria-label={t({ ko: "사진 관리", en: "Manage photo" })}
+              aria-label={t("common.photo-uploader.managePhoto")}
             >
               <PhotoAvatar
                 blob={blob}
@@ -127,7 +127,7 @@ export function PhotoUploader({
               <>
                 <DropdownMenuItem onSelect={() => setLightboxOpen(true)}>
                   <Eye className="h-4 w-4 mr-2" />
-                  {t({ ko: "사진 보기", en: "View photo" })}
+                  {t("common.photo-uploader.viewPhoto")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
@@ -135,8 +135,8 @@ export function PhotoUploader({
             <DropdownMenuItem onSelect={() => inputRef.current?.click()}>
               <Camera className="h-4 w-4 mr-2" />
               {hasPhoto
-                ? t({ ko: "사진 변경", en: "Change photo" })
-                : t({ ko: "사진 업로드", en: "Upload photo" })}
+                ? t("common.photo-uploader.changePhoto")
+                : t("common.photo-uploader.uploadPhoto")}
             </DropdownMenuItem>
             {hasPhoto && (
               <>
@@ -146,7 +146,7 @@ export function PhotoUploader({
                   className="text-destructive focus:text-destructive"
                 >
                   <Trash2 className="h-4 w-4 mr-2" />
-                  {t({ ko: "사진 삭제", en: "Remove photo" })}
+                  {t("common.photo-uploader.removePhoto")}
                 </DropdownMenuItem>
               </>
             )}
@@ -176,13 +176,10 @@ export function PhotoUploader({
       <ConfirmationModal
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}
-        title={t({ ko: "사진 삭제", en: "Remove photo" })}
-        description={t({
-          ko: "등록된 사진을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-          en: "Are you sure you want to remove the photo? This action cannot be undone.",
-        })}
+        title={t("common.photo-uploader.removePhoto")}
+        description={t("common.photo-uploader.areYouSureYou")}
         type="danger"
-        confirmText={t({ ko: "삭제", en: "Remove" })}
+        confirmText={t("common.photo-uploader.remove")}
         onConfirm={async () => {
           await onDelete();
         }}

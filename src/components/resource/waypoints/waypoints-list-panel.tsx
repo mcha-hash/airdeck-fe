@@ -57,25 +57,25 @@ export function WaypointsListPanel({
   const columns = React.useMemo<ColumnDef<Waypoint & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "코드", en: "Code" }),
+        header: t("resource.waypoints.waypoints-list-panel.code"),
         cell: (w) => w.waypointCode ?? "-",
         cellClassName: "font-mono font-medium",
       },
-      { header: t({ ko: "이름", en: "Name" }), cell: (w) => w.waypointName ?? "-" },
+      { header: t("resource.waypoints.waypoints-list-panel.name"), cell: (w) => w.waypointName ?? "-" },
       {
-        header: t({ ko: "위도", en: "Latitude" }),
+        header: t("resource.waypoints.waypoints-list-panel.latitude"),
         cell: (w) =>
           typeof w.latitude === "number" ? w.latitude.toFixed(4) : "-",
         cellClassName: "font-mono",
       },
       {
-        header: t({ ko: "경도", en: "Longitude" }),
+        header: t("resource.waypoints.waypoints-list-panel.longitude"),
         cell: (w) =>
           typeof w.longitude === "number" ? w.longitude.toFixed(4) : "-",
         cellClassName: "font-mono",
       },
       {
-        header: t({ ko: "주소", en: "Address" }),
+        header: t("resource.waypoints.waypoints-list-panel.address"),
         cell: (w) => (
           <WaypointAddressCell
             latitude={w.latitude}
@@ -107,10 +107,7 @@ export function WaypointsListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({
-                  ko: `총 ${waypoints.length}건`,
-                  en: `${waypoints.length} total`,
-                })
+              ? t("resource.waypoints.waypoints-list-panel.waypointscountTotal", { waypointsCount: waypoints.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -137,7 +134,7 @@ export function WaypointsListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 웨이포인트", en: "New Waypoint" })}
+                {t("resource.waypoints.waypoints-list-panel.newWaypoint")}
               </Button>
             )}
           </div>
@@ -151,7 +148,7 @@ export function WaypointsListPanel({
               <div className="text-center text-muted-foreground">
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
                 <p className="text-sm">
-                  {t({ ko: "웨이포인트 불러오는 중…", en: "Loading waypoints…" })}
+                  {t("resource.waypoints.waypoints-list-panel.loadingWaypoints")}
                 </p>
               </div>
             </Card>
@@ -160,10 +157,7 @@ export function WaypointsListPanel({
               <div className="text-center text-muted-foreground">
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({
-                    ko: "목록을 불러오지 못했습니다.",
-                    en: "Failed to load waypoint list.",
-                  })}
+                  {t("resource.waypoints.waypoints-list-panel.failedToLoadWaypoint")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -177,7 +171,7 @@ export function WaypointsListPanel({
               <div className="text-center text-muted-foreground">
                 <MapPin className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({ ko: "웨이포인트가 없습니다", en: "No waypoints found" })}
+                  {t("resource.waypoints.waypoints-list-panel.noWaypointsFound")}
                 </p>
               </div>
             </Card>

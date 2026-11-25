@@ -17,8 +17,8 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "코드 / 이름", en: "Code / Name" },
+    label: { key: "resource.vip-types.vip-type-filters.label" },
+    placeholder: { key: "resource.vip-types.vip-type-filters.placeholder" },
   },
 ];
 

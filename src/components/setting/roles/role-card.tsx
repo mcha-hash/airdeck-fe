@@ -33,7 +33,7 @@ export function RoleCard({ role, isSelected, onSelect }: RoleCardProps) {
                 <p className="text-sm font-bold leading-none">{role.displayName ?? role.userId}</p>
                 {role.builtIn && (
                   <Badge variant="secondary" className="text-xs h-4 px-1">
-                    {t({ ko: "내장", en: "Built-in" })}
+                    {t("setting.roles.role-card.builtIn")}
                   </Badge>
                 )}
               </div>

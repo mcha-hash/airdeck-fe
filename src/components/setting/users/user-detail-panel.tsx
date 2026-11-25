@@ -107,16 +107,16 @@ export function UserDetailPanel({
     e.preventDefault();
 
     const nextErrors: Partial<Record<UserFormField, string>> = {};
-    if (!fullName.trim()) nextErrors.fullName = "필수 항목입니다.";
-    if (!email.trim()) nextErrors.email = "필수 항목입니다.";
-    if (!userId.trim()) nextErrors.userId = "필수 항목입니다.";
+    if (!fullName.trim()) nextErrors.fullName = t("setting.users.user-detail-panel.required");
+    if (!email.trim()) nextErrors.email = t("setting.users.user-detail-panel.required");
+    if (!userId.trim()) nextErrors.userId = t("setting.users.user-detail-panel.required");
     if (isCreating && !password.trim()) {
-      nextErrors.password = "필수 항목입니다.";
+      nextErrors.password = t("setting.users.user-detail-panel.required");
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
+      toast.error(t("setting.users.user-detail-panel.pleaseFillRequiredFields"));
       return;
     }
 
@@ -157,8 +157,8 @@ export function UserDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "사용자 삭제", en: "Delete User" })}
-        description={t({ ko: "이 사용자를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this user? This action cannot be undone." })}
+        title={t("setting.users.user-detail-panel.deleteUser")}
+        description={t("setting.users.user-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={() => {
@@ -184,15 +184,12 @@ export function UserDetailPanel({
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <UserIcon className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 사용자", en: "New User" })
-              : t({ ko: "사용자 프로필", en: "User Profile" })}
+              ? t("setting.users.user-detail-panel.newUser")
+              : t("setting.users.user-detail-panel.userProfile")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({
-                  ko: "새 시스템 사용자 계정을 생성합니다",
-                  en: "Create a new system user account",
-                })
+              ? t("setting.users.user-detail-panel.createANewSystem")
               : `User ID: ${user?.userId ?? ""}`}
           </p>
         </div>
@@ -223,10 +220,10 @@ export function UserDetailPanel({
                 isCreating ? "md:grid md:grid-cols-2" : "md:grid md:grid-cols-3",
               )}
             >
-              <TabsTrigger value="basic">{t({ ko: "계정 정보", en: "Account Info" })}</TabsTrigger>
-              <TabsTrigger value="security">{t({ ko: "보안", en: "Security" })}</TabsTrigger>
+              <TabsTrigger value="basic">{t("setting.users.user-detail-panel.accountInfo")}</TabsTrigger>
+              <TabsTrigger value="security">{t("setting.users.user-detail-panel.security")}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                <TabsTrigger value="system">{t("setting.users.user-detail-panel.system")}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -239,7 +236,7 @@ export function UserDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <UserIcon className="h-4 w-4 text-primary" />
-                      {t({ ko: "인적사항", en: "Personal Details" })}
+                      {t("setting.users.user-detail-panel.personalDetails")}
                     </h3>
                     <div className="grid gap-3 grid-cols-2">
                       <div className="space-y-1.5 col-span-2">
@@ -250,7 +247,7 @@ export function UserDetailPanel({
                             errors.fullName && "text-destructive"
                           )}
                         >
-                          {t({ ko: "성명 *", en: "Full Name *" })}
+                          {t("setting.users.user-detail-panel.fullName")}
                         </Label>
                         <Input
                           id="fullName"
@@ -259,7 +256,7 @@ export function UserDetailPanel({
                             setFullName(e.target.value);
                             clearError("fullName");
                           }}
-                          placeholder="e.g. John Doe"
+                          placeholder={t("setting.users.user-detail-panel.egFullName")}
                           required
                           aria-invalid={!!errors.fullName}
                           className={cn(
@@ -282,7 +279,7 @@ export function UserDetailPanel({
                             errors.email && "text-destructive"
                           )}
                         >
-                          {t({ ko: "이메일 *", en: "Email Address *" })}
+                          {t("setting.users.user-detail-panel.emailAddress")}
                         </Label>
                         <Input
                           id="email"
@@ -308,12 +305,12 @@ export function UserDetailPanel({
                         )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="organization" className="text-sm">{t({ ko: "소속", en: "Organization" })}</Label>
+                        <Label htmlFor="organization" className="text-sm">{t("setting.users.user-detail-panel.organization")}</Label>
                         <Input
                           id="organization"
                           value={organization}
                           onChange={(e) => setOrganization(e.target.value)}
-                          placeholder="e.g. Operations"
+                          placeholder={t("setting.users.user-detail-panel.egOrganization")}
                           className="h-9 text-sm"
                         />
                       </div>
@@ -328,7 +325,7 @@ export function UserDetailPanel({
                             }
                           />
                           <label htmlFor="enabled" className="text-sm cursor-pointer">
-                            Active
+                            {t("setting.users.user-detail-panel.active")}
                           </label>
                         </div>
                       </div>
@@ -337,7 +334,7 @@ export function UserDetailPanel({
 
                   {/* Roles */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
-                    <h3 className="text-sm font-semibold text-foreground">{t({ ko: "역할", en: "Roles" })}</h3>
+                    <h3 className="text-sm font-semibold text-foreground">{t("setting.users.user-detail-panel.roles")}</h3>
                     <div className="space-y-2">
                       {(roles ?? []).map((role) => (
                         <div key={role.userId} className="flex items-center gap-2">
@@ -353,7 +350,7 @@ export function UserDetailPanel({
                       ))}
                       {(roles ?? []).length === 0 && (
                         <p className="text-xs text-muted-foreground">
-                          {t({ ko: "역할 불러오는 중...", en: "Loading roles..." })}
+                          {t("setting.users.user-detail-panel.loadingRoles")}
                         </p>
                       )}
                     </div>
@@ -364,7 +361,7 @@ export function UserDetailPanel({
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Key className="h-4 w-4 text-primary" />
-                      {t({ ko: "인증", en: "Authentication" })}
+                      {t("setting.users.user-detail-panel.authentication")}
                     </h3>
                     <div className="space-y-3">
                       <div className="space-y-1.5">
@@ -375,7 +372,7 @@ export function UserDetailPanel({
                             errors.userId && "text-destructive"
                           )}
                         >
-                          User ID (사번) *
+                          {t("setting.users.user-detail-panel.userIdEmpNoRequired")}
                         </Label>
                         <Input
                           id="userId"
@@ -384,7 +381,7 @@ export function UserDetailPanel({
                             setUserId(e.target.value);
                             clearError("userId");
                           }}
-                          placeholder="e.g. emp-12345"
+                          placeholder={t("setting.users.user-detail-panel.egUserId")}
                           required
                           disabled={!isCreating}
                           aria-invalid={!!errors.userId}
@@ -411,7 +408,7 @@ export function UserDetailPanel({
                                 errors.password && "text-destructive"
                               )}
                             >
-                              {t({ ko: "비밀번호 *", en: "Password *" })}
+                              {t("setting.users.user-detail-panel.password")}
                             </Label>
                             <Input
                               id="password"
@@ -421,10 +418,7 @@ export function UserDetailPanel({
                                 setPassword(e.target.value);
                                 clearError("password");
                               }}
-                              placeholder={t({
-                                ko: "초기 비밀번호",
-                                en: "Initial password",
-                              })}
+                              placeholder={t("setting.users.user-detail-panel.initialPassword")}
                               required
                               aria-invalid={!!errors.password}
                               className={cn(
@@ -446,7 +440,7 @@ export function UserDetailPanel({
                               onCheckedChange={(v) => setTemporaryPassword(Boolean(v))}
                             />
                             <label htmlFor="temporaryPassword" className="text-sm cursor-pointer">
-                              Temporary Password (user must change on next login)
+                              {t("setting.users.user-detail-panel.temporaryPassword")}
                             </label>
                           </div>
                         </>
@@ -460,7 +454,7 @@ export function UserDetailPanel({
                           className="text-xs"
                           onClick={handleResetPassword}
                         >
-                          {t({ ko: "비밀번호 재설정", en: "Reset Password" })}
+                          {t("setting.users.user-detail-panel.resetPassword")}
                         </Button>
                       )}
                     </div>
@@ -472,12 +466,12 @@ export function UserDetailPanel({
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                         <Settings className="h-4 w-4 text-primary" />
-                        {t({ ko: "시스템 정보", en: "System Info" })}
+                        {t("setting.users.user-detail-panel.systemInfo")}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                        <dt className="text-muted-foreground">{t({ ko: "사용자 ID", en: "User ID" })}</dt>
+                        <dt className="text-muted-foreground">{t("setting.users.user-detail-panel.userId")}</dt>
                         <dd className="font-mono break-all">{user?.id ?? "-"}</dd>
-                        <dt className="text-muted-foreground">{t({ ko: "사번", en: "Emp. No." })}</dt>
+                        <dt className="text-muted-foreground">{t("setting.users.user-detail-panel.empNo")}</dt>
                         <dd className="font-mono">{user?.employeeNo ?? "-"}</dd>
                         <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                         <dd className="font-mono">
@@ -485,18 +479,18 @@ export function UserDetailPanel({
                             ? new Date(user?.createdTimestamp ?? 0).toLocaleString()
                             : "-"}
                         </dd>
-                        <dt className="text-muted-foreground">{t({ ko: "이메일 인증", en: "Email Verified" })}</dt>
+                        <dt className="text-muted-foreground">{t("setting.users.user-detail-panel.emailVerified")}</dt>
                         <dd>
                           {user?.emailVerified ? (
                             <Badge
                               variant="outline"
                               className="text-xs bg-success/10 text-success border-success/30"
                             >
-                              Verified
+                              {t("setting.users.user-detail-panel.verified")}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="text-xs">
-                              Unverified
+                              {t("setting.users.user-detail-panel.unverified")}
                             </Badge>
                           )}
                         </dd>
@@ -523,12 +517,12 @@ export function UserDetailPanel({
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("setting.users.user-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "사용자 저장", en: "Save User" })}
+                {t("setting.users.user-detail-panel.saveUser")}
               </>
             )}
           </Button>
@@ -568,11 +562,11 @@ function ResetPasswordDialog({
 
   const handleSubmit = async () => {
     if (!newPassword.trim() || !confirmPassword.trim()) {
-      setError(t({ ko: "모든 항목을 입력해주세요.", en: "Please fill all fields." }));
+      setError(t("setting.users.user-detail-panel.pleaseFillAllFields"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError(t({ ko: "새 비밀번호가 일치하지 않습니다.", en: "Passwords do not match." }));
+      setError(t("setting.users.user-detail-panel.passwordsDoNotMatch"));
       return;
     }
     setError(undefined);
@@ -580,15 +574,12 @@ function ResetPasswordDialog({
     try {
       await onConfirm(newPassword);
       toast.success(
-        t({
-          ko: `${userLabel} 님의 비밀번호가 재설정되었습니다.`,
-          en: `Password reset for ${userLabel}.`,
-        })
+        t("setting.users.user-detail-panel.passwordResetForUserlabel", { userLabel })
       );
       onOpenChange(false);
     } catch {
       toast.error(
-        t({ ko: "비밀번호 재설정에 실패했습니다.", en: "Failed to reset password." })
+        t("setting.users.user-detail-panel.failedToResetPassword")
       );
     } finally {
       setPending(false);
@@ -599,12 +590,9 @@ function ResetPasswordDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{t({ ko: "비밀번호 재설정", en: "Reset Password" })}</DialogTitle>
+          <DialogTitle>{t("setting.users.user-detail-panel.resetPassword")}</DialogTitle>
           <DialogDescription>
-            {t({
-              ko: "새 비밀번호를 입력하고 한 번 더 입력해 확인하세요.",
-              en: "Enter a new password and re-enter it to confirm.",
-            })}
+            {t("setting.users.user-detail-panel.enterANewPassword")}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -616,7 +604,7 @@ function ResetPasswordDialog({
         >
           <div className="space-y-1.5">
             <Label htmlFor="reset-new-password">
-              {t({ ko: "새 비밀번호", en: "New Password" })}
+              {t("setting.users.user-detail-panel.newPassword")}
             </Label>
             <Input
               id="reset-new-password"
@@ -632,7 +620,7 @@ function ResetPasswordDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="reset-confirm-password">
-              {t({ ko: "새 비밀번호 확인", en: "Confirm New Password" })}
+              {t("setting.users.user-detail-panel.confirmNewPassword")}
             </Label>
             <Input
               id="reset-confirm-password"
@@ -658,7 +646,7 @@ function ResetPasswordDialog({
             </Button>
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t({ ko: "재설정", en: "Reset" })}
+              {t("setting.users.user-detail-panel.reset")}
             </Button>
           </DialogFooter>
         </form>

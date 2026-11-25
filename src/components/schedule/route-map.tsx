@@ -30,6 +30,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useLanguage } from "@/components/layout/language-provider";
+import type { MessageKey } from "@/lib/i18n";
 import { useTheme } from "@/components/layout/theme-provider";
 import {
   useHourlyWeather,
@@ -113,19 +114,19 @@ const DEP_COLOR = "#4458a1"; // 출발 — oklch(0.48 0.12 270), 중간 명도 �
 const ARR_COLOR = "#212f75"; // 도착 — oklch(0.34 0.12 270), 진한 인디고(primary 근처)
 
 // waypoints/heliports 패널과 동일한 스타일 세트.
-const MAP_STYLES = [
+const MAP_STYLES: { id: string; label: MessageKey; url: string }[] = [
   {
     id: "streets",
-    label: "Streets",
+    label: "schedule.route-map.styleStreets",
     url: "mapbox://styles/mapbox/streets-v12",
   },
   {
     id: "satellite",
-    label: "Satellite",
+    label: "schedule.route-map.styleSatellite",
     url: "mapbox://styles/mapbox/satellite-streets-v12",
   },
-  { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
-  { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
+  { id: "light", label: "schedule.route-map.styleLight", url: "mapbox://styles/mapbox/light-v11" },
+  { id: "dark", label: "schedule.route-map.styleDark", url: "mapbox://styles/mapbox/dark-v11" },
 ];
 
 // 앱 테마와 연동되는 기본 스타일 (라이트→light / 다크→dark).
@@ -471,7 +472,7 @@ export function RouteMap({
   previewKeys,
   className,
 }: RouteMapProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { theme } = useTheme();
   const initialStyleRef = React.useRef(
     theme === "dark" ? STYLE_DARK : STYLE_LIGHT,
@@ -495,7 +496,7 @@ export function RouteMap({
   const arrMarkerRef = React.useRef<mapboxgl.Marker | null>(null);
   // 웨이포인트 마커 배열 — waypoints prop 변경 시 이전 마커를 정리하고 재생성.
   const wpMarkersRef = React.useRef<mapboxgl.Marker[]>([]);
-  const [mapError, setMapError] = React.useState<string | null>(null);
+  const [mapError, setMapError] = React.useState<MessageKey | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(
     theme === "dark" ? STYLE_DARK : STYLE_LIGHT,
   );
@@ -614,8 +615,8 @@ export function RouteMap({
   const canWeather = !!date && (!!departure || !!arrival);
   // METAR/TAF 원문 병기 대상 — 출발/도착 지점(코드 중복 제거). 항로 중점(ENR)은 ICAO 없어 제외.
   const metarTafStations: MetarTafStation[] = [
-    departure && { code: departure.code, label: t({ ko: "출발", en: "Dep" }) },
-    arrival && { code: arrival.code, label: t({ ko: "도착", en: "Arr" }) },
+    departure && { code: departure.code, label: t("schedule.route-map.dep") },
+    arrival && { code: arrival.code, label: t("schedule.route-map.arr") },
   ].filter(
     (s, i, arr): s is MetarTafStation =>
       !!s && arr.findIndex((x) => x && x.code === s.code) === i,
@@ -775,9 +776,7 @@ export function RouteMap({
   React.useEffect(() => {
     if (!mapContainer || mapRef.current) return;
     if (!MAPBOX_ACCESS_TOKEN) {
-      setMapError(
-        "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 환경변수가 설정되지 않았습니다.",
-      );
+      setMapError("schedule.route-map.mapboxTokenMissing");
       return;
     }
 
@@ -798,7 +797,7 @@ export function RouteMap({
       });
     } catch (err) {
       console.error("RouteMap init error", err);
-      setMapError("Failed to load map");
+      setMapError("schedule.route-map.failedToLoadMap");
       return;
     }
 
@@ -1487,7 +1486,7 @@ export function RouteMap({
       const listHtml = () => {
         // 겹친 지점이 여러 공항이면 코드 생략(개수만), 단일이면 코드 병기.
         const locLabel = locs.size === 1 ? `${esc([...locs][0])} · ` : "";
-        const header = `${locLabel}${items.length} NOTAM`;
+        const header = `${locLabel}${esc(t("schedule.route-map.notamCount", { count: items.length }))}`;
         // 헤더 스와치 — 클릭한 공역 도형과 같은 색. 여러 공역이 겹쳐 걸리면 도형과
         // 같은 규칙으로 고른다(금지구역 우선 → 아니면 pickSeries 대표 시리즈).
         const swatch = hitProhibited
@@ -1518,10 +1517,10 @@ export function RouteMap({
       // 상세 뷰 — 원문 blockquote(등폭·줄바꿈 유지) + 항목표(2열). items.length>1 이면 상단에 뒤로 버튼.
       const detailHtml = (it: Record<string, string>) => {
         const raw = rawById.get(it.notamId ?? "");
-        const decoded = decodeNotam(raw?.fullText, raw?.qcodeMean ?? it.category);
+        const decoded = decodeNotam(raw?.fullText, raw?.qcodeMean ?? it.category, lang);
         const backBtn =
           items.length > 1
-            ? `<button type="button" data-notam-back style="display:flex;align-items:center;gap:2px;font-size:12px;color:var(--muted-foreground);background:none;border:0;padding:0 0 4px;margin:0;cursor:pointer;">‹ ${esc(t({ ko: "뒤로", en: "Back" }))}</button>`
+            ? `<button type="button" data-notam-back style="display:flex;align-items:center;gap:2px;font-size:12px;color:var(--muted-foreground);background:none;border:0;padding:0 0 4px;margin:0;cursor:pointer;">‹ ${esc(t("schedule.route-map.back"))}</button>`
             : "";
         const header =
           `<div style="display:flex;align-items:center;gap:6px;padding-right:16px;">` +
@@ -1542,7 +1541,7 @@ export function RouteMap({
           tableRow(
             t(NOTAM_FIELD_LABELS.notamNo),
             decoded.notamNo
-              ? `${esc(decoded.notamNo)}${decoded.kind ? ` (${esc(t(decoded.kind))})` : ""}`
+              ? `${esc(decoded.notamNo)}${decoded.kind ? ` (${esc(decoded.kind)})` : ""}`
               : "",
           ) +
           // 공역 색이 시리즈를 뜻하므로, 클릭한 건의 시리즈를 항목표에서 바로 확인할 수 있게 한다.
@@ -1553,39 +1552,39 @@ export function RouteMap({
                   it.series,
                   decodeSeries(it.series)
                     ? t(decodeSeries(it.series)!)
-                    : t({ ko: "분류 미상", en: "Unclassified" }),
+                    : t("schedule.route-map.unclassified"),
                 )
               : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.fir),
-            decoded.fir ? esc(t(decoded.fir)) : "",
+            decoded.fir ? esc(decoded.fir) : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.qcode),
             decoded.qcode
-              ? `${esc(decoded.qcode)}${decoded.qcodeMean ? ` (${esc(t(decoded.qcodeMean))})` : ""}`
+              ? `${esc(decoded.qcode)}${decoded.qcodeMean ? ` (${esc(decoded.qcodeMean)})` : ""}`
               : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.traffic),
             decoded.traffic
-              ? codedCell(decoded.trafficCode, t(decoded.traffic))
+              ? codedCell(decoded.trafficCode, decoded.traffic)
               : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.purpose),
             decoded.purpose
-              ? codedCell(decoded.purposeCode, t(decoded.purpose))
+              ? codedCell(decoded.purposeCode, decoded.purpose)
               : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.scope),
-            decoded.scope ? codedCell(decoded.scopeCode, t(decoded.scope)) : "",
+            decoded.scope ? codedCell(decoded.scopeCode, decoded.scope) : "",
           ) +
           tableRow(
             t(NOTAM_FIELD_LABELS.altitude),
-            decoded.altitude ? esc(t(decoded.altitude)) : "",
+            decoded.altitude ? esc(decoded.altitude) : "",
           ) +
           tableRow(t(NOTAM_FIELD_LABELS.effective), validRange) +
           tableRow(
@@ -1722,6 +1721,7 @@ export function RouteMap({
     etd,
     eta,
     t,
+    lang,
   ]);
 
   // ── 외부(목록) 선택 → 공역 강조 + 화면 밖이면 카메라 이동 ────────────────────
@@ -2140,7 +2140,7 @@ export function RouteMap({
     >
       {mapError ? (
         <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-          {mapError}
+          {t(mapError)}
         </div>
       ) : (
         <>
@@ -2177,7 +2177,7 @@ export function RouteMap({
                   variant="secondary"
                   size="icon"
                   onClick={handleResetView}
-                  aria-label={t({ ko: "초기 시점으로 이동", en: "Reset view" })}
+                  aria-label={t("schedule.route-map.resetView")}
                   className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                 >
                   <LocateFixed className="h-4 w-4" />
@@ -2188,7 +2188,7 @@ export function RouteMap({
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "초기 시점으로 이동", en: "Reset view" })}
+                {t("schedule.route-map.resetView")}
               </TooltipContent>
             </Tooltip>
             <Tooltip>
@@ -2207,7 +2207,7 @@ export function RouteMap({
                     setWeatherOpen((v) => !v);
                   }}
                   disabled={!canWeather}
-                  aria-label={t({ ko: "날씨", en: "Weather" })}
+                  aria-label={t("schedule.route-map.weather")}
                   aria-pressed={weatherOpen}
                   className={cn(
                     "h-8 w-8 shadow-md backdrop-blur-sm border",
@@ -2225,11 +2225,8 @@ export function RouteMap({
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
                 {canWeather
-                  ? t({ ko: "운항 기상", en: "Flight weather" })
-                  : t({
-                      ko: "운항일·헬리포트 선택 후 가능",
-                      en: "Select date & heliport first",
-                    })}
+                  ? t("schedule.route-map.flightWeather")
+                  : t("schedule.route-map.selectDateHeliportFirst")}
               </TooltipContent>
             </Tooltip>
             {/* 운항 영향 판정 기준 표 (Flight Weather 켜졌을 때) */}
@@ -2256,7 +2253,7 @@ export function RouteMap({
                   variant={rainOn ? "default" : "secondary"}
                   size="icon"
                   onClick={() => setRainOn((v) => !v)}
-                  aria-label={t({ ko: "강수", en: "Precipitation" })}
+                  aria-label={t("schedule.route-map.precipitation")}
                   aria-pressed={rainOn}
                   className={cn(
                     "h-8 w-8 shadow-md backdrop-blur-sm border",
@@ -2273,7 +2270,7 @@ export function RouteMap({
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "강수 (예보)", en: "Precipitation (forecast)" })}
+                {t("schedule.route-map.precipitationForecast")}
               </TooltipContent>
             </Tooltip>
             {/* 바람 파티클 (예보) 토글 */}
@@ -2284,7 +2281,7 @@ export function RouteMap({
                   variant={windOn ? "default" : "secondary"}
                   size="icon"
                   onClick={() => setWindOn((v) => !v)}
-                  aria-label={t({ ko: "바람 파티클", en: "Wind particles" })}
+                  aria-label={t("schedule.route-map.windParticles")}
                   aria-pressed={windOn}
                   className={cn(
                     "h-8 w-8 shadow-md backdrop-blur-sm border",
@@ -2301,7 +2298,7 @@ export function RouteMap({
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "바람 파티클 (예보)", en: "Wind particles (forecast)" })}
+                {t("schedule.route-map.windParticlesForecast")}
               </TooltipContent>
             </Tooltip>
             {/* NOTAM 공역 원 (AIP 수집) 토글 */}
@@ -2312,10 +2309,7 @@ export function RouteMap({
                   variant={notamOn ? "default" : "secondary"}
                   size="icon"
                   onClick={() => setNotamOn((v) => !v)}
-                  aria-label={t({
-                    ko: "항로 공역 NOTAM 표시",
-                    en: "En-route airspace NOTAM",
-                  })}
+                  aria-label={t("schedule.route-map.enRouteAirspaceNotam")}
                   aria-pressed={notamOn}
                   className={cn(
                     "h-8 w-8 shadow-md backdrop-blur-sm border",
@@ -2332,7 +2326,7 @@ export function RouteMap({
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "항로 공역 NOTAM 표시", en: "En-route airspace NOTAM" })}
+                {t("schedule.route-map.enRouteAirspaceNotam")}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -2348,8 +2342,8 @@ export function RouteMap({
                   onClick={toggleFullscreen}
                   aria-label={
                     isFullscreen
-                      ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
-                      : t({ ko: "전체화면", en: "Fullscreen" })
+                      ? t("schedule.route-map.exitFullscreen")
+                      : t("schedule.route-map.fullscreen")
                   }
                   aria-pressed={isFullscreen}
                   className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
@@ -2367,8 +2361,8 @@ export function RouteMap({
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
                 {isFullscreen
-                  ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
-                  : t({ ko: "전체화면", en: "Fullscreen" })}
+                  ? t("schedule.route-map.exitFullscreen")
+                  : t("schedule.route-map.fullscreen")}
               </TooltipContent>
             </Tooltip>
             <DropdownMenu>
@@ -2376,7 +2370,7 @@ export function RouteMap({
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label="Layers"
+                  aria-label={t("schedule.route-map.layers")}
                   className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                 >
                   <Layers className="h-4 w-4" />
@@ -2396,7 +2390,7 @@ export function RouteMap({
                     onClick={() => handleStyleChange(style)}
                     className="text-xs flex justify-between items-center"
                   >
-                    {style.label}
+                    {t(style.label)}
                     {currentStyle.id === style.id && (
                       <Check className="h-3.5 w-3.5 text-primary" />
                     )}
@@ -2416,7 +2410,7 @@ export function RouteMap({
             >
               <div className="route-map-sweep h-full w-1/4 bg-primary" />
               <span className="sr-only">
-                {t({ ko: "지도 데이터 불러오는 중", en: "Loading map data" })}
+                {t("schedule.route-map.loadingMapData")}
               </span>
             </div>
           )}
@@ -2429,10 +2423,7 @@ export function RouteMap({
                 "pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-md border border-border/50 bg-background/10 px-2 py-0.5 text-xs text-muted-foreground shadow-md backdrop-blur-sm",
               )}
             >
-              {t({
-                ko: "출처: Open-Meteo (예보)",
-                en: "Source: Open-Meteo (forecast)",
-              })}
+              {t("schedule.route-map.sourceOpenMeteoForecast")}
             </div>
           )}
 
@@ -2450,10 +2441,7 @@ export function RouteMap({
                     "rounded-md border border-border/50 bg-background/10 px-2 py-1 text-xs text-muted-foreground shadow-md backdrop-blur-sm",
                   )}
                 >
-                  {t({
-                    ko: "이 시각 강수 없음",
-                    en: "No precipitation at this time",
-                  })}
+                  {t("schedule.route-map.noPrecipitationAtThis")}
                 </div>
               )}
               {windOn && (
@@ -2468,7 +2456,7 @@ export function RouteMap({
                   )}
                 >
                   <p className="mb-1 font-medium text-muted-foreground">
-                    {t({ ko: "항로 공역 NOTAM", en: "En-route airspace NOTAM" })}
+                    {t("schedule.route-map.enRouteAirspaceNotam_2")}
                   </p>
                   {/* 원이 안 보일 때 로딩·실패·0건을 구분할 수 없어 여기서 알린다.
                       notamItems 주입 시엔 자체 fetch 를 안 하므로 둘 다 안 뜬다. */}
@@ -2481,12 +2469,12 @@ export function RouteMap({
                       {notamFetching ? (
                         <>
                           <Loader2 className="h-3 w-3 animate-spin" />
-                          {t({ ko: "불러오는 중", en: "Loading" })}
+                          {t("schedule.route-map.loading")}
                         </>
                       ) : (
                         <span className="flex items-center gap-1 text-warning">
                           <AlertTriangle className="h-3 w-3" />
-                          {t({ ko: "조회 실패", en: "Failed" })}
+                          {t("schedule.route-map.failed")}
                         </span>
                       )}
                     </p>
@@ -2512,18 +2500,15 @@ export function RouteMap({
                         className="h-2.5 w-2.5 rounded-sm shrink-0"
                         style={{ backgroundColor: NOTAM_PROHIBITED_COLOR }}
                       />
-                      {t({ ko: "비행금지구역", en: "Prohibited area" })}
+                      {t("schedule.route-map.prohibitedArea")}
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-muted-foreground" />
-                      {t({ ko: "저고도 제한 (점선)", en: "Low-alt (dashed)" })}
+                      {t("schedule.route-map.lowAltDashed")}
                     </span>
                   </div>
                   <p className="mt-0.5 text-muted-foreground">
-                    {t({
-                      ko: "원 안 문자는 시리즈. 겹치면 생략되니 확대하거나 원을 클릭하세요.",
-                      en: "Letters are series codes. Overlaps are omitted — zoom in or click a circle.",
-                    })}
+                    {t("schedule.route-map.lettersAreSeriesCodes")}
                   </p>
                   {/* 조회는 됐는데 그릴 공역이 없는 상태 — 취소·교체분 제거로 전건이 빠지는
                       편이 실제로 있다. 로딩·실패와 구분해 알린다(강수 "이 시각 강수 없음" 과 동일 성격).
@@ -2534,10 +2519,7 @@ export function RouteMap({
                     !notamError &&
                     notamDrawnCount === 0 && (
                       <p className="mt-1 text-muted-foreground">
-                        {t({
-                          ko: "이 구간 표시할 공역 없음",
-                          en: "No airspace to show for this route",
-                        })}
+                        {t("schedule.route-map.noAirspaceToShow")}
                       </p>
                     )}
                 </div>
@@ -2555,21 +2537,21 @@ export function RouteMap({
                     key: "dep",
                     xy: chipXY.dep,
                     wx: depWxPoint,
-                    label: t({ ko: "출발", en: "Dep" }),
+                    label: t("schedule.route-map.dep"),
                     color: DEP_COLOR,
                   },
                   {
                     key: "arr",
                     xy: chipXY.arr,
                     wx: arrWxPoint,
-                    label: t({ ko: "도착", en: "Arr" }),
+                    label: t("schedule.route-map.arr"),
                     color: ARR_COLOR,
                   },
                   {
                     key: "mid",
                     xy: chipXY.mid,
                     wx: midWxPoint,
-                    label: t({ ko: "항로", en: "Route" }),
+                    label: t("schedule.route-map.route"),
                     color: "#8596ca", // 항로 — oklch(0.68 0.08 270), 연/뮤트 인디고
                   },
                 ] as const
@@ -2631,9 +2613,9 @@ export function RouteMap({
           {/* 우측 상단 — 줌/각도(맨 위, Layers 위) */}
           <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
             <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-background/10 px-2 py-1 font-mono text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
-              <span>{t({ ko: "줌", en: "Zoom" })} {view.zoom.toFixed(1)}</span>
+              <span>{t("schedule.route-map.zoom")} {view.zoom.toFixed(1)}</span>
               <span className="text-border">|</span>
-              <span>{t({ ko: "각도", en: "Tilt" })} {Math.round(view.pitch)}°</span>
+              <span>{t("schedule.route-map.tilt")} {Math.round(view.pitch)}°</span>
             </div>
           </div>
 
@@ -2643,19 +2625,19 @@ export function RouteMap({
               points={[
                 {
                   key: "dep" as const,
-                  label: t({ ko: "출발", en: "Dep" }),
+                  label: t("schedule.route-map.dep"),
                   dotColor: DEP_COLOR,
                   wx: depWxPoint,
                 },
                 {
                   key: "mid" as const,
-                  label: t({ ko: "항로", en: "Route" }),
+                  label: t("schedule.route-map.route"),
                   dotColor: "#8596ca", // 항로 — oklch(0.68 0.08 270), 연/뮤트 인디고
                   wx: midWxPoint,
                 },
                 {
                   key: "arr" as const,
-                  label: t({ ko: "도착", en: "Arr" }),
+                  label: t("schedule.route-map.arr"),
                   dotColor: ARR_COLOR,
                   wx: arrWxPoint,
                 },
@@ -2691,7 +2673,7 @@ export function RouteMap({
         <div
           onPointerDown={onResizeStart}
           className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
-          title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
+          title={t("schedule.route-map.dragToResizeHeight")}
         >
           <div className="h-1 w-10 rounded-full bg-foreground/30" />
         </div>

@@ -568,17 +568,14 @@ export function FleetScheduleTimelineView({
       if (!hoverRegNo || !hoverDateStr) {
         return {
           invalid: true,
-          reason: t({ ko: "타임라인 바깥", en: "Outside timeline" }),
+          reason: t("fleet-schedule.fleet-schedule-timeline-view.outsideTimeline"),
           swapTargetId: null,
         };
       }
       if (hoverDateStr !== drag.dayDateStr) {
         return {
           invalid: true,
-          reason: t({
-            ko: "다른 날짜로는 이동할 수 없습니다.",
-            en: "Cannot move to a different date.",
-          }),
+          reason: t("fleet-schedule.fleet-schedule-timeline-view.cannotMoveToA"),
           swapTargetId: null,
         };
       }
@@ -602,10 +599,7 @@ export function FleetScheduleTimelineView({
       if (overlapping.length >= 2) {
         return {
           invalid: true,
-          reason: t({
-            ko: "여러 운항과 겹쳐 교환할 수 없습니다.",
-            en: "Cannot swap — overlaps multiple flights.",
-          }),
+          reason: t("fleet-schedule.fleet-schedule-timeline-view.cannotSwapOverlapsMultiple"),
           swapTargetId: null,
         };
       }
@@ -613,10 +607,7 @@ export function FleetScheduleTimelineView({
       if (pendingMoves.size > 0) {
         return {
           invalid: true,
-          reason: t({
-            ko: "대기 중인 변경을 확정/취소한 뒤 교환할 수 있습니다.",
-            en: "Confirm or discard pending changes before swapping.",
-          }),
+          reason: t("fleet-schedule.fleet-schedule-timeline-view.confirmOrDiscardPending"),
           swapTargetId: null,
         };
       }
@@ -627,20 +618,14 @@ export function FleetScheduleTimelineView({
       if (hoverRegNo === drag.origRegNo) {
         return {
           invalid: true,
-          reason: t({
-            ko: `${hoverRegNo} 의 다른 운항 시간과 겹칩니다.`,
-            en: `Overlaps another flight on ${hoverRegNo}.`,
-          }),
+          reason: t("fleet-schedule.fleet-schedule-timeline-view.overlapsAnotherFlightOn", { hoverRegNo }),
           swapTargetId: null,
         };
       }
       if (isScheduleLocked(candidate, hoverDateStr)) {
         return {
           invalid: true,
-          reason: t({
-            ko: "교환 대상이 잠긴 운항입니다.",
-            en: "Swap target is locked.",
-          }),
+          reason: t("fleet-schedule.fleet-schedule-timeline-view.swapTargetIsLocked"),
           swapTargetId: null,
         };
       }
@@ -696,10 +681,7 @@ export function FleetScheduleTimelineView({
           if (invalid) break;
         }
         const reason = invalid
-          ? t({
-              ko: "다른 운항과 시간이 겹칩니다.",
-              en: "Overlaps another flight.",
-            })
+          ? t("fleet-schedule.fleet-schedule-timeline-view.overlapsAnotherFlight")
           : "";
 
         if (
@@ -1104,17 +1086,11 @@ export function FleetScheduleTimelineView({
 
     if (fail === 0) {
       toast.success(
-        t({
-          ko: `${ok}건의 변경이 저장되었습니다.`,
-          en: `Saved ${ok} change${ok === 1 ? "" : "s"}.`,
-        }),
+        t("fleet-schedule.fleet-schedule-timeline-view.savedOkChangeP", { ok, p: ok === 1 ? "" : "s" }),
       );
     } else {
       toast.error(
-        t({
-          ko: `${ok}건 저장, ${fail}건 실패. 실패 건은 남아 있습니다.`,
-          en: `${ok} saved, ${fail} failed. Failed changes remain staged.`,
-        }),
+        t("fleet-schedule.fleet-schedule-timeline-view.okSavedFailFailed", { ok, fail }),
       );
     }
   };
@@ -1127,10 +1103,7 @@ export function FleetScheduleTimelineView({
     const schedB = safeSchedules.find((s) => s.id === targetId);
     if (!schedA || !schedB) {
       toast.error(
-        t({
-          ko: "교환 대상 스케줄을 찾을 수 없습니다.",
-          en: "Swap target schedule not found.",
-        }),
+        t("fleet-schedule.fleet-schedule-timeline-view.swapTargetScheduleNot"),
       );
       setPendingSwap(null);
       return;
@@ -1207,10 +1180,7 @@ export function FleetScheduleTimelineView({
       );
       if (finalAConflict || finalBConflict) {
         toast.error(
-          t({
-            ko: "교환 후 다른 운항과 시간이 겹쳐 교환할 수 없습니다.",
-            en: "Cannot swap — would overlap another flight after the swap.",
-          }),
+          t("fleet-schedule.fleet-schedule-timeline-view.cannotSwapWouldOverlap"),
         );
         setPendingSwap(null);
         return;
@@ -1248,10 +1218,7 @@ export function FleetScheduleTimelineView({
         const tempStart = findFreeStart(busy, dur);
         if (tempStart === null) {
           toast.error(
-            t({
-              ko: "교환할 임시 시간대를 찾지 못했습니다. 해당 기체의 하루 일정이 가득 찼습니다.",
-              en: "No free slot to perform the swap — the aircraft's day is full.",
-            }),
+            t("fleet-schedule.fleet-schedule-timeline-view.noFreeSlotTo"),
           );
           setPendingSwap(null);
           return;
@@ -1283,10 +1250,7 @@ export function FleetScheduleTimelineView({
         });
       }
       toast.success(
-        t({
-          ko: `${labelA} ↔ ${labelB} 운항을 교환했습니다.`,
-          en: `Swapped ${labelA} ↔ ${labelB}.`,
-        }),
+        t("fleet-schedule.fleet-schedule-timeline-view.swappedLabelaLabelb", { labelA, labelB }),
       );
     } catch (err) {
       console.error("[fleet-timeline swapSchedule] failed", err);
@@ -1298,10 +1262,7 @@ export function FleetScheduleTimelineView({
         });
       }
       toast.error(
-        t({
-          ko: "교환에 실패했습니다. 잠시 후 다시 시도해 주세요.",
-          en: "Swap failed. Please try again.",
-        }),
+        t("fleet-schedule.fleet-schedule-timeline-view.swapFailedPleaseTry"),
       );
     } finally {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
@@ -1355,15 +1316,12 @@ export function FleetScheduleTimelineView({
         onOpenChange={(open) => {
           if (!open) setPendingSwap(null);
         }}
-        title={t({ ko: "운항 교환 확인", en: "Confirm Swap" })}
+        title={t("fleet-schedule.fleet-schedule-timeline-view.confirmSwap")}
         description={
           swapSchedA && swapSchedB ? (
             <span className="flex flex-col gap-3">
               <span className="text-sm text-muted-foreground">
-                {t({
-                  ko: "두 운항의 기체를 교환합니다. 시각(ETD/ETA)은 그대로 유지됩니다.",
-                  en: "Swap the aircraft between the two flights. Times (ETD/ETA) stay unchanged.",
-                })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.swapTheAircraftBetween")}
               </span>
               <span className="flex flex-col gap-1.5 text-sm">
                 <span className="flex items-center gap-2">
@@ -1377,7 +1335,7 @@ export function FleetScheduleTimelineView({
                 <span className="flex items-center gap-2 pl-4">
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <span className="text-muted-foreground text-xs">
-                    {t({ ko: `기체 → ${swapSchedB.aircraftId}`, en: `aircraft → ${swapSchedB.aircraftId}` })}
+                    {t("fleet-schedule.fleet-schedule-timeline-view.aircraftAircraftid", { aircraftId: swapSchedB.aircraftId })}
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
@@ -1391,7 +1349,7 @@ export function FleetScheduleTimelineView({
                 <span className="flex items-center gap-2 pl-4">
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <span className="text-muted-foreground text-xs">
-                    {t({ ko: `기체 → ${swapSchedA.aircraftId}`, en: `aircraft → ${swapSchedA.aircraftId}` })}
+                    {t("fleet-schedule.fleet-schedule-timeline-view.aircraftAircraftid", { aircraftId: swapSchedA.aircraftId })}
                   </span>
                 </span>
               </span>
@@ -1401,14 +1359,14 @@ export function FleetScheduleTimelineView({
           )
         }
         type="info"
-        confirmText={t({ ko: "교환", en: "Swap" })}
+        confirmText={t("fleet-schedule.fleet-schedule-timeline-view.swap")}
         cancelText={t(L.cancel)}
         onConfirm={handleConfirmSwap}
       />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 flex-none">
         <h3 className="text-sm font-semibold">
-          {t({ ko: "타임라인 범위", en: "Timeline Range" })}
+          {t("fleet-schedule.fleet-schedule-timeline-view.timelineRange")}
         </h3>
         <Select
           value={String(durationDays)}
@@ -1423,14 +1381,14 @@ export function FleetScheduleTimelineView({
           }}
         >
           <SelectTrigger className="w-[110px] h-8 text-xs font-medium">
-            <SelectValue placeholder={t({ ko: "일수", en: "Days" })} />
+            <SelectValue placeholder={t("fleet-schedule.fleet-schedule-timeline-view.days")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="1">{t({ ko: "1일", en: "1 Day" })}</SelectItem>
-            <SelectItem value="3">{t({ ko: "3일", en: "3 Days" })}</SelectItem>
-            <SelectItem value="7">{t({ ko: "7일", en: "7 Days" })}</SelectItem>
+            <SelectItem value="1">{t("fleet-schedule.fleet-schedule-timeline-view.1Day")}</SelectItem>
+            <SelectItem value="3">{t("fleet-schedule.fleet-schedule-timeline-view.3Days")}</SelectItem>
+            <SelectItem value="7">{t("fleet-schedule.fleet-schedule-timeline-view.7Days")}</SelectItem>
             <SelectItem value="30">
-              {t({ ko: "한 달", en: "1 Month" })}
+              {t("fleet-schedule.fleet-schedule-timeline-view.1Month")}
             </SelectItem>
           </SelectContent>
         </Select>
@@ -1439,8 +1397,8 @@ export function FleetScheduleTimelineView({
             variant="outline"
             size="sm"
             className="h-8 text-xs font-medium"
-            aria-label={t({ ko: "오늘로 이동", en: "Go to today" })}
-            title={t({ ko: "오늘로 이동", en: "Go to today" })}
+            aria-label={t("fleet-schedule.fleet-schedule-timeline-view.goToToday")}
+            title={t("fleet-schedule.fleet-schedule-timeline-view.goToToday")}
             onClick={() => {
               const today = new Date();
               setStartDate(
@@ -1452,14 +1410,14 @@ export function FleetScheduleTimelineView({
               );
             }}
           >
-            {t({ ko: "오늘", en: "Today" })}
+            {t("fleet-schedule.fleet-schedule-timeline-view.today")}
           </Button>
           <Button
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
-            aria-label={t({ ko: "이전 기간", en: "Previous range" })}
-            title={t({ ko: "이전 기간", en: "Previous range" })}
+            aria-label={t("fleet-schedule.fleet-schedule-timeline-view.previousRange")}
+            title={t("fleet-schedule.fleet-schedule-timeline-view.previousRange")}
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
@@ -1484,7 +1442,7 @@ export function FleetScheduleTimelineView({
                 <CalendarIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
                 {startDate
                   ? format(startDate, "yyyy.MM.dd")
-                  : t({ ko: "날짜 선택", en: "Pick date" })}
+                  : t("fleet-schedule.fleet-schedule-timeline-view.pickDate")}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -1513,8 +1471,8 @@ export function FleetScheduleTimelineView({
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
-            aria-label={t({ ko: "다음 기간", en: "Next range" })}
-            title={t({ ko: "다음 기간", en: "Next range" })}
+            aria-label={t("fleet-schedule.fleet-schedule-timeline-view.nextRange")}
+            title={t("fleet-schedule.fleet-schedule-timeline-view.nextRange")}
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
@@ -1532,23 +1490,17 @@ export function FleetScheduleTimelineView({
           <label
             htmlFor="fleet-filter-with-flights"
             className="flex items-center gap-2 h-8 px-2.5 ml-2 rounded-md border border-input bg-background hover:bg-accent transition-colors text-xs font-medium cursor-pointer select-none"
-            title={t({
-              ko: "운항 있는 기체만 표시",
-              en: "Show only aircraft with flights",
-            })}
+            title={t("fleet-schedule.fleet-schedule-timeline-view.showOnlyAircraftWith")}
           >
             <Filter className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="whitespace-nowrap">
-              {t({ ko: "운항 있는 기체", en: "With flights" })}
+              {t("fleet-schedule.fleet-schedule-timeline-view.withFlights")}
             </span>
             <Switch
               id="fleet-filter-with-flights"
               checked={showOnlyWithSchedules}
               onCheckedChange={setShowOnlyWithSchedules}
-              aria-label={t({
-                ko: "운항 있는 기체만 표시",
-                en: "Show only aircraft with flights",
-              })}
+              aria-label={t("fleet-schedule.fleet-schedule-timeline-view.showOnlyAircraftWith")}
             />
           </label>
         </div>
@@ -1556,7 +1508,7 @@ export function FleetScheduleTimelineView({
         {/* 범례 */}
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">
-            {t({ ko: "범례", en: "Legend" })}
+            {t("fleet-schedule.fleet-schedule-timeline-view.legend")}
           </span>
           {Object.entries(SCHEDULE_STATUS).map(([key, config]) => {
             const { bg, border } = getBarColor(key);
@@ -1579,7 +1531,7 @@ export function FleetScheduleTimelineView({
           })}
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-0.5 bg-red-500/70 shrink-0" />
-            <span>{t({ ko: "현재 시각", en: "Now" })}</span>
+            <span>{t("fleet-schedule.fleet-schedule-timeline-view.now")}</span>
           </span>
         </div>
       </div>
@@ -1603,7 +1555,7 @@ export function FleetScheduleTimelineView({
             >
               <span
                 onMouseDown={startBarDrag}
-                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                title={t("fleet-schedule.fleet-schedule-timeline-view.dragToMove")}
                 className={cn(
                   "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
                   barDragging ? "cursor-grabbing" : "cursor-grab",
@@ -1612,16 +1564,10 @@ export function FleetScheduleTimelineView({
                 <GripVertical className="h-4 w-4" />
               </span>
               <span className="text-xs font-semibold text-primary whitespace-nowrap tabular-nums">
-                {t({
-                  ko: `${selectedIds.size}개 선택`,
-                  en: `${selectedIds.size} selected`,
-                })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.sizeSelected", { size: selectedIds.size })}
               </span>
               <span className="hidden sm:inline text-xs text-muted-foreground">
-                {t({
-                  ko: "드래그하면 함께 이동 (같은 행이면 다른 기체로도)",
-                  en: "Drag to move together (same row → other aircraft too)",
-                })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.dragToMoveTogether")}
               </span>
               <Button
                 variant="outline"
@@ -1629,7 +1575,7 @@ export function FleetScheduleTimelineView({
                 className="h-7 text-xs font-medium ml-0.5"
                 onClick={() => setSelectedIds(new Set())}
               >
-                {t({ ko: "선택 해제", en: "Clear" })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.clear")}
               </Button>
             </div>
           )}
@@ -1642,7 +1588,7 @@ export function FleetScheduleTimelineView({
             >
               <span
                 onMouseDown={startBarDrag}
-                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                title={t("fleet-schedule.fleet-schedule-timeline-view.dragToMove")}
                 className={cn(
                   "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
                   barDragging ? "cursor-grabbing" : "cursor-grab",
@@ -1651,16 +1597,10 @@ export function FleetScheduleTimelineView({
                 <GripVertical className="h-4 w-4" />
               </span>
               <span className="text-xs font-semibold text-warning-foreground bg-warning/90 rounded-md px-2 py-0.5 whitespace-nowrap tabular-nums">
-                {t({
-                  ko: `미확정 ${pendingMoves.size}건`,
-                  en: `${pendingMoves.size} pending`,
-                })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.sizePending", { size: pendingMoves.size })}
               </span>
               <span className="hidden sm:inline text-xs text-muted-foreground">
-                {t({
-                  ko: "확정 전까지 저장되지 않습니다.",
-                  en: "Not saved until you confirm.",
-                })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.notSavedUntilYou")}
               </span>
               <div className="flex items-center gap-1.5 ml-0.5">
                 <Button
@@ -1671,7 +1611,7 @@ export function FleetScheduleTimelineView({
                   disabled={committing}
                 >
                   <Undo2 className="mr-1.5 h-3.5 w-3.5" />
-                  {t({ ko: "취소", en: "Discard" })}
+                  {t("fleet-schedule.fleet-schedule-timeline-view.discard")}
                 </Button>
                 <Button
                   size="sm"
@@ -1684,7 +1624,7 @@ export function FleetScheduleTimelineView({
                   ) : (
                     <Check className="mr-1.5 h-3.5 w-3.5" />
                   )}
-                  {t({ ko: "확정", en: "Confirm" })}
+                  {t("fleet-schedule.fleet-schedule-timeline-view.confirm")}
                 </Button>
               </div>
             </div>
@@ -1700,7 +1640,7 @@ export function FleetScheduleTimelineView({
           <div className="text-center">
             <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
             <p className="text-sm">
-              {t({ ko: "스케줄 불러오는 중…", en: "Loading schedule…" })}
+              {t("fleet-schedule.fleet-schedule-timeline-view.loadingSchedule")}
             </p>
           </div>
         </div>
@@ -1709,17 +1649,14 @@ export function FleetScheduleTimelineView({
           className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
           data-testid="fleet-timeline-empty"
         >
-          {t({ ko: "등록된 기체가 없습니다.", en: "No aircraft found" })}
+          {t("fleet-schedule.fleet-schedule-timeline-view.noAircraftFound")}
         </div>
       ) : visibleAircrafts.length === 0 ? (
         <div
           className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
           data-testid="fleet-timeline-empty-filtered"
         >
-          {t({
-            ko: "현재 기간에 운항이 있는 기체가 없습니다.",
-            en: "No aircraft with flights in current range.",
-          })}
+          {t("fleet-schedule.fleet-schedule-timeline-view.noAircraftWithFlights")}
         </div>
       ) : (
         <div className="relative flex-1 min-h-0">
@@ -1782,7 +1719,7 @@ export function FleetScheduleTimelineView({
               )}
               {/* sticky left+top: 기체 라벨 헤더 */}
               <div className="sticky left-0 top-0 z-40 bg-muted font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
-                {t({ ko: "기체", en: "Aircraft" })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.aircraft")}
               </div>
               {days.map((day) => {
                 const hourMarkers = getHourMarkers(durationDays);
@@ -1815,7 +1752,7 @@ export function FleetScheduleTimelineView({
               {/* 비행시간 헤더 — sticky right+top.
                   컨테이너 425px 미만은 우측 sticky 컬럼 자체를 숨겨 간트에 폭을 양보 (모바일 대응). */}
               <div className="hidden @[425px]:flex sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs items-center justify-center uppercase tracking-wider text-muted-foreground">
-                {t({ ko: "비행시간", en: "Flight Hours" })}
+                {t("fleet-schedule.fleet-schedule-timeline-view.flightHours")}
               </div>
 
               {visibleAircrafts.map((aircraft, idx) => {
@@ -1854,7 +1791,7 @@ export function FleetScheduleTimelineView({
                             )}
                           />
                           {aircraft.aircraftType ||
-                            t({ ko: "미분류", en: "Unclassified" })}
+                            t("fleet-schedule.fleet-schedule-timeline-view.unclassified")}
                           <span className="ml-1 normal-case font-medium text-muted-foreground/60">
                             ({groupCounts[groupKey] ?? 0})
                           </span>
@@ -2013,7 +1950,7 @@ export function FleetScheduleTimelineView({
                                   {drag.hoverInvalid && drag.hoverReason
                                     ? drag.hoverReason
                                     : isSwapCandidate
-                                      ? t({ ko: `교환: ${labelA} ↔ ${labelB}`, en: `Swap: ${labelA} ↔ ${labelB}` })
+                                      ? t("fleet-schedule.fleet-schedule-timeline-view.swapLabelaLabelb", { labelA, labelB })
                                       : `${minutesToTimeStr(drag.previewStartMin)}–${minutesToTimeStr(drag.previewStartMin + drag.duration)}`}
                                 </div>
                               );
@@ -2036,10 +1973,7 @@ export function FleetScheduleTimelineView({
                                     left: `${(gStart / 1440) * 100}%`,
                                     width: `${(gDur / 1440) * 100}%`,
                                   }}
-                                  title={t({
-                                    ko: "원래 위치 (확정 전)",
-                                    en: "Original position (before confirm)",
-                                  })}
+                                  title={t("fleet-schedule.fleet-schedule-timeline-view.originalPositionBeforeConfirm")}
                                 />
                               );
                             },
@@ -2255,8 +2189,8 @@ export function FleetScheduleTimelineView({
                                         }}
                                         aria-label={
                                           missingPic
-                                            ? "PIC 미배정"
-                                            : "SIC 미배정"
+                                            ? t("fleet-schedule.fleet-schedule-timeline-view.picUnassigned")
+                                            : t("fleet-schedule.fleet-schedule-timeline-view.sicUnassigned")
                                         }
                                         onMouseDown={(e) => e.stopPropagation()}
                                         onClick={(e) => {
@@ -2278,20 +2212,11 @@ export function FleetScheduleTimelineView({
                                       <div className="space-y-1">
                                         <p className="font-semibold">
                                           {missingPic
-                                            ? t({
-                                                ko: "PIC(기장) 미배정",
-                                                en: "PIC unassigned",
-                                              })
-                                            : t({
-                                                ko: "SIC(부기장) 미배정",
-                                                en: "SIC unassigned",
-                                              })}
+                                            ? t("fleet-schedule.fleet-schedule-timeline-view.picUnassigned")
+                                            : t("fleet-schedule.fleet-schedule-timeline-view.sicUnassigned")}
                                         </p>
                                         <p className="text-xs opacity-70">
-                                          {t({
-                                            ko: "클릭하여 배정",
-                                            en: "Click to assign",
-                                          })}
+                                          {t("fleet-schedule.fleet-schedule-timeline-view.clickToAssign")}
                                         </p>
                                       </div>
                                     </TooltipContent>
@@ -2306,7 +2231,7 @@ export function FleetScheduleTimelineView({
                                       top: "50%",
                                       transform: "translate(0, -50%)",
                                     }}
-                                    aria-label="회항"
+                                    aria-label={t("fleet-schedule.fleet-schedule-timeline-view.diverted")}
                                   >
                                     <span className="font-bold text-sm leading-none">!</span>
                                   </div>
@@ -2352,26 +2277,17 @@ export function FleetScheduleTimelineView({
                                           )}
                                         >
                                           {atdDiff > 0
-                                            ? t({
-                                                ko: `+${atdDiff}분 지연`,
-                                                en: `+${atdDiff}m delayed`,
-                                              })
-                                            : t({
-                                                ko: `${Math.abs(atdDiff)}분 조기`,
-                                                en: `${Math.abs(atdDiff)}m early`,
-                                              })}
+                                            ? t("fleet-schedule.fleet-schedule-timeline-view.atddiffMDelayed", { atdDiff })
+                                            : t("fleet-schedule.fleet-schedule-timeline-view.pMEarly", { p: Math.abs(atdDiff) })}
                                         </p>
                                         <p className="text-xs opacity-70">
-                                          {t({ ko: "계획", en: "Planned" })}{" "}
+                                          {t("fleet-schedule.fleet-schedule-timeline-view.planned")}{" "}
                                           {etdStr}
                                         </p>
                                         {schedule.delayYn === true &&
                                           schedule.delayReason && (
                                             <p className="text-xs opacity-70 max-w-[240px] whitespace-normal">
-                                              {t({
-                                                ko: "사유",
-                                                en: "Reason",
-                                              })}
+                                              {t("fleet-schedule.fleet-schedule-timeline-view.reason")}
                                               : {schedule.delayReason}
                                             </p>
                                           )}
@@ -2420,26 +2336,17 @@ export function FleetScheduleTimelineView({
                                           )}
                                         >
                                           {ataDiff > 0
-                                            ? t({
-                                                ko: `+${ataDiff}분 지연`,
-                                                en: `+${ataDiff}m delayed`,
-                                              })
-                                            : t({
-                                                ko: `${Math.abs(ataDiff)}분 조기`,
-                                                en: `${Math.abs(ataDiff)}m early`,
-                                              })}
+                                            ? t("fleet-schedule.fleet-schedule-timeline-view.atadiffMDelayed", { ataDiff })
+                                            : t("fleet-schedule.fleet-schedule-timeline-view.pMEarly", { p: Math.abs(ataDiff) })}
                                         </p>
                                         <p className="text-xs opacity-70">
-                                          {t({ ko: "계획", en: "Planned" })}{" "}
+                                          {t("fleet-schedule.fleet-schedule-timeline-view.planned")}{" "}
                                           {etaStr}
                                         </p>
                                         {schedule.delayYn === true &&
                                           schedule.delayReason && (
                                             <p className="text-xs opacity-70 max-w-[240px] whitespace-normal">
-                                              {t({
-                                                ko: "사유",
-                                                en: "Reason",
-                                              })}
+                                              {t("fleet-schedule.fleet-schedule-timeline-view.reason")}
                                               : {schedule.delayReason}
                                             </p>
                                           )}
@@ -2512,10 +2419,7 @@ export function FleetScheduleTimelineView({
                                     }}
                                     title={
                                       locked
-                                        ? t({
-                                            ko: "지난 일정 또는 운항 중·완료된 스케줄은 드래그로 수정할 수 없습니다.",
-                                            en: "Cannot drag past or in-flight/finished/canceled schedules.",
-                                          })
+                                        ? t("fleet-schedule.fleet-schedule-timeline-view.cannotDragPastOr")
                                         : undefined
                                     }
                                     className={cn(
@@ -2581,8 +2485,8 @@ export function FleetScheduleTimelineView({
                                         )}
                                         title={
                                           schedule.fplId
-                                            ? "FPL 준비됨"
-                                            : "FPL 미준비"
+                                            ? t("fleet-schedule.fleet-schedule-timeline-view.fplReady")
+                                            : t("fleet-schedule.fleet-schedule-timeline-view.fplNotReady")
                                         }
                                       />
                                       <div
@@ -2594,8 +2498,8 @@ export function FleetScheduleTimelineView({
                                         )}
                                         title={
                                           schedule.wbId
-                                            ? "W&B 준비됨"
-                                            : "W&B 미준비"
+                                            ? t("fleet-schedule.fleet-schedule-timeline-view.wbReady")
+                                            : t("fleet-schedule.fleet-schedule-timeline-view.wbNotReady")
                                         }
                                       />
                                       <div
@@ -2607,8 +2511,8 @@ export function FleetScheduleTimelineView({
                                         )}
                                         title={
                                           schedule.briefingSheetId
-                                            ? "Briefing 준비됨"
-                                            : "Briefing 미준비"
+                                            ? t("fleet-schedule.fleet-schedule-timeline-view.briefingReady")
+                                            : t("fleet-schedule.fleet-schedule-timeline-view.briefingNotReady")
                                         }
                                       />
                                     </div>
@@ -2636,7 +2540,7 @@ export function FleetScheduleTimelineView({
                             <div className="space-y-0.5">
                               <div className="flex items-center justify-between gap-1">
                                 <span className="text-xs text-muted-foreground">
-                                  {t({ ko: "월", en: "Month" })}
+                                  {t("fleet-schedule.fleet-schedule-timeline-view.month")}
                                 </span>
                                 <span className="font-mono text-xs text-foreground">
                                   {hours.monthly}h
@@ -2646,7 +2550,7 @@ export function FleetScheduleTimelineView({
                             <div className="space-y-0.5">
                               <div className="flex items-center justify-between gap-1">
                                 <span className="text-xs text-muted-foreground">
-                                  {t({ ko: "연", en: "Year" })}
+                                  {t("fleet-schedule.fleet-schedule-timeline-view.year")}
                                 </span>
                                 <span className="font-mono text-xs text-foreground">
                                   {hours.yearly}h
@@ -2657,7 +2561,7 @@ export function FleetScheduleTimelineView({
                               <div className="space-y-0.5">
                                 <div className="flex items-center justify-between gap-1">
                                   <span className="text-xs text-muted-foreground">
-                                    {t({ ko: "누적", en: "Total" })}
+                                    {t("fleet-schedule.fleet-schedule-timeline-view.total")}
                                   </span>
                                   <span className="font-mono text-xs text-muted-foreground">
                                     {aircraft.totalFlightHours}h

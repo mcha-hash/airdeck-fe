@@ -39,24 +39,21 @@ export function CrewDutyLimitsSection({
     <div className="rounded-lg border p-3 space-y-3 bg-card">
       <div className="flex items-center gap-1.5">
         <h3 className="text-sm font-semibold">
-          {t({ ko: "법정 누적 한도", en: "Duty/Flight Limits" })}
+          {t("resource.crew.crew-duty-limits-section.dutyFlightLimits")}
         </h3>
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
               className="text-muted-foreground/70 hover:text-muted-foreground"
-              aria-label={t({ ko: "근무 한도 안내", en: "Duty limits info" })}
+              aria-label={t("resource.crew.crew-duty-limits-section.dutyLimitsInfo")}
             >
               <Info className="h-3.5 w-3.5" />
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom" hideArrow className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md">
             <p className="text-xs leading-relaxed">
-              {t({
-                ko: "FOM 2.8.1 근무·승무 시간 법정 누적 한도. 기준일 직전 롤링 시간창으로 서버가 산출합니다.",
-                en: "FOM 2.8.1 cumulative duty/flight limits, computed server-side over rolling windows.",
-              })}
+              {t("resource.crew.crew-duty-limits-section.fom281")}
             </p>
           </TooltipContent>
         </Tooltip>
@@ -67,14 +64,14 @@ export function CrewDutyLimitsSection({
             className="ml-auto h-5 gap-1 text-xs bg-destructive/10 text-destructive border-destructive/20" // 한도 초과 — destructive 토큰
           >
             <AlertTriangle className="h-3 w-3" />
-            {t({ ko: "한도 초과", en: "Exceeded" })}
+            {t("resource.crew.crew-duty-limits-section.exceeded")}
           </Badge>
         )}
       </div>
 
       {data?.referenceDate && (
         <p className="text-xs text-muted-foreground -mt-1">
-          {t({ ko: "기준일", en: "As of" })}{" "}
+          {t("resource.crew.crew-duty-limits-section.asOf")}{" "}
           <span className="font-mono">{data.referenceDate}</span>
         </p>
       )}
@@ -111,7 +108,7 @@ export function CrewDutyLimitsSection({
                           : "text-muted-foreground",
                       )}
                     >
-                      ({t({ ko: "잔여", en: "rem." })} {fmtHours(remaining)})
+                      ({t("resource.crew.crew-duty-limits-section.rem")} {fmtHours(remaining)})
                     </span>
                   </div>
                 </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { LOCALE_BY_LANG } from "@/lib/i18n";
 import { useRouter } from "@/lib/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -38,7 +39,7 @@ export function AppHeader() {
   const hasUnseen = useWhatsNewStore((s) => s.hasUnseen);
   const openWhatsNew = useWhatsNewStore((s) => s.openDialog);
   // UserInfoResponse 필드: fullName(표시명), loginId(아이디)
-  const displayName = user?.fullName || user?.loginId || "User";
+  const displayName = user?.fullName || user?.loginId || t("layout.app-header.user");
   const initials = displayName.slice(0, 3).toUpperCase();
   // 역할 — 표기는 user-card 와 동일하게 BE enum 원문 대문자(ADMIN/OPERATOR).
   // department·position 은 /auth/me 에만 있고 사용자 CRUD 스키마에 없어 항상 null 이라 쓰지 않는다.
@@ -73,13 +74,10 @@ export function AppHeader() {
               const year = date.getFullYear();
               const month = date.getMonth() + 1;
               const day = date.getDate();
-              // 현재 언어에 따라 요일 locale 전환 (ko: 월/화/수, en: MON/TUE...)
-              const weekday =
-                lang === "ko"
-                  ? date.toLocaleDateString("ko-KR", { weekday: "short" })
-                  : date
-                      .toLocaleDateString("en-US", { weekday: "short" })
-                      .toUpperCase();
+              // 현재 언어에 따라 요일 locale 전환 (ko: 월/화/수, en: MON/TUE..., ja: 月/火/水)
+              const weekday = date
+                .toLocaleDateString(LOCALE_BY_LANG[lang], { weekday: "short" })
+                .toUpperCase();
               return `${year}.${month}.${day} ${weekday}`;
             })()}
           </time>
@@ -97,7 +95,7 @@ export function AppHeader() {
                 <button
                   type="button"
                   onClick={openWhatsNew}
-                  aria-label={t({ ko: "업데이트 내역", en: "What's New" })}
+                  aria-label={t("layout.app-header.whatSNew")}
                   className={cn(
                     "relative inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 h-9 text-xs font-mono transition-colors",
                     "text-muted-foreground border-border bg-transparent hover:bg-accent hover:text-foreground",
@@ -107,7 +105,7 @@ export function AppHeader() {
                   {hasUnseen && (
                     <span
                       className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-info ring-2 ring-background"
-                      aria-label="new update"
+                      aria-label={t("layout.app-header.newUpdate")}
                     />
                   )}
                 </button>
@@ -117,7 +115,7 @@ export function AppHeader() {
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "업데이트 내역", en: "What's New" })}
+                {t("layout.app-header.whatSNew")}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -137,7 +135,7 @@ export function AppHeader() {
                 variant="ghost"
                 size="icon"
                 className="rounded-full"
-                aria-label={t({ ko: "사용자 메뉴", en: "User menu" })}
+                aria-label={t("layout.app-header.userMenu")}
               >
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
                   {initials}
@@ -156,26 +154,26 @@ export function AppHeader() {
               <DropdownMenuSeparator />
               {/* 테마 전환 — 모바일 전용 (데스크톱은 헤더의 ThemeToggle 아이콘 사용) */}
               <DropdownMenuItem className="sm:hidden" onClick={toggleTheme}>
-                {t({ ko: "테마 전환", en: "Toggle theme" })}
+                {t("layout.app-header.toggleTheme")}
               </DropdownMenuItem>
               <DropdownMenuSeparator className="sm:hidden" />
               {canRead("setting") ? (
                 <>
                   <DropdownMenuItem onClick={handleProfile}>
-                    {t({ ko: "프로필", en: "Profile" })}
+                    {t("layout.app-header.profile")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleSystem}>
-                    {t({ ko: "시스템", en: "System" })}
+                    {t("layout.app-header.system")}
                   </DropdownMenuItem>
                 </>
               ) : (
                 <DropdownMenuItem onClick={handleUserSettings}>
-                  {t({ ko: "사용자 설정", en: "User Settings" })}
+                  {t("layout.app-header.userSettings")}
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => logout()}>
-                {t({ ko: "로그아웃", en: "Logout" })}
+                {t("layout.app-header.logout")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

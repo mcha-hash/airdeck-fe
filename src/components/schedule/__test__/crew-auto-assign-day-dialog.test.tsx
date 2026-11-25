@@ -14,6 +14,7 @@ import {
   OVERRIDE_HATECREW_WARNING,
   OVERRIDE_DUPLICATE_SEAT_WARNING,
 } from "@/lib/crew-auto-assign-day";
+import { translate } from "@/lib/i18n";
 import type { Schedule } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
 
@@ -209,7 +210,7 @@ describe("CrewAutoAssignDayDialog — 계산 결과 렌더링", () => {
     // 팝오버를 열면 구체적인 미배정 사유가 노출된다.
     fireEvent.click(within(fCell).getByTestId("crew-auto-assign-seat-trigger"));
     const popover = await screen.findByTestId("crew-auto-assign-seat-popover");
-    expect(within(popover).getByText(NO_CANDIDATE_REASON.ko)).toBeInTheDocument();
+    expect(within(popover).getByText(translate("ko", NO_CANDIDATE_REASON))).toBeInTheDocument();
   });
 });
 
@@ -298,7 +299,7 @@ describe("CrewAutoAssignDayDialog — 사용자 조작", () => {
       expect(within(row2).getByText("Alice")).toBeInTheDocument();
     });
     expect(
-      screen.queryByText(OVERRIDE_HATECREW_WARNING.ko),
+      screen.queryByText(translate("ko", OVERRIDE_HATECREW_WARNING)),
     ).not.toBeInTheDocument();
 
     // 사용자가 S2 의 C 좌석에 Bob(hatecrew 충돌)을 직접 지정한다 — 자동배정과 달리 막지 않는다.
@@ -319,7 +320,7 @@ describe("CrewAutoAssignDayDialog — 사용자 조작", () => {
     const updatedCCell = within(updatedRow).getAllByRole("cell")[2];
     fireEvent.click(within(updatedCCell).getByTestId("crew-auto-assign-seat-trigger"));
     const reopenedPopover = await screen.findByTestId("crew-auto-assign-seat-popover");
-    expect(within(reopenedPopover).getByText(OVERRIDE_HATECREW_WARNING.ko)).toBeInTheDocument();
+    expect(within(reopenedPopover).getByText(translate("ko", OVERRIDE_HATECREW_WARNING))).toBeInTheDocument();
   });
 
   test("이미 같은 편 다른 좌석에 배정된 인원을 수동 지정하면 중복 경고를 노출한다", async () => {
@@ -355,7 +356,7 @@ describe("CrewAutoAssignDayDialog — 사용자 조작", () => {
     fireEvent.click(within(updatedFCell).getByTestId("crew-auto-assign-seat-trigger"));
     const reopenedPopover = await screen.findByTestId("crew-auto-assign-seat-popover");
     expect(
-      within(reopenedPopover).getByText(OVERRIDE_DUPLICATE_SEAT_WARNING.ko),
+      within(reopenedPopover).getByText(translate("ko", OVERRIDE_DUPLICATE_SEAT_WARNING)),
     ).toBeInTheDocument();
   });
 });

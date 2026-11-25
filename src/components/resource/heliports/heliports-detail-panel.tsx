@@ -68,6 +68,7 @@ import { HeliportCategoryBadge } from "./heliport-category-badge";
 import { todayInTz } from "@/lib/tz";
 import { FormGrid } from "@/components/common/form-grid";
 import { L } from "@/lib/i18n/common";
+import type { MessageKey } from "@/lib/i18n";
 
 // 운영 목적 (heliportSubtype). OFFSHORE 는 형태(heliportForm) 값이라 제외.
 const HELIPORT_SUBTYPE_OPTIONS = [
@@ -88,15 +89,15 @@ const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 const DEFAULT_LAT = 37.5665;
 const DEFAULT_LNG = 126.978;
 
-const MAP_STYLES = [
-  { id: "streets", label: "Streets", url: "mapbox://styles/mapbox/streets-v12" },
+const MAP_STYLES: { id: string; label: MessageKey; url: string }[] = [
+  { id: "streets", label: "resource.heliports.heliports-detail-panel.mapStyleStreets", url: "mapbox://styles/mapbox/streets-v12" },
   {
     id: "satellite",
-    label: "Satellite",
+    label: "resource.heliports.heliports-detail-panel.mapStyleSatellite",
     url: "mapbox://styles/mapbox/satellite-streets-v12",
   },
-  { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
-  { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
+  { id: "light", label: "resource.heliports.heliports-detail-panel.mapStyleLight", url: "mapbox://styles/mapbox/light-v11" },
+  { id: "dark", label: "resource.heliports.heliports-detail-panel.mapStyleDark", url: "mapbox://styles/mapbox/dark-v11" },
 ];
 
 // 앱 테마 연동 기본 스타일 (라이트→light / 다크→dark) — schedule RouteMap 과 동일.
@@ -221,7 +222,7 @@ export function HeliportsDetailPanel({
   const { theme } = useTheme();
   // ICAO 코드 enum (Type A 코드 선택용) — GET /enums 카탈로그.
   const icaoCodeOptions = useEnumOptions("icaoCode");
-  const [mapError, setMapError] = React.useState<string | null>(null);
+  const [mapError, setMapError] = React.useState<MessageKey | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(
     theme === "dark" ? STYLE_DARK : STYLE_LIGHT
   );
@@ -256,15 +257,15 @@ export function HeliportsDetailPanel({
 
     const nextErrors: typeof errors = {};
     if (!formData.heliportCode?.trim()) {
-      nextErrors.heliportCode = "필수 항목입니다.";
+      nextErrors.heliportCode = t("resource.heliports.heliports-detail-panel.required");
     }
     if (!formData.heliportName?.trim()) {
-      nextErrors.heliportName = "필수 항목입니다.";
+      nextErrors.heliportName = t("resource.heliports.heliports-detail-panel.required");
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
+      toast.error(t("resource.heliports.heliports-detail-panel.pleaseFillRequiredFields"));
       return;
     }
 
@@ -297,9 +298,7 @@ export function HeliportsDetailPanel({
     if (!mapContainer || mapRef.current) return;
 
     if (!MAPBOX_ACCESS_TOKEN) {
-      setMapError(
-        "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 환경변수가 설정되지 않았습니다."
-      );
+      setMapError("resource.heliports.heliports-detail-panel.mapboxTokenMissing");
       return;
     }
 
@@ -428,7 +427,7 @@ export function HeliportsDetailPanel({
         };
       } catch (err) {
         console.error("Mapbox Init Error:", err);
-        setMapError("Failed to load map");
+        setMapError("resource.heliports.heliports-detail-panel.failedToLoadMap");
       }
     })();
 
@@ -652,7 +651,7 @@ export function HeliportsDetailPanel({
         memo: newClearance.memo?.trim() || undefined,
       });
       resetClearanceForm();
-      toast.success(t({ ko: "허가가 추가되었습니다.", en: "Clearance added successfully." }));
+      toast.success(t("resource.heliports.heliports-detail-panel.clearanceAddedSuccessfully"));
     } catch {
       // noop
     }
@@ -688,7 +687,7 @@ export function HeliportsDetailPanel({
           memo: editingClearance.memo?.trim() || undefined,
         },
       });
-      toast.success(t({ ko: "허가가 수정되었습니다.", en: "Clearance updated successfully." }));
+      toast.success(t("resource.heliports.heliports-detail-panel.clearanceUpdatedSuccessfully"));
     } catch {
       // noop
     }
@@ -705,8 +704,8 @@ export function HeliportsDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "헬기장 삭제", en: "Delete Heliport" })}
-        description={t({ ko: "이 헬기장을 삭제하시겠습니까?", en: "Are you sure you want to delete this heliport?" })}
+        title={t("resource.heliports.heliports-detail-panel.deleteHeliport")}
+        description={t("resource.heliports.heliports-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -719,13 +718,13 @@ export function HeliportsDetailPanel({
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <MapPin className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 헬리포트", en: "New Heliport" })
-              : t({ ko: "헬리포트 수정", en: "Edit Heliport" })}
+              ? t("resource.heliports.heliports-detail-panel.newHeliport")
+              : t("resource.heliports.heliports-detail-panel.editHeliport")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? "헬기장 신규 등록"
-              : `Heliport ID: ${heliport?.id ?? "-"}`}
+              ? t("resource.heliports.heliports-detail-panel.registerNewHeliport")
+              : t("resource.heliports.heliports-detail-panel.heliportIdValue", { id: heliport?.id ?? "-" })}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -772,18 +771,18 @@ export function HeliportsDetailPanel({
                   showClearancesTab || showSystemTab ? "md:grid md:grid-cols-4" :
                   "md:grid md:grid-cols-3"
                 )}>
-                  <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
-                  <TabsTrigger value="geographic">{t({ ko: "위치", en: "Geographic" })}</TabsTrigger>
-                  <TabsTrigger value="facilities">{t({ ko: "시설", en: "Facilities" })}</TabsTrigger>
+                  <TabsTrigger value="profile">{t("resource.heliports.heliports-detail-panel.profile")}</TabsTrigger>
+                  <TabsTrigger value="geographic">{t("resource.heliports.heliports-detail-panel.geographic")}</TabsTrigger>
+                  <TabsTrigger value="facilities">{t("resource.heliports.heliports-detail-panel.facilities")}</TabsTrigger>
                   {showClearancesTab ? (
                     <TabsTrigger value="clearances">
                       {clearancesQuery.isPending
-                        ? t({ ko: "허가", en: "Clearances" })
-                        : `${t({ ko: "허가", en: "Clearances" })} (${clearancesQuery.data?.length ?? 0})`}
+                        ? t("resource.heliports.heliports-detail-panel.clearances")
+                        : `${t("resource.heliports.heliports-detail-panel.clearances")} (${clearancesQuery.data?.length ?? 0})`}
                     </TabsTrigger>
                   ) : null}
                   {showSystemTab ? (
-                    <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                    <TabsTrigger value="system">{t("resource.heliports.heliports-detail-panel.system")}</TabsTrigger>
                   ) : null}
                 </TabsList>
               );
@@ -796,14 +795,14 @@ export function HeliportsDetailPanel({
               {/* ── Profile 탭 ── */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "식별 정보", en: "Identification" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.heliports.heliports-detail-panel.identification")}</h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
                       <Label
                         htmlFor="heliportCode"
                         className={cn("text-xs font-medium text-muted-foreground", errors.heliportCode && "text-destructive")}
                       >
-                        {t({ ko: "헬리포트 코드 *", en: "Heliport Code *" })}
+                        {t("resource.heliports.heliports-detail-panel.heliportCode")}
                       </Label>
                       <Input
                         id="heliportCode"
@@ -816,7 +815,7 @@ export function HeliportsDetailPanel({
                           errors.heliportCode &&
                             "border-destructive focus-visible:ring-destructive/50"
                         )}
-                        placeholder="e.g. RKSS"
+                        placeholder={t("resource.heliports.heliports-detail-panel.eGRkss")}
                       />
                       {errors.heliportCode && (
                         <p className="text-destructive text-xs">
@@ -829,7 +828,7 @@ export function HeliportsDetailPanel({
                         htmlFor="heliportName"
                         className={cn("text-xs font-medium text-muted-foreground", errors.heliportName && "text-destructive")}
                       >
-                        {t({ ko: "헬리포트 이름 *", en: "Name *" })}
+                        {t("resource.heliports.heliports-detail-panel.name")}
                       </Label>
                       <Input
                         id="heliportName"
@@ -850,7 +849,7 @@ export function HeliportsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="region" className="text-xs font-medium text-muted-foreground">{t({ ko: "지역", en: "Region" })}</Label>
+                      <Label htmlFor="region" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.region")}</Label>
                       <Input
                         id="region"
                         value={formData.region ?? ""}
@@ -859,13 +858,13 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="heliportSubtype" className="text-xs font-medium text-muted-foreground">{t({ ko: "유형", en: "Type" })}</Label>
+                      <Label htmlFor="heliportSubtype" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.type")}</Label>
                       <Select
                         value={formData.heliportSubtype ?? ""}
                         onValueChange={(v) => update("heliportSubtype", v || undefined)}
                       >
                         <SelectTrigger id="heliportSubtype" className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                          <SelectValue placeholder={t("resource.heliports.heliports-detail-panel.select")} />
                         </SelectTrigger>
                         <SelectContent>
                           {HELIPORT_SUBTYPE_OPTIONS.map((t) => (
@@ -875,13 +874,13 @@ export function HeliportsDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="heliportForm" className="text-xs font-medium text-muted-foreground">{t({ ko: "형태", en: "Form" })}</Label>
+                      <Label htmlFor="heliportForm" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.form")}</Label>
                       <Select
                         value={formData.heliportForm ?? ""}
                         onValueChange={(v) => update("heliportForm", v || undefined)}
                       >
                         <SelectTrigger id="heliportForm" className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                          <SelectValue placeholder={t("resource.heliports.heliports-detail-panel.select")} />
                         </SelectTrigger>
                         <SelectContent>
                           {HELIPORT_FORM_OPTIONS.map((f) => (
@@ -891,25 +890,25 @@ export function HeliportsDetailPanel({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="heliportType" className="text-xs font-medium text-muted-foreground">{t({ ko: "분류", en: "Category" })}</Label>
+                      <Label htmlFor="heliportType" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.category")}</Label>
                       <Select
                         value={formData.heliportType ?? ""}
                         onValueChange={(v) => update("heliportType", v || undefined)}
                       >
                         <SelectTrigger id="heliportType" className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                          <SelectValue placeholder={t("resource.heliports.heliports-detail-panel.select")} />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="REGISTERED">
                             <span className="flex items-center gap-1.5">
                               <HeliportCategoryBadge heliportType="REGISTERED" />
-                              {t({ ko: "정규/ICAO", en: "Registered/ICAO" })}
+                              {t("resource.heliports.heliports-detail-panel.registeredIcao")}
                             </span>
                           </SelectItem>
                           <SelectItem value="OFF_AIRPORT">
                             <span className="flex items-center gap-1.5">
                               <HeliportCategoryBadge heliportType="OFF_AIRPORT" />
-                              {t({ ko: "장외", en: "Off-Airport" })}
+                              {t("resource.heliports.heliports-detail-panel.offAirport")}
                             </span>
                           </SelectItem>
                         </SelectContent>
@@ -917,7 +916,7 @@ export function HeliportsDetailPanel({
                     </div>
                     {isTypeA ? (
                       <div className="space-y-1.5">
-                        <Label htmlFor="icaoCode" className="text-xs font-medium text-muted-foreground">{t({ ko: "ICAO 코드", en: "ICAO Code" })}</Label>
+                        <Label htmlFor="icaoCode" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.icaoCode")}</Label>
                         <SearchableCombobox<string>
                           items={icaoCodeOptions}
                           value={formData.icaoCode ?? ""}
@@ -925,16 +924,16 @@ export function HeliportsDetailPanel({
                           getKey={(c) => c}
                           getSearchText={(c) => c}
                           renderItem={(c) => c}
-                          placeholder={t({ ko: "선택", en: "Select" })}
-                          searchPlaceholder={t({ ko: "ICAO 코드 검색…", en: "Search ICAO…" })}
-                          emptyMessage={t({ ko: "결과 없음", en: "No matches" })}
+                          placeholder={t("resource.heliports.heliports-detail-panel.select")}
+                          searchPlaceholder={t("resource.heliports.heliports-detail-panel.searchIcao")}
+                          emptyMessage={t("resource.heliports.heliports-detail-panel.noMatches")}
                           className="font-mono"
                           data-testid="icaoCode"
                         />
                       </div>
                     ) : null}
                     <div className="space-y-1.5 col-span-full">
-                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t({ ko: "주소", en: "Address" })}</Label>
+                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.address")}</Label>
                       <Input
                         id="address"
                         value={formData.address ?? ""}
@@ -967,7 +966,7 @@ export function HeliportsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당 전화", en: "Contact Phone" })}</Label>
+                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.contactPhone")}</Label>
                       <Input
                         id="contactPhone"
                         value={formData.contactPhone ?? ""}
@@ -976,14 +975,14 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-full">
-                      <Label htmlFor="operatingHours" className="text-xs font-medium text-muted-foreground">{t({ ko: "운영 시간", en: "Operating Hours" })}</Label>
+                      <Label htmlFor="operatingHours" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.operatingHours")}</Label>
                       <Input
                         id="operatingHours"
                         value={formData.operatingHours ?? ""}
                         onChange={(e) =>
                           update("operatingHours", e.target.value || undefined)
                         }
-                        placeholder="e.g. 09:00-18:00"
+                        placeholder={t("resource.heliports.heliports-detail-panel.eG09001800")}
                         className="h-9 text-sm"
                       />
                     </div>
@@ -996,7 +995,7 @@ export function HeliportsDetailPanel({
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold flex items-center gap-2">
                     <Navigation className="h-4 w-4 text-primary" />
-                    {t({ ko: "지리적 위치", en: "Geographic Position" })}
+                    {t("resource.heliports.heliports-detail-panel.geographicPosition")}
                   </h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
@@ -1004,7 +1003,7 @@ export function HeliportsDetailPanel({
                         htmlFor="latitude"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "위도 (N)", en: "Latitude (N)" })}
+                        {t("resource.heliports.heliports-detail-panel.latitudeN")}
                       </Label>
                       <Input
                         id="latitude"
@@ -1022,7 +1021,7 @@ export function HeliportsDetailPanel({
                         htmlFor="longitude"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "경도 (E)", en: "Longitude (E)" })}
+                        {t("resource.heliports.heliports-detail-panel.longitudeE")}
                       </Label>
                       <Input
                         id="longitude"
@@ -1040,7 +1039,7 @@ export function HeliportsDetailPanel({
                         htmlFor="elevationFt"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "고도 (ft)", en: "Elevation (ft)" })}
+                        {t("resource.heliports.heliports-detail-panel.elevationFt")}
                       </Label>
                       <Input
                         id="elevationFt"
@@ -1073,9 +1072,9 @@ export function HeliportsDetailPanel({
                     {!mapError && (
                       <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
                         <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-background/10 px-2 py-1 font-mono text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
-                          <span>{t({ ko: "줌", en: "Zoom" })} {view.zoom.toFixed(1)}</span>
+                          <span>{t("resource.heliports.heliports-detail-panel.zoom")} {view.zoom.toFixed(1)}</span>
                           <span className="text-border">|</span>
-                          <span>{t({ ko: "각도", en: "Tilt" })} {Math.round(view.pitch)}°</span>
+                          <span>{t("resource.heliports.heliports-detail-panel.tilt")} {Math.round(view.pitch)}°</span>
                         </div>
                       </div>
                     )}
@@ -1090,14 +1089,14 @@ export function HeliportsDetailPanel({
                           onClick={toggleFullscreen}
                           aria-label={
                             isFullscreen
-                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
-                              : t({ ko: "전체화면", en: "Fullscreen" })
+                              ? t("resource.heliports.heliports-detail-panel.exitFullscreen")
+                              : t("resource.heliports.heliports-detail-panel.fullscreen")
                           }
                           aria-pressed={isFullscreen}
                           title={
                             isFullscreen
-                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
-                              : t({ ko: "전체화면", en: "Fullscreen" })
+                              ? t("resource.heliports.heliports-detail-panel.exitFullscreen")
+                              : t("resource.heliports.heliports-detail-panel.fullscreen")
                           }
                           className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                         >
@@ -1112,7 +1111,7 @@ export function HeliportsDetailPanel({
                             <Button
                               variant="secondary"
                               size="icon"
-                              aria-label="Layers"
+                              aria-label={t("resource.heliports.heliports-detail-panel.layers")}
                               className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                             >
                               <Layers className="h-4 w-4" />
@@ -1128,7 +1127,7 @@ export function HeliportsDetailPanel({
                                 onClick={() => handleStyleChange(style)}
                                 className="text-xs flex justify-between items-center"
                               >
-                                {style.label}
+                                {t(style.label)}
                                 {currentStyle.id === style.id && (
                                   <Check className="h-3.5 w-3.5 text-primary" />
                                 )}
@@ -1141,9 +1140,9 @@ export function HeliportsDetailPanel({
                           variant={isClipMode ? "default" : "secondary"}
                           size="icon"
                           onClick={() => setIsClipMode(!isClipMode)}
-                          aria-label="Clip Mode"
+                          aria-label={t("resource.heliports.heliports-detail-panel.clipMode")}
                           aria-pressed={isClipMode}
-                          title={t({ ko: "클립 모드 (3D 건물 절단)", en: "Clip mode (cut 3D buildings)" })}
+                          title={t("resource.heliports.heliports-detail-panel.clipModeCut3d")}
                           className={cn(
                             "h-8 w-8 shadow-md backdrop-blur-sm border",
                             isClipMode
@@ -1158,7 +1157,7 @@ export function HeliportsDetailPanel({
 
                     {mapError ? (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/80 text-sm text-destructive">
-                        {mapError}
+                        {t(mapError)}
                       </div>
                     ) : null}
 
@@ -1166,13 +1165,13 @@ export function HeliportsDetailPanel({
                     <div
                       onPointerDown={onResizeStart}
                       className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
-                      title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
+                      title={t("resource.heliports.heliports-detail-panel.dragToResizeHeight")}
                     >
                       <div className="h-1 w-10 rounded-full bg-foreground/30" />
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground italic text-center">
-                    * 마커를 드래그하거나 지도를 클릭하면 좌표가 자동 동기화됩니다.
+                    {t("resource.heliports.heliports-detail-panel.dragTheMarkerOr")}
                   </p>
                 </div>
               </TabsContent>
@@ -1180,10 +1179,10 @@ export function HeliportsDetailPanel({
               {/* ── Facilities 탭 ── */}
               <TabsContent value="facilities" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "시설", en: "Facilities" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.heliports.heliports-detail-panel.facilities")}</h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
-                      <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">{t({ ko: "반경 (NM)", en: "Radius (NM)" })}</Label>
+                      <Label htmlFor="radiusNm" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.radiusNm")}</Label>
                       <Input
                         id="radiusNm"
                         type="number"
@@ -1196,7 +1195,7 @@ export function HeliportsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="maxWeightTon" className="text-xs font-medium text-muted-foreground">{t({ ko: "최대 중량 (톤)", en: "Max Weight (ton)" })}</Label>
+                      <Label htmlFor="maxWeightTon" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.maxWeightTon")}</Label>
                       <Input
                         id="maxWeightTon"
                         type="number"
@@ -1218,7 +1217,7 @@ export function HeliportsDetailPanel({
                           }
                         />
                         <Label htmlFor="fuelAvailable" className="cursor-pointer">
-                          {t({ ko: "연료 공급 가능", en: "Fuel Available" })}
+                          {t("resource.heliports.heliports-detail-panel.fuelAvailable")}
                         </Label>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1230,7 +1229,7 @@ export function HeliportsDetailPanel({
                           }
                         />
                         <Label htmlFor="nightOps" className="cursor-pointer">
-                          {t({ ko: "야간 운영", en: "Night Ops" })}
+                          {t("resource.heliports.heliports-detail-panel.nightOps")}
                         </Label>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1242,12 +1241,12 @@ export function HeliportsDetailPanel({
                           }
                         />
                         <Label htmlFor="obstacleFree" className="cursor-pointer">
-                          {t({ ko: "장애물 없음", en: "Obstacle Free" })}
+                          {t("resource.heliports.heliports-detail-panel.obstacleFree")}
                         </Label>
                       </div>
                     </div>
                     <div className="space-y-1.5 col-span-full">
-                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t({ ko: "비고", en: "Memo" })}</Label>
+                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t("resource.heliports.heliports-detail-panel.memo")}</Label>
                       <Textarea
                         id="memo"
                         rows={4}
@@ -1273,18 +1272,9 @@ export function HeliportsDetailPanel({
                       documentKey={savedHeliportCode}
                       docType={HELIPORT_PERMIT_DOC_TYPE}
                       Icon={FileBadge}
-                      title={{
-                        ko: "허가 공문서 (PDF)",
-                        en: "Landing Permit Documents (PDF)",
-                      }}
-                      emptyMessage={{
-                        ko: "첨부된 허가 공문서가 없습니다.",
-                        en: "No landing permit documents attached.",
-                      }}
-                      uploadErrorMessage={{
-                        ko: "허가 공문서 업로드 실패",
-                        en: "Failed to upload landing permit document",
-                      }}
+                      title={{ key: "resource.heliports.heliports-detail-panel.landingPermitDocumentsPdf" }}
+                      emptyMessage={{ key: "resource.heliports.heliports-detail-panel.noLandingPermitDocuments" }}
+                      uploadErrorMessage={{ key: "resource.heliports.heliports-detail-panel.failedToUploadLanding" }}
                       testIdPrefix="heliport-permit-doc"
                       count={permitDocCount}
                     />
@@ -1294,7 +1284,7 @@ export function HeliportsDetailPanel({
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-base font-semibold flex items-center gap-2 text-foreground">
                         <ShieldCheck className="h-4 w-4 text-primary" />
-                        {t({ ko: "허가", en: "Clearances" })}
+                        {t("resource.heliports.heliports-detail-panel.clearances")}
                       </h3>
                       {canWrite("resource") && !showClearanceForm ? (
                         <Button
@@ -1308,7 +1298,7 @@ export function HeliportsDetailPanel({
                           data-testid="clearance-add-toggle"
                         >
                           <Plus className="mr-1.5 h-3.5 w-3.5" />
-                          {t({ ko: "허가 추가", en: "Add Clearance" })}
+                          {t("resource.heliports.heliports-detail-panel.addClearance")}
                         </Button>
                       ) : null}
                     </div>
@@ -1316,16 +1306,13 @@ export function HeliportsDetailPanel({
                     {/* 허가 목록 */}
                     {clearancesQuery.isPending ? (
                       <p className="text-xs text-muted-foreground">
-                        {t({ ko: "허가 불러오는 중…", en: "Loading clearances…" })}
+                        {t("resource.heliports.heliports-detail-panel.loadingClearances")}
                       </p>
                     ) : (
                       <div className="space-y-3" data-testid="clearance-list">
                         {(clearancesQuery.data ?? []).length === 0 ? (
                           <p className="text-xs text-muted-foreground italic">
-                            {t({
-                              ko: '등록된 허가가 없습니다. "허가 추가" 로 시작하세요.',
-                              en: 'No clearances registered. Start with "Add Clearance".',
-                            })}
+                            {t("resource.heliports.heliports-detail-panel.noClearancesRegisteredStart")}
                           </p>
                         ) : (
                           (clearancesQuery.data ?? []).map((c) => {
@@ -1382,21 +1369,21 @@ export function HeliportsDetailPanel({
                                           variant="outline"
                                           className="text-xs h-5 bg-destructive/10 text-destructive border-destructive/20" // 만료 배지 — destructive 토큰
                                         >
-                                          {t({ ko: "만료됨", en: "Expired" })}
+                                          {t("resource.heliports.heliports-detail-panel.expired")}
                                         </Badge>
                                       ) : isExpiringSoon ? (
                                         <Badge
                                           variant="outline"
                                           className="text-xs h-5 bg-warning/10 text-warning border-warning/20" // 임박 배지 — warning 토큰
                                         >
-                                          {days}일 남음
+                                          {t("resource.heliports.heliports-detail-panel.daysLeft", { days })}
                                         </Badge>
                                       ) : null}
                                     </div>
                                     {(c.issuerCompany || c.validFrom || c.validTo) ? (
                                       <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
                                         {c.issuerCompany ? (
-                                          <span>발급: {c.issuerCompany}</span>
+                                          <span>{t("resource.heliports.heliports-detail-panel.issuedBy", { issuer: c.issuerCompany })}</span>
                                         ) : null}
                                         {(c.validFrom || c.validTo) ? (
                                           <span className="font-mono">
@@ -1425,7 +1412,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-type-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "허가 종류 *", en: "Clearance Type *" })}
+                                          {t("resource.heliports.heliports-detail-panel.clearanceType")}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-type-${c.id}`}
@@ -1441,7 +1428,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-no-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "허가 번호", en: "Clearance No" })}
+                                          {t("resource.heliports.heliports-detail-panel.clearanceNo")}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-no-${c.id}`}
@@ -1457,7 +1444,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-issuerCompany-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "발급기관", en: "Issuer" })}
+                                          {t("resource.heliports.heliports-detail-panel.issuer")}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-issuerCompany-${c.id}`}
@@ -1473,7 +1460,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-aircraft-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "기종 (Aircraft Type)", en: "Aircraft Type" })}
+                                          {t("resource.heliports.heliports-detail-panel.aircraftType")}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-aircraft-${c.id}`}
@@ -1486,7 +1473,7 @@ export function HeliportsDetailPanel({
                                       </div>
                                       <div className="space-y-1.5">
                                         <Label className="text-xs font-medium text-muted-foreground">
-                                          {t({ ko: "발급일", en: "Issue Date" })}
+                                          {t("resource.heliports.heliports-detail-panel.issueDate")}
                                         </Label>
                                         <DatePickerHybrid
                                           value={editingClearance.validFrom ?? ""}
@@ -1498,7 +1485,7 @@ export function HeliportsDetailPanel({
                                       </div>
                                       <div className="space-y-1.5">
                                         <Label className="text-xs font-medium text-muted-foreground">
-                                          {t({ ko: "만료일", en: "Expiry Date" })}
+                                          {t("resource.heliports.heliports-detail-panel.expiryDate")}
                                         </Label>
                                         <DatePickerHybrid
                                           value={editingClearance.validTo ?? ""}
@@ -1513,7 +1500,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-documentPath-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "허가서 문서 경로", en: "Permit Document Path" })}
+                                          {t("resource.heliports.heliports-detail-panel.permitDocumentPath")}
                                         </Label>
                                         <Input
                                           id={`edit-clearance-documentPath-${c.id}`}
@@ -1530,7 +1517,7 @@ export function HeliportsDetailPanel({
                                           htmlFor={`edit-clearance-memo-${c.id}`}
                                           className="text-xs font-medium text-muted-foreground"
                                         >
-                                          {t({ ko: "메모", en: "Memo" })}
+                                          {t("resource.heliports.heliports-detail-panel.memo_2")}
                                         </Label>
                                         <Textarea
                                           id={`edit-clearance-memo-${c.id}`}
@@ -1548,19 +1535,19 @@ export function HeliportsDetailPanel({
                                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs border-t pt-2">
                                       {c.id ? (
                                         <>
-                                          <dt className="text-muted-foreground">{t({ ko: "ID", en: "ID" })}</dt>
+                                          <dt className="text-muted-foreground">{t("resource.heliports.heliports-detail-panel.id")}</dt>
                                           <dd className="font-mono truncate">{c.id}</dd>
                                         </>
                                       ) : null}
                                       {c.heliportId ? (
                                         <>
-                                          <dt className="text-muted-foreground">Heliport ID</dt>
+                                          <dt className="text-muted-foreground">{t("resource.heliports.heliports-detail-panel.heliportId")}</dt>
                                           <dd className="font-mono truncate">{c.heliportId}</dd>
                                         </>
                                       ) : null}
                                       {c.createdBy ? (
                                         <>
-                                          <dt className="text-muted-foreground">{t({ ko: "등록자", en: "Created By" })}</dt>
+                                          <dt className="text-muted-foreground">{t("resource.heliports.heliports-detail-panel.createdBy")}</dt>
                                           <dd className="font-mono">{c.createdBy}</dd>
                                         </>
                                       ) : null}
@@ -1615,7 +1602,7 @@ export function HeliportsDetailPanel({
                                           ) : (
                                             <Save className="mr-1.5 h-3.5 w-3.5" />
                                           )}
-                                          {t({ ko: "저장", en: "Save" })}
+                                          {t("resource.heliports.heliports-detail-panel.save")}
                                         </Button>
                                       </div>
                                     </div>
@@ -1632,7 +1619,7 @@ export function HeliportsDetailPanel({
                     {showClearanceForm ? (
                       <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
                         <h4 className="text-sm font-semibold text-foreground">
-                          {t({ ko: "새 허가 등록", en: "New Clearance" })}
+                          {t("resource.heliports.heliports-detail-panel.newClearance")}
                         </h4>
                         <FormGrid cols={2} gap="sm">
                           <div className="space-y-1.5">
@@ -1640,7 +1627,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-type"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "허가 종류 *", en: "Clearance Type *" })}
+                              {t("resource.heliports.heliports-detail-panel.clearanceType")}
                             </Label>
                             <Input
                               id="new-clearance-type"
@@ -1651,7 +1638,7 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder={t({ ko: "예: LANDING", en: "e.g., LANDING" })}
+                              placeholder={t("resource.heliports.heliports-detail-panel.eGLanding")}
                               className="h-9 text-sm"
                             />
                           </div>
@@ -1660,7 +1647,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-no"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "허가 번호", en: "Clearance No" })}
+                              {t("resource.heliports.heliports-detail-panel.clearanceNo")}
                             </Label>
                             <Input
                               id="new-clearance-no"
@@ -1671,7 +1658,7 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder={t({ ko: "예: H-2026-001", en: "e.g., H-2026-001" })}
+                              placeholder={t("resource.heliports.heliports-detail-panel.eGH2026")}
                               className="h-9 text-sm font-mono"
                             />
                           </div>
@@ -1680,7 +1667,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-issuerCompany"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "발급기관", en: "Issuer" })}
+                              {t("resource.heliports.heliports-detail-panel.issuer")}
                             </Label>
                             <Input
                               id="new-clearance-issuerCompany"
@@ -1691,7 +1678,7 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder={t({ ko: "예: 국토교통부", en: "e.g., MOLIT" })}
+                              placeholder={t("resource.heliports.heliports-detail-panel.eGMolit")}
                               className="h-9 text-sm"
                             />
                           </div>
@@ -1700,7 +1687,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-aircraft"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "기종 (Aircraft Type)", en: "Aircraft Type" })}
+                              {t("resource.heliports.heliports-detail-panel.aircraftType")}
                             </Label>
                             <Input
                               id="new-clearance-aircraft"
@@ -1711,13 +1698,13 @@ export function HeliportsDetailPanel({
                                   e.target.value || undefined
                                 )
                               }
-                              placeholder={t({ ko: "예: H135", en: "e.g., H135" })}
+                              placeholder={t("resource.heliports.heliports-detail-panel.eGH135")}
                               className="h-9 text-sm"
                             />
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-xs font-medium text-muted-foreground">
-                              {t({ ko: "발급일", en: "Issue Date" })}
+                              {t("resource.heliports.heliports-detail-panel.issueDate")}
                             </Label>
                             <DatePickerHybrid
                               value={newClearance.validFrom ?? ""}
@@ -1729,7 +1716,7 @@ export function HeliportsDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-xs font-medium text-muted-foreground">
-                              {t({ ko: "만료일", en: "Expiry Date" })}
+                              {t("resource.heliports.heliports-detail-panel.expiryDate")}
                             </Label>
                             <DatePickerHybrid
                               value={newClearance.validTo ?? ""}
@@ -1744,7 +1731,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-documentPath"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "허가서 문서 경로", en: "Permit Document Path" })}
+                              {t("resource.heliports.heliports-detail-panel.permitDocumentPath")}
                             </Label>
                             <Input
                               id="new-clearance-documentPath"
@@ -1764,7 +1751,7 @@ export function HeliportsDetailPanel({
                               htmlFor="new-clearance-memo"
                               className="text-xs font-medium text-muted-foreground"
                             >
-                              {t({ ko: "메모", en: "Memo" })}
+                              {t("resource.heliports.heliports-detail-panel.memo_2")}
                             </Label>
                             <Textarea
                               id="new-clearance-memo"
@@ -1806,7 +1793,7 @@ export function HeliportsDetailPanel({
                             ) : (
                               <Plus className="mr-1.5 h-3.5 w-3.5" />
                             )}
-                            {t({ ko: "추가", en: "Add" })}
+                            {t("resource.heliports.heliports-detail-panel.add")}
                           </Button>
                         </div>
                       </div>
@@ -1819,7 +1806,7 @@ export function HeliportsDetailPanel({
               {!isCreating && heliport ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t("resource.heliports.heliports-detail-panel.systemInfo")}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                       <dd className="font-mono">
@@ -1855,12 +1842,12 @@ export function HeliportsDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.heliports.heliports-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "헬기장 저장", en: "Save Heliport" })}
+                {t("resource.heliports.heliports-detail-panel.saveHeliport")}
               </>
             )}
           </Button>

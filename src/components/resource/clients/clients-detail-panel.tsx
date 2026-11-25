@@ -85,23 +85,20 @@ export function ClientsDetailPanel({
 
     const nextErrors: typeof errors = {};
     if (!formData.companyName?.trim()) {
-      nextErrors.companyName = t({ ko: "필수 항목입니다.", en: "Required." });
+      nextErrors.companyName = t("resource.clients.clients-detail-panel.required");
     }
     if (!formData.businessNo?.trim()) {
-      nextErrors.businessNo = t({ ko: "필수 항목입니다.", en: "Required." });
+      nextErrors.businessNo = t("resource.clients.clients-detail-panel.required");
     }
     // 이메일은 선택 항목이나 입력 시 형식 검증 (BE 400 대신 FE 에서 필드 단위로 안내).
     const email = formData.email?.trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      nextErrors.email = t({
-        ko: "올바른 이메일 형식이 아닙니다.",
-        en: "Invalid email format.",
-      });
+      nextErrors.email = t("resource.clients.clients-detail-panel.invalidEmailFormat");
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      toast.error(t("resource.clients.clients-detail-panel.pleaseCheckYourInput"));
       return;
     }
 
@@ -126,13 +123,13 @@ export function ClientsDetailPanel({
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 거래처", en: "New Client" })
-              : t({ ko: "거래처 수정", en: "Edit Client" })}
+              ? t("resource.clients.clients-detail-panel.newClient")
+              : t("resource.clients.clients-detail-panel.editClient")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? "거래처 신규 등록"
-              : `Client ID: ${client?.id ?? "-"}`}
+              ? t("resource.clients.clients-detail-panel.registerNewClient")
+              : t("resource.clients.clients-detail-panel.clientIdValue", { id: client?.id ?? "-" })}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -173,8 +170,8 @@ export function ClientsDetailPanel({
                 isCreating ? "md:grid md:grid-cols-1" : "md:grid md:grid-cols-2",
               )}
             >
-              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
-              {!isCreating ? <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger> : null}
+              <TabsTrigger value="profile">{t("resource.clients.clients-detail-panel.profile")}</TabsTrigger>
+              {!isCreating ? <TabsTrigger value="system">{t("resource.clients.clients-detail-panel.system")}</TabsTrigger> : null}
             </TabsList>
           </div>
 
@@ -183,14 +180,14 @@ export function ClientsDetailPanel({
               <TabsContent value="profile" className="mt-0 space-y-4">
                 {/* Basic Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.clients.clients-detail-panel.basicInfo")}</h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5 col-span-full">
                       <Label
                         htmlFor="companyName"
                         className={cn("text-xs font-medium text-muted-foreground", errors.companyName && "text-destructive")}
                       >
-                        {t({ ko: "회사명 *", en: "Company Name *" })}
+                        {t("resource.clients.clients-detail-panel.companyName")}
                       </Label>
                       <Input
                         id="companyName"
@@ -218,7 +215,7 @@ export function ClientsDetailPanel({
                           errors.businessNo && "text-destructive"
                         )}
                       >
-                        {t({ ko: "사업자번호 *", en: "Business No *" })}
+                        {t("resource.clients.clients-detail-panel.businessNo")}
                       </Label>
                       <Input
                         id="businessNo"
@@ -236,7 +233,7 @@ export function ClientsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="ceoName" className="text-xs font-medium text-muted-foreground">{t({ ko: "대표자명", en: "CEO Name" })}</Label>
+                      <Label htmlFor="ceoName" className="text-xs font-medium text-muted-foreground">{t("resource.clients.clients-detail-panel.ceoName")}</Label>
                       <Input
                         id="ceoName"
                         value={formData.ceoName ?? ""}
@@ -245,14 +242,14 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">{t({ ko: "업종", en: "Category" })}</Label>
+                      <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">{t("resource.clients.clients-detail-panel.category")}</Label>
                       {/* BE enum 확정 전 기본값 — ComboboxHybrid 로 enum 선택 + 자유 입력 허용 */}
                       <ComboboxHybrid
                         id="category"
                         value={formData.category ?? ""}
                         onChange={(v) => update("category", v || undefined)}
                         options={Object.keys(COMPANY_CATEGORY)}
-                        placeholder={t({ ko: "선택", en: "Select" })}
+                        placeholder={t("resource.clients.clients-detail-panel.select")}
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -278,10 +275,10 @@ export function ClientsDetailPanel({
 
                 {/* Contact Info */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "연락처 정보", en: "Contact Info" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.clients.clients-detail-panel.contactInfo")}</h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t({ ko: "전화", en: "Phone" })}</Label>
+                      <Label htmlFor="phone" className="text-xs font-medium text-muted-foreground">{t("resource.clients.clients-detail-panel.phone")}</Label>
                       <Input
                         id="phone"
                         value={formData.phone ?? ""}
@@ -297,7 +294,7 @@ export function ClientsDetailPanel({
                           errors.email && "text-destructive"
                         )}
                       >
-                        {t({ ko: "이메일", en: "Email" })}
+                        {t("resource.clients.clients-detail-panel.email")}
                       </Label>
                       <Input
                         id="email"
@@ -316,7 +313,7 @@ export function ClientsDetailPanel({
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPerson" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당자", en: "Contact Person" })}</Label>
+                      <Label htmlFor="contactPerson" className="text-xs font-medium text-muted-foreground">{t("resource.clients.clients-detail-panel.contactPerson")}</Label>
                       <Input
                         id="contactPerson"
                         value={formData.contactPerson ?? ""}
@@ -325,7 +322,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">{t({ ko: "담당 전화", en: "Contact Phone" })}</Label>
+                      <Label htmlFor="contactPhone" className="text-xs font-medium text-muted-foreground">{t("resource.clients.clients-detail-panel.contactPhone")}</Label>
                       <Input
                         id="contactPhone"
                         value={formData.contactPhone ?? ""}
@@ -334,7 +331,7 @@ export function ClientsDetailPanel({
                       />
                     </div>
                     <div className="space-y-1.5 col-span-full">
-                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t({ ko: "주소", en: "Address" })}</Label>
+                      <Label htmlFor="address" className="text-xs font-medium text-muted-foreground">{t("resource.clients.clients-detail-panel.address")}</Label>
                       <Input
                         id="address"
                         value={formData.address ?? ""}
@@ -347,10 +344,10 @@ export function ClientsDetailPanel({
 
                 {/* Memo */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "메모", en: "Memo" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.clients.clients-detail-panel.memo")}</h3>
                   <FormGrid cols={2} gap="sm">
                     <div className="space-y-1.5 col-span-full">
-                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t({ ko: "비고", en: "Memo" })}</Label>
+                      <Label htmlFor="memo" className="text-xs font-medium text-muted-foreground">{t("resource.clients.clients-detail-panel.memo_2")}</Label>
                       <Textarea
                         id="memo"
                         rows={4}
@@ -366,7 +363,7 @@ export function ClientsDetailPanel({
               {!isCreating && client ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t("resource.clients.clients-detail-panel.systemInfo")}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                       <dd className="font-mono">
@@ -401,12 +398,12 @@ export function ClientsDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.clients.clients-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "거래처 저장", en: "Save Client" })}
+                {t("resource.clients.clients-detail-panel.saveClient")}
               </>
             )}
           </Button>
@@ -417,8 +414,8 @@ export function ClientsDetailPanel({
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         type="danger"
-        title={t({ ko: "거래처 삭제", en: "Delete Client" })}
-        description={t({ ko: "이 거래처를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.", en: "Are you sure you want to delete this client? This action cannot be undone." })}
+        title={t("resource.clients.clients-detail-panel.deleteClient")}
+        description={t("resource.clients.clients-detail-panel.areYouSureYou")}
         confirmText={t(L.delete)}
         cancelText={t(L.cancel)}
         onConfirm={async () => {

@@ -17,6 +17,7 @@ import type { Aircraft } from "@/services/aircraft";
 import type { Schedule } from "@/services/schedule";
 import { formatLocalTime } from "@/services/schedule";
 import type { components } from "@/types/api";
+import { translate, type Lang } from "@/lib/i18n";
 
 // 현재 운영 fleet 은 AW139 단일. 추후 기종 다변화 시 스케줄/기체 마스터에서 도출.
 const DEFAULT_AIRCRAFT_TYPE = "AW139";
@@ -132,9 +133,14 @@ export function buildOfpDraft(
  * SOW/MTOW 가 미확정(기체 제원 조회 실패)이면 계산 자체를 막는다 — ZFW/TOW/LDW 등
  * 모든 하위 계산이 SOW 에, 초과 판정이 MTOW 에 의존하므로 잘못된 판정을 만들 바엔 차단한다.
  */
-export function draftToCalcInput(draft: OfpDraft): OfpCalcInput {
+export function draftToCalcInput(draft: OfpDraft, lang: Lang): OfpCalcInput {
   if (draft.sowKg === undefined || draft.mtowKg === undefined) {
-    throw new Error(`기체 제원 미등록: ${draft.regMark || "등록기호 없음"}`);
+    // 메시지는 OFP 탭의 계산 오류 영역에 그대로 노출된다.
+    throw new Error(
+      translate(lang, "lib.ofp-draft.aircraftSpecMissing", {
+        regMark: draft.regMark || translate(lang, "lib.ofp-draft.unregistered"),
+      }),
+    );
   }
   return {
     aircraftType: draft.aircraftType,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import { create } from "zustand";
 import type { LucideIcon } from "lucide-react";
 import type { Document, DocumentType } from "@/services/documents";
@@ -11,7 +12,7 @@ import { useHeliportList } from "@/services/heliport";
 // list/detail/card/filters 를 공용 컴포넌트 1벌로 두고 타입별 차이만 이 설정으로 넘긴다.
 // 기존 12종은 각자 전용 컴포넌트를 그대로 유지한다(회귀 위험 회피).
 
-export type LangMap = { ko: string; en: string };
+export type LangMap = Msg;
 
 /** 마스터(기단/헬리포트) 1건의 표시용 정보 — 그룹 헤더·카드·상세에서 공통으로 쓰는 라벨 조각. */
 export interface MasterInfo {

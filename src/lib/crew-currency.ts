@@ -8,6 +8,7 @@
 // 응답 타입은 아직 swagger 미반영(docs/crew-currency-be-fields.md). BE 머지 후
 // `npm run gen:api` 로 생성되는 타입으로 아래 인터페이스를 교체한다(임시 상수/타입 도입 패턴).
 
+import type { Msg } from "@/lib/i18n";
 import type { components } from "@/types/api";
 import type { Schedule } from "@/services/schedule";
 
@@ -255,10 +256,10 @@ const REQUIREMENT_ORDER: readonly CurrencyReason[] = [
 ];
 
 /** 요건 짧은 라벨 — Popover 리스트용 (상세 규정은 crew-currency-section). */
-export const CURRENCY_REASON_LABEL: Record<CurrencyReason, { ko: string; en: string }> = {
-  recentFlight: { ko: "최근비행", en: "Recent" },
-  nightFlight: { ko: "야간", en: "Night" },
-  instrument: { ko: "계기", en: "Instrument" },
+export const CURRENCY_REASON_LABEL: Record<CurrencyReason, Msg> = {
+  recentFlight: { key: "lib.crew-currency.recentFlight" },
+  nightFlight: { key: "lib.crew-currency.nightFlight" },
+  instrument: { key: "lib.crew-currency.instrument" },
 };
 
 export interface CrewCurrencyAttentionItem {

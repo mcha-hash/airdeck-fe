@@ -50,7 +50,7 @@ describe("validateCrewQualification (B-001)", () => {
       "AW139"
     );
     expect(result.ok).toBe(false);
-    expect(result.reason).toContain("만료");
+    expect(result.reason).toBe("lib.validation.qualificationExpired");
   });
 });
 

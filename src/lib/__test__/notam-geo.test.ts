@@ -7,7 +7,7 @@ import {
   conflictingOnly,
   dedupeNotamBody,
   fmtAltitude,
-  fmtAltitudeKo,
+  fmtAltitudeDetail,
   pickSeries,
   seriesColor,
   NOTAM_SERIES_FALLBACK_COLOR,
@@ -36,13 +36,17 @@ const utc = (from: string, to: string) => ({
   toMs: Date.parse(`2026-07-${to}Z`),
 });
 
-describe("fmtAltitudeKo — 고도대 한글 병기", () => {
+describe("fmtAltitudeDetail — 고도대 풀이 병기", () => {
   test("GND–UNL", () => {
-    expect(fmtAltitudeKo(0, 999)).toBe("GND–UNL (지표~무제한)");
+    expect(fmtAltitudeDetail(0, 999, "ko")).toBe("GND–UNL (지표~무제한)");
   });
 
   test("FL 범위", () => {
-    expect(fmtAltitudeKo(50, 120)).toBe("FL050–FL120 (비행고도 050~비행고도 120)");
+    expect(fmtAltitudeDetail(50, 120, "ko")).toBe("FL050–FL120 (비행고도 050~비행고도 120)");
+  });
+
+  test("en 은 원문만 남긴다", () => {
+    expect(fmtAltitudeDetail(0, 999, "en")).toBe("GND–UNL");
   });
 
   test("fmtAltitude 원문(영문) 은 그대로 유지된다", () => {
@@ -50,7 +54,7 @@ describe("fmtAltitudeKo — 고도대 한글 병기", () => {
   });
 
   test("파싱 불가(NaN) 입력은 빈 문자열로 안전하게 처리한다", () => {
-    expect(fmtAltitudeKo(Number.NaN, Number.NaN)).toBe("");
+    expect(fmtAltitudeDetail(Number.NaN, Number.NaN, "ko")).toBe("");
   });
 });
 

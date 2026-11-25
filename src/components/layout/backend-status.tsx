@@ -1,5 +1,6 @@
 "use client";
 
+import { LOCALE_BY_LANG } from "@/lib/i18n";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Wifi, WifiOff, Loader2 } from "lucide-react";
@@ -40,7 +41,7 @@ async function pingBackend(): Promise<PingResult> {
 }
 
 export function BackendStatus() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const query = useQuery({
     queryKey: ["backend-health"],
     queryFn: pingBackend,
@@ -62,7 +63,7 @@ export function BackendStatus() {
       : "offline";
 
   const lastChecked = query.dataUpdatedAt
-    ? new Date(query.dataUpdatedAt).toLocaleTimeString("ko-KR")
+    ? new Date(query.dataUpdatedAt).toLocaleTimeString(LOCALE_BY_LANG[lang])
     : null;
 
   // 표시용 API base. getBaseUrl() 은 env 미설정 시 window.location.origin 으로 폴백하므로
@@ -94,7 +95,7 @@ export function BackendStatus() {
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={`백엔드 서버 상태: ${status}`}
+          aria-label={t("layout.backend-status.backendServerStatus", { status })}
           onClick={() => query.refetch()}
           disabled={query.isFetching}
           className={cn(
@@ -120,10 +121,10 @@ export function BackendStatus() {
         <div className="space-y-1">
           <p className="font-semibold">
             {status === "online"
-              ? "백엔드 서버 정상"
+              ? t("layout.backend-status.backendServerOnline")
               : status === "offline"
-                ? "백엔드 서버 응답 없음"
-                : "백엔드 상태 확인 중..."}
+                ? t("layout.backend-status.backendServerNotResponding")
+                : t("layout.backend-status.checkingBackendStatus")}
           </p>
           <p className="font-mono text-xs opacity-80">{base}</p>
           {query.data?.status ? (
@@ -134,11 +135,11 @@ export function BackendStatus() {
           ) : null}
           {lastChecked ? (
             <p className="text-xs opacity-70">
-              {t({ ko: "마지막 체크", en: "Last checked" })}: {lastChecked}
+              {t("layout.backend-status.lastChecked")}: {lastChecked}
             </p>
           ) : null}
           <p className="text-xs opacity-70">
-            {t({ ko: "클릭 시 즉시 재확인 (자동 60초·오프라인 15초)", en: "Click to re-check now (auto 60s · 15s when offline)" })}
+            {t("layout.backend-status.clickToReCheck")}
           </p>
         </div>
       </TooltipContent>

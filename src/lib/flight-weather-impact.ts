@@ -1,3 +1,4 @@
+import type { MessageKey, Msg } from "@/lib/i18n";
 // 카드 기상값 → 운항 영향 판정 (정상/주의/경고).
 // ⚠️ 참고용 자동 판정 — 최종 운항 판단은 PIC/디스패처 책임. 공식 항공기상 아님.
 // 1차 권위는 기체 RFM(demonstrated/limit) + 운영자 OM-A. 아래 밴드는 그 보조 자문값으로,
@@ -25,81 +26,67 @@ export type ImpactKey =
 // 판정 기준표 (UI 기준 표시 + 임계값 근거 공용).
 export interface ImpactCriterion {
   key: ImpactKey;
-  label: { ko: string; en: string };
+  label: Msg;
   unit: string;
   ok: string;
   caution: string;
-  warn: string;
+  /** 수치만이면 문자열, 설명 문구가 섞이면 언어 파일 키. */
+  warn: string | { key: MessageKey };
   /** 임계값 근거(출처) — UI 에서 hover 시 노출. */
-  source: { ko: string; en: string };
+  source: Msg;
 }
 
 export const IMPACT_CRITERIA: ImpactCriterion[] = [
   // 풍속: 규정 단일 한계 없음 — 운영자 OM / CAP 437(helideck 풍환경) 참고.
   {
     key: "windSpeed",
-    label: { ko: "풍속", en: "Wind" },
+    label: { key: "lib.flight-weather-impact.label" },
     unit: "kt",
     ok: "<25",
     caution: "25–35",
     warn: "≥35",
-    source: {
-      ko: "회사 운영교범 · 참고 규정 — 운영자 OM · UK CAA CAP 437",
-      en: "Operator manual · reference standard — Operator OM · UK CAA CAP 437",
-    },
+    source: { key: "lib.flight-weather-impact.source" },
   },
   // 돌풍: 절대값(난류 근사, 운영자 OM) + gust−mean 스프레드(Δ, 풍전단 근사) 중 나쁜 등급.
   {
     key: "gust",
-    label: { ko: "돌풍", en: "Gust" },
+    label: { key: "lib.flight-weather-impact.label_2" },
     unit: "kt",
     ok: "<30 (Δ<10)",
     caution: "30–40 (Δ10–15)",
     warn: "≥40 (Δ≥15)",
-    source: {
-      ko: "회사 운영교범 — 운영자 OM (난류 근사) · 스프레드 Δ(gust−mean) 10/15kt 등급 상향",
-      en: "Operator manual — Operator OM (turbulence proxy) · spread Δ(gust−mean) 10/15kt escalation",
-    },
+    source: { key: "lib.flight-weather-impact.source_2" },
   },
   // 측풍: FAA 14 CFR §27.143/§29.143 demonstrated 17 kt 에 주의 시작점 정렬.
   {
     key: "crosswind",
-    label: { ko: "측풍", en: "X-wind" },
+    label: { key: "lib.flight-weather-impact.label_3" },
     unit: "kt",
     ok: "<17",
     caution: "17–25",
     warn: "≥25",
-    source: {
-      ko: "국가 항공 규정 — FAA 14 CFR §27.143 / §29.143",
-      en: "Aviation regulation — FAA 14 CFR §27.143 / §29.143",
-    },
+    source: { key: "lib.flight-weather-impact.source_3" },
   },
   // 강수: WMO/NWS 강우강도(light/moderate/heavy = 2.5·7.5 mm/h).
   {
     key: "precip",
-    label: { ko: "강수", en: "Precip" },
+    label: { key: "lib.flight-weather-impact.label_4" },
     unit: "mm/h",
     ok: "<2.5",
     caution: "2.5–7.5",
     warn: "≥7.5",
-    source: {
-      ko: "기상 표준 — WMO · NWS 강우강도",
-      en: "Meteorological standard — WMO · NWS rain intensity",
-    },
+    source: { key: "lib.flight-weather-impact.source_4" },
   },
   // 기온/착빙: FAR 91.527·135.227 + AC 91-74B + AOPA. 착빙=가시수분(강수)+≤+2℃.
   // 저온 하한(−5)·고온(40)은 기체 RFM envelope·밀도고도 성능 소관 placeholder.
   {
     key: "temp",
-    label: { ko: "기온", en: "Temp" },
+    label: { key: "lib.flight-weather-impact.label_5" },
     unit: "℃",
     ok: "0~35",
     caution: "−5~0 / 35~40",
-    warn: "<−5 / >40 / 착빙(강수+≤2℃)",
-    source: {
-      ko: "국가 항공 규정 · 자문 자료 — FAR 91.527 / 135.227 · FAA AC 91-74B · AOPA",
-      en: "Aviation regulation · advisory — FAR 91.527 / 135.227 · FAA AC 91-74B · AOPA",
-    },
+    warn: { key: "lib.flight-weather-impact.tempWarn" },
+    source: { key: "lib.flight-weather-impact.source_5" },
   },
 ];
 
@@ -184,10 +171,10 @@ export function impactTextClass(level: ImpactLevel): string {
       ? "text-warning"
       : "text-success";
 }
-export function impactLabel(level: ImpactLevel): { ko: string; en: string } {
+export function impactLabel(level: ImpactLevel): Msg {
   return level === "warn"
-    ? { ko: "경고", en: "Warn" }
+    ? { key: "lib.flight-weather-impact.warn" }
     : level === "caution"
-      ? { ko: "주의", en: "Caution" }
-      : { ko: "정상", en: "OK" };
+      ? { key: "lib.flight-weather-impact.caution" }
+      : { key: "lib.flight-weather-impact.ok" };
 }

@@ -95,7 +95,7 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                     }
                   : undefined
               }
-              clickLabel={t({ ko: "사진 보기", en: "View photo" })}
+              clickLabel={t("resource.crew.crew-card.viewPhoto")}
             />
             {photoQuery.data && (
               <PhotoLightbox
@@ -136,10 +136,10 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                     <Badge
                       variant="outline"
                       className="text-xs gap-1 h-5 px-1.5 font-normal border-warning/30 bg-warning/10 text-warning" // 이력 경고 — warning 토큰
-                      title={t({ ko: "비행 이력 있음 — 삭제 불가, 비활성화 권장", en: "Has flight history — cannot delete, deactivate instead" })}
+                      title={t("resource.crew.crew-card.hasFlightHistoryCannot")}
                     >
                       <Plane className="h-3 w-3" />
-                      {t({ ko: "이력", en: "Hist." })}
+                      {t("resource.crew.crew-card.hist")}
                     </Badge>
                   ) : null}
                 </div>
@@ -157,14 +157,14 @@ export function CrewCard({ crew, isSelected, onSelect }: CrewCardProps) {
                   <span className="flex items-center gap-1 min-w-0">
                     <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
                     <span className="text-xs font-mono truncate">{crew.licenseExpiry}</span>
-                    <ExpiryBadge dateStr={crew.licenseExpiry} expiredLabel={t({ ko: "만료", en: "Exp." })} />
+                    <ExpiryBadge dateStr={crew.licenseExpiry} expiredLabel={t("resource.crew.crew-card.exp")} />
                   </span>
                 ) : null}
                 {crew.medicalExpiry ? (
                   <span className="flex items-center gap-1 min-w-0">
                     <HeartPulse className="h-3 w-3 text-muted-foreground shrink-0" />
                     <span className="text-xs font-mono truncate">{crew.medicalExpiry}</span>
-                    <ExpiryBadge dateStr={crew.medicalExpiry} expiredLabel={t({ ko: "만료", en: "Exp." })} />
+                    <ExpiryBadge dateStr={crew.medicalExpiry} expiredLabel={t("resource.crew.crew-card.exp")} />
                   </span>
                 ) : null}
                 {(crew.totalFlightHours != null) ? (

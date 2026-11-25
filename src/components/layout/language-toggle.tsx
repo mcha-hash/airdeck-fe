@@ -1,51 +1,52 @@
 "use client";
 
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { useLanguage } from "./language-provider";
+import { type Lang, useLanguage } from "./language-provider";
+
+const LANG_OPTIONS: { value: Lang; code: string; label: string }[] = [
+  { value: "ko", code: "KO", label: "한국어" },
+  { value: "en", code: "EN", label: "English" },
+  { value: "ja", code: "JA", label: "日本語" },
+];
 
 export function LanguageToggle() {
-  const { lang, toggleLang } = useLanguage();
-  const isKo = lang === "ko";
+  const { lang, setLang, t } = useLanguage();
+  const current = LANG_OPTIONS.find((o) => o.value === lang) ?? LANG_OPTIONS[1];
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
-          onClick={toggleLang}
-          aria-label={isKo ? "언어 전환" : "Toggle language"}
+          aria-label={t("layout.language-toggle.selectLanguage")}
           className={cn(
             "inline-flex items-center justify-center h-9 px-2.5 rounded-md",
             "text-xs font-semibold font-mono tracking-wide transition-colors",
             "text-muted-foreground hover:text-foreground hover:bg-accent",
           )}
         >
-          {isKo ? "KO" : "EN"}
+          {current.code}
         </button>
-      </TooltipTrigger>
-      <TooltipContent
-        side="bottom"
-        hideArrow
-        className="max-w-xs bg-popover text-popover-foreground border border-border shadow-md"
-      >
-        <div className="space-y-1">
-          <p className="font-semibold">
-            {isKo
-              ? "표시 언어: 한국어 (Korean)"
-              : "Display: English (영어)"}
-          </p>
-          <p className="text-xs opacity-70">
-            {isKo
-              ? "클릭하면 English 로 전환됩니다"
-              : "Click to switch to 한국어"}
-          </p>
-        </div>
-      </TooltipContent>
-    </Tooltip>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup
+          value={lang}
+          onValueChange={(v) => setLang(v as Lang)}
+        >
+          {LANG_OPTIONS.map((o) => (
+            <DropdownMenuRadioItem key={o.value} value={o.value}>
+              {o.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

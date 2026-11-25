@@ -51,7 +51,7 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
                     }
                   : undefined
               }
-              clickLabel={t({ ko: "사진 보기", en: "View photo" })}
+              clickLabel={t("resource.fleet.fleet-card.viewPhoto")}
             />
             {photoQuery.data && (
               <PhotoLightbox
@@ -89,7 +89,7 @@ export function FleetCard({ aircraft, isSelected, onSelect }: FleetCardProps) {
                   <span className="flex items-center gap-1 min-w-0">
                     <Users className="h-3 w-3 text-muted-foreground shrink-0" />
                     <span className="text-xs truncate">
-                      {t({ ko: `${aircraft.maxPassenger}명`, en: `${aircraft.maxPassenger} PAX` })}
+                      {t("resource.fleet.fleet-card.maxpassengerPax", { maxPassenger: aircraft.maxPassenger })}
                     </span>
                   </span>
                 ) : null}

@@ -76,27 +76,27 @@ export function PassengersListPanel({
   const columns = React.useMemo<ColumnDef<Passenger & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "이름", en: "Name" }),
+        header: t("resource.passengers.passengers-list-panel.name"),
         cell: (p) => p.passengerName ?? "-",
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "영문명", en: "Name(EN)" }),
+        header: t("resource.passengers.passengers-list-panel.nameEn"),
         cell: (p) => p.nameEn ?? "-",
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "전화", en: "Phone" }),
+        header: t("resource.passengers.passengers-list-panel.phone"),
         cell: (p) => p.phone ?? "-",
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "소속", en: "Company" }),
+        header: t("resource.passengers.passengers-list-panel.company"),
         cell: (p) => (p.companyId ? companyMap[p.companyId] ?? p.companyId : "-"),
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "VIP 유형", en: "VIP Type" }),
+        header: t("resource.passengers.passengers-list-panel.vipType"),
         cell: (p) =>
           p.vipType ? (
             <VipTypeBadge code={p.vipType} name={vipNameByCode[p.vipType]} />
@@ -107,12 +107,12 @@ export function PassengersListPanel({
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "국적", en: "Nationality" }),
+        header: t("resource.passengers.passengers-list-panel.nationality"),
         cell: (p) => <NationalityFlag nationality={p.nationality} />,
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "개인정보 만료", en: "Privacy Expiry" }),
+        header: t("resource.passengers.passengers-list-panel.privacyExpiry"),
         cell: (p) => <ExpiryCell date={p.privacyExpiryDate} variant="parens" />,
         headerClassName: "whitespace-nowrap",
         cellClassName: "whitespace-nowrap",
@@ -130,7 +130,7 @@ export function PassengersListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({ ko: `총 ${passengers.length}건`, en: `${passengers.length} total` })
+              ? t("resource.passengers.passengers-list-panel.passengerscountTotal", { passengersCount: passengers.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -157,7 +157,7 @@ export function PassengersListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 탑승객", en: "New Passenger" })}
+                {t("resource.passengers.passengers-list-panel.newPassenger")}
               </Button>
             )}
           </div>
@@ -173,7 +173,7 @@ export function PassengersListPanel({
                 data-testid="passenger-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">{t({ ko: "탑승객 불러오는 중…", en: "Loading passengers…" })}</p>
+                <p className="text-sm">{t("resource.passengers.passengers-list-panel.loadingPassengers")}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -183,7 +183,7 @@ export function PassengersListPanel({
                 data-testid="passenger-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load passenger list." })}</p>
+                <p className="text-sm mb-3">{t("resource.passengers.passengers-list-panel.failedToLoadPassenger")}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
                     {t(L.retry)}
@@ -198,7 +198,7 @@ export function PassengersListPanel({
                 data-testid="passenger-empty"
               >
                 <UserCircle className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t({ ko: "탑승객이 없습니다", en: "No passengers found" })}</p>
+                <p className="text-sm">{t("resource.passengers.passengers-list-panel.noPassengersFound")}</p>
               </div>
             </Card>
           ) : viewMode === "card" ? (

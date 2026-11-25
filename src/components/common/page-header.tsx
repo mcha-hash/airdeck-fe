@@ -1,11 +1,12 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/components/layout/language-provider";
 import { cn } from "@/lib/utils";
 
 // 한영 번역 맵 타입 — language-provider 의 LangMap 과 동일 구조
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 interface PageHeaderProps {
   title: string | LangMap;

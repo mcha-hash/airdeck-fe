@@ -17,8 +17,8 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "출발 / 도착 / 비고", en: "Dep / Arr / Remark" },
+    label: { key: "resource.fuel-defaults.route-segment-default-filters.label" },
+    placeholder: { key: "resource.fuel-defaults.route-segment-default-filters.placeholder" },
   },
 ];
 

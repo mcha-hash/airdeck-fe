@@ -17,6 +17,7 @@ import {
   type AuthUser,
 } from "@/services/auth";
 import { useLanguage } from "@/components/layout/language-provider";
+import { translate } from "@/lib/i18n";
 import { useToastHistoryStore } from "@/store/use-toast-history-store";
 
 export type { AuthUser };
@@ -40,7 +41,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const router = useRouter();
   const pathname = usePathname();
   // lang 은 primitive(토글 시에만 변경)라 effect deps 에 안전하게 넣을 수 있다. (t 는 매
-  // 렌더 새로 생성되어 deps 부적합 → 접속 토스트는 lang 으로 직접 분기한다.)
+  // 렌더 새로 생성되어 deps 부적합 → 접속 토스트는 lang 으로 translate 를 직접 부른다.)
   const { lang } = useLanguage();
 
   // 최신 user 를 deps 에 넣지 않고 effect 에서 읽기 위한 ref.
@@ -91,9 +92,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // fetchMe 가 실행되지 않으므로 반복 노출되지 않는다.
         const name = me.fullName ?? me.loginId ?? "";
         toast.success(
-          lang === "ko"
-            ? `${name} 님이 접속하였습니다.`
-            : `${name} has signed in.`
+          translate(lang, "providers.auth-provider.nameSignedIn", { name })
         );
       } finally {
         if (!cancelled) setIsReady(true);
@@ -114,9 +113,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // 로그아웃 알림 — 아직 ownerId 전환 전이라 현재(로그아웃하는) 사용자 버킷에 기록된다.
         const name = user?.fullName ?? user?.loginId ?? "";
         toast.success(
-          lang === "ko"
-            ? `${name} 님이 로그아웃하였습니다.`
-            : `${name} has signed out.`
+          translate(lang, "providers.auth-provider.nameSignedOut", { name })
         );
         await authLogout();
         // 이전 사용자/권한이 남아 다음 로그인에 누수되지 않도록 즉시 비운다.

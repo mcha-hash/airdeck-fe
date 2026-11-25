@@ -34,9 +34,9 @@ export function HeliportFacilityBadges({
   const { t } = useLanguage();
 
   const items = [
-    fuelAvailable  && { key: "fuel",     cls: FACILITY_BADGE_CLASSES.fuel,     label: t({ ko: "급유", en: "Fuel" }) },
-    nightOps       && { key: "night",    cls: FACILITY_BADGE_CLASSES.night,    label: t({ ko: "야간", en: "Night" }) },
-    obstacleFree   && { key: "obstacle", cls: FACILITY_BADGE_CLASSES.obstacle, label: t({ ko: "장애물無", en: "Clear" }) },
+    fuelAvailable  && { key: "fuel",     cls: FACILITY_BADGE_CLASSES.fuel,     label: t("resource.heliports.heliport-facility-badges.fuel") },
+    nightOps       && { key: "night",    cls: FACILITY_BADGE_CLASSES.night,    label: t("resource.heliports.heliport-facility-badges.night") },
+    obstacleFree   && { key: "obstacle", cls: FACILITY_BADGE_CLASSES.obstacle, label: t("resource.heliports.heliport-facility-badges.clear") },
   ].filter(Boolean) as { key: string; cls: string; label: string }[];
 
   if (items.length === 0) return null;

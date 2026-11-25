@@ -21,7 +21,7 @@ Font.register({
 // CJK(한글) 만 글자 단위 split → 좁은 컬럼에서 한글 wrap 회피.
 // 영문/숫자/하이픈 단어("ACH160" 등) 는 단어 통째로 유지.
 Font.registerHyphenationCallback((word) => {
-  if (/[ㄱ-힝]/.test(word)) return Array.from(word);
+  if (/[ㄱ-힝぀-ヿ一-鿿]/.test(word)) return Array.from(word);
   return [word];
 });
 

@@ -60,13 +60,10 @@ export function LogbookDetailPanel() {
         <div className="text-center text-muted-foreground">
           <Notebook className="mx-auto h-12 w-12 opacity-20 mb-4" />
           <p className="text-sm font-medium">
-            {t({ ko: "선택된 로그북 없음", en: "No logbook selected" })}
+            {t("documentation.logbook.logbook-detail-panel.noLogbookSelected")}
           </p>
           <p className="text-xs">
-            {t({
-              ko: "목록에서 로그북을 선택하세요",
-              en: "Select a logbook from the list",
-            })}
+            {t("documentation.logbook.logbook-detail-panel.selectALogbookFrom")}
           </p>
         </div>
       </div>
@@ -94,11 +91,11 @@ export function LogbookDetailPanel() {
                 variant="outline"
                 className="font-mono bg-primary/10 text-primary border-primary/20"
               >
-                v{selectedDoc.version} {t({ ko: "표시 중", en: "viewing" })}
+                v{selectedDoc.version} {t("documentation.logbook.logbook-detail-panel.viewing")}
               </Badge>
             )}
             <Badge variant="outline" className="font-mono">
-              {t({ ko: "Logbook", en: "Logbook" })}
+              {t("documentation.logbook.logbook-detail-panel.logbook")}
             </Badge>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild>
@@ -152,7 +149,7 @@ export function LogbookDetailPanel() {
         {!pdfUrl ? (
           <div className="flex items-center justify-center h-full p-8">
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 정보가 없습니다.", en: "No PDF available." })}
+              {t("documentation.logbook.logbook-detail-panel.noPdfAvailable")}
             </p>
           </div>
         ) : loading ? (
@@ -166,14 +163,14 @@ export function LogbookDetailPanel() {
           <div className="flex flex-col items-center justify-center h-full p-8 gap-2">
             <AlertCircle className="h-6 w-6 text-destructive" />
             <p className="text-sm text-destructive">
-              {t({ ko: "PDF 불러오기 실패", en: "Failed to load PDF" })}
+              {t("documentation.logbook.logbook-detail-panel.failedToLoadPdf")}
             </p>
             <p className="text-xs text-muted-foreground font-mono">{errorMsg}</p>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild className="mt-2">
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드 시도", en: "Try download" })}
+                  {t("documentation.logbook.logbook-detail-panel.tryDownload")}
                 </a>
               </Button>
             )}

@@ -6,6 +6,9 @@ import {
   dailyFlightLogSchema,
   flattenIssues,
 } from "../form-validation";
+import { translate, type TFn } from "@/lib/i18n";
+
+const t: TFn = (m, p) => translate("ko", m, p);
 
 describe("reservationSchema", () => {
   const valid = {
@@ -26,7 +29,7 @@ describe("reservationSchema", () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) {
-      const flat = flattenIssues(result.error.issues);
+      const flat = flattenIssues(result.error.issues, t);
       expect(flat.endDate).toBeTruthy();
     }
   });
@@ -62,7 +65,7 @@ describe("scheduleSchema", () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) {
-      const flat = flattenIssues(result.error.issues);
+      const flat = flattenIssues(result.error.issues, t);
       expect(flat.eta).toBeTruthy();
     }
   });
@@ -89,7 +92,7 @@ describe("scheduleSchema", () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) {
-      const flat = flattenIssues(result.error.issues);
+      const flat = flattenIssues(result.error.issues, t);
       expect(flat.aircraftId).toBeTruthy();
     }
   });
@@ -123,7 +126,7 @@ describe("crewSchema", () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) {
-      const flat = flattenIssues(result.error.issues);
+      const flat = flattenIssues(result.error.issues, t);
       expect(flat.email).toBeTruthy();
     }
   });
@@ -187,7 +190,7 @@ describe("passengerSchema", () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) {
-      const flat = flattenIssues(result.error.issues);
+      const flat = flattenIssues(result.error.issues, t);
       expect(flat.email).toContain("형식");
     }
   });
@@ -226,7 +229,7 @@ describe("flattenIssues", () => {
       { path: ["a"], message: "first" },
       { path: ["a"], message: "second" },
       { path: ["b"], message: "b-msg" },
-    ]);
+    ], t);
     expect(flat).toEqual({ a: "first", b: "b-msg" });
   });
 });

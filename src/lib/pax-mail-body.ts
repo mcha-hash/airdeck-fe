@@ -5,9 +5,11 @@
 // 조용히 잘라내므로, 임계 초과 시 상세 명단을 빼고 여정 요약만 남기는 적응형 빌드가
 // 필요하다. 그 임계 판정을 테스트할 수 있도록 컴포넌트에서 분리했다.
 
+import { translate } from "@/lib/i18n";
+import type { Lang } from "@/components/layout/language-provider";
 import type { CharterSegment } from "@/lib/pax-charter-legs";
 
-export type PaxMailLang = "ko" | "en";
+export type PaxMailLang = Lang;
 
 /** 명단 표의 한 행 (승무원·승객 공용) */
 export interface PaxMailPersonRow {
@@ -55,10 +57,6 @@ export const GMAIL_URL_WARN_LEN = 4000;
 // 인코딩 후 360자였다(ASCII 는 40자).
 const SEP = "-".repeat(40);
 
-function tr(lang: PaxMailLang, m: { ko: string; en: string }): string {
-  return m[lang];
-}
-
 function legRoute(leg: PaxMailLeg): string {
   return `${leg.departure || "?"} → ${leg.arrival || "?"}`;
 }
@@ -75,10 +73,7 @@ function pushManifestTable(
 ): number {
   lines.push(SEP);
   lines.push(
-    tr(lang, {
-      ko: "구분 | 성명 | 생년월일 | 소속 | 비고",
-      en: "Type | Name | Birth | Affiliation | Note",
-    }),
+    translate(lang, { key: "lib.pax-mail-body.typeNameBirthAffiliation" }),
   );
   lines.push(SEP);
 
@@ -86,13 +81,13 @@ function pushManifestTable(
   for (const c of leg.crewRows) {
     rowNo += 1;
     lines.push(
-      `${rowNo}. ${tr(lang, { ko: "승무원", en: "Crew" })} | ${c.name} | ${c.birthDate ?? "-"} | ${c.affiliation ?? "-"} | ${c.note ?? ""}`,
+      `${rowNo}. ${translate(lang, { key: "lib.pax-mail-body.crew" })} | ${c.name} | ${c.birthDate ?? "-"} | ${c.affiliation ?? "-"} | ${c.note ?? ""}`,
     );
   }
   for (const p of leg.passengerRows) {
     rowNo += 1;
     lines.push(
-      `${rowNo}. ${tr(lang, { ko: "승객", en: "Pax" })} | ${p.name || "-"} | ${p.birthDate ?? "-"} | ${p.affiliation || "-"} | ${p.note || "-"}`,
+      `${rowNo}. ${translate(lang, { key: "lib.pax-mail-body.pax" })} | ${p.name || "-"} | ${p.birthDate ?? "-"} | ${p.affiliation || "-"} | ${p.note || "-"}`,
     );
   }
   lines.push(SEP);
@@ -109,7 +104,7 @@ export function buildPaxMailBody({
   const isMulti = legs.length > 1;
 
   const lines: string[] = [];
-  lines.push(tr(lang, { ko: "안녕하세요,", en: "Hello," }));
+  lines.push(translate(lang, { key: "lib.pax-mail-body.hello" }));
   lines.push("");
 
   // ── 인사 다음 한 줄 요약 ──
@@ -119,14 +114,14 @@ export function buildPaxMailBody({
     if (summary?.aircraftId) parts.push(summary.aircraftId);
     const head = parts.join(" · ");
     lines.push(
-      tr(lang, {
-        ko: head
-          ? `${head} · ${included.length}구간 탑승객 명단입니다.`
-          : `${included.length}구간 탑승객 명단입니다.`,
-        en: head
-          ? `Passenger manifest — ${head} · ${included.length} legs.`
-          : `Passenger manifest — ${included.length} legs.`,
-      }),
+      head
+        ? translate(lang, "lib.pax-mail-body.multiLegIntroWithHead", {
+            head,
+            legCount: included.length,
+          })
+        : translate(lang, "lib.pax-mail-body.multiLegIntro", {
+            legCount: included.length,
+          }),
     );
   } else if (summary) {
     const leg = legs[0];
@@ -137,14 +132,11 @@ export function buildPaxMailBody({
     if (leg && (leg.departure || leg.arrival)) parts.push(legRoute(leg));
     if (leg && legTimes(leg)) parts.push(legTimes(leg));
     lines.push(
-      tr(lang, {
-        ko: `${parts.join(" · ")} 운항 탑승객 명단입니다.`,
-        en: `Passenger manifest — ${parts.join(" · ")}.`,
-      }),
+      translate(lang, { key: "lib.pax-mail-body.passengerManifestP", params: { p: parts.join(" · ") } }),
     );
   } else {
     lines.push(
-      tr(lang, { ko: "탑승객 명단입니다.", en: "Passenger manifest." }),
+      translate(lang, { key: "lib.pax-mail-body.passengerManifest" }),
     );
   }
   lines.push("");
@@ -154,15 +146,12 @@ export function buildPaxMailBody({
 
   if (isMulti) {
     // ── 여정 요약 — 체크 여부와 무관하게 전 구간 항상 ──
-    lines.push(tr(lang, { ko: "[운항 일정]", en: "[Itinerary]" }));
+    lines.push(translate(lang, { key: "lib.pax-mail-body.itinerary" }));
     legs.forEach((leg, i) => {
       const times = legTimes(leg);
       const head = `${i + 1}) ${legRoute(leg)}${times ? ` ${times}` : ""}`;
       lines.push(
-        `${head} ${tr(lang, {
-          ko: `(승객 ${leg.passengerRows.length})`,
-          en: `(pax ${leg.passengerRows.length})`,
-        })}`,
+        `${head} ${translate(lang, { key: "lib.pax-mail-body.paxPassengerrowscount", params: { passengerRowsCount: leg.passengerRows.length } })}`,
       );
     });
     lines.push("");
@@ -176,14 +165,11 @@ export function buildPaxMailBody({
 
       const times = legTimes(leg);
       lines.push(
-        `${tr(lang, { ko: `[${i + 1}구간]`, en: `[Leg ${i + 1}]` })} ${legRoute(leg)}${times ? ` ${times}` : ""}`,
+        `${translate(lang, { key: "lib.pax-mail-body.legP", params: { p: i + 1 } })} ${legRoute(leg)}${times ? ` ${times}` : ""}`,
       );
       const rowNo = pushManifestTable(lines, lang, leg);
       lines.push(
-        tr(lang, {
-          ko: `소계 ${rowNo}명 (승무원 ${leg.crewRows.length}, 승객 ${leg.passengerRows.length})`,
-          en: `Subtotal ${rowNo} (crew ${leg.crewRows.length}, pax ${leg.passengerRows.length})`,
-        }),
+        translate(lang, { key: "lib.pax-mail-body.subtotalRownoCrewCrewrowscount", params: { rowNo, crewRowsCount: leg.crewRows.length, passengerRowsCount: leg.passengerRows.length } }),
       );
       lines.push("");
     });
@@ -199,25 +185,16 @@ export function buildPaxMailBody({
 
   const total = totalCrew + totalPax;
   lines.push(
-    tr(lang, {
-      ko: `총 ${total}명 (승무원 ${totalCrew}, 승객 ${totalPax})`,
-      en: `Total ${total} (crew ${totalCrew}, pax ${totalPax})`,
-    }),
+    translate(lang, { key: "lib.pax-mail-body.totalTotalCrewTotalcrew", params: { total, totalCrew, totalPax } }),
   );
   lines.push("");
   lines.push(
     isMulti
-      ? tr(lang, {
-          ko: `※ 첨부: 양식 PDF (경항공기 탑승객 명단) — ${included.length}개 구간 통합. 별도 다운로드 후 본 메일에 첨부 부탁드립니다.`,
-          en: `※ Attachment: Passenger Manifest PDF — ${included.length} legs combined. Please attach the downloaded PDF to this email.`,
-        })
-      : tr(lang, {
-          ko: "※ 첨부: 양식 PDF (경항공기 탑승객 명단) — 별도 다운로드 후 본 메일에 첨부 부탁드립니다.",
-          en: "※ Attachment: Passenger Manifest PDF — please attach the downloaded PDF to this email.",
-        }),
+      ? translate(lang, { key: "lib.pax-mail-body.attachmentPassengerManifestPdf", params: { includedCount: included.length } })
+      : translate(lang, { key: "lib.pax-mail-body.attachmentPassengerManifestPdf_2" }),
   );
   lines.push("");
-  lines.push(tr(lang, { ko: "감사합니다.", en: "Thank you." }));
+  lines.push(translate(lang, { key: "lib.pax-mail-body.thankYou" }));
   return lines.join("\n");
 }
 
@@ -243,71 +220,54 @@ export function buildCharterPaxMailBody({
   lang: PaxMailLang;
 }): string {
   const lines: string[] = [];
-  lines.push(tr(lang, { ko: "안녕하세요,", en: "Hello," }));
+  lines.push(translate(lang, { key: "lib.pax-mail-body.hello" }));
   lines.push("");
 
   const head = [charter.flightDate, charter.aircraftId]
     .filter((p): p is string => !!p)
     .join(" · ");
   lines.push(
-    tr(lang, {
-      ko: head
-        ? `${head} 장기전세 운항 탑승객 명단입니다.`
-        : "장기전세 운항 탑승객 명단입니다.",
-      en: head
-        ? `Passenger manifest — ${head} (long-term charter).`
-        : "Passenger manifest (long-term charter).",
-    }),
+    head
+      ? translate(lang, "lib.pax-mail-body.charterIntroWithHead", { head })
+      : translate(lang, "lib.pax-mail-body.charterIntro"),
   );
   lines.push("");
 
-  lines.push(tr(lang, { ko: "[1. 비행계획]", en: "[1. Flight Plan]" }));
+  lines.push(translate(lang, { key: "lib.pax-mail-body.1FlightPlan" }));
   lines.push(
-    tr(lang, {
-      ko: `일자: ${charter.flightDate || "-"} / 등록기호: ${charter.aircraftId || "-"}`,
-      en: `Date: ${charter.flightDate || "-"} / Registration: ${charter.aircraftId || "-"}`,
-    }),
+    translate(lang, { key: "lib.pax-mail-body.datePRegistrationP2", params: { p: charter.flightDate || "-", p2: charter.aircraftId || "-" } }),
   );
   lines.push(
-    tr(lang, {
-      ko: `경로: ${charter.routeChain || "-"} / 비행목적: 인원수송(장기전세)`,
-      en: `Route: ${charter.routeChain || "-"} / Purpose: Passenger Transport (Long-term Charter)`,
-    }),
+    translate(lang, { key: "lib.pax-mail-body.routePPurposePassenger", params: { p: charter.routeChain || "-" } }),
   );
   lines.push("");
 
   lines.push(
-    tr(lang, { ko: "[2. 탑승자 인적사항]", en: "[2. Passenger Details]" }),
+    translate(lang, { key: "lib.pax-mail-body.2PassengerDetails" }),
   );
   let total = 0;
   for (const seg of charter.segments) {
     total += seg.rows.length;
     lines.push(
-      `[${seg.label || "-"}] ${tr(lang, {
-        ko: `승객 ${seg.rows.length}명`,
-        en: `${seg.rows.length} pax`,
-      })}`,
+      `[${seg.label || "-"}] ${translate(lang, { key: "lib.pax-mail-body.rowscountPax", params: { rowsCount: seg.rows.length } })}`,
     );
     if (seg.rows.length === 0) {
-      lines.push(tr(lang, { ko: "- 승객 없음", en: "- No passengers" }));
+      lines.push(translate(lang, { key: "lib.pax-mail-body.noPassengers" }));
     }
     seg.rows.forEach((r, i) => {
       const bag = r.baggageKg !== null ? `${r.baggageKg}kg` : "-";
       lines.push(
-        `${i + 1}. ${r.name || "-"} | ${tr(lang, { ko: "수화물", en: "Baggage" })} ${bag}`,
+        `${i + 1}. ${r.name || "-"} | ${translate(lang, { key: "lib.pax-mail-body.baggage" })} ${bag}`,
       );
     });
     lines.push("");
   }
 
   lines.push(
-    tr(lang, {
-      ko: `총 승객 ${total}명 (구간별 합계)`,
-      en: `Total ${total} pax (sum across segments)`,
-    }),
+    translate(lang, { key: "lib.pax-mail-body.totalTotalPaxSum", params: { total } }),
   );
   lines.push("");
-  lines.push(tr(lang, { ko: "감사합니다.", en: "Thank you." }));
+  lines.push(translate(lang, { key: "lib.pax-mail-body.thankYou" }));
   return lines.join("\n");
 }
 
@@ -320,10 +280,7 @@ export function buildPaxMailSubject({
   summary?: PaxMailSummary;
   lang: PaxMailLang;
 }): string {
-  const label = tr(lang, {
-    ko: "[탑승객 명단]",
-    en: "[Passenger Manifest]",
-  });
+  const label = translate(lang, { key: "lib.pax-mail-body.passengerManifest_2" });
   if (legs.length <= 1) {
     return `${label} ${summary?.scheduleNo ?? ""} ${summary?.flightDate ?? ""}`.trim();
   }
@@ -335,7 +292,7 @@ export function buildPaxMailSubject({
     summary?.flightDate ?? "",
     summary?.aircraftId ?? "",
     `${first.departure || "?"}→${last.arrival || "?"}`,
-    tr(lang, { ko: `${span.length}구간`, en: `${span.length} legs` }),
+    translate(lang, { key: "lib.pax-mail-body.spancountLegs", params: { spanCount: span.length } }),
   ].filter((p) => p.length > 0);
   return `${label} ${parts.join(" ")}`.trim();
 }

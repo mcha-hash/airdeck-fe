@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -39,7 +40,7 @@ type DocGroup = {
 function groupByCrew(
   docs: Document[],
   crewByEmpNo: Map<string, Crew>,
-  t: (m: { ko: string; en: string }) => string,
+  t: TFn,
 ): DocGroup[] {
   const map = new Map<string, Document[]>();
   for (const doc of docs) {
@@ -54,7 +55,7 @@ function groupByCrew(
     const crew = crewByEmpNo.get(employeeNo);
     const crewName =
       employeeNo === "__orphan__"
-        ? t({ ko: "기타", en: "Others" })
+        ? t("documentation.flight-experience-retention.flight-experience-retention-list-panel.others")
         : (crew?.crewName ?? employeeNo);
     groups.push({ employeeNo, crewName, docs: list });
   }
@@ -68,15 +69,15 @@ function groupByCrew(
 
 const buildColumns = (
   crewByEmpNo: Map<string, Crew>,
-  t: (m: { ko: string; en: string }) => string,
+  t: TFn,
 ): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "사번", en: "Emp No" }),
+    header: t("documentation.flight-experience-retention.flight-experience-retention-list-panel.empNo"),
     cell: (doc) => doc.employeeNo ?? "-",
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "성명", en: "Name" }),
+    header: t("documentation.flight-experience-retention.flight-experience-retention-list-panel.name"),
     cell: (doc) => {
       const c = doc.employeeNo ? crewByEmpNo.get(doc.employeeNo) : undefined;
       return c?.crewName ?? "-";
@@ -84,12 +85,12 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
+    header: t("documentation.flight-experience-retention.flight-experience-retention-list-panel.version"),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "직위", en: "Role" }),
+    header: t("documentation.flight-experience-retention.flight-experience-retention-list-panel.role"),
     cell: (doc) => {
       const c = doc.employeeNo ? crewByEmpNo.get(doc.employeeNo) : undefined;
       return c?.crewRole ?? "-";
@@ -102,7 +103,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: t({ ko: "파일명", en: "Filename" }),
+    header: t("documentation.flight-experience-retention.flight-experience-retention-list-panel.filename"),
     cell: (doc) => doc.originalFilename ?? "-",
     cellClassName:
       "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
@@ -129,7 +130,7 @@ export function FlightExperienceRetentionListPanel() {
   const handleConfirmDelete = async () => {
     const target = deleteTarget;
     if (!target?.employeeNo) {
-      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      toast.error(t("documentation.flight-experience-retention.flight-experience-retention-list-panel.missingTargetInfo"));
       return;
     }
     try {
@@ -137,14 +138,14 @@ export function FlightExperienceRetentionListPanel() {
         key: target.employeeNo,
         version: target.version ?? undefined,
       });
-      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      toast.success(t("documentation.flight-experience-retention.flight-experience-retention-list-panel.deleted"));
       const selectedMatch =
         selectedDoc &&
         selectedDoc.employeeNo === target.employeeNo &&
         (selectedDoc.version ?? 0) === (target.version ?? 0);
       if (selectedMatch) setSelectedDoc(null);
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      toast.error(t("documentation.flight-experience-retention.flight-experience-retention-list-panel.deleteFailed"));
       console.error(err);
     } finally {
       setDeleteTarget(null);
@@ -216,7 +217,7 @@ export function FlightExperienceRetentionListPanel() {
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">
-            {t({ ko: "비행 경험 보유", en: "Flight Experience Retention" })}
+            {t("documentation.flight-experience-retention.flight-experience-retention-list-panel.flightExperienceRetention")}
           </h2>
         </div>
 
@@ -259,16 +260,10 @@ export function FlightExperienceRetentionListPanel() {
               <div className="text-center text-muted-foreground">
                 <Briefcase className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">
-                  {t({
-                    ko: "비행 경험 보유 없음",
-                    en: "No flight experience retentions found",
-                  })}
+                  {t("documentation.flight-experience-retention.flight-experience-retention-list-panel.noFlightExperienceRetentions")}
                 </p>
                 <p className="text-xs">
-                  {t({
-                    ko: "필터를 조정해보세요",
-                    en: "Try adjusting your filters",
-                  })}
+                  {t("documentation.flight-experience-retention.flight-experience-retention-list-panel.tryAdjustingYourFilters")}
                 </p>
               </div>
             </Card>
@@ -300,10 +295,7 @@ export function FlightExperienceRetentionListPanel() {
                     <div className="text-center text-muted-foreground">
                       <Briefcase className="h-12 w-12 mx-auto mb-3 opacity-20" />
                       <p className="text-sm font-medium">
-                        {t({
-                          ko: "비행 경험 보유 없음",
-                          en: "No flight experience retentions found",
-                        })}
+                        {t("documentation.flight-experience-retention.flight-experience-retention-list-panel.noFlightExperienceRetentions")}
                       </p>
                     </div>
                   </Card>
@@ -359,7 +351,7 @@ export function FlightExperienceRetentionListPanel() {
                                     className="font-mono text-xs"
                                   >
                                     {group.docs.length}{" "}
-                                    {t({ ko: "개정본", en: "revisions" })}
+                                    {t("documentation.flight-experience-retention.flight-experience-retention-list-panel.revisions")}
                                   </Badge>
                                 </div>
                               </td>
@@ -425,17 +417,11 @@ export function FlightExperienceRetentionListPanel() {
           if (!o) setDeleteTarget(null);
         }}
         type="danger"
-        title={t({
-          ko: "비행 경험 보유 삭제",
-          en: "Delete Flight Experience Retention",
-        })}
+        title={t("documentation.flight-experience-retention.flight-experience-retention-list-panel.deleteFlightExperienceRetention")}
         description={
           deleteTarget ? (
             <>
-              {t({
-                ko: "다음 문서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-                en: "Delete the following document? This action cannot be undone.",
-              })}
+              {t("documentation.flight-experience-retention.flight-experience-retention-list-panel.deleteTheFollowingDocument")}
               <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
                 <div className="font-mono font-semibold">
                   {deleteTarget.employeeNo ?? "-"}{" "}

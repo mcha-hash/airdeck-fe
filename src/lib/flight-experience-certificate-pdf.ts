@@ -1,3 +1,4 @@
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import type { ReactElement } from "react";
 import type { DocumentProps } from "@react-pdf/renderer";
@@ -131,10 +132,10 @@ export function buildExperienceRows(
 /** 다이얼로그 rightPanel 의 기간 select 라벨 옵션. */
 export const EXPERIENCE_PERIOD_OPTIONS: ReadonlyArray<{
   days: number;
-  label: { ko: string; en: string };
+  label: Msg;
 }> = [
-  { days: 30, label: { ko: "최근 30일", en: "Last 30 days" } },
-  { days: 90, label: { ko: "최근 90일", en: "Last 90 days" } },
-  { days: 180, label: { ko: "최근 180일", en: "Last 180 days" } },
-  { days: 365, label: { ko: "최근 1년", en: "Last 1 year" } },
+  { days: 30, label: { key: "lib.flight-experience-certificate-pdf.label" } },
+  { days: 90, label: { key: "lib.flight-experience-certificate-pdf.label_2" } },
+  { days: 180, label: { key: "lib.flight-experience-certificate-pdf.label_3" } },
+  { days: 365, label: { key: "lib.flight-experience-certificate-pdf.label_4" } },
 ];

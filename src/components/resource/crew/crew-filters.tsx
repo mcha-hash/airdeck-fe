@@ -23,13 +23,13 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "이름 / 사번", en: "Name / Employee No." },
+    label: { key: "resource.crew.crew-filters.label" },
+    placeholder: { key: "resource.crew.crew-filters.placeholder" },
   },
   {
     type: "select",
     name: "crewRole",
-    label: { ko: "역할", en: "Role" },
+    label: { key: "resource.crew.crew-filters.label_2" },
     options: [ALL_OPTION, ...Object.keys(CREW_ROLE)],
     minWidth: "120px",
   },
@@ -43,7 +43,7 @@ const config: FilterFieldConfig[] = [
   {
     type: "select",
     name: "mission",
-    label: { ko: "임무", en: "Mission" },
+    label: { key: "resource.crew.crew-filters.label_3" },
     options: [ALL_OPTION, ...Object.keys(MISSION_TYPE)],
     minWidth: "120px",
   },

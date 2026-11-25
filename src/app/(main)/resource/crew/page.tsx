@@ -87,13 +87,13 @@ function CrewPageInner() {
       if (id) {
         const updated = await updateMutation.mutateAsync({ id, body: request });
         setSelectedItem(updated);
-        toast.success(t({ ko: "승무원 정보가 저장되었습니다.", en: "Crew info saved successfully." }));
+        toast.success(t("resource.crew.page.crewInfoSavedSuccessfully"));
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
         setCopiedTemplate(null);
-        toast.success(t({ ko: "승무원이 등록되었습니다.", en: "Crew member registered successfully." }));
+        toast.success(t("resource.crew.page.crewMemberRegisteredSuccessfully"));
       }
     } catch {
       // apiClient 가 이미 서버 메시지로 toast.error 호출. 성공 분기 중단만 하면 됨.
@@ -104,7 +104,7 @@ function CrewPageInner() {
     try {
       await deleteMutation.mutateAsync(id);
       if (selectedItem?.id === id) setSelectedItem(null);
-      toast.success(t({ ko: "승무원이 삭제되었습니다.", en: "Crew member deleted successfully." }));
+      toast.success(t("resource.crew.page.crewMemberDeletedSuccessfully"));
     } catch {
       // apiClient 가 이미 BE 의 error.message 로 toast.error 호출
       // (예: CREW_002 — "비행 이력이 존재하여 삭제할 수 없습니다. 비활성화를 사용해주세요.")
@@ -161,9 +161,9 @@ function CrewPageInner() {
                   <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-4 opacity-50">
                     <Users className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-medium mb-2">{t({ ko: "선택된 크루 없음", en: "No Crew Selected" })}</p>
+                  <p className="text-sm font-medium mb-2">{t("resource.crew.page.noCrewSelected")}</p>
                   <p className="text-xs mb-4">
-                    {t({ ko: "목록에서 크루를 선택하여 프로필을 확인하세요", en: "Select a crew member from the list to view or edit profile" })}
+                    {t("resource.crew.page.selectACrewMember")}
                   </p>
                   <Button
                     onClick={() => {
@@ -174,7 +174,7 @@ function CrewPageInner() {
                     size="sm"
                   >
                     <Plus className="mr-2 h-4 w-4" />
-                    {t({ ko: "새 크루 등록", en: "Register New Crew" })}
+                    {t("resource.crew.page.registerNewCrew")}
                   </Button>
                 </div>
               </div>

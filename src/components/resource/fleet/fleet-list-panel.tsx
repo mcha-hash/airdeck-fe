@@ -59,12 +59,12 @@ export function FleetListPanel({
   const columns = React.useMemo<ColumnDef<Aircraft>[]>(
     () => [
       {
-        header: t({ ko: "등록번호", en: "Registration" }),
+        header: t("resource.fleet.fleet-list-panel.registration"),
         accessorKey: "registrationNo",
         cellClassName: "font-medium whitespace-nowrap",
       },
       {
-        header: t({ ko: "기종/모델", en: "Type/Model" }),
+        header: t("resource.fleet.fleet-list-panel.typeModel"),
         cell: (a) => {
           const hasType = !!a.aircraftType;
           const hasModel = !!a.aircraftModel;
@@ -92,7 +92,7 @@ export function FleetListPanel({
         ),
       },
       {
-        header: t({ ko: "제조일", en: "Manufacture Date" }),
+        header: t("resource.fleet.fleet-list-panel.manufactureDate"),
         cell: (a) =>
           a.manufactureDate ? (
             <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
@@ -103,19 +103,19 @@ export function FleetListPanel({
           ),
       },
       {
-        header: t({ ko: "등록 만료", en: "Reg. Expiry" }),
+        header: t("resource.fleet.fleet-list-panel.regExpiry"),
         cell: (a) => <ExpiryCell date={a.registrationExpiry} variant="parens" />,
         headerClassName: "whitespace-nowrap",
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "보험 만료", en: "Insurance Expiry" }),
+        header: t("resource.fleet.fleet-list-panel.insuranceExpiry"),
         cell: (a) => <ExpiryCell date={a.insuranceExpiry} variant="parens" />,
         headerClassName: "whitespace-nowrap",
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "메모", en: "Memo" }),
+        header: t("resource.fleet.fleet-list-panel.memo"),
         cellClassName: "max-w-[200px] truncate text-xs text-muted-foreground",
         cell: (a) =>
           a.memo ? (
@@ -135,7 +135,7 @@ export function FleetListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({ ko: `총 ${aircrafts.length}건`, en: `${aircrafts.length} total` })
+              ? t("resource.fleet.fleet-list-panel.aircraftscountTotal", { aircraftsCount: aircrafts.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -162,7 +162,7 @@ export function FleetListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 기체", en: "New Aircraft" })}
+                {t("resource.fleet.fleet-list-panel.newAircraft")}
               </Button>
             )}
           </div>
@@ -178,7 +178,7 @@ export function FleetListPanel({
                 data-testid="fleet-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">{t({ ko: "기체 불러오는 중…", en: "Loading aircraft…" })}</p>
+                <p className="text-sm">{t("resource.fleet.fleet-list-panel.loadingAircraft")}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -188,7 +188,7 @@ export function FleetListPanel({
                 data-testid="fleet-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load aircraft list." })}</p>
+                <p className="text-sm mb-3">{t("resource.fleet.fleet-list-panel.failedToLoadAircraft")}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
                     {t(L.retry)}
@@ -203,7 +203,7 @@ export function FleetListPanel({
                 data-testid="fleet-empty"
               >
                 <Plane className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t({ ko: "기체가 없습니다", en: "No aircraft found" })}</p>
+                <p className="text-sm">{t("resource.fleet.fleet-list-panel.noAircraftFound")}</p>
               </div>
             </Card>
           ) : viewMode === "card" ? (

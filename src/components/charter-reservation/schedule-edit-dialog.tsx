@@ -31,6 +31,7 @@ import {
   HeliportCombobox,
 } from "@/components/common/domain-comboboxes";
 import { useLanguage } from "@/components/layout/language-provider";
+import { L } from "@/lib/i18n/common";
 import { scheduleSchema, flattenIssues } from "@/lib/form-validation";
 import { cn } from "@/lib/utils";
 import { FormGrid } from "@/components/common/form-grid";
@@ -116,19 +117,19 @@ export function ScheduleEditDialog({
       memo: form.memo || undefined,
     });
     if (!parsed.success) {
-      setErrors(flattenIssues(parsed.error.issues));
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      setErrors(flattenIssues(parsed.error.issues, t));
+      toast.error(t("charter-reservation.schedule-edit-dialog.pleaseCheckYourInput"));
       return;
     }
 
     if (reservationRangeStart && form.flightDate < reservationRangeStart) {
-      setErrors({ flightDate: t({ ko: "운항일이 전세 운송 시작일 이전입니다.", en: "Flight date is before the charter start date." }) });
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      setErrors({ flightDate: t("charter-reservation.schedule-edit-dialog.flightDateIsBefore") });
+      toast.error(t("charter-reservation.schedule-edit-dialog.pleaseCheckYourInput"));
       return;
     }
     if (reservationRangeEnd && form.flightDate > reservationRangeEnd) {
-      setErrors({ flightDate: t({ ko: "운항일이 전세 운송 종료일 이후입니다.", en: "Flight date is after the charter end date." }) });
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      setErrors({ flightDate: t("charter-reservation.schedule-edit-dialog.flightDateIsAfter") });
+      toast.error(t("charter-reservation.schedule-edit-dialog.pleaseCheckYourInput"));
       return;
     }
 
@@ -146,7 +147,7 @@ export function ScheduleEditDialog({
     };
 
     await updateMutation.mutateAsync({ id: scheduleId, body });
-    toast.success(t({ ko: "운항 스케줄이 수정되었습니다.", en: "Flight schedule updated successfully." }));
+    toast.success(t("charter-reservation.schedule-edit-dialog.flightScheduleUpdatedSuccessfully"));
     setErrors({});
     onOpenChange(false);
   };
@@ -161,7 +162,7 @@ export function ScheduleEditDialog({
         data-testid="schedule-edit-dialog"
       >
         <DialogHeader>
-          <DialogTitle>{t({ ko: "운항 스케줄 수정", en: "Edit Flight Schedule" })}</DialogTitle>
+          <DialogTitle>{t("charter-reservation.schedule-edit-dialog.editFlightSchedule")}</DialogTitle>
           <DialogDescription className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-sm">
               {schedule?.scheduleNo ?? "-"}
@@ -183,7 +184,7 @@ export function ScheduleEditDialog({
             <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <Label className={cn("text-sm", errors.aircraftId && "text-destructive")}>
-                  {t({ ko: "항공기 *", en: "Aircraft *" })}
+                  {t("charter-reservation.schedule-edit-dialog.aircraft")}
                 </Label>
                 {/* 마스터 PK(registrationNo) 참조 — 목록 로딩/퇴역 제외는 콤보박스 내부 처리 */}
                 <AircraftCombobox
@@ -201,7 +202,7 @@ export function ScheduleEditDialog({
 
               <div className="space-y-1.5">
                 <Label className={cn("text-sm", errors.flightDate && "text-destructive")}>
-                  {t({ ko: "운항일 *", en: "Flight Date *" })}
+                  {t("charter-reservation.schedule-edit-dialog.flightDate")}
                 </Label>
                 <DatePickerHybrid
                   value={form.flightDate}
@@ -221,7 +222,7 @@ export function ScheduleEditDialog({
 
               <div className="space-y-1.5">
                 <Label className={cn("text-sm", errors.departureHeliportId && "text-destructive")}>
-                  {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
+                  {t("charter-reservation.schedule-edit-dialog.departureHeliport")}
                 </Label>
                 <HeliportCombobox
                   value={form.departureHeliportId}
@@ -230,7 +231,7 @@ export function ScheduleEditDialog({
                     setErrors((prev) => { const n = { ...prev }; delete n.departureHeliportId; return n; });
                   }}
                   error={!!errors.departureHeliportId}
-                  placeholder={t({ ko: "출발 헬리포트 선택", en: "Select departure heliport" })}
+                  placeholder={t("charter-reservation.schedule-edit-dialog.selectDepartureHeliport")}
                 />
                 {errors.departureHeliportId && (
                   <p className="text-xs text-destructive">{errors.departureHeliportId}</p>
@@ -239,7 +240,7 @@ export function ScheduleEditDialog({
 
               <div className="space-y-1.5">
                 <Label className={cn("text-sm", errors.arrivalHeliportId && "text-destructive")}>
-                  {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
+                  {t("charter-reservation.schedule-edit-dialog.arrivalHeliport")}
                 </Label>
                 <HeliportCombobox
                   value={form.arrivalHeliportId}
@@ -248,7 +249,7 @@ export function ScheduleEditDialog({
                     setErrors((prev) => { const n = { ...prev }; delete n.arrivalHeliportId; return n; });
                   }}
                   error={!!errors.arrivalHeliportId}
-                  placeholder={t({ ko: "도착 헬리포트 선택", en: "Select arrival heliport" })}
+                  placeholder={t("charter-reservation.schedule-edit-dialog.selectArrivalHeliport")}
                 />
                 {errors.arrivalHeliportId && (
                   <p className="text-xs text-destructive">{errors.arrivalHeliportId}</p>
@@ -287,7 +288,7 @@ export function ScheduleEditDialog({
               </div>
 
               <div className="space-y-1.5 col-span-full">
-                <Label className="text-sm">{t({ ko: "콜사인", en: "Callsign" })}</Label>
+                <Label className="text-sm">{t("charter-reservation.schedule-edit-dialog.callsign")}</Label>
                 <Input
                   value={form.callsign}
                   onChange={(e) =>
@@ -298,7 +299,7 @@ export function ScheduleEditDialog({
               </div>
 
               <div className="space-y-1.5 col-span-full">
-                <Label className="text-sm">{t({ ko: "스케줄 메모", en: "Schedule Memo" })}</Label>
+                <Label className="text-sm">{t("charter-reservation.schedule-edit-dialog.scheduleMemo")}</Label>
                 <Textarea
                   value={form.memo}
                   onChange={(e) =>
@@ -319,7 +320,7 @@ export function ScheduleEditDialog({
             onClick={() => onOpenChange(false)}
             disabled={isSaving}
           >
-            Cancel
+            {t(L.cancel)}
           </Button>
           <Button
             type="button"
@@ -330,12 +331,12 @@ export function ScheduleEditDialog({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t("charter-reservation.schedule-edit-dialog.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save
+                {t("charter-reservation.schedule-edit-dialog.save")}
               </>
             )}
           </Button>

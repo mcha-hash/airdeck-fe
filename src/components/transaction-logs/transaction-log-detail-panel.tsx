@@ -70,7 +70,7 @@ export function TransactionLogDetailPanel({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Globe className="h-5 w-5 text-primary" />
-            Transaction Log
+            {t("transaction-logs.transaction-log-detail-panel.transactionLog")}
           </h2>
           <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">
             {log.id ?? "-"}
@@ -96,15 +96,15 @@ export function TransactionLogDetailPanel({
               </span>
             </div>
             <dl className="grid grid-cols-2 gap-3">
-              <DetailField label={t({ ko: "대상 ID", en: "Target ID" })}>
+              <DetailField label={t("transaction-logs.transaction-log-detail-panel.targetId")}>
                 <span className="font-mono break-all">
                   {log.targetId ?? "-"}
                 </span>
               </DetailField>
-              <DetailField label={t({ ko: "사용자", en: "User" })}>
+              <DetailField label={t("transaction-logs.transaction-log-detail-panel.user")}>
                 <span className="font-mono">{log.userId ?? "-"}</span>
               </DetailField>
-              <DetailField label={t({ ko: "발생 시각", en: "Time" })}>
+              <DetailField label={t("transaction-logs.transaction-log-detail-panel.time")}>
                 <span className="font-mono">{formatDateTimeByLang(log.time, lang)}</span>
               </DetailField>
             </dl>
@@ -116,7 +116,7 @@ export function TransactionLogDetailPanel({
               data-testid="transaction-log-context-json"
             >
               <h3 className="text-sm font-semibold text-foreground">
-                {t({ ko: "컨텍스트", en: "Context" })}
+                {t("transaction-logs.transaction-log-detail-panel.context")}
               </h3>
               <pre className="rounded-md bg-muted/50 p-3 text-xs overflow-x-auto font-mono whitespace-pre-wrap break-all">
                 {JSON.stringify(log.context, null, 2)}
@@ -130,11 +130,11 @@ export function TransactionLogDetailPanel({
               data-testid="transaction-log-context-diff"
             >
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                {t({ ko: "변경 내역", en: "Changes" })}
+                {t("transaction-logs.transaction-log-detail-panel.changes")}
                 {diffEntries.length > 0 && (
                   <span className="text-xs font-normal text-muted-foreground">
                     {diffEntries.length}{" "}
-                    {t({ ko: "필드", en: "field(s)" })}
+                    {t("transaction-logs.transaction-log-detail-panel.fieldS")}
                   </span>
                 )}
               </h3>
@@ -157,12 +157,12 @@ export function TransactionLogDetailPanel({
                           <span>{key}</span>
                           {isNew && (
                             <span className="text-xs uppercase font-medium text-success">
-                              {t({ ko: "신규", en: "New" })}
+                              {t("transaction-logs.transaction-log-detail-panel.new")}
                             </span>
                           )}
                           {same && (
                             <span className="text-xs uppercase font-medium text-muted-foreground">
-                              {t({ ko: "동일", en: "Same" })}
+                              {t("transaction-logs.transaction-log-detail-panel.same")}
                             </span>
                           )}
                         </div>
@@ -190,11 +190,11 @@ export function TransactionLogDetailPanel({
               data-testid="transaction-log-history"
             >
               <h3 className="text-sm font-semibold text-foreground">
-                {t({ ko: "행 변경 이력", en: "Row History" })}
+                {t("transaction-logs.transaction-log-detail-panel.rowHistory")}
                 {history.length > 0 && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
                     {history.length}
-                    {t({ ko: "건", en: "" })}
+                    {t("transaction-logs.transaction-log-detail-panel.text")}
                   </span>
                 )}
               </h3>
@@ -204,10 +204,7 @@ export function TransactionLogDetailPanel({
                 </div>
               ) : history.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  {t({
-                    ko: "이 행에 대한 이력이 없습니다.",
-                    en: "No history for this row.",
-                  })}
+                  {t("transaction-logs.transaction-log-detail-panel.noHistoryForThis")}
                 </p>
               ) : (
                 <ol className="space-y-2">
@@ -265,7 +262,7 @@ export function TransactionLogDetailPanel({
                         )}
                         {isCurrent && (
                           <span className="ml-auto text-xs font-medium text-primary uppercase">
-                            {t({ ko: "현재", en: "Current" })}
+                            {t("transaction-logs.transaction-log-detail-panel.current")}
                           </span>
                         )}
                       </li>

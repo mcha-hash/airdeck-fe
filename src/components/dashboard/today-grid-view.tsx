@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import Link from "@/components/common/link";
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -23,25 +24,22 @@ import {
   summarizeCrew,
 } from "./today-data";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 const COL_LABELS = {
-  registration: { ko: "등록기호", en: "Registration" } satisfies LangMap,
-  company: { ko: "고객명", en: "Customer" } satisfies LangMap,
-  etd: { ko: "ETD", en: "ETD" } satisfies LangMap,
-  eta: { ko: "ETA", en: "ETA" } satisfies LangMap,
-  atd: { ko: "ATD", en: "ATD" } satisfies LangMap,
-  ata: { ko: "ATA", en: "ATA" } satisfies LangMap,
-  status: { ko: "운항상황", en: "Status" } satisfies LangMap,
-  finished: { ko: "임무종료", en: "Finished" } satisfies LangMap,
-  crew: { ko: "승무원", en: "Crew" } satisfies LangMap,
-  fuel: { ko: "연료량", en: "Fuel (L)" } satisfies LangMap,
+  registration: { key: "dashboard.today-grid-view.registration" } satisfies LangMap,
+  company: { key: "dashboard.today-grid-view.customer" } satisfies LangMap,
+  etd: { key: "dashboard.today-grid-view.etd" } satisfies LangMap,
+  eta: { key: "dashboard.today-grid-view.eta" } satisfies LangMap,
+  atd: { key: "dashboard.today-grid-view.atd" } satisfies LangMap,
+  ata: { key: "dashboard.today-grid-view.ata" } satisfies LangMap,
+  status: { key: "dashboard.today-grid-view.status" } satisfies LangMap,
+  finished: { key: "dashboard.today-grid-view.finished" } satisfies LangMap,
+  crew: { key: "dashboard.today-grid-view.crew" } satisfies LangMap,
+  fuel: { key: "dashboard.today-grid-view.fuelL" } satisfies LangMap,
 };
 
-const FUEL_HINT: LangMap = {
-  ko: "출발/도착/소비",
-  en: "Dep/Arr/Used",
-};
+const FUEL_HINT: LangMap = { key: "dashboard.today-grid-view.fuelHint" };
 
 function fmt(value?: string): string {
   return formatLocalTime(value) || "—";

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { AircraftStatusView } from "./aircraft-status-panel";
 import { RouteWeatherView } from "./route-weather-view";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 interface PanelView {
   id: string;
@@ -20,18 +21,18 @@ interface PanelView {
 const VIEWS: PanelView[] = [
   {
     id: "aircraft-status",
-    title: { ko: "항공기 현황", en: "Aircraft Status" },
+    title: { key: "dashboard.dashboard-panel-switcher.title" },
     render: () => <AircraftStatusView />,
   },
   {
     id: "route-weather",
-    title: { ko: "노선 날씨", en: "Route Weather" },
+    title: { key: "dashboard.dashboard-panel-switcher.title_2" },
     render: () => <RouteWeatherView />,
   },
 ];
 
-const PREV_LABEL: LangMap = { ko: "이전 뷰", en: "Previous view" };
-const NEXT_LABEL: LangMap = { ko: "다음 뷰", en: "Next view" };
+const PREV_LABEL: LangMap = { key: "dashboard.dashboard-panel-switcher.prevLabel" };
+const NEXT_LABEL: LangMap = { key: "dashboard.dashboard-panel-switcher.nextLabel" };
 
 /**
  * 우측 패널 슬롯을 좌/우 화살표로 여러 뷰(항공기 현황 / 노선 날씨) 간 전환하는 셸.

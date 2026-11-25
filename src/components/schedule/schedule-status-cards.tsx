@@ -61,7 +61,7 @@ export function ScheduleStatusCards({
       <div className="flex-1 min-w-0 rounded-lg border border-border bg-card overflow-x-auto scrollbar-thin-themed flex">
         {total === 0 ? (
           <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
-            {t({ ko: "스케줄 없음", en: "No schedules" })}
+            {t("schedule.schedule-status-cards.noSchedules")}
           </div>
         ) : (
           scheduleStatuses
@@ -136,7 +136,7 @@ export function ScheduleStatusCards({
           data-testid="status-count-all"
         >
           <span className="text-muted-foreground mr-1.5">
-            {t({ ko: "전체", en: "Total" })}
+            {t("schedule.schedule-status-cards.total")}
           </span>
           <span className="tabular-nums">{total}</span>
         </button>

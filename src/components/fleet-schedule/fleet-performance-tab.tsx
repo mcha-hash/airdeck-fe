@@ -81,7 +81,7 @@ export function FleetPerformanceTab({
       <div className="rounded-lg border p-3 space-y-3 bg-card">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-primary" />
-          {t({ ko: "조회 기간", en: "Period" })}
+          {t("fleet-schedule.fleet-performance-tab.period")}
         </h3>
         <FormGrid cols={2} gap="sm">
           <div className="space-y-1.5">
@@ -89,7 +89,7 @@ export function FleetPerformanceTab({
               htmlFor="fleet-performance-start-date"
               className="text-xs font-medium text-muted-foreground"
             >
-              {t({ ko: "시작일", en: "Start Date" })}
+              {t("fleet-schedule.fleet-performance-tab.startDate")}
             </Label>
             <DatePickerHybrid
               id="fleet-performance-start-date"
@@ -104,7 +104,7 @@ export function FleetPerformanceTab({
               htmlFor="fleet-performance-end-date"
               className="text-xs font-medium text-muted-foreground"
             >
-              {t({ ko: "종료일", en: "End Date" })}
+              {t("fleet-schedule.fleet-performance-tab.endDate")}
             </Label>
             <DatePickerHybrid
               id="fleet-performance-end-date"
@@ -121,26 +121,17 @@ export function FleetPerformanceTab({
               className="text-xs text-warning"
               data-testid="fleet-performance-range-error"
             >
-              {t({
-                ko: `조회 기간은 최대 ${MAX_RANGE_DAYS}일입니다 (현재 ${days}일).`,
-                en: `Range is limited to ${MAX_RANGE_DAYS} days (currently ${days}).`,
-              })}
+              {t("fleet-schedule.fleet-performance-tab.rangeIsLimitedTo", { MAX_RANGE_DAYS, days })}
             </p>
             {showingStaleResults && (
               <p className="text-xs text-muted-foreground">
-                {t({
-                  ko: "아래 결과는 이전에 조회된 값이며 현재 입력한 기간과 일치하지 않습니다.",
-                  en: "The results below are from a previous query and do not match the currently entered dates.",
-                })}
+                {t("fleet-schedule.fleet-performance-tab.theResultsBelowAre")}
               </p>
             )}
           </>
         ) : (
           <p className="text-xs text-muted-foreground">
-            {t({
-              ko: "완료·취소된 운항만 집계됩니다.",
-              en: "Only finished and cancelled flights are counted.",
-            })}
+            {t("fleet-schedule.fleet-performance-tab.onlyFinishedAndCancelled")}
           </p>
         )}
       </div>
@@ -151,10 +142,7 @@ export function FleetPerformanceTab({
           data-testid="fleet-performance-error"
         >
           <p className="text-sm text-destructive">
-            {t({
-              ko: "실적을 불러오지 못했습니다.",
-              en: "Failed to load performance data.",
-            })}
+            {t("fleet-schedule.fleet-performance-tab.failedToLoadPerformance")}
           </p>
         </div>
       ) : query.isPending && canQuery ? (
@@ -178,36 +166,36 @@ export function FleetPerformanceTab({
             <div className="grid grid-cols-2 gap-2">
               <StatCell
                 emphasis
-                label={t({ ko: "총 편수", en: "Total Flights" })}
+                label={t("fleet-schedule.fleet-performance-tab.totalFlights")}
                 value={totalFlights}
               />
               <StatCell
                 emphasis
-                label={t({ ko: "총 비행시간", en: "Flight Time" })}
+                label={t("fleet-schedule.fleet-performance-tab.flightTime")}
                 value={formatMinutes(totalMinutes)}
               />
             </div>
             <div className="grid grid-cols-2 @[480px]:grid-cols-3 gap-2">
               <StatCell
-                label={t({ ko: "완료", en: "Completed" })}
+                label={t("fleet-schedule.fleet-performance-tab.completed")}
                 value={completedFlights}
               />
               <StatCell
-                label={t({ ko: "취소", en: "Cancelled" })}
+                label={t("fleet-schedule.fleet-performance-tab.cancelled")}
                 value={cancelledFlights}
                 tone={hasCancelled ? "danger" : "default"}
               />
               <StatCell
-                label={t({ ko: "취소율", en: "Cancel Rate" })}
+                label={t("fleet-schedule.fleet-performance-tab.cancelRate")}
                 value={cancelRate}
                 tone={hasCancelled ? "danger" : "default"}
               />
               <StatCell
-                label={t({ ko: "총 승객", en: "Total Pax" })}
-                value={`${totalPassengers.toLocaleString()}${t({ ko: "명", en: "" })}`}
+                label={t("fleet-schedule.fleet-performance-tab.totalPax")}
+                value={`${totalPassengers.toLocaleString()}${t("fleet-schedule.fleet-performance-tab.text")}`}
               />
               <StatCell
-                label={t({ ko: "총 연료", en: "Total Fuel" })}
+                label={t("fleet-schedule.fleet-performance-tab.totalFuel")}
                 value={`${Math.round(totalFuel).toLocaleString()} kg`}
               />
             </div>
@@ -217,10 +205,7 @@ export function FleetPerformanceTab({
           {sortedRows.length === 0 ? (
             <div className="rounded-lg border border-dashed p-8 text-center">
               <p className="text-sm text-muted-foreground">
-                {t({
-                  ko: "해당 기간에 완료·취소된 운항이 없습니다.",
-                  en: "No finished or cancelled flights in this period.",
-                })}
+                {t("fleet-schedule.fleet-performance-tab.noFinishedOrCancelled")}
               </p>
             </div>
           ) : (
@@ -230,25 +215,25 @@ export function FleetPerformanceTab({
                   <thead className="bg-muted/50 border-b border-border">
                     <tr>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "운항일", en: "Date" })}
+                        {t("fleet-schedule.fleet-performance-tab.date")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "편명", en: "Flight" })}
+                        {t("fleet-schedule.fleet-performance-tab.flight")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "노선", en: "Route" })}
+                        {t("fleet-schedule.fleet-performance-tab.route")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "실제 시각", en: "Actual" })}
+                        {t("fleet-schedule.fleet-performance-tab.actual")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "비행시간", en: "Time" })}
+                        {t("fleet-schedule.fleet-performance-tab.time")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "승객", en: "Pax" })}
+                        {t("fleet-schedule.fleet-performance-tab.pax")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "연료", en: "Fuel" })}
+                        {t("fleet-schedule.fleet-performance-tab.fuel")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                         {t(L.status)}

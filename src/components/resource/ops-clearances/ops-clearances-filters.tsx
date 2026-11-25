@@ -21,8 +21,8 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "허가번호 / 승인자 / 스케줄", en: "Clearance No / Approver / Schedule" },
+    label: { key: "resource.ops-clearances.ops-clearances-filters.label" },
+    placeholder: { key: "resource.ops-clearances.ops-clearances-filters.placeholder" },
   },
   {
     type: "select",

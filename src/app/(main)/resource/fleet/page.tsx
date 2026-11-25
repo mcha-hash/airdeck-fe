@@ -99,12 +99,12 @@ function FleetPageInner() {
       if (id) {
         const updated = await updateMutation.mutateAsync({ id, body: request });
         setSelectedItem(updated);
-        toast.success(t({ ko: "기체 정보가 저장되었습니다.", en: "Aircraft info saved successfully." }));
+        toast.success(t("resource.fleet.page.aircraftInfoSavedSuccessfully"));
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
-        toast.success(t({ ko: "기체가 등록되었습니다.", en: "Aircraft registered successfully." }));
+        toast.success(t("resource.fleet.page.aircraftRegisteredSuccessfully"));
       }
     } catch {
       // apiClient 가 이미 토스트 표시
@@ -117,7 +117,7 @@ function FleetPageInner() {
       if (selectedItem?.registrationNo === id) {
         setSelectedItem(null);
       }
-      toast.success(t({ ko: "기체가 삭제되었습니다.", en: "Aircraft deleted successfully." }));
+      toast.success(t("resource.fleet.page.aircraftDeletedSuccessfully"));
     } catch {
       // noop
     }
@@ -158,13 +158,13 @@ function FleetPageInner() {
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
-                <p className="text-sm font-medium mb-2">{t({ ko: "선택된 기체 없음", en: "No Aircraft Selected" })}</p>
+                <p className="text-sm font-medium mb-2">{t("resource.fleet.page.noAircraftSelected")}</p>
                 <p className="text-xs mb-4">
-                  {t({ ko: "목록에서 기체를 선택하여 상세를 확인하세요", en: "Select an aircraft from the list to view details" })}
+                  {t("resource.fleet.page.selectAnAircraftFrom")}
                 </p>
                 <Button onClick={handleCreate} variant="outline" size="sm">
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 기체 등록", en: "Create New Aircraft" })}
+                  {t("resource.fleet.page.createNewAircraft")}
                 </Button>
               </div>
             </div>

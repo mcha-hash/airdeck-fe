@@ -75,10 +75,7 @@ export function WbDetailPanel() {
                   schedule?.flightDate ? `&date=${schedule.flightDate}` : ""
                 }`}
                 className="truncate inline-flex items-center gap-1 hover:text-primary hover:underline transition-colors min-w-0"
-                title={t({
-                  ko: "운항 스케줄로 이동",
-                  en: "Open in Schedule",
-                })}
+                title={t("documentation.wb.wb-detail-panel.openInSchedule")}
                 data-testid="wb-detail-schedule-link"
               >
                 <span className="truncate">
@@ -96,11 +93,11 @@ export function WbDetailPanel() {
                 variant="outline"
                 className="font-mono bg-primary/10 text-primary border-primary/20"
               >
-                v{selectedDoc.version} {t({ ko: "표시 중", en: "viewing" })}
+                v{selectedDoc.version} {t("documentation.wb.wb-detail-panel.viewing")}
               </Badge>
             )}
             <Badge variant="outline" className="font-mono">
-              {t({ ko: "W&B", en: "W&B" })}
+              {t("documentation.wb.wb-detail-panel.wB")}
             </Badge>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild>
@@ -141,7 +138,7 @@ export function WbDetailPanel() {
         {!pdfUrl ? (
           <div className="flex items-center justify-center h-full p-8">
             <p className="text-sm text-muted-foreground">
-              {t({ ko: "PDF 정보가 없습니다.", en: "No PDF available." })}
+              {t("documentation.wb.wb-detail-panel.noPdfAvailable")}
             </p>
           </div>
         ) : loading ? (
@@ -155,14 +152,14 @@ export function WbDetailPanel() {
           <div className="flex flex-col items-center justify-center h-full p-8 gap-2">
             <AlertCircle className="h-6 w-6 text-destructive" />
             <p className="text-sm text-destructive">
-              {t({ ko: "PDF 불러오기 실패", en: "Failed to load PDF" })}
+              {t("documentation.wb.wb-detail-panel.failedToLoadPdf")}
             </p>
             <p className="text-xs text-muted-foreground font-mono">{errorMsg}</p>
             {pdfUrl && (
               <Button variant="outline" size="sm" asChild className="mt-2">
                 <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                   <Download className="mr-1 h-3.5 w-3.5" />
-                  {t({ ko: "다운로드 시도", en: "Try download" })}
+                  {t("documentation.wb.wb-detail-panel.tryDownload")}
                 </a>
               </Button>
             )}

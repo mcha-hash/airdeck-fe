@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import dynamic from "@/lib/dynamic";
 import { useQuery } from "@tanstack/react-query";
@@ -50,24 +51,21 @@ const RouteMap = dynamic(
   }
 );
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
-const EMPTY_SCHEDULE: LangMap = {
-  ko: "해당 날짜에 예정된 운항이 없습니다",
-  en: "No flights scheduled for this date",
-};
-const NO_COORDS: LangMap = { ko: "좌표 없음", en: "No coords" };
+const EMPTY_SCHEDULE: LangMap = { key: "dashboard.route-weather-view.emptySchedule" };
+const NO_COORDS: LangMap = { key: "dashboard.route-weather-view.noCoords" };
 // 상류(Open-Meteo) 조회 실패(AIP 503) — 좌표는 있지만 데이터를 못 받아온 상태. "좌표 없음"과 구분.
-const WX_UNAVAILABLE: LangMap = { ko: "기상 미제공", en: "Weather unavailable" };
-const SUMMARY_WARN: LangMap = { ko: "경고", en: "Warn" };
-const SUMMARY_CAUTION: LangMap = { ko: "주의", en: "Caution" };
+const WX_UNAVAILABLE: LangMap = { key: "dashboard.route-weather-view.wxUnavailable" };
+const SUMMARY_WARN: LangMap = { key: "dashboard.route-weather-view.summaryWarn" };
+const SUMMARY_CAUTION: LangMap = { key: "dashboard.route-weather-view.summaryCaution" };
 
 // 행 좌측 기상값이 출발/항로중간/도착 중 어느 지점 것인지 라벨. (worst 지점 값을 표시하므로 명시.)
 type SideKey = "dep" | "enr" | "arr";
 const SIDE_LABEL: Record<SideKey, LangMap> = {
-  dep: { ko: "출발", en: "Dep" },
-  enr: { ko: "항로", en: "Enr" },
-  arr: { ko: "도착", en: "Arr" },
+  dep: { key: "dashboard.route-weather-view.dep" },
+  enr: { key: "dashboard.route-weather-view.enr" },
+  arr: { key: "dashboard.route-weather-view.arr" },
 };
 
 // 편 종합 심각도(overall) 미산정 상태 — 좌표/기상 데이터 둘 다 없을 때.
@@ -328,7 +326,7 @@ export function RouteWeatherView() {
               {openFlight?.schedule.arrivalHeliportId ?? "?"}
             </DialogTitle>
             <DialogDescription>
-              {t({ ko: "노선 날씨 상세", en: "Route weather detail" })} ·{" "}
+              {t("dashboard.route-weather-view.routeWeatherDetail")} ·{" "}
               {selectedDate}
             </DialogDescription>
           </DialogHeader>

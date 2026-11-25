@@ -154,8 +154,8 @@ export function PassengersDetailPanel({
 
     const parsed = passengerSchema.safeParse(formData);
     if (!parsed.success) {
-      setErrors(flattenIssues(parsed.error.issues));
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      setErrors(flattenIssues(parsed.error.issues, t));
+      toast.error(t("resource.passengers.passengers-detail-panel.pleaseCheckYourInput"));
       return;
     }
 
@@ -191,8 +191,8 @@ export function PassengersDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "탑승객 삭제", en: "Delete Passenger" })}
-        description={t({ ko: "이 탑승객을 삭제하시겠습니까?", en: "Are you sure you want to delete this passenger?" })}
+        title={t("resource.passengers.passengers-detail-panel.deletePassenger")}
+        description={t("resource.passengers.passengers-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -222,7 +222,7 @@ export function PassengersDetailPanel({
                   id: passenger.id,
                   file,
                 });
-                toast.success(t({ ko: "사진이 업로드되었습니다.", en: "Photo uploaded." }));
+                toast.success(t("resource.passengers.passengers-detail-panel.photoUploaded"));
               } catch {
                 // apiClient 가 toast 처리
               }
@@ -231,7 +231,7 @@ export function PassengersDetailPanel({
               if (!passenger?.id) return;
               try {
                 await deletePhotoMutation.mutateAsync(passenger.id);
-                toast.success(t({ ko: "사진이 삭제되었습니다.", en: "Photo removed." }));
+                toast.success(t("resource.passengers.passengers-detail-panel.photoRemoved"));
               } catch {
                 // apiClient 가 toast 처리
               }
@@ -240,16 +240,13 @@ export function PassengersDetailPanel({
           <div className="min-w-0">
             <h2 className="text-lg font-semibold leading-tight">
               {isCreating
-                ? t({ ko: "신규 승객", en: "New Passenger" })
-                : t({ ko: "승객 수정", en: "Edit Passenger" })}
+                ? t("resource.passengers.passengers-detail-panel.newPassenger")
+                : t("resource.passengers.passengers-detail-panel.editPassenger")}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
               {isCreating
-                ? t({ ko: "탑승객 신규 등록", en: "Register new passenger" })
-                : t({
-                    ko: `탑승객 ID: ${displayPassengerEmail(passenger?.id) || "-"}`,
-                    en: `Passenger ID: ${displayPassengerEmail(passenger?.id) || "-"}`,
-                  })}
+                ? t("resource.passengers.passengers-detail-panel.registerNewPassenger")
+                : t("resource.passengers.passengers-detail-panel.passengerIdP", { p: displayPassengerEmail(passenger?.id) || "-" })}
             </p>
           </div>
         </div>
@@ -292,11 +289,11 @@ export function PassengersDetailPanel({
                 isCreating ? "md:grid md:grid-cols-3" : "md:grid md:grid-cols-4",
               )}
             >
-              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
-              <TabsTrigger value="contact">{t({ ko: "연락처", en: "Contact" })}</TabsTrigger>
-              <TabsTrigger value="identification">{t({ ko: "신분·개인정보", en: "ID & Privacy" })}</TabsTrigger>
+              <TabsTrigger value="profile">{t("resource.passengers.passengers-detail-panel.profile")}</TabsTrigger>
+              <TabsTrigger value="contact">{t("resource.passengers.passengers-detail-panel.contact")}</TabsTrigger>
+              <TabsTrigger value="identification">{t("resource.passengers.passengers-detail-panel.idPrivacy")}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                <TabsTrigger value="system">{t("resource.passengers.passengers-detail-panel.system")}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -306,7 +303,7 @@ export function PassengersDetailPanel({
               {/* Profile 탭 */}
               <TabsContent value="profile" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "기본 정보", en: "Basic Info" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.passengers.passengers-detail-panel.basicInfo")}</h3>
                   <FormGrid cols={2} gap="sm">
                     {/* passengerName */}
                     <div className="space-y-1.5 col-span-full">
@@ -317,7 +314,7 @@ export function PassengersDetailPanel({
                           errors.passengerName && "text-destructive"
                         )}
                       >
-                        {t({ ko: "탑승객명", en: "Passenger Name" })} *
+                        {t("resource.passengers.passengers-detail-panel.passengerName")} *
                       </Label>
                       <Input
                         id="passengerName"
@@ -343,7 +340,7 @@ export function PassengersDetailPanel({
                         htmlFor="nameEn"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "영문 이름", en: "Name (EN)" })}
+                        {t("resource.passengers.passengers-detail-panel.nameEn")}
                       </Label>
                       <Input
                         id="nameEn"
@@ -360,7 +357,7 @@ export function PassengersDetailPanel({
                         htmlFor="birthDate"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "생년월일", en: "Birth Date" })}
+                        {t("resource.passengers.passengers-detail-panel.birthDate")}
                       </Label>
                       <DatePickerHybrid
                         id="birthDate"
@@ -377,14 +374,14 @@ export function PassengersDetailPanel({
                         htmlFor="gender"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "성별", en: "Gender" })}
+                        {t("resource.passengers.passengers-detail-panel.gender")}
                       </Label>
                       <Select
                         value={formData.gender ?? ""}
                         onValueChange={(v) => update("gender", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                          <SelectValue placeholder={t("resource.passengers.passengers-detail-panel.select")} />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.keys(PASSENGER_GENDER).map((k) => (
@@ -401,7 +398,7 @@ export function PassengersDetailPanel({
                         htmlFor="nationality"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "국적", en: "Nationality" })}
+                        {t("resource.passengers.passengers-detail-panel.nationality")}
                       </Label>
                       <Input
                         id="nationality"
@@ -415,7 +412,7 @@ export function PassengersDetailPanel({
                     {/* companyId — 거래처 마스터 PK 참조: SearchableCombobox 의무 적용 */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "소속", en: "Company" })}
+                        {t("resource.passengers.passengers-detail-panel.company")}
                       </Label>
                       <SearchableCombobox
                         items={companies}
@@ -428,10 +425,10 @@ export function PassengersDetailPanel({
                         )}
                         placeholder={
                           companiesQuery.isPending
-                            ? t({ ko: "불러오는 중…", en: "Loading…" })
-                            : t({ ko: "회사 선택", en: "Select company" })
+                            ? t("resource.passengers.passengers-detail-panel.loading")
+                            : t("resource.passengers.passengers-detail-panel.selectCompany")
                         }
-                        searchPlaceholder={t({ ko: "회사명 검색", en: "Search company" })}
+                        searchPlaceholder={t("resource.passengers.passengers-detail-panel.searchCompany")}
                         disabled={companiesQuery.isPending}
                       />
                     </div>
@@ -441,7 +438,7 @@ export function PassengersDetailPanel({
                         htmlFor="internalExternal"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "내부/외부 구분", en: "Internal / External" })}
+                        {t("resource.passengers.passengers-detail-panel.internalExternal")}
                       </Label>
                       <Select
                         value={formData.internalExternal ?? ""}
@@ -450,7 +447,7 @@ export function PassengersDetailPanel({
                         }
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                          <SelectValue placeholder={t("resource.passengers.passengers-detail-panel.select")} />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.keys(PASSENGER_INTERNAL_EXTERNAL).map((k) => (
@@ -467,7 +464,7 @@ export function PassengersDetailPanel({
                         htmlFor="vipType"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "VIP 유형", en: "VIP Type" })}
+                        {t("resource.passengers.passengers-detail-panel.vipType")}
                       </Label>
                       <Select
                         value={formData.vipType ? formData.vipType : VIP_NONE}
@@ -480,14 +477,14 @@ export function PassengersDetailPanel({
                           <SelectValue
                             placeholder={
                               vipTypesQuery.isPending
-                                ? t({ ko: "불러오는 중…", en: "Loading…" })
-                                : t({ ko: "선택", en: "Select" })
+                                ? t("resource.passengers.passengers-detail-panel.loading")
+                                : t("resource.passengers.passengers-detail-panel.select")
                             }
                           />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value={VIP_NONE}>
-                            {t({ ko: "일반 승객", en: "None (Regular)" })}
+                            {t("resource.passengers.passengers-detail-panel.noneRegular")}
                           </SelectItem>
                           {vipTypes.map((vt) => (
                             <SelectItem key={vt.code} value={vt.code}>
@@ -503,7 +500,7 @@ export function PassengersDetailPanel({
                         htmlFor="position"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "직책", en: "Position" })}
+                        {t("resource.passengers.passengers-detail-panel.position")}
                       </Label>
                       <Input
                         id="position"
@@ -520,7 +517,7 @@ export function PassengersDetailPanel({
                         htmlFor="weightKg"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "체중 (kg)", en: "Weight (kg)" })}
+                        {t("resource.passengers.passengers-detail-panel.weightKg")}
                       </Label>
                       <Input
                         id="weightKg"
@@ -540,7 +537,7 @@ export function PassengersDetailPanel({
               {/* Contact 탭 */}
               <TabsContent value="contact" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "연락처", en: "Contact" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.passengers.passengers-detail-panel.contact")}</h3>
                   <FormGrid cols={2} gap="sm">
                     {/* phone */}
                     <div className="space-y-1.5">
@@ -548,7 +545,7 @@ export function PassengersDetailPanel({
                         htmlFor="phone"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "전화", en: "Phone" })}
+                        {t("resource.passengers.passengers-detail-panel.phone")}
                       </Label>
                       <Input
                         id="phone"
@@ -568,7 +565,7 @@ export function PassengersDetailPanel({
                           errors.email && "text-destructive"
                         )}
                       >
-                        {t({ ko: "이메일", en: "Email" })}
+                        {t("resource.passengers.passengers-detail-panel.email")}
                       </Label>
                       <Input
                         id="email"
@@ -594,7 +591,7 @@ export function PassengersDetailPanel({
                         htmlFor="address"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "주소", en: "Address" })}
+                        {t("resource.passengers.passengers-detail-panel.address")}
                       </Label>
                       <Input
                         id="address"
@@ -611,7 +608,7 @@ export function PassengersDetailPanel({
                         htmlFor="emergencyContact"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "비상연락처", en: "Emergency Contact" })}
+                        {t("resource.passengers.passengers-detail-panel.emergencyContact")}
                       </Label>
                       <Input
                         id="emergencyContact"
@@ -628,7 +625,7 @@ export function PassengersDetailPanel({
                         htmlFor="emergencyPhone"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "비상연락 전화", en: "Emergency Phone" })}
+                        {t("resource.passengers.passengers-detail-panel.emergencyPhone")}
                       </Label>
                       <Input
                         id="emergencyPhone"
@@ -646,7 +643,7 @@ export function PassengersDetailPanel({
               {/* Identification & Privacy 탭 */}
               <TabsContent value="identification" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
-                  <h3 className="text-sm font-semibold">{t({ ko: "신분·개인정보", en: "Identification & Privacy" })}</h3>
+                  <h3 className="text-sm font-semibold">{t("resource.passengers.passengers-detail-panel.identificationPrivacy")}</h3>
                   <FormGrid cols={2} gap="sm">
                     {/* idType */}
                     <div className="space-y-1.5">
@@ -654,14 +651,14 @@ export function PassengersDetailPanel({
                         htmlFor="idType"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "신분증 종류", en: "ID Type" })}
+                        {t("resource.passengers.passengers-detail-panel.idType")}
                       </Label>
                       <Select
                         value={formData.idType ?? ""}
                         onValueChange={(v) => update("idType", v || undefined)}
                       >
                         <SelectTrigger className="h-9 text-sm">
-                          <SelectValue placeholder={t({ ko: "선택", en: "Select" })} />
+                          <SelectValue placeholder={t("resource.passengers.passengers-detail-panel.select")} />
                         </SelectTrigger>
                         <SelectContent>
                           {Object.keys(PASSENGER_ID_TYPE).map((k) => (
@@ -678,7 +675,7 @@ export function PassengersDetailPanel({
                         htmlFor="idNumber"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "신분증 번호", en: "ID Number" })}
+                        {t("resource.passengers.passengers-detail-panel.idNumber")}
                       </Label>
                       <Input
                         id="idNumber"
@@ -703,7 +700,7 @@ export function PassengersDetailPanel({
                           }
                         />
                         <Label htmlFor="privacyConsent" className="cursor-pointer">
-                          {t({ ko: "개인정보 수집 동의", en: "Privacy Consent" })}
+                          {t("resource.passengers.passengers-detail-panel.privacyConsent")}
                         </Label>
                       </div>
                     </div>
@@ -713,7 +710,7 @@ export function PassengersDetailPanel({
                         htmlFor="privacyExpiryDate"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "개인정보 만료일", en: "Privacy Expiry Date" })}
+                        {t("resource.passengers.passengers-detail-panel.privacyExpiryDate")}
                       </Label>
                       <DatePickerHybrid
                         id="privacyExpiryDate"
@@ -730,7 +727,7 @@ export function PassengersDetailPanel({
                         htmlFor="memo"
                         className="text-xs font-medium text-muted-foreground"
                       >
-                        {t({ ko: "메모", en: "Memo" })}
+                        {t("resource.passengers.passengers-detail-panel.memo")}
                       </Label>
                       <Textarea
                         id="memo"
@@ -750,7 +747,7 @@ export function PassengersDetailPanel({
               {!isCreating && passenger ? (
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
-                    <h3 className="text-sm font-semibold">{t({ ko: "시스템 정보", en: "System Info" })}</h3>
+                    <h3 className="text-sm font-semibold">{t("resource.passengers.passengers-detail-panel.systemInfo")}</h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">{t(L.createdAt)}</dt>
                       <dd className="font-mono">
@@ -786,12 +783,12 @@ export function PassengersDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.passengers.passengers-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "탑승객 저장", en: "Save Passenger" })}
+                {t("resource.passengers.passengers-detail-panel.savePassenger")}
               </>
             )}
           </Button>

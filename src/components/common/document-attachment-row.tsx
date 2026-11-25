@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,7 @@ import { DOCUMENT_ATTACHMENT_STATUS } from "@/lib/status";
 import { DocumentAttachmentSection } from "./document-attachment-section";
 import type { DocumentType } from "@/services/documents";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 interface DocumentAttachmentRowProps {
   documentKey: string;
@@ -71,7 +72,7 @@ export function DocumentAttachmentRow({
             value={attached ? "ATTACHED" : "MISSING"}
             label={
               attached
-                ? t({ ko: `첨부 ${count}`, en: `ATTACHED ${count}` })
+                ? t("common.document-attachment-row.attachedCount", { count })
                 : undefined
             }
             className="h-5 flex-none px-1.5"

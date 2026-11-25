@@ -3,13 +3,14 @@ import {
   SETTING_CATEGORY_ORDER,
   getSettingMeta,
 } from "../system-settings-meta";
+import { translate } from "@/lib/i18n";
 
 describe("getSettingMeta — 키 → 메타 조회", () => {
   test("존재하는 키는 category/label 을 반환한다", () => {
     expect(getSettingMeta("dbHost")).toEqual({
       category: "Database",
-      label: { ko: "PostgreSQL 호스트", en: "PostgreSQL Host" },
-      description: "PostgreSQL 호스트",
+      label: { key: "lib.system-settings-meta.label" },
+      description: { key: "lib.system-settings-meta.dbHostDescription" },
     });
   });
 
@@ -57,8 +58,8 @@ describe("SETTING_META / SETTING_CATEGORY_ORDER — 데이터 정합성", () => 
 
   test("모든 설정 항목은 비어 있지 않은 한/영 label 을 가진다", () => {
     for (const meta of Object.values(SETTING_META)) {
-      expect(meta.label.ko.length).toBeGreaterThan(0);
-      expect(meta.label.en.length).toBeGreaterThan(0);
+      expect(translate("ko", meta.label).length).toBeGreaterThan(0);
+      expect(translate("en", meta.label).length).toBeGreaterThan(0);
     }
   });
 });

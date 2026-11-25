@@ -92,9 +92,6 @@ import {
 } from "@/lib/pax-mail-body";
 import { L } from "@/lib/i18n/common";
 
-// 장기전세 양식의 "경항공기 업체명" — 운항사/전세사 병기 (종이 양식 표기 그대로).
-const CHARTER_OPERATOR_LABEL = "케이에비에이션 ㈜/대한항공";
-
 /** 메일 통합 발송 후보 구간 1개 — 화면 렌더 + 본문 빌더 입력 공용 */
 interface MailLegView {
   id: string;
@@ -292,10 +289,7 @@ export function SchedulePaxTab({
     const name = (passengerForm.passengerName ?? "").trim();
     if (!name) {
       toast.error(
-        t({
-          ko: "Passenger Name 은 필수입니다.",
-          en: "Passenger Name is required.",
-        }),
+        t("schedule.schedule-pax-tab.passengerNameIsRequired"),
       );
       return;
     }
@@ -308,10 +302,7 @@ export function SchedulePaxTab({
       // 이메일은 선택 입력 — 값이 있을 때만 형식 검증한다.
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         toast.error(
-          t({
-            ko: "올바른 이메일 형식이 아닙니다.",
-            en: "Invalid email format.",
-          }),
+          t("schedule.schedule-pax-tab.invalidEmailFormat"),
         );
         return;
       }
@@ -335,10 +326,7 @@ export function SchedulePaxTab({
     // 중복 추가 방어 (마스터에 있던 이름을 입력했지만 picker 가 못 잡은 경우 등)
     if (assignedPassengerKeys.has(passengerId)) {
       toast.error(
-        t({
-          ko: "이미 배정된 탑승객입니다.",
-          en: "Passenger is already assigned.",
-        }),
+        t("schedule.schedule-pax-tab.passengerIsAlreadyAssigned"),
       );
       return;
     }
@@ -356,7 +344,7 @@ export function SchedulePaxTab({
     setNewPassengerPosition("");
     setNewPassengerVipType("");
     toast.success(
-      t({ ko: "탑승객이 추가되었습니다.", en: "Passenger added." }),
+      t("schedule.schedule-pax-tab.passengerAdded"),
     );
   };
 
@@ -431,16 +419,13 @@ export function SchedulePaxTab({
     if (!v) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
       toast.error(
-        t({
-          ko: "올바른 이메일 형식이 아닙니다.",
-          en: "Invalid email format.",
-        }),
+        t("schedule.schedule-pax-tab.invalidEmailFormat"),
       );
       return;
     }
     if (selectedEmails.has(v) || extraEmails.includes(v)) {
       toast.error(
-        t({ ko: "이미 추가된 이메일입니다.", en: "Email already added." }),
+        t("schedule.schedule-pax-tab.emailAlreadyAdded"),
       );
       return;
     }
@@ -459,10 +444,7 @@ export function SchedulePaxTab({
     // 실제 "승객 합 > 0" 검증은 다이얼로그 안(발송 버튼)에서 한다.
     if (passengers.length === 0 && !hasMailGroupKey) {
       toast.error(
-        t({
-          ko: "탑승객이 배정되어 있지 않습니다.",
-          en: "No passengers assigned.",
-        }),
+        t("schedule.schedule-pax-tab.noPassengersAssigned"),
       );
       return;
     }
@@ -472,26 +454,20 @@ export function SchedulePaxTab({
   const handleCopyBody = () => {
     navigator.clipboard.writeText(mailPayload.body);
     toast.success(
-      t({ ko: "본문을 복사했습니다.", en: "Body copied to clipboard." }),
+      t("schedule.schedule-pax-tab.bodyCopiedToClipboard"),
     );
   };
 
   const handleSendMail = () => {
     if (mailRecipients.length === 0) {
       toast.error(
-        t({
-          ko: "수신자를 1명 이상 선택하세요.",
-          en: "Select at least one recipient.",
-        }),
+        t("schedule.schedule-pax-tab.selectAtLeastOne"),
       );
       return;
     }
     if (mailSelectablePaxTotal === 0) {
       toast.error(
-        t({
-          ko: "탑승객이 배정되어 있지 않습니다.",
-          en: "No passengers assigned.",
-        }),
+        t("schedule.schedule-pax-tab.noPassengersAssigned"),
       );
       return;
     }
@@ -502,10 +478,7 @@ export function SchedulePaxTab({
     // 미리 경고한다. 실측: 승객 5명 1구간 기준 약 2,500자.
     if (gmailUrl.length > GMAIL_URL_WARN_LEN) {
       toast.warning(
-        t({
-          ko: "본문이 길어 Gmail 에서 일부가 잘릴 수 있습니다. 발송 전 작성창에서 명단이 온전한지 확인해주세요.",
-          en: "The body is long and Gmail may truncate it. Verify the manifest in the compose window before sending.",
-        }),
+        t("schedule.schedule-pax-tab.theBodyIsLong"),
       );
     }
 
@@ -523,19 +496,13 @@ export function SchedulePaxTab({
     const opened = window.open(gmailUrl, "_blank", popupFeatures);
     if (!opened) {
       toast.error(
-        t({
-          ko: "팝업이 차단되었습니다. 브라우저 팝업 허용 후 다시 시도해주세요.",
-          en: "Popup blocked. Allow popups for this site and try again.",
-        }),
+        t("schedule.schedule-pax-tab.popupBlockedAllowPopups"),
       );
       return;
     }
     setMailDialogOpen(false);
     toast.success(
-      t({
-        ko: "Gmail 작성창을 팝업으로 열었습니다. 발송 전 내용을 확인해주세요.",
-        en: "Gmail compose opened in a popup window. Review before sending.",
-      }),
+      t("schedule.schedule-pax-tab.gmailComposeOpenedIn"),
     );
   };
 
@@ -550,8 +517,9 @@ export function SchedulePaxTab({
         aircraftId: flightSummary?.aircraftId ?? "",
         routeChain: charterLegs.routeChain,
         segmentPairs: charterLegs.segmentPairs,
-        operatorLabel: CHARTER_OPERATOR_LABEL,
-        lang: "ko",
+        // 장기전세 양식의 "경항공기 업체명" — 운항사/전세사 병기 (종이 양식 표기 그대로).
+        operatorLabel: t("schedule.schedule-pax-tab.charterOperatorLabel"),
+        lang,
       };
     }
     return {
@@ -562,6 +530,7 @@ export function SchedulePaxTab({
       pilotName,
       crewRows: printCrewRows,
       passengerRows: printPassengerRows,
+      lang,
     };
   };
 
@@ -888,10 +857,7 @@ export function SchedulePaxTab({
         ));
     if (!pdfHasPassengers) {
       toast.error(
-        t({
-          ko: "탑승객이 배정되어 있지 않습니다.",
-          en: "No passengers assigned.",
-        }),
+        t("schedule.schedule-pax-tab.noPassengersAssigned"),
       );
       return;
     }
@@ -904,7 +870,7 @@ export function SchedulePaxTab({
       downloadBlob(blob, fileName);
     } catch (err) {
       console.error(err);
-      toast.error(t({ ko: "PDF 생성 실패", en: "Failed to generate PDF" }));
+      toast.error(t("schedule.schedule-pax-tab.failedToGeneratePdf"));
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -1012,15 +978,12 @@ export function SchedulePaxTab({
 
   // 첨부 PDF 안내 — 어떤 양식이 어느 범위로 받아지는지 명시 (선택 UI 는 미리보기 쪽에만 존재).
   const manifestTypeLabel = isCharterManifest
-    ? t({ ko: "장기 전세", en: "Long-term charter" })
-    : t({ ko: "일반", en: "Regular" });
+    ? t("schedule.schedule-pax-tab.longTermCharter")
+    : t("schedule.schedule-pax-tab.regular");
   const pdfScopeLabel =
     isCharterManifest && isMultiLegMail
-      ? t({
-          ko: `${mailLegViews.length}개 구간 통합`,
-          en: `${mailLegViews.length} legs combined`,
-        })
-      : t({ ko: "현재 구간", en: "current leg" });
+      ? t("schedule.schedule-pax-tab.maillegviewscountLegsCombined", { mailLegViewsCount: mailLegViews.length })
+      : t("schedule.schedule-pax-tab.currentLeg");
 
   return (
     <TabsContent value="pax" className="space-y-3 mt-0">
@@ -1029,13 +992,10 @@ export function SchedulePaxTab({
         onOpenChange={(o) => {
           if (!o) setRemoveTarget(null);
         }}
-        title={t({ ko: "탑승객 제거", en: "Remove Passenger" })}
-        description={t({
-          ko: "이 탑승객을 제거하시겠습니까?",
-          en: "Are you sure you want to remove this passenger?",
-        })}
+        title={t("schedule.schedule-pax-tab.removePassenger")}
+        description={t("schedule.schedule-pax-tab.areYouSureYou")}
         type="warning"
-        confirmText={t({ ko: "제거", en: "Remove" })}
+        confirmText={t("schedule.schedule-pax-tab.remove")}
         onConfirm={async () => {
           if (!removeTarget) return;
           onRemove(removeTarget);
@@ -1047,10 +1007,7 @@ export function SchedulePaxTab({
           className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
           data-testid="schedule-pax-pending-create"
         >
-          {t({
-            ko: "스케줄을 먼저 저장해 주세요.",
-            en: "Please save the schedule first.",
-          })}
+          {t("schedule.schedule-pax-tab.pleaseSaveTheSchedule")}
         </div>
       ) : (
         <>
@@ -1058,13 +1015,13 @@ export function SchedulePaxTab({
           <div className="rounded-lg border p-3 space-y-3 bg-card">
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Users className="h-4 w-4 text-primary" />
-              {t({ ko: "탑승객 추가", en: "Add Passenger" })}
+              {t("schedule.schedule-pax-tab.addPassenger")}
             </h3>
 
             {/* 1행: 탑승객 이름 (전체 너비) */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "탑승객 *", en: "Passenger *" })}
+                {t("schedule.schedule-pax-tab.passenger")}
               </Label>
               <ComboboxHybrid
                 value={passengerForm.passengerName ?? ""}
@@ -1092,8 +1049,8 @@ export function SchedulePaxTab({
                 options={passengerNameOptions}
                 placeholder={
                   isPassengerListPending
-                    ? "Loading..."
-                    : "이름 입력 또는 선택"
+                    ? t("common.loading")
+                    : t("schedule.schedule-pax-tab.enterOrSelectName")
                 }
                 disabled={isPassengerListPending}
                 data-testid="passenger-picker"
@@ -1105,7 +1062,7 @@ export function SchedulePaxTab({
               {/* 객실 존 — W&B CG 계산용. BE cabinZone 미반영이라 저장은 BE 머지 후 영속화. */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "객실 존 (W&B)", en: "Cabin Zone (W&B)" })}
+                  {t("schedule.schedule-pax-tab.cabinZoneWB")}
                 </Label>
                 <Select
                   value={passengerForm.cabinZone ?? "__none__"}
@@ -1118,12 +1075,12 @@ export function SchedulePaxTab({
                 >
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue
-                      placeholder={t({ ko: "미지정", en: "Unassigned" })}
+                      placeholder={t("schedule.schedule-pax-tab.unassigned")}
                     />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">
-                      {t({ ko: "미지정", en: "Unassigned" })}
+                      {t("schedule.schedule-pax-tab.unassigned")}
                     </SelectItem>
                     {CABIN_ZONES.map((z) => (
                       <SelectItem key={z} value={z}>
@@ -1135,7 +1092,7 @@ export function SchedulePaxTab({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "좌석 번호", en: "Seat No" })}
+                  {t("schedule.schedule-pax-tab.seatNo")}
                 </Label>
                 <Input
                   value={passengerForm.seatNo ?? ""}
@@ -1150,7 +1107,7 @@ export function SchedulePaxTab({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "수하물 (kg)", en: "Baggage (kg)" })}
+                  {t("schedule.schedule-pax-tab.baggageKg")}
                 </Label>
                 <Input
                   type="number"
@@ -1177,18 +1134,15 @@ export function SchedulePaxTab({
               <div className="rounded-md border border-dashed border-primary/40 bg-primary/5 p-3 space-y-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-primary">
-                    {t({ ko: "신규 탑승객 정보", en: "New Passenger Info" })}
+                    {t("schedule.schedule-pax-tab.newPassengerInfo")}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {t({
-                      ko: "마스터에 자동 등록됩니다",
-                      en: "Will be auto-registered",
-                    })}
+                    {t("schedule.schedule-pax-tab.willBeAutoRegistered")}
                   </span>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-muted-foreground">
-                    {t({ ko: "이메일", en: "Email" })}
+                    {t("schedule.schedule-pax-tab.email")}
                   </Label>
                   <Input
                     type="email"
@@ -1202,7 +1156,7 @@ export function SchedulePaxTab({
                 <div className="grid gap-3 grid-cols-2">
                   <div className="space-y-1.5">
                     <Label className="text-xs font-medium text-muted-foreground">
-                      {t({ ko: "핸드폰 번호", en: "Phone" })}
+                      {t("schedule.schedule-pax-tab.phone")}
                     </Label>
                     <Input
                       type="tel"
@@ -1215,7 +1169,7 @@ export function SchedulePaxTab({
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-medium text-muted-foreground">
-                      {t({ ko: "직책", en: "Position" })}
+                      {t("schedule.schedule-pax-tab.position")}
                     </Label>
                     <Input
                       value={newPassengerPosition}
@@ -1227,7 +1181,7 @@ export function SchedulePaxTab({
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium text-muted-foreground">
-                    {t({ ko: "VIP 유형", en: "VIP Type" })}
+                    {t("schedule.schedule-pax-tab.vipType")}
                   </Label>
                   <SearchableCombobox
                     items={vipTypes}
@@ -1243,9 +1197,9 @@ export function SchedulePaxTab({
                         )}
                       </span>
                     )}
-                    placeholder={t({ ko: "일반 승객 (선택 없음)", en: "Standard (no VIP)" })}
-                    searchPlaceholder={t({ ko: "코드·이름 검색", en: "Search code/name" })}
-                    emptyMessage={t({ ko: "VIP 유형 없음", en: "No VIP types" })}
+                    placeholder={t("schedule.schedule-pax-tab.standardNoVip")}
+                    searchPlaceholder={t("schedule.schedule-pax-tab.searchCodeName")}
+                    emptyMessage={t("schedule.schedule-pax-tab.noVipTypes")}
                     disabled={vipTypeListQuery.isPending}
                     data-testid="new-passenger-vip-type-input"
                   />
@@ -1261,8 +1215,8 @@ export function SchedulePaxTab({
               data-testid="add-passenger-button"
             >
               {createPassengerMutation.isPending
-                ? t({ ko: "등록 중...", en: "Creating..." })
-                : t({ ko: "탑승객 추가", en: "Add Passenger" })}
+                ? t("schedule.schedule-pax-tab.creating")
+                : t("schedule.schedule-pax-tab.addPassenger")}
             </Button>
           </div>
 
@@ -1273,10 +1227,7 @@ export function SchedulePaxTab({
             (hasMailGroupKey && recipientCandidates.length > 0)) && (
             <div className="@container flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-medium text-muted-foreground">
-                {t({
-                  ko: `탑승객 ${passengers.length}명`,
-                  en: `${passengers.length} passenger${passengers.length !== 1 ? "s" : ""}`,
-                })}
+                {t("schedule.schedule-pax-tab.passengerscountPassengerP", { passengersCount: passengers.length, p: passengers.length !== 1 ? "s" : "" })}
               </span>
               <div className="flex items-center gap-2 flex-wrap">
                 {/* 첨부 PDF 목록 popover */}
@@ -1294,23 +1245,14 @@ export function SchedulePaxTab({
                       data-testid="pax-pdf-popover-trigger"
                       title={
                         paxFilesQuery.isPending
-                          ? t({
-                              ko: "PDF 불러오는 중...",
-                              en: "Loading PDFs...",
-                            })
-                          : t({
-                              ko: `첨부 PDF ${paxFiles.length}건`,
-                              en: `${paxFiles.length} attached PDFs`,
-                            })
+                          ? t("schedule.schedule-pax-tab.loadingPdfs")
+                          : t("schedule.schedule-pax-tab.paxfilescountAttachedPdfs", { paxFilesCount: paxFiles.length })
                       }
                     >
                       <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="hidden @[560px]:inline">
                         {paxFilesQuery.isPending
-                          ? t({
-                              ko: "PDF 불러오는 중...",
-                              en: "Loading PDFs...",
-                            })
+                          ? t("schedule.schedule-pax-tab.loadingPdfs")
                           : `PDF (${paxFiles.length})`}
                       </span>
                       <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1327,10 +1269,7 @@ export function SchedulePaxTab({
                       </p>
                     ) : paxFiles.length === 0 ? (
                       <p className="text-xs text-muted-foreground px-2 py-1">
-                        {t({
-                          ko: "첨부된 PDF가 없습니다.",
-                          en: "No attached PDFs.",
-                        })}
+                        {t("schedule.schedule-pax-tab.noAttachedPdfs")}
                       </p>
                     ) : (
                       paxFiles.map((f) => (
@@ -1375,14 +1314,11 @@ export function SchedulePaxTab({
                   onClick={() => setPaxPreviewOpen(true)}
                   disabled={passengers.length === 0}
                   data-testid="pax-preview-pdf-button"
-                  title={t({
-                    ko: "양식 PDF 미리보기 (다운로드·업로드 가능)",
-                    en: "Preview manifest PDF (download / upload)",
-                  })}
+                  title={t("schedule.schedule-pax-tab.previewManifestPdfDownload")}
                 >
                   <FileText className="h-3.5 w-3.5 @[560px]:mr-1.5" />
                   <span className="hidden @[560px]:inline">
-                    {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+                    {t("schedule.schedule-pax-tab.previewPdf")}
                   </span>
                 </Button>
 
@@ -1395,19 +1331,13 @@ export function SchedulePaxTab({
                   data-testid="pax-send-mail-button"
                   title={
                     recipientCandidates.length === 0
-                      ? t({
-                          ko: "배정된 승무원이 없습니다",
-                          en: "No crew assigned",
-                        })
-                      : t({
-                          ko: "승무원에게 명단 메일 발송",
-                          en: "Email manifest to crew",
-                        })
+                      ? t("schedule.schedule-pax-tab.noCrewAssigned")
+                      : t("schedule.schedule-pax-tab.emailManifestToCrew")
                   }
                 >
                   <Mail className="h-3.5 w-3.5 @[560px]:mr-1.5" />
                   <span className="hidden @[560px]:inline">
-                    {t({ ko: "승무원에게 메일", en: "Email Crew" })}
+                    {t("schedule.schedule-pax-tab.emailCrew")}
                   </span>
                 </Button>
               </div>
@@ -1422,13 +1352,10 @@ export function SchedulePaxTab({
             >
               <Users className="h-8 w-8 mx-auto mb-2 opacity-20" />
               <p className="text-sm font-medium">
-                {t({ ko: "배정된 탑승객 없음", en: "No passengers assigned" })}
+                {t("schedule.schedule-pax-tab.noPassengersAssigned_2")}
               </p>
               <p className="text-xs mt-0.5">
-                {t({
-                  ko: "위 폼에서 탑승객을 추가하세요.",
-                  en: "Add passengers using the form above.",
-                })}
+                {t("schedule.schedule-pax-tab.addPassengersUsingThe")}
               </p>
             </div>
           ) : (
@@ -1438,28 +1365,28 @@ export function SchedulePaxTab({
                   <thead className="bg-muted/50 border-b border-border">
                     <tr>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "탑승객", en: "Passenger" })}
+                        {t("schedule.schedule-pax-tab.passenger_2")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "연락처", en: "Phone" })}
+                        {t("schedule.schedule-pax-tab.phone_2")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "객실 존", en: "Cabin Zone" })}
+                        {t("schedule.schedule-pax-tab.cabinZone")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "좌석", en: "Seat" })}
+                        {t("schedule.schedule-pax-tab.seat")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "체중", en: "Weight" })}
+                        {t("schedule.schedule-pax-tab.weight")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "수하물", en: "Baggage" })}
+                        {t("schedule.schedule-pax-tab.baggage")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                         {t(L.status)}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "액션", en: "Actions" })}
+                        {t("schedule.schedule-pax-tab.actions")}
                       </th>
                     </tr>
                   </thead>
@@ -1608,10 +1535,7 @@ export function SchedulePaxTab({
                                   }}
                                   disabled={!p.passengerId}
                                   data-testid={`edit-passenger-button-${rowTestId}`}
-                                  aria-label={t({
-                                    ko: "탑승객 편집",
-                                    en: "Edit passenger",
-                                  })}
+                                  aria-label={t("schedule.schedule-pax-tab.editPassenger")}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </Button>
@@ -1656,7 +1580,7 @@ export function SchedulePaxTab({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Pencil className="h-4 w-4 text-primary" />
-              {t({ ko: "탑승객 정보 편집", en: "Edit Passenger" })}
+              {t("schedule.schedule-pax-tab.editPassenger_2")}
             </DialogTitle>
             <DialogDescription>
               {editTarget?.passengerName ??
@@ -1667,16 +1591,13 @@ export function SchedulePaxTab({
           <div className="space-y-3">
             {/* boarding status 초기화 안내 */}
             <div className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-              {t({
-                ko: "저장 시 탑승 상태(boarding status)가 초기화됩니다.",
-                en: "Boarding status will be reset on save.",
-              })}
+              {t("schedule.schedule-pax-tab.boardingStatusWillBe")}
             </div>
 
             {/* 객실 존 */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "객실 존 (W&B)", en: "Cabin Zone (W&B)" })}
+                {t("schedule.schedule-pax-tab.cabinZoneWB")}
               </Label>
               <Select
                 value={editForm.cabinZone ?? "__none__"}
@@ -1690,12 +1611,12 @@ export function SchedulePaxTab({
               >
                 <SelectTrigger className="h-9 text-sm">
                   <SelectValue
-                    placeholder={t({ ko: "미지정", en: "Unassigned" })}
+                    placeholder={t("schedule.schedule-pax-tab.unassigned")}
                   />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__none__">
-                    {t({ ko: "미지정", en: "Unassigned" })}
+                    {t("schedule.schedule-pax-tab.unassigned")}
                   </SelectItem>
                   {CABIN_ZONES.map((z) => (
                     <SelectItem key={z} value={z}>
@@ -1709,7 +1630,7 @@ export function SchedulePaxTab({
             {/* 좌석 번호 */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "좌석 번호", en: "Seat No" })}
+                {t("schedule.schedule-pax-tab.seatNo")}
               </Label>
               <Input
                 value={editForm.seatNo ?? ""}
@@ -1724,7 +1645,7 @@ export function SchedulePaxTab({
             {/* 체중 */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "체중 (kg)", en: "Weight (kg)" })}
+                {t("schedule.schedule-pax-tab.weightKg")}
               </Label>
               <Input
                 type="number"
@@ -1747,7 +1668,7 @@ export function SchedulePaxTab({
             {/* 수하물 */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "수하물 (kg)", en: "Baggage (kg)" })}
+                {t("schedule.schedule-pax-tab.baggageKg")}
               </Label>
               <Input
                 type="number"
@@ -1786,7 +1707,7 @@ export function SchedulePaxTab({
               {isUpdatePending && (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
               )}
-              {t({ ko: "저장", en: "Save" })}
+              {t("schedule.schedule-pax-tab.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1796,14 +1717,8 @@ export function SchedulePaxTab({
       <PdfPreviewDialog
         open={paxPreviewOpen}
         onOpenChange={setPaxPreviewOpen}
-        title={t({
-          ko: "탑승객 명단 PDF 미리보기",
-          en: "Passenger Manifest PDF Preview",
-        })}
-        description={t({
-          ko: "현재 탑승객·승무원 정보로 자동 생성된 PDF 입니다. 미리보기 후 다운로드하거나 BE 에 직접 업로드할 수 있습니다.",
-          en: "Auto-generated from current crew/passenger data. Preview, then download or upload directly to BE.",
-        })}
+        title={t("schedule.schedule-pax-tab.passengerManifestPdfPreview")}
+        description={t("schedule.schedule-pax-tab.autoGeneratedFromCurrent")}
         generateBlob={async () => {
           const { generatePaxManifestPdfBlob } = await import(
             "@/lib/pax-manifest-pdf"
@@ -1820,16 +1735,13 @@ export function SchedulePaxTab({
         onUpload={async (file) => {
           if (!scheduleId) {
             toast.error(
-              t({
-                ko: "스케줄을 먼저 저장해 주세요.",
-                en: "Please save the schedule first.",
-              }),
+              t("schedule.schedule-pax-tab.pleaseSaveTheSchedule"),
             );
             return;
           }
           if (!paxUploadPassengerId) {
             toast.error(
-              t({ ko: "탑승객을 선택하세요.", en: "Select a passenger." }),
+              t("schedule.schedule-pax-tab.selectAPassenger"),
             );
             return;
           }
@@ -1841,15 +1753,12 @@ export function SchedulePaxTab({
               file,
             });
             toast.success(
-              t({
-                ko: `${file.name} 업로드 완료`,
-                en: `Uploaded ${file.name}`,
-              }),
+              t("schedule.schedule-pax-tab.uploadedName", { name: file.name }),
             );
             setPaxPreviewOpen(false);
           } catch (err) {
             toast.error(
-              t({ ko: "PDF 업로드 실패", en: "Failed to upload PDF" }),
+              t("schedule.schedule-pax-tab.failedToUploadPdf"),
             );
             console.error(err);
           }
@@ -1858,25 +1767,19 @@ export function SchedulePaxTab({
         canUpload={!!scheduleId && !!paxUploadPassengerId}
         uploadDisabledTitle={
           !scheduleId
-            ? t({
-                ko: "스케줄 저장 후 업로드 가능",
-                en: "Save schedule before uploading",
-              })
-            : t({ ko: "탑승객을 선택하세요", en: "Select a passenger" })
+            ? t("schedule.schedule-pax-tab.saveScheduleBeforeUploading")
+            : t("schedule.schedule-pax-tab.selectAPassenger_2")
         }
         testIdPrefix="pax-preview"
         rightPanel={
           <>
             <div className="space-y-1.5 mx-1">
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({ ko: "탑승객", en: "Passenger" })}
+                {t("schedule.schedule-pax-tab.passenger_2")}
               </Label>
               {passengers.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-2">
-                  {t({
-                    ko: "배정된 탑승객이 없습니다.",
-                    en: "No passengers assigned.",
-                  })}
+                  {t("schedule.schedule-pax-tab.noPassengersAssigned_3")}
                 </p>
               ) : (
                 <Select
@@ -1885,10 +1788,7 @@ export function SchedulePaxTab({
                 >
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue
-                      placeholder={t({
-                        ko: "탑승객 선택",
-                        en: "Select passenger",
-                      })}
+                      placeholder={t("schedule.schedule-pax-tab.selectPassenger")}
                     />
                   </SelectTrigger>
                   <SelectContent>
@@ -1920,7 +1820,7 @@ export function SchedulePaxTab({
 
             <div className="space-y-1.5 mx-1">
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({ ko: "양식 구분", en: "Manifest Type" })}
+                {t("schedule.schedule-pax-tab.manifestType")}
               </Label>
               <Select
                 value={paxUploadManifestType}
@@ -1936,10 +1836,7 @@ export function SchedulePaxTab({
                     <span className="flex items-center gap-2">
                       <span className="font-mono">REGULAR</span>
                       <span className="text-xs text-muted-foreground">
-                        {t({
-                          ko: "장기 전세 아닌 편",
-                          en: "Non-long-term charter",
-                        })}
+                        {t("schedule.schedule-pax-tab.nonLongTermCharter")}
                       </span>
                     </span>
                   </SelectItem>
@@ -1947,7 +1844,7 @@ export function SchedulePaxTab({
                     <span className="flex items-center gap-2">
                       <span className="font-mono">LONG_TERM_CHARTER</span>
                       <span className="text-xs text-muted-foreground">
-                        {t({ ko: "장기 전세", en: "Long-term charter" })}
+                        {t("schedule.schedule-pax-tab.longTermCharter")}
                       </span>
                     </span>
                   </SelectItem>
@@ -1957,10 +1854,7 @@ export function SchedulePaxTab({
 
             <div className="rounded-md border border-dashed border-primary/40 bg-primary/5 p-2.5 space-y-1 mx-1">
               <p className="text-xs text-muted-foreground leading-relaxed">
-                {t({
-                  ko: "좌측 미리보기 내용 그대로 다운로드 또는 BE 에 업로드합니다. 데이터를 수정하려면 다이얼로그를 닫고 탭에서 변경한 뒤 다시 여세요.",
-                  en: "Downloads or uploads the exact PDF shown on the left. To edit data, close this dialog, change values in the tab, then reopen.",
-                })}
+                {t("schedule.schedule-pax-tab.downloadsOrUploadsThe")}
               </p>
             </div>
           </>
@@ -1973,53 +1867,32 @@ export function SchedulePaxTab({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Mail className="h-4 w-4 text-primary" />
-              {t({
-                ko: "승무원에게 탑승객 명단 메일 발송",
-                en: "Email Passenger Manifest to Crew",
-              })}
+              {t("schedule.schedule-pax-tab.emailPassengerManifestTo")}
             </DialogTitle>
             <DialogDescription className="space-y-1">
               {isMultiLegMail && (
                 <span className="block font-medium text-foreground">
-                  {t({
-                    ko: `연결된 ${mailLegViews.length}개 구간 통합 — 수신자는 한 통만 받습니다.`,
-                    en: `${mailLegViews.length} connected legs combined — each recipient gets a single email.`,
-                  })}
+                  {t("schedule.schedule-pax-tab.maillegviewscountConnectedLegsCombined", { mailLegViewsCount: mailLegViews.length })}
                 </span>
               )}
               {isCharterMail ? (
                 // 장기전세 — 첨부 없이 양식 내용(비행계획·탑승자 인적사항)을 본문에 싣는다.
                 <span className="block" data-testid="pax-mail-charter-guide">
-                  {t({
-                    ko: "장기전세 양식은 PDF 첨부 없이 명단을 본문에 넣어 발송합니다. 'Gmail 열기' 후 본문을 확인하고 발송하세요.",
-                    en: "For the long-term charter form, the manifest goes in the body instead of a PDF attachment. Open in Gmail, review the body, then send.",
-                  })}
+                  {t("schedule.schedule-pax-tab.forTheLongTerm")}
                 </span>
               ) : (
                 <>
                   <span className="block">
-                    {t({
-                      ko: "Gmail 의 첨부 자동화는 보안상 불가능합니다. 다음 순서로 진행하세요:",
-                      en: "Gmail does not support attachment auto-fill. Follow these steps:",
-                    })}
+                    {t("schedule.schedule-pax-tab.gmailDoesNotSupport")}
                   </span>
                   <span className="block pl-2 text-xs">
-                    {t({
-                      ko: `① 'PDF 다운로드' 클릭 → 양식 PDF 저장 (양식: ${manifestTypeLabel} / ${pdfScopeLabel})`,
-                      en: `① Click 'Download PDF' → save the manifest PDF (form: ${manifestTypeLabel} / ${pdfScopeLabel})`,
-                    })}
+                    {t("schedule.schedule-pax-tab.clickDownloadPdfSave", { manifestTypeLabel, pdfScopeLabel })}
                   </span>
                   <span className="block pl-2 text-xs">
-                    {t({
-                      ko: "② 'Gmail 열기' 클릭 → 본문 prefill 된 작성창 팝업",
-                      en: "② Click 'Open in Gmail' → compose popup with prefilled body",
-                    })}
+                    {t("schedule.schedule-pax-tab.clickOpenInGmail")}
                   </span>
                   <span className="block pl-2 text-xs">
-                    {t({
-                      ko: "③ 다운로드한 PDF 를 Gmail 작성창에 드래그하여 첨부",
-                      en: "③ Drag the downloaded PDF into the Gmail compose window",
-                    })}
+                    {t("schedule.schedule-pax-tab.dragTheDownloadedPdf")}
                   </span>
                 </>
               )}
@@ -2030,10 +1903,7 @@ export function SchedulePaxTab({
             {!mailDataReady && (
               <p className="text-sm text-muted-foreground py-2 flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                {t({
-                  ko: "연결 구간을 불러오는 중...",
-                  en: "Loading connected legs...",
-                })}
+                {t("schedule.schedule-pax-tab.loadingConnectedLegs")}
               </p>
             )}
 
@@ -2041,7 +1911,7 @@ export function SchedulePaxTab({
             {mailDataReady && isMultiLegMail && (
               <div className="space-y-2">
                 <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  {t({ ko: "포함 구간", en: "Included Legs" })}
+                  {t("schedule.schedule-pax-tab.includedLegs")}
                 </Label>
                 <div className="space-y-1.5 rounded-md border border-border p-2">
                   {mailLegViews.map((l) => (
@@ -2083,19 +1953,13 @@ export function SchedulePaxTab({
                           l.passengers.length === 0 && "text-muted-foreground",
                         )}
                       >
-                        {t({
-                          ko: `승객 ${l.passengers.length}`,
-                          en: `PAX ${l.passengers.length}`,
-                        })}
+                        {t("schedule.schedule-pax-tab.paxPassengerscount", { passengersCount: l.passengers.length })}
                       </Badge>
                     </label>
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t({
-                    ko: "현재 열려 있는 구간은 항상 포함됩니다. 체크한 구간의 승무원이 수신자에 자동 반영됩니다.",
-                    en: "The currently open leg is always included. Crew of checked legs are added to recipients automatically.",
-                  })}
+                  {t("schedule.schedule-pax-tab.theCurrentlyOpenLeg")}
                 </p>
               </div>
             )}
@@ -2103,14 +1967,11 @@ export function SchedulePaxTab({
             {/* 수신자 섹션 — 선택 구간 승무원의 합집합 (email 기준 dedupe) */}
             <div className="space-y-2">
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({ ko: "수신자", en: "Recipients" })}
+                {t("schedule.schedule-pax-tab.recipients")}
               </Label>
               {recipientRows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-2">
-                  {t({
-                    ko: "배정된 승무원이 없습니다.",
-                    en: "No crew assigned.",
-                  })}
+                  {t("schedule.schedule-pax-tab.noCrewAssigned_2")}
                 </p>
               ) : (
                 <div className="space-y-1.5 rounded-md border border-border p-2">
@@ -2144,10 +2005,7 @@ export function SchedulePaxTab({
                           <Badge
                             variant="outline"
                             className="text-xs h-5 px-1.5 font-mono shrink-0 bg-accent/40"
-                            title={t({
-                              ko: "배정된 구간",
-                              en: "Assigned legs",
-                            })}
+                            title={t("schedule.schedule-pax-tab.assignedLegs")}
                           >
                             {r.legIndexes.join("·")}
                           </Badge>
@@ -2156,7 +2014,7 @@ export function SchedulePaxTab({
                           {r.name}
                         </span>
                         <span className="text-xs font-mono text-muted-foreground truncate ml-auto">
-                          {r.email || t({ ko: "이메일 없음", en: "no email" })}
+                          {r.email || t("schedule.schedule-pax-tab.noEmail")}
                         </span>
                       </label>
                     );
@@ -2168,10 +2026,7 @@ export function SchedulePaxTab({
             {/* 추가 수신자 — 승무원 외 임의 이메일 기입 */}
             <div className="space-y-2">
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                {t({
-                  ko: "추가 수신자",
-                  en: "Additional Recipients",
-                })}
+                {t("schedule.schedule-pax-tab.additionalRecipients")}
               </Label>
               <div className="flex items-center gap-2">
                 <Input
@@ -2184,10 +2039,7 @@ export function SchedulePaxTab({
                       addExtraEmail();
                     }
                   }}
-                  placeholder={t({
-                    ko: "이메일 입력 후 Enter 또는 추가",
-                    en: "Enter email and press Enter or Add",
-                  })}
+                  placeholder={t("schedule.schedule-pax-tab.enterEmailAndPress")}
                   className="h-8 text-sm flex-1"
                   data-testid="pax-mail-extra-email-input"
                 />
@@ -2199,7 +2051,7 @@ export function SchedulePaxTab({
                   disabled={!extraEmailInput.trim()}
                   data-testid="pax-mail-extra-email-add"
                 >
-                  {t({ ko: "추가", en: "Add" })}
+                  {t("schedule.schedule-pax-tab.add")}
                 </Button>
               </div>
               {extraEmails.length > 0 && (
@@ -2214,7 +2066,7 @@ export function SchedulePaxTab({
                       <button
                         type="button"
                         onClick={() => removeExtraEmail(email)}
-                        aria-label={t({ ko: "제거", en: "Remove" })}
+                        aria-label={t("schedule.schedule-pax-tab.remove")}
                         className="rounded-sm hover:bg-accent p-0.5"
                       >
                         <X className="h-3 w-3" />
@@ -2229,7 +2081,7 @@ export function SchedulePaxTab({
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  {t({ ko: "본문 미리보기", en: "Body Preview" })}
+                  {t("schedule.schedule-pax-tab.bodyPreview")}
                 </Label>
                 <Badge
                   variant="outline"
@@ -2240,18 +2092,12 @@ export function SchedulePaxTab({
                   )}
                   data-testid="pax-mail-url-length"
                 >
-                  {t({
-                    ko: `${mailPayload.urlLength.toLocaleString()} / ${GMAIL_URL_WARN_LEN.toLocaleString()}자`,
-                    en: `${mailPayload.urlLength.toLocaleString()} / ${GMAIL_URL_WARN_LEN.toLocaleString()} chars`,
-                  })}
+                  {t("schedule.schedule-pax-tab.pP2Chars", { p: mailPayload.urlLength.toLocaleString(), p2: GMAIL_URL_WARN_LEN.toLocaleString() })}
                 </Badge>
               </div>
               {mailPayload.summarized && (
                 <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-                  {t({
-                    ko: "구간이 많아 본문에는 여정 요약만 넣었습니다. 상세 명단은 첨부 PDF 를 확인하세요.",
-                    en: "Too many legs for one compose URL — the body carries the itinerary summary only. See the attached PDF for the full manifests.",
-                  })}
+                  {t("schedule.schedule-pax-tab.tooManyLegsFor")}
                 </div>
               )}
               <Textarea
@@ -2262,10 +2108,7 @@ export function SchedulePaxTab({
                 data-testid="pax-mail-body-preview"
               />
               <p className="text-xs text-muted-foreground">
-                {t({
-                  ko: "본문은 Gmail 작성창에서 발송 전 자유롭게 수정할 수 있습니다.",
-                  en: "You can edit the body freely in the Gmail compose window before sending.",
-                })}
+                {t("schedule.schedule-pax-tab.youCanEditThe")}
               </p>
             </div>
           </div>
@@ -2280,20 +2123,14 @@ export function SchedulePaxTab({
                 disabled={isGeneratingPdf}
                 data-testid="pax-mail-download-pdf"
                 className="sm:mr-auto"
-                title={t({
-                  ko: `양식 PDF 다운로드 (① 단계) — 양식: ${manifestTypeLabel} / ${pdfScopeLabel}`,
-                  en: `Download manifest PDF (step ①) — form: ${manifestTypeLabel} / ${pdfScopeLabel}`,
-                })}
+                title={t("schedule.schedule-pax-tab.downloadManifestPdfStep", { manifestTypeLabel, pdfScopeLabel })}
               >
                 {isGeneratingPdf ? (
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
                 ) : (
                   <Printer className="mr-1.5 h-4 w-4" />
                 )}
-                {t({
-                  ko: `① PDF 다운로드 (${manifestTypeLabel})`,
-                  en: `① Download PDF (${manifestTypeLabel})`,
-                })}
+                {t("schedule.schedule-pax-tab.downloadPdfManifesttypelabel", { manifestTypeLabel })}
               </Button>
             )}
             <Button
@@ -2302,13 +2139,10 @@ export function SchedulePaxTab({
               onClick={handleCopyBody}
               data-testid="pax-mail-copy-body"
               className={cn(isCharterMail && "sm:mr-auto")}
-              title={t({
-                ko: "본문을 클립보드에 복사 (Gmail 이 본문을 잘랐을 때 붙여넣기)",
-                en: "Copy the body to the clipboard (paste it if Gmail truncates it)",
-              })}
+              title={t("schedule.schedule-pax-tab.copyTheBodyTo")}
             >
               <Copy className="mr-1.5 h-4 w-4" />
-              {t({ ko: "본문 복사", en: "Copy Body" })}
+              {t("schedule.schedule-pax-tab.copyBody")}
             </Button>
             <Button
               type="button"
@@ -2326,23 +2160,14 @@ export function SchedulePaxTab({
               data-testid="pax-send-mail-confirm"
               title={
                 mailSelectablePaxTotal === 0
-                  ? t({
-                      ko: "선택 가능한 구간에 배정된 탑승객이 없습니다",
-                      en: "No passengers assigned across the selectable legs",
-                    })
+                  ? t("schedule.schedule-pax-tab.noPassengersAssignedAcross")
                   : undefined
               }
             >
               <Mail className="mr-1.5 h-4 w-4" />
               {isCharterMail
-                ? t({
-                    ko: `Gmail 열기 (${mailRecipients.length})`,
-                    en: `Open in Gmail (${mailRecipients.length})`,
-                  })
-                : t({
-                    ko: `② Gmail 열기 (${mailRecipients.length})`,
-                    en: `② Open in Gmail (${mailRecipients.length})`,
-                  })}
+                ? t("schedule.schedule-pax-tab.openInGmailMailrecipientscount", { mailRecipientsCount: mailRecipients.length })
+                : t("schedule.schedule-pax-tab.openInGmailMailrecipientscount_2", { mailRecipientsCount: mailRecipients.length })}
             </Button>
           </DialogFooter>
         </DialogContent>

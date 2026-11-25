@@ -11,6 +11,7 @@ import {
 } from "@react-pdf/renderer";
 import type { AircraftVariant } from "@/lib/wb-aircraft-data";
 import type { WbResult } from "@/lib/wb-calculator";
+import { translate } from "@/lib/i18n";
 import {
   CgEnvelopePdfChart,
   WeightBreakdownPdfChart,
@@ -27,7 +28,7 @@ Font.register({
 // CJK(한글) 만 글자 단위 split → 좁은 컬럼에서 한글 wrap 회피.
 // 영문/숫자/하이픈 단어("SCH-2026-001" 등) 는 단어 통째로 유지 → 작은 폭에서 글자별 wrap 방지.
 Font.registerHyphenationCallback((word) => {
-  if (/[ㄱ-힝]/.test(word)) return Array.from(word);
+  if (/[ㄱ-힝぀-ヿ一-鿿]/.test(word)) return Array.from(word);
   return [word];
 });
 
@@ -329,7 +330,7 @@ export function WbManifestPdfDocument(props: WbManifestPdfDocumentProps) {
           <Text style={styles.sectionTitle}>기체 정보</Text>
           <View style={styles.infoGrid}>
             <InfoField label="등록기호" value={variant.regMark} />
-            <InfoField label="구성" value={variant.variantLabel.ko} />
+            <InfoField label="구성" value={translate("ko", variant.variantLabel)} />
             <InfoField label="비행일" value={flightDate} />
             <InfoField
               label="계절 (인당 중량)"
@@ -388,7 +389,7 @@ export function WbManifestPdfDocument(props: WbManifestPdfDocumentProps) {
                     { flex: 1, fontWeight: weight },
                   ]}
                 >
-                  {row.label.ko}
+                  {translate("ko", row.label)}
                 </Text>
                 <Text
                   style={[styles.td, styles.tdRight, { width: TABLE_COL.qty }]}

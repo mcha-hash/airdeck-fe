@@ -96,7 +96,7 @@ export function ToastHistoryPopover() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={t({ ko: "알림 기록", en: "Notification history" })}
+          aria-label={t("layout.toast-history-popover.notificationHistory")}
           className={cn(
             "relative",
             open && "bg-primary/10 text-primary hover:bg-primary/15"
@@ -126,7 +126,7 @@ export function ToastHistoryPopover() {
           <div className="flex items-center gap-2">
             <Bell className="h-4 w-4 text-primary" />
             <h3 className="text-sm font-semibold">
-              {t({ ko: "알림 기록", en: "Notifications" })}
+              {t("layout.toast-history-popover.notifications")}
             </h3>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -144,19 +144,13 @@ export function ToastHistoryPopover() {
               >
                 <div className="space-y-1">
                   <p className="font-semibold">
-                    {t({ ko: "알림 보관 정책", en: "Retention policy" })}
+                    {t("layout.toast-history-popover.retentionPolicy")}
                   </p>
                   <p className="text-xs opacity-80">
-                    {t({
-                      ko: "사용자별 최근 50개까지 보관",
-                      en: "Keeps up to 50 recent entries per user",
-                    })}
+                    {t("layout.toast-history-popover.keepsUpTo50")}
                   </p>
                   <p className="text-xs opacity-70">
-                    {t({
-                      ko: "탭을 닫으면 모두 삭제됩니다",
-                      en: "Cleared when the tab is closed",
-                    })}
+                    {t("layout.toast-history-popover.clearedWhenTheTab")}
                   </p>
                 </div>
               </TooltipContent>
@@ -168,8 +162,8 @@ export function ToastHistoryPopover() {
               size="icon"
               className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
               onClick={clear}
-              aria-label={t({ ko: "알림 기록 비우기", en: "Clear notifications" })}
-              title={t({ ko: "비우기", en: "Clear" })}
+              aria-label={t("layout.toast-history-popover.clearNotifications")}
+              title={t("layout.toast-history-popover.clear")}
               data-testid="toast-history-popover-clear"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -186,10 +180,7 @@ export function ToastHistoryPopover() {
             >
               <Bell className="h-8 w-8 opacity-40 mb-2" />
               <p className="text-xs">
-                {t({
-                  ko: "최근 알림이 없습니다.",
-                  en: "No recent notifications.",
-                })}
+                {t("layout.toast-history-popover.noRecentNotifications")}
               </p>
             </div>
           ) : (
@@ -231,7 +222,7 @@ export function ToastHistoryPopover() {
                         {isNew && (
                           <span
                             className="mt-1 h-1.5 w-1.5 rounded-full bg-info flex-none"
-                            aria-label="new"
+                            aria-label={t("layout.toast-history-popover.new")}
                           />
                         )}
                       </div>
@@ -246,10 +237,7 @@ export function ToastHistoryPopover() {
         {/* 푸터 */}
         {total > 0 && (
           <div className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-            {t({
-              ko: `전체 ${total}건 · 스크롤로 전체 알림 확인`,
-              en: `${total} total · scroll to view all`,
-            })}
+            {t("layout.toast-history-popover.totalTotalScrollTo", { total })}
           </div>
         )}
       </PopoverContent>

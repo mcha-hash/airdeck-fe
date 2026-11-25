@@ -1,5 +1,6 @@
 "use client";
 
+import { LOCALE_BY_LANG } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/lib/navigation";
 import { Clock, LogIn, RotateCw } from "lucide-react";
@@ -16,7 +17,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useLanguage } from "@/components/layout/language-provider";
+import { useLanguage, type Lang } from "@/components/layout/language-provider";
 
 // 만료 1분 전부터 백그라운드 자동 갱신 시도. 같은 만료 시각에 대해 1회만 호출.
 const PROACTIVE_REFRESH_THRESHOLD_MS = 60_000;
@@ -28,12 +29,12 @@ function formatRemaining(ms: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-function formatExpiresAt(epochMs: number): string {
-  return new Date(epochMs).toLocaleTimeString("ko-KR");
+function formatExpiresAt(epochMs: number, lang: Lang): string {
+  return new Date(epochMs).toLocaleTimeString(LOCALE_BY_LANG[lang]);
 }
 
 export function SessionCountdown() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const router = useRouter();
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
@@ -73,9 +74,9 @@ export function SessionCountdown() {
     setIsRefreshing(true);
     try {
       await refreshSession();
-      toast.success(t({ ko: "세션이 연장되었습니다.", en: "Session extended." }));
+      toast.success(t("layout.session-countdown.sessionExtended"));
     } catch {
-      toast.error(t({ ko: "세션이 만료되었습니다. 다시 로그인해 주세요.", en: "Session expired. Please log in again." }));
+      toast.error(t("layout.session-countdown.sessionExpiredPleaseLog"));
       clearSessionExpiresAt();
       router.replace("/login");
     } finally {
@@ -109,8 +110,8 @@ export function SessionCountdown() {
           disabled={isRefreshing}
           aria-label={
             isExpired
-              ? t({ ko: "세션 만료 — 클릭하면 로그인 페이지로 이동", en: "Session expired — click to go to the login page" })
-              : t({ ko: "세션 남은 시간 (클릭하면 연장)", en: "Session time remaining (click to extend)" })
+              ? t("layout.session-countdown.sessionExpiredClickTo")
+              : t("layout.session-countdown.sessionTimeRemainingClick")
           }
           className={cn(
             "inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 h-9 text-xs font-mono tabular-nums transition-colors",
@@ -127,7 +128,7 @@ export function SessionCountdown() {
             <Clock className="h-4 w-4 shrink-0" />
           )}
           <span className="hidden sm:inline">
-            {isExpired ? t({ ko: "재로그인", en: "Re-login" }) : formatRemaining(remainingMs)}
+            {isExpired ? t("layout.session-countdown.reLogin") : formatRemaining(remainingMs)}
           </span>
         </button>
       </TooltipTrigger>
@@ -139,23 +140,23 @@ export function SessionCountdown() {
         <div className="space-y-1">
           <p className="font-semibold">
             {isExpired
-              ? t({ ko: "세션이 만료되었습니다", en: "Session expired" })
+              ? t("layout.session-countdown.sessionExpired")
               : isWarning
-                ? t({ ko: "세션 만료 임박", en: "Session expiring soon" })
-                : t({ ko: "세션 활성", en: "Session active" })}
+                ? t("layout.session-countdown.sessionExpiringSoon")
+                : t("layout.session-countdown.sessionActive")}
           </p>
           {!isExpired && (
             <p className="text-xs opacity-80">
-              {t({ ko: "남은 시간", en: "Time remaining" })}: {formatRemaining(remainingMs)}
+              {t("layout.session-countdown.timeRemaining")}: {formatRemaining(remainingMs)}
             </p>
           )}
           <p className="text-xs opacity-70">
-            {t({ ko: "만료 시각", en: "Expires at" })}: {formatExpiresAt(expiresAt)}
+            {t("layout.session-countdown.expiresAt")}: {formatExpiresAt(expiresAt, lang)}
           </p>
           <p className="text-xs opacity-70">
             {isExpired
-              ? t({ ko: "클릭 시 로그인 페이지로 이동", en: "Click to go to the login page" })
-              : t({ ko: "만료 1분 전 자동 갱신 / 클릭 시 즉시 연장", en: "Auto-refresh 1 min before expiry / click to extend now" })}
+              ? t("layout.session-countdown.clickToGoTo")
+              : t("layout.session-countdown.autoRefresh1Min")}
           </p>
         </div>
       </TooltipContent>

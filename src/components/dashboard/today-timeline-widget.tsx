@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import { useState } from "react";
 import Link from "@/components/common/link";
 import { GanttChartSquare, TableOfContents } from "lucide-react";
@@ -38,29 +39,17 @@ import {
   type Airport,
 } from "./today-weather-strip";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 type ViewMode = "timeline" | "grid";
 
-const TITLE: LangMap = { ko: "운항 타임라인", en: "Flight Timeline" };
-const EMPTY: LangMap = {
-  ko: "당일 운항이 없습니다",
-  en: "No flights today",
-};
-const ERROR: LangMap = {
-  ko: "운항 정보를 불러올 수 없습니다",
-  en: "Failed to load flights",
-};
-const RANGE_HINT: LangMap = {
-  ko: "06:00 – 22:00 (Asia/Seoul)",
-  en: "06:00 – 22:00 (Asia/Seoul)",
-};
-const NIGHT_PREFIX: LangMap = { ko: "야간 운항", en: "Night flights" };
-const NIGHT_SUFFIX: LangMap = {
-  ko: "건 — Schedule 페이지에서 확인",
-  en: "— see Schedule page",
-};
-const VIEW_TIMELINE: LangMap = { ko: "타임라인", en: "Timeline" };
-const VIEW_GRID: LangMap = { ko: "그리드", en: "Grid" };
+const TITLE: LangMap = { key: "dashboard.today-timeline-widget.title" };
+const EMPTY: LangMap = { key: "dashboard.today-timeline-widget.empty" };
+const ERROR: LangMap = { key: "dashboard.today-timeline-widget.error" };
+const RANGE_HINT: LangMap = { key: "dashboard.today-timeline-widget.rangeHint" };
+const NIGHT_PREFIX: LangMap = { key: "dashboard.today-timeline-widget.nightPrefix" };
+const NIGHT_SUFFIX: LangMap = { key: "dashboard.today-timeline-widget.nightSuffix" };
+const VIEW_TIMELINE: LangMap = { key: "dashboard.today-timeline-widget.viewTimeline" };
+const VIEW_GRID: LangMap = { key: "dashboard.today-timeline-widget.viewGrid" };
 
 const TIMELINE_START_MIN = TIMELINE_START_HOUR * 60;
 const TIMELINE_END_MIN = TIMELINE_END_HOUR * 60;

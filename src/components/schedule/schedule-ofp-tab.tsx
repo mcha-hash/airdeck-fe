@@ -70,7 +70,7 @@ interface Props {
 }
 
 export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // 자동 채우기 source — schedule. tripId 있으면 그 날 같은 트립 스케줄 전체 조회.
   const scheduleQuery = useScheduleDetail(scheduleId);
@@ -156,7 +156,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
   let result: { legs: OfpLegResult[] } | null = null;
   let calcError: string | null = null;
   try {
-    result = draft ? calculateOfp(draftToCalcInput(draft)) : null;
+    result = draft ? calculateOfp(draftToCalcInput(draft, lang), lang) : null;
   } catch (e) {
     calcError = e instanceof Error ? e.message : String(e);
   }
@@ -205,10 +205,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
     if (!copied) return;
     setDraft(copied);
     toast.success(
-      t({
-        ko: `이전 OFP(${prev.members?.[0]?.flightDate ?? ""})의 거리·급유·고도·GS·TAXI를 불러왔습니다.`,
-        en: `Loaded distance, fuel, altitude, GS and taxi from a previous OFP (${prev.members?.[0]?.flightDate ?? ""}).`,
-      }),
+      t("schedule.schedule-ofp-tab.loadedDistanceFuelAltitude", { p: prev.members?.[0]?.flightDate ?? "" }),
     );
   };
 
@@ -218,7 +215,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
     try {
       await confirmOfp.mutateAsync({ ofpId, previewUrl });
       toast.success(
-        t({ ko: "OFP 확정 저장 완료", en: "OFP confirmed and saved" }),
+        t("schedule.schedule-ofp-tab.ofpConfirmedAndSaved"),
       );
       // 입력값 저장 — 다음에 이 탭을 열거나 '이전 OFP 불러오기' 할 때의 원천.
       // 확정 때만 저장한다 (PDF 작성마다 저장하면 버전이 쌓인다).
@@ -227,10 +224,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
       } catch (err) {
         console.error(err);
         toast.warning(
-          t({
-            ko: "OFP 입력값을 저장하지 못했습니다. PDF는 확정되었습니다.",
-            en: "Could not save OFP inputs. The PDF was confirmed.",
-          }),
+          t("schedule.schedule-ofp-tab.couldNotSaveOfp"),
         );
       }
       setRejectReason("");
@@ -248,7 +242,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
     if (!ofpId || !rejectReason.trim()) return;
     try {
       await rejectOfp.mutateAsync({ ofpId, reason: rejectReason.trim() });
-      toast.success(t({ ko: "OFP 반려 처리 완료", en: "OFP rejected" }));
+      toast.success(t("schedule.schedule-ofp-tab.ofpRejected"));
       setRejectReason("");
       setPreviewReady(false);
       setPreviewUrl(null);
@@ -277,18 +271,15 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
             >
               <Check className="h-3.5 w-3.5" />
               {legs.length > 1
-                ? t({ ko: "연결편 확정됨", en: "Trip confirmed" })
-                : t({ ko: "OFP 생성됨", en: "OFP created" })}
+                ? t("schedule.schedule-ofp-tab.tripConfirmed")
+                : t("schedule.schedule-ofp-tab.ofpCreated")}
               <span className="font-mono text-info/70">
                 #{ofpId.slice(0, 8)}
               </span>
             </Badge>
           ) : (
             <span className="text-xs text-muted-foreground">
-              {t({
-                ko: "단독 운항 — 'PDF 작성' 시 OFP가 생성됩니다",
-                en: "Single flight — an OFP is created when you author the PDF",
-              })}
+              {t("schedule.schedule-ofp-tab.singleFlightAnOfp")}
             </span>
           )}
           {ofp?.rejectedAt && (
@@ -299,12 +290,12 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                   className="gap-1 bg-destructive/10 text-destructive border-destructive/30"
                 >
                   <XCircle className="h-3 w-3" />
-                  {t({ ko: "반려됨", en: "Rejected" })}
+                  {t("schedule.schedule-ofp-tab.rejected")}
                 </Badge>
               </TooltipTrigger>
               <TooltipContent {...tip}>
                 {ofp.rejectReason ||
-                  t({ ko: "반려 사유 없음", en: "No reason provided" })}
+                  t("schedule.schedule-ofp-tab.noReasonProvided")}
               </TooltipContent>
             </Tooltip>
           )}
@@ -316,14 +307,11 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                   className="gap-1 bg-destructive/10 text-destructive border-destructive/30"
                 >
                   <AlertTriangle className="h-3 w-3" />
-                  {t({ ko: "혼합 기체", en: "Mixed aircraft" })}
+                  {t("schedule.schedule-ofp-tab.mixedAircraft")}
                 </Badge>
               </TooltipTrigger>
               <TooltipContent {...tip}>
-                {t({
-                  ko: "선택한 스케줄의 기체가 서로 다릅니다. OFP는 단일 기체만 지원합니다.",
-                  en: "Selected schedules use different aircraft. An OFP covers a single aircraft.",
-                })}
+                {t("schedule.schedule-ofp-tab.selectedSchedulesUseDifferent")}
               </TooltipContent>
             </Tooltip>
           )}
@@ -335,14 +323,11 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                   className="gap-1 bg-destructive/10 text-destructive border-destructive/30"
                 >
                   <AlertTriangle className="h-3 w-3" />
-                  {t({ ko: "기체 제원 미등록", en: "Aircraft spec missing" })}
+                  {t("schedule.schedule-ofp-tab.aircraftSpecMissing")}
                 </Badge>
               </TooltipTrigger>
               <TooltipContent {...tip}>
-                {t({
-                  ko: `${draft?.regMark || "등록기호 없음"}의 제원(자체중량·최대이륙중량)이 기체 관리에 등록되어 있지 않습니다. 기체 정보를 입력한 뒤 다시 시도하세요.`,
-                  en: `Specs (empty weight / max takeoff weight) for ${draft?.regMark || "unregistered"} are not registered in fleet management. Enter the aircraft details and try again.`,
-                })}
+                {t("schedule.schedule-ofp-tab.specsEmptyWeightMax", { regMark: draft?.regMark || t("schedule.schedule-ofp-tab.unregistered") })}
               </TooltipContent>
             </Tooltip>
           )}
@@ -365,20 +350,11 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                 isEmptyState ||
                 !draft;
               const reason = mixedAircraft
-                ? t({
-                    ko: "기체가 서로 다른 스케줄이 섞여 있습니다. OFP는 단일 기체만 지원합니다.",
-                    en: "Selected schedules use different aircraft. An OFP covers a single aircraft.",
-                  })
+                ? t("schedule.schedule-ofp-tab.selectedSchedulesUseDifferent_2")
                 : specMissing
-                  ? t({
-                      ko: "기체 제원이 미등록되어 생성할 수 없습니다.",
-                      en: "Cannot generate: aircraft spec is not registered.",
-                    })
+                  ? t("schedule.schedule-ofp-tab.cannotGenerateAircraftSpec")
                   : calcError
-                    ? t({
-                        ko: "계산 오류로 생성할 수 없습니다.",
-                        en: "Cannot generate due to a calculation error.",
-                      })
+                    ? t("schedule.schedule-ofp-tab.cannotGenerateDueTo")
                     : null;
               const btn = (
                 <Button
@@ -391,7 +367,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                   data-testid="ofp-pdf-button"
                 >
                   <FileText className="mr-1.5 h-4 w-4" />
-                  {t({ ko: "PDF 작성", en: "Create PDF" })}
+                  {t("schedule.schedule-ofp-tab.createPdf")}
                 </Button>
               );
               // disabled 버튼은 hover 이벤트가 없어 span 으로 감싸 사유 툴팁 노출.
@@ -422,11 +398,8 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                     <Eye className="h-4 w-4 text-muted-foreground" />
                     <span>
                       {savedListQuery.isPending
-                        ? t({ ko: "저장본…", en: "Saved…" })
-                        : t({
-                            ko: `저장본 (${savedDocs.length})`,
-                            en: `Saved (${savedDocs.length})`,
-                          })}
+                        ? t("schedule.schedule-ofp-tab.saved")
+                        : t("schedule.schedule-ofp-tab.savedSaveddocscount", { savedDocsCount: savedDocs.length })}
                     </span>
                     <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                   </Button>
@@ -442,14 +415,11 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                     </p>
                   ) : savedListQuery.isError ? (
                     <p className="text-xs text-destructive px-2 py-1">
-                      {t({
-                        ko: "이력을 불러오지 못했습니다.",
-                        en: "Failed to load history.",
-                      })}
+                      {t("schedule.schedule-ofp-tab.failedToLoadHistory")}
                     </p>
                   ) : savedDocs.length === 0 ? (
                     <p className="text-xs text-muted-foreground px-2 py-1">
-                      {t({ ko: "저장된 PDF가 없습니다.", en: "No saved PDFs." })}
+                      {t("schedule.schedule-ofp-tab.noSavedPdfs")}
                     </p>
                   ) : (
                     savedDocs.map((doc) => (
@@ -485,7 +455,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                               setSavedVersion(doc.version);
                               setSavedOpen(true);
                             }}
-                            aria-label={t({ ko: "보기", en: "View" })}
+                            aria-label={t("schedule.schedule-ofp-tab.view")}
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </Button>
@@ -552,7 +522,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
               </div>
             ))}
             <span className="text-xs text-muted-foreground/60">
-              {t({ ko: "kg · NM · min · ft", en: "kg · NM · min · ft" })}
+              {t("schedule.schedule-ofp-tab.kgNmMinFt")}
             </span>
           </div>
         )}
@@ -579,11 +549,8 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
             setRejectReason("");
           }
         }}
-        title={t({ ko: "운항계획서 (OFP)", en: "Operational Flight Plan" })}
-        description={t({
-          ko: "서버가 렌더한 미리보기입니다. 확정하면 문서로 저장되고, 반려하면 폐기됩니다.",
-          en: "Server-rendered preview. Confirm to save as a document, or reject to discard.",
-        })}
+        title={t("schedule.schedule-ofp-tab.operationalFlightPlan")}
+        description={t("schedule.schedule-ofp-tab.serverRenderedPreviewConfirm")}
         // 서버 렌더: POST /pdf 로 header+legs+results 전송 → { previewUrl } 수신(temp 보관) →
         // previewUrl 을 blob 으로 받아 뷰어에 표시. previewUrl 은 확정 body 에 재사용.
         // 단독 운항으로 아직 OFP 가 없으면 확정 없이 1-leg OFP 를 즉석 생성해 ofpId 를 확보한다.
@@ -598,7 +565,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
             id = created.id ?? undefined;
             if (!id) {
               throw new Error(
-                t({ ko: "OFP 생성에 실패했습니다.", en: "Failed to create OFP." }),
+                t("schedule.schedule-ofp-tab.failedToCreateOfp"),
               );
             }
             // 방금 만든 OFP 를 현재 입력값과 함께 캐시에 넣어 둔다. 비워 두면 조회가 끝날 때
@@ -609,7 +576,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
             });
             setCreatedOfpId(id);
           }
-          const calc = calculateOfp(draftToCalcInput(draft!));
+          const calc = calculateOfp(draftToCalcInput(draft!, lang), lang);
           const body = buildOfpPdfRequest(draft!, calc, {
             ofpNo: ofp?.ofpNo,
             revision: ofp?.revision,
@@ -619,10 +586,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
           const preview = await createOfpPdfPreview(id, body);
           if (!preview.previewUrl) {
             throw new Error(
-              t({
-                ko: "미리보기 링크를 받지 못했습니다.",
-                en: "No preview link returned.",
-              }),
+              t("schedule.schedule-ofp-tab.noPreviewLinkReturned"),
             );
           }
           const blob = await fetchOfpPdfPreviewBlob(preview.previewUrl);
@@ -637,13 +601,10 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
           <div className="flex flex-col gap-4">
             <div className="space-y-2">
               <p className="text-sm font-semibold text-foreground">
-                {t({ ko: "확정", en: "Confirm" })}
+                {t("schedule.schedule-ofp-tab.confirm")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t({
-                  ko: "미리보기된 PDF를 문서로 저장합니다 (버전 추가).",
-                  en: "Save the previewed PDF as a document (new version).",
-                })}
+                {t("schedule.schedule-ofp-tab.saveThePreviewedPdf")}
               </p>
               <Button
                 type="button"
@@ -657,21 +618,18 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                 ) : (
                   <Check className="mr-1.5 h-4 w-4" />
                 )}
-                {t({ ko: "확정 저장", en: "Confirm & save" })}
+                {t("schedule.schedule-ofp-tab.confirmSave")}
               </Button>
             </div>
             <div className="space-y-2 border-t border-border pt-4">
               <p className="text-sm font-semibold text-foreground">
-                {t({ ko: "반려", en: "Reject" })}
+                {t("schedule.schedule-ofp-tab.reject")}
               </p>
               <Textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 rows={4}
-                placeholder={t({
-                  ko: "반려 사유를 입력하세요",
-                  en: "Enter a reason for rejection",
-                })}
+                placeholder={t("schedule.schedule-ofp-tab.enterAReasonFor")}
                 disabled={pdfBusy}
                 data-testid="ofp-pdf-reject-reason"
               />
@@ -688,7 +646,7 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
                 ) : (
                   <XCircle className="mr-1.5 h-4 w-4" />
                 )}
-                {t({ ko: "반려", en: "Reject" })}
+                {t("schedule.schedule-ofp-tab.reject")}
               </Button>
             </div>
           </div>
@@ -703,16 +661,10 @@ export function ScheduleOfpTab({ scheduleId, readOnly = false }: Props) {
         }}
         title={
           savedVersion != null
-            ? t({
-                ko: `OFP 저장본 (rev ${savedVersion})`,
-                en: `Saved OFP (rev ${savedVersion})`,
-              })
-            : t({ ko: "OFP 저장본", en: "Saved OFP" })
+            ? t("schedule.schedule-ofp-tab.savedOfpRevSavedversion", { savedVersion })
+            : t("schedule.schedule-ofp-tab.savedOfp")
         }
-        description={t({
-          ko: "확정·저장된 PDF 저장본입니다.",
-          en: "A confirmed and saved PDF.",
-        })}
+        description={t("schedule.schedule-ofp-tab.aConfirmedAndSaved")}
         // 이력에서 고른 버전(savedVersion) 을 열람. 미지정이면 최신본.
         generateBlob={async () =>
           apiClient.getBlob(`/api/v1/documents/ofp/${ofpId}/file`, {

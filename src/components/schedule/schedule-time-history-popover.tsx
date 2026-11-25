@@ -123,10 +123,10 @@ export function ScheduleTimeHistoryPopover({
           className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
           disabled={!scheduleId}
           data-testid={testId}
-          title={t({ ko: "입력 이력 보기", en: "View input history" })}
+          title={t("schedule.schedule-time-history-popover.viewInputHistory")}
         >
           <History className="h-3.5 w-3.5" />
-          {t({ ko: "입력 이력", en: "History" })}
+          {t("schedule.schedule-time-history-popover.history")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -140,14 +140,11 @@ export function ScheduleTimeHistoryPopover({
           </p>
         ) : query.isError ? (
           <p className="px-2 py-1 text-xs text-muted-foreground">
-            {t({
-              ko: "입력 이력을 볼 수 없습니다.",
-              en: "Input history is unavailable.",
-            })}
+            {t("schedule.schedule-time-history-popover.inputHistoryIsUnavailable")}
           </p>
         ) : rows.length === 0 ? (
           <p className="px-2 py-1 text-xs text-muted-foreground">
-            {t({ ko: "입력 이력이 없습니다.", en: "No input history." })}
+            {t("schedule.schedule-time-history-popover.noInputHistory")}
           </p>
         ) : (
           <ScrollArea className="max-h-72">
@@ -180,7 +177,7 @@ export function ScheduleTimeHistoryPopover({
                         </Badge>
                         {c.prev === undefined ? (
                           <span className="text-muted-foreground">
-                            {t({ ko: "신규", en: "New" })}
+                            {t("schedule.schedule-time-history-popover.new")}
                           </span>
                         ) : (
                           <>

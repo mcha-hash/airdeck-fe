@@ -1,9 +1,10 @@
+import type { Msg } from "@/lib/i18n";
 import type { DutyLimit } from "@/services/crew";
 
 // 근무/승무 법정 누적 한도(FOM 2.8.1) 파생 로직 — 대시보드 집계 + 상세 섹션 공용.
 // 원자료: BE DutyLimitResponse(items[]: category×window 별 used/limit/remaining/exceeded).
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 // 잔여 비율이 이 값 이하이면 "임박"(WARNING). 초과는 BE exceeded 플래그가 우선.
 export const DUTY_LIMIT_WARN_REMAINING_RATIO = 0.1;
@@ -118,6 +119,6 @@ export function bucketDutyLimit(
 }
 
 export const DUTY_LIMIT_STATUS_LABEL: Record<DutyLimitStatus, LangMap> = {
-  EXCEEDED: { ko: "초과", en: "Exceeded" },
-  WARNING: { ko: "임박", en: "Near" },
+  EXCEEDED: { key: "lib.crew-duty-limit.exceeded" },
+  WARNING: { key: "lib.crew-duty-limit.warning" },
 };

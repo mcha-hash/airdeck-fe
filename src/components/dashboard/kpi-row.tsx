@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -66,47 +67,29 @@ import {
 import { StatusBadge } from "@/components/common/status-badge";
 import { CURRENCY_STATUS } from "@/lib/status";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 const LABEL = {
-  todayProgress: { ko: "오늘 운항 진행", en: "Today Progress" } satisfies LangMap,
-  nextEtd: { ko: "다음 출발", en: "Next ETD" } satisfies LangMap,
-  fleet: { ko: "항공기 가용", en: "Fleet Available" } satisfies LangMap,
-  reservations: {
-    ko: "활성 예약",
-    en: "Active Reservations",
-  } satisfies LangMap,
-  aircraftExpiry: {
-    ko: "기체 만료 임박",
-    en: "Aircraft Expiry",
-  } satisfies LangMap,
-  crewExpiry: {
-    ko: "면허·신검 만료 임박",
-    en: "Crew Cert Expiry",
-  } satisfies LangMap,
-  clearanceExpiry: {
-    ko: "허가 만료 임박",
-    en: "Permit Expiry",
-  } satisfies LangMap,
-  currencyAttention: {
-    ko: "자격유지 주의",
-    en: "Currency Attention",
-  } satisfies LangMap,
-  dutyLimit: {
-    ko: "근무시간 한도",
-    en: "Duty Limits",
-  } satisfies LangMap,
-  todayTip:           { ko: "오늘 운항 일정으로 이동", en: "Go to today's schedule" } satisfies LangMap,
-  nextEtdTip:         { ko: "다음 출발 스케줄 열기",    en: "Open next departure" } satisfies LangMap,
-  fleetTip:           { ko: "기체 관리로 이동",         en: "Go to fleet" } satisfies LangMap,
-  reservationsTip:    { ko: "예약 목록으로 이동",       en: "Go to reservations" } satisfies LangMap,
-  aircraftExpiryTip:  { ko: "만료 임박 기체 보기",      en: "Show expiring aircraft" } satisfies LangMap,
-  crewExpiryTip:      { ko: "만료 임박 면허·신검 보기", en: "Show expiring crew certs" } satisfies LangMap,
-  clearanceExpiryTip: { ko: "만료 임박 허가 보기", en: "Show expiring permits" } satisfies LangMap,
-  currencyAttentionTip: { ko: "자격유지 임박·만료 승무원 보기", en: "Show crew with currency issues" } satisfies LangMap,
-  dutyLimitTip:       { ko: "근무·승무 시간 한도 초과·임박 승무원 보기", en: "Show crew near/over duty limits" } satisfies LangMap,
-  crewTip:            { ko: "승무원 관리로 이동",       en: "Go to crew" } satisfies LangMap,
-  clearanceTip:       { ko: "헬리포트 관리로 이동",     en: "Go to heliports" } satisfies LangMap,
+  todayProgress: { key: "dashboard.kpi-row.todayProgress" } satisfies LangMap,
+  nextEtd: { key: "dashboard.kpi-row.nextEtd" } satisfies LangMap,
+  fleet: { key: "dashboard.kpi-row.fleetAvailable" } satisfies LangMap,
+  reservations: { key: "dashboard.kpi-row.activeReservations" } satisfies LangMap,
+  aircraftExpiry: { key: "dashboard.kpi-row.aircraftExpiry" } satisfies LangMap,
+  crewExpiry: { key: "dashboard.kpi-row.crewCertExpiry" } satisfies LangMap,
+  clearanceExpiry: { key: "dashboard.kpi-row.permitExpiry" } satisfies LangMap,
+  currencyAttention: { key: "dashboard.kpi-row.currencyAttention" } satisfies LangMap,
+  dutyLimit: { key: "dashboard.kpi-row.dutyLimits" } satisfies LangMap,
+  todayTip:           { key: "dashboard.kpi-row.goToTodayS" } satisfies LangMap,
+  nextEtdTip:         { key: "dashboard.kpi-row.openNextDeparture" } satisfies LangMap,
+  fleetTip:           { key: "dashboard.kpi-row.goToFleet" } satisfies LangMap,
+  reservationsTip:    { key: "dashboard.kpi-row.goToReservations" } satisfies LangMap,
+  aircraftExpiryTip:  { key: "dashboard.kpi-row.showExpiringAircraft" } satisfies LangMap,
+  crewExpiryTip:      { key: "dashboard.kpi-row.showExpiringCrewCerts" } satisfies LangMap,
+  clearanceExpiryTip: { key: "dashboard.kpi-row.showExpiringPermits" } satisfies LangMap,
+  currencyAttentionTip: { key: "dashboard.kpi-row.showCrewWithCurrency" } satisfies LangMap,
+  dutyLimitTip:       { key: "dashboard.kpi-row.showCrewNearOver" } satisfies LangMap,
+  crewTip:            { key: "dashboard.kpi-row.goToCrew" } satisfies LangMap,
+  clearanceTip:       { key: "dashboard.kpi-row.goToHeliports" } satisfies LangMap,
 };
 
 const SCHEDULE_TODO = new Set(["PENDING", "PLANNED", "CONFIRMED"]);
@@ -367,56 +350,53 @@ export function KpiRow() {
       ? ("success" as const)
       : ("default" as const);
 
-  // ─── Hint 문자열 ───
-  const todayHint = (lang: "ko" | "en"): string =>
+  // ─── Hint 문구 (Msg: 키 + params) ───
+  const todayHint: Msg =
     scheduleStats.total === 0
-      ? lang === "ko"
-        ? "운항 없음"
-        : "No flights"
-      : lang === "ko"
-      ? `진행 ${scheduleStats.inFlight} · 남은 ${scheduleStats.remaining}`
-      : `In-flight ${scheduleStats.inFlight} · Remaining ${scheduleStats.remaining}`;
+      ? "dashboard.kpi-row.noFlights"
+      : {
+          key: "dashboard.kpi-row.todayInFlightRemaining",
+          params: { inFlight: scheduleStats.inFlight, remaining: scheduleStats.remaining },
+        };
 
-  const nextEtdHint = (lang: "ko" | "en"): string => {
-    if (!nextEtd) return lang === "ko" ? "예정 운항 없음" : "No upcoming";
-    const mins = nextEtd.etdMin - nowMin;
-    const reg = nextEtd.schedule.aircraftId ?? "—";
-    const arr = nextEtd.schedule.arrivalHeliportId ?? "—";
-    const inMins =
-      lang === "ko" ? `${mins}분 후` : `in ${mins}m`;
-    return `${reg} → ${arr} · ${inMins}`;
-  };
+  const nextEtdHint: Msg = !nextEtd
+    ? "dashboard.kpi-row.noUpcoming"
+    : {
+        key: "dashboard.kpi-row.nextEtdRoute",
+        params: {
+          reg: nextEtd.schedule.aircraftId ?? "—",
+          arr: nextEtd.schedule.arrivalHeliportId ?? "—",
+          mins: nextEtd.etdMin - nowMin,
+        },
+      };
 
-  const fleetHint = (lang: "ko" | "en"): string => {
-    if (aircraftStats.total === 0) {
-      return lang === "ko" ? "데이터 없음" : "No data";
-    }
+  // 상태별 조각을 " · " 로 잇는 가변 문구라 조각마다 번역해 이은 문자열을 돌려준다.
+  const fleetHint = (): Msg | string => {
+    if (aircraftStats.total === 0) return "dashboard.kpi-row.noData";
     const parts: string[] = [];
-    if (lang === "ko") {
-      if (aircraftStats.inFlight > 0) parts.push(`운항 ${aircraftStats.inFlight}`);
-      if (aircraftStats.maint > 0) parts.push(`정비 ${aircraftStats.maint}`);
-      if (aircraftStats.grounded > 0) parts.push(`정지 ${aircraftStats.grounded}`);
-      if (aircraftStats.other > 0) parts.push(`기타 ${aircraftStats.other}`);
-    } else {
-      if (aircraftStats.inFlight > 0) parts.push(`IN-FLIGHT ${aircraftStats.inFlight}`);
-      if (aircraftStats.maint > 0) parts.push(`MAINT ${aircraftStats.maint}`);
-      if (aircraftStats.grounded > 0) parts.push(`GROUNDED ${aircraftStats.grounded}`);
-      if (aircraftStats.other > 0) parts.push(`OTHER ${aircraftStats.other}`);
-    }
-    if (parts.length === 0) {
-      return lang === "ko" ? "전 기체 가용" : "All available";
-    }
+    if (aircraftStats.inFlight > 0)
+      parts.push(t("dashboard.kpi-row.fleetInFlight", { count: aircraftStats.inFlight }));
+    if (aircraftStats.maint > 0)
+      parts.push(t("dashboard.kpi-row.fleetMaint", { count: aircraftStats.maint }));
+    if (aircraftStats.grounded > 0)
+      parts.push(t("dashboard.kpi-row.fleetGrounded", { count: aircraftStats.grounded }));
+    if (aircraftStats.other > 0)
+      parts.push(t("dashboard.kpi-row.fleetOther", { count: aircraftStats.other }));
+    if (parts.length === 0) return "dashboard.kpi-row.allAvailable";
     return parts.join(" · ");
   };
 
-  const reservationHint = (lang: "ko" | "en"): string =>
+  const reservationHint: Msg =
     reservationStats.active === 0
-      ? lang === "ko"
-        ? "활성 예약 없음"
-        : "No active reservations"
-      : lang === "ko"
-      ? `초안 ${reservationStats.draft} · 확정 ${reservationStats.confirmed} · 진행 ${reservationStats.executing}`
-      : `Draft ${reservationStats.draft} · Confirmed ${reservationStats.confirmed} · Executing ${reservationStats.executing}`;
+      ? "dashboard.kpi-row.noActiveReservations"
+      : {
+          key: "dashboard.kpi-row.reservationBreakdown",
+          params: {
+            draft: reservationStats.draft,
+            confirmed: reservationStats.confirmed,
+            executing: reservationStats.executing,
+          },
+        };
 
   // 3종 공통 hint — 카드별 sourceTotal·임계값(warnDays/criticalDays)만 다르므로 factory 로 단일화.
   // 허가 카드는 clearanceAlertDays 설정값이 임계값을 바꾸므로 파라미터로 주입.
@@ -425,16 +405,14 @@ export function KpiRow() {
     sourceTotal: number,
     warnDays: number = EXPIRY_WARN_DAYS,
     criticalDays: number = EXPIRY_CRITICAL_DAYS
-  ) => (lang: "ko" | "en"): string => {
-    if (sourceTotal === 0) return lang === "ko" ? "데이터 없음" : "No data";
-    if (bucket.total === 0) {
-      return lang === "ko"
-        ? `${warnDays}일 내 만료 없음`
-        : `None expiring in ${warnDays}d`;
-    }
-    return lang === "ko"
-      ? `${criticalDays}일 ${bucket.critical} · ${warnDays}일 ${bucket.warn}`
-      : `${criticalDays}d ${bucket.critical} · ${warnDays}d ${bucket.warn}`;
+  ): Msg => {
+    if (sourceTotal === 0) return "dashboard.kpi-row.noData";
+    if (bucket.total === 0)
+      return { key: "dashboard.kpi-row.noneExpiringInDays", params: { warnDays } };
+    return {
+      key: "dashboard.kpi-row.expiryBuckets",
+      params: { criticalDays, critical: bucket.critical, warnDays, warn: bucket.warn },
+    };
   };
 
   const aircraftExpiryHint = expiryHint(aircraftExpiry, aircraftStats.total);
@@ -446,26 +424,25 @@ export function KpiRow() {
     clearanceCriticalDays
   );
 
-  const currencyAttentionHint = (lang: "ko" | "en"): string => {
-    if (currencySummary.length === 0) return lang === "ko" ? "데이터 없음" : "No data";
-    if (currencyAttention.total === 0) {
-      return lang === "ko" ? "전원 자격유지" : "All current";
-    }
-    return lang === "ko"
-      ? `만료 ${currencyAttention.expired} · 임박 ${currencyAttention.warning}`
-      : `Expired ${currencyAttention.expired} · Soon ${currencyAttention.warning}`;
-  };
+  const currencyAttentionHint: Msg =
+    currencySummary.length === 0
+      ? "dashboard.kpi-row.noData"
+      : currencyAttention.total === 0
+      ? "dashboard.kpi-row.allCurrent"
+      : {
+          key: "dashboard.kpi-row.currencyBreakdown",
+          params: { expired: currencyAttention.expired, warning: currencyAttention.warning },
+        };
 
-  const dutyLimitHint = (lang: "ko" | "en"): string => {
-    if (dutyLimitSummary.length === 0)
-      return lang === "ko" ? "데이터 없음" : "No data";
-    if (dutyLimit.total === 0) {
-      return lang === "ko" ? "전원 한도 내" : "All within limits";
-    }
-    return lang === "ko"
-      ? `초과 ${dutyLimit.exceeded} · 임박 ${dutyLimit.warning}`
-      : `Over ${dutyLimit.exceeded} · Near ${dutyLimit.warning}`;
-  };
+  const dutyLimitHint: Msg =
+    dutyLimitSummary.length === 0
+      ? "dashboard.kpi-row.noData"
+      : dutyLimit.total === 0
+      ? "dashboard.kpi-row.allWithinLimits"
+      : {
+          key: "dashboard.kpi-row.dutyLimitBreakdown",
+          params: { exceeded: dutyLimit.exceeded, warning: dutyLimit.warning },
+        };
 
   return (
     <div
@@ -486,7 +463,7 @@ export function KpiRow() {
           icon={<CheckCircle2 className="h-3 w-3" />}
           label={LABEL.todayProgress}
           value={`${scheduleStats.processed}/${scheduleStats.total}`}
-          hint={{ ko: todayHint("ko"), en: todayHint("en") }}
+          hint={todayHint}
           tint={todayTint}
           href="/schedule"
           loading={scheduleQuery.isLoading}
@@ -499,7 +476,7 @@ export function KpiRow() {
           icon={<Clock className="h-3 w-3" />}
           label={LABEL.nextEtd}
           value={nextEtd ? nextEtd.etdLabel : "—"}
-          hint={{ ko: nextEtdHint("ko"), en: nextEtdHint("en") }}
+          hint={nextEtdHint}
           tint={nextEtdTint}
           badge={
             nextEtd && nextEtdTint === "destructive" ? (
@@ -507,7 +484,7 @@ export function KpiRow() {
                 variant="outline"
                 className="border-destructive/20 bg-destructive/10 text-xs text-destructive"
               >
-                SOON
+                {t("dashboard.kpi-row.soon")}
               </Badge>
             ) : undefined
           }
@@ -523,7 +500,7 @@ export function KpiRow() {
           icon={<Plane className="h-3 w-3" />}
           label={LABEL.fleet}
           value={`${aircraftStats.available}/${aircraftStats.total}`}
-          hint={{ ko: fleetHint("ko"), en: fleetHint("en") }}
+          hint={fleetHint()}
           tint={fleetTint}
           href="/resource/fleet"
           loading={aircraftQuery.isLoading}
@@ -536,7 +513,7 @@ export function KpiRow() {
           icon={<ClipboardList className="h-3 w-3" />}
           label={LABEL.reservations}
           value={reservationStats.active}
-          hint={{ ko: reservationHint("ko"), en: reservationHint("en") }}
+          hint={reservationHint}
           href="/charter-reservation"
           loading={reservationQuery.isLoading}
           error={reservationQuery.isError}
@@ -557,7 +534,7 @@ export function KpiRow() {
             icon={<AlertTriangle className="h-3 w-3" />}
             label={LABEL.aircraftExpiry}
             value={aircraftExpiry.total}
-            hint={{ ko: aircraftExpiryHint("ko"), en: aircraftExpiryHint("en") }}
+            hint={aircraftExpiryHint}
             tint={aircraftExpiryTint}
             href="/resource/fleet"
             loading={aircraftQuery.isLoading}
@@ -578,10 +555,7 @@ export function KpiRow() {
                       icon={<AlertTriangle className="h-3 w-3" />}
                       label={LABEL.aircraftExpiry}
                       value={aircraftExpiry.total}
-                      hint={{
-                        ko: aircraftExpiryHint("ko"),
-                        en: aircraftExpiryHint("en"),
-                      }}
+                      hint={aircraftExpiryHint}
                       tint={aircraftExpiryTint}
                       interactive
                       loading={aircraftQuery.isLoading}
@@ -614,7 +588,7 @@ export function KpiRow() {
             icon={<BadgeCheck className="h-3 w-3" />}
             label={LABEL.crewExpiry}
             value={crewExpiry.total}
-            hint={{ ko: crewExpiryHint("ko"), en: crewExpiryHint("en") }}
+            hint={crewExpiryHint}
             tint={crewExpiryTint}
             href="/resource/crew"
             loading={crewQuery.isLoading}
@@ -635,7 +609,7 @@ export function KpiRow() {
                       icon={<BadgeCheck className="h-3 w-3" />}
                       label={LABEL.crewExpiry}
                       value={crewExpiry.total}
-                      hint={{ ko: crewExpiryHint("ko"), en: crewExpiryHint("en") }}
+                      hint={crewExpiryHint}
                       tint={crewExpiryTint}
                       interactive
                       loading={crewQuery.isLoading}
@@ -668,10 +642,7 @@ export function KpiRow() {
             icon={<FileCheck className="h-3 w-3" />}
             label={LABEL.clearanceExpiry}
             value={clearanceExpiry.total}
-            hint={{
-              ko: clearanceExpiryHint("ko"),
-              en: clearanceExpiryHint("en"),
-            }}
+            hint={clearanceExpiryHint}
             tint={clearanceExpiryTint}
             href="/resource/heliports"
             loading={
@@ -700,10 +671,7 @@ export function KpiRow() {
                       icon={<FileCheck className="h-3 w-3" />}
                       label={LABEL.clearanceExpiry}
                       value={clearanceExpiry.total}
-                      hint={{
-                        ko: clearanceExpiryHint("ko"),
-                        en: clearanceExpiryHint("en"),
-                      }}
+                      hint={clearanceExpiryHint}
                       tint={clearanceExpiryTint}
                       interactive
                       loading={
@@ -748,10 +716,7 @@ export function KpiRow() {
             icon={<History className="h-3 w-3" />}
             label={LABEL.currencyAttention}
             value={currencyAttention.total}
-            hint={{
-              ko: currencyAttentionHint("ko"),
-              en: currencyAttentionHint("en"),
-            }}
+            hint={currencyAttentionHint}
             tint={currencyAttentionTint}
             href="/resource/crew"
             tooltip={LABEL.crewTip}
@@ -770,10 +735,7 @@ export function KpiRow() {
                       icon={<History className="h-3 w-3" />}
                       label={LABEL.currencyAttention}
                       value={currencyAttention.total}
-                      hint={{
-                        ko: currencyAttentionHint("ko"),
-                        en: currencyAttentionHint("en"),
-                      }}
+                      hint={currencyAttentionHint}
                       tint={currencyAttentionTint}
                       interactive
                     />
@@ -805,7 +767,7 @@ export function KpiRow() {
             icon={<Gauge className="h-3 w-3" />}
             label={LABEL.dutyLimit}
             value={dutyLimit.total}
-            hint={{ ko: dutyLimitHint("ko"), en: dutyLimitHint("en") }}
+            hint={dutyLimitHint}
             tint={dutyLimitTint}
             href="/resource/crew"
             tooltip={LABEL.crewTip}
@@ -824,10 +786,7 @@ export function KpiRow() {
                       icon={<Gauge className="h-3 w-3" />}
                       label={LABEL.dutyLimit}
                       value={dutyLimit.total}
-                      hint={{
-                        ko: dutyLimitHint("ko"),
-                        en: dutyLimitHint("en"),
-                      }}
+                      hint={dutyLimitHint}
                       tint={dutyLimitTint}
                       interactive
                     />
@@ -883,7 +842,7 @@ function AircraftExpiryList({ items }: { items: ExpiryItem[] }) {
   if (items.length === 0) {
     return (
       <ExpiryListEmpty
-        message={t({ ko: "30일 내 만료 없음", en: "None expiring in 30d" })}
+        message={t("dashboard.kpi-row.noneExpiringIn30d")}
       />
     );
   }
@@ -891,7 +850,7 @@ function AircraftExpiryList({ items }: { items: ExpiryItem[] }) {
     <div className="flex flex-col">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="text-xs font-semibold">
-          {t({ ko: "기체 만료 임박", en: "Aircraft Expiring Soon" })}
+          {t("dashboard.kpi-row.aircraftExpiringSoon")}
         </span>
         <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
@@ -930,7 +889,7 @@ function CrewExpiryList({ items }: { items: CrewExpiryItem[] }) {
   if (items.length === 0) {
     return (
       <ExpiryListEmpty
-        message={t({ ko: "30일 내 만료 없음", en: "None expiring in 30d" })}
+        message={t("dashboard.kpi-row.noneExpiringIn30d")}
       />
     );
   }
@@ -938,7 +897,7 @@ function CrewExpiryList({ items }: { items: CrewExpiryItem[] }) {
     <div className="flex flex-col">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="text-xs font-semibold">
-          {t({ ko: "면허·신검 만료 임박", en: "Crew Cert Expiring Soon" })}
+          {t("dashboard.kpi-row.crewCertExpiringSoon")}
         </span>
         <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
@@ -981,7 +940,7 @@ function CurrencyAttentionList({
   if (items.length === 0) {
     return (
       <ExpiryListEmpty
-        message={t({ ko: "주의 대상 없음", en: "None needing attention" })}
+        message={t("dashboard.kpi-row.noneNeedingAttention")}
       />
     );
   }
@@ -989,7 +948,7 @@ function CurrencyAttentionList({
     <div className="flex flex-col">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="text-xs font-semibold">
-          {t({ ko: "자격유지 주의", en: "Currency Attention" })}
+          {t("dashboard.kpi-row.currencyAttention")}
         </span>
         <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
@@ -1040,7 +999,7 @@ function DutyLimitAttentionList({
   if (items.length === 0) {
     return (
       <ExpiryListEmpty
-        message={t({ ko: "주의 대상 없음", en: "None needing attention" })}
+        message={t("dashboard.kpi-row.noneNeedingAttention")}
       />
     );
   }
@@ -1048,7 +1007,7 @@ function DutyLimitAttentionList({
     <div className="flex flex-col">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="text-xs font-semibold">
-          {t({ ko: "근무시간 한도 주의", en: "Duty Limit Attention" })}
+          {t("dashboard.kpi-row.dutyLimitAttention")}
         </span>
         <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
@@ -1099,9 +1058,9 @@ interface PermitExpiryItem {
 }
 
 const PERMIT_KIND_LABEL: Record<PermitExpiryItem["kind"], LangMap> = {
-  heliport: { ko: "헬리포트", en: "Heliport" },
-  ops: { ko: "운항허가", en: "Ops Clearance" },
-  military: { ko: "군허가", en: "Military" },
+  heliport: { key: "dashboard.kpi-row.heliport" },
+  ops: { key: "dashboard.kpi-row.ops" },
+  military: { key: "dashboard.kpi-row.military" },
 };
 
 function PermitExpiryList({
@@ -1115,7 +1074,7 @@ function PermitExpiryList({
   if (items.length === 0) {
     return (
       <ExpiryListEmpty
-        message={t({ ko: "설정 기간 내 만료 없음", en: "None expiring soon" })}
+        message={t("dashboard.kpi-row.noneExpiringSoon")}
       />
     );
   }
@@ -1123,7 +1082,7 @@ function PermitExpiryList({
     <div className="flex flex-col">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <span className="text-xs font-semibold">
-          {t({ ko: "허가 만료 임박", en: "Permit Expiring Soon" })}
+          {t("dashboard.kpi-row.permitExpiringSoon")}
         </span>
         <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>

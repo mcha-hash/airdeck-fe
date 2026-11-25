@@ -1,3 +1,4 @@
+import type { Msg } from "@/lib/i18n";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
@@ -148,17 +149,17 @@ export type WindLevelId =
 export interface WindLevel {
   id: WindLevelId;
   suffix: string;
-  label: { ko: string; en: string };
+  label: Msg;
 }
 
 // 라벨은 고도(높이)로만 표기 — 850/700hPa 는 대략 고도 1.5km/3km 로 노출.
 export const WIND_LEVELS: WindLevel[] = [
-  { id: "agl10", suffix: "_10m", label: { ko: "10m", en: "10m" } },
-  { id: "agl80", suffix: "_80m", label: { ko: "80m", en: "80m" } },
-  { id: "agl120", suffix: "_120m", label: { ko: "120m", en: "120m" } },
-  { id: "agl180", suffix: "_180m", label: { ko: "180m", en: "180m" } },
-  { id: "p850", suffix: "_850hPa", label: { ko: "1.5km", en: "1.5km" } },
-  { id: "p700", suffix: "_700hPa", label: { ko: "3km", en: "3km" } },
+  { id: "agl10", suffix: "_10m", label: { key: "services.weather.label" } },
+  { id: "agl80", suffix: "_80m", label: { key: "services.weather.label_2" } },
+  { id: "agl120", suffix: "_120m", label: { key: "services.weather.label_3" } },
+  { id: "agl180", suffix: "_180m", label: { key: "services.weather.label_4" } },
+  { id: "p850", suffix: "_850hPa", label: { key: "services.weather.label_5" } },
+  { id: "p700", suffix: "_700hPa", label: { key: "services.weather.label_6" } },
 ];
 
 const levelSuffix = (id: WindLevelId): string =>
@@ -379,12 +380,12 @@ export function useAipSources(enabled: boolean) {
 // 추후 운영자 설정화 가능 — 현재는 상수. 출발/도착과 중복되는 코드는 호출부에서 제외.
 export const ENROUTE_WEATHER_STATIONS: ReadonlyArray<{
   icao: string;
-  label: string;
+  label: Msg;
 }> = [
-  { icao: "RKSM", label: "서울" },
-  { icao: "RKSW", label: "수원" },
-  { icao: "RKSO", label: "오산" },
-  { icao: "RKTP", label: "서산" },
+  { icao: "RKSM", label: { key: "services.weather.rksm" } },
+  { icao: "RKSW", label: { key: "services.weather.rksw" } },
+  { icao: "RKSO", label: { key: "services.weather.rkso" } },
+  { icao: "RKTP", label: { key: "services.weather.rktp" } },
 ];
 
 export const externalWeatherKeys = {

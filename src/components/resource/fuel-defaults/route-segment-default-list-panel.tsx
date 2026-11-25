@@ -58,22 +58,22 @@ export function RouteSegmentDefaultListPanel({
   >(
     () => [
       {
-        header: t({ ko: "출발", en: "Departure" }),
+        header: t("resource.fuel-defaults.route-segment-default-list-panel.departure"),
         cell: (v) => v.departureHeliportCode ?? "-",
         cellClassName: "font-mono font-medium",
       },
       {
-        header: t({ ko: "도착", en: "Arrival" }),
+        header: t("resource.fuel-defaults.route-segment-default-list-panel.arrival"),
         cell: (v) => v.arrivalHeliportCode ?? "-",
         cellClassName: "font-mono font-medium",
       },
       {
-        header: t({ ko: "기본 연료(kg)", en: "Default Fuel (kg)" }),
+        header: t("resource.fuel-defaults.route-segment-default-list-panel.defaultFuelKg"),
         cell: (v) =>
           v.defaultFuelKg != null ? `${v.defaultFuelKg} kg` : "-",
       },
       {
-        header: t({ ko: "비고", en: "Remark" }),
+        header: t("resource.fuel-defaults.route-segment-default-list-panel.remark"),
         cell: (v) => v.remark ?? "-",
         cellClassName: "text-xs text-muted-foreground",
       },
@@ -98,10 +98,7 @@ export function RouteSegmentDefaultListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({
-                  ko: `총 ${items.length}건`,
-                  en: `${items.length} total`,
-                })
+              ? t("resource.fuel-defaults.route-segment-default-list-panel.itemscountTotal", { itemsCount: items.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -128,7 +125,7 @@ export function RouteSegmentDefaultListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 연료 기본값", en: "New Fuel Default" })}
+                {t("resource.fuel-defaults.route-segment-default-list-panel.newFuelDefault")}
               </Button>
             )}
           </div>
@@ -142,10 +139,7 @@ export function RouteSegmentDefaultListPanel({
               <div className="text-center text-muted-foreground">
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
                 <p className="text-sm">
-                  {t({
-                    ko: "연료 기본값 불러오는 중…",
-                    en: "Loading fuel defaults…",
-                  })}
+                  {t("resource.fuel-defaults.route-segment-default-list-panel.loadingFuelDefaults")}
                 </p>
               </div>
             </Card>
@@ -154,10 +148,7 @@ export function RouteSegmentDefaultListPanel({
               <div className="text-center text-muted-foreground">
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({
-                    ko: "목록을 불러오지 못했습니다.",
-                    en: "Failed to load fuel defaults",
-                  })}
+                  {t("resource.fuel-defaults.route-segment-default-list-panel.failedToLoadFuel")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -171,10 +162,7 @@ export function RouteSegmentDefaultListPanel({
               <div className="text-center text-muted-foreground">
                 <Fuel className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({
-                    ko: "등록된 연료 기본값이 없습니다",
-                    en: "No fuel defaults defined",
-                  })}
+                  {t("resource.fuel-defaults.route-segment-default-list-panel.noFuelDefaultsDefined")}
                 </p>
               </div>
             </Card>

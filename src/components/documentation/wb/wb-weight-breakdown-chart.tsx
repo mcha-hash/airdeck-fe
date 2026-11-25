@@ -63,31 +63,31 @@ export function WbWeightBreakdownChart({ result, fixedSize }: Props) {
     [
       {
         key: "basic",
-        name: t({ ko: "기본 중량", en: "Basic Wt" }),
+        name: t("documentation.wb.wb-weight-breakdown-chart.basicWt"),
         value: basicKg,
         color: "var(--chart-1)",
       },
       {
         key: "cockpit",
-        name: t({ ko: "조종석", en: "Cockpit" }),
+        name: t("documentation.wb.wb-weight-breakdown-chart.cockpit"),
         value: cockpitKg,
         color: "var(--chart-2)",
       },
       {
         key: "pax",
-        name: t({ ko: "승객", en: "PAX" }),
+        name: t("documentation.wb.wb-weight-breakdown-chart.pax"),
         value: paxTotal,
         color: "var(--chart-3)",
       },
       {
         key: "baggage",
-        name: t({ ko: "수하물", en: "Baggage" }),
+        name: t("documentation.wb.wb-weight-breakdown-chart.baggage"),
         value: baggageKg,
         color: "var(--chart-4)",
       },
       {
         key: "fuel",
-        name: t({ ko: "연료", en: "Fuel" }),
+        name: t("documentation.wb.wb-weight-breakdown-chart.fuel"),
         value: fuelKg,
         color: "var(--chart-5)",
       },
@@ -200,7 +200,7 @@ export function WbWeightBreakdownChart({ result, fixedSize }: Props) {
         <div className="grid grid-cols-2 gap-2 border-t pt-2.5">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-muted-foreground">
-              {t({ ko: "탑재 하중 (승객+수하물)", en: "Payload (PAX+Bag)" })}
+              {t("documentation.wb.wb-weight-breakdown-chart.payloadPaxBag")}
             </span>
             <span className="tabular-nums text-sm font-semibold text-foreground">
               {(paxTotal + baggageKg).toFixed(0)}{" "}
@@ -210,7 +210,7 @@ export function WbWeightBreakdownChart({ result, fixedSize }: Props) {
           {largestSeg && (
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">
-                {t({ ko: "최대 구성 비중", en: "Largest Segment" })}
+                {t("documentation.wb.wb-weight-breakdown-chart.largestSegment")}
               </span>
               <span className="tabular-nums text-sm font-semibold text-foreground">
                 {largestSeg.name}{" "}

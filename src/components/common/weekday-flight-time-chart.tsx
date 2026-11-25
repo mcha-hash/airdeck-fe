@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import {
   ComposedChart,
@@ -372,11 +373,17 @@ export function WeekdayFlightTimeChart({
 
   const { data, isLoading, isError } = useScheduleList({ startDate, endDate });
 
-  const isKo = t({ ko: "ko", en: "en" }) === "ko";
-
-  const DAY_LABELS = isKo
-    ? ["월", "화", "수", "목", "금", "토", "일"]
-    : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const DAY_LABELS = (
+    [
+      "common.weekday.mon",
+      "common.weekday.tue",
+      "common.weekday.wed",
+      "common.weekday.thu",
+      "common.weekday.fri",
+      "common.weekday.sat",
+      "common.weekday.sun",
+    ] as const
+  ).map((k) => t(k));
 
   const schedules = filterSchedule
     ? (data ?? []).filter(filterSchedule)
@@ -386,17 +393,17 @@ export function WeekdayFlightTimeChart({
   const planTotal = bars.reduce((acc, b) => acc + b.planMinutes, 0);
   const actualTotal = bars.reduce((acc, b) => acc + b.actualMinutes, 0);
 
-  const PLAN_LABEL = t({ ko: "계획", en: "Planned" });
-  const ACTUAL_LABEL = t({ ko: "실적", en: "Actual" });
+  const PLAN_LABEL = t("common.weekday-flight-time-chart.planned");
+  const ACTUAL_LABEL = t("common.weekday-flight-time-chart.actual");
 
-  const PERIOD_LABELS: Record<Period, { ko: string; en: string }> = {
-    week: { ko: "주", en: "Week" },
-    month: { ko: "월", en: "Month" },
-    year: { ko: "년", en: "Year" },
+  const PERIOD_LABELS: Record<Period, Msg> = {
+    week: { key: "common.weekday-flight-time-chart.week" },
+    month: { key: "common.weekday-flight-time-chart.month" },
+    year: { key: "common.weekday-flight-time-chart.year" },
   };
-  const AGG_LABELS: Record<Aggregation, { ko: string; en: string }> = {
-    sum: { ko: "합계", en: "Sum" },
-    count: { ko: "편수", en: "Flights" },
+  const AGG_LABELS: Record<Aggregation, Msg> = {
+    sum: { key: "common.weekday-flight-time-chart.sum" },
+    count: { key: "common.weekday-flight-time-chart.count" },
   };
   // count 모드는 정수(편수), sum 모드는 비행시간 → y축·라벨·합계 표기 분기
   const isCount = aggregation === "count";
@@ -433,7 +440,7 @@ export function WeekdayFlightTimeChart({
       <Card>
         <CardContent className="px-4 pb-4">
           <p className="text-xs text-muted-foreground">
-            {t({ ko: "데이터를 불러올 수 없습니다", en: "Failed to load data" })}
+            {t("common.weekday-flight-time-chart.failedToLoadData")}
           </p>
         </CardContent>
       </Card>
@@ -445,7 +452,7 @@ export function WeekdayFlightTimeChart({
       {/* ── 헤더 1줄: 제목(아이콘) + 기간/집계 토글 ── */}
       <CardHeader className="flex shrink-0 flex-row flex-wrap items-start justify-between gap-2">
         <CardTitle className="text-sm font-semibold">
-          {t({ ko: "비행시간", en: "Flight Time" })}
+          {t("common.weekday-flight-time-chart.flightTime")}
         </CardTitle>
         <div className="flex items-center gap-1.5">
           {/* 기간 토글 */}
@@ -512,7 +519,7 @@ export function WeekdayFlightTimeChart({
             size="icon"
             className="h-7 w-7"
             onClick={() => setAnchor(shiftAnchor(anchor, period, -1))}
-            aria-label={t({ ko: "이전 기간", en: "Previous period" })}
+            aria-label={t("common.weekday-flight-time-chart.previousPeriod")}
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
@@ -522,21 +529,21 @@ export function WeekdayFlightTimeChart({
             className="h-7 px-2 text-xs"
             onClick={() => setAnchor(todayInTz())}
             disabled={todayDisabled}
-            aria-label={t({ ko: "오늘로 이동", en: "Go to today" })}
+            aria-label={t("common.weekday-flight-time-chart.goToToday")}
           >
-            {t({ ko: "오늘", en: "Today" })}
+            {t("common.weekday-flight-time-chart.today")}
           </Button>
           <CompactDatePicker
             value={anchor}
             onChange={setAnchor}
-            label={t({ ko: "날짜 선택", en: "Pick a date" })}
+            label={t("common.weekday-flight-time-chart.pickADate")}
           />
           <Button
             variant="ghost"
             size="icon"
             className="h-7 w-7"
             onClick={() => setAnchor(shiftAnchor(anchor, period, 1))}
-            aria-label={t({ ko: "다음 기간", en: "Next period" })}
+            aria-label={t("common.weekday-flight-time-chart.nextPeriod")}
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
@@ -557,7 +564,7 @@ export function WeekdayFlightTimeChart({
         {planTotal === 0 && actualTotal === 0 ? (
           <div className="flex h-full items-center justify-center">
             <span className="text-xs text-muted-foreground">
-              {t({ ko: "데이터 없음", en: "No data" })}
+              {t("common.weekday-flight-time-chart.noData")}
             </span>
           </div>
         ) : chartWidth <= 0 || chartHeight <= 0 ? null : (

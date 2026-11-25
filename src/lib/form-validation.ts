@@ -1,17 +1,22 @@
 import { z } from "zod";
+import type { MessageKey, TFn } from "@/lib/i18n";
+
+// 이 파일의 검증 메시지는 언어 키(lib.form-validation.*)로 둔다.
+// flattenIssues 가 t 로 번역하고, zod 기본 메시지 등 키가 아닌 문구는 그대로 둔다.
+const KEY_PREFIX = "lib.form-validation.";
 
 // 공통 헬퍼
 export const isoDateString = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식이어야 합니다.");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "lib.form-validation.dateFormat");
 
 export const localTimeString = z
   .string()
-  .regex(/^\d{2}:\d{2}$/, "HH:mm 형식이어야 합니다.");
+  .regex(/^\d{2}:\d{2}$/, "lib.form-validation.timeFormat");
 
-export const uuidString = z.string().uuid("유효한 UUID 가 아닙니다.");
+export const uuidString = z.string().uuid("lib.form-validation.invalidUuid");
 
-export const nonEmptyString = z.string().trim().min(1, "필수 항목입니다.");
+export const nonEmptyString = z.string().trim().min(1, "lib.form-validation.required");
 
 // HH:mm 두 문자열을 분 단위로 비교 (a < b 이면 음수)
 function compareHHmm(a: string, b: string): number {
@@ -36,7 +41,7 @@ export const reservationSchema = z
     memo: z.string().optional(),
   })
   .refine((v) => v.startDate <= v.endDate, {
-    message: "시작일은 종료일보다 이전이어야 합니다.",
+    message: "lib.form-validation.startDateBeforeEndDate",
     path: ["endDate"],
   });
 
@@ -66,7 +71,7 @@ export const scheduleSchema = z
       return compareHHmm(v.etd, v.eta) < 0;
     },
     {
-      message: "ETA 는 ETD 이후여야 합니다. (자정에 끝나는 운항은 00:00 으로 입력)",
+      message: "lib.form-validation.etaAfterEtd",
       path: ["eta"],
     }
   );
@@ -75,7 +80,7 @@ export const scheduleSchema = z
 // BE 응답에서 optional 필드가 null 로 내려오는 경우가 있어 .nullish() 로 null/undefined 모두 허용
 const optionalDate = z.union([isoDateString, z.literal("")]).nullish();
 const optionalEmail = z
-  .union([z.string().email("이메일 형식이 아닙니다."), z.literal("")])
+  .union([z.string().email("lib.form-validation.invalidEmail"), z.literal("")])
   .nullish();
 
 export const crewSchema = z.object({
@@ -131,7 +136,7 @@ export const dailyFlightLogSchema = z.object({
 // OpsClearance
 export const opsClearanceSchema = z
   .object({
-    clearanceNo: z.string().trim().min(1, "허가 번호를 입력하세요."),
+    clearanceNo: z.string().trim().min(1, "lib.form-validation.enterPermitNo"),
     scheduleId: z.string().optional(),
     approver: z.string().optional(),
     validFrom: z.string().optional(),
@@ -140,14 +145,14 @@ export const opsClearanceSchema = z
     memo: z.string().optional(),
   })
   .refine((d) => !d.validFrom || !d.validTo || d.validFrom <= d.validTo, {
-    message: "유효 종료일이 시작일보다 이전입니다.",
+    message: "lib.form-validation.validToBeforeValidFrom",
     path: ["validTo"],
   });
 
 // MilitaryPermit
 export const militaryPermitSchema = z
   .object({
-    permitNo: z.string().trim().min(1, "허가 번호를 입력하세요."),
+    permitNo: z.string().trim().min(1, "lib.form-validation.enterPermitNo"),
     departureHeliportId: z.string().optional(),
     arrivalHeliportId: z.string().optional(),
     waypointSequence: z.array(z.string()).optional(),
@@ -160,14 +165,15 @@ export const militaryPermitSchema = z
   .refine(
     (d) => !d.validFrom || !d.validTo || d.validFrom <= d.validTo,
     {
-      message: "유효 종료일이 시작일보다 이전입니다.",
+      message: "lib.form-validation.validToBeforeValidFrom",
       path: ["validTo"],
     }
   );
 
 // Zod safeParse 실패 결과를 path[0] 기준 평탄 맵으로 변환
 export function flattenIssues(
-  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>
+  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>,
+  t: TFn
 ): Record<string, string> {
   const result: Record<string, string> = {};
   for (const issue of issues) {
@@ -175,7 +181,9 @@ export function flattenIssues(
     if (key === undefined) continue;
     const keyStr = String(key);
     if (!(keyStr in result)) {
-      result[keyStr] = issue.message;
+      result[keyStr] = issue.message.startsWith(KEY_PREFIX)
+        ? t(issue.message as MessageKey)
+        : issue.message;
     }
   }
   return result;

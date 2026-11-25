@@ -166,7 +166,7 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
                 <div className="flex items-center gap-2 py-8 text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="text-xs">
-                    {t({ ko: "PDF 파싱 중...", en: "Parsing PDF..." })}
+                    {t("documentation.fpl.fpl-pdf-viewer.parsingPdf")}
                   </span>
                 </div>
               }
@@ -174,7 +174,7 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
                 <div className="flex flex-col items-center gap-2 py-8">
                   <AlertCircle className="h-5 w-5 text-destructive" />
                   <span className="text-xs text-destructive">
-                    {t({ ko: "PDF 렌더 실패", en: "PDF render failed" })}
+                    {t("documentation.fpl.fpl-pdf-viewer.pdfRenderFailed")}
                   </span>
                 </div>
               }
@@ -207,7 +207,7 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
           className="h-8 w-8 p-0"
           onClick={zoomOut}
           disabled={!canZoomOut}
-          aria-label={t({ ko: "축소", en: "Zoom out" })}
+          aria-label={t("documentation.fpl.fpl-pdf-viewer.zoomOut")}
         >
           <ZoomOut className="h-4 w-4" />
         </Button>
@@ -220,7 +220,7 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
           className="h-8 w-8 p-0"
           onClick={zoomIn}
           disabled={!canZoomIn}
-          aria-label={t({ ko: "확대", en: "Zoom in" })}
+          aria-label={t("documentation.fpl.fpl-pdf-viewer.zoomIn")}
         >
           <ZoomIn className="h-4 w-4" />
         </Button>
@@ -230,8 +230,8 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
           className="h-8 w-8 p-0"
           onClick={resetZoom}
           disabled={!canResetZoom}
-          aria-label={t({ ko: "원래 크기", en: "Reset zoom" })}
-          title={t({ ko: "원래 크기 (100%)", en: "Reset to 100%" })}
+          aria-label={t("documentation.fpl.fpl-pdf-viewer.resetZoom")}
+          title={t("documentation.fpl.fpl-pdf-viewer.resetTo100")}
         >
           <Maximize2 className="h-4 w-4" />
         </Button>
@@ -249,7 +249,7 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
               className="h-8 w-8 p-0"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={!canGoPrev}
-              aria-label={t({ ko: "이전 페이지", en: "Previous page" })}
+              aria-label={t("documentation.fpl.fpl-pdf-viewer.previousPage")}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -266,7 +266,7 @@ export function FplPdfViewer({ blobUrl, onLoadError }: Props) {
                 )
               }
               disabled={!canGoNext}
-              aria-label={t({ ko: "다음 페이지", en: "Next page" })}
+              aria-label={t("documentation.fpl.fpl-pdf-viewer.nextPage")}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

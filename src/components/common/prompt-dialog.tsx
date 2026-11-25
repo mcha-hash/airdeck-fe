@@ -51,7 +51,7 @@ export function PromptDialog({
   onCancel,
 }: PromptDialogProps) {
   const { t } = useLanguage();
-  const resolvedConfirmText = confirmText ?? t({ ko: "확인", en: "OK" });
+  const resolvedConfirmText = confirmText ?? t("common.prompt-dialog.ok");
   const resolvedCancelText = cancelText ?? t(L.cancel);
   const [value, setValue] = React.useState(defaultValue);
 

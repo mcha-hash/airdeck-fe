@@ -36,8 +36,8 @@ export function PassengerCard({
   const intExtBadge = intExt
     ? {
         label: intExt === "INTERNAL"
-          ? t({ ko: "내부", en: "Internal" })
-          : t({ ko: "외부", en: "External" }),
+          ? t("resource.passengers.passenger-card.internal")
+          : t("resource.passengers.passenger-card.external"),
         cls: getStatusConfig(PASSENGER_INTERNAL_EXTERNAL, intExt).color,
       }
     : null;
@@ -70,7 +70,7 @@ export function PassengerCard({
                     }
                   : undefined
               }
-              clickLabel={t({ ko: "사진 보기", en: "View photo" })}
+              clickLabel={t("resource.passengers.passenger-card.viewPhoto")}
             />
             {photoQuery.data && (
               <PhotoLightbox

@@ -29,7 +29,7 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
     markRead.mutate(
       { id: log.id, isRead: true },
       {
-        onSuccess: () => toast.success(t({ ko: "읽음 처리되었습니다.", en: "Marked as read." })),
+        onSuccess: () => toast.success(t("event-logs.event-log-card.markedAsRead")),
       }
     );
   };
@@ -53,12 +53,12 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h3 className="text-sm font-semibold truncate">
-                  {log.title ?? "(no title)"}
+                  {log.title ?? t("event-logs.event-log-card.noTitle")}
                 </h3>
                 {isUnread && (
                   <span
                     className="h-1.5 w-1.5 rounded-full bg-info flex-none"
-                    aria-label="unread"
+                    aria-label={t("event-logs.event-log-card.unread")}
                   />
                 )}
               </div>
@@ -96,8 +96,8 @@ export function EventLogCard({ log, isSelected, onSelect }: EventLogCardProps) {
               className="h-7 w-7 flex-none text-muted-foreground hover:text-info hover:bg-info/10"
               onClick={handleMarkRead}
               disabled={markRead.isPending}
-              aria-label={t({ ko: "읽음 처리", en: "Mark as read" })}
-              title={t({ ko: "읽음 처리", en: "Mark as read" })}
+              aria-label={t("event-logs.event-log-card.markAsRead")}
+              title={t("event-logs.event-log-card.markAsRead")}
               data-testid={`event-log-card-mark-read-${log.id}`}
             >
               {markRead.isPending ? (

@@ -6,6 +6,7 @@
 // 공식 출처: 'Operational Flight Plan' 시트(K-Aviation) 예시값 역산 (단위 테스트로 검증).
 // 성능값(FF/TAS/TAXI/FCR/MZFW/MLDW)은 ofp-performance.ts, 제원(DEW/SOW/MTOW)은 W&B 재사용.
 
+import { type Lang, translate } from "@/lib/i18n";
 import {
   getPerf,
   getPerformance,
@@ -127,10 +128,12 @@ const minToFuel = (min: number, ffKgHr: number): number =>
 
 const DEFAULT_FINAL_RESERVE_MIN = 30;
 
-export function calculateOfp(input: OfpCalcInput): OfpCalcResult {
+export function calculateOfp(input: OfpCalcInput, lang: Lang): OfpCalcResult {
   const perf = getPerf(input.aircraftType);
   if (!perf) {
-    throw new Error(`OFP 성능 데이터 없음: ${input.aircraftType}`);
+    throw new Error(
+      translate(lang, "lib.ofp-calc.performanceDataMissing", { aircraftType: input.aircraftType }),
+    );
   }
 
   const legs: OfpLegResult[] = [];

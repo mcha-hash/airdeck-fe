@@ -68,7 +68,7 @@ export function PaginatedDataTable<T extends { id: string }>({
             disabled={page === 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             data-testid="paginated-data-table-prev"
-            aria-label={t({ ko: "이전 페이지", en: "Previous page" })}
+            aria-label={t("common.paginated-data-table.previousPage")}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -84,7 +84,7 @@ export function PaginatedDataTable<T extends { id: string }>({
             disabled={page === totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             data-testid="paginated-data-table-next"
-            aria-label={t({ ko: "다음 페이지", en: "Next page" })}
+            aria-label={t("common.paginated-data-table.nextPage")}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>

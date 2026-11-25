@@ -22,13 +22,13 @@ const config: FilterFieldConfig[] = [
   {
     type: "text",
     name: "keyword",
-    label: { ko: "키워드", en: "Keyword" },
-    placeholder: { ko: "회사명 / 대표자 / 사업자번호", en: "Company / CEO / Biz No." },
+    label: { key: "resource.clients.clients-filters.label" },
+    placeholder: { key: "resource.clients.clients-filters.placeholder" },
   },
   {
     type: "select",
     name: "category",
-    label: { ko: "카테고리", en: "Category" },
+    label: { key: "resource.clients.clients-filters.label_2" },
     options: [ALL_OPTION, ...Object.keys(COMPANY_CATEGORY)],
     minWidth: "130px",
   },

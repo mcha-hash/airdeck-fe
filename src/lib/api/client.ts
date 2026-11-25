@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { getBaseUrl } from "@/lib/api/base-url";
 import { ApiError } from "@/lib/api/types";
 import { setSessionExpiresAt } from "@/lib/auth/token-expiry";
+import { translate, type Lang } from "@/lib/i18n";
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
@@ -52,9 +53,10 @@ async function parseBody(response: Response): Promise<unknown> {
 }
 
 /** 현재 UI 언어. client.ts 는 React 컨텍스트 밖이라 localStorage 직접 조회. SSR/미설정 시 "en". */
-function currentLang(): "ko" | "en" {
+export function currentLang(): Lang {
   if (typeof localStorage === "undefined") return "en";
-  return localStorage.getItem("lang") === "ko" ? "ko" : "en";
+  const saved = localStorage.getItem("lang");
+  return saved === "ko" || saved === "ja" ? saved : "en";
 }
 
 /**
@@ -66,9 +68,7 @@ function isGatewayError(status: number): boolean {
 }
 
 function gatewayErrorMessage(): string {
-  return currentLang() === "ko"
-    ? "서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."
-    : "Unable to reach the server. Please try again shortly.";
+  return translate(currentLang(), "lib.api.client.gatewayError");
 }
 
 /**
@@ -80,13 +80,11 @@ function gatewayErrorMessage(): string {
  * 403 + 빈 body 로 와서 여기에 걸린다. CSRF on 전환 시 이 분기를 재검토할 것.
  */
 function fallbackErrorMessage(status: number): string {
-  const ko = currentLang() === "ko";
+  const lang = currentLang();
   if (status === 403) {
-    return ko
-      ? "이 작업을 수행할 권한이 없습니다. 관리자에게 문의해 주세요."
-      : "You don't have permission to perform this action. Please contact your administrator.";
+    return translate(lang, "lib.api.client.forbidden");
   }
-  return ko ? `요청 실패 (${status})` : `Request failed (${status})`;
+  return translate(lang, "lib.api.client.requestFailed", { status });
 }
 
 function extractErrorMessage(parsed: unknown, status: number): string {
@@ -187,7 +185,11 @@ export async function request<T>(
       }
     }
     redirectToLogin();
-    throw new ApiError(401, "인증이 필요합니다.", null);
+    throw new ApiError(
+      401,
+      translate(currentLang(), "lib.api.client.authRequired"),
+      null,
+    );
   }
 
   const parsed = await parseBody(response);
@@ -260,7 +262,11 @@ async function requestBlob(
       }
     }
     redirectToLogin();
-    throw new ApiError(401, "인증이 필요합니다.", null);
+    throw new ApiError(
+      401,
+      translate(currentLang(), "lib.api.client.authRequired"),
+      null,
+    );
   }
 
   if (!response.ok) {

@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -46,7 +47,7 @@ type DocGroup = {
 function groupByAircraft(
   docs: Document[],
   aircraftByRegNo: Map<string, Aircraft>,
-  t: (m: { ko: string; en: string }) => string,
+  t: TFn,
 ): DocGroup[] {
   const map = new Map<string, Document[]>();
   for (const doc of docs) {
@@ -61,7 +62,7 @@ function groupByAircraft(
     const aircraft = aircraftByRegNo.get(registrationNo);
     const aircraftLabel =
       registrationNo === "__orphan__"
-        ? t({ ko: "기타", en: "Others" })
+        ? t("documentation.airworthiness.airworthiness-list-panel.others")
         : aircraft?.aircraftModel
           ? `${registrationNo} (${aircraft.aircraftModel})`
           : registrationNo;
@@ -78,15 +79,15 @@ function groupByAircraft(
 
 const buildColumns = (
   aircraftByRegNo: Map<string, Aircraft>,
-  t: (m: { ko: string; en: string }) => string,
+  t: TFn,
 ): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "등록번호", en: "Reg No" }),
+    header: t("documentation.airworthiness.airworthiness-list-panel.regNo"),
     cell: (doc) => doc.registrationNo ?? "-",
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "모델", en: "Model" }),
+    header: t("documentation.airworthiness.airworthiness-list-panel.model"),
     cell: (doc) => {
       const a = doc.registrationNo
         ? aircraftByRegNo.get(doc.registrationNo)
@@ -96,12 +97,12 @@ const buildColumns = (
     cellClassName: "font-medium",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
+    header: t("documentation.airworthiness.airworthiness-list-panel.version"),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "제조사", en: "Manufacturer" }),
+    header: t("documentation.airworthiness.airworthiness-list-panel.manufacturer"),
     cell: (doc) => {
       const a = doc.registrationNo
         ? aircraftByRegNo.get(doc.registrationNo)
@@ -116,7 +117,7 @@ const buildColumns = (
     cellClassName: "font-mono text-xs text-muted-foreground",
   },
   {
-    header: t({ ko: "파일명", en: "Filename" }),
+    header: t("documentation.airworthiness.airworthiness-list-panel.filename"),
     cell: (doc) => doc.originalFilename ?? "-",
     cellClassName:
       "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
@@ -142,7 +143,7 @@ export function AirworthinessListPanel() {
   const handleConfirmDelete = async () => {
     const target = deleteTarget;
     if (!target?.registrationNo) {
-      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      toast.error(t("documentation.airworthiness.airworthiness-list-panel.missingTargetInfo"));
       return;
     }
     try {
@@ -150,7 +151,7 @@ export function AirworthinessListPanel() {
         key: target.registrationNo,
         version: target.version ?? undefined,
       });
-      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      toast.success(t("documentation.airworthiness.airworthiness-list-panel.deleted"));
       // 삭제한 항목이 현재 선택 중이면 선택 해제
       const selectedKeyMatch =
         selectedDoc &&
@@ -158,7 +159,7 @@ export function AirworthinessListPanel() {
         (selectedDoc.version ?? 0) === (target.version ?? 0);
       if (selectedKeyMatch) setSelectedDoc(null);
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      toast.error(t("documentation.airworthiness.airworthiness-list-panel.deleteFailed"));
       console.error(err);
     } finally {
       setDeleteTarget(null);
@@ -234,7 +235,7 @@ export function AirworthinessListPanel() {
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">
-            {t({ ko: "감항증명서", en: "Airworthiness Certificate" })}
+            {t("documentation.airworthiness.airworthiness-list-panel.airworthinessCertificate")}
           </h2>
         </div>
 
@@ -277,13 +278,10 @@ export function AirworthinessListPanel() {
               <div className="text-center text-muted-foreground">
                 <ShieldCheck className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">
-                  {t({ ko: "감항증명서 없음", en: "No airworthiness certificates found" })}
+                  {t("documentation.airworthiness.airworthiness-list-panel.noAirworthinessCertificatesFound")}
                 </p>
                 <p className="text-xs">
-                  {t({
-                    ko: "필터를 조정해보세요",
-                    en: "Try adjusting your filters",
-                  })}
+                  {t("documentation.airworthiness.airworthiness-list-panel.tryAdjustingYourFilters")}
                 </p>
               </div>
             </Card>
@@ -316,7 +314,7 @@ export function AirworthinessListPanel() {
                     <div className="text-center text-muted-foreground">
                       <ShieldCheck className="h-12 w-12 mx-auto mb-3 opacity-20" />
                       <p className="text-sm font-medium">
-                        {t({ ko: "감항증명서 없음", en: "No airworthiness certificates found" })}
+                        {t("documentation.airworthiness.airworthiness-list-panel.noAirworthinessCertificatesFound")}
                       </p>
                     </div>
                   </Card>
@@ -378,10 +376,7 @@ export function AirworthinessListPanel() {
                                   >
                                     {/* 수량 표현은 언어별 어순이 달라 숫자를 t() 안으로 흡수한다
                                         (ko "개정본 2건" / en "2 revisions"). */}
-                                    {t({
-                                      ko: `개정본 ${group.docs.length}건`,
-                                      en: `${group.docs.length} revision${group.docs.length === 1 ? "" : "s"}`,
-                                    })}
+                                    {t("documentation.airworthiness.airworthiness-list-panel.docscountRevisionP", { docsCount: group.docs.length, p: group.docs.length === 1 ? "" : "s" })}
                                   </Badge>
                                 </div>
                               </td>
@@ -448,14 +443,11 @@ export function AirworthinessListPanel() {
           if (!o) setDeleteTarget(null);
         }}
         type="danger"
-        title={t({ ko: "감항증명서 삭제", en: "Delete Airworthiness Certificate" })}
+        title={t("documentation.airworthiness.airworthiness-list-panel.deleteAirworthinessCertificate")}
         description={
           deleteTarget ? (
             <>
-              {t({
-                ko: "다음 감항증명서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-                en: "Delete the following airworthiness certificate? This action cannot be undone.",
-              })}
+              {t("documentation.airworthiness.airworthiness-list-panel.deleteTheFollowingAirworthiness")}
               <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
                 <div className="font-mono font-semibold">
                   {deleteTarget.registrationNo ?? "-"}{" "}

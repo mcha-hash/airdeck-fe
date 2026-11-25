@@ -5,35 +5,36 @@
 // 그래서 ① 헬기장 마스터의 icaoCode ② ICAO 형식의 헬기장 코드 ③ 좌표상 가장 가까운
 // 기상 관측 공항 순으로 후보를 만들고, 호출부가 METAR 가 나올 때까지 앞에서부터 시도한다.
 
+import type { Msg } from "@/lib/i18n";
 import type { Heliport } from "@/services/heliport";
 
 export interface MetarStation {
   icao: string;
-  label: string;
+  label: Msg;
   lat: number;
   lon: number;
 }
 
 // METAR 를 발행하는 국내 공항·비행장 (좌표는 활주로 기준점 근사 — 최근접 판정용).
 export const METAR_STATIONS: readonly MetarStation[] = [
-  { icao: "RKSS", label: "김포", lat: 37.5583, lon: 126.7906 },
-  { icao: "RKSI", label: "인천", lat: 37.4602, lon: 126.4407 },
-  { icao: "RKSM", label: "서울", lat: 37.4459, lon: 127.114 },
-  { icao: "RKSW", label: "수원", lat: 37.2394, lon: 127.0071 },
-  { icao: "RKSO", label: "오산", lat: 37.0906, lon: 127.0297 },
-  { icao: "RKTP", label: "서산", lat: 36.704, lon: 126.4862 },
-  { icao: "RKNW", label: "원주", lat: 37.4383, lon: 127.9604 },
-  { icao: "RKNY", label: "양양", lat: 38.0612, lon: 128.6694 },
-  { icao: "RKTU", label: "청주", lat: 36.7166, lon: 127.499 },
-  { icao: "RKTN", label: "대구", lat: 35.8941, lon: 128.6587 },
-  { icao: "RKTH", label: "포항", lat: 35.9879, lon: 129.4203 },
-  { icao: "RKPU", label: "울산", lat: 35.5935, lon: 129.3518 },
-  { icao: "RKPK", label: "김해", lat: 35.1795, lon: 128.9382 },
-  { icao: "RKPS", label: "사천", lat: 35.0886, lon: 128.0703 },
-  { icao: "RKJY", label: "여수", lat: 34.8423, lon: 127.6169 },
-  { icao: "RKJJ", label: "광주", lat: 35.1264, lon: 126.8089 },
-  { icao: "RKJB", label: "무안", lat: 34.9913, lon: 126.3826 },
-  { icao: "RKPC", label: "제주", lat: 33.5113, lon: 126.493 },
+  { icao: "RKSS", label: { key: "lib.metar-station.rkss" }, lat: 37.5583, lon: 126.7906 },
+  { icao: "RKSI", label: { key: "lib.metar-station.rksi" }, lat: 37.4602, lon: 126.4407 },
+  { icao: "RKSM", label: { key: "lib.metar-station.rksm" }, lat: 37.4459, lon: 127.114 },
+  { icao: "RKSW", label: { key: "lib.metar-station.rksw" }, lat: 37.2394, lon: 127.0071 },
+  { icao: "RKSO", label: { key: "lib.metar-station.rkso" }, lat: 37.0906, lon: 127.0297 },
+  { icao: "RKTP", label: { key: "lib.metar-station.rktp" }, lat: 36.704, lon: 126.4862 },
+  { icao: "RKNW", label: { key: "lib.metar-station.rknw" }, lat: 37.4383, lon: 127.9604 },
+  { icao: "RKNY", label: { key: "lib.metar-station.rkny" }, lat: 38.0612, lon: 128.6694 },
+  { icao: "RKTU", label: { key: "lib.metar-station.rktu" }, lat: 36.7166, lon: 127.499 },
+  { icao: "RKTN", label: { key: "lib.metar-station.rktn" }, lat: 35.8941, lon: 128.6587 },
+  { icao: "RKTH", label: { key: "lib.metar-station.rkth" }, lat: 35.9879, lon: 129.4203 },
+  { icao: "RKPU", label: { key: "lib.metar-station.rkpu" }, lat: 35.5935, lon: 129.3518 },
+  { icao: "RKPK", label: { key: "lib.metar-station.rkpk" }, lat: 35.1795, lon: 128.9382 },
+  { icao: "RKPS", label: { key: "lib.metar-station.rkps" }, lat: 35.0886, lon: 128.0703 },
+  { icao: "RKJY", label: { key: "lib.metar-station.rkjy" }, lat: 34.8423, lon: 127.6169 },
+  { icao: "RKJJ", label: { key: "lib.metar-station.rkjj" }, lat: 35.1264, lon: 126.8089 },
+  { icao: "RKJB", label: { key: "lib.metar-station.rkjb" }, lat: 34.9913, lon: 126.3826 },
+  { icao: "RKPC", label: { key: "lib.metar-station.rkpc" }, lat: 33.5113, lon: 126.493 },
 ];
 
 const ICAO_RE = /^[A-Z]{4}$/;
@@ -54,7 +55,7 @@ export interface MetarCandidate {
   /** 헬기장 자체가 아니라 인근 관측소로 대체했는지 */
   nearby: boolean;
   /** 대체 관측소일 때 표시용 이름 */
-  label?: string;
+  label?: Msg;
 }
 
 /**

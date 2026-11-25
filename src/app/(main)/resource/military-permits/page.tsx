@@ -78,14 +78,14 @@ function MilitaryPermitsPageInner() {
         const updated = await updateMutation.mutateAsync({ permitNo, body: request });
         setSelectedItem(updated);
         toast.success(
-          t({ ko: "군 허가 정보가 저장되었습니다.", en: "Military permit saved successfully." })
+          t("resource.military-permits.page.militaryPermitSavedSuccessfully")
         );
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
         toast.success(
-          t({ ko: "군 허가가 등록되었습니다.", en: "Military permit registered successfully." })
+          t("resource.military-permits.page.militaryPermitRegisteredSuccessfully")
         );
       }
     } catch {
@@ -98,7 +98,7 @@ function MilitaryPermitsPageInner() {
       await deleteMutation.mutateAsync(permitNo);
       if (selectedItem?.permitNo === permitNo) setSelectedItem(null);
       toast.success(
-        t({ ko: "군 허가가 삭제되었습니다.", en: "Military permit deleted successfully." })
+        t("resource.military-permits.page.militaryPermitDeletedSuccessfully")
       );
     } catch {
       // noop
@@ -150,13 +150,10 @@ function MilitaryPermitsPageInner() {
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
                 <p className="text-sm font-medium mb-2">
-                  {t({ ko: "선택된 군 허가 없음", en: "No Permit Selected" })}
+                  {t("resource.military-permits.page.noPermitSelected")}
                 </p>
                 <p className="text-xs mb-4">
-                  {t({
-                    ko: "목록에서 군 허가를 선택하여 상세를 확인하세요",
-                    en: "Select a permit from the list to view details",
-                  })}
+                  {t("resource.military-permits.page.selectAPermitFrom")}
                 </p>
                 <Button
                   onClick={() => {
@@ -167,7 +164,7 @@ function MilitaryPermitsPageInner() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 군 허가 등록", en: "Create New Permit" })}
+                  {t("resource.military-permits.page.createNewPermit")}
                 </Button>
               </div>
             </div>

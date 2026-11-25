@@ -28,11 +28,8 @@ export default function CrewSchedulePage() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "승무원 스케줄", en: "Crew Schedule" }}
-        description={{
-          ko: "조종사 근무 로테이션과 운항 배정을 관리합니다",
-          en: "Monitor and manage pilot duty rotations and flight assignments",
-        }}
+        title={{ key: "crew-schedule.page.crewSchedule" }}
+        description={{ key: "crew-schedule.page.monitorAndManagePilot" }}
       />
 
       <div className="flex-1 overflow-hidden py-4">
@@ -42,10 +39,7 @@ export default function CrewSchedulePage() {
               className="flex-1 flex items-center justify-center text-sm text-destructive"
               data-testid="crew-schedule-error"
             >
-              {t({
-                ko: "크루/스케줄 데이터를 불러오지 못했습니다",
-                en: "Failed to load crew/schedule data",
-              })}
+              {t("crew-schedule.page.failedToLoadCrew")}
             </div>
           ) : (
             <CrewScheduleTimelineView
@@ -67,13 +61,10 @@ export default function CrewSchedulePage() {
         <DialogContent className="sm:max-w-4xl p-0 overflow-hidden h-[80vh]">
           {/* Radix Dialog 는 a11y 위해 Title 필수 — 시각 헤더는 패널 내부에 이미 있어 sr-only 로만 노출. */}
           <DialogTitle className="sr-only">
-            {t({ ko: "승무원 상세", en: "Crew Detail" })}
+            {t("crew-schedule.page.crewDetail")}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {t({
-              ko: "승무원 정보와 운항 배정 상세",
-              en: "Crew member info and flight assignments",
-            })}
+            {t("crew-schedule.page.crewMemberInfoAnd")}
           </DialogDescription>
           {selectedItem && (
             <CrewScheduleDetailPanel

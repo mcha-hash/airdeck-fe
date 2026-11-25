@@ -122,7 +122,7 @@ export function WbCgEnvelopeChart({ variant, result }: Props) {
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         width="100%"
         role="img"
-        aria-label={t({ ko: "CG 엔벨로프 차트", en: "CG Envelope Chart" })}
+        aria-label={t("documentation.wb.wb-cg-envelope-chart.cgEnvelopeChart")}
       >
         {/* ── 배경 그리드 (가로) ── */}
         {yTicks.map((lb) => (
@@ -297,7 +297,7 @@ export function WbCgEnvelopeChart({ variant, result }: Props) {
           swatch={
             <span className="inline-block w-3 h-3 rounded-sm border border-[color:var(--muted-foreground)] bg-[color:var(--muted-foreground)]/15" />
           }
-          label={t({ ko: "허용 범위", en: "Envelope" })}
+          label={t("documentation.wb.wb-cg-envelope-chart.envelope")}
         />
         <LegendItem
           swatch={

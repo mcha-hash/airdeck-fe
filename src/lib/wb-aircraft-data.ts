@@ -1,3 +1,4 @@
+import type { Msg } from "@/lib/i18n";
 // AW-139 W&B 기준값 — 출처: docs/archive/첨부 2. AW139 W&B Manifest(2025.05.07) (1).xlsx
 // 검증 일자: 2026-05-12 (sheet1 / sheet3 / sheet4 / BEW 시트 셀 직접 확인)
 //
@@ -34,7 +35,7 @@ export interface CgEnvelopePoint {
 export interface AircraftVariant {
   id: string; // 고유 식별자
   regMark: string; // 등록 기호
-  variantLabel: { ko: string; en: string };
+  variantLabel: Msg;
   seats: SeatLayout;
   basicEmptyWeightKg: number;
   basicEmptyArmIn: number;
@@ -76,7 +77,7 @@ export const AW139_VARIANTS: AircraftVariant[] = [
   {
     id: "HL9609-11",
     regMark: "HL9609",
-    variantLabel: { ko: "11석", en: "11 seats" },
+    variantLabel: { key: "lib.wb-aircraft-data.variantLabel" },
     seats: { fwd: 4, mid: 3, aft: 4 },
     basicEmptyWeightKg: 4659,
     basicEmptyArmIn: 209.03,
@@ -101,7 +102,7 @@ export const AW139_VARIANTS: AircraftVariant[] = [
   {
     id: "HL9610-11",
     regMark: "HL9610",
-    variantLabel: { ko: "11석", en: "11 seats" },
+    variantLabel: { key: "lib.wb-aircraft-data.variantLabel" },
     seats: { fwd: 4, mid: 3, aft: 4 },
     basicEmptyWeightKg: 4657,
     basicEmptyArmIn: 208.48,
@@ -126,7 +127,7 @@ export const AW139_VARIANTS: AircraftVariant[] = [
   {
     id: "HL9698-6",
     regMark: "HL9698",
-    variantLabel: { ko: "6석 (VIP)", en: "6 seats (VIP)" },
+    variantLabel: { key: "lib.wb-aircraft-data.variantLabel_2" },
     seats: { fwd: 0, mid: 2, aft: 4 },
     basicEmptyWeightKg: 4883.5,
     basicEmptyArmIn: 208.88,

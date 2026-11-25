@@ -60,12 +60,12 @@ export function OpsClearancesListPanel({
   const columns = React.useMemo<ColumnDef<OpsClearance & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "허가 번호", en: "Clearance No" }),
+        header: t("resource.ops-clearances.ops-clearances-list-panel.clearanceNo"),
         cell: (p) => p.clearanceNo ?? "-",
         cellClassName: "font-mono font-medium whitespace-nowrap",
       },
       {
-        header: t({ ko: "스케줄", en: "Schedule" }),
+        header: t("resource.ops-clearances.ops-clearances-list-panel.schedule"),
         cell: (p) =>
           p.scheduleId
             ? (scheduleMap[p.scheduleId] ?? p.scheduleId.slice(0, 8))
@@ -73,7 +73,7 @@ export function OpsClearancesListPanel({
         cellClassName: "font-mono whitespace-nowrap",
       },
       {
-        header: t({ ko: "유효기간", en: "Valid From ~ To" }),
+        header: t("resource.ops-clearances.ops-clearances-list-panel.validFromTo"),
         cell: (p) =>
           p.validFrom || p.validTo
             ? `${p.validFrom ?? "—"} ~ ${p.validTo ?? "—"}`
@@ -90,7 +90,7 @@ export function OpsClearancesListPanel({
         ),
       },
       {
-        header: t({ ko: "승인자", en: "Approver" }),
+        header: t("resource.ops-clearances.ops-clearances-list-panel.approver"),
         cell: (p) => p.approver ?? "-",
         headerClassName: "whitespace-nowrap",
         cellClassName: "whitespace-nowrap",
@@ -118,10 +118,7 @@ export function OpsClearancesListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({
-                  ko: `총 ${clearances.length}건`,
-                  en: `${clearances.length} total`,
-                })
+              ? t("resource.ops-clearances.ops-clearances-list-panel.clearancescountTotal", { clearancesCount: clearances.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -148,7 +145,7 @@ export function OpsClearancesListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 운항 허가", en: "New Clearance" })}
+                {t("resource.ops-clearances.ops-clearances-list-panel.newClearance")}
               </Button>
             )}
           </div>
@@ -162,7 +159,7 @@ export function OpsClearancesListPanel({
               <div className="text-center text-muted-foreground">
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
                 <p className="text-sm">
-                  {t({ ko: "운항 허가 불러오는 중…", en: "Loading ops clearances…" })}
+                  {t("resource.ops-clearances.ops-clearances-list-panel.loadingOpsClearances")}
                 </p>
               </div>
             </Card>
@@ -171,10 +168,7 @@ export function OpsClearancesListPanel({
               <div className="text-center text-muted-foreground">
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({
-                    ko: "목록을 불러오지 못했습니다.",
-                    en: "Failed to load clearance list.",
-                  })}
+                  {t("resource.ops-clearances.ops-clearances-list-panel.failedToLoadClearance")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -188,7 +182,7 @@ export function OpsClearancesListPanel({
               <div className="text-center text-muted-foreground">
                 <Stamp className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({ ko: "운항 허가가 없습니다", en: "No ops clearances found" })}
+                  {t("resource.ops-clearances.ops-clearances-list-panel.noOpsClearancesFound")}
                 </p>
               </div>
             </Card>

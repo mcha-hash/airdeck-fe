@@ -1,6 +1,9 @@
 // 시간대(Asia/Seoul) 기준 공용 날짜·시각 유틸.
 // Phase 1 은 Asia/Seoul 고정. Phase 2 에서 app_setting.timezone 으로 교체.
 // (구 위치: components/dashboard/_constants.ts — 여러 모듈 공유로 lib 로 승격, _constants 가 re-export)
+import { LOCALE_BY_LANG } from "@/lib/i18n";
+import type { Lang } from "@/components/layout/language-provider";
+
 export const TZ = "Asia/Seoul" as const;
 
 /**
@@ -24,11 +27,11 @@ export function todayInTz(): string {
  */
 export function formatDateTimeByLang(
   iso: string | undefined,
-  lang: "ko" | "en"
+  lang: Lang
 ): string {
   if (!iso) return "-";
   try {
-    return new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", {
+    return new Date(iso).toLocaleString(LOCALE_BY_LANG[lang], {
       timeZone: TZ,
     });
   } catch {

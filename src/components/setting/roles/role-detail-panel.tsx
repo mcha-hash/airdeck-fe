@@ -64,8 +64,8 @@ export function RoleDetailPanel({
     e.preventDefault();
 
     if (!userId.trim()) {
-      setUserIdError("필수 항목입니다.");
-      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
+      setUserIdError(t("setting.roles.role-detail-panel.required"));
+      toast.error(t("setting.roles.role-detail-panel.pleaseFillRequiredFields"));
       return;
     }
 
@@ -85,8 +85,8 @@ export function RoleDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "역할 삭제", en: "Delete Role" })}
-        description={t({ ko: "이 역할을 삭제하시겠습니까?", en: "Are you sure you want to delete this role?" })}
+        title={t("setting.roles.role-detail-panel.deleteRole")}
+        description={t("setting.roles.role-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={() => {
@@ -99,12 +99,12 @@ export function RoleDetailPanel({
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 역할", en: "New Role" })
-              : t({ ko: "역할 설정", en: "Role Settings" })}
+              ? t("setting.roles.role-detail-panel.newRole")
+              : t("setting.roles.role-detail-panel.roleSettings")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({ ko: "새 시스템 역할 정의", en: "Define a new system role" })
+              ? t("setting.roles.role-detail-panel.defineANewSystem")
               : `Role: ${role?.userId ?? ""}`}
           </p>
         </div>
@@ -139,9 +139,9 @@ export function RoleDetailPanel({
                 isCreating ? "md:grid md:grid-cols-1" : "md:grid md:grid-cols-2",
               )}
             >
-              <TabsTrigger value="profile">{t({ ko: "프로필", en: "Profile" })}</TabsTrigger>
+              <TabsTrigger value="profile">{t("setting.roles.role-detail-panel.profile")}</TabsTrigger>
               {!isCreating ? (
-                <TabsTrigger value="system">{t({ ko: "시스템", en: "System" })}</TabsTrigger>
+                <TabsTrigger value="system">{t("setting.roles.role-detail-panel.system")}</TabsTrigger>
               ) : null}
             </TabsList>
           </div>
@@ -152,13 +152,10 @@ export function RoleDetailPanel({
                   {isBuiltIn && (
                     <div className="flex items-center gap-2 p-2 rounded-md bg-muted/30 border">
                       <Badge variant="secondary" className="text-xs">
-                        {t({ ko: "내장", en: "Built-in" })}
+                        {t("setting.roles.role-detail-panel.builtIn")}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
-                        {t({
-                          ko: "내장 역할은 삭제할 수 없습니다.",
-                          en: "Built-in roles cannot be deleted.",
-                        })}
+                        {t("setting.roles.role-detail-panel.builtInRolesCannot")}
                       </span>
                     </div>
                   )}
@@ -173,7 +170,7 @@ export function RoleDetailPanel({
                             userIdError && "text-destructive"
                           )}
                         >
-                          User ID (사번) *
+                          {t("setting.roles.role-detail-panel.userIdEmpNoRequired")}
                         </Label>
                         <Input
                           id="roleUserId"
@@ -182,7 +179,7 @@ export function RoleDetailPanel({
                             setUserId(e.target.value);
                             if (userIdError) setUserIdError(undefined);
                           }}
-                          placeholder="e.g. emp-12345"
+                          placeholder={t("setting.roles.role-detail-panel.egUserId")}
                           required
                           disabled={!isCreating}
                           aria-invalid={!!userIdError}
@@ -197,33 +194,27 @@ export function RoleDetailPanel({
                         )}
                         {!isCreating && !userIdError && (
                           <p className="text-xs text-muted-foreground">
-                            {t({
-                              ko: "생성 후에는 User ID를 변경할 수 없습니다.",
-                              en: "User ID cannot be changed after creation.",
-                            })}
+                            {t("setting.roles.role-detail-panel.userIdCannotBe")}
                           </p>
                         )}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="displayName" className="text-sm">{t({ ko: "표시명", en: "Display Name" })}</Label>
+                        <Label htmlFor="displayName" className="text-sm">{t("setting.roles.role-detail-panel.displayName")}</Label>
                         <Input
                           id="displayName"
                           value={displayName}
                           onChange={(e) => setDisplayName(e.target.value)}
-                          placeholder="e.g. Flight Dispatcher"
+                          placeholder={t("setting.roles.role-detail-panel.egDisplayName")}
                           className="h-9 text-sm"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="roleDesc" className="text-sm">{t({ ko: "설명", en: "Description" })}</Label>
+                        <Label htmlFor="roleDesc" className="text-sm">{t("setting.roles.role-detail-panel.description")}</Label>
                         <Textarea
                           id="roleDesc"
                           value={description}
                           onChange={(e) => setDescription(e.target.value)}
-                          placeholder={t({
-                            ko: "역할 책임을 설명하세요",
-                            en: "Describe role responsibilities",
-                          })}
+                          placeholder={t("setting.roles.role-detail-panel.describeRoleResponsibilities")}
                           className="resize-none text-sm"
                           rows={2}
                         />
@@ -237,20 +228,20 @@ export function RoleDetailPanel({
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                         <Settings className="h-4 w-4 text-primary" />
-                        {t({ ko: "시스템 정보", en: "System Info" })}
+                        {t("setting.roles.role-detail-panel.systemInfo")}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                        <dt className="text-muted-foreground">{t({ ko: "역할 ID", en: "Role ID" })}</dt>
+                        <dt className="text-muted-foreground">{t("setting.roles.role-detail-panel.roleId")}</dt>
                         <dd className="font-mono break-all">{role?.id ?? "-"}</dd>
-                        <dt className="text-muted-foreground">{t({ ko: "내장 여부", en: "Built-in" })}</dt>
+                        <dt className="text-muted-foreground">{t("setting.roles.role-detail-panel.builtIn_2")}</dt>
                         <dd>
                           {isBuiltIn ? (
                             <Badge variant="secondary" className="text-xs">
-                              {t({ ko: "내장", en: "Built-in" })}
+                              {t("setting.roles.role-detail-panel.builtIn")}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="text-xs">
-                              {t({ ko: "커스텀", en: "Custom" })}
+                              {t("setting.roles.role-detail-panel.custom")}
                             </Badge>
                           )}
                         </dd>
@@ -270,7 +261,7 @@ export function RoleDetailPanel({
           </Button>
           <Button type="submit" disabled={isLoading}>
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {t({ ko: "역할 저장", en: "Save Role" })}
+            {t("setting.roles.role-detail-panel.saveRole")}
           </Button>
         </div>
       </form>

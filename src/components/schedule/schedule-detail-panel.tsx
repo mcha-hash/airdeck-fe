@@ -499,17 +499,11 @@ export function ScheduleDetailPanel({
 
         if (fuelOnlyChanged) {
           toast.warning(
-            t({
-              ko: `${currentNormalizedStatus} 상태의 연료는 운항 탭의 "연료 저장" 버튼으로 별도 저장하세요.`,
-              en: `Save fuel in ${currentNormalizedStatus} status via the "Save Fuel" button in the Ops tab.`,
-            }),
+            t("schedule.schedule-detail-panel.saveFuelInCurrentnormalizedstatus", { currentNormalizedStatus }),
           );
         } else {
           toast.warning(
-            t({
-              ko: `${currentNormalizedStatus} 상태에서는 기본 정보를 수정할 수 없습니다. 상태 변경이 필요하면 운항 탭을 이용하세요.`,
-              en: `Cannot edit basic info in ${currentNormalizedStatus} status. Use the Ops tab to change status.`,
-            }),
+            t("schedule.schedule-detail-panel.cannotEditBasicInfo", { currentNormalizedStatus }),
           );
         }
         return;
@@ -529,9 +523,9 @@ export function ScheduleDetailPanel({
       passengerCount: form.passengerCount,
     });
     if (!parsed.success) {
-      setFormErrors(flattenIssues(parsed.error.issues));
+      setFormErrors(flattenIssues(parsed.error.issues, t));
       toast.error(
-        t({ ko: "입력값을 확인해주세요.", en: "Please check your input." })
+        t("schedule.schedule-detail-panel.pleaseCheckYourInput")
       );
       return;
     }
@@ -558,7 +552,7 @@ export function ScheduleDetailPanel({
         const created = await createMutation.mutateAsync(body);
         if (created.id) {
           toast.success(
-            t({ ko: "스케줄이 생성되었습니다.", en: "Schedule created successfully." })
+            t("schedule.schedule-detail-panel.scheduleCreatedSuccessfully")
           );
           onSaved(created.id);
         }
@@ -592,7 +586,7 @@ export function ScheduleDetailPanel({
         });
         await updateMutation.mutateAsync({ id: scheduleId, body });
         toast.success(
-          t({ ko: "스케줄이 수정되었습니다.", en: "Schedule updated successfully." })
+          t("schedule.schedule-detail-panel.scheduleUpdatedSuccessfully")
         );
         onSaved(scheduleId);
       }
@@ -631,14 +625,11 @@ export function ScheduleDetailPanel({
       a.click();
       URL.revokeObjectURL(url);
       toast.success(
-        t({ ko: "운항 문서를 내보냈습니다.", en: "Operation document exported." })
+        t("schedule.schedule-detail-panel.operationDocumentExported")
       );
     } catch (err) {
       toast.error(
-        t({
-          ko: "운항 문서 내보내기 실패",
-          en: "Failed to export operation document",
-        })
+        t("schedule.schedule-detail-panel.failedToExportOperation")
       );
       console.error(err);
     } finally {
@@ -679,10 +670,7 @@ export function ScheduleDetailPanel({
         body: { status: target },
       });
       toast.success(
-        t({
-          ko: `상태가 ${target} 로 변경되었습니다.`,
-          en: `Status changed to ${target}.`,
-        })
+        t("schedule.schedule-detail-panel.statusChangedToTarget", { target })
       );
     } catch (err) {
       console.error("[changeStatus] failed", {
@@ -704,10 +692,7 @@ export function ScheduleDetailPanel({
         body: { status: "CANCELED", cancelReason: trimmed },
       });
       toast.success(
-        t({
-          ko: "상태가 CANCELED 로 변경되었습니다.",
-          en: "Status changed to CANCELED.",
-        })
+        t("schedule.schedule-detail-panel.statusChangedToCanceled")
       );
     } catch (err) {
       console.error("[changeStatus] failed", {
@@ -772,10 +757,7 @@ export function ScheduleDetailPanel({
     // ATA 는 ATD 이전일 수 없음 — 둘 다 입력된 경우 HH:MM 문자열 비교로 가드.
     if (atd && ata && ata < atd) {
       toast.error(
-        t({
-          ko: "도착 시각(ATA)은 출발 시각(ATD)보다 빠를 수 없습니다.",
-          en: "Arrival time (ATA) cannot be earlier than departure time (ATD).",
-        })
+        t("schedule.schedule-detail-panel.arrivalTimeAtaCannot")
       );
       return;
     }
@@ -802,7 +784,7 @@ export function ScheduleDetailPanel({
     });
 
     toast.success(
-      t({ ko: "운항 시간이 기록되었습니다.", en: "Flight times recorded." })
+      t("schedule.schedule-detail-panel.flightTimesRecorded")
     );
 
     // 자동 status 전이 컨펌 — ATA 신규는 FINISHED, ATD 단독 신규는 IN_FLIGHT.
@@ -862,7 +844,7 @@ export function ScheduleDetailPanel({
     });
 
     toast.success(
-      t({ ko: "이착륙 수행자가 저장되었습니다.", en: "Takeoff/landing performers saved." })
+      t("schedule.schedule-detail-panel.takeoffLandingPerformersSaved")
     );
   };
 
@@ -875,7 +857,7 @@ export function ScheduleDetailPanel({
       body: { atd: null },
     });
     setAtd("");
-    toast.success(t({ ko: "ATD가 삭제되었습니다.", en: "ATD cleared." }));
+    toast.success(t("schedule.schedule-detail-panel.atdCleared"));
   };
 
   const handleClearAta = async () => {
@@ -885,7 +867,7 @@ export function ScheduleDetailPanel({
       body: { ata: null },
     });
     setAta("");
-    toast.success(t({ ko: "ATA가 삭제되었습니다.", en: "ATA cleared." }));
+    toast.success(t("schedule.schedule-detail-panel.ataCleared"));
   };
 
   // 지연 사유 즉시 저장 — 전용 endpoint PATCH /schedules/{id}/delayreason 사용.
@@ -898,7 +880,7 @@ export function ScheduleDetailPanel({
       body: { delayReason: form.delayReason },
     });
     toast.success(
-      t({ ko: "지연 사유가 저장되었습니다.", en: "Delay reason saved." })
+      t("schedule.schedule-detail-panel.delayReasonSaved")
     );
   };
 
@@ -908,10 +890,7 @@ export function ScheduleDetailPanel({
     if (!scheduleId) return;
     if (!form.divertArrivalHeliportId || !form.divertReason.trim()) {
       toast.error(
-        t({
-          ko: "변경 도착 헬리포트와 회항 사유를 모두 입력해 주세요.",
-          en: "Please enter both alternate heliport and divert reason.",
-        })
+        t("schedule.schedule-detail-panel.pleaseEnterBothAlternate")
       );
       return;
     }
@@ -920,15 +899,12 @@ export function ScheduleDetailPanel({
     // 정식 해법은 BE 의 originalArrivalHeliportId 컬럼 신설(추후 구조화 전환).
     const userReason = form.divertReason.trim();
     const original = schedule?.arrivalHeliportId ?? "";
-    const alreadyHasOrigin = ["원 도착지", "Original dest"].some((m) =>
+    const alreadyHasOrigin = ["원 도착지", "Original dest", "元の目的地"].some((m) =>
       userReason.includes(m),
     );
     const finalReason =
       !schedule?.divertedYn && original && !alreadyHasOrigin
-        ? t({
-            ko: `원 도착지: ${original} → ${userReason}`,
-            en: `Original dest: ${original} → ${userReason}`,
-          })
+        ? t("schedule.schedule-detail-panel.originalDestOriginalUserreason", { original, userReason })
         : userReason;
     await divertMutation.mutateAsync({
       id: scheduleId,
@@ -938,7 +914,7 @@ export function ScheduleDetailPanel({
       },
     });
     toast.success(
-      t({ ko: "회항 정보가 저장되었습니다.", en: "Divert information saved." })
+      t("schedule.schedule-detail-panel.divertInformationSaved")
     );
   };
 
@@ -972,7 +948,7 @@ export function ScheduleDetailPanel({
       body.fuelConsumed = form.fuelConsumed;
     await fuelMutation.mutateAsync({ id: scheduleId, body });
     toast.success(
-      t({ ko: "연료량이 저장되었습니다.", en: "Fuel saved." })
+      t("schedule.schedule-detail-panel.fuelSaved")
     );
   };
 
@@ -1002,10 +978,7 @@ export function ScheduleDetailPanel({
 
     if (engineOn && engineOff && engineOff < engineOn) {
       toast.error(
-        t({
-          ko: "엔진 정지 시각은 시동 시각보다 빠를 수 없습니다.",
-          en: "Engine Off cannot be earlier than Engine On.",
-        })
+        t("schedule.schedule-detail-panel.engineOffCannotBe")
       );
       return;
     }
@@ -1029,7 +1002,7 @@ export function ScheduleDetailPanel({
 
     await recordEngineMutation.mutateAsync({ id: scheduleId, body });
 
-    toast.success(t({ ko: "엔진 시각이 기록되었습니다.", en: "Engine times recorded." }));
+    toast.success(t("schedule.schedule-detail-panel.engineTimesRecorded"));
     dutyReportTouchedRef.current = false;
     briefingTouchedRef.current = false;
   };
@@ -1047,8 +1020,8 @@ export function ScheduleDetailPanel({
     await dispatchApprovalMutation.mutateAsync({ id: scheduleId, approved });
     toast.success(
       approved
-        ? t({ ko: "운항관리사 허가가 승인되었습니다.", en: "Dispatch approval granted." })
-        : t({ ko: "운항관리사 허가가 철회되었습니다.", en: "Dispatch approval withdrawn." })
+        ? t("schedule.schedule-detail-panel.dispatchApprovalGranted")
+        : t("schedule.schedule-detail-panel.dispatchApprovalWithdrawn")
     );
   };
 
@@ -1062,10 +1035,7 @@ export function ScheduleDetailPanel({
         body: { status: target },
       });
       toast.success(
-        t({
-          ko: `상태가 ${target} 로 변경되었습니다.`,
-          en: `Status changed to ${target}.`,
-        })
+        t("schedule.schedule-detail-panel.statusChangedToTarget", { target })
       );
     } catch (err) {
       console.error("[autoStatusTransition] failed", {
@@ -1102,36 +1072,21 @@ export function ScheduleDetailPanel({
   ) => {
     const skippedText =
       skipped > 0
-        ? t({
-            ko: ` (${skipped}개 구간은 이미 반영되어 있어 건너뜀)`,
-            en: ` (${skipped} legs already up to date, skipped)`,
-          })
+        ? t("schedule.schedule-detail-panel.skippedLegsAlreadyUp", { skipped })
         : "";
     if (fail === 0) {
       toast.success(
         mode === "assign"
-          ? t({
-              ko: `연결편 ${ok}개 구간에 승무원이 배정되었습니다.${skippedText}`,
-              en: `Crew assigned to ${ok} connected legs.${skippedText}`,
-            })
-          : t({
-              ko: `연결편 ${ok}개 구간에서 승무원이 해제되었습니다.${skippedText}`,
-              en: `Crew unassigned from ${ok} connected legs.${skippedText}`,
-            }),
+          ? t("schedule.schedule-detail-panel.crewAssignedToOk", { ok, skippedText })
+          : t("schedule.schedule-detail-panel.crewUnassignedFromOk", { ok, skippedText }),
       );
       return;
     }
     const detail = failedLabels.length > 0 ? ` (${failedLabels.join(", ")})` : "";
     toast.warning(
       mode === "assign"
-        ? t({
-            ko: `${ok}개 구간 배정 · ${fail}개 구간 실패${detail}`,
-            en: `${ok} legs assigned · ${fail} failed${detail}`,
-          })
-        : t({
-            ko: `${ok}개 구간 해제 · ${fail}개 구간 실패${detail}`,
-            en: `${ok} legs unassigned · ${fail} failed${detail}`,
-          }),
+        ? t("schedule.schedule-detail-panel.okLegsAssignedFail", { ok, fail, detail })
+        : t("schedule.schedule-detail-panel.okLegsUnassignedFail", { ok, fail, detail }),
     );
   };
 
@@ -1151,11 +1106,8 @@ export function ScheduleDetailPanel({
     if (others.length === 0) {
       toast.success(
         skipped > 0
-          ? t({
-              ko: `승무원이 배정되었습니다. (${skipped}개 구간은 이미 배정되어 있어 건너뜀)`,
-              en: `Crew member assigned. (${skipped} legs already assigned, skipped)`,
-            })
-          : t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." }),
+          ? t("schedule.schedule-detail-panel.crewMemberAssignedSkipped", { skipped })
+          : t("schedule.schedule-detail-panel.crewMemberAssigned"),
       );
       return;
     }
@@ -1181,7 +1133,7 @@ export function ScheduleDetailPanel({
     await removeCrewMutation.mutateAsync(crewId);
     const others = (legIds ?? []).filter((id) => id !== scheduleId);
     if (others.length === 0) {
-      toast.success(t({ ko: "승무원이 해제되었습니다.", en: "Crew member unassigned." }));
+      toast.success(t("schedule.schedule-detail-panel.crewMemberUnassigned"));
       return;
     }
     const results = await Promise.allSettled(
@@ -1203,7 +1155,7 @@ export function ScheduleDetailPanel({
 
   const handleRemovePassenger = async (passengerId: string) => {
     await removePassengerMutation.mutateAsync(passengerId);
-    toast.success(t({ ko: "탑승객이 제거되었습니다.", en: "Passenger removed." }));
+    toast.success(t("schedule.schedule-detail-panel.passengerRemoved"));
   };
 
   const handleUpdatePassenger = async (body: PassengerAddRequest) => {
@@ -1211,14 +1163,11 @@ export function ScheduleDetailPanel({
       await removePassengerMutation.mutateAsync(body.passengerId);
       await addPassengerMutation.mutateAsync(body);
       toast.success(
-        t({ ko: "탑승객 정보가 수정되었습니다.", en: "Passenger updated." }),
+        t("schedule.schedule-detail-panel.passengerUpdated"),
       );
     } catch {
       toast.error(
-        t({
-          ko: "탑승객 수정에 실패했습니다.",
-          en: "Failed to update passenger.",
-        }),
+        t("schedule.schedule-detail-panel.failedToUpdatePassenger"),
       );
     }
   };
@@ -1233,7 +1182,7 @@ export function ScheduleDetailPanel({
               <span className="font-mono text-sm">
                 {schedule?.scheduleNo ?? scheduleId ?? "-"}
                 <span className="ml-2 text-xs text-muted-foreground font-normal">
-                  (Schedule JSON)
+                  {t("schedule.schedule-detail-panel.scheduleJson")}
                 </span>
               </span>
               <Button
@@ -1245,10 +1194,10 @@ export function ScheduleDetailPanel({
                   navigator.clipboard.writeText(
                     JSON.stringify(schedule, null, 2)
                   );
-                  toast.success(t({ ko: "복사됨", en: "Copied" }));
+                  toast.success(t("schedule.schedule-detail-panel.copied"));
                 }}
               >
-                {t({ ko: "복사", en: "Copy" })}
+                {t("schedule.schedule-detail-panel.copy")}
               </Button>
             </DialogTitle>
           </DialogHeader>
@@ -1264,38 +1213,29 @@ export function ScheduleDetailPanel({
       <PromptDialog
         open={cancelReasonOpen}
         onOpenChange={setCancelReasonOpen}
-        title={t({ ko: "스케줄 취소", en: "Cancel Schedule" })}
-        description={t({
-          ko: "이 스케줄을 취소합니다. 취소 사유를 입력해 주세요.",
-          en: "Cancel this schedule. Please enter a reason.",
-        })}
-        label={t({ ko: "취소 사유", en: "Cancel reason" })}
-        placeholder={t({
-          ko: "예) 고객 요청, 기체 정비, 기상 …",
-          en: "e.g. customer request, maintenance, weather …",
-        })}
+        title={t("schedule.schedule-detail-panel.cancelSchedule")}
+        description={t("schedule.schedule-detail-panel.cancelThisSchedulePlease")}
+        label={t("schedule.schedule-detail-panel.cancelReason")}
+        placeholder={t("schedule.schedule-detail-panel.eGCustomerRequest")}
         defaultValue={cancelReason}
         required
-        confirmText={t({ ko: "스케줄 취소", en: "Cancel schedule" })}
-        cancelText={t({ ko: "닫기", en: "Close" })}
+        confirmText={t("schedule.schedule-detail-panel.cancelSchedule_2")}
+        cancelText={t("schedule.schedule-detail-panel.close")}
         onConfirm={handleConfirmCancel}
       />
 
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "스케줄 삭제", en: "Delete Schedule" })}
-        description={t({
-          ko: "이 스케줄을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-          en: "Are you sure you want to delete this schedule? This action cannot be undone.",
-        })}
+        title={t("schedule.schedule-detail-panel.deleteSchedule")}
+        description={t("schedule.schedule-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
           if (!scheduleId) return;
           await deleteMutation.mutateAsync(scheduleId);
           toast.success(
-            t({ ko: "스케줄이 삭제되었습니다.", en: "Schedule deleted successfully." })
+            t("schedule.schedule-detail-panel.scheduleDeletedSuccessfully")
           );
           onDeleted();
         }}
@@ -1308,18 +1248,12 @@ export function ScheduleDetailPanel({
         onOpenChange={(open) => {
           if (!open) setPendingStatusTransition(null);
         }}
-        title={t({
-          ko: "스케줄 상태 변경 확인",
-          en: "Confirm Status Change",
-        })}
+        title={t("schedule.schedule-detail-panel.confirmStatusChange")}
         description={
           pendingStatusTransition ? (
             <span className="flex flex-col gap-2">
               <span className="text-sm text-muted-foreground">
-                {t({
-                  ko: `${pendingStatusTransition.trigger} 가 기록되었습니다. 스케줄 상태를 변경하시겠습니까?`,
-                  en: `${pendingStatusTransition.trigger} recorded. Change schedule status?`,
-                })}
+                {t("schedule.schedule-detail-panel.triggerRecordedChangeSchedule", { trigger: pendingStatusTransition.trigger })}
               </span>
               <span className="flex items-center gap-1.5 flex-wrap">
                 <StatusBadge
@@ -1338,8 +1272,8 @@ export function ScheduleDetailPanel({
           )
         }
         type="info"
-        confirmText={t({ ko: "상태 변경", en: "Change Status" })}
-        cancelText={t({ ko: "변경 안 함", en: "Skip" })}
+        confirmText={t("schedule.schedule-detail-panel.changeStatus")}
+        cancelText={t("schedule.schedule-detail-panel.skip")}
         onConfirm={handleConfirmStatusTransition}
       />
 
@@ -1349,18 +1283,18 @@ export function ScheduleDetailPanel({
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Plane className="h-5 w-5 text-primary flex-none" />
             {isCreating
-              ? t({ ko: "신규 스케줄", en: "New Schedule" })
-              : t({ ko: "스케줄 수정", en: "Edit Schedule" })}
+              ? t("schedule.schedule-detail-panel.newSchedule")
+              : t("schedule.schedule-detail-panel.editSchedule")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating ? (
-              "Create a new flight schedule"
+              t("schedule.schedule-detail-panel.createANewFlight")
             ) : schedule ? (
               <button
                 type="button"
                 onClick={() => setJsonOpen(true)}
                 className="font-mono hover:text-foreground hover:underline underline-offset-2 transition-colors cursor-pointer"
-                title={t({ ko: "JSON 보기 (개발자용)", en: "View JSON (dev)" })}
+                title={t("schedule.schedule-detail-panel.viewJsonDev")}
               >
                 {schedule.scheduleNo ?? "-"}
               </button>
@@ -1404,11 +1338,11 @@ export function ScheduleDetailPanel({
                 data-testid="change-status-button"
                 title={
                   statusMutation.isPending
-                    ? t({ ko: "처리 중…", en: "Processing…" })
+                    ? t("schedule.schedule-detail-panel.processing")
                     : undefined
                 }
               >
-                {t({ ko: "상태 적용", en: "Apply Status" })}
+                {t("schedule.schedule-detail-panel.applyStatus")}
               </Button>
             </div>
           )}
@@ -1420,7 +1354,7 @@ export function ScheduleDetailPanel({
               onClick={handleExport}
               data-testid="schedule-export-button"
               disabled={isExporting}
-              title={t({ ko: "운항 문서 내보내기", en: "Export operation doc" })}
+              title={t("schedule.schedule-detail-panel.exportOperationDoc")}
             >
               {isExporting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1456,13 +1390,10 @@ export function ScheduleDetailPanel({
                 variant="outline"
                 className="text-xs h-5 inline-flex items-center gap-1 shrink-0 whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
                 data-testid="schedule-departure-overdue-badge"
-                title={t({
-                  ko: "ETD가 지났지만 ATD가 입력되지 않았습니다.",
-                  en: "ETD has passed but ATD is not entered.",
-                })}
+                title={t("schedule.schedule-detail-panel.etdHasPassedBut")}
               >
                 <AlertTriangle className="h-3 w-3" />
-                {t({ ko: "출발 미기록 (ETD 경과)", en: "Departure overdue" })}
+                {t("schedule.schedule-detail-panel.departureOverdue")}
               </Badge>
             )}
             {arrivalOverdue && (
@@ -1470,13 +1401,10 @@ export function ScheduleDetailPanel({
                 variant="outline"
                 className="text-xs h-5 inline-flex items-center gap-1 shrink-0 whitespace-nowrap bg-destructive/10 text-destructive border-destructive/30 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/40"
                 data-testid="schedule-arrival-overdue-badge"
-                title={t({
-                  ko: "ETA가 지났지만 ATA가 입력되지 않았습니다.",
-                  en: "ETA has passed but ATA is not entered.",
-                })}
+                title={t("schedule.schedule-detail-panel.etaHasPassedBut")}
               >
                 <AlertTriangle className="h-3 w-3" />
-                {t({ ko: "도착 미기록 (ETA 경과)", en: "Arrival overdue" })}
+                {t("schedule.schedule-detail-panel.arrivalOverdue")}
               </Badge>
             )}
             {(
@@ -1486,7 +1414,7 @@ export function ScheduleDetailPanel({
                 // 브리핑은 연결편 1편째에만 저장된다 — 2편째 이후에서 자기 것만 보면
                 // 브리핑이 있는데도 미작성으로 뜬다(:1527 경고 배지와 같은 기준).
                 {
-                  label: "Briefing",
+                  label: t("schedule.schedule-detail-panel.briefing"),
                   done: !!(briefingAnchor ?? detailQuery.data).briefingSheetId,
                 },
               ] as const
@@ -1500,7 +1428,12 @@ export function ScheduleDetailPanel({
                     ? "bg-success/10 text-success border-success/20" // 문서 완료 → success
                     : "bg-muted text-muted-foreground border-border"
                 )}
-                title={d.done ? `${d.label} 준비 완료` : `${d.label} 미준비`}
+                title={t(
+                  d.done
+                    ? "schedule.schedule-detail-panel.docReady"
+                    : "schedule.schedule-detail-panel.docNotReady",
+                  { doc: d.label },
+                )}
               >
                 {d.label}
               </Badge>
@@ -1512,15 +1445,12 @@ export function ScheduleDetailPanel({
                 data-testid="schedule-diverted-badge"
                 title={
                   schedule.divertReason
-                    ? t({
-                        ko: `회항 사유: ${schedule.divertReason}`,
-                        en: `Divert reason: ${schedule.divertReason}`,
-                      })
-                    : t({ ko: "회항 처리됨", en: "Diverted" })
+                    ? t("schedule.schedule-detail-panel.divertReasonDivertreason", { divertReason: schedule.divertReason })
+                    : t("schedule.schedule-detail-panel.diverted")
                 }
               >
                 <Navigation className="h-3 w-3" />
-                {t({ ko: "회항", en: "Diverted" })}
+                {t("schedule.schedule-detail-panel.diverted_2")}
               </Badge>
             )}
             {schedule?.reservationContractId ? (
@@ -1528,7 +1458,7 @@ export function ScheduleDetailPanel({
                 href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
                 className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground shrink-0"
                 data-testid="schedule-contract-link"
-                title={t({ ko: "계약 상세로 이동", en: "Open contract details" })}
+                title={t("schedule.schedule-detail-panel.openContractDetails")}
               >
                 <FileText className="h-3 w-3" />
                 <span className="font-mono">{schedule.reservationContractId}</span>
@@ -1539,13 +1469,10 @@ export function ScheduleDetailPanel({
                 href={`/fleet-schedule?schedule=${encodeURIComponent(scheduleId)}`}
                 className="inline-flex items-center gap-1 border bg-muted/40 hover:bg-muted text-xs h-5 px-1.5 rounded-md transition-colors text-foreground shrink-0"
                 data-testid="schedule-fleet-timeline-link"
-                title={t({
-                  ko: "기단 타임라인에서 보기",
-                  en: "View in Fleet Timeline",
-                })}
+                title={t("schedule.schedule-detail-panel.viewInFleetTimeline")}
               >
                 <BarChartHorizontal className="h-3 w-3" />
-                <span>{t({ ko: "타임라인", en: "Timeline" })}</span>
+                <span>{t("schedule.schedule-detail-panel.timeline")}</span>
               </Link>
             ) : null}
           </div>
@@ -1560,7 +1487,7 @@ export function ScheduleDetailPanel({
             <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 flex-none" />
             <p className="text-destructive min-w-0">
               <span className="font-semibold">
-                {t({ ko: "취소 사유: ", en: "Cancellation: " })}
+                {t("schedule.schedule-detail-panel.cancellation")}
               </span>
               {schedule.cancelReason}
             </p>
@@ -1588,86 +1515,68 @@ export function ScheduleDetailPanel({
               className="flex w-max min-w-full gap-1 [&>button]:grow [&>button]:shrink-0"
             >
               <TabsTrigger value="basic">
-                {t({ ko: "기본", en: "Basic" })}
+                {t("schedule.schedule-detail-panel.basic")}
               </TabsTrigger>
               {/* data-demo-region: 시연 흐름 바(Shift+D)의 "입력 이력" 배지가
                   이 탭을 지목한다 — 이착륙·엔진 시각 이력이 이 안에 있다. */}
               <TabsTrigger value="ops" data-demo-region="schedule-ops-tab">
-                {t({ ko: "운항", en: "Ops" })}
+                {t("schedule.schedule-detail-panel.ops")}
                 {(departureOverdue || arrivalOverdue) && (
                   <TabAlert
                     tone="warn"
                     label={
                       departureOverdue
-                        ? t({
-                            ko: "ETD 경과, ATD 미기록",
-                            en: "ETD passed, ATD not recorded",
-                          })
-                        : t({
-                            ko: "ETA 경과, ATA 미기록",
-                            en: "ETA passed, ATA not recorded",
-                          })
+                        ? t("schedule.schedule-detail-panel.etdPassedAtdNot")
+                        : t("schedule.schedule-detail-panel.etaPassedAtaNot")
                     }
                   />
                 )}
               </TabsTrigger>
               <TabsTrigger value="crew">
-                {t({ ko: "승무원", en: "Crew" })} ({crews.length})
+                {t("schedule.schedule-detail-panel.crew")} ({crews.length})
                 {isConfirmed && crews.length === 0 && (
                   <TabAlert
                     tone="warn"
-                    label={t({
-                      ko: "확정 스케줄에 승무원 미배정",
-                      en: "No crew on confirmed schedule",
-                    })}
+                    label={t("schedule.schedule-detail-panel.noCrewOnConfirmed")}
                   />
                 )}
               </TabsTrigger>
               <TabsTrigger value="pax">
-                {t({ ko: "승객", en: "PAX" })} ({passengers.length})
+                {t("schedule.schedule-detail-panel.pax")} ({passengers.length})
                 {isConfirmed && passengers.length === 0 && (
                   <TabAlert
                     tone="muted"
-                    label={t({
-                      ko: "확정 스케줄에 승객 미등록",
-                      en: "No passengers on confirmed schedule",
-                    })}
+                    label={t("schedule.schedule-detail-panel.noPassengersOnConfirmed")}
                   />
                 )}
               </TabsTrigger>
               <TabsTrigger value="fpl" disabled={isCreating}>
-                {t({ ko: "FPL", en: "FPL" })} (
+                {t("schedule.schedule-detail-panel.fpl")} (
                 {fplVersionsQuery.data?.length ?? 0} /{" "}
                 {fplFilesQuery.data?.length ?? 0})
                 {isConfirmed && !schedule?.fplId && (
                   <TabAlert
                     tone="warn"
-                    label={t({
-                      ko: "확정 스케줄에 FPL 미작성",
-                      en: "No FPL on confirmed schedule",
-                    })}
+                    label={t("schedule.schedule-detail-panel.noFplOnConfirmed")}
                   />
                 )}
               </TabsTrigger>
               <TabsTrigger value="ofp" disabled={isCreating}>
-                {t({ ko: "OFP", en: "OFP" })}
+                {t("schedule.schedule-detail-panel.ofp")}
               </TabsTrigger>
               <TabsTrigger value="wb" disabled={isCreating}>
-                {t({ ko: "W&B", en: "W&B" })} (
+                {t("schedule.schedule-detail-panel.wB")} (
                 {wbVersionsQuery.data?.length ?? 0} /{" "}
                 {wbFilesQuery.data?.length ?? 0})
                 {isConfirmed && !schedule?.wbId && (
                   <TabAlert
                     tone="warn"
-                    label={t({
-                      ko: "확정 스케줄에 W&B 미작성",
-                      en: "No W&B on confirmed schedule",
-                    })}
+                    label={t("schedule.schedule-detail-panel.noWBOn")}
                   />
                 )}
               </TabsTrigger>
               <TabsTrigger value="briefing" disabled={isCreating}>
-                {t({ ko: "브리핑", en: "Briefing" })} (
+                {t("schedule.schedule-detail-panel.briefing")} (
                 {briefingVersionsQuery.data?.length ?? 0} /{" "}
                 {briefingDocsQuery.data?.length ?? 0})
                 {/* 연결편이면 브리핑은 1편째에만 저장되므로 앵커 레그의 작성 여부로 판정 */}
@@ -1676,10 +1585,7 @@ export function ScheduleDetailPanel({
                   !(briefingAnchor ?? schedule)?.briefingSheetId && (
                     <TabAlert
                       tone="warn"
-                      label={t({
-                        ko: "확정 스케줄에 브리핑 미작성",
-                        en: "No briefing on confirmed schedule",
-                      })}
+                      label={t("schedule.schedule-detail-panel.noBriefingOnConfirmed")}
                     />
                   )}
               </TabsTrigger>
@@ -1886,10 +1792,7 @@ export function ScheduleDetailPanel({
                     <ScheduleFplTab key={scheduleId} scheduleId={scheduleId} />
                   ) : (
                     <p className="py-6 text-center text-sm text-muted-foreground">
-                      {t({
-                        ko: "스케줄 저장 후 FPL을 작성할 수 있습니다.",
-                        en: "FPL is available after saving the schedule.",
-                      })}
+                      {t("schedule.schedule-detail-panel.fplIsAvailableAfter")}
                     </p>
                   )}
                 </TabsContent>
@@ -1899,10 +1802,7 @@ export function ScheduleDetailPanel({
                     <ScheduleOfpTab key={scheduleId} scheduleId={scheduleId} />
                   ) : (
                     <p className="py-6 text-center text-sm text-muted-foreground">
-                      {t({
-                        ko: "스케줄 저장 후 OFP를 작성할 수 있습니다.",
-                        en: "OFP is available after saving the schedule.",
-                      })}
+                      {t("schedule.schedule-detail-panel.ofpIsAvailableAfter")}
                     </p>
                   )}
                 </TabsContent>
@@ -1916,10 +1816,7 @@ export function ScheduleDetailPanel({
                     />
                   ) : (
                     <p className="py-6 text-center text-sm text-muted-foreground">
-                      {t({
-                        ko: "스케줄 저장 후 W&B를 작성할 수 있습니다.",
-                        en: "W&B is available after saving the schedule.",
-                      })}
+                      {t("schedule.schedule-detail-panel.wBIsAvailable")}
                     </p>
                   )}
                 </TabsContent>
@@ -1929,10 +1826,7 @@ export function ScheduleDetailPanel({
                     <ScheduleBriefingTab scheduleId={scheduleId} />
                   ) : (
                     <p className="py-6 text-center text-sm text-muted-foreground">
-                      {t({
-                        ko: "스케줄 저장 후 브리핑을 작성할 수 있습니다.",
-                        en: "Briefing is available after saving the schedule.",
-                      })}
+                      {t("schedule.schedule-detail-panel.briefingIsAvailableAfter")}
                     </p>
                   )}
                 </TabsContent>
@@ -1961,20 +1855,20 @@ export function ScheduleDetailPanel({
               if (isOnTime(worst)) {
                 return (
                   <span className="text-success">
-                    {t({ ko: "정시", en: "On time" })}
+                    {t("schedule.schedule-detail-panel.onTime")}
                   </span>
                 );
               }
               if (worst > ON_TIME_THRESHOLD_MIN) {
                 return (
                   <span className="text-warning"> {/* 지연 → warning */}
-                    {t({ ko: "지연", en: "Delayed" })} +{worst}m
+                    {t("schedule.schedule-detail-panel.delayed")} +{worst}m
                   </span>
                 );
               }
               return (
                 <span className="text-success">
-                  {t({ ko: "조기", en: "Early" })} {worst}m
+                  {t("schedule.schedule-detail-panel.early")} {worst}m
                 </span>
               );
             })()}
@@ -1997,12 +1891,12 @@ export function ScheduleDetailPanel({
               {isSaving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t({ ko: "저장 중…", en: "Saving..." })}
+                  {t("schedule.schedule-detail-panel.saving")}
                 </>
               ) : (
                 <>
                   <Save className="mr-2 h-4 w-4" />
-                  {t({ ko: "저장", en: "Save" })}
+                  {t("schedule.schedule-detail-panel.save")}
                 </>
               )}
             </Button>

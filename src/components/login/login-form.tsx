@@ -25,59 +25,29 @@ export function LoginForm() {
       switch (error.status) {
         case 400:
         case 422:
-          return t({
-            ko: "아이디와 비밀번호를 확인해주세요.",
-            en: "Please check your ID and password.",
-          });
+          return t("login.login-form.pleaseCheckYourId");
         case 401:
-          return t({
-            ko: "아이디 또는 비밀번호가 올바르지 않습니다.",
-            en: "Incorrect ID or password.",
-          });
+          return t("login.login-form.incorrectIdOrPassword");
         case 403:
-          return t({
-            ko: "계정이 비활성 상태입니다. 관리자에게 문의해주세요.",
-            en: "Account is inactive. Please contact your administrator.",
-          });
+          return t("login.login-form.accountIsInactivePlease");
         case 404:
-          return t({
-            ko: "존재하지 않는 계정입니다.",
-            en: "Account does not exist.",
-          });
+          return t("login.login-form.accountDoesNotExist");
         case 423:
-          return t({
-            ko: "계정이 잠겼습니다. 관리자에게 문의해주세요.",
-            en: "Account is locked. Please contact your administrator.",
-          });
+          return t("login.login-form.accountIsLockedPlease");
         case 429:
-          return t({
-            ko: "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요.",
-            en: "Too many login attempts. Please try again later.",
-          });
+          return t("login.login-form.tooManyLoginAttempts");
         default:
           if (error.status >= 500) {
-            return t({
-              ko: "서버에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.",
-              en: "A temporary server error occurred. Please try again later.",
-            });
+            return t("login.login-form.aTemporaryServerError");
           }
-          return t({
-            ko: "로그인에 실패했습니다. 다시 시도해주세요.",
-            en: "Login failed. Please try again.",
-          });
+          return t("login.login-form.loginFailedPleaseTry");
       }
     }
     if (error instanceof TypeError) {
       // fetch 네트워크 실패 (CORS / DNS / offline 등)
-      return t({
-        ko: "네트워크 연결을 확인해주세요.",
-        en: "Please check your network connection.",
-      });
+      return t("login.login-form.pleaseCheckYourNetwork");
     }
-    return t({
-      ko: "로그인에 실패했습니다. 다시 시도해주세요.",
-      en: "Login failed. Please try again.",
-    });
+    return t("login.login-form.loginFailedPleaseTry");
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -105,13 +75,13 @@ export function LoginForm() {
       >
         <div className="space-y-2">
           <Label htmlFor="loginId" className="text-white/80">
-            {t({ ko: "사용자 ID", en: "User ID" })}
+            {t("login.login-form.userId")}
           </Label>
           <Input
             id="loginId"
             data-testid="login-loginId"
             type="text"
-            placeholder={t({ ko: "아이디", en: "ID" })}
+            placeholder={t("login.login-form.id")}
             autoComplete="username"
             autoFocus
             value={loginId}
@@ -125,13 +95,13 @@ export function LoginForm() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="password" className="text-white/80">
-            {t({ ko: "비밀번호", en: "Password" })}
+            {t("login.login-form.password")}
           </Label>
           <Input
             id="password"
             data-testid="login-password"
             type="password"
-            placeholder={t({ ko: "비밀번호", en: "Password" })}
+            placeholder={t("login.login-form.password")}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -163,10 +133,10 @@ export function LoginForm() {
           {isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              {t({ ko: "로그인 중...", en: "Logging in..." })}
+              {t("login.login-form.loggingIn")}
             </>
           ) : (
-            t({ ko: "로그인", en: "Login" })
+            t("login.login-form.login")
           )}
         </Button>
       </form>

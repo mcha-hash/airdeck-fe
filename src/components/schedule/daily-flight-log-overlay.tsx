@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { useRouter } from "@/lib/navigation";
@@ -147,14 +148,14 @@ function DispatcherShiftsEditor({
 }: {
   rows: DispatcherShift[];
   onChange: (rows: DispatcherShift[]) => void;
-  t: (m: { ko: string; en: string }) => string;
+  t: TFn;
 }) {
   const update = (i: number, key: keyof DispatcherShift, v: string) =>
     onChange(rows.map((r, idx) => (idx === i ? { ...r, [key]: v } : r)));
   return (
     <div className="space-y-1.5">
       <Label className="text-xs font-medium text-muted-foreground">
-        {t({ ko: "운항관리사 교대조", en: "Dispatcher Shifts" })}
+        {t("schedule.daily-flight-log-overlay.dispatcherShifts")}
       </Label>
       <div className="space-y-2">
         {rows.map((r, i) => (
@@ -163,7 +164,7 @@ function DispatcherShiftsEditor({
               value={r.shift}
               onChange={(e) => update(i, "shift", e.target.value)}
               className="h-8 w-20 text-sm"
-              placeholder={t({ ko: "교대", en: "Shift" })}
+              placeholder={t("schedule.daily-flight-log-overlay.shift")}
             />
             <Input
               value={r.timeRange}
@@ -175,7 +176,7 @@ function DispatcherShiftsEditor({
               value={r.name}
               onChange={(e) => update(i, "name", e.target.value)}
               className="h-8 flex-1 text-sm"
-              placeholder={t({ ko: "담당자", en: "Name" })}
+              placeholder={t("schedule.daily-flight-log-overlay.name")}
             />
             <Button
               type="button"
@@ -183,7 +184,7 @@ function DispatcherShiftsEditor({
               size="icon"
               className="h-8 w-8 flex-none text-muted-foreground"
               onClick={() => onChange(rows.filter((_, idx) => idx !== i))}
-              aria-label={t({ ko: "행 삭제", en: "Remove row" })}
+              aria-label={t("schedule.daily-flight-log-overlay.removeRow")}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
@@ -198,7 +199,7 @@ function DispatcherShiftsEditor({
         onClick={() => onChange([...rows, { shift: "", timeRange: "", name: "" }])}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
-        {t({ ko: "교대 추가", en: "Add shift" })}
+        {t("schedule.daily-flight-log-overlay.addShift")}
       </Button>
     </div>
   );
@@ -212,14 +213,14 @@ function FlightCrewRosterEditor({
 }: {
   rows: FlightCrewRosterEntry[];
   onChange: (rows: FlightCrewRosterEntry[]) => void;
-  t: (m: { ko: string; en: string }) => string;
+  t: TFn;
 }) {
   const update = (i: number, key: keyof FlightCrewRosterEntry, v: string) =>
     onChange(rows.map((r, idx) => (idx === i ? { ...r, [key]: v } : r)));
   return (
     <div className="space-y-1.5">
       <Label className="text-xs font-medium text-muted-foreground">
-        {t({ ko: "운항승무원 편조", en: "Flight Crew Roster" })}
+        {t("schedule.daily-flight-log-overlay.flightCrewRoster")}
       </Label>
       <div className="space-y-2">
         {rows.map((r, i) => (
@@ -228,13 +229,13 @@ function FlightCrewRosterEditor({
               value={r.category}
               onChange={(e) => update(i, "category", e.target.value)}
               className="h-8 w-32 text-sm"
-              placeholder={t({ ko: "구분", en: "Category" })}
+              placeholder={t("schedule.daily-flight-log-overlay.category")}
             />
             <Input
               value={r.crew}
               onChange={(e) => update(i, "crew", e.target.value)}
               className="h-8 flex-1 text-sm"
-              placeholder={t({ ko: "승무원", en: "Crew" })}
+              placeholder={t("schedule.daily-flight-log-overlay.crew")}
             />
             <Button
               type="button"
@@ -242,7 +243,7 @@ function FlightCrewRosterEditor({
               size="icon"
               className="h-8 w-8 flex-none text-muted-foreground"
               onClick={() => onChange(rows.filter((_, idx) => idx !== i))}
-              aria-label={t({ ko: "행 삭제", en: "Remove row" })}
+              aria-label={t("schedule.daily-flight-log-overlay.removeRow")}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
@@ -257,7 +258,7 @@ function FlightCrewRosterEditor({
         onClick={() => onChange([...rows, { category: "", crew: "" }])}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
-        {t({ ko: "편조 추가", en: "Add roster" })}
+        {t("schedule.daily-flight-log-overlay.addRoster")}
       </Button>
     </div>
   );
@@ -292,7 +293,7 @@ export function DailyFlightLogOverlay({
       <div className="flex-none border-b px-4 py-3 flex items-center gap-2">
         <ClipboardList className="h-4 w-4 text-primary shrink-0" />
         <span className="font-semibold text-sm">
-          {t({ ko: "운항일지", en: "Daily Flight Log" })}
+          {t("schedule.daily-flight-log-overlay.dailyFlightLog")}
         </span>
         <span className="font-mono text-xs text-muted-foreground">
           {displayDate}
@@ -302,7 +303,7 @@ export function DailyFlightLogOverlay({
             variant="outline"
             className="h-5 text-xs bg-success/10 text-success border-success/20" // 작성됨 상태 → success
           >
-            {t({ ko: "작성됨", en: "Recorded" })}
+            {t("schedule.daily-flight-log-overlay.recorded")}
           </Badge>
         )}
         <div className="ml-auto flex items-center gap-1">
@@ -319,10 +320,7 @@ export function DailyFlightLogOverlay({
                     )
                   }
                   className="rounded p-1 hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label={t({
-                    ko: "Documentation 으로 이동",
-                    en: "Open in Documentation",
-                  })}
+                  aria-label={t("schedule.daily-flight-log-overlay.openInDocumentation")}
                   data-testid="daily-flight-log-overlay-open-full-page"
                 >
                   <ExternalLink className="h-4 w-4" />
@@ -333,7 +331,7 @@ export function DailyFlightLogOverlay({
                 hideArrow
                 className="bg-popover text-popover-foreground border border-border shadow-md"
               >
-                {t({ ko: "Documentation 으로 이동", en: "Open in Documentation" })}
+                {t("schedule.daily-flight-log-overlay.openInDocumentation")}
               </TooltipContent>
             </Tooltip>
           )}
@@ -341,7 +339,7 @@ export function DailyFlightLogOverlay({
             type="button"
             onClick={onClose}
             className="rounded p-1 hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
-            aria-label={t({ ko: "닫기", en: "Close" })}
+            aria-label={t("schedule.daily-flight-log-overlay.close")}
             data-testid="daily-flight-log-overlay-close"
           >
             <X className="h-4 w-4" />
@@ -365,7 +363,7 @@ function ViewForm({
   t,
 }: {
   log: DailyFlightLog | null;
-  t: (m: { ko: string; en: string }) => string;
+  t: TFn;
 }) {
   const [pdfOpen, setPdfOpen] = React.useState(false);
   const [editData, setEditData] = React.useState<DailyFlightLogRequest | null>(null);
@@ -407,7 +405,7 @@ function ViewForm({
         flightCrewRoster: serializeFlightCrewRoster(roster),
       });
       toast.success(
-        t({ ko: "운항일지가 저장되었습니다.", en: "Daily flight log saved." }),
+        t("schedule.daily-flight-log-overlay.dailyFlightLogSaved"),
       );
     } catch {
       // apiClient 가 toast 처리
@@ -435,7 +433,7 @@ function ViewForm({
             ) : (
               <Save className="mr-1 h-4 w-4" />
             )}
-            {t({ ko: "저장", en: "Save" })}
+            {t("schedule.daily-flight-log-overlay.save")}
           </Button>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -452,7 +450,7 @@ function ViewForm({
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>
                   {historyQuery.isPending
-                    ? t({ ko: "PDF 불러오는 중...", en: "Loading PDFs..." })
+                    ? t("schedule.daily-flight-log-overlay.loadingPdfs")
                     : `PDF (${documents.length})`}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -469,14 +467,11 @@ function ViewForm({
                 </p>
               ) : historyQuery.isError ? (
                 <p className="text-xs text-destructive px-2 py-1">
-                  {t({
-                    ko: "이력을 불러오지 못했습니다.",
-                    en: "Failed to load history.",
-                  })}
+                  {t("schedule.daily-flight-log-overlay.failedToLoadHistory")}
                 </p>
               ) : documents.length === 0 ? (
                 <p className="text-xs text-muted-foreground px-2 py-1">
-                  {t({ ko: "첨부된 PDF가 없습니다.", en: "No attached PDFs." })}
+                  {t("schedule.daily-flight-log-overlay.noAttachedPdfs")}
                 </p>
               ) : (
                 documents.map((doc) => (
@@ -526,7 +521,7 @@ function ViewForm({
             data-testid="daily-flight-log-overlay-preview-pdf-button"
           >
             <FileText className="mr-1 h-4 w-4" />
-            {t({ ko: "PDF 미리보기", en: "Preview PDF" })}
+            {t("schedule.daily-flight-log-overlay.previewPdf")}
           </Button>
         </div>
       </div>
@@ -538,12 +533,12 @@ function ViewForm({
           <section className="rounded-lg border bg-card p-4 space-y-3">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Users className="h-4 w-4 text-primary" />
-              {t({ ko: "근무자", en: "Duty Personnel" })}
+              {t("schedule.daily-flight-log-overlay.dutyPersonnel")}
             </h4>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "당직 디스패처", en: "Duty Dispatcher" })}
+                  {t("schedule.daily-flight-log-overlay.dutyDispatcher")}
                 </Label>
                 <Input
                   value={editData.dutyDispatcher ?? ""}
@@ -554,7 +549,7 @@ function ViewForm({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "당직 매니저", en: "Duty Manager" })}
+                  {t("schedule.daily-flight-log-overlay.dutyManager")}
                 </Label>
                 <Input
                   value={editData.dutyManager ?? ""}
@@ -566,7 +561,7 @@ function ViewForm({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "대기 승무원", en: "Standby Crew" })}
+                {t("schedule.daily-flight-log-overlay.standbyCrew")}
               </Label>
               <Textarea
                 value={editData.standbyCrew ?? ""}
@@ -584,15 +579,15 @@ function ViewForm({
           <section className="rounded-lg border bg-card p-4 space-y-3">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-primary" />
-              {t({ ko: "운항 실적", en: "Flight Statistics" })}
+              {t("schedule.daily-flight-log-overlay.flightStatistics")}
             </h4>
             <div className="grid grid-cols-4 gap-2">
-              <StatCell label={t({ ko: "총 편수", en: "Total" })} value={num(log.totalFlights)} />
-              <StatCell label={t({ ko: "완료", en: "Completed" })} value={num(log.completedFlights)} />
-              <StatCell label={t({ ko: "취소", en: "Cancelled" })} value={num(log.cancelledFlights)} />
-              <StatCell label={t({ ko: "지연", en: "Delayed" })} value={num(log.delayedFlights)} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.total")} value={num(log.totalFlights)} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.completed")} value={num(log.completedFlights)} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.cancelled")} value={num(log.cancelledFlights)} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.delayed")} value={num(log.delayedFlights)} />
               <StatCell
-                label={t({ ko: "비행시간", en: "Flight Time" })}
+                label={t("schedule.daily-flight-log-overlay.flightTime")}
                 value={
                   <span>
                     {num(log.totalFlightTime)}
@@ -602,9 +597,9 @@ function ViewForm({
                   </span>
                 }
               />
-              <StatCell label={t({ ko: "승객", en: "Pax" })} value={num(log.totalPassengers)} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.pax")} value={num(log.totalPassengers)} />
               <StatCell
-                label={t({ ko: "연료", en: "Fuel" })}
+                label={t("schedule.daily-flight-log-overlay.fuel")}
                 value={
                   <span>
                     {num(log.totalFuelConsumed)}
@@ -618,7 +613,7 @@ function ViewForm({
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "정기 노선", en: "Regular Routes" })}
+                  {t("schedule.daily-flight-log-overlay.regularRoutes")}
                 </Label>
                 <Textarea
                   value={editData.regularRouteNotes ?? ""}
@@ -630,7 +625,7 @@ function ViewForm({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "훈련·심사", en: "Training/Check" })}
+                  {t("schedule.daily-flight-log-overlay.trainingCheck")}
                 </Label>
                 <Textarea
                   value={editData.trainingCheckNotes ?? ""}
@@ -642,7 +637,7 @@ function ViewForm({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "전세 운항", en: "Charter" })}
+                  {t("schedule.daily-flight-log-overlay.charter")}
                 </Label>
                 <Textarea
                   value={editData.charterNotes ?? ""}
@@ -655,7 +650,7 @@ function ViewForm({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "그 외 특이사항", en: "Other Notes" })}
+                {t("schedule.daily-flight-log-overlay.otherNotes")}
               </Label>
               <Textarea
                 value={editData.issues ?? ""}
@@ -671,12 +666,12 @@ function ViewForm({
           <section className="rounded-lg border bg-card p-4 space-y-3">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <CloudSun className="h-4 w-4 text-primary" />
-              {t({ ko: "기상", en: "Weather" })}
+              {t("schedule.daily-flight-log-overlay.weather")}
             </h4>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "출발지 기상", en: "Departure" })}
+                  {t("schedule.daily-flight-log-overlay.departure")}
                 </Label>
                 <Textarea
                   value={editData.departureWeather ?? ""}
@@ -688,7 +683,7 @@ function ViewForm({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "목적지·항로 기상", en: "Enroute / Destination" })}
+                  {t("schedule.daily-flight-log-overlay.enrouteDestination")}
                 </Label>
                 <Textarea
                   value={editData.enrouteDestWeather ?? ""}
@@ -709,7 +704,7 @@ function ViewForm({
             </h4>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "NOTAM 정보", en: "NOTAM Info" })}
+                {t("schedule.daily-flight-log-overlay.notamInfo")}
               </Label>
               <Textarea
                 value={editData.notamInfo ?? ""}
@@ -725,11 +720,11 @@ function ViewForm({
           <section className="rounded-lg border bg-card p-4 space-y-3">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <StickyNote className="h-4 w-4 text-primary" />
-              {t({ ko: "비고 / 인수인계", en: "Remarks / Handover" })}
+              {t("schedule.daily-flight-log-overlay.remarksHandover")}
             </h4>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "비고", en: "Remarks" })}
+                {t("schedule.daily-flight-log-overlay.remarks")}
               </Label>
               <Textarea
                 value={editData.remarks ?? ""}
@@ -741,7 +736,7 @@ function ViewForm({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "인수인계 메모", en: "Handover Notes" })}
+                {t("schedule.daily-flight-log-overlay.handoverNotes")}
               </Label>
               <Textarea
                 value={editData.handoverNotes ?? ""}
@@ -758,7 +753,7 @@ function ViewForm({
       <PdfPreviewDialog
         open={pdfOpen}
         onOpenChange={setPdfOpen}
-        title={t({ ko: "일일 운항 일지 PDF", en: "Daily Flight Log PDF" })}
+        title={t("schedule.daily-flight-log-overlay.dailyFlightLogPdf")}
         generateBlob={async () => {
           const { generateDailyFlightLogPdfBlob } = await import(
             "@/lib/daily-flight-log-pdf"
@@ -781,7 +776,7 @@ function ViewForm({
         onUpload={async (file) => {
           await uploadMutation.mutateAsync({ key: log.logDate ?? "", file });
           toast.success(
-            t({ ko: "PDF 업로드 완료", en: "PDF uploaded successfully" }),
+            t("schedule.daily-flight-log-overlay.pdfUploadedSuccessfully"),
           );
         }}
         uploadPending={uploadMutation.isPending}
@@ -801,7 +796,7 @@ function CreateForm({
   date: string | null;
   schedules: Schedule[];
   onClose: () => void;
-  t: (m: { ko: string; en: string }) => string;
+  t: TFn;
 }) {
   const createMutation = useCreateDailyFlightLog();
 
@@ -868,7 +863,7 @@ function CreateForm({
         handoverNotes: handoverNotes || undefined,
       });
       toast.success(
-        t({ ko: "운항일지가 생성되었습니다.", en: "Daily flight log created." }),
+        t("schedule.daily-flight-log-overlay.dailyFlightLogCreated"),
       );
       onClose();
     } catch (err) {
@@ -886,12 +881,12 @@ function CreateForm({
           <section className="rounded-lg border p-3 space-y-3 bg-card">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Users className="h-4 w-4 text-primary" />
-              {t({ ko: "근무자", en: "Duty Personnel" })}
+              {t("schedule.daily-flight-log-overlay.dutyPersonnel")}
             </h4>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "당직 디스패처", en: "Duty Dispatcher" })}
+                  {t("schedule.daily-flight-log-overlay.dutyDispatcher")}
                 </Label>
                 <Input
                   value={dutyDispatcher}
@@ -901,7 +896,7 @@ function CreateForm({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "당직 매니저", en: "Duty Manager" })}
+                  {t("schedule.daily-flight-log-overlay.dutyManager")}
                 </Label>
                 <Input
                   value={dutyManager}
@@ -912,16 +907,13 @@ function CreateForm({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "대기 승무원", en: "Standby Crew" })}
+                {t("schedule.daily-flight-log-overlay.standbyCrew")}
               </Label>
               <Textarea
                 value={standbyCrew}
                 onChange={(e) => setStandbyCrew(e.target.value)}
                 className="text-sm min-h-[60px] resize-none"
-                placeholder={t({
-                  ko: "대기 승무원 정보 (선택)",
-                  en: "Standby crew info (optional)",
-                })}
+                placeholder={t("schedule.daily-flight-log-overlay.standbyCrewInfoOptional")}
               />
             </div>
             <DispatcherShiftsEditor rows={shifts} onChange={setShifts} t={t} />
@@ -932,15 +924,15 @@ function CreateForm({
           <section className="rounded-lg border p-3 space-y-3 bg-card">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-primary" />
-              {t({ ko: "운항 실적", en: "Flight Statistics" })}
+              {t("schedule.daily-flight-log-overlay.flightStatistics")}
             </h4>
             <div className="grid grid-cols-4 gap-2">
-              <StatCell label={t({ ko: "총 편수", en: "Total" })} value={stats.total} />
-              <StatCell label={t({ ko: "완료", en: "Completed" })} value={stats.completed} />
-              <StatCell label={t({ ko: "취소", en: "Cancelled" })} value={stats.cancelled} />
-              <StatCell label={t({ ko: "지연", en: "Delayed" })} value={stats.delayed} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.total")} value={stats.total} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.completed")} value={stats.completed} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.cancelled")} value={stats.cancelled} />
+              <StatCell label={t("schedule.daily-flight-log-overlay.delayed")} value={stats.delayed} />
               <StatCell
-                label={t({ ko: "비행시간", en: "Flight Time" })}
+                label={t("schedule.daily-flight-log-overlay.flightTime")}
                 value={
                   <span>
                     {stats.flightTime}
@@ -949,18 +941,18 @@ function CreateForm({
                 }
               />
               <StatCell
-                label={t({ ko: "승객", en: "Pax" })}
+                label={t("schedule.daily-flight-log-overlay.pax")}
                 value={
                   <span>
                     {stats.passengers}
                     <span className="text-xs font-normal text-muted-foreground ml-0.5">
-                      {t({ ko: "명", en: "pax" })}
+                      {t("schedule.daily-flight-log-overlay.pax_2")}
                     </span>
                   </span>
                 }
               />
               <StatCell
-                label={t({ ko: "연료", en: "Fuel" })}
+                label={t("schedule.daily-flight-log-overlay.fuel")}
                 value={
                   <span>
                     {stats.fuel}
@@ -972,18 +964,18 @@ function CreateForm({
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "정기 노선", en: "Regular Routes" })}
+                  {t("schedule.daily-flight-log-overlay.regularRoutes")}
                 </Label>
                 <Textarea
                   value={regularRouteNotes}
                   onChange={(e) => setRegularRouteNotes(e.target.value)}
                   className="text-sm min-h-[60px] resize-none"
-                  placeholder={t({ ko: "정상 운항 등 (선택)", en: "e.g. Normal (optional)" })}
+                  placeholder={t("schedule.daily-flight-log-overlay.eGNormalOptional")}
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "훈련·심사", en: "Training/Check" })}
+                  {t("schedule.daily-flight-log-overlay.trainingCheck")}
                 </Label>
                 <Textarea
                   value={trainingCheckNotes}
@@ -994,7 +986,7 @@ function CreateForm({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "전세 운항", en: "Charter" })}
+                  {t("schedule.daily-flight-log-overlay.charter")}
                 </Label>
                 <Textarea
                   value={charterNotes}
@@ -1006,16 +998,13 @@ function CreateForm({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "그 외 특이사항", en: "Other Notes" })}
+                {t("schedule.daily-flight-log-overlay.otherNotes")}
               </Label>
               <Textarea
                 value={issues}
                 onChange={(e) => setIssues(e.target.value)}
                 className="text-sm min-h-[60px] resize-none"
-                placeholder={t({
-                  ko: "발생한 특이사항 (선택)",
-                  en: "Issues occurred (optional)",
-                })}
+                placeholder={t("schedule.daily-flight-log-overlay.issuesOccurredOptional")}
               />
             </div>
           </section>
@@ -1024,29 +1013,29 @@ function CreateForm({
           <section className="rounded-lg border p-3 space-y-3 bg-card">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <CloudSun className="h-4 w-4 text-primary" />
-              {t({ ko: "기상", en: "Weather" })}
+              {t("schedule.daily-flight-log-overlay.weather")}
             </h4>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "출발지 기상", en: "Departure" })}
+                  {t("schedule.daily-flight-log-overlay.departure")}
                 </Label>
                 <Textarea
                   value={departureWeather}
                   onChange={(e) => setDepartureWeather(e.target.value)}
                   className="text-sm min-h-[72px] resize-none"
-                  placeholder={t({ ko: "출발지 기상 (선택)", en: "Departure weather (optional)" })}
+                  placeholder={t("schedule.daily-flight-log-overlay.departureWeatherOptional")}
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  {t({ ko: "목적지·항로 기상", en: "Enroute / Destination" })}
+                  {t("schedule.daily-flight-log-overlay.enrouteDestination")}
                 </Label>
                 <Textarea
                   value={enrouteDestWeather}
                   onChange={(e) => setEnrouteDestWeather(e.target.value)}
                   className="text-sm min-h-[72px] resize-none"
-                  placeholder={t({ ko: "목적지·항로 기상 (선택)", en: "Enroute/dest weather (optional)" })}
+                  placeholder={t("schedule.daily-flight-log-overlay.enrouteDestWeatherOptional")}
                 />
               </div>
             </div>
@@ -1060,16 +1049,13 @@ function CreateForm({
             </h4>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "NOTAM 정보", en: "NOTAM Info" })}
+                {t("schedule.daily-flight-log-overlay.notamInfo")}
               </Label>
               <Textarea
                 value={notamInfo}
                 onChange={(e) => setNotamInfo(e.target.value)}
                 className="text-sm min-h-[72px] resize-none"
-                placeholder={t({
-                  ko: "NOTAM 내용 (선택)",
-                  en: "NOTAM details (optional)",
-                })}
+                placeholder={t("schedule.daily-flight-log-overlay.notamDetailsOptional")}
               />
             </div>
           </section>
@@ -1078,34 +1064,28 @@ function CreateForm({
           <section className="rounded-lg border p-3 space-y-3 bg-card">
             <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <StickyNote className="h-4 w-4 text-primary" />
-              {t({ ko: "비고 / 인수인계", en: "Remarks / Handover" })}
+              {t("schedule.daily-flight-log-overlay.remarksHandover")}
             </h4>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "비고", en: "Remarks" })}
+                {t("schedule.daily-flight-log-overlay.remarks")}
               </Label>
               <Textarea
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 className="text-sm min-h-[60px] resize-none"
-                placeholder={t({
-                  ko: "비고 (선택)",
-                  en: "Remarks (optional)",
-                })}
+                placeholder={t("schedule.daily-flight-log-overlay.remarksOptional")}
               />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                {t({ ko: "인수인계 메모", en: "Handover Notes" })}
+                {t("schedule.daily-flight-log-overlay.handoverNotes")}
               </Label>
               <Textarea
                 value={handoverNotes}
                 onChange={(e) => setHandoverNotes(e.target.value)}
                 className="text-sm min-h-[60px] resize-none"
-                placeholder={t({
-                  ko: "인수인계 메모 (선택)",
-                  en: "Handover notes (optional)",
-                })}
+                placeholder={t("schedule.daily-flight-log-overlay.handoverNotesOptional")}
               />
             </div>
           </section>
@@ -1132,10 +1112,10 @@ function CreateForm({
           {createMutation.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {t({ ko: "생성 중…", en: "Creating…" })}
+              {t("schedule.daily-flight-log-overlay.creating")}
             </>
           ) : (
-            t({ ko: "생성", en: "Create" })
+            t("schedule.daily-flight-log-overlay.create")
           )}
         </Button>
       </div>

@@ -420,10 +420,7 @@ export function CrewScheduleTimelineView({
     const schedB = safeSchedules.find((s) => s.id === scheduleBId);
     if (!schedA || !schedB) {
       toast.error(
-        t({
-          ko: "교환 대상 스케줄을 찾을 수 없습니다.",
-          en: "Swap target schedule not found.",
-        }),
+        t("crew-schedule.crew-schedule-timeline-view.swapTargetScheduleNot"),
       );
       setPendingSwap(null);
       return;
@@ -455,10 +452,7 @@ export function CrewScheduleTimelineView({
         mission: missionY ?? null,
       });
       toast.success(
-        t({
-          ko: `${crewXName} ↔ ${crewYName} 운항을 맞바꿨습니다.`,
-          en: `Swapped flights: ${crewXName} ↔ ${crewYName}.`,
-        }),
+        t("crew-schedule.crew-schedule-timeline-view.swappedFlightsCrewxnameCrewyname", { crewXName, crewYName }),
       );
     } catch (err) {
       console.error("[crew-timeline swapCrew] failed", err);
@@ -478,10 +472,7 @@ export function CrewScheduleTimelineView({
         }
       }
       toast.error(
-        t({
-          ko: "맞교환에 실패했습니다. 잠시 후 다시 시도해 주세요.",
-          en: "Swap failed. Please try again.",
-        }),
+        t("crew-schedule.crew-schedule-timeline-view.swapFailedPleaseTry"),
       );
     } finally {
       qc.invalidateQueries({ queryKey: scheduleKeys.lists() });
@@ -689,17 +680,14 @@ export function CrewScheduleTimelineView({
       if (!hoverEmpNo || !hoverDateStr) {
         return {
           invalid: true,
-          reason: t({ ko: "타임라인 바깥", en: "Outside timeline" }),
+          reason: t("crew-schedule.crew-schedule-timeline-view.outsideTimeline"),
           swapTargetId: null,
         };
       }
       if (hoverDateStr !== drag.dayDateStr) {
         return {
           invalid: true,
-          reason: t({
-            ko: "다른 날짜로는 이동할 수 없습니다.",
-            en: "Cannot move to a different date.",
-          }),
+          reason: t("crew-schedule.crew-schedule-timeline-view.cannotMoveToA"),
           swapTargetId: null,
         };
       }
@@ -721,10 +709,7 @@ export function CrewScheduleTimelineView({
         if (overlapping.length >= 2) {
           return {
             invalid: true,
-            reason: t({
-              ko: "여러 운항과 겹쳐 교환할 수 없습니다.",
-              en: "Cannot swap — overlaps multiple flights.",
-            }),
+            reason: t("crew-schedule.crew-schedule-timeline-view.cannotSwapOverlapsMultiple"),
             swapTargetId: null,
           };
         }
@@ -742,10 +727,7 @@ export function CrewScheduleTimelineView({
             // (drag.origRole 은 handleBarMouseDown 에서 비어있으면 드래그 자체를 막으므로 항상 존재)
             return {
               invalid: true,
-              reason: t({
-                ko: `${drag.origRole}는 ${drag.origRole}끼리만 교환할 수 있습니다. (대상: ${bRole || "?"})`,
-                en: `${drag.origRole} can only be swapped with ${drag.origRole} (target: ${bRole || "?"}).`,
-              }),
+              reason: t("crew-schedule.crew-schedule-timeline-view.origroleCanOnlyBe", { origRole: drag.origRole, p: bRole || "?" }),
               swapTargetId: null,
             };
           } else {
@@ -753,10 +735,7 @@ export function CrewScheduleTimelineView({
             if (isScheduleLocked(candidateB, hoverDateStr)) {
               return {
                 invalid: true,
-                reason: t({
-                  ko: "교환 대상이 잠긴 운항입니다.",
-                  en: "Swap target is locked.",
-                }),
+                reason: t("crew-schedule.crew-schedule-timeline-view.swapTargetIsLocked"),
                 swapTargetId: null,
               };
             }
@@ -771,10 +750,7 @@ export function CrewScheduleTimelineView({
             if (xAlreadyInB || yAlreadyInA) {
               return {
                 invalid: true,
-                reason: t({
-                  ko: "이미 해당 운항에 배정된 크루입니다.",
-                  en: "Crew is already assigned to the target flight.",
-                }),
+                reason: t("crew-schedule.crew-schedule-timeline-view.crewIsAlreadyAssigned"),
                 swapTargetId: null,
               };
             }
@@ -798,18 +774,12 @@ export function CrewScheduleTimelineView({
               if (yConflict.hard || xConflict.hard) {
                 return {
                   invalid: true,
-                  reason: t({
-                    ko: "교환 후 다른 운항과 겹칩니다.",
-                    en: "Swap would overlap another flight.",
-                  }),
+                  reason: t("crew-schedule.crew-schedule-timeline-view.swapWouldOverlapAnother"),
                   swapTargetId: null,
                 };
               }
               if (yConflict.warn || xConflict.warn) {
-                swapWarn = t({
-                  ko: "교환 후 휴식 시간이 부족합니다.",
-                  en: "Swap leaves insufficient rest.",
-                });
+                swapWarn = t("crew-schedule.crew-schedule-timeline-view.swapLeavesInsufficientRest");
               }
             }
             // 스테이징 중에는 swap(확인 즉시 BE 반영)을 비활성 — 먼저 확정/취소가 필요. (기단과 동일)
@@ -817,10 +787,7 @@ export function CrewScheduleTimelineView({
             if (pendingEdits.length > 0) {
               return {
                 invalid: true,
-                reason: t({
-                  ko: "대기 중인 변경을 확정/취소한 뒤 교환할 수 있습니다.",
-                  en: "Confirm or discard pending changes before swapping.",
-                }),
+                reason: t("crew-schedule.crew-schedule-timeline-view.confirmOrDiscardPending"),
                 swapTargetId: null,
               };
             }
@@ -852,10 +819,7 @@ export function CrewScheduleTimelineView({
         if (alreadyAssigned) {
           return {
             invalid: true,
-            reason: t({
-              ko: "해당 크루는 이미 이 스케줄에 배정돼 있습니다.",
-              en: "This crew member is already assigned to this schedule.",
-            }),
+            reason: t("crew-schedule.crew-schedule-timeline-view.thisCrewMemberIs"),
             swapTargetId: null,
           };
         }
@@ -904,10 +868,7 @@ export function CrewScheduleTimelineView({
         if (conflictWith) {
           return {
             invalid: true,
-            reason: t({
-              ko: `동승금지 — ${crewNameOf(hoverEmpNo)} 는 ${crewNameOf(conflictWith)} 와 같은 편에 배정할 수 없습니다.`,
-              en: `Pairing blocked — ${crewNameOf(hoverEmpNo)} cannot be assigned with ${crewNameOf(conflictWith)}.`,
-            }),
+            reason: t("crew-schedule.crew-schedule-timeline-view.pairingBlockedPCannot", { p: crewNameOf(hoverEmpNo), p2: crewNameOf(conflictWith) }),
             swapTargetId: null,
           };
         }
@@ -936,10 +897,7 @@ export function CrewScheduleTimelineView({
           if (overlaps(newStartMin, newEndMin, etd, eta)) {
             return {
               invalid: true,
-              reason: t({
-                ko: `${crewNameOf(crewId)} 의 다른 운항 시간과 겹칩니다.`,
-                en: `Overlaps another flight on ${crewNameOf(crewId)}.`,
-              }),
+              reason: t("crew-schedule.crew-schedule-timeline-view.overlapsAnotherFlightOn", { p: crewNameOf(crewId) }),
               swapTargetId: null,
             };
           }
@@ -953,18 +911,12 @@ export function CrewScheduleTimelineView({
             ) &&
             !restWarn
           ) {
-            restWarn = t({
-              ko: `${crewNameOf(crewId)} 의 다른 운항 휴식 시간과 겹칩니다.`,
-              en: `Overlaps rest period on ${crewNameOf(crewId)}.`,
-            });
+            restWarn = t("crew-schedule.crew-schedule-timeline-view.overlapsRestPeriodOn", { p: crewNameOf(crewId) });
           }
           // 드래그 schedule 의 자기 새 rest 가 같은 셀 다른 운항 시간과 겹치는 케이스
           // (앞 스케줄을 뒤로 옮길 때 자기 rest 가 뒤 스케줄을 덮는 시나리오)
           if (overlaps(newEndMin, newRestEnd, etd, eta) && !restWarn) {
-            restWarn = t({
-              ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다른 운항과 겹칩니다.`,
-              en: `New rest period overlaps another flight on ${crewNameOf(crewId)}.`,
-            });
+            restWarn = t("crew-schedule.crew-schedule-timeline-view.newRestPeriodOverlaps", { p: crewNameOf(crewId) });
           }
         }
         // 이전 일자 운항의 rest overflow
@@ -975,10 +927,7 @@ export function CrewScheduleTimelineView({
           const overflow = restWinOf(s).endMin - 1440;
           if (overflow <= 0) continue;
           if (overlaps(newStartMin, newEndMin, 0, overflow) && !restWarn) {
-            restWarn = t({
-              ko: `${crewNameOf(crewId)} 의 이전 운항 휴식 시간과 겹칩니다.`,
-              en: `Overlaps previous flight's rest on ${crewNameOf(crewId)}.`,
-            });
+            restWarn = t("crew-schedule.crew-schedule-timeline-view.overlapsPreviousFlightS", { p: crewNameOf(crewId) });
           }
         }
         // 드래그 schedule 의 자기 새 rest 가 자정 넘어 다음 날 운항과 겹치는 케이스
@@ -990,10 +939,7 @@ export function CrewScheduleTimelineView({
             const etd = timeToMinutes(formatLocalTime(s.etd));
             const eta = timeToMinutes(formatLocalTime(s.eta));
             if (overlaps(0, newRestOverflow, etd, eta) && !restWarn) {
-              restWarn = t({
-                ko: `이동 후 휴식 시간이 ${crewNameOf(crewId)} 의 다음 날 운항과 겹칩니다.`,
-                en: `New rest period overlaps next-day flight on ${crewNameOf(crewId)}.`,
-              });
+              restWarn = t("crew-schedule.crew-schedule-timeline-view.newRestPeriodOverlaps_2", { p: crewNameOf(crewId) });
             }
           }
         }
@@ -1056,10 +1002,7 @@ export function CrewScheduleTimelineView({
           if (invalid) break;
         }
         const reason = invalid
-          ? t({
-              ko: "다른 운항과 시간이 겹칩니다.",
-              en: "Overlaps another flight.",
-            })
+          ? t("crew-schedule.crew-schedule-timeline-view.overlapsAnotherFlight")
           : "";
 
         if (
@@ -1490,17 +1433,11 @@ export function CrewScheduleTimelineView({
 
     if (failedIds.size === 0) {
       toast.success(
-        t({
-          ko: `${ok}건의 변경이 저장되었습니다.`,
-          en: `Saved ${ok} change${ok === 1 ? "" : "s"}.`,
-        }),
+        t("crew-schedule.crew-schedule-timeline-view.savedOkChangeP", { ok, p: ok === 1 ? "" : "s" }),
       );
     } else {
       toast.error(
-        t({
-          ko: `${ok}건 저장, ${failedIds.size}건 실패. 실패 건은 남아 있습니다.`,
-          en: `${ok} saved, ${failedIds.size} failed. Failed changes remain staged.`,
-        }),
+        t("crew-schedule.crew-schedule-timeline-view.okSavedSizeFailed", { ok, size: failedIds.size }),
       );
     }
   };
@@ -1740,26 +1677,23 @@ export function CrewScheduleTimelineView({
         onOpenChange={(open) => {
           if (!open) setPendingSwap(null);
         }}
-        title={t({ ko: "운항 맞교환 확인", en: "Confirm Crew Swap" })}
+        title={t("crew-schedule.crew-schedule-timeline-view.confirmCrewSwap")}
         description={
           swapSchedA && swapSchedB ? (
             <span className="flex flex-col gap-3">
               <span className="text-sm text-muted-foreground">
-                {t({
-                  ko: `${swapCrewXName} 와 ${swapCrewYName} 의 운항을 맞바꿉니다. 시각은 그대로 유지됩니다.`,
-                  en: `Swap flights between ${swapCrewXName} and ${swapCrewYName}. Times stay unchanged.`,
-                })}
+                {t("crew-schedule.crew-schedule-timeline-view.swapFlightsBetweenSwapcrewxname", { swapCrewXName, swapCrewYName })}
               </span>
               {/* 같은 두 스케줄이 두 사람 사이에서 자리를 맞바꾼다는 것을
                   "현재 → 교환 후" 2열 표로 드러낸다(화살표 2줄보다 관계가 명확). */}
               <span className="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-2 text-xs">
                 <span aria-hidden="true" />
                 <span className="font-medium text-muted-foreground">
-                  {t({ ko: "현재", en: "Before" })}
+                  {t("crew-schedule.crew-schedule-timeline-view.before")}
                 </span>
                 <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
                   <ArrowRight className="h-3 w-3" />
-                  {t({ ko: "교환 후", en: "After" })}
+                  {t("crew-schedule.crew-schedule-timeline-view.after")}
                 </span>
 
                 <span className="self-center text-sm font-semibold text-foreground">
@@ -1788,7 +1722,7 @@ export function CrewScheduleTimelineView({
           )
         }
         type={pendingSwap?.warn ? "warning" : "info"}
-        confirmText={t({ ko: "교환", en: "Swap" })}
+        confirmText={t("crew-schedule.crew-schedule-timeline-view.swap")}
         cancelText={t(L.cancel)}
         onConfirm={handleConfirmSwap}
       />
@@ -1813,7 +1747,7 @@ export function CrewScheduleTimelineView({
             >
               <span
                 onMouseDown={startBarDrag}
-                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                title={t("crew-schedule.crew-schedule-timeline-view.dragToMove")}
                 className={cn(
                   "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
                   barDragging ? "cursor-grabbing" : "cursor-grab",
@@ -1822,16 +1756,10 @@ export function CrewScheduleTimelineView({
                 <GripVertical className="h-4 w-4" />
               </span>
               <span className="text-xs font-semibold text-primary whitespace-nowrap tabular-nums">
-                {t({
-                  ko: `${selectedIds.size}개 선택`,
-                  en: `${selectedIds.size} selected`,
-                })}
+                {t("crew-schedule.crew-schedule-timeline-view.sizeSelected", { size: selectedIds.size })}
               </span>
               <span className="hidden sm:inline text-xs text-muted-foreground">
-                {t({
-                  ko: "드래그하면 함께 이동",
-                  en: "Drag to move together",
-                })}
+                {t("crew-schedule.crew-schedule-timeline-view.dragToMoveTogether")}
               </span>
               <Button
                 variant="outline"
@@ -1839,7 +1767,7 @@ export function CrewScheduleTimelineView({
                 className="h-7 text-xs font-medium ml-0.5"
                 onClick={() => setSelectedIds(new Set())}
               >
-                {t({ ko: "선택 해제", en: "Clear" })}
+                {t("crew-schedule.crew-schedule-timeline-view.clear")}
               </Button>
             </div>
           )}
@@ -1852,7 +1780,7 @@ export function CrewScheduleTimelineView({
             >
               <span
                 onMouseDown={startBarDrag}
-                title={t({ ko: "드래그하여 이동", en: "Drag to move" })}
+                title={t("crew-schedule.crew-schedule-timeline-view.dragToMove")}
                 className={cn(
                   "flex items-center px-1 text-muted-foreground/50 hover:text-muted-foreground select-none transition-colors",
                   barDragging ? "cursor-grabbing" : "cursor-grab",
@@ -1861,16 +1789,10 @@ export function CrewScheduleTimelineView({
                 <GripVertical className="h-4 w-4" />
               </span>
               <span className="text-xs font-semibold text-warning-foreground bg-warning/90 rounded-md px-2 py-0.5 whitespace-nowrap tabular-nums">
-                {t({
-                  ko: `미확정 ${pendingEdits.length}건`,
-                  en: `${pendingEdits.length} pending`,
-                })}
+                {t("crew-schedule.crew-schedule-timeline-view.pendingeditscountPending", { pendingEditsCount: pendingEdits.length })}
               </span>
               <span className="hidden sm:inline text-xs text-muted-foreground">
-                {t({
-                  ko: "확정 전까지 저장되지 않습니다.",
-                  en: "Not saved until you confirm.",
-                })}
+                {t("crew-schedule.crew-schedule-timeline-view.notSavedUntilYou")}
               </span>
               <div className="flex items-center gap-1.5 ml-0.5">
                 <Button
@@ -1881,7 +1803,7 @@ export function CrewScheduleTimelineView({
                   disabled={committing}
                 >
                   <Undo2 className="mr-1.5 h-3.5 w-3.5" />
-                  {t({ ko: "취소", en: "Discard" })}
+                  {t("crew-schedule.crew-schedule-timeline-view.discard")}
                 </Button>
                 <Button
                   size="sm"
@@ -1894,7 +1816,7 @@ export function CrewScheduleTimelineView({
                   ) : (
                     <Check className="mr-1.5 h-3.5 w-3.5" />
                   )}
-                  {t({ ko: "확정", en: "Confirm" })}
+                  {t("crew-schedule.crew-schedule-timeline-view.confirm")}
                 </Button>
               </div>
             </div>
@@ -1903,7 +1825,7 @@ export function CrewScheduleTimelineView({
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-2 flex-none">
         <h3 className="text-sm font-semibold">
-          {t({ ko: "타임라인 범위", en: "Timeline Range" })}
+          {t("crew-schedule.crew-schedule-timeline-view.timelineRange")}
         </h3>
         <Select
           value={String(durationDays)}
@@ -1918,14 +1840,14 @@ export function CrewScheduleTimelineView({
           }}
         >
           <SelectTrigger className="w-[110px] h-8 text-xs font-medium">
-            <SelectValue placeholder={t({ ko: "일수", en: "Days" })} />
+            <SelectValue placeholder={t("crew-schedule.crew-schedule-timeline-view.days")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="1">{t({ ko: "1일", en: "1 Day" })}</SelectItem>
-            <SelectItem value="3">{t({ ko: "3일", en: "3 Days" })}</SelectItem>
-            <SelectItem value="7">{t({ ko: "7일", en: "7 Days" })}</SelectItem>
+            <SelectItem value="1">{t("crew-schedule.crew-schedule-timeline-view.1Day")}</SelectItem>
+            <SelectItem value="3">{t("crew-schedule.crew-schedule-timeline-view.3Days")}</SelectItem>
+            <SelectItem value="7">{t("crew-schedule.crew-schedule-timeline-view.7Days")}</SelectItem>
             <SelectItem value="30">
-              {t({ ko: "한 달", en: "1 Month" })}
+              {t("crew-schedule.crew-schedule-timeline-view.1Month")}
             </SelectItem>
           </SelectContent>
         </Select>
@@ -1934,8 +1856,8 @@ export function CrewScheduleTimelineView({
             variant="outline"
             size="sm"
             className="h-8 text-xs font-medium"
-            aria-label={t({ ko: "오늘로 이동", en: "Go to today" })}
-            title={t({ ko: "오늘로 이동", en: "Go to today" })}
+            aria-label={t("crew-schedule.crew-schedule-timeline-view.goToToday")}
+            title={t("crew-schedule.crew-schedule-timeline-view.goToToday")}
             onClick={() => {
               const today = new Date();
               setStartDate(
@@ -1947,14 +1869,14 @@ export function CrewScheduleTimelineView({
               );
             }}
           >
-            {t({ ko: "오늘", en: "Today" })}
+            {t("crew-schedule.crew-schedule-timeline-view.today")}
           </Button>
           <Button
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
-            aria-label={t({ ko: "이전 기간", en: "Previous range" })}
-            title={t({ ko: "이전 기간", en: "Previous range" })}
+            aria-label={t("crew-schedule.crew-schedule-timeline-view.previousRange")}
+            title={t("crew-schedule.crew-schedule-timeline-view.previousRange")}
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
@@ -1979,7 +1901,7 @@ export function CrewScheduleTimelineView({
                 <CalendarIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
                 {startDate
                   ? format(startDate, "yyyy.MM.dd")
-                  : t({ ko: "날짜 선택", en: "Pick date" })}
+                  : t("crew-schedule.crew-schedule-timeline-view.pickDate")}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -2008,8 +1930,8 @@ export function CrewScheduleTimelineView({
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
-            aria-label={t({ ko: "다음 기간", en: "Next range" })}
-            title={t({ ko: "다음 기간", en: "Next range" })}
+            aria-label={t("crew-schedule.crew-schedule-timeline-view.nextRange")}
+            title={t("crew-schedule.crew-schedule-timeline-view.nextRange")}
             onClick={() => {
               setStartDate((prev) => {
                 if (!prev) return prev;
@@ -2029,47 +1951,41 @@ export function CrewScheduleTimelineView({
             onValueChange={(v) =>
               setSortBy(v as "employeeNo" | "name" | "group")
             }
-            aria-label={t({ ko: "크루 정렬 기준", en: "Sort crew by" })}
+            aria-label={t("crew-schedule.crew-schedule-timeline-view.sortCrewBy")}
           >
             <SelectTrigger
               className="h-8 text-xs font-medium w-[150px]"
-              title={t({ ko: "크루 정렬 기준", en: "Sort crew by" })}
+              title={t("crew-schedule.crew-schedule-timeline-view.sortCrewBy")}
             >
               <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="employeeNo">
-                {t({ ko: "사번순", en: "Employee No" })}
+                {t("crew-schedule.crew-schedule-timeline-view.employeeNo")}
               </SelectItem>
               <SelectItem value="name">
-                {t({ ko: "이름순", en: "Name" })}
+                {t("crew-schedule.crew-schedule-timeline-view.name")}
               </SelectItem>
               <SelectItem value="group">
-                {t({ ko: "그룹별", en: "By Role" })}
+                {t("crew-schedule.crew-schedule-timeline-view.byRole")}
               </SelectItem>
             </SelectContent>
           </Select>
           <label
             htmlFor="crew-filter-with-flights"
             className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-input bg-background hover:bg-accent transition-colors text-xs font-medium cursor-pointer select-none"
-            title={t({
-              ko: "운항 있는 크루만 표시",
-              en: "Show only crew with flights",
-            })}
+            title={t("crew-schedule.crew-schedule-timeline-view.showOnlyCrewWith")}
           >
             <Filter className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="whitespace-nowrap">
-              {t({ ko: "운항 있는 크루", en: "With flights" })}
+              {t("crew-schedule.crew-schedule-timeline-view.withFlights")}
             </span>
             <Switch
               id="crew-filter-with-flights"
               checked={showOnlyWithFlights}
               onCheckedChange={setShowOnlyWithFlights}
-              aria-label={t({
-                ko: "운항 있는 크루만 표시",
-                en: "Show only crew with flights",
-              })}
+              aria-label={t("crew-schedule.crew-schedule-timeline-view.showOnlyCrewWith")}
             />
           </label>
         </div>
@@ -2079,7 +1995,7 @@ export function CrewScheduleTimelineView({
         {/* 범례 — 우측 상단 (좁은 화면에선 다음 줄로 wrap) */}
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">
-            {t({ ko: "범례", en: "Legend" })}
+            {t("crew-schedule.crew-schedule-timeline-view.legend")}
           </span>
           {Object.entries(SCHEDULE_STATUS).map(([key, config]) => {
             const { bg, border } = getBarColor(key);
@@ -2108,11 +2024,11 @@ export function CrewScheduleTimelineView({
                   "repeating-linear-gradient(45deg, rgba(148,163,184,0.4) 0 3px, rgba(148,163,184,0.1) 3px 6px)",
               }}
             />
-            <span>{t({ ko: "휴식", en: "Rest" })}</span>
+            <span>{t("crew-schedule.crew-schedule-timeline-view.rest")}</span>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-0.5 bg-red-500/70 shrink-0" />
-            <span>{t({ ko: "현재 시각", en: "Now" })}</span>
+            <span>{t("crew-schedule.crew-schedule-timeline-view.now")}</span>
           </span>
         </div>
       </div>
@@ -2125,7 +2041,7 @@ export function CrewScheduleTimelineView({
           <div className="text-center">
             <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
             <p className="text-sm">
-              {t({ ko: "스케줄 불러오는 중…", en: "Loading schedule…" })}
+              {t("crew-schedule.crew-schedule-timeline-view.loadingSchedule")}
             </p>
           </div>
         </div>
@@ -2134,17 +2050,14 @@ export function CrewScheduleTimelineView({
           className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
           data-testid="crew-timeline-empty"
         >
-          {t({ ko: "등록된 승무원이 없습니다.", en: "No crew members found" })}
+          {t("crew-schedule.crew-schedule-timeline-view.noCrewMembersFound")}
         </div>
       ) : visibleCrew.length === 0 ? (
         <div
           className="flex-1 flex items-center justify-center border rounded-xl text-sm text-muted-foreground"
           data-testid="crew-timeline-empty-filtered"
         >
-          {t({
-            ko: "현재 기간에 운항이 있는 크루가 없습니다.",
-            en: "No crew with flights in current range.",
-          })}
+          {t("crew-schedule.crew-schedule-timeline-view.noCrewWithFlights")}
         </div>
       ) : (
         // ScrollArea 가 바깥 — thumb 이 styled wrapper 바깥 gutter(pr-3/pb-3)에 위치 (schedule grid 컨벤션과 일치).
@@ -2208,7 +2121,7 @@ export function CrewScheduleTimelineView({
               )}
               {/* sticky top-0: 세로 스크롤 시 헤더 고정. left-0 + top-0 양방향 sticky → z-40 최상위 */}
               <div className="sticky left-0 top-0 z-40 bg-muted font-bold text-center border-r border-b text-xs flex items-center justify-center uppercase tracking-wider text-muted-foreground">
-                {t({ ko: "승무원", en: "Crew" })}
+                {t("crew-schedule.crew-schedule-timeline-view.crew")}
               </div>
               {days.map((day) => {
                 const hourMarkers = getHourMarkers(durationDays);
@@ -2243,7 +2156,7 @@ export function CrewScheduleTimelineView({
               {/* 비행시간 헤더 — sticky right + top. right-0 + top-0 양방향 sticky → z-40 최상위.
                   컨테이너 425px 미만은 우측 sticky 컬럼 자체를 숨겨 간트에 폭을 양보 (모바일 대응). */}
               <div className="hidden @[425px]:flex sticky right-0 top-0 z-40 bg-muted font-bold text-center border-l border-b text-xs items-center justify-center uppercase tracking-wider text-muted-foreground">
-                {t({ ko: "근무시간", en: "Duty Hours" })}
+                {t("crew-schedule.crew-schedule-timeline-view.dutyHours")}
               </div>
 
               {/* 드래그 중인 schedule 의 동승 crew 맵 — key=empNo, value=role(uppercase)
@@ -2300,7 +2213,7 @@ export function CrewScheduleTimelineView({
                               )}
                             />
                             {member.crewRole ||
-                              t({ ko: "미분류", en: "Unclassified" })}
+                              t("crew-schedule.crew-schedule-timeline-view.unclassified")}
                             <span className="ml-1 normal-case font-medium text-muted-foreground/60">
                               ({groupCounts[groupKey] ?? 0})
                             </span>
@@ -2331,16 +2244,13 @@ export function CrewScheduleTimelineView({
                                     "bg-muted-foreground",
                                 )}
                                 aria-hidden
-                                title={t({
-                                  ko: `동승 ${relatedRole}`,
-                                  en: `Same flight ${relatedRole}`,
-                                })}
+                                title={t("crew-schedule.crew-schedule-timeline-view.sameFlightRelatedrole", { relatedRole })}
                               />
                             )}
                             {/* 이름 */}
                             <div className="truncate leading-tight w-full">
                               <span className="font-semibold text-sm">
-                                {name || t({ ko: "미입력", en: "Unnamed" })}
+                                {name || t("crew-schedule.crew-schedule-timeline-view.unnamed")}
                               </span>
                             </div>
                             {/* 사번 */}
@@ -2511,10 +2421,7 @@ export function CrewScheduleTimelineView({
                                     >
                                       {labelOk.has(seg.key) && (
                                         <span className="text-xs font-medium text-muted-foreground/80 whitespace-nowrap px-1">
-                                          {t({
-                                            ko: `${seg.hours}시간 휴식`,
-                                            en: `${seg.hours}h rest`,
-                                          })}
+                                          {t("crew-schedule.crew-schedule-timeline-view.hoursHRest", { hours: seg.hours })}
                                         </span>
                                       )}
                                     </div>
@@ -2595,10 +2502,7 @@ export function CrewScheduleTimelineView({
                                           : drag.hoverWarn
                                             ? drag.hoverWarn
                                             : isSwapCandidate
-                                            ? t({
-                                                ko: `교환: ${origCrewName} ↔ ${hoverCrewName}`,
-                                                en: `Swap: ${origCrewName} ↔ ${hoverCrewName}`,
-                                              })
+                                            ? t("crew-schedule.crew-schedule-timeline-view.swapOrigcrewnameHovercrewname", { origCrewName, hoverCrewName })
                                             : isCrossRow
                                               ? `→ ${hoverCrewName} · ${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`
                                               : `${minutesToTimeStr(start)}–${minutesToTimeStr(end)}`}
@@ -2650,10 +2554,7 @@ export function CrewScheduleTimelineView({
                                       key={`pending-origin-${p.legId}`}
                                       data-testid="crew-schedule-pending-origin"
                                       data-staged-ghost={p.legId}
-                                      title={t({
-                                        ko: "원래 위치 (확정 전)",
-                                        en: "Original position (before confirm)",
-                                      })}
+                                      title={t("crew-schedule.crew-schedule-timeline-view.originalPositionBeforeConfirm")}
                                       className="pointer-events-none absolute top-1/2 z-[6] h-14 -translate-y-1/2 rounded-sm border border-dashed border-warning/50 bg-warning/8"
                                       style={{
                                         left: `${(p.startMin / 1440) * 100}%`,
@@ -2830,29 +2731,17 @@ export function CrewScheduleTimelineView({
                                                 )}
                                               >
                                                 {atdDiff > 0
-                                                  ? t({
-                                                      ko: `+${atdDiff}분 지연`,
-                                                      en: `+${atdDiff}m delayed`,
-                                                    })
-                                                  : t({
-                                                      ko: `${Math.abs(atdDiff)}분 조기`,
-                                                      en: `${Math.abs(atdDiff)}m early`,
-                                                    })}
+                                                  ? t("crew-schedule.crew-schedule-timeline-view.atddiffMDelayed", { atdDiff })
+                                                  : t("crew-schedule.crew-schedule-timeline-view.pMEarly", { p: Math.abs(atdDiff) })}
                                               </p>
                                               <p className="text-xs opacity-70">
-                                                {t({
-                                                  ko: "계획",
-                                                  en: "Planned",
-                                                })}{" "}
+                                                {t("crew-schedule.crew-schedule-timeline-view.planned")}{" "}
                                                 {etdStr}
                                               </p>
                                               {schedule.delayYn === true &&
                                                 schedule.delayReason && (
                                                   <p className="text-xs opacity-70 max-w-[240px] whitespace-normal">
-                                                    {t({
-                                                      ko: "사유",
-                                                      en: "Reason",
-                                                    })}
+                                                    {t("crew-schedule.crew-schedule-timeline-view.reason")}
                                                     : {schedule.delayReason}
                                                   </p>
                                                 )}
@@ -2902,29 +2791,17 @@ export function CrewScheduleTimelineView({
                                                 )}
                                               >
                                                 {ataDiff > 0
-                                                  ? t({
-                                                      ko: `+${ataDiff}분 지연`,
-                                                      en: `+${ataDiff}m delayed`,
-                                                    })
-                                                  : t({
-                                                      ko: `${Math.abs(ataDiff)}분 조기`,
-                                                      en: `${Math.abs(ataDiff)}m early`,
-                                                    })}
+                                                  ? t("crew-schedule.crew-schedule-timeline-view.atadiffMDelayed", { ataDiff })
+                                                  : t("crew-schedule.crew-schedule-timeline-view.pMEarly", { p: Math.abs(ataDiff) })}
                                               </p>
                                               <p className="text-xs opacity-70">
-                                                {t({
-                                                  ko: "계획",
-                                                  en: "Planned",
-                                                })}{" "}
+                                                {t("crew-schedule.crew-schedule-timeline-view.planned")}{" "}
                                                 {etaStr}
                                               </p>
                                               {schedule.delayYn === true &&
                                                 schedule.delayReason && (
                                                   <p className="text-xs opacity-70 max-w-[240px] whitespace-normal">
-                                                    {t({
-                                                      ko: "사유",
-                                                      en: "Reason",
-                                                    })}
+                                                    {t("crew-schedule.crew-schedule-timeline-view.reason")}
                                                     : {schedule.delayReason}
                                                   </p>
                                                 )}
@@ -2989,10 +2866,7 @@ export function CrewScheduleTimelineView({
                                                 }}
                                                 title={
                                                   locked
-                                                    ? t({
-                                                        ko: "지난 일정 또는 운항 중·완료된 스케줄은 드래그로 수정할 수 없습니다.",
-                                                        en: "Cannot drag past or in-flight/finished/canceled schedules.",
-                                                      })
+                                                    ? t("crew-schedule.crew-schedule-timeline-view.cannotDragPastOr")
                                                     : undefined
                                                 }
                                                 className={cn(
@@ -3102,8 +2976,8 @@ export function CrewScheduleTimelineView({
                                                       )}
                                                       title={
                                                         schedule.fplId
-                                                          ? "FPL 준비됨"
-                                                          : "FPL 미준비"
+                                                          ? t("crew-schedule.crew-schedule-timeline-view.fplReady")
+                                                          : t("crew-schedule.crew-schedule-timeline-view.fplNotReady")
                                                       }
                                                     />
                                                     <div
@@ -3115,8 +2989,8 @@ export function CrewScheduleTimelineView({
                                                       )}
                                                       title={
                                                         schedule.wbId
-                                                          ? "W&B 준비됨"
-                                                          : "W&B 미준비"
+                                                          ? t("crew-schedule.crew-schedule-timeline-view.wbReady")
+                                                          : t("crew-schedule.crew-schedule-timeline-view.wbNotReady")
                                                       }
                                                     />
                                                     <div
@@ -3128,8 +3002,8 @@ export function CrewScheduleTimelineView({
                                                       )}
                                                       title={
                                                         schedule.briefingSheetId
-                                                          ? "Briefing 준비됨"
-                                                          : "Briefing 미준비"
+                                                          ? t("crew-schedule.crew-schedule-timeline-view.briefingReady")
+                                                          : t("crew-schedule.crew-schedule-timeline-view.briefingNotReady")
                                                       }
                                                     />
                                                   </div>
@@ -3277,9 +3151,9 @@ export function CrewScheduleTimelineView({
                                                   {item.category} · {item.window}
                                                 </p>
                                                 <p>
-                                                  {t({ ko: "누적", en: "Used" })}{" "}
+                                                  {t("crew-schedule.crew-schedule-timeline-view.used")}{" "}
                                                   {r1(used)}h /{" "}
-                                                  {t({ ko: "한도", en: "Limit" })}{" "}
+                                                  {t("crew-schedule.crew-schedule-timeline-view.limit")}{" "}
                                                   {r1(limit)}h
                                                 </p>
                                                 <p
@@ -3291,11 +3165,8 @@ export function CrewScheduleTimelineView({
                                                   }
                                                 >
                                                   {item.exceeded
-                                                    ? t({
-                                                        ko: "한도 초과",
-                                                        en: "Exceeded",
-                                                      })
-                                                    : `${t({ ko: "잔여", en: "Rem." })} ${r1(remaining)}h`}
+                                                    ? t("crew-schedule.crew-schedule-timeline-view.exceeded")
+                                                    : `${t("crew-schedule.crew-schedule-timeline-view.rem")} ${r1(remaining)}h`}
                                                 </p>
                                               </div>
                                             </TooltipContent>

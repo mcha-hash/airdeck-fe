@@ -1,12 +1,10 @@
+import type { Msg } from "@/lib/i18n";
 // 시스템 설정(FrontendSetting) 의 FE 측 카테고리·라벨·설명 메타데이터.
 // BE 응답에 category/label/description 이 있으면 그것을 우선 사용하고,
 // 없을 때 이 파일의 매핑으로 폴백한다. 신규 키는 여기에 추가하면 자동 그룹핑된다.
 
 // 한/영 라벨 맵 — useLanguage() 의 t() 로 그대로 전달 가능한 형태.
-export interface LangMap {
-  ko: string;
-  en: string;
-}
+export type LangMap = Msg;
 
 export type SettingCategory =
   | "Database"
@@ -37,22 +35,22 @@ export const SETTING_CATEGORY_ORDER: SettingCategory[] = [
 // 카테고리 표시 라벨(한/영). BE 는 category 를 대문자 snake(AUTH/DATABASE 등) 로 내려주므로
 // 조회 시 대문자로 정규화해 비교한다 (resolveCategoryLabel 참조).
 export const SETTING_CATEGORY_LABEL: Record<SettingCategory, LangMap> = {
-  General: { ko: "일반", en: "General" },
-  Operations: { ko: "운영", en: "Operations" },
-  Flight: { ko: "운항", en: "Flight" },
-  Alert: { ko: "알림", en: "Alert" },
-  System: { ko: "시스템", en: "System" },
-  Database: { ko: "데이터베이스", en: "Database" },
-  Auth: { ko: "인증", en: "Auth" },
-  External: { ko: "외부 연동", en: "External" },
-  File: { ko: "파일", en: "File" },
-  Other: { ko: "기타", en: "Other" },
+  General: { key: "lib.system-settings-meta.General" },
+  Operations: { key: "lib.system-settings-meta.Operations" },
+  Flight: { key: "lib.system-settings-meta.Flight" },
+  Alert: { key: "lib.system-settings-meta.Alert" },
+  System: { key: "lib.system-settings-meta.System" },
+  Database: { key: "lib.system-settings-meta.Database" },
+  Auth: { key: "lib.system-settings-meta.Auth" },
+  External: { key: "lib.system-settings-meta.External" },
+  File: { key: "lib.system-settings-meta.File" },
+  Other: { key: "lib.system-settings-meta.Other" },
 };
 
 export interface SettingMeta {
   category: SettingCategory;
   label: LangMap;
-  description?: string;
+  description?: Msg;
   // 민감 정보(마스킹) — password input 으로 렌더
   sensitive?: boolean;
 }
@@ -61,211 +59,211 @@ export const SETTING_META: Record<string, SettingMeta> = {
   // ===== Database =====
   dbHost: {
     category: "Database",
-    label: { ko: "PostgreSQL 호스트", en: "PostgreSQL Host" },
-    description: "PostgreSQL 호스트",
+    label: { key: "lib.system-settings-meta.label" },
+    description: { key: "lib.system-settings-meta.dbHostDescription" },
   },
   dbPort: {
     category: "Database",
-    label: { ko: "PostgreSQL 포트", en: "PostgreSQL Port" },
-    description: "PostgreSQL 포트",
+    label: { key: "lib.system-settings-meta.label_2" },
+    description: { key: "lib.system-settings-meta.dbPortDescription" },
   },
   dbName: {
     category: "Database",
-    label: { ko: "데이터베이스 이름", en: "Database Name" },
-    description: "데이터베이스 이름",
+    label: { key: "lib.system-settings-meta.label_3" },
+    description: { key: "lib.system-settings-meta.dbNameDescription" },
   },
   dbUser: {
     category: "Database",
-    label: { ko: "DB 사용자", en: "DB User" },
-    description: "DB 접속 사용자",
+    label: { key: "lib.system-settings-meta.label_4" },
+    description: { key: "lib.system-settings-meta.dbUserDescription" },
   },
   dbPassword: {
     category: "Database",
-    label: { ko: "DB 비밀번호", en: "DB Password" },
-    description: "DB 접속 비밀번호",
+    label: { key: "lib.system-settings-meta.label_5" },
+    description: { key: "lib.system-settings-meta.dbPasswordDescription" },
     sensitive: true,
   },
 
   // ===== System / Infra =====
   serverPort: {
     category: "System",
-    label: { ko: "서버 포트", en: "Server Port" },
-    description: "백엔드 서버 포트",
+    label: { key: "lib.system-settings-meta.label_6" },
+    description: { key: "lib.system-settings-meta.serverPortDescription" },
   },
   sseHeartbeat: {
     category: "System",
-    label: { ko: "SSE 하트비트(초)", en: "SSE Heartbeat (sec)" },
-    description: "SSE 하트비트 전송 간격 (초)",
+    label: { key: "lib.system-settings-meta.label_7" },
+    description: { key: "lib.system-settings-meta.sseHeartbeatDescription" },
   },
   sseMaxConnections: {
     category: "System",
-    label: { ko: "SSE 최대 연결 수", en: "SSE Max Connections" },
-    description: "SSE 동시 연결 최대 수",
+    label: { key: "lib.system-settings-meta.label_8" },
+    description: { key: "lib.system-settings-meta.sseMaxConnectionsDescription" },
   },
   sessionTimeoutMinutes: {
     category: "System",
-    label: { ko: "세션 타임아웃(분)", en: "Session Timeout (min)" },
-    description: "무활동 시 자동 만료까지의 시간",
+    label: { key: "lib.system-settings-meta.label_9" },
+    description: { key: "lib.system-settings-meta.sessionTimeoutMinutesDescription" },
   },
   redisHost: {
     category: "System",
-    label: { ko: "Redis 호스트", en: "Redis Host" },
-    description: "Redis 호스트 (캐시·세션 저장소)",
+    label: { key: "lib.system-settings-meta.label_10" },
+    description: { key: "lib.system-settings-meta.redisHostDescription" },
   },
   redisPort: {
     category: "System",
-    label: { ko: "Redis 포트", en: "Redis Port" },
-    description: "Redis 포트",
+    label: { key: "lib.system-settings-meta.label_11" },
+    description: { key: "lib.system-settings-meta.redisPortDescription" },
   },
   mailHost: {
     category: "System",
-    label: { ko: "메일 서버 호스트", en: "Mail Host" },
-    description: "SMTP 메일 서버 호스트",
+    label: { key: "lib.system-settings-meta.label_12" },
+    description: { key: "lib.system-settings-meta.mailHostDescription" },
   },
   mailPort: {
     category: "System",
-    label: { ko: "메일 서버 포트", en: "Mail Port" },
-    description: "SMTP 메일 서버 포트 (STARTTLS)",
+    label: { key: "lib.system-settings-meta.label_13" },
+    description: { key: "lib.system-settings-meta.mailPortDescription" },
   },
 
   // ===== Auth (Keycloak) =====
   authServerHost: {
     category: "Auth",
-    label: { ko: "인증 서버 호스트", en: "Auth Server Host" },
-    description: "Keycloak 서버 호스트",
+    label: { key: "lib.system-settings-meta.label_14" },
+    description: { key: "lib.system-settings-meta.authServerHostDescription" },
   },
   authServerPort: {
     category: "Auth",
-    label: { ko: "인증 서버 포트", en: "Auth Server Port" },
-    description: "Keycloak 서버 포트",
+    label: { key: "lib.system-settings-meta.label_15" },
+    description: { key: "lib.system-settings-meta.authServerPortDescription" },
   },
   authRealm: {
     category: "Auth",
-    label: { ko: "Realm", en: "Realm" },
-    description: "Keycloak realm 이름",
+    label: { key: "lib.system-settings-meta.label_16" },
+    description: { key: "lib.system-settings-meta.authRealmDescription" },
   },
   authClientId: {
     category: "Auth",
-    label: { ko: "클라이언트 ID", en: "Client ID" },
-    description: "Keycloak client ID (백엔드 식별자)",
+    label: { key: "lib.system-settings-meta.label_17" },
+    description: { key: "lib.system-settings-meta.authClientIdDescription" },
   },
   authKcAdminUser: {
     category: "Auth",
-    label: { ko: "관리자 계정", en: "Admin User" },
-    description: "Keycloak 관리자 계정",
+    label: { key: "lib.system-settings-meta.label_18" },
+    description: { key: "lib.system-settings-meta.authKcAdminUserDescription" },
   },
   authKcAdminPassword: {
     category: "Auth",
-    label: { ko: "관리자 비밀번호", en: "Admin Password" },
-    description: "Keycloak 관리자 비밀번호",
+    label: { key: "lib.system-settings-meta.label_19" },
+    description: { key: "lib.system-settings-meta.authKcAdminPasswordDescription" },
     sensitive: true,
   },
 
   // ===== General / 조직 기본값 =====
   companyName: {
     category: "General",
-    label: { ko: "회사명", en: "Company Name" },
-    description: "운영 회사명 (화면·문서 표기)",
+    label: { key: "lib.system-settings-meta.label_20" },
+    description: { key: "lib.system-settings-meta.companyNameDescription" },
   },
   companyCode: {
     category: "General",
-    label: { ko: "회사 코드", en: "Company Code" },
-    description: "운영 회사 코드 (내부 식별용)",
+    label: { key: "lib.system-settings-meta.label_21" },
+    description: { key: "lib.system-settings-meta.companyCodeDescription" },
   },
   defaultTimezone: {
     category: "General",
-    label: { ko: "기본 타임존", en: "Default Timezone" },
-    description: "조직 기본 타임존 — 사용자 설정 없을 때 fallback",
+    label: { key: "lib.system-settings-meta.label_22" },
+    description: { key: "lib.system-settings-meta.defaultTimezoneDescription" },
   },
   defaultDateFormat: {
     category: "General",
-    label: { ko: "기본 날짜 형식", en: "Default Date Format" },
-    description: "조직 기본 날짜 형식",
+    label: { key: "lib.system-settings-meta.label_23" },
+    description: { key: "lib.system-settings-meta.defaultDateFormatDescription" },
   },
   defaultTimeFormat: {
     category: "General",
-    label: { ko: "기본 시간 형식", en: "Default Time Format" },
-    description: "조직 기본 시간 형식",
+    label: { key: "lib.system-settings-meta.label_24" },
+    description: { key: "lib.system-settings-meta.defaultTimeFormatDescription" },
   },
   defaultPageSize: {
     category: "General",
-    label: { ko: "기본 페이지 크기", en: "Default Page Size" },
-    description: "조직 기본 페이지 사이즈",
+    label: { key: "lib.system-settings-meta.label_25" },
+    description: { key: "lib.system-settings-meta.defaultPageSizeDescription" },
   },
 
   // ===== Flight =====
   defaultPaxWeight: {
     category: "Flight",
-    label: { ko: "기본 승객 체중(kg)", en: "Default Passenger Weight (kg)" },
-    description: "기본 탑승객 체중 — 중량 계산 시 기본값",
+    label: { key: "lib.system-settings-meta.label_26" },
+    description: { key: "lib.system-settings-meta.defaultPaxWeightDescription" },
   },
   onTimeThreshold: {
     category: "Flight",
-    label: { ko: "정시 판정 기준(분)", en: "On-Time Threshold (min)" },
-    description: "정시 운항 판정 기준 — 이 시간 이내 도착 시 정시",
+    label: { key: "lib.system-settings-meta.label_27" },
+    description: { key: "lib.system-settings-meta.onTimeThresholdDescription" },
   },
 
   // ===== External / 항공기상·정보 캐시 =====
   metarCacheTtl: {
     category: "External",
-    label: { ko: "METAR 캐시 TTL(분)", en: "METAR Cache TTL (min)" },
-    description: "METAR(정시 관측) 캐시 TTL",
+    label: { key: "lib.system-settings-meta.label_28" },
+    description: { key: "lib.system-settings-meta.metarCacheTtlDescription" },
   },
   tafCacheTtl: {
     category: "External",
-    label: { ko: "TAF 캐시 TTL(분)", en: "TAF Cache TTL (min)" },
-    description: "TAF(공항 예보) 캐시 TTL",
+    label: { key: "lib.system-settings-meta.label_29" },
+    description: { key: "lib.system-settings-meta.tafCacheTtlDescription" },
   },
   notamCacheTtl: {
     category: "External",
-    label: { ko: "NOTAM 캐시 TTL(분)", en: "NOTAM Cache TTL (min)" },
-    description: "NOTAM(항공 고시) 캐시 TTL",
+    label: { key: "lib.system-settings-meta.label_30" },
+    description: { key: "lib.system-settings-meta.notamCacheTtlDescription" },
   },
 
   // ===== Alert / 자격 만료 사전 알림 =====
   clearanceAlertDays: {
     category: "Alert",
-    label: { ko: "운항 인가 만료 알림(일)", en: "Clearance Alert (days)" },
-    description: "운항 인가 만료 사전 알림 일수",
+    label: { key: "lib.system-settings-meta.label_31" },
+    description: { key: "lib.system-settings-meta.clearanceAlertDaysDescription" },
   },
   licenseAlertDays: {
     category: "Alert",
-    label: { ko: "자격증 만료 알림(일)", en: "License Alert (days)" },
-    description: "조종사·정비사 자격증 만료 사전 알림 일수",
+    label: { key: "lib.system-settings-meta.label_32" },
+    description: { key: "lib.system-settings-meta.licenseAlertDaysDescription" },
   },
   medicalAlertDays: {
     category: "Alert",
-    label: { ko: "신체검사 만료 알림(일)", en: "Medical Alert (days)" },
-    description: "항공 신체검사 만료 사전 알림 일수",
+    label: { key: "lib.system-settings-meta.label_33" },
+    description: { key: "lib.system-settings-meta.medicalAlertDaysDescription" },
   },
 
   // ===== File =====
   maxSizeMb: {
     category: "File",
-    label: { ko: "최대 업로드 크기(MB)", en: "Max Upload Size (MB)" },
-    description: "최대 업로드 파일 크기",
+    label: { key: "lib.system-settings-meta.label_34" },
+    description: { key: "lib.system-settings-meta.maxSizeMbDescription" },
   },
   allowedTypes: {
     category: "File",
-    label: { ko: "허용 파일 형식", en: "Allowed File Types" },
-    description: "허용 파일 확장자 (CSV 형식)",
+    label: { key: "lib.system-settings-meta.label_35" },
+    description: { key: "lib.system-settings-meta.allowedTypesDescription" },
   },
 
   // ===== Operation Flags =====
   maintenanceMode: {
     category: "Operations",
-    label: { ko: "유지보수 모드", en: "Maintenance Mode" },
-    description: "유지보수 모드 — true 면 로그인 차단",
+    label: { key: "lib.system-settings-meta.label_36" },
+    description: { key: "lib.system-settings-meta.maintenanceModeDescription" },
   },
   allowRegistration: {
     category: "Operations",
-    label: { ko: "사용자 자가 등록 허용", en: "Allow Registration" },
-    description: "사용자 자가 등록 허용 여부",
+    label: { key: "lib.system-settings-meta.label_37" },
+    description: { key: "lib.system-settings-meta.allowRegistrationDescription" },
   },
   notificationEmail: {
     category: "Operations",
-    label: { ko: "알림 이메일", en: "Notification Email" },
-    description: "시스템 장애·점검 공지 수신 관리자 이메일",
+    label: { key: "lib.system-settings-meta.label_38" },
+    description: { key: "lib.system-settings-meta.notificationEmailDescription" },
   },
 };
 

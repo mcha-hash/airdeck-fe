@@ -73,7 +73,7 @@ export function PaginatedList<T>({
             disabled={page === 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             data-testid="paginated-list-prev"
-            aria-label={t({ ko: "이전 페이지", en: "Previous page" })}
+            aria-label={t("common.paginated-list.previousPage")}
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -89,7 +89,7 @@ export function PaginatedList<T>({
             disabled={page === totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             data-testid="paginated-list-next"
-            aria-label={t({ ko: "다음 페이지", en: "Next page" })}
+            aria-label={t("common.paginated-list.nextPage")}
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Button>

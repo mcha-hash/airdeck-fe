@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,7 +33,7 @@ import { PaginatedList } from "@/components/common/paginated-list";
 import { PaginatedDataTable } from "@/components/common/paginated-data-table";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TRANSACTION_ACTION } from "@/lib/status";
-import { useLanguage } from "@/components/layout/language-provider";
+import { type Lang, useLanguage } from "@/components/layout/language-provider";
 import { formatDateTimeByLang } from "@/lib/tz";
 import { useIsMobileView } from "@/hooks/use-mobile";
 import { L } from "@/lib/i18n/common";
@@ -67,12 +68,12 @@ interface TransactionLogListPanelProps {
 }
 
 function buildColumns(
-  lang: "ko" | "en",
-  t: (m: { ko: string; en: string }) => string
+  lang: Lang,
+  t: TFn
 ): ColumnDef<TransactionLog & { id: string }>[] {
   return [
   {
-    header: t({ ko: "발생 시각", en: "Time" }),
+    header: t("transaction-logs.transaction-log-list-panel.time"),
     cell: (log) => (
       <span className="font-mono text-xs whitespace-nowrap">
         {formatDateTimeByLang(log.time, lang)}
@@ -81,28 +82,28 @@ function buildColumns(
     cellClassName: "text-muted-foreground",
   },
   {
-    header: t({ ko: "액션", en: "Action" }),
+    header: t("transaction-logs.transaction-log-list-panel.action"),
     cell: (log) =>
       log.action ? (
         <StatusBadge config={TRANSACTION_ACTION} value={log.action} />
       ) : null,
   },
   {
-    header: t({ ko: "엔드포인트", en: "Endpoint" }),
+    header: t("transaction-logs.transaction-log-list-panel.endpoint"),
     cell: (log) => (
       <span className="font-mono text-xs truncate">{log.endpoint ?? "-"}</span>
     ),
     cellClassName: "max-w-[320px] truncate",
   },
   {
-    header: t({ ko: "대상", en: "Target" }),
+    header: t("transaction-logs.transaction-log-list-panel.target"),
     cell: (log) => (
       <span className="font-mono text-xs truncate">{log.targetId ?? "-"}</span>
     ),
     cellClassName: "max-w-[200px] truncate",
   },
   {
-    header: t({ ko: "사용자", en: "User" }),
+    header: t("transaction-logs.transaction-log-list-panel.user"),
     cell: (log) => log.userId ?? "-",
     cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
   },
@@ -185,7 +186,7 @@ export function TransactionLogListPanel({
           <div className="border-b border-border">
             <nav
               className="flex gap-1 overflow-x-auto scrollbar-thin-themed"
-              aria-label={t({ ko: "사용자 필터 탭", en: "User filter tabs" })}
+              aria-label={t("transaction-logs.transaction-log-list-panel.userFilterTabs")}
             >
               {/* 전체 탭 */}
               <button
@@ -198,7 +199,7 @@ export function TransactionLogListPanel({
                 }
                 data-testid="user-tab-all"
               >
-                {t({ ko: "전체", en: "All" })}
+                {t("transaction-logs.transaction-log-list-panel.all")}
                 <span
                   className={cn(
                     "text-xs px-1.5 py-0.5 rounded-full",
@@ -247,7 +248,7 @@ export function TransactionLogListPanel({
                       className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground hover:border-border hover:bg-muted/40 whitespace-nowrap"
                       data-testid="user-tab-overflow-trigger"
                     >
-                      {t({ ko: "더보기", en: "More" })}
+                      {t("transaction-logs.transaction-log-list-panel.more")}
                       <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
                         +{overflowUsers.length}
                       </span>
@@ -261,7 +262,7 @@ export function TransactionLogListPanel({
                   >
                     {/* 검색 Input */}
                     <Input
-                      placeholder={t({ ko: "사용자 검색", en: "Search users" })}
+                      placeholder={t("transaction-logs.transaction-log-list-panel.searchUsers")}
                       value={overflowSearch}
                       onChange={(e) => setOverflowSearch(e.target.value)}
                       className="h-7 text-xs mb-2"
@@ -271,7 +272,7 @@ export function TransactionLogListPanel({
                     <div className="max-h-60 overflow-y-auto">
                       {filteredOverflow.length === 0 ? (
                         <p className="py-4 text-center text-xs text-muted-foreground">
-                          {t({ ko: "일치 없음", en: "No matches" })}
+                          {t("transaction-logs.transaction-log-list-panel.noMatches")}
                         </p>
                       ) : (
                         filteredOverflow.map(({ userId, count }) => (
@@ -310,18 +311,12 @@ export function TransactionLogListPanel({
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>
               {!isLoading && !isError
-                ? t({ ko: `총 ${logs.length}건`, en: `${logs.length} total` })
+                ? t("transaction-logs.transaction-log-list-panel.logscountTotal", { logsCount: logs.length })
                 : ""}
             </span>
             {typeof refetchIntervalMs === "number" && refetchIntervalMs > 0 && (
-              <span className="text-xs" title={t({
-                ko: `${Math.round(refetchIntervalMs / 1000)}초 마다 자동 갱신`,
-                en: `Auto-refresh every ${Math.round(refetchIntervalMs / 1000)}s`,
-              })}>
-                · {t({
-                  ko: `${Math.round(refetchIntervalMs / 1000)}초 자동 갱신`,
-                  en: `auto ${Math.round(refetchIntervalMs / 1000)}s`,
-                })}
+              <span className="text-xs" title={t("transaction-logs.transaction-log-list-panel.autoRefreshEveryP", { p: Math.round(refetchIntervalMs / 1000) })}>
+                · {t("transaction-logs.transaction-log-list-panel.autoPS", { p: Math.round(refetchIntervalMs / 1000) })}
               </span>
             )}
           </div>
@@ -333,8 +328,8 @@ export function TransactionLogListPanel({
                 className="h-7 w-7 p-0"
                 onClick={onRefresh}
                 disabled={isFetching}
-                aria-label={t({ ko: "새로고침", en: "Refresh" })}
-                title={t({ ko: "새로고침", en: "Refresh" })}
+                aria-label={t("transaction-logs.transaction-log-list-panel.refresh")}
+                title={t("transaction-logs.transaction-log-list-panel.refresh")}
                 data-testid="transaction-log-refresh"
               >
                 <RefreshCw
@@ -348,7 +343,7 @@ export function TransactionLogListPanel({
                 size="sm"
                 className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("card")}
-                aria-label="Card view"
+                aria-label={t(L.cardView)}
                 data-testid="transaction-log-view-card"
               >
                 <LayoutList className="h-3.5 w-3.5" />
@@ -358,7 +353,7 @@ export function TransactionLogListPanel({
                 size="sm"
                 className="h-7 px-2 max-md:h-10 max-md:w-10"
                 onClick={() => onViewModeChange("grid")}
-                aria-label="Grid view"
+                aria-label={t(L.gridView)}
                 data-testid="transaction-log-view-grid"
               >
                 <TableOfContents className="h-3.5 w-3.5" />
@@ -377,7 +372,7 @@ export function TransactionLogListPanel({
                 data-testid="transaction-log-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">{t({ ko: "트랜잭션 로그 불러오는 중…", en: "Loading transaction logs…" })}</p>
+                <p className="text-sm">{t("transaction-logs.transaction-log-list-panel.loadingTransactionLogs")}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -388,10 +383,7 @@ export function TransactionLogListPanel({
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({
-                    ko: "로그를 불러오지 못했습니다.",
-                    en: "Failed to load logs.",
-                  })}
+                  {t("transaction-logs.transaction-log-list-panel.failedToLoadLogs")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -407,7 +399,7 @@ export function TransactionLogListPanel({
                 data-testid="transaction-log-empty"
               >
                 <Globe className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                <p className="text-sm">{t({ ko: "등록된 트랜잭션 로그가 없습니다", en: "No transaction logs found" })}</p>
+                <p className="text-sm">{t("transaction-logs.transaction-log-list-panel.noTransactionLogsFound")}</p>
               </div>
             </Card>
           ) : effectiveViewMode === "card" ? (

@@ -9,10 +9,11 @@
 // - B-017 비활성 헬기장 차단
 
 import { todayInTz } from "@/lib/tz";
+import type { Msg } from "@/lib/i18n";
 
 export interface ValidationResult {
   ok: boolean;
-  reason?: string;
+  reason?: Msg;
 }
 
 export interface TimeRange {
@@ -37,7 +38,7 @@ export function validateCrewQualification(
     return { ok: true };
   }
   if (!crewExperiences || crewExperiences.length === 0) {
-    return { ok: false, reason: "기종 자격 정보 없음" };
+    return { ok: false, reason: "lib.validation.noTypeRating" };
   }
   const match = crewExperiences.find(
     (e) =>
@@ -45,13 +46,13 @@ export function validateCrewQualification(
       e.verified !== false
   );
   if (!match) {
-    return { ok: false, reason: `${aircraftType} 자격 없음` };
+    return { ok: false, reason: { key: "lib.validation.notQualifiedForType", params: { aircraftType } } };
   }
   if (match.endDate) {
     // endDate 가 KST 기준 날짜라 오늘도 KST 로 구한다 (UTC 는 00~09시에 하루 밀림)
     const today = todayInTz();
     if (match.endDate < today) {
-      return { ok: false, reason: "자격 만료" };
+      return { ok: false, reason: "lib.validation.qualificationExpired" };
     }
   }
   return { ok: true };
@@ -64,13 +65,13 @@ export function validateAircraftAvailability(aircraft: {
   const status = (aircraft.status ?? "").toUpperCase();
   if (status === "AVAILABLE") return { ok: true };
   if (status === "MAINTENANCE")
-    return { ok: false, reason: "정비 중 — 배정 불가" };
+    return { ok: false, reason: "lib.validation.inMaintenance" };
   if (status === "GROUNDED")
-    return { ok: false, reason: "운항 중단 — 배정 불가" };
+    return { ok: false, reason: "lib.validation.grounded" };
   if (status === "IN_FLIGHT")
-    return { ok: false, reason: "운항 중 — 배정 불가" };
-  if (!status) return { ok: false, reason: "상태 정보 없음" };
-  return { ok: false, reason: `사용 불가 상태: ${status}` };
+    return { ok: false, reason: "lib.validation.inFlight" };
+  if (!status) return { ok: false, reason: "lib.validation.noStatus" };
+  return { ok: false, reason: { key: "lib.validation.unavailableStatus", params: { status } } };
 }
 
 // 헬기장 활성 (B-017)
@@ -79,7 +80,7 @@ export function validateHeliportActive(heliport: {
 }): ValidationResult {
   const status = (heliport.status ?? "").toUpperCase();
   if (status === "ACTIVE") return { ok: true };
-  return { ok: false, reason: "비활성 헬기장" };
+  return { ok: false, reason: "lib.validation.inactiveHeliport" };
 }
 
 // 시간 범위 겹침 (util)

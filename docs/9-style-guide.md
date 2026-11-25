@@ -975,8 +975,8 @@ import { generateMyDocPdfBlob } from "@/lib/my-doc-pdf";
 <PdfPreviewDialog
   open={previewOpen}
   onOpenChange={setPreviewOpen}
-  title={t({ ko: "...PDF 미리보기", en: "... PDF Preview" })}
-  description={t({ ko: "...", en: "..." })}
+  title={t("mydoc.page.pdfPreviewTitle")}          // 문구는 src/locales/{ko,en,ja}.ts
+  description={t("mydoc.page.pdfPreviewDescription")}
   generateBlob={() => generateMyDocPdfBlob(buildPdfProps())}
   filename={safePdfFilename({
     prefix: "MYDOC",          // FPL/WB/PAX/BRIEFING 등 문서 약어
@@ -991,7 +991,7 @@ import { generateMyDocPdfBlob } from "@/lib/my-doc-pdf";
   }}
   uploadPending={uploadMutation.isPending}
   canUpload={!!scheduleId}    // 추가 가드 (예: 스케줄 저장 후만 업로드 허용)
-  uploadDisabledTitle={t({ ko: "스케줄 저장 후 업로드 가능", en: "..." })}
+  uploadDisabledTitle={t("mydoc.page.uploadAfterSave")}
   testIdPrefix="mydoc-preview"  // {prefix}-dialog/-download-button/-upload-button 자동 부여
 />
 ```

@@ -327,10 +327,7 @@ function SchedulePageInner() {
       if (verdict.valid === false) {
         toast.error(
           verdict.message ??
-            t({
-              ko: "선택한 레그를 연결편으로 묶을 수 없습니다.",
-              en: "Selected legs cannot be grouped into a trip.",
-            }),
+            t("schedule.page.selectedLegsCannotBe"),
         );
         return;
       }
@@ -358,15 +355,15 @@ function SchedulePageInner() {
     // 3) 연결편 확정 — 상태 확정 결과와 무관하게 항상 실행.
     try {
       await createOfpMutation.mutateAsync({ scheduleIds });
-      const base = t({
-        ko: `${picked.length}개 레그를 연결편으로 확정했습니다.`,
-        en: `Confirmed ${picked.length} leg(s) as a trip.`,
-      });
+      const base = t("schedule.page.confirmedPickedcountLegS", { pickedCount: picked.length });
       const detail =
         statusOk > 0 || statusFail > 0
-          ? t({
-              ko: ` 상태 확정 ${statusOk}건${statusFail > 0 ? ` · ${statusFail}건 실패` : ""}.`,
-              en: ` ${statusOk} status confirmed${statusFail > 0 ? ` · ${statusFail} failed` : ""}.`,
+          ? t("schedule.page.statusokStatusConfirmedP2", {
+              statusOk,
+              failedPart:
+                statusFail > 0
+                  ? t("schedule.page.statusFailedCount", { statusFail })
+                  : "",
             })
           : "";
       if (statusFail > 0) toast.warning(base + detail);
@@ -400,10 +397,7 @@ function SchedulePageInner() {
     }
     if (ok > 0) {
       toast.success(
-        t({
-          ko: `연결편 ${ok}건을 해제했습니다.`,
-          en: `Released ${ok} trip(s).`,
-        }),
+        t("schedule.page.releasedOkTripS", { ok }),
       );
       setOfpSelection(new Set());
     }
@@ -418,10 +412,7 @@ function SchedulePageInner() {
     bulkDeleteMutation.mutate(ids, {
       onSuccess: () => {
         toast.success(
-          t({
-            ko: `${ids.length}건의 스케줄을 삭제했습니다.`,
-            en: `Deleted ${ids.length} schedule(s).`,
-          }),
+          t("schedule.page.deletedIdscountScheduleS", { idsCount: ids.length }),
         );
         setOfpSelection(new Set());
         if (selectedId && ofpSelection.has(selectedId)) setSelectedId(null);
@@ -486,21 +477,15 @@ function SchedulePageInner() {
     <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
       <div className="text-center text-muted-foreground">
         <p className="text-sm font-medium mb-2">
-          {t({
-            ko: "선택된 스케줄 없음",
-            en: "No Schedule Selected",
-          })}
+          {t("schedule.page.noScheduleSelected")}
         </p>
         <p className="text-xs mb-4">
-          {t({
-            ko: "목록에서 스케줄을 선택하여 상세를 확인하세요",
-            en: "Select a schedule from the list to view details",
-          })}
+          {t("schedule.page.selectAScheduleFrom")}
         </p>
         {canWrite("schedule") && (
           <Button onClick={handleCreate} variant="outline" size="sm">
             <Plus className="mr-2 h-4 w-4" />
-            {t({ ko: "새 스케줄 생성", en: "Create New Schedule" })}
+            {t("schedule.page.createNewSchedule")}
           </Button>
         )}
       </div>
@@ -557,11 +542,8 @@ function SchedulePageInner() {
   return (
     <div className="flex flex-col gap-0 p-0 w-full h-full overflow-hidden">
       <PageHeader
-        title={{ ko: "운항 스케줄", en: "Operational Schedule" }}
-        description={{
-          ko: "일자별 운항 스케줄을 등록·확인·관리합니다",
-          en: "Schedule, daily flight management",
-        }}
+        title={{ key: "schedule.page.operationalSchedule" }}
+        description={{ key: "schedule.page.scheduleDailyFlightManagement" }}
       />
       <div className="flex-1 overflow-hidden">
         {isMobileView === true ? (
@@ -602,11 +584,8 @@ function SchedulePageInner() {
         open={bulkDeleteOpen}
         onOpenChange={setBulkDeleteOpen}
         type="danger"
-        title={t({ ko: "스케줄 일괄 삭제", en: "Delete schedules" })}
-        description={t({
-          ko: `선택한 ${ofpSelection.size}건의 스케줄을 삭제합니다. 이 작업은 되돌릴 수 없습니다.`,
-          en: `Delete ${ofpSelection.size} selected schedule(s). This cannot be undone.`,
-        })}
+        title={t("schedule.page.deleteSchedules")}
+        description={t("schedule.page.deleteSizeSelectedSchedule", { size: ofpSelection.size })}
         confirmText={t(L.delete)}
         cancelText={t(L.cancel)}
         onConfirm={confirmBulkDelete}
@@ -615,12 +594,9 @@ function SchedulePageInner() {
         open={releaseTripOpen}
         onOpenChange={setReleaseTripOpen}
         type="danger"
-        title={t({ ko: "연결편 해제", en: "Release trip" })}
-        description={t({
-          ko: `선택한 스케줄이 속한 연결편 ${selectedTripIds.length}건을 해제합니다. 묶인 모든 레그의 연결이 풀리고 OFP 문서도 함께 삭제됩니다.`,
-          en: `Release ${selectedTripIds.length} trip(s) containing the selected schedules. All linked legs will be unlinked and the OFP document deleted.`,
-        })}
-        confirmText={t({ ko: "해제", en: "Release" })}
+        title={t("schedule.page.releaseTrip")}
+        description={t("schedule.page.releaseSelectedtripidscountTripS", { selectedTripIdsCount: selectedTripIds.length })}
+        confirmText={t("schedule.page.release")}
         cancelText={t(L.cancel)}
         confirmKey="r"
         onConfirm={confirmReleaseTrips}

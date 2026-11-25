@@ -35,13 +35,10 @@ export function RequirePermission({
         <Card className="max-w-md p-6 text-center space-y-2">
           <ShieldAlert className="h-8 w-8 text-muted-foreground mx-auto" />
           <h2 className="text-sm font-semibold">
-            {t({ ko: "접근 권한 없음", en: "Access Denied" })}
+            {t("common.require-permission.accessDenied")}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {t({
-              ko: "이 영역에 접근할 권한이 없습니다. 관리자에게 문의하세요.",
-              en: "You do not have permission to access this area. Contact an administrator.",
-            })}
+            {t("common.require-permission.youDoNotHave")}
           </p>
         </Card>
       </div>

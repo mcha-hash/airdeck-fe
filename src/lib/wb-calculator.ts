@@ -1,3 +1,4 @@
+import type { Msg } from "@/lib/i18n";
 import type { AircraftVariant, CgEnvelopePoint } from "./wb-aircraft-data";
 
 export const KG_PER_LB = 0.453592;
@@ -29,7 +30,7 @@ export interface WbRow {
     | "zfw"
     | "fuel"
     | "tow";
-  label: { ko: string; en: string };
+  label: Msg;
   count?: number | null;
   weightKg: number;
   weightLb: number;
@@ -101,7 +102,7 @@ export function isSummer(date: string): boolean {
 
 function makeRow(
   key: WbRow["key"],
-  label: { ko: string; en: string },
+  label: Msg,
   weightKg: number,
   armIn: number | null,
   count?: number | null,
@@ -161,14 +162,14 @@ export function calculateWb(
   // 행 배열 구성
   const basicRow = makeRow(
     "basic",
-    { ko: "기본 중량 (BEW)", en: "Basic Empty Weight" },
+    { key: "lib.wb-calculator.basicEmptyWeight" },
     basicWeightKg,
     variant.basicEmptyArmIn
   );
 
   const cockpitRow = makeRow(
     "cockpit",
-    { ko: "조종석 승무원", en: "Cockpit Crew" },
+    { key: "lib.wb-calculator.cockpitCrew" },
     cockpitWeightKg,
     s.cockpit,
     cockpitCrewCount
@@ -182,7 +183,7 @@ export function calculateWb(
 
   const sowRow: WbRow = {
     key: "sow",
-    label: { ko: "표준 운용 중량 (SOW)", en: "Standard Operating Weight" },
+    label: { key: "lib.wb-calculator.label" },
     count: null,
     weightKg: sowWeightKg,
     weightLb: sowLb,
@@ -193,10 +194,7 @@ export function calculateWb(
 
   const paxFwdRow = makeRow(
     "paxFwd",
-    {
-      ko: `PAX FWD (${variant.seats.fwd}석)`,
-      en: `PAX FWD (${variant.seats.fwd} seats)`,
-    },
+    { key: "lib.wb-calculator.paxFwdFwdSeats", params: { fwd: variant.seats.fwd } },
     paxFwdWeightKg,
     s.paxFwd,
     paxFwd
@@ -204,10 +202,7 @@ export function calculateWb(
 
   const paxMidRow = makeRow(
     "paxMid",
-    {
-      ko: `PAX MID (${variant.seats.mid}석)`,
-      en: `PAX MID (${variant.seats.mid} seats)`,
-    },
+    { key: "lib.wb-calculator.paxMidMidSeats", params: { mid: variant.seats.mid } },
     paxMidWeightKg,
     s.paxMid,
     paxMid
@@ -215,10 +210,7 @@ export function calculateWb(
 
   const paxAftRow = makeRow(
     "paxAft",
-    {
-      ko: `PAX AFT (${variant.seats.aft}석)`,
-      en: `PAX AFT (${variant.seats.aft} seats)`,
-    },
+    { key: "lib.wb-calculator.paxAftAftSeats", params: { aft: variant.seats.aft } },
     paxAftWeightKg,
     s.paxAft,
     paxAft
@@ -226,7 +218,7 @@ export function calculateWb(
 
   const baggageRow = makeRow(
     "baggage",
-    { ko: "수하물", en: "Baggage" },
+    { key: "lib.wb-calculator.baggage" },
     baggageKg,
     s.baggage
   );
@@ -243,7 +235,7 @@ export function calculateWb(
 
   const zfwRow: WbRow = {
     key: "zfw",
-    label: { ko: "영연료 중량 (ZFW)", en: "Zero Fuel Weight" },
+    label: { key: "lib.wb-calculator.label_2" },
     count: null,
     weightKg: zfwWeightKg,
     weightLb: zfwLb,
@@ -254,7 +246,7 @@ export function calculateWb(
 
   const fuelRow = makeRow(
     "fuel",
-    { ko: "연료", en: "Fuel" },
+    { key: "lib.wb-calculator.fuel" },
     fuelKg,
     s.fuel
   );
@@ -267,7 +259,7 @@ export function calculateWb(
 
   const towRow: WbRow = {
     key: "tow",
-    label: { ko: "이륙 중량 (TOW)", en: "Takeoff Weight" },
+    label: { key: "lib.wb-calculator.label_3" },
     count: null,
     weightKg: towWeightKg,
     weightLb: towLb,

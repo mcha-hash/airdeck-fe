@@ -1,5 +1,7 @@
 // PDF 생성/다운로드 공용 유틸 — PAX/FPL/W&B 양식이 모두 사용.
 
+import { translate, type Lang } from "@/lib/i18n";
+
 /** 파일명에서 URL/파일시스템에 부적합한 문자 제거. */
 function safe(s: string): string {
   return s.replace(/[^A-Za-z0-9_-]/g, "-");
@@ -80,21 +82,18 @@ export async function checkPdfBlob(blob: Blob): Promise<PdfBlobIssue | null> {
 
 // client.ts 의 currentLang() 과 동일 패턴 — 이 함수는 React 컨텍스트 밖(hook 내부)에서도
 // 호출되므로 localStorage 를 직접 조회한다.
-function currentLang(): "ko" | "en" {
+function currentLang(): Lang {
   if (typeof localStorage === "undefined") return "en";
-  return localStorage.getItem("lang") === "ko" ? "ko" : "en";
+  const saved = localStorage.getItem("lang");
+  return saved === "ko" || saved === "ja" ? saved : "en";
 }
 
 /** checkPdfBlob 결과를 사용자에게 보여줄 진단 문구로 변환 (기술적 상세 라인용). */
 export function pdfBlobIssueMessage(issue: PdfBlobIssue): string {
   if (issue === "empty") {
-    return currentLang() === "ko"
-      ? "빈 응답입니다 (0 bytes)."
-      : "The response is empty (0 bytes).";
+    return translate(currentLang(), "lib.pdf-utils.emptyResponse");
   }
-  return currentLang() === "ko"
-    ? "PDF 형식이 아닙니다 (%PDF- 헤더 없음)."
-    : "Not a valid PDF (missing %PDF- header).";
+  return translate(currentLang(), "lib.pdf-utils.invalidPdf");
 }
 
 function readBlobBytes(blob: Blob): Promise<ArrayBuffer> {

@@ -77,7 +77,7 @@ export function MilitaryPermitCard({
               <span className="flex items-center gap-1 min-w-0">
                 <GitBranch className="h-3 w-3 text-muted-foreground shrink-0" />
                 <span className="text-xs font-mono">
-                  {t({ ko: `경유 ${waypointCount}`, en: `Via ${waypointCount}` })}
+                  {t("resource.military-permits.military-permit-card.viaWaypointcount", { waypointCount })}
                 </span>
               </span>
             ) : null}

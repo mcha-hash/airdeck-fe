@@ -8,20 +8,25 @@ import {
   CREW_ROLE,
   MISSION_TYPE,
 } from "../status";
+import { translate, type Msg } from "@/lib/i18n";
+
+// 라벨은 언어 파일 키 — 한/영 문구로 풀어 비교한다.
+const both = (m: string | Msg) =>
+  typeof m === "string" ? m : { ko: translate("ko", m), en: translate("en", m) };
 
 describe("getStatusConfig", () => {
   it("정의된 UPPERCASE 키로 올바른 config를 반환한다", () => {
     const config = getStatusConfig(SCHEDULE_STATUS, "CONFIRMED");
-    expect(config.label).toEqual({ ko: "확정", en: "CONFIRMED" });
+    expect(both(config.label)).toEqual({ ko: "확정", en: "CONFIRMED" });
     expect(config.color).toContain("bg-info/10");
   });
 
   it("lowercase/TitleCase 입력도 내부 정규화로 매치된다", () => {
-    expect(getStatusConfig(SCHEDULE_STATUS, "confirmed").label).toEqual({
+    expect(both(getStatusConfig(SCHEDULE_STATUS, "confirmed").label)).toEqual({
       ko: "확정",
       en: "CONFIRMED",
     });
-    expect(getStatusConfig(RESERVATION_STATUS, "Confirmed").label).toEqual({
+    expect(both(getStatusConfig(RESERVATION_STATUS, "Confirmed").label)).toEqual({
       ko: "확정",
       en: "CONFIRMED",
     });
@@ -77,15 +82,15 @@ describe("CREW_ROLE (v0.104 — C/F/DISP)", () => {
   });
 
   it("C=기장, F=부기장, DISP=운항관리사 한글 라벨을 가진다", () => {
-    expect(getStatusConfig(CREW_ROLE, "C").label).toEqual({
+    expect(both(getStatusConfig(CREW_ROLE, "C").label)).toEqual({
       ko: "기장",
       en: "Captain",
     });
-    expect(getStatusConfig(CREW_ROLE, "F").label).toEqual({
+    expect(both(getStatusConfig(CREW_ROLE, "F").label)).toEqual({
       ko: "부기장",
       en: "First Officer",
     });
-    expect(getStatusConfig(CREW_ROLE, "DISP").label).toEqual({
+    expect(both(getStatusConfig(CREW_ROLE, "DISP").label)).toEqual({
       ko: "운항관리사",
       en: "Dispatcher",
     });
@@ -106,19 +111,19 @@ describe("MISSION_TYPE (v0.104 — 7종)", () => {
   });
 
   it("훈련/심사 임무 코드의 한글 라벨이 정확하다", () => {
-    expect(getStatusConfig(MISSION_TYPE, "S").label).toEqual({
+    expect(both(getStatusConfig(MISSION_TYPE, "S").label)).toEqual({
       ko: "학생",
       en: "Student",
     });
-    expect(getStatusConfig(MISSION_TYPE, "T").label).toEqual({
+    expect(both(getStatusConfig(MISSION_TYPE, "T").label)).toEqual({
       ko: "교관",
       en: "Instructor",
     });
-    expect(getStatusConfig(MISSION_TYPE, "H").label).toEqual({
+    expect(both(getStatusConfig(MISSION_TYPE, "H").label)).toEqual({
       ko: "심사관",
       en: "Examiner",
     });
-    expect(getStatusConfig(MISSION_TYPE, "O").label).toEqual({
+    expect(both(getStatusConfig(MISSION_TYPE, "O").label)).toEqual({
       ko: "관찰자",
       en: "Observer",
     });

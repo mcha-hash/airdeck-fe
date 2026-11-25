@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -277,7 +278,7 @@ export function ScheduleOpsTab({
     try {
       await deleteOfpMutation.mutateAsync(tripId);
       toast.success(
-        t({ ko: "연결편을 해제했습니다.", en: "Trip released." }),
+        t("schedule.schedule-ops-tab.tripReleased"),
       );
     } catch {
       // 실패 사유 토스트는 apiClient 가 표시.
@@ -329,26 +330,14 @@ export function ScheduleOpsTab({
   const isAtaDisabled = stateAtaBlocked || isAtaCorrectionBlocked;
 
   const atdDisabledTitle = stateAtdBlocked
-    ? t({
-        ko: "ATD는 확정·운항 중·완료 상태에서만 기록할 수 있습니다.",
-        en: "ATD can be recorded only in CONFIRMED, IN_FLIGHT, or FINISHED status.",
-      })
+    ? t("schedule.schedule-ops-tab.atdCanBeRecorded")
     : isAtdCorrectionBlocked
-      ? t({
-          ko: "이미 기록된 ATD를 정정하려면 운항관리사 허가가 필요합니다.",
-          en: "Dispatch approval is required to correct an already recorded ATD.",
-        })
+      ? t("schedule.schedule-ops-tab.dispatchApprovalIsRequired")
       : undefined;
   const ataDisabledTitle = stateAtaBlocked
-    ? t({
-        ko: "ATA는 운항 중·완료 상태에서만 기록할 수 있습니다.",
-        en: "ATA can be recorded only in IN_FLIGHT or FINISHED status.",
-      })
+    ? t("schedule.schedule-ops-tab.ataCanBeRecorded")
     : isAtaCorrectionBlocked
-      ? t({
-          ko: "이미 기록된 ATA를 정정하려면 운항관리사 허가가 필요합니다.",
-          en: "Dispatch approval is required to correct an already recorded ATA.",
-        })
+      ? t("schedule.schedule-ops-tab.dispatchApprovalIsRequired_2")
       : undefined;
 
   // 운항관리사 허가 버튼 게이트.
@@ -358,16 +347,10 @@ export function ScheduleOpsTab({
   const cannotWithdrawApproval = Boolean(savedEngineOn) || Boolean(savedEngineOff);
   const dispatchApprovalDisabledTitle = !dispatchApproved
     ? !canApproveDispatch
-      ? t({
-          ko: "ATD·ATA를 먼저 기록해야 허가할 수 있습니다.",
-          en: "Record ATD and ATA before granting dispatch approval.",
-        })
+      ? t("schedule.schedule-ops-tab.recordAtdAndAta")
       : undefined
     : cannotWithdrawApproval
-      ? t({
-          ko: "엔진 시각이 이미 기록되어 있어 허가를 철회할 수 없습니다.",
-          en: "Cannot withdraw approval — engine times are already recorded.",
-        })
+      ? t("schedule.schedule-ops-tab.cannotWithdrawApprovalEngine")
       : undefined;
 
   // 작업 2 (옵션 B): dirty 추적 — 변경된 필드가 있어야 Record Times 버튼 활성
@@ -394,32 +377,26 @@ export function ScheduleOpsTab({
     !savedEngineOn &&
     !savedEngineOff;
   const engineDisabledTitle = isEngineDisabled
-    ? t({
-        ko: "엔진 시각은 운항 중·완료 상태에서만 기록할 수 있습니다.",
-        en: "Engine times can be recorded only in IN_FLIGHT or FINISHED status.",
-      })
+    ? t("schedule.schedule-ops-tab.engineTimesCanBe")
     : undefined;
 
   // Engine On/Off 입력 게이트(BE: SCH_037) — 운항관리사 허가 전에는 신규/정정 모두 차단.
   // 출두·브리핑은 별도 필드라 이 게이트 대상이 아님(기존 상태 기반 가드만 적용).
   const isEngineOnOffDisabled = isEngineDisabled || !dispatchApproved;
   const engineOnOffDisabledTitle = !dispatchApproved
-    ? t({
-        ko: "엔진 시각은 운항관리사 허가 후 입력할 수 있습니다.",
-        en: "Engine times can be entered only after dispatch approval.",
-      })
+    ? t("schedule.schedule-ops-tab.engineTimesCanBe_2")
     : engineDisabledTitle;
 
   // 연결편 leg 위치 배지 — 첫/최종이 동시(1레그 단독 트립)면 "단독 leg" 로 통합, 아니면 각각 표시
   const isFirstLeg = legSequence === 1;
   const isFinalLeg = isTerminalLeg === true;
-  const legEdgeLabel =
+  const legEdgeLabel: Msg | null =
     isFirstLeg && isFinalLeg
-      ? { ko: "단독 leg", en: "SINGLE LEG" }
+      ? { key: "schedule.schedule-ops-tab.singleLeg" }
       : isFinalLeg
-        ? { ko: "최종 leg", en: "FINAL LEG" }
+        ? { key: "schedule.schedule-ops-tab.finalLeg" }
         : isFirstLeg
-          ? { ko: "첫 leg", en: "FIRST LEG" }
+          ? { key: "schedule.schedule-ops-tab.firstLeg" }
           : null;
 
   return (
@@ -429,7 +406,7 @@ export function ScheduleOpsTab({
           className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
           data-testid="schedule-ops-pending-create"
         >
-          {t({ ko: "스케줄을 먼저 저장해 주세요.", en: "Please save the schedule first." })}
+          {t("schedule.schedule-ops-tab.pleaseSaveTheSchedule")}
         </div>
       ) : (
         <>
@@ -445,8 +422,8 @@ export function ScheduleOpsTab({
               <Link2 className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {typeof legSequence === "number"
-                  ? t({ ko: `연결편 ${legSequence}편째`, en: `Leg ${legSequence}` })
-                  : t({ ko: "연결편", en: "Connected trip" })}
+                  ? t("schedule.schedule-ops-tab.legLegsequence", { legSequence })
+                  : t("schedule.schedule-ops-tab.connectedTrip")}
               </span>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -476,7 +453,7 @@ export function ScheduleOpsTab({
                     <button
                       type="button"
                       className="ml-0.5 rounded-full p-0.5 text-info/60 transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                      aria-label={t({ ko: "연결편 해제", en: "Release trip" })}
+                      aria-label={t("schedule.schedule-ops-tab.releaseTrip")}
                       data-testid="schedule-trip-release-button"
                       disabled={deleteOfpMutation.isPending}
                       onClick={() => setReleaseOpen(true)}
@@ -489,10 +466,7 @@ export function ScheduleOpsTab({
                     hideArrow
                     className="bg-popover text-popover-foreground border border-border shadow-md"
                   >
-                    {t({
-                      ko: "연결편 해제 — 묶인 모든 레그의 연결이 풀립니다.",
-                      en: "Release trip — unlinks all legs.",
-                    })}
+                    {t("schedule.schedule-ops-tab.releaseTripUnlinksAll")}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -503,12 +477,9 @@ export function ScheduleOpsTab({
             open={releaseOpen}
             onOpenChange={setReleaseOpen}
             type="danger"
-            title={t({ ko: "연결편 해제", en: "Release trip" })}
-            description={t({
-              ko: "이 연결편에 묶인 모든 레그의 연결(trip)이 해제되고 OFP 문서도 함께 삭제됩니다. 되돌리려면 다시 OFP 를 생성해야 합니다.",
-              en: "All legs in this trip will be unlinked and the OFP document will be deleted. To undo, create the OFP again.",
-            })}
-            confirmText={t({ ko: "해제", en: "Release" })}
+            title={t("schedule.schedule-ops-tab.releaseTrip")}
+            description={t("schedule.schedule-ops-tab.allLegsInThis")}
+            confirmText={t("schedule.schedule-ops-tab.release")}
             cancelText={t(L.cancel)}
             confirmKey="r"
             onConfirm={confirmReleaseTrip}
@@ -518,10 +489,7 @@ export function ScheduleOpsTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />
-                {t({
-                  ko: "실제 운항 시각 (ATD/ATA)",
-                  en: "Actual Times (ATD/ATA)",
-                })}
+                {t("schedule.schedule-ops-tab.actualTimesAtdAta")}
               </h3>
               <ScheduleTimeHistoryPopover
                 scheduleId={scheduleId}
@@ -535,7 +503,7 @@ export function ScheduleOpsTab({
                   <Clock className="h-3 w-3" />
                   ETD
                   <span className="ml-0.5 rounded-sm bg-muted px-1 py-0 text-xs text-muted-foreground leading-4">
-                    {t({ ko: "계획", en: "Planned" })}
+                    {t("schedule.schedule-ops-tab.planned")}
                   </span>
                 </span>
                 <div className="flex h-9 items-center rounded-md border border-border bg-muted/50 px-3">
@@ -549,7 +517,7 @@ export function ScheduleOpsTab({
                   <Clock className="h-3 w-3" />
                   ETA
                   <span className="ml-0.5 rounded-sm bg-muted px-1 py-0 text-xs text-muted-foreground leading-4">
-                    {t({ ko: "계획", en: "Planned" })}
+                    {t("schedule.schedule-ops-tab.planned")}
                   </span>
                 </span>
                 <div className="flex h-9 items-center rounded-md border border-border bg-muted/50 px-3">
@@ -577,11 +545,11 @@ export function ScheduleOpsTab({
                       title={
                         isAtdCorrectionBlocked
                           ? atdDisabledTitle
-                          : t({ ko: "ATD 삭제", en: "Clear ATD" })
+                          : t("schedule.schedule-ops-tab.clearAtd")
                       }
                     >
                       <X className="h-3 w-3 mr-0.5" />
-                      {t({ ko: "지우기", en: "Clear" })}
+                      {t("schedule.schedule-ops-tab.clear")}
                     </Button>
                   )}
                 </div>
@@ -600,10 +568,7 @@ export function ScheduleOpsTab({
                     data-testid="atd-overdue-warning"
                   >
                     <AlertTriangle className="h-3 w-3 shrink-0" />
-                    {t({
-                      ko: "ETD가 지났습니다. ATD를 기록해 주세요.",
-                      en: "ETD has passed. Please record ATD.",
-                    })}
+                    {t("schedule.schedule-ops-tab.etdHasPassedPlease")}
                   </p>
                 )}
               </div>
@@ -623,11 +588,11 @@ export function ScheduleOpsTab({
                       title={
                         isAtaCorrectionBlocked
                           ? ataDisabledTitle
-                          : t({ ko: "ATA 삭제", en: "Clear ATA" })
+                          : t("schedule.schedule-ops-tab.clearAta")
                       }
                     >
                       <X className="h-3 w-3 mr-0.5" />
-                      {t({ ko: "지우기", en: "Clear" })}
+                      {t("schedule.schedule-ops-tab.clear")}
                     </Button>
                   )}
                 </div>
@@ -647,14 +612,8 @@ export function ScheduleOpsTab({
                   >
                     <AlertTriangle className="h-3 w-3 shrink-0" />
                     {currentNormalizedStatus === "IN_FLIGHT"
-                      ? t({
-                          ko: "ETA가 지났습니다. ATA를 기록해 주세요.",
-                          en: "ETA has passed. Please record ATA.",
-                        })
-                      : t({
-                          ko: "ETA가 지났습니다. 먼저 ATD를 기록하세요.",
-                          en: "ETA has passed. Record ATD first.",
-                        })}
+                      ? t("schedule.schedule-ops-tab.etaHasPassedPlease")
+                      : t("schedule.schedule-ops-tab.etaHasPassedRecord")}
                   </p>
                 )}
               </div>
@@ -667,14 +626,11 @@ export function ScheduleOpsTab({
               data-testid="record-times-button"
               title={
                 !hasTimesChange
-                  ? t({
-                      ko: "변경된 시각이 없습니다.",
-                      en: "No time changes to record.",
-                    })
+                  ? t("schedule.schedule-ops-tab.noTimeChangesTo")
                   : undefined
               }
             >
-              {t({ ko: "시각 저장", en: "Save Times" })}
+              {t("schedule.schedule-ops-tab.saveTimes")}
             </Button>
             {/* 운항관리사 허가 — PATCH /operational-schedules/{id}/dispatch-approval.
                 허가 후에만 Engine On/Off 입력·기록된 ATD/ATA 정정이 가능(BE: SCH_037/038). */}
@@ -699,8 +655,8 @@ export function ScheduleOpsTab({
                     <Shield className="h-3 w-3" />
                   )}
                   {dispatchApproved
-                    ? t({ ko: "운항관리사 허가됨", en: "Dispatch Approved" })
-                    : t({ ko: "운항관리사 미허가", en: "Dispatch Not Approved" })}
+                    ? t("schedule.schedule-ops-tab.dispatchApproved")
+                    : t("schedule.schedule-ops-tab.dispatchNotApproved")}
                 </Badge>
                 {dispatchApproved && (dispatchApprovedBy || dispatchApprovedAt) && (
                   <span className="text-xs text-muted-foreground truncate">
@@ -725,25 +681,22 @@ export function ScheduleOpsTab({
                 title={dispatchApprovalDisabledTitle}
               >
                 {dispatchApproved
-                  ? t({ ko: "허가 철회", en: "Withdraw Approval" })
-                  : t({ ko: "운항관리사 허가", en: "Dispatch Approval" })}
+                  ? t("schedule.schedule-ops-tab.withdrawApproval")
+                  : t("schedule.schedule-ops-tab.dispatchApproval")}
               </Button>
             </div>
             {/* 지연 사유 — BE 가 delayYn=true 로 판정한 운항에만 노출. 인라인 저장 버튼으로 즉시 PUT. */}
             {showDelayReason && (
               <div className="space-y-1.5" data-testid="delay-reason-field">
                 <Label className="text-sm">
-                  {t({ ko: "지연 사유", en: "Delay Reason" })}
+                  {t("schedule.schedule-ops-tab.delayReason")}
                 </Label>
                 <div className="flex items-end gap-2">
                   <Input
                     value={delayReason}
                     onChange={(e) => onDelayReasonChange(e.target.value)}
                     className="h-9 text-sm flex-1"
-                    placeholder={t({
-                      ko: "예: 풍속 초과, 기체 점검 지연",
-                      en: "e.g., Wind exceeded, aircraft inspection delay",
-                    })}
+                    placeholder={t("schedule.schedule-ops-tab.eGWindExceeded")}
                   />
                   <Button
                     type="button"
@@ -753,14 +706,11 @@ export function ScheduleOpsTab({
                     data-testid="save-delay-reason-button"
                     title={
                       !delayReasonChanged
-                        ? t({
-                            ko: "변경된 사유가 없습니다.",
-                            en: "No reason changes to save.",
-                          })
+                        ? t("schedule.schedule-ops-tab.noReasonChangesTo")
                         : undefined
                     }
                   >
-                    {t({ ko: "사유 저장", en: "Save Reason" })}
+                    {t("schedule.schedule-ops-tab.saveReason")}
                   </Button>
                 </div>
               </div>
@@ -769,7 +719,7 @@ export function ScheduleOpsTab({
             {currentNormalizedStatus === "CANCELED" && cancelReason ? (
               <div className="space-y-1.5" data-testid="cancel-reason-field">
                 <Label className="text-sm">
-                  {t({ ko: "취소 사유", en: "Cancel Reason" })}
+                  {t("schedule.schedule-ops-tab.cancelReason")}
                 </Label>
                 <p className="text-sm text-destructive rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2">
                   {cancelReason}
@@ -786,10 +736,7 @@ export function ScheduleOpsTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Gauge className="h-4 w-4 text-primary" />
-                {t({
-                  ko: "엔진 시각 (출두·브리핑 포함)",
-                  en: "Engine Times (incl. Report · Briefing)",
-                })}
+                {t("schedule.schedule-ops-tab.engineTimesInclReport")}
               </h3>
               <ScheduleTimeHistoryPopover
                 scheduleId={scheduleId}
@@ -801,7 +748,7 @@ export function ScheduleOpsTab({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
                   <Label className="text-sm">
-                    {t({ ko: "엔진 시동 (Engine On)", en: "Engine On" })}
+                    {t("schedule.schedule-ops-tab.engineOn")}
                   </Label>
                   {engineOn && (
                     <Button
@@ -812,10 +759,10 @@ export function ScheduleOpsTab({
                       onClick={() => onEngineOnChange("")}
                       disabled={isEnginePending || isEngineOnOffDisabled}
                       data-testid="clear-engine-on-button"
-                      title={t({ ko: "엔진 시동 삭제", en: "Clear Engine On" })}
+                      title={t("schedule.schedule-ops-tab.clearEngineOn")}
                     >
                       <X className="h-3 w-3 mr-0.5" />
-                      {t({ ko: "지우기", en: "Clear" })}
+                      {t("schedule.schedule-ops-tab.clear")}
                     </Button>
                   )}
                 </div>
@@ -832,7 +779,7 @@ export function ScheduleOpsTab({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
                   <Label className="text-sm">
-                    {t({ ko: "엔진 정지 (Engine Off)", en: "Engine Off" })}
+                    {t("schedule.schedule-ops-tab.engineOff")}
                   </Label>
                   {engineOff && (
                     <Button
@@ -843,10 +790,10 @@ export function ScheduleOpsTab({
                       onClick={() => onEngineOffChange("")}
                       disabled={isEnginePending || isEngineOnOffDisabled}
                       data-testid="clear-engine-off-button"
-                      title={t({ ko: "엔진 정지 삭제", en: "Clear Engine Off" })}
+                      title={t("schedule.schedule-ops-tab.clearEngineOff")}
                     >
                       <X className="h-3 w-3 mr-0.5" />
-                      {t({ ko: "지우기", en: "Clear" })}
+                      {t("schedule.schedule-ops-tab.clear")}
                     </Button>
                   )}
                 </div>
@@ -865,7 +812,7 @@ export function ScheduleOpsTab({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
                   <Label className="text-sm">
-                    {t({ ko: "출두 (Report)", en: "Duty Report" })}
+                    {t("schedule.schedule-ops-tab.dutyReport")}
                   </Label>
                   {dutyReportTime && (
                     <Button
@@ -876,15 +823,15 @@ export function ScheduleOpsTab({
                       onClick={() => onDutyReportTimeChange("")}
                       disabled={isEnginePending || isEngineDisabled}
                       data-testid="clear-duty-report-button"
-                      title={t({ ko: "출두 삭제", en: "Clear Duty Report" })}
+                      title={t("schedule.schedule-ops-tab.clearDutyReport")}
                     >
                       <X className="h-3 w-3 mr-0.5" />
-                      {t({ ko: "지우기", en: "Clear" })}
+                      {t("schedule.schedule-ops-tab.clear")}
                     </Button>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t({ ko: "기본: 엔진시동 −1h", en: "Default: Engine On −1h" })}
+                  {t("schedule.schedule-ops-tab.defaultEngineOn1h")}
                 </p>
                 <div title={engineDisabledTitle}>
                   <TimePickerHybrid
@@ -899,7 +846,7 @@ export function ScheduleOpsTab({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between min-h-5">
                   <Label className="text-sm">
-                    {t({ ko: "브리핑 (Briefing)", en: "Briefing" })}
+                    {t("schedule.schedule-ops-tab.briefing")}
                   </Label>
                   {briefingTime && (
                     <Button
@@ -910,15 +857,15 @@ export function ScheduleOpsTab({
                       onClick={() => onBriefingTimeChange("")}
                       disabled={isEnginePending || isEngineDisabled}
                       data-testid="clear-briefing-button"
-                      title={t({ ko: "브리핑 삭제", en: "Clear Briefing" })}
+                      title={t("schedule.schedule-ops-tab.clearBriefing")}
                     >
                       <X className="h-3 w-3 mr-0.5" />
-                      {t({ ko: "지우기", en: "Clear" })}
+                      {t("schedule.schedule-ops-tab.clear")}
                     </Button>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t({ ko: "기본: 엔진정지 +30m", en: "Default: Engine Off +30m" })}
+                  {t("schedule.schedule-ops-tab.defaultEngineOff30m")}
                 </p>
                 <div title={engineDisabledTitle}>
                   <TimePickerHybrid
@@ -939,14 +886,11 @@ export function ScheduleOpsTab({
               data-testid="record-engine-time-button"
               title={
                 !engineChanged
-                  ? t({
-                      ko: "변경된 시각이 없습니다.",
-                      en: "No engine time changes to record.",
-                    })
+                  ? t("schedule.schedule-ops-tab.noEngineTimeChanges")
                   : undefined
               }
             >
-              {t({ ko: "시각 저장", en: "Save Times" })}
+              {t("schedule.schedule-ops-tab.saveTimes")}
             </Button>
           </div>
           {/* 연료량 — W&B 계산기의 fuel weight default 로 departureFuel 이 전파됨 (selectedWb 미존재 시).
@@ -958,7 +902,7 @@ export function ScheduleOpsTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Fuel className="h-4 w-4 text-primary" />
-                {t({ ko: "연료량 (kg)", en: "Fuel (kg)" })}
+                {t("schedule.schedule-ops-tab.fuelKg")}
               </h3>
               <Button
                 type="button"
@@ -968,20 +912,17 @@ export function ScheduleOpsTab({
                 data-testid="save-fuel-button"
                 title={
                   !fuelChanged
-                    ? t({
-                        ko: "변경된 연료 값이 없습니다.",
-                        en: "No fuel changes to save.",
-                      })
+                    ? t("schedule.schedule-ops-tab.noFuelChangesTo")
                     : undefined
                 }
               >
-                {t({ ko: "연료 저장", en: "Save Fuel" })}
+                {t("schedule.schedule-ops-tab.saveFuel")}
               </Button>
             </div>
             <FormGrid cols={3} gap="sm">
               <div className="space-y-1.5">
                 <Label className="text-sm" htmlFor="schedule-departure-fuel">
-                  {t({ ko: "출발 연료", en: "Departure" })}
+                  {t("schedule.schedule-ops-tab.departure")}
                 </Label>
                 <Input
                   id="schedule-departure-fuel"
@@ -1000,7 +941,7 @@ export function ScheduleOpsTab({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm" htmlFor="schedule-arrival-fuel">
-                  {t({ ko: "도착 연료", en: "Arrival" })}
+                  {t("schedule.schedule-ops-tab.arrival")}
                 </Label>
                 <Input
                   id="schedule-arrival-fuel"
@@ -1019,7 +960,7 @@ export function ScheduleOpsTab({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm" htmlFor="schedule-fuel-consumed">
-                  {t({ ko: "소비 연료", en: "Consumed" })}
+                  {t("schedule.schedule-ops-tab.consumed")}
                 </Label>
                 <Input
                   id="schedule-fuel-consumed"
@@ -1049,14 +990,8 @@ export function ScheduleOpsTab({
                 )}
               >
                 {fuelMismatch
-                  ? t({
-                      ko: `자동 계산: 출발 - 도착 = ${fuelConsumedAuto}kg (현재 입력과 다름)`,
-                      en: `Auto: dep - arr = ${fuelConsumedAuto}kg (differs from input)`,
-                    })
-                  : t({
-                      ko: `자동 계산: 출발 - 도착 = ${fuelConsumedAuto}kg`,
-                      en: `Auto: dep - arr = ${fuelConsumedAuto}kg`,
-                    })}
+                  ? t("schedule.schedule-ops-tab.autoDepArrFuelconsumedauto", { fuelConsumedAuto })
+                  : t("schedule.schedule-ops-tab.autoDepArrFuelconsumedauto_2", { fuelConsumedAuto })}
               </p>
             )}
           </div>
@@ -1069,7 +1004,7 @@ export function ScheduleOpsTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-primary" />
-                {t({ ko: "이착륙 수행자", en: "Takeoff/Landing Performers" })}
+                {t("schedule.schedule-ops-tab.takeoffLandingPerformers")}
               </h3>
               <Button
                 type="button"
@@ -1079,14 +1014,11 @@ export function ScheduleOpsTab({
                 data-testid="record-performers-button"
                 title={
                   !hasPerformersChange
-                    ? t({
-                        ko: "변경된 수행자 정보가 없습니다.",
-                        en: "No performer changes to save.",
-                      })
+                    ? t("schedule.schedule-ops-tab.noPerformerChangesTo")
                     : undefined
                 }
               >
-                {t({ ko: "수행자 저장", en: "Save Performers" })}
+                {t("schedule.schedule-ops-tab.savePerformers")}
               </Button>
             </div>
             <FormGrid cols={2} gap="sm">
@@ -1094,7 +1026,7 @@ export function ScheduleOpsTab({
               <div className="flex items-end gap-2">
                 <div className="flex-1 min-w-0 space-y-1">
                   <Label className="text-xs text-muted-foreground">
-                    {t({ ko: "이륙 수행자", en: "Takeoff By" })}
+                    {t("schedule.schedule-ops-tab.takeoffBy")}
                   </Label>
                   <SearchableCombobox
                     items={crews}
@@ -1118,8 +1050,8 @@ export function ScheduleOpsTab({
                     }}
                     placeholder={
                       isCrewsPending
-                        ? t({ ko: "로딩 중…", en: "Loading…" })
-                        : t({ ko: "미지정", en: "Unset" })
+                        ? t("schedule.schedule-ops-tab.loading")
+                        : t("schedule.schedule-ops-tab.unset")
                     }
                     disabled={isCrewsPending}
                     className="h-9 text-sm"
@@ -1128,7 +1060,7 @@ export function ScheduleOpsTab({
                 </div>
                 <div className="w-20 shrink-0 space-y-1">
                   <Label className="text-xs text-muted-foreground">
-                    {t({ ko: "횟수", en: "Count" })}
+                    {t("schedule.schedule-ops-tab.count")}
                   </Label>
                   <Input
                     type="number"
@@ -1152,7 +1084,7 @@ export function ScheduleOpsTab({
               <div className="flex items-end gap-2">
                 <div className="flex-1 min-w-0 space-y-1">
                   <Label className="text-xs text-muted-foreground">
-                    {t({ ko: "착륙 수행자", en: "Landing By" })}
+                    {t("schedule.schedule-ops-tab.landingBy")}
                   </Label>
                   <SearchableCombobox
                     items={crews}
@@ -1176,8 +1108,8 @@ export function ScheduleOpsTab({
                     }}
                     placeholder={
                       isCrewsPending
-                        ? t({ ko: "로딩 중…", en: "Loading…" })
-                        : t({ ko: "미지정", en: "Unset" })
+                        ? t("schedule.schedule-ops-tab.loading")
+                        : t("schedule.schedule-ops-tab.unset")
                     }
                     disabled={isCrewsPending}
                     className="h-9 text-sm"
@@ -1186,7 +1118,7 @@ export function ScheduleOpsTab({
                 </div>
                 <div className="w-20 shrink-0 space-y-1">
                   <Label className="text-xs text-muted-foreground">
-                    {t({ ko: "횟수", en: "Count" })}
+                    {t("schedule.schedule-ops-tab.count")}
                   </Label>
                   <Input
                     type="number"
@@ -1209,10 +1141,7 @@ export function ScheduleOpsTab({
             </FormGrid>
             <p className="text-xs text-muted-foreground flex items-center gap-1">
               <Info className="h-3 w-3 shrink-0" />
-              {t({
-                ko: "이착륙 수행자·횟수는 승무원 자격유지(최근비행경험·야간비행) 산정의 원천입니다.",
-                en: "Takeoff/landing performer and count are the source data for crew currency (recent experience, night flying) calculations.",
-              })}
+              {t("schedule.schedule-ops-tab.takeoffLandingPerformerAnd")}
             </p>
           </div>
           {/* 회항 처리 — PATCH /schedules/{id}/divert. 상태 제한 없음. arrivalHeliportId + divertReason 필수. */}
@@ -1223,7 +1152,7 @@ export function ScheduleOpsTab({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Navigation className="h-4 w-4 text-primary" />
-                {t({ ko: "회항 처리", en: "Divert" })}
+                {t("schedule.schedule-ops-tab.divert")}
               </h3>
               <Button
                 type="button"
@@ -1233,19 +1162,16 @@ export function ScheduleOpsTab({
                 data-testid="save-divert-button"
                 title={
                   !divertChanged
-                    ? t({
-                        ko: "변경된 회항 정보가 없습니다.",
-                        en: "No divert changes to save.",
-                      })
+                    ? t("schedule.schedule-ops-tab.noDivertChangesTo")
                     : undefined
                 }
               >
-                {t({ ko: "회항 저장", en: "Save Divert" })}
+                {t("schedule.schedule-ops-tab.saveDivert")}
               </Button>
             </div>
             <div className="space-y-1.5">
               <Label className="text-sm" htmlFor="schedule-divert-heliport">
-                {t({ ko: "변경 도착 헬리포트 *", en: "Alternate Arrival Heliport *" })}
+                {t("schedule.schedule-ops-tab.alternateArrivalHeliport")}
               </Label>
               <SearchableCombobox
                 items={heliports}
@@ -1263,8 +1189,8 @@ export function ScheduleOpsTab({
                 )}
                 placeholder={
                   isHeliportsPending
-                    ? t({ ko: "로딩 중…", en: "Loading…" })
-                    : t({ ko: "헬기장 선택", en: "Select heliport" })
+                    ? t("schedule.schedule-ops-tab.loading")
+                    : t("schedule.schedule-ops-tab.selectHeliport")
                 }
                 disabled={isHeliportsPending}
                 data-testid="schedule-divert-heliport-combobox"
@@ -1272,17 +1198,14 @@ export function ScheduleOpsTab({
             </div>
             <div className="space-y-1.5">
               <Label className="text-sm" htmlFor="schedule-divert-reason">
-                {t({ ko: "회항 사유 *", en: "Divert Reason *" })}
+                {t("schedule.schedule-ops-tab.divertReason")}
               </Label>
               <Input
                 id="schedule-divert-reason"
                 value={divertReason}
                 onChange={(e) => onDivertReasonChange(e.target.value)}
                 className="h-9 text-sm"
-                placeholder={t({
-                  ko: "예: 도착지 기상 악화 (시정 미달)",
-                  en: "e.g., Weather deterioration at destination",
-                })}
+                placeholder={t("schedule.schedule-ops-tab.eGWeatherDeterioration")}
                 data-testid="schedule-divert-reason-input"
               />
             </div>

@@ -161,10 +161,7 @@ export function FlightPopover({
                 <Link
                   href={`/schedule?id=${encodeURIComponent(schedule.id)}`}
                   className="font-semibold text-base leading-none tracking-tight text-foreground truncate hover:text-primary hover:underline underline-offset-2 transition-colors"
-                  title={t({
-                    ko: "스케줄 상세로 이동",
-                    en: "Open schedule detail",
-                  })}
+                  title={t("fleet-schedule.flight-popover.openScheduleDetail")}
                 >
                   {schedule.aircraftId ?? schedule.scheduleNo ?? "-"}
                 </Link>
@@ -206,14 +203,14 @@ export function FlightPopover({
           <div className="space-y-1.5">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
-              {t({ ko: "시간", en: "Time" })}
+              {t("fleet-schedule.flight-popover.time")}
             </span>
             <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs tabular-nums">
               <div className="text-muted-foreground">
-                {t({ ko: "계획 출발 (ETD)", en: "ETD (Planned)" })}
+                {t("fleet-schedule.flight-popover.etdPlanned")}
               </div>
               <div className="text-muted-foreground">
-                {t({ ko: "계획 도착 (ETA)", en: "ETA (Planned)" })}
+                {t("fleet-schedule.flight-popover.etaPlanned")}
               </div>
               <div className="font-semibold text-foreground">
                 {formatLocalTime(schedule.etd) ?? "—"}
@@ -222,10 +219,10 @@ export function FlightPopover({
                 {formatLocalTime(schedule.eta) ?? "—"}
               </div>
               <div className="text-muted-foreground mt-1">
-                {t({ ko: "실제 출발 (ATD)", en: "ATD (Actual)" })}
+                {t("fleet-schedule.flight-popover.atdActual")}
               </div>
               <div className="text-muted-foreground mt-1">
-                {t({ ko: "실제 도착 (ATA)", en: "ATA (Actual)" })}
+                {t("fleet-schedule.flight-popover.ataActual")}
               </div>
               <div
                 className={cn(
@@ -279,7 +276,7 @@ export function FlightPopover({
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5" />
-                {t({ ko: "승무원", en: "Crew" })}
+                {t("fleet-schedule.flight-popover.crew")}
               </span>
               {onAssignCrew && (
                 <Button
@@ -295,12 +292,12 @@ export function FlightPopover({
                   {orderedCrew.length === 0 ? (
                     <>
                       <UserPlus className="h-3.5 w-3.5" />
-                      {t({ ko: "배정", en: "Assign" })}
+                      {t("fleet-schedule.flight-popover.assign")}
                     </>
                   ) : (
                     <>
                       <Pencil className="h-3.5 w-3.5" />
-                      {t({ ko: "편집", en: "Edit" })}
+                      {t("fleet-schedule.flight-popover.edit")}
                     </>
                   )}
                 </Button>
@@ -308,7 +305,7 @@ export function FlightPopover({
             </div>
             {orderedCrew.length === 0 ? (
               <p className="text-xs text-muted-foreground/60">
-                {t({ ko: "배정 없음", en: "Not assigned" })}
+                {t("fleet-schedule.flight-popover.notAssigned")}
               </p>
             ) : (
               <div className="flex flex-col gap-1">
@@ -344,7 +341,7 @@ export function FlightPopover({
                           hideArrow
                           className="bg-popover text-popover-foreground border border-border shadow-md"
                         >
-                          {t({ ko: "역할", en: "Role" })}:{" "}
+                          {t("fleet-schedule.flight-popover.role")}:{" "}
                           {roleConfig
                             ? statusLabel(t, roleConfig.label)
                             : role || "—"}
@@ -368,7 +365,7 @@ export function FlightPopover({
                             hideArrow
                             className="bg-popover text-popover-foreground border border-border shadow-md"
                           >
-                            {t({ ko: "임무", en: "Mission" })}:{" "}
+                            {t("fleet-schedule.flight-popover.mission")}:{" "}
                             {missionConfig
                               ? statusLabel(t, missionConfig.label)
                               : c.mission}
@@ -411,14 +408,8 @@ export function FlightPopover({
                   )}
                   title={
                     d.done
-                      ? t({
-                          ko: `${d.label} 준비 완료`,
-                          en: `${d.label} ready`,
-                        })
-                      : t({
-                          ko: `${d.label} 미준비`,
-                          en: `${d.label} not ready`,
-                        })
+                      ? t("fleet-schedule.flight-popover.labelReady", { label: d.label })
+                      : t("fleet-schedule.flight-popover.labelNotReady", { label: d.label })
                   }
                 >
                   {d.label}
@@ -431,7 +422,7 @@ export function FlightPopover({
                 <span className="font-semibold text-foreground tabular-nums">
                   {schedule.passengerCount}
                 </span>
-                <span>{t({ ko: "승객", en: "PAX" })}</span>
+                <span>{t("fleet-schedule.flight-popover.pax")}</span>
               </div>
             )}
           </div>
@@ -443,11 +434,11 @@ export function FlightPopover({
               <div className="space-y-0.5">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                   <Navigation className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" />
-                  {t({ ko: "회항", en: "Diverted" })}
+                  {t("fleet-schedule.flight-popover.diverted")}
                 </span>
                 <p className="text-xs text-foreground leading-relaxed">
                   {schedule.divertReason ||
-                    t({ ko: "회항 처리됨", en: "Diverted" })}
+                    t("fleet-schedule.flight-popover.diverted_2")}
                 </p>
               </div>
             </>
@@ -460,7 +451,7 @@ export function FlightPopover({
               <div className="space-y-0.5">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-warning" />
-                  {t({ ko: "지연 사유", en: "Delay Reason" })}
+                  {t("fleet-schedule.flight-popover.delayReason")}
                 </span>
                 <p className="text-xs text-foreground leading-relaxed">
                   {schedule.delayReason}
@@ -475,7 +466,7 @@ export function FlightPopover({
               <div className="border-t border-border" />
               <div className="space-y-0.5">
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  {t({ ko: "취소 사유", en: "Cancel Reason" })}
+                  {t("fleet-schedule.flight-popover.cancelReason")}
                 </span>
                 <p className="text-xs text-foreground leading-relaxed">
                   {schedule.cancelReason}
@@ -491,10 +482,7 @@ export function FlightPopover({
               <Link
                 href={`/charter-reservation?id=${encodeURIComponent(schedule.reservationContractId)}`}
                 className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                title={t({
-                  ko: "계약 상세로 이동",
-                  en: "Open contract details",
-                })}
+                title={t("fleet-schedule.flight-popover.openContractDetails")}
               >
                 <FileText className="h-3.5 w-3.5 shrink-0" />
                 <span className="font-mono">

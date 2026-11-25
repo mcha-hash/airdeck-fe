@@ -80,12 +80,12 @@ export function ScheduleBasicTab({
       <div className="rounded-lg border p-3 space-y-3 bg-card">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <Plane className="h-4 w-4 text-primary" />
-          {t({ ko: "비행 정보", en: "Flight Information" })}
+          {t("schedule.schedule-basic-tab.flightInformation")}
         </h3>
         <FormGrid cols={2} gap="sm">
           <div className="space-y-1.5">
             <Label className={cn("text-xs font-medium text-muted-foreground", errors.aircraftId && "text-destructive")}>
-              {t({ ko: "항공기 *", en: "Aircraft *" })}
+              {t("schedule.schedule-basic-tab.aircraft")}
             </Label>
             {/* 마스터 PK(registrationNo) 참조 — shadcn Select 는 hydration sync 실패
                 known issue 라 SearchableCombobox(items.find lookup) 로 구현. */}
@@ -116,13 +116,10 @@ export function ScheduleBasicTab({
               placeholder={
                 isAircraftsPending
                   ? t(L.loading)
-                  : t({ ko: "기체 선택", en: "Select aircraft" })
+                  : t("schedule.schedule-basic-tab.selectAircraft")
               }
-              searchPlaceholder={t({
-                ko: "등록기호/기종 검색",
-                en: "Search reg/model",
-              })}
-              emptyMessage={t({ ko: "일치하는 기체 없음", en: "No matches" })}
+              searchPlaceholder={t("schedule.schedule-basic-tab.searchRegModel")}
+              emptyMessage={t("schedule.schedule-basic-tab.noMatches")}
               disabled={isAircraftsPending}
               className={cn("h-9", errors.aircraftId && "border-destructive")}
               data-testid="schedule-aircraft-combobox"
@@ -136,7 +133,7 @@ export function ScheduleBasicTab({
               htmlFor="flightDate"
               className={cn("text-xs font-medium text-muted-foreground", errors.flightDate && "text-destructive")}
             >
-              {t({ ko: "운항일 *", en: "Flight Date *" })}
+              {t("schedule.schedule-basic-tab.flightDate")}
             </Label>
             <DatePickerHybrid
               id="flightDate"
@@ -150,7 +147,7 @@ export function ScheduleBasicTab({
           </div>
           <div className="space-y-1.5">
             <Label className={cn("text-xs font-medium text-muted-foreground", errors.departureHeliportId && "text-destructive")}>
-              {t({ ko: "출발 헬리포트 *", en: "Departure Heliport *" })}
+              {t("schedule.schedule-basic-tab.departureHeliport")}
             </Label>
             {/* 마스터 PK(heliportCode) 참조 — Select hydration sync 회피용 Combobox. */}
             <SearchableCombobox
@@ -172,10 +169,10 @@ export function ScheduleBasicTab({
               placeholder={
                 isHeliportsPending
                   ? t(L.loading)
-                  : t({ ko: "헬기장 선택", en: "Select heliport" })
+                  : t("schedule.schedule-basic-tab.selectHeliport")
               }
-              searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}
-              emptyMessage={t({ ko: "일치하는 헬기장 없음", en: "No matches" })}
+              searchPlaceholder={t("schedule.schedule-basic-tab.searchCodeName")}
+              emptyMessage={t("schedule.schedule-basic-tab.noMatches_2")}
               disabled={isHeliportsPending}
               className={cn("h-9", errors.departureHeliportId && "border-destructive")}
               data-testid="schedule-departure-heliport-combobox"
@@ -186,7 +183,7 @@ export function ScheduleBasicTab({
           </div>
           <div className="space-y-1.5">
             <Label className={cn("text-xs font-medium text-muted-foreground", errors.arrivalHeliportId && "text-destructive")}>
-              {t({ ko: "도착 헬리포트 *", en: "Arrival Heliport *" })}
+              {t("schedule.schedule-basic-tab.arrivalHeliport")}
             </Label>
             {/* 마스터 PK(heliportCode) 참조 — Select hydration sync 회피용 Combobox. */}
             <SearchableCombobox
@@ -208,10 +205,10 @@ export function ScheduleBasicTab({
               placeholder={
                 isHeliportsPending
                   ? t(L.loading)
-                  : t({ ko: "헬기장 선택", en: "Select heliport" })
+                  : t("schedule.schedule-basic-tab.selectHeliport")
               }
-              searchPlaceholder={t({ ko: "코드/명칭 검색", en: "Search code/name" })}
-              emptyMessage={t({ ko: "일치하는 헬기장 없음", en: "No matches" })}
+              searchPlaceholder={t("schedule.schedule-basic-tab.searchCodeName")}
+              emptyMessage={t("schedule.schedule-basic-tab.noMatches_2")}
               disabled={isHeliportsPending}
               className={cn("h-9", errors.arrivalHeliportId && "border-destructive")}
               data-testid="schedule-arrival-heliport-combobox"
@@ -223,7 +220,7 @@ export function ScheduleBasicTab({
           {/* 출발→도착 노선 미리보기 지도 (선택 좌표 기반) */}
           <div className="col-span-full space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
-              {t({ ko: "노선 미리보기", en: "Route Preview" })}
+              {t("schedule.schedule-basic-tab.routePreview")}
             </Label>
             <RouteMap
               departure={departurePoint}
@@ -258,7 +255,7 @@ export function ScheduleBasicTab({
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
-              {t({ ko: "콜사인", en: "Callsign" })}
+              {t("schedule.schedule-basic-tab.callsign")}
             </Label>
             <Input
               value={form.callsign}
@@ -268,7 +265,7 @@ export function ScheduleBasicTab({
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
-              {t({ ko: "비행 규칙", en: "Flight Rules" })}
+              {t("schedule.schedule-basic-tab.flightRules")}
             </Label>
             {/* value 에 undefined 를 넘기면 Radix 가 uncontrolled 로 전환해 이전 스케줄 선택이
                 잔상으로 남는다 — 빈 문자열을 controlled 로 유지해 placeholder 로 복귀시킨다. */}
@@ -278,7 +275,7 @@ export function ScheduleBasicTab({
             >
               <SelectTrigger className="h-9 text-sm">
                 <SelectValue
-                  placeholder={t({ ko: "선택 안 함", en: "Not set" })}
+                  placeholder={t("schedule.schedule-basic-tab.notSet")}
                 />
               </SelectTrigger>
               <SelectContent>
@@ -295,7 +292,7 @@ export function ScheduleBasicTab({
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
-              {t({ ko: "탑승객 수", en: "Passenger Count" })}
+              {t("schedule.schedule-basic-tab.passengerCount")}
             </Label>
             <Input
               type="number"
@@ -311,7 +308,7 @@ export function ScheduleBasicTab({
           </div>
           <div className="space-y-1.5 col-span-full">
             <Label className="text-xs font-medium text-muted-foreground">
-              {t({ ko: "노선 설명", en: "Route Description" })}
+              {t("schedule.schedule-basic-tab.routeDescription")}
             </Label>
             <Input
               value={form.routeDescription}
@@ -324,7 +321,7 @@ export function ScheduleBasicTab({
       <div className="rounded-lg border p-3 space-y-3 bg-card">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <Info className="h-4 w-4 text-primary" />
-          {t({ ko: "메모", en: "Memo" })}
+          {t("schedule.schedule-basic-tab.memo")}
         </h3>
         <Textarea
           value={form.memo}

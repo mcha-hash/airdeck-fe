@@ -281,10 +281,7 @@ export function ScheduleCrewTab({
     );
     if (targetMissions.length === 0) {
       toast.info(
-        t({
-          ko: "기장(C)/부기장(F) 이 모두 배정되어 있습니다.",
-          en: "Captain (C) and First Officer (F) are already assigned.",
-        }),
+        t("schedule.schedule-crew-tab.captainCAndFirst"),
       );
       return;
     }
@@ -298,10 +295,7 @@ export function ScheduleCrewTab({
     });
     if (targetMissions.every((m) => (candidates[m] ?? []).length === 0)) {
       toast.warning(
-        t({
-          ko: "배정 가능한 후보가 없습니다. (ACTIVE · 자격 매칭 · 면허/신검 유효)",
-          en: "No eligible candidates (ACTIVE · qualification match · license/medical valid).",
-        }),
+        t("schedule.schedule-crew-tab.noEligibleCandidatesActive"),
       );
       return;
     }
@@ -351,38 +345,27 @@ export function ScheduleCrewTab({
 
     if (picked.length === 0) {
       toast.warning(
-        t({
-          ko: "자동 배정 실패 — 모든 후보가 BE 룰에 의해 거부되었습니다 (같은 날짜 중복 배정 등). 수동 배정으로 진행해 주세요.",
-          en: "Auto-assign failed — all candidates rejected by BE rules (e.g. same-day duplicate). Use manual assignment.",
-        }),
+        t("schedule.schedule-crew-tab.autoAssignFailedAll"),
       );
       return;
     }
-    const summaryKo = picked
-      .map(
-        (p) =>
-          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1}개 구간·30일 ${p.recentHours.toFixed(1)}h)`,
-      )
-      .join(", ");
-    const summaryEn = picked
-      .map(
-        (p) =>
-          `${p.seat}=${p.name}(${filledLegCountBySeat[p.seat] ?? 1} legs·30d ${p.recentHours.toFixed(1)}h)`,
+    const summary = picked
+      .map((p) =>
+        t("schedule.schedule-crew-tab.autoAssignedItem", {
+          seat: p.seat,
+          name: p.name,
+          legs: filledLegCountBySeat[p.seat] ?? 1,
+          hours: p.recentHours.toFixed(1),
+        }),
       )
       .join(", ");
     if (rejected.length > 0) {
       toast.warning(
-        t({
-          ko: `자동 배정: ${summaryKo} (${rejected.join("/")} 후보 모두 BE 거부 — 수동 확인 필요)`,
-          en: `Auto-assigned: ${summaryEn} (${rejected.join("/")} all rejected by BE — manual check needed)`,
-        }),
+        t("schedule.schedule-crew-tab.autoAssignedSummaryRejected", { summary, seats: rejected.join("/") }),
       );
     } else {
       toast.success(
-        t({
-          ko: `자동 배정 완료: ${summaryKo}`,
-          en: `Auto-assigned: ${summaryEn}`,
-        }),
+        t("schedule.schedule-crew-tab.autoAssignedSummary", { summary }),
       );
     }
   };
@@ -395,10 +378,7 @@ export function ScheduleCrewTab({
       crews.some((c) => (c.mission ?? "").toUpperCase() === recommendMission)
     ) {
       toast.error(
-        t({
-          ko: `${recommendMission} 임무(좌석)는 이미 배정되어 있습니다.`,
-          en: `Mission ${recommendMission} (seat) is already assigned.`,
-        }),
+        t("schedule.schedule-crew-tab.missionRecommendmissionSeatIs", { recommendMission }),
       );
       return;
     }
@@ -415,14 +395,11 @@ export function ScheduleCrewTab({
       await propagateToOtherLegs(body);
       setSelectedRecommend("");
       toast.success(
-        t({ ko: "승무원이 배정되었습니다.", en: "Crew member assigned." }),
+        t("schedule.schedule-crew-tab.crewMemberAssigned"),
       );
     } catch {
       toast.error(
-        t({
-          ko: "배정이 거부되었습니다 (중복 배정 등). 다른 후보를 선택해 주세요.",
-          en: "Assignment rejected (e.g. duplicate). Please pick another candidate.",
-        }),
+        t("schedule.schedule-crew-tab.assignmentRejectedEG"),
       );
     } finally {
       setConfirmingRecommend(false);
@@ -497,7 +474,7 @@ export function ScheduleCrewTab({
   const handleAssign = async () => {
     if (!crewForm.crewId || !crewForm.role) {
       toast.error(
-        t({ ko: "Crew ID 와 Role 은 필수입니다.", en: "Crew ID and Role are required." })
+        t("schedule.schedule-crew-tab.crewIdAndRole")
       );
       return;
     }
@@ -505,10 +482,7 @@ export function ScheduleCrewTab({
     // 핸들러에서도 막는다. BE 도 SCH_013/014 로 거부하지만 왕복 없이 즉시 안내한다.
     if (assignedCrewIds.has(crewForm.crewId)) {
       toast.error(
-        t({
-          ko: "이 승무원은 이미 이 편에 배정되어 있습니다.",
-          en: "This crew member is already assigned to this flight.",
-        })
+        t("schedule.schedule-crew-tab.thisCrewMemberIs")
       );
       return;
     }
@@ -518,10 +492,7 @@ export function ScheduleCrewTab({
       crews.some((c) => c.mission === crewForm.mission)
     ) {
       toast.error(
-        t({
-          ko: `${crewForm.mission} 임무(좌석)는 이미 배정되어 있습니다.`,
-          en: `Mission ${crewForm.mission} (seat) is already assigned.`,
-        })
+        t("schedule.schedule-crew-tab.missionMissionSeatIs", { mission: crewForm.mission })
       );
       return;
     }
@@ -543,10 +514,7 @@ export function ScheduleCrewTab({
       const status = (err as { status?: number })?.status;
       if (status === 409) {
         toast.error(
-          t({
-            ko: "함께 배정할 수 없는 승무원입니다 (언매칭).",
-            en: "This crew cannot be co-assigned (unmatched).",
-          })
+          t("schedule.schedule-crew-tab.thisCrewCannotBe")
         );
       }
       // 그 외 에러는 상위 핸들러(apiClient) 가 toast 처리
@@ -560,20 +528,14 @@ export function ScheduleCrewTab({
         onOpenChange={(o) => {
           if (!o) setUnassignTarget(null);
         }}
-        title={t({ ko: "승무원 배정 해제", en: "Unassign Crew" })}
+        title={t("schedule.schedule-crew-tab.unassignCrew")}
         description={
           targetLegIds && targetLegIds.length > 1
-            ? t({
-                ko: `체크한 ${targetLegIds.length}개 구간 전체에서 이 승무원의 배정을 해제하시겠습니까?`,
-                en: `Unassign this crew member from all ${targetLegIds.length} checked legs?`,
-              })
-            : t({
-                ko: "이 승무원의 배정을 해제하시겠습니까?",
-                en: "Are you sure you want to unassign this crew member?",
-              })
+            ? t("schedule.schedule-crew-tab.unassignThisCrewMember", { targetLegIdsCount: targetLegIds.length })
+            : t("schedule.schedule-crew-tab.areYouSureYou")
         }
         type="warning"
-        confirmText={t({ ko: "해제", en: "Unassign" })}
+        confirmText={t("schedule.schedule-crew-tab.unassign")}
         onConfirm={async () => {
           if (!unassignTarget) return;
           onRemove(unassignTarget, targetLegIds, legLabelById);
@@ -585,7 +547,7 @@ export function ScheduleCrewTab({
           className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
           data-testid="schedule-crew-pending-create"
         >
-          {t({ ko: "스케줄을 먼저 저장해 주세요.", en: "Please save the schedule first." })}
+          {t("schedule.schedule-crew-tab.pleaseSaveTheSchedule")}
         </div>
       ) : (
         <>
@@ -593,7 +555,7 @@ export function ScheduleCrewTab({
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Users className="h-4 w-4 text-primary" />
-                {t({ ko: "승무원 배정", en: "Assign Crew" })}
+                {t("schedule.schedule-crew-tab.assignCrew")}
               </h3>
               {/* 자동 배정 · 추천 — 타임라인 미니 다이얼로그와 동일 규칙(공용 헬퍼) */}
               <div className="flex items-center gap-1.5">
@@ -611,7 +573,7 @@ export function ScheduleCrewTab({
                   ) : (
                     <Wand2 className="h-3.5 w-3.5" />
                   )}
-                  {t({ ko: "자동 배정", en: "Auto Assign" })}
+                  {t("schedule.schedule-crew-tab.autoAssign")}
                 </Button>
                 <Button
                   type="button"
@@ -623,7 +585,7 @@ export function ScheduleCrewTab({
                   data-testid="crew-tab-recommend-button"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  {t({ ko: "추천", en: "Recommend" })}
+                  {t("schedule.schedule-crew-tab.recommend")}
                 </Button>
               </div>
             </div>
@@ -633,10 +595,7 @@ export function ScheduleCrewTab({
               <div className="flex items-start gap-2 rounded-md border border-info/20 bg-info/10 px-2.5 py-2 text-xs text-info">
                 <Link2 className="h-3.5 w-3.5 shrink-0 mt-px" />
                 <span className="min-w-0">
-                  {t({
-                    ko: `연결편 ${tripLegs.length}개 구간 — 아래 "포함 구간"에서 체크한 구간에 배정·해제가 적용됩니다.`,
-                    en: `Connected trip with ${tripLegs.length} legs — assign and unassign apply to the legs checked below.`,
-                  })}
+                  {t("schedule.schedule-crew-tab.connectedTripWithTriplegscount", { tripLegsCount: tripLegs.length })}
                 </span>
               </div>
             )}
@@ -649,17 +608,14 @@ export function ScheduleCrewTab({
               >
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
                 <span className="min-w-0">
-                  {t({
-                    ko: "이 편은 연결편으로 보이지만 아직 연결편 확정이 되지 않아 이 편에만 배정됩니다. 목록에서 연결편 확정을 먼저 진행해 주세요.",
-                    en: "This flight looks like a connected trip but hasn't been confirmed as one yet, so assignment applies to this leg only. Please confirm the connected trip from the list first.",
-                  })}
+                  {t("schedule.schedule-crew-tab.thisFlightLooksLike")}
                 </span>
               </div>
             )}
             <FormGrid cols={2} gap="sm">
               <div className="space-y-1.5">
                 <Label className="text-sm">
-                  {t({ ko: "임무", en: "Mission" })}
+                  {t("schedule.schedule-crew-tab.mission")}
                 </Label>
                 <Select
                   value={crewForm.mission ?? "__none__"}
@@ -673,13 +629,13 @@ export function ScheduleCrewTab({
                 >
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue
-                      placeholder={t({ ko: "임무 선택", en: "Select mission" })}
+                      placeholder={t("schedule.schedule-crew-tab.selectMission")}
                     />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">
                       <span className="text-muted-foreground">
-                        {t({ ko: "(미지정)", en: "(none)" })}
+                        {t("schedule.schedule-crew-tab.none")}
                       </span>
                     </SelectItem>
                     {Object.keys(MISSION_TYPE).map((m) => {
@@ -689,7 +645,7 @@ export function ScheduleCrewTab({
                           {statusLabel(t, MISSION_TYPE[m].label)}
                           {taken ? (
                             <span className="text-muted-foreground ml-2 text-xs">
-                              {t({ ko: "(배정됨)", en: "(assigned)" })}
+                              {t("schedule.schedule-crew-tab.assigned")}
                             </span>
                           ) : null}
                         </SelectItem>
@@ -700,7 +656,7 @@ export function ScheduleCrewTab({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm">
-                  {t({ ko: "승무원 *", en: "Crew *" })}
+                  {t("schedule.schedule-crew-tab.crew")}
                 </Label>
                 <SearchableCombobox
                   items={filteredCrewList}
@@ -747,7 +703,7 @@ export function ScheduleCrewTab({
                             variant="outline"
                             className="text-xs h-4 px-1 shrink-0 bg-muted text-muted-foreground border-border"
                           >
-                            {t({ ko: "배정됨", en: "Assigned" })}
+                            {t("schedule.schedule-crew-tab.assigned_2")}
                           </Badge>
                         )}
                         {/* 시간대 겹침 — 차단이 아니라 advisory(BE 가 최종 판단) */}
@@ -756,7 +712,7 @@ export function ScheduleCrewTab({
                             variant="outline"
                             className="text-xs h-4 px-1 shrink-0 bg-warning/10 text-warning border-warning/20"
                           >
-                            {t({ ko: "시간대 겹침", en: "Time conflict" })}
+                            {t("schedule.schedule-crew-tab.timeConflict")}
                           </Badge>
                         )}
                         {conflict && (
@@ -764,7 +720,7 @@ export function ScheduleCrewTab({
                             variant="outline"
                             className="text-xs h-4 px-1 shrink-0 bg-destructive/10 text-destructive border-destructive/20"
                           >
-                            {t({ ko: "동승금지", en: "Blocked" })}
+                            {t("schedule.schedule-crew-tab.blocked")}
                           </Badge>
                         )}
                       </span>
@@ -772,16 +728,13 @@ export function ScheduleCrewTab({
                   }}
                   placeholder={
                     isCrewListPending
-                      ? t({ ko: "로딩 중...", en: "Loading..." })
+                      ? t("schedule.schedule-crew-tab.loading")
                       : filteredCrewList.length === 0 && crewForm.mission
-                        ? t({
-                            ko: "이 임무 수행 가능 승무원 없음",
-                            en: "No crew can perform this mission",
-                          })
-                        : t({ ko: "승무원 선택", en: "Select crew" })
+                        ? t("schedule.schedule-crew-tab.noCrewCanPerform")
+                        : t("schedule.schedule-crew-tab.selectCrew")
                   }
                   disabled={isCrewListPending}
-                  searchPlaceholder={t({ ko: "이름·사번 검색", en: "Search by name or ID" })}
+                  searchPlaceholder={t("schedule.schedule-crew-tab.searchByNameOr")}
                   data-testid="crew-picker"
                 />
               </div>
@@ -789,35 +742,26 @@ export function ScheduleCrewTab({
             {crewForm.crewId && busyEmployeeNos.has(crewForm.crewId) && (
               <p className="text-xs text-warning flex items-center gap-1">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                {t({
-                  ko: "이 승무원은 같은 시간대의 다른 운항에 이미 배정되어 있습니다.",
-                  en: "This crew member is already assigned to an overlapping flight.",
-                })}
+                {t("schedule.schedule-crew-tab.thisCrewMemberIs_2")}
               </p>
             )}
             {currentMissionTaken && (
               <p className="text-xs text-destructive flex items-center gap-1">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                {t({
-                  ko: `이미 배정된 임무(좌석)입니다 (${crewForm.mission}) — 배정 불가`,
-                  en: `Mission seat already assigned (${crewForm.mission}) — cannot assign`,
-                })}
+                {t("schedule.schedule-crew-tab.missionSeatAlreadyAssigned", { mission: crewForm.mission })}
               </p>
             )}
             {selectedCrewConflict && (
               <p className="text-xs text-destructive flex items-center gap-1">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                {t({
-                  ko: "언매칭 승무원과 충돌 — 배정 불가",
-                  en: "Conflicts with an unmatched crew — cannot assign",
-                })}
+                {t("schedule.schedule-crew-tab.conflictsWithAnUnmatched")}
               </p>
             )}
             {/* 포함 구간 — 연결편(tripId 동일 레그 2개 이상)일 때만 노출. 단독편 UX 는 그대로. */}
             {isTrip && (
               <div className="space-y-2">
                 <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  {t({ ko: "포함 구간", en: "Included Legs" })}
+                  {t("schedule.schedule-crew-tab.includedLegs")}
                 </Label>
                 <div className="space-y-1.5 rounded-md border border-border p-2">
                   {tripLegs.map((l, idx) => {
@@ -863,20 +807,14 @@ export function ScheduleCrewTab({
                               "text-muted-foreground",
                           )}
                         >
-                          {t({
-                            ko: `크루 ${l.crew?.length ?? 0}`,
-                            en: `Crew ${l.crew?.length ?? 0}`,
-                          })}
+                          {t("schedule.schedule-crew-tab.crewP", { p: l.crew?.length ?? 0 })}
                         </Badge>
                       </label>
                     );
                   })}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t({
-                    ko: "현재 열려 있는 구간은 항상 포함됩니다. 체크한 구간 전체에 배정·해제가 적용됩니다.",
-                    en: "The currently open leg is always included. Assign and unassign apply to all checked legs.",
-                  })}
+                  {t("schedule.schedule-crew-tab.theCurrentlyOpenLeg")}
                 </p>
               </div>
             )}
@@ -893,11 +831,8 @@ export function ScheduleCrewTab({
               data-testid="assign-crew-button"
             >
               {isTrip && targetLegIds
-                ? t({
-                    ko: `${targetLegIds.length}개 구간에 배정`,
-                    en: `Assign to ${targetLegIds.length} legs`,
-                  })
-                : t({ ko: "승무원 배정", en: "Assign Crew" })}
+                ? t("schedule.schedule-crew-tab.assignToTargetlegidscountLegs", { targetLegIdsCount: targetLegIds.length })
+                : t("schedule.schedule-crew-tab.assignCrew")}
             </Button>
 
             {/* 추천 패널 — 좌석별 후보를 순위·근거(30일 비행시간·겹침·자격)와 함께 제시 */}
@@ -905,7 +840,7 @@ export function ScheduleCrewTab({
               <div className="space-y-2 rounded-md border border-border p-2">
                 <div className="flex items-center gap-2">
                   <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide shrink-0">
-                    {t({ ko: "추천 좌석", en: "Seat" })}
+                    {t("schedule.schedule-crew-tab.seat")}
                   </Label>
                   <Select
                     value={recommendMission}
@@ -929,7 +864,7 @@ export function ScheduleCrewTab({
                 {candidateQuery.isPending ? (
                   <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {t({ ko: "후보를 계산하는 중...", en: "Computing candidates..." })}
+                    {t("schedule.schedule-crew-tab.computingCandidates")}
                   </p>
                 ) : (
                   <CrewRecommendPanel
@@ -959,11 +894,8 @@ export function ScheduleCrewTab({
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     )}
                     {isTrip && targetLegIds
-                      ? t({
-                          ko: `선택 확정 — ${targetLegIds.length}개 구간`,
-                          en: `Confirm — ${targetLegIds.length} legs`,
-                        })
-                      : t({ ko: "선택 확정", en: "Confirm selection" })}
+                      ? t("schedule.schedule-crew-tab.confirmTargetlegidscountLegs", { targetLegIdsCount: targetLegIds.length })
+                      : t("schedule.schedule-crew-tab.confirmSelection")}
                   </Button>
                 )}
               </div>
@@ -979,16 +911,10 @@ export function ScheduleCrewTab({
                 <AlertTriangle className="h-5 w-5 shrink-0 text-warning" />
                 <div className="space-y-0.5">
                   <p className="font-semibold text-warning">
-                    {t({
-                      ko: "확정된 스케줄에 승무원이 배정되지 않았습니다.",
-                      en: "No crew assigned to a confirmed schedule.",
-                    })}
+                    {t("schedule.schedule-crew-tab.noCrewAssignedTo")}
                   </p>
                   <p className="text-warning/80">
-                    {t({
-                      ko: "운항 전 승무원을 배정해 주세요.",
-                      en: "Please assign crew before the flight.",
-                    })}
+                    {t("schedule.schedule-crew-tab.pleaseAssignCrewBefore")}
                   </p>
                 </div>
               </div>
@@ -997,7 +923,7 @@ export function ScheduleCrewTab({
                 className="rounded-lg border border-dashed p-8 text-center text-muted-foreground text-sm"
                 data-testid="crew-empty"
               >
-                {t({ ko: "배정된 승무원 없음", en: "No crew assigned" })}
+                {t("schedule.schedule-crew-tab.noCrewAssigned")}
               </div>
             )
           ) : (
@@ -1085,7 +1011,7 @@ export function ScheduleCrewTab({
                       {typeof totalHours === "number" && totalHours > 0 && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3 shrink-0" />
-                          {totalHours.toLocaleString()} hrs
+                          {t("schedule.schedule-crew-tab.totalHoursValue", { hours: totalHours.toLocaleString() })}
                         </span>
                       )}
                       {licenseType && licenseNo && (
@@ -1109,10 +1035,9 @@ export function ScheduleCrewTab({
                             )}
                           >
                             <AlertTriangle className="h-3 w-3 shrink-0" />
-                            License{" "}
                             {licenseWarn.tone === "expired"
-                              ? "expired"
-                              : `exp. ${licenseWarn.daysLeft}d`}
+                              ? t("schedule.schedule-crew-tab.licenseExpired")
+                              : t("schedule.schedule-crew-tab.licenseExpiresInDays", { days: licenseWarn.daysLeft })}
                           </Badge>
                         )}
                         {medicalWarn && (
@@ -1126,10 +1051,9 @@ export function ScheduleCrewTab({
                             )}
                           >
                             <AlertTriangle className="h-3 w-3 shrink-0" />
-                            Medical{" "}
                             {medicalWarn.tone === "expired"
-                              ? "expired"
-                              : `exp. ${medicalWarn.daysLeft}d`}
+                              ? t("schedule.schedule-crew-tab.medicalExpired")
+                              : t("schedule.schedule-crew-tab.medicalExpiresInDays", { days: medicalWarn.daysLeft })}
                           </Badge>
                         )}
                       </div>

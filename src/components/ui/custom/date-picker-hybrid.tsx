@@ -210,7 +210,7 @@ export function DatePickerHybrid({
             className="h-6 w-6 mr-2 text-muted-foreground hover:bg-chart-1"
             tabIndex={-1} // 탭 이동 제외 (Input 우선)
             disabled={disabled}
-            aria-label={t({ ko: "날짜 선택", en: "Pick a date" })}
+            aria-label={t("ui.custom.date-picker-hybrid.pickADate")}
           >
             <CalendarIcon className="h-4 w-4" aria-hidden="true" />
           </Button>

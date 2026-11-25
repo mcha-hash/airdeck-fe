@@ -27,7 +27,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       onClick={handleToggle}
-      aria-label={t({ ko: "테마 전환", en: "Toggle theme" })}
+      aria-label={t("layout.theme-toggle.toggleTheme")}
     >
       {/* light: 다크로 전환 → 달 아이콘 */}
       <svg

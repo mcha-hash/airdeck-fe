@@ -82,12 +82,12 @@ function ClientsPageInner() {
       if (id) {
         const updated = await updateMutation.mutateAsync({ id, body: request });
         setSelectedItem(updated);
-        toast.success(t({ ko: "거래처 정보가 저장되었습니다.", en: "Client info saved successfully." }));
+        toast.success(t("resource.clients.page.clientInfoSavedSuccessfully"));
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
-        toast.success(t({ ko: "거래처가 등록되었습니다.", en: "Client registered successfully." }));
+        toast.success(t("resource.clients.page.clientRegisteredSuccessfully"));
       }
     } catch {
       // noop
@@ -98,7 +98,7 @@ function ClientsPageInner() {
     try {
       await deleteMutation.mutateAsync(id);
       if (selectedItem?.id === id) setSelectedItem(null);
-      toast.success(t({ ko: "거래처가 삭제되었습니다.", en: "Client deleted successfully." }));
+      toast.success(t("resource.clients.page.clientDeletedSuccessfully"));
     } catch {
       // noop
     }
@@ -148,9 +148,9 @@ function ClientsPageInner() {
           ) : (
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
-                <p className="text-sm font-medium mb-2">{t({ ko: "선택된 거래처 없음", en: "No Client Selected" })}</p>
+                <p className="text-sm font-medium mb-2">{t("resource.clients.page.noClientSelected")}</p>
                 <p className="text-xs mb-4">
-                  {t({ ko: "목록에서 거래처를 선택하여 상세를 확인하세요", en: "Select a client from the list to view details" })}
+                  {t("resource.clients.page.selectAClientFrom")}
                 </p>
                 <Button
                   onClick={() => {
@@ -161,7 +161,7 @@ function ClientsPageInner() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 거래처 등록", en: "Create New Client" })}
+                  {t("resource.clients.page.createNewClient")}
                 </Button>
               </div>
             </div>

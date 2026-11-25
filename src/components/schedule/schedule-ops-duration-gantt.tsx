@@ -1,5 +1,6 @@
 "use client";
 
+import type { MessageKey } from "@/lib/i18n";
 import * as React from "react";
 import { Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -56,10 +57,8 @@ function buildMonotonicMinutes(
 // ─── 막대 설정 ───────────────────────────────────────────────────────────────
 
 interface BarConfig {
-  labelKo: string;
-  labelEn: string;
-  formulaKo: string;
-  formulaEn: string;
+  label: MessageKey;
+  formula: MessageKey;
   colorClass: string;
   textClass: string;
 }
@@ -67,36 +66,28 @@ interface BarConfig {
 // 포함관계 안쪽 → 바깥쪽 순(공중비행 ⊂ 승무 ⊂ 비행근무 ⊂ 근무)으로 위에서 아래로 렌더.
 const BARS: BarConfig[] = [
   {
-    labelKo: "공중비행",
-    labelEn: "Flight",
-    formulaKo: "ATA − ATD",
-    formulaEn: "ATA − ATD",
+    label: "schedule.schedule-ops-duration-gantt.barFlight",
+    formula: "schedule.schedule-ops-duration-gantt.formulaFlight",
     colorClass:
       "bg-violet-500/15 dark:bg-violet-500/25 border border-violet-500/30",
     textClass: "text-violet-700 dark:text-violet-200",
   },
   {
-    labelKo: "승무",
-    labelEn: "Crew",
-    formulaKo: "엔진시동 ~ 엔진정지",
-    formulaEn: "Engine On ~ Off",
+    label: "schedule.schedule-ops-duration-gantt.barCrew",
+    formula: "schedule.schedule-ops-duration-gantt.formulaCrew",
     colorClass:
       "bg-emerald-500/15 dark:bg-emerald-500/25 border border-emerald-500/30",
     textClass: "text-emerald-700 dark:text-emerald-200",
   },
   {
-    labelKo: "비행근무",
-    labelEn: "Flight Duty",
-    formulaKo: "출두 ~ 엔진정지",
-    formulaEn: "Report ~ Engine Off",
+    label: "schedule.schedule-ops-duration-gantt.barFlightDuty",
+    formula: "schedule.schedule-ops-duration-gantt.formulaFlightDuty",
     colorClass: "bg-sky-500/15 dark:bg-sky-500/25 border border-sky-500/30",
     textClass: "text-sky-700 dark:text-sky-200",
   },
   {
-    labelKo: "근무",
-    labelEn: "Duty",
-    formulaKo: "출두 ~ 브리핑",
-    formulaEn: "Report ~ Briefing",
+    label: "schedule.schedule-ops-duration-gantt.barDuty",
+    formula: "schedule.schedule-ops-duration-gantt.formulaDuty",
     colorClass:
       "bg-amber-500/15 dark:bg-amber-500/25 border border-amber-500/30",
     textClass: "text-amber-700 dark:text-amber-200",
@@ -135,13 +126,10 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
       >
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <Timer className="h-4 w-4 text-primary" />
-          {t({ ko: "비행·근무 시간", en: "Flight & Duty Times" })}
+          {t("schedule.schedule-ops-duration-gantt.flightDutyTimes")}
         </h3>
         <p className="text-xs text-muted-foreground py-4 text-center">
-          {t({
-            ko: "ATD·ATA를 기록하면 시간 구분이 표시됩니다.",
-            en: "Record ATD and ATA to see the time breakdown.",
-          })}
+          {t("schedule.schedule-ops-duration-gantt.recordAtdAndAta")}
         </p>
       </div>
     );
@@ -186,8 +174,6 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
   interface Milestone {
     key: string;
     min: number;
-    labelKo: string;
-    labelEn: string;
     isPrimary: boolean;
   }
 
@@ -195,43 +181,31 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
     {
       key: "dutyReportTime",
       min: mono.dutyReportTime!,
-      labelKo: "출두",
-      labelEn: "Report",
       isPrimary: false,
     },
     {
       key: "engineOn",
       min: mono.engineOn!,
-      labelKo: "엔진시동",
-      labelEn: "Eng On",
       isPrimary: false,
     },
     {
       key: "atd",
       min: atd,
-      labelKo: "ATD(이륙)",
-      labelEn: "ATD",
       isPrimary: true,
     },
     {
       key: "ata",
       min: ata,
-      labelKo: "ATA(착륙)",
-      labelEn: "ATA",
       isPrimary: true,
     },
     {
       key: "engineOff",
       min: mono.engineOff!,
-      labelKo: "엔진정지",
-      labelEn: "Eng Off",
       isPrimary: false,
     },
     {
       key: "briefingTime",
       min: mono.briefingTime!,
-      labelKo: "브리핑",
-      labelEn: "Briefing",
       isPrimary: false,
     },
   ].filter((m) => mono[m.key] !== undefined) as Milestone[];
@@ -245,13 +219,10 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
       <div>
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <Timer className="h-4 w-4 text-primary" />
-          {t({ ko: "비행·근무 시간", en: "Flight & Duty Times" })}
+          {t("schedule.schedule-ops-duration-gantt.flightDutyTimes")}
         </h3>
         <p className="text-xs text-muted-foreground mt-0.5">
-          {t({
-            ko: "포함관계: 공중비행 ⊂ 승무 ⊂ 비행근무 ⊂ 근무",
-            en: "Nested: Flight ⊂ Crew ⊂ Flight Duty ⊂ Duty",
-          })}
+          {t("schedule.schedule-ops-duration-gantt.nestedFlightCrewFlight")}
         </p>
       </div>
 
@@ -286,7 +257,7 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
               const widthPct = Math.max(0, endPct - startPct);
 
               return (
-                <div key={bar.labelEn} className="relative h-7 w-full">
+                <div key={bar.label} className="relative h-7 w-full">
                   <div
                     className={cn(
                       "absolute top-0 h-full rounded-sm flex items-center overflow-hidden px-2 gap-1.5",
@@ -315,7 +286,7 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
                           bar.textClass,
                         )}
                       >
-                        {t({ ko: bar.labelKo, en: bar.labelEn })}
+                        {t(bar.label)}
                       </span>
                       {range.durationMin !== undefined && (
                         <span
@@ -333,7 +304,7 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
                           bar.textClass,
                         )}
                       >
-                        ({t({ ko: bar.formulaKo, en: bar.formulaEn })})
+                        ({t(bar.formula)})
                       </span>
                     </span>
                     {/* 끝 시각 (막대 오른쪽 끝 = 구간 종료 마일스톤) */}
@@ -355,10 +326,7 @@ export function ScheduleOpsDurationGantt({ durations }: Props) {
 
       {/* 하단 캡션 */}
       <p className="text-xs text-muted-foreground">
-        {t({
-          ko: "※ 엔진·출두·브리핑 시각이 없으면 해당 구간은 ATD·ATA 기준으로 표시됩니다.",
-          en: "※ If engine, report, or briefing times are missing, those segments fall back to ATD/ATA.",
-        })}
+        {t("schedule.schedule-ops-duration-gantt.ifEngineReportOr")}
       </p>
     </div>
   );

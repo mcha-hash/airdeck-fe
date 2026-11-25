@@ -29,14 +29,14 @@ export function PassengersFilters({
       {
         type: "text",
         name: "keyword",
-        label: { ko: "키워드", en: "Keyword" },
-        placeholder: { ko: "이름 / 연락처", en: "Name / Phone" },
+        label: { key: "resource.passengers.passengers-filters.label" },
+        placeholder: { key: "resource.passengers.passengers-filters.placeholder" },
       },
       {
         type: "combobox",
         name: "companyName",
-        label: { ko: "거래처", en: "Company" },
-        placeholder: { ko: "거래처 선택", en: "Select company" },
+        label: { key: "resource.passengers.passengers-filters.label_2" },
+        placeholder: { key: "resource.passengers.passengers-filters.placeholder_2" },
         options: companyOptions,
         minWidth: "160px",
       },

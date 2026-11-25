@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/layout/language-provider";
 import { summarizeAipNotam } from "@/lib/notam-geo";
 import { decodeNotam, NOTAM_FIELD_LABELS, type Bilingual } from "@/lib/notam-decode";
+import type { Lang, TFn } from "@/lib/i18n";
 import type { AipNotam } from "@/services/weather";
 import { L } from "@/lib/i18n/common";
 
@@ -50,8 +51,8 @@ function codedValue(code: string, meaning: string) {
   );
 }
 
-function buildDetailRows(item: AipNotam, t: (b: Bilingual) => string): DetailRow[] {
-  const d = decodeNotam(item.fullText, item.qcodeMean);
+function buildDetailRows(item: AipNotam, t: TFn, lang: Lang): DetailRow[] {
+  const d = decodeNotam(item.fullText, item.qcodeMean, lang);
   const rows: DetailRow[] = [];
 
   rows.push({
@@ -61,7 +62,7 @@ function buildDetailRows(item: AipNotam, t: (b: Bilingual) => string): DetailRow
         <span className="font-mono font-semibold">{d.notamNo}</span>
         {d.kind && (
           <Badge variant="outline" className="text-xs h-5 px-1.5">
-            {t(d.kind)}
+            {d.kind}
           </Badge>
         )}
         {d.supersedes && (
@@ -76,7 +77,7 @@ function buildDetailRows(item: AipNotam, t: (b: Bilingual) => string): DetailRow
       label: NOTAM_FIELD_LABELS.fir,
       value: (
         <span>
-          {t(d.fir)}
+          {d.fir}
           {item.fir && (
             <span className="font-mono text-xs text-muted-foreground ml-1">
               ({item.fir})
@@ -92,7 +93,7 @@ function buildDetailRows(item: AipNotam, t: (b: Bilingual) => string): DetailRow
       value: (
         <span className="font-mono text-xs">
           {d.qcode}
-          {d.qcodeMean ? ` · ${t(d.qcodeMean)}` : ""}
+          {d.qcodeMean ? ` · ${d.qcodeMean}` : ""}
         </span>
       ),
     });
@@ -100,25 +101,25 @@ function buildDetailRows(item: AipNotam, t: (b: Bilingual) => string): DetailRow
   if (d.traffic) {
     rows.push({
       label: NOTAM_FIELD_LABELS.traffic,
-      value: codedValue(d.trafficCode, t(d.traffic)),
+      value: codedValue(d.trafficCode, d.traffic),
     });
   }
   if (d.purpose) {
     rows.push({
       label: NOTAM_FIELD_LABELS.purpose,
-      value: codedValue(d.purposeCode, t(d.purpose)),
+      value: codedValue(d.purposeCode, d.purpose),
     });
   }
   if (d.scope) {
     rows.push({
       label: NOTAM_FIELD_LABELS.scope,
-      value: codedValue(d.scopeCode, t(d.scope)),
+      value: codedValue(d.scopeCode, d.scope),
     });
   }
   if (d.altitude) {
     rows.push({
       label: NOTAM_FIELD_LABELS.altitude,
-      value: <span className="font-mono">{t(d.altitude)}</span>,
+      value: <span className="font-mono">{d.altitude}</span>,
     });
   }
   if (d.location) {
@@ -169,7 +170,7 @@ export function NotamListPanel({
   isError,
   onRetry,
 }: NotamListPanelProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const summaries = React.useMemo(() => items.map(summarizeAipNotam), [items]);
   const [selectedNotamNo, setSelectedNotamNo] = React.useState<string | null>(null);
   // 선택·호버 변경을 부모(지도 강조)에 알린다. 콜백 identity 로 effect 가 재실행되지
@@ -201,7 +202,7 @@ export function NotamListPanel({
   const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : null;
 
   if (selectedItem) {
-    const rows = buildDetailRows(selectedItem, t);
+    const rows = buildDetailRows(selectedItem, t, lang);
     return (
       <div className="h-full min-h-0 flex flex-col p-4 gap-3 overflow-hidden bg-card/30">
         <div className="flex-none flex items-center gap-2">
@@ -212,7 +213,7 @@ export function NotamListPanel({
             onClick={() => setSelectedNotamNo(null)}
           >
             <ChevronLeft className="h-4 w-4 mr-1" />
-            {t({ ko: "뒤로", en: "Back" })}
+            {t("notam.notam-list-panel.back")}
           </Button>
           <span className="font-mono text-sm font-semibold">
             {selectedItem.notamNo}
@@ -254,7 +255,7 @@ export function NotamListPanel({
           data-testid="notam-items-loading"
         >
           <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-          <p className="text-sm">{t({ ko: "불러오는 중…", en: "Loading…" })}</p>
+          <p className="text-sm">{t("notam.notam-list-panel.loading")}</p>
         </div>
       </div>
     );
@@ -269,7 +270,7 @@ export function NotamListPanel({
         >
           <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
           <p className="text-sm mb-3">
-            {t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load list." })}
+            {t("notam.notam-list-panel.failedToLoadList")}
           </p>
           {onRetry ? (
             <Button size="sm" variant="outline" onClick={onRetry}>
@@ -287,13 +288,10 @@ export function NotamListPanel({
         <div className="text-center text-muted-foreground">
           <Megaphone className="h-12 w-12 mx-auto mb-3 opacity-50" />
           <p className="text-sm font-medium mb-2">
-            {t({ ko: "선택된 공항 없음", en: "No Airport Selected" })}
+            {t("notam.notam-list-panel.noAirportSelected")}
           </p>
           <p className="text-xs">
-            {t({
-              ko: "공항 목록에서 선택하거나 지도에서 공역을 클릭하세요",
-              en: "Select an airport from the list or click an airspace on the map",
-            })}
+            {t("notam.notam-list-panel.selectAnAirportFrom")}
           </p>
         </div>
       </div>
@@ -314,12 +312,12 @@ export function NotamListPanel({
               onClick={onBack}
             >
               <ChevronLeft className="h-4 w-4 mr-1" />
-              {t({ ko: "공항 목록으로", en: "Airport List" })}
+              {t("notam.notam-list-panel.airportList")}
             </Button>
             <h2 className="text-sm font-semibold font-mono">{location}</h2>
           </div>
           <span className="text-xs text-muted-foreground">
-            {t({ ko: `총 ${summaries.length}건`, en: `${summaries.length} total` })}
+            {t("notam.notam-list-panel.summariescountTotal", { summariesCount: summaries.length })}
           </span>
         </div>
       </div>
@@ -335,10 +333,7 @@ export function NotamListPanel({
               >
                 <Megaphone className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({
-                    ko: "조건에 맞는 NOTAM이 없습니다",
-                    en: "No NOTAMs match the filters",
-                  })}
+                  {t("notam.notam-list-panel.noNotamsMatchThe")}
                 </p>
               </div>
             </Card>
@@ -392,8 +387,8 @@ export function NotamListPanel({
                       )}
                     >
                       {n.level === "warn"
-                        ? t({ ko: "경고", en: "WARN" })
-                        : t({ ko: "정보", en: "INFO" })}
+                        ? t("notam.notam-list-panel.warn")
+                        : t("notam.notam-list-panel.info")}
                     </Badge>
                   </div>
                   {n.category && (

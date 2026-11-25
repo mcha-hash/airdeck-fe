@@ -157,7 +157,7 @@ export function MilitaryPermitsDetailPanel({
     if (!waypointPickValue) return;
     if (form.waypointSequence.includes(waypointPickValue)) {
       toast.warning(
-        t({ ko: "이미 추가된 웨이포인트입니다.", en: "Waypoint already added." })
+        t("resource.military-permits.military-permits-detail-panel.waypointAlreadyAdded")
       );
       return;
     }
@@ -191,9 +191,9 @@ export function MilitaryPermitsDetailPanel({
     });
 
     if (!parsed.success) {
-      const flat = flattenIssues(parsed.error.issues);
+      const flat = flattenIssues(parsed.error.issues, t);
       setErrors(flat);
-      toast.error(t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }));
+      toast.error(t("resource.military-permits.military-permits-detail-panel.pleaseCheckYourInput"));
       return;
     }
 
@@ -219,11 +219,8 @@ export function MilitaryPermitsDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "군 허가 삭제", en: "Delete Military Permit" })}
-        description={t({
-          ko: "이 군 허가를 삭제하시겠습니까?",
-          en: "Are you sure you want to delete this military permit?",
-        })}
+        title={t("resource.military-permits.military-permits-detail-panel.deleteMilitaryPermit")}
+        description={t("resource.military-permits.military-permits-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -238,12 +235,12 @@ export function MilitaryPermitsDetailPanel({
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Shield className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 군 허가", en: "New Military Permit" })
-              : t({ ko: "군 허가 수정", en: "Edit Military Permit" })}
+              ? t("resource.military-permits.military-permits-detail-panel.newMilitaryPermit")
+              : t("resource.military-permits.military-permits-detail-panel.editMilitaryPermit")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({ ko: "군 허가 신규 등록", en: "Register new military permit" })
+              ? t("resource.military-permits.military-permits-detail-panel.registerNewMilitaryPermit")
               : `Permit No: ${permit?.permitNo ?? "-"}`}
           </p>
           {!isCreating && permit ? (
@@ -292,11 +289,11 @@ export function MilitaryPermitsDetailPanel({
               )}
             >
               <TabsTrigger value="info">
-                {t({ ko: "기본 정보", en: "Info" })}
+                {t("resource.military-permits.military-permits-detail-panel.info")}
               </TabsTrigger>
               {!isCreating ? (
                 <TabsTrigger value="system">
-                  {t({ ko: "시스템", en: "System" })}
+                  {t("resource.military-permits.military-permits-detail-panel.system")}
                 </TabsTrigger>
               ) : null}
             </TabsList>
@@ -311,14 +308,14 @@ export function MilitaryPermitsDetailPanel({
                 {/* 식별 정보 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "식별 정보", en: "Identification" })}
+                    {t("resource.military-permits.military-permits-detail-panel.identification")}
                   </h3>
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="permitNo"
                       className={cn("text-xs font-medium text-muted-foreground", errors.permitNo && "text-destructive")}
                     >
-                      {t({ ko: "허가 번호 *", en: "Permit No *" })}
+                      {t("resource.military-permits.military-permits-detail-panel.permitNo")}
                     </Label>
                     <Input
                       id="permitNo"
@@ -332,7 +329,7 @@ export function MilitaryPermitsDetailPanel({
                         !isCreating && "bg-muted text-muted-foreground cursor-not-allowed",
                         errors.permitNo && "border-destructive focus-visible:ring-destructive/50"
                       )}
-                      placeholder="e.g. MIL-2026-0001"
+                      placeholder={t("resource.military-permits.military-permits-detail-panel.permitNoPlaceholder")}
                     />
                     {errors.permitNo && (
                       <p className="text-xs text-destructive">{errors.permitNo}</p>
@@ -351,13 +348,13 @@ export function MilitaryPermitsDetailPanel({
                     >
                       <SelectTrigger id="status" className="h-9 text-sm">
                         <SelectValue
-                          placeholder={t({ ko: "선택", en: "Select" })}
+                          placeholder={t("resource.military-permits.military-permits-detail-panel.select")}
                         />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__NONE__">
                           <span className="text-muted-foreground">
-                            {t({ ko: "— 없음 —", en: "— None —" })}
+                            {t("resource.military-permits.military-permits-detail-panel.none")}
                           </span>
                         </SelectItem>
                         {Object.keys(MILITARY_PERMIT_STATUS).map((k) => (
@@ -373,13 +370,13 @@ export function MilitaryPermitsDetailPanel({
                 {/* 노선 정보 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "노선 정보", en: "Route" })}
+                    {t("resource.military-permits.military-permits-detail-panel.route")}
                   </h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* 출발 헬리포트 — 마스터 PK 참조: SearchableCombobox 의무 적용 */}
                     <div className="space-y-1.5">
                       <Label htmlFor="militaryPermit-departureHeliportId" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "출발 헬리포트", en: "Departure Heliport" })}
+                        {t("resource.military-permits.military-permits-detail-panel.departureHeliport")}
                       </Label>
                       <SearchableCombobox
                         items={heliports}
@@ -397,17 +394,17 @@ export function MilitaryPermitsDetailPanel({
                         )}
                         placeholder={
                           heliportsQuery.isPending
-                            ? t({ ko: "불러오는 중…", en: "Loading…" })
-                            : t({ ko: "헬기장 선택", en: "Select heliport" })
+                            ? t("resource.military-permits.military-permits-detail-panel.loading")
+                            : t("resource.military-permits.military-permits-detail-panel.selectHeliport")
                         }
-                        searchPlaceholder={t({ ko: "코드 / 이름 검색", en: "Search code / name" })}
+                        searchPlaceholder={t("resource.military-permits.military-permits-detail-panel.searchCodeName")}
                         disabled={heliportsQuery.isPending}
                       />
                     </div>
                     {/* 도착 헬리포트 — 마스터 PK 참조: SearchableCombobox 의무 적용 */}
                     <div className="space-y-1.5">
                       <Label htmlFor="militaryPermit-arrivalHeliportId" className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "도착 헬리포트", en: "Arrival Heliport" })}
+                        {t("resource.military-permits.military-permits-detail-panel.arrivalHeliport")}
                       </Label>
                       <SearchableCombobox
                         items={heliports}
@@ -425,10 +422,10 @@ export function MilitaryPermitsDetailPanel({
                         )}
                         placeholder={
                           heliportsQuery.isPending
-                            ? t({ ko: "불러오는 중…", en: "Loading…" })
-                            : t({ ko: "헬기장 선택", en: "Select heliport" })
+                            ? t("resource.military-permits.military-permits-detail-panel.loading")
+                            : t("resource.military-permits.military-permits-detail-panel.selectHeliport")
                         }
-                        searchPlaceholder={t({ ko: "코드 / 이름 검색", en: "Search code / name" })}
+                        searchPlaceholder={t("resource.military-permits.military-permits-detail-panel.searchCodeName")}
                         disabled={heliportsQuery.isPending}
                       />
                     </div>
@@ -437,7 +434,7 @@ export function MilitaryPermitsDetailPanel({
                   {/* 경유 웨이포인트 시퀀스 */}
                   <div className="space-y-2">
                     <Label className="text-xs font-medium text-muted-foreground">
-                      {t({ ko: "경유 웨이포인트 (순서대로)", en: "Waypoint Sequence" })}
+                      {t("resource.military-permits.military-permits-detail-panel.waypointSequence")}
                     </Label>
                     {/* 추가 행 */}
                     <div className="flex items-center gap-2">
@@ -463,18 +460,9 @@ export function MilitaryPermitsDetailPanel({
                           renderSelected={(w) => (
                             <span className="font-mono">{w.waypointCode}</span>
                           )}
-                          placeholder={t({
-                            ko: "웨이포인트 검색",
-                            en: "Search waypoint",
-                          })}
-                          searchPlaceholder={t({
-                            ko: "코드 / 이름",
-                            en: "Code / Name",
-                          })}
-                          emptyMessage={t({
-                            ko: "일치하는 웨이포인트 없음",
-                            en: "No matching waypoint",
-                          })}
+                          placeholder={t("resource.military-permits.military-permits-detail-panel.searchWaypoint")}
+                          searchPlaceholder={t("resource.military-permits.military-permits-detail-panel.codeName")}
+                          emptyMessage={t("resource.military-permits.military-permits-detail-panel.noMatchingWaypoint")}
                           disabled={waypointsQuery.isPending}
                         />
                       </div>
@@ -486,16 +474,13 @@ export function MilitaryPermitsDetailPanel({
                         disabled={!waypointPickValue}
                       >
                         <Plus className="h-3.5 w-3.5 mr-1" />
-                        {t({ ko: "추가", en: "Add" })}
+                        {t("resource.military-permits.military-permits-detail-panel.add")}
                       </Button>
                     </div>
                     {/* 추가된 chip 리스트 */}
                     {form.waypointSequence.length === 0 ? (
                       <p className="text-xs text-muted-foreground pl-1">
-                        {t({
-                          ko: "직항 (경유 없음)",
-                          en: "Direct (no waypoints)",
-                        })}
+                        {t("resource.military-permits.military-permits-detail-panel.directNoWaypoints")}
                       </p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
@@ -510,10 +495,7 @@ export function MilitaryPermitsDetailPanel({
                             {code}
                             <button
                               type="button"
-                              aria-label={t({
-                                ko: `${code} 제거`,
-                                en: `Remove ${code}`,
-                              })}
+                              aria-label={t("resource.military-permits.military-permits-detail-panel.removeCode", { code })}
                               className="ml-0.5 rounded-full hover:text-destructive transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                               onClick={() => handleRemoveWaypoint(code)}
                             >
@@ -537,10 +519,7 @@ export function MilitaryPermitsDetailPanel({
                     />
                   ) : (
                     <p className="text-xs text-muted-foreground pl-1 mt-1">
-                      {t({
-                        ko: "출발·도착 헬리포트를 선택하면 경로가 표시됩니다.",
-                        en: "Select departure & arrival heliport to preview the route.",
-                      })}
+                      {t("resource.military-permits.military-permits-detail-panel.selectDepartureArrivalHeliport")}
                     </p>
                   )}
                 </div>
@@ -548,12 +527,12 @@ export function MilitaryPermitsDetailPanel({
                 {/* 유효기간 & 발급 정보 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "유효기간 및 발급 정보", en: "Validity & Issuance" })}
+                    {t("resource.military-permits.military-permits-detail-panel.validityIssuance")}
                   </h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "유효 시작일", en: "Valid From" })}
+                        {t("resource.military-permits.military-permits-detail-panel.validFrom")}
                       </Label>
                       <DatePickerHybrid
                         value={form.validFrom}
@@ -563,7 +542,7 @@ export function MilitaryPermitsDetailPanel({
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs font-medium text-muted-foreground">
-                        {t({ ko: "유효 종료일", en: "Valid To" })}
+                        {t("resource.military-permits.military-permits-detail-panel.validTo")}
                       </Label>
                       <DatePickerHybrid
                         value={form.validTo}
@@ -577,17 +556,14 @@ export function MilitaryPermitsDetailPanel({
                       htmlFor="issuingAuthority"
                       className="text-xs font-medium text-muted-foreground"
                     >
-                      {t({ ko: "발급 부대", en: "Issuing Authority" })}
+                      {t("resource.military-permits.military-permits-detail-panel.issuingAuthority")}
                     </Label>
                     <Input
                       id="issuingAuthority"
                       value={form.issuingAuthority}
                       onChange={(e) => update("issuingAuthority", e.target.value)}
                       className="h-9 text-sm"
-                      placeholder={t({
-                        ko: "예: 수도방위사령부",
-                        en: "e.g. Capital Defense Command",
-                      })}
+                      placeholder={t("resource.military-permits.military-permits-detail-panel.eGCapitalDefense")}
                     />
                   </div>
                 </div>
@@ -595,14 +571,14 @@ export function MilitaryPermitsDetailPanel({
                 {/* 문서 경로 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "문서", en: "Document" })}
+                    {t("resource.military-permits.military-permits-detail-panel.document")}
                   </h3>
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="documentPath"
                       className="text-xs font-medium text-muted-foreground"
                     >
-                      {t({ ko: "허가서 PDF 경로", en: "Permit PDF Path" })}
+                      {t("resource.military-permits.military-permits-detail-panel.permitPdfPath")}
                     </Label>
                     <Input
                       id="documentPath"
@@ -621,7 +597,7 @@ export function MilitaryPermitsDetailPanel({
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                     <h3 className="text-sm font-semibold">
-                      {t({ ko: "시스템 정보", en: "System Info" })}
+                      {t("resource.military-permits.military-permits-detail-panel.systemInfo")}
                     </h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">
@@ -646,7 +622,7 @@ export function MilitaryPermitsDetailPanel({
                   {(permit.waypointSequence ?? []).length > 0 ? (
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-sm font-semibold">
-                        {t({ ko: "경유 시퀀스", en: "Waypoint Sequence" })}
+                        {t("resource.military-permits.military-permits-detail-panel.waypointSequence_2")}
                       </h3>
                       <div className="flex flex-wrap gap-1.5">
                         {(permit.waypointSequence ?? []).map((code, idx) => (
@@ -683,12 +659,12 @@ export function MilitaryPermitsDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.military-permits.military-permits-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "군 허가 저장", en: "Save Permit" })}
+                {t("resource.military-permits.military-permits-detail-panel.savePermit")}
               </>
             )}
           </Button>

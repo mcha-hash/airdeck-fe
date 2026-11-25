@@ -26,7 +26,7 @@ Font.register({
 });
 // CJK 한글만 글자 단위 split → 좁은 컬럼에서 wrap 회피.
 Font.registerHyphenationCallback((word) => {
-  if (/[ㄱ-힝]/.test(word)) return Array.from(word);
+  if (/[ㄱ-힝぀-ヿ一-鿿]/.test(word)) return Array.from(word);
   return [word];
 });
 

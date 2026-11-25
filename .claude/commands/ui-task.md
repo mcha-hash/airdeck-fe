@@ -44,7 +44,7 @@ UI 관련 작업(기능 추가·버그 수정·리팩토링·리뷰)을 적절�
 
 ### 4. i18n 적용
 
-새 라벨·메시지·툴팁은 `useLanguage()` 의 `t({ ko, en })` 패턴으로 작성. 기존 LangMap 상수 패턴 답습.
+새 라벨·메시지·툴팁은 `src/locales/{ko,en,ja}.ts` 세 파일에 같은 키로 추가하고 코드에서는 `useLanguage()` 의 `t("키")` 로만 참조 (docs/4-project-structure.md §15).
 
 ### 5. 검증 — 에이전트 작업 후
 

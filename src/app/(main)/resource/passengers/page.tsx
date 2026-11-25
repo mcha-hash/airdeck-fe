@@ -104,12 +104,12 @@ function PassengersPageInner() {
       if (id) {
         const updated = await updateMutation.mutateAsync({ id, body: request });
         setSelectedItem(updated);
-        toast.success(t({ ko: "탑승객 정보가 저장되었습니다.", en: "Passenger info saved successfully." }));
+        toast.success(t("resource.passengers.page.passengerInfoSavedSuccessfully"));
       } else {
         const created = await createMutation.mutateAsync(request);
         setSelectedItem(created);
         setIsCreating(false);
-        toast.success(t({ ko: "탑승객이 등록되었습니다.", en: "Passenger registered successfully." }));
+        toast.success(t("resource.passengers.page.passengerRegisteredSuccessfully"));
       }
     } catch {
       // noop
@@ -120,7 +120,7 @@ function PassengersPageInner() {
     try {
       await deleteMutation.mutateAsync(id);
       if (selectedItem?.id === id) setSelectedItem(null);
-      toast.success(t({ ko: "탑승객이 삭제되었습니다.", en: "Passenger deleted successfully." }));
+      toast.success(t("resource.passengers.page.passengerDeletedSuccessfully"));
     } catch {
       // noop
     }
@@ -173,10 +173,10 @@ function PassengersPageInner() {
             <div className="flex-1 flex items-center justify-center p-8 h-full bg-muted/10">
               <div className="text-center text-muted-foreground">
                 <p className="text-sm font-medium mb-2">
-                  {t({ ko: "선택된 탑승객 없음", en: "No Passenger Selected" })}
+                  {t("resource.passengers.page.noPassengerSelected")}
                 </p>
                 <p className="text-xs mb-4">
-                  {t({ ko: "목록에서 탑승객을 선택하여 상세를 확인하세요", en: "Select a passenger from the list to view details" })}
+                  {t("resource.passengers.page.selectAPassengerFrom")}
                 </p>
                 <Button
                   onClick={() => {
@@ -187,7 +187,7 @@ function PassengersPageInner() {
                   size="sm"
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  {t({ ko: "새 탑승객 등록", en: "Create New Passenger" })}
+                  {t("resource.passengers.page.createNewPassenger")}
                 </Button>
               </div>
             </div>

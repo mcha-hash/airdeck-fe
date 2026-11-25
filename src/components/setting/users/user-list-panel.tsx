@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,30 +32,30 @@ interface UserListPanelProps {
 }
 
 function buildColumns(
-  t: (m: { ko: string; en: string }) => string
+  t: TFn
 ): ColumnDef<UserResponse>[] {
   return [
     {
-      header: t({ ko: "사용자 ID", en: "User ID" }),
+      header: t("setting.users.user-list-panel.userId"),
       accessorKey: "userId",
       cellClassName: "font-mono text-xs",
     },
     {
-      header: t({ ko: "사번", en: "Employee No" }),
+      header: t("setting.users.user-list-panel.employeeNo"),
       accessorKey: "employeeNo",
       cellClassName: "font-mono text-xs",
     },
     {
-      header: t({ ko: "이름", en: "Name" }),
+      header: t("setting.users.user-list-panel.name"),
       accessorKey: "fullName",
       cellClassName: "font-semibold",
     },
     {
-      header: t({ ko: "이메일", en: "Email" }),
+      header: t("setting.users.user-list-panel.email"),
       accessorKey: "email",
     },
     {
-      header: t({ ko: "역할", en: "Role" }),
+      header: t("setting.users.user-list-panel.role"),
       cell: (user) =>
         (user.roles ?? []).length > 0 ? (
           <div className="flex flex-wrap gap-1">
@@ -73,7 +74,7 @@ function buildColumns(
         ),
     },
     {
-      header: t({ ko: "소속", en: "Organization" }),
+      header: t("setting.users.user-list-panel.organization"),
       accessorKey: "organization",
     },
     {
@@ -114,7 +115,7 @@ export function UserListPanel({
               size="sm"
               className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("card")}
-              aria-label="Card view"
+              aria-label={t(L.cardView)}
             >
               <LayoutList className="h-3.5 w-3.5" />
             </Button>
@@ -123,14 +124,14 @@ export function UserListPanel({
               size="sm"
               className="h-7 px-2 max-md:h-10 max-md:w-10"
               onClick={() => onViewModeChange("grid")}
-              aria-label="Grid view"
+              aria-label={t(L.gridView)}
             >
               <TableOfContents className="h-3.5 w-3.5" />
             </Button>
           </div>
           <Button size="sm" onClick={onCreate} className="h-8 text-xs">
             <Plus className="mr-1.5 h-3.5 w-3.5" />
-            {t({ ko: "새 사용자", en: "New User" })}
+            {t("setting.users.user-list-panel.newUser")}
           </Button>
         </div>
       </div>
@@ -141,7 +142,7 @@ export function UserListPanel({
             <Card className="p-12 border-dashed bg-muted/5 text-center">
               <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
               <p className="text-sm font-medium text-muted-foreground">
-                {t({ ko: "등록된 사용자가 없습니다", en: "No users found" })}
+                {t("setting.users.user-list-panel.noUsersFound")}
               </p>
             </Card>
           ) : effectiveViewMode === "card" ? (

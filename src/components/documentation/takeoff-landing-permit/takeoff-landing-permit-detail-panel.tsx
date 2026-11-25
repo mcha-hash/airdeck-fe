@@ -41,13 +41,10 @@ export function TakeoffLandingPermitDetailPanel() {
         <div className="text-center text-muted-foreground">
           <Info className="mx-auto h-12 w-12 opacity-20 mb-4" />
           <p className="text-sm font-medium">
-            {t({ ko: "선택된 허가서 없음", en: "No permit selected" })}
+            {t("documentation.takeoff-landing-permit.takeoff-landing-permit-detail-panel.noPermitSelected")}
           </p>
           <p className="text-xs">
-            {t({
-              ko: "목록에서 이착륙 허가를 선택하세요",
-              en: "Select a takeoff/landing permit from the list",
-            })}
+            {t("documentation.takeoff-landing-permit.takeoff-landing-permit-detail-panel.selectATakeoffLanding")}
           </p>
         </div>
       </div>
@@ -112,7 +109,7 @@ export function TakeoffLandingPermitDetailPanel() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "문서 날짜", en: "Doc Date" })}
+                  {t("documentation.takeoff-landing-permit.takeoff-landing-permit-detail-panel.docDate")}
                 </span>
                 <p className="text-sm font-medium">
                   {selectedDoc.docDate ?? "-"}
@@ -120,7 +117,7 @@ export function TakeoffLandingPermitDetailPanel() {
               </div>
               <div className="space-y-1">
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "등록자", en: "Created By" })}
+                  {t("documentation.takeoff-landing-permit.takeoff-landing-permit-detail-panel.createdBy")}
                 </span>
                 <p className="text-sm font-medium">
                   {selectedDoc.createdBy ?? "-"}
@@ -141,7 +138,7 @@ export function TakeoffLandingPermitDetailPanel() {
             {selectedDoc.originalFilename && (
               <div className="space-y-1">
                 <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                  {t({ ko: "파일명", en: "Filename" })}
+                  {t("documentation.takeoff-landing-permit.takeoff-landing-permit-detail-panel.filename")}
                 </span>
                 <p className="text-sm font-mono text-muted-foreground">
                   {selectedDoc.originalFilename}
@@ -155,7 +152,7 @@ export function TakeoffLandingPermitDetailPanel() {
               <section className="rounded-lg border p-3 space-y-3 bg-card">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <History className="h-4 w-4 text-primary" />
-                  {t({ ko: "개정 이력", en: "Revision History" })}
+                  {t("documentation.takeoff-landing-permit.takeoff-landing-permit-detail-panel.revisionHistory")}
                   <Badge variant="outline" className="text-xs font-mono">
                     {historyQuery.data.length}
                   </Badge>

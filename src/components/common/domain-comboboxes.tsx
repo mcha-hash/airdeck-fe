@@ -79,13 +79,10 @@ export function CompanyCombobox({
       placeholder={
         query.isPending
           ? t(L.loading)
-          : placeholder ?? t({ ko: "회사 선택", en: "Select company" })
+          : placeholder ?? t("common.domain-comboboxes.selectCompany")
       }
-      searchPlaceholder={t({
-        ko: "회사명/사업자번호 검색",
-        en: "Search company/biz no",
-      })}
-      emptyMessage={t({ ko: "일치하는 회사 없음", en: "No matches" })}
+      searchPlaceholder={t("common.domain-comboboxes.searchCompanyBizNo")}
+      emptyMessage={t("common.domain-comboboxes.noMatches")}
       disabled={disabled ?? query.isPending}
       className={cn("h-9", error && "border-destructive", className)}
       data-testid={testId}
@@ -131,13 +128,10 @@ export function HeliportCombobox({
       placeholder={
         query.isPending
           ? t(L.loading)
-          : placeholder ?? t({ ko: "헬리포트 선택", en: "Select heliport" })
+          : placeholder ?? t("common.domain-comboboxes.selectHeliport")
       }
-      searchPlaceholder={t({
-        ko: "코드/명칭 검색",
-        en: "Search code/name",
-      })}
-      emptyMessage={t({ ko: "일치하는 헬리포트 없음", en: "No matches" })}
+      searchPlaceholder={t("common.domain-comboboxes.searchCodeName")}
+      emptyMessage={t("common.domain-comboboxes.noMatches_2")}
       disabled={disabled ?? query.isPending}
       className={cn("h-9", error && "border-destructive", className)}
       data-testid={testId}
@@ -192,13 +186,10 @@ export function AircraftCombobox({
       placeholder={
         query.isPending
           ? t(L.loading)
-          : placeholder ?? t({ ko: "기체 선택", en: "Select aircraft" })
+          : placeholder ?? t("common.domain-comboboxes.selectAircraft")
       }
-      searchPlaceholder={t({
-        ko: "등록기호/기종 검색",
-        en: "Search reg/type",
-      })}
-      emptyMessage={t({ ko: "일치하는 기체 없음", en: "No matches" })}
+      searchPlaceholder={t("common.domain-comboboxes.searchRegType")}
+      emptyMessage={t("common.domain-comboboxes.noMatches_3")}
       disabled={disabled ?? query.isPending}
       className={cn("h-9", error && "border-destructive", className)}
       data-testid={testId}
@@ -267,7 +258,7 @@ export function CrewCombobox({
           {warn.has(c.employeeNo) && (
             // 동승금지 경고 배지 — destructive 시맨틱 토큰(dark: 중복 제거)
             <span className="shrink-0 inline-flex items-center gap-1 rounded-sm border border-destructive/20 bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
-              ⚠ {t({ ko: "동승금지", en: "Pairing blocked" })}
+              ⚠ {t("common.domain-comboboxes.pairingBlocked")}
             </span>
           )}
           {c.crewRole && (
@@ -280,13 +271,10 @@ export function CrewCombobox({
       placeholder={
         query.isPending
           ? t(L.loading)
-          : placeholder ?? t({ ko: "승무원 선택", en: "Select crew" })
+          : placeholder ?? t("common.domain-comboboxes.selectCrew")
       }
-      searchPlaceholder={t({
-        ko: "이름/사번 검색",
-        en: "Search name/empNo",
-      })}
-      emptyMessage={t({ ko: "일치하는 승무원 없음", en: "No matches" })}
+      searchPlaceholder={t("common.domain-comboboxes.searchNameEmpno")}
+      emptyMessage={t("common.domain-comboboxes.noMatches_4")}
       disabled={disabled ?? query.isPending}
       className={cn("h-9", error && "border-destructive", className)}
       data-testid={testId}
@@ -347,13 +335,10 @@ export function PassengerCombobox({
       placeholder={
         query.isPending
           ? t(L.loading)
-          : placeholder ?? t({ ko: "탑승객 선택", en: "Select passenger" })
+          : placeholder ?? t("common.domain-comboboxes.selectPassenger")
       }
-      searchPlaceholder={t({
-        ko: "이름/이메일 검색",
-        en: "Search name/email",
-      })}
-      emptyMessage={t({ ko: "일치하는 탑승객 없음", en: "No matches" })}
+      searchPlaceholder={t("common.domain-comboboxes.searchNameEmail")}
+      emptyMessage={t("common.domain-comboboxes.noMatches_5")}
       disabled={disabled ?? query.isPending}
       className={cn("h-9", error && "border-destructive", className)}
       data-testid={testId}

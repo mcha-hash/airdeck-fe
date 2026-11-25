@@ -70,7 +70,7 @@ export function ManagementCard({
                     e.stopPropagation();
                     onRestore();
                   }}
-                  title={t({ ko: "복원", en: "Restore" })}
+                  title={t("documentation.management.management-card.restore")}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
@@ -84,7 +84,7 @@ export function ManagementCard({
                     e.stopPropagation();
                     onArchive();
                   }}
-                  title={t({ ko: "아카이브로 이동", en: "Move to Archive" })}
+                  title={t("documentation.management.management-card.moveToArchive")}
                 >
                   <Archive className="h-3.5 w-3.5" />
                 </Button>
@@ -98,7 +98,7 @@ export function ManagementCard({
                     e.stopPropagation();
                     onPurge();
                   }}
-                  title={t({ ko: "영구 삭제", en: "Purge" })}
+                  title={t("documentation.management.management-card.purge")}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
@@ -114,7 +114,7 @@ export function ManagementCard({
                   e.stopPropagation();
                   onUnarchive();
                 }}
-                title={t({ ko: "아카이브 복원", en: "Unarchive" })}
+                title={t("documentation.management.management-card.unarchive")}
               >
                 <ArchiveRestore className="h-3.5 w-3.5" />
               </Button>
@@ -126,8 +126,8 @@ export function ManagementCard({
         <div>
           <span className="font-medium">
             {source === "trash"
-              ? t({ ko: "삭제 일시", en: "Deleted At" })
-              : t({ ko: "보관 일시", en: "Archived At" })}
+              ? t("documentation.management.management-card.deletedAt")
+              : t("documentation.management.management-card.archivedAt")}
             :{" "}
           </span>
           <span className="font-mono">{datetime}</span>

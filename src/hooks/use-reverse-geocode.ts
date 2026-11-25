@@ -1,5 +1,6 @@
 "use client";
 
+import type { Lang } from "@/components/layout/language-provider";
 import { useQuery } from "@tanstack/react-query";
 
 // 토큰은 모듈 로드 시점에 캡처하지 않고 호출할 때마다 읽는다 — 캡처하면 테스트가 주입할 수
@@ -24,7 +25,7 @@ interface MapboxResponse {
 async function fetchAddress(
   lat: number,
   lng: number,
-  language: "ko" | "en",
+  language: Lang,
 ): Promise<ReverseGeocodeResult> {
   const token = mapboxToken();
   if (!token) throw new Error("MAPBOX token missing");
@@ -46,7 +47,7 @@ async function fetchAddress(
 export function useReverseGeocode(
   lat: number | undefined,
   lng: number | undefined,
-  language: "ko" | "en" = "en",
+  language: Lang = "en",
 ) {
   return useQuery<ReverseGeocodeResult>({
     queryKey: ["reverse-geocode", lat, lng, language],

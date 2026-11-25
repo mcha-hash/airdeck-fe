@@ -16,12 +16,12 @@ import { useLanguage } from "@/components/layout/language-provider";
 
 // 한영 병기 — sidebar(app-lnb) 매핑과 동일 기준
 const tabs = [
-  { name: { ko: "사용자", en: "Users" }, href: "/setting/users", icon: Users },
-  { name: { ko: "역할 및 권한", en: "Roles & Permissions" }, href: "/setting/roles", icon: ShieldCheck },
-  { name: { ko: "시스템 설정", en: "System Settings" }, href: "/setting/system", icon: SlidersHorizontal },
-  { name: { ko: "사용자 설정", en: "User Settings" }, href: "/setting/user-settings", icon: UserCog },
-  { name: { ko: "세션 모니터링", en: "Sessions" }, href: "/setting/sessions", icon: MonitorDot },
-];
+  { name: { key: "setting.setting-subnav.name" }, href: "/setting/users", icon: Users },
+  { name: { key: "setting.setting-subnav.name_2" }, href: "/setting/roles", icon: ShieldCheck },
+  { name: { key: "setting.setting-subnav.name_3" }, href: "/setting/system", icon: SlidersHorizontal },
+  { name: { key: "setting.setting-subnav.name_4" }, href: "/setting/user-settings", icon: UserCog },
+  { name: { key: "setting.setting-subnav.name_5" }, href: "/setting/sessions", icon: MonitorDot },
+] as const;
 
 export function SettingSubnav() {
   const pathname = usePathname();

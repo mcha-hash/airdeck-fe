@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { DemoFlowBar } from "@/components/layout/demo-flow-bar";
 import { SHORTCUT_EVENTS } from "@/components/layout/keyboard-shortcuts";
+import type { Msg, MsgParams } from "@/lib/i18n";
 
 // 라우터/경로/언어만 대체해 DemoFlowBar 의 표시 규칙과 이동 동작을 검증한다.
 const pushMock = jest.fn();
@@ -12,9 +13,15 @@ jest.mock("@/lib/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
   usePathname: () => currentPath,
 }));
-jest.mock("@/components/layout/language-provider", () => ({
-  useLanguage: () => ({ t: (map: { ko: string; en: string }) => map.ko }),
-}));
+jest.mock("@/components/layout/language-provider", () => {
+  const { translate } = jest.requireActual("@/lib/i18n");
+  return {
+    useLanguage: () => ({
+      lang: "ko",
+      t: (msg: Msg, params?: MsgParams) => translate("ko", msg, params),
+    }),
+  };
+});
 
 /** Shift+D 단축키가 발행하는 이벤트 — KeyboardShortcuts 를 거치지 않고 직접 쏜다. */
 function toggle() {

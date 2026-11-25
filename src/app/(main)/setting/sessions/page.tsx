@@ -43,10 +43,10 @@ function SessionsContent() {
     if (!target?.sessionId) return;
     try {
       await forceLogout.mutateAsync(target.sessionId);
-      toast.success(t({ ko: "세션을 종료했습니다.", en: "Session terminated." }));
+      toast.success(t("setting.sessions.page.sessionTerminated"));
     } catch {
       toast.error(
-        t({ ko: "세션 종료에 실패했습니다.", en: "Failed to terminate session." }),
+        t("setting.sessions.page.failedToTerminateSession"),
       );
     } finally {
       setTarget(null);
@@ -58,7 +58,7 @@ function SessionsContent() {
       <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
         <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
         <p className="text-sm">
-          {t({ ko: "세션 목록을 불러오는 중...", en: "Loading sessions..." })}
+          {t("setting.sessions.page.loadingSessions")}
         </p>
       </div>
     );
@@ -70,10 +70,7 @@ function SessionsContent() {
         <div className="text-center text-muted-foreground">
           <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
           <p className="text-sm mb-3">
-            {t({
-              ko: "세션 목록을 불러오지 못했습니다.",
-              en: "Failed to load sessions.",
-            })}
+            {t("setting.sessions.page.failedToLoadSessions")}
           </p>
           <Button size="sm" variant="outline" onClick={() => refetch()}>
             {t(L.retry)}
@@ -90,30 +87,21 @@ function SessionsContent() {
         onOpenChange={(o) => {
           if (!o) setTarget(null);
         }}
-        title={t({ ko: "세션 강제 종료", en: "Force sign out" })}
+        title={t("setting.sessions.page.forceSignOut")}
         description={
           target?.current
-            ? t({
-                ko: "본인 세션입니다. 종료하면 다시 로그인해야 합니다. 계속하시겠습니까?",
-                en: "This is your own session. You will need to sign in again. Continue?",
-              })
-            : t({
-                ko: `${target?.fullName ?? target?.userId ?? "사용자"} 의 세션을 강제 종료합니다. 계속하시겠습니까?`,
-                en: `Force sign out the session of ${target?.fullName ?? target?.userId ?? "this user"}? Continue?`,
-              })
+            ? t("setting.sessions.page.thisIsYourOwn")
+            : t("setting.sessions.page.forceSignOutThe", { name: target?.fullName ?? target?.userId ?? t("setting.sessions.page.thisUser") })
         }
         type="danger"
-        confirmText={t({ ko: "강제 종료", en: "Sign out" })}
+        confirmText={t("setting.sessions.page.signOut")}
         onConfirm={handleForceLogout}
       />
 
       {/* 상단 컨트롤 */}
       <div className="flex items-center justify-between flex-none gap-2">
         <p className="text-xs text-muted-foreground min-w-0 flex-1 truncate">
-          {t({
-            ko: `접속 세션 ${sessions.length}건 · 30초마다 자동 갱신`,
-            en: `${sessions.length} active session(s) · Auto-refreshes every 30s`,
-          })}
+          {t("setting.sessions.page.sessionscountActiveSessionS", { sessionsCount: sessions.length })}
         </p>
         <Button
           size="sm"
@@ -125,7 +113,7 @@ function SessionsContent() {
           <RefreshCw
             className={cn("h-3.5 w-3.5 mr-1.5", isFetching && "animate-spin")}
           />
-          {t({ ko: "새로고침", en: "Refresh" })}
+          {t("setting.sessions.page.refresh")}
         </Button>
       </div>
 
@@ -135,10 +123,7 @@ function SessionsContent() {
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <MonitorDot className="h-10 w-10 mb-3 opacity-30" />
             <p className="text-sm">
-              {t({
-                ko: "접속 중인 세션이 없습니다.",
-                en: "No active sessions.",
-              })}
+              {t("setting.sessions.page.noActiveSessions")}
             </p>
           </div>
         ) : (
@@ -165,7 +150,7 @@ function SessionsContent() {
                               variant="outline"
                               className="text-xs px-1.5 py-0 h-4 border-primary text-primary"
                             >
-                              {t({ ko: "나", en: "Me" })}
+                              {t("setting.sessions.page.me")}
                             </Badge>
                           )}
                         </div>
@@ -181,7 +166,7 @@ function SessionsContent() {
                         disabled={!session.sessionId || forceLogout.isPending}
                       >
                         <LogOut className="h-3.5 w-3.5 mr-1" />
-                        {t({ ko: "강제 종료", en: "Sign out" })}
+                        {t("setting.sessions.page.signOut")}
                       </Button>
                     </div>
                     {roles.length > 0 && (
@@ -200,19 +185,19 @@ function SessionsContent() {
                     <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                       <div className="text-muted-foreground">
                         <span className="font-medium text-foreground">
-                          {t({ ko: "IP", en: "IP" })}
+                          {t("setting.sessions.page.ip")}
                         </span>{" "}
                         <span className="font-mono">{session.ipAddress ?? "-"}</span>
                       </div>
                       <div className="text-muted-foreground">
                         <span className="font-medium text-foreground">
-                          {t({ ko: "로그인", en: "Login" })}
+                          {t("setting.sessions.page.login")}
                         </span>{" "}
                         {formatDateTimeByLang(session.started, lang)}
                       </div>
                       <div className="col-span-2 text-muted-foreground">
                         <span className="font-medium text-foreground">
-                          {t({ ko: "마지막 활동", en: "Last Activity" })}
+                          {t("setting.sessions.page.lastActivity")}
                         </span>{" "}
                         {formatDateTimeByLang(session.lastAccess, lang)}
                       </div>
@@ -229,25 +214,25 @@ function SessionsContent() {
                   <thead className="bg-muted/50 border-b border-border">
                     <tr>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "사번", en: "Emp. No." })}
+                        {t("setting.sessions.page.empNo")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "이름", en: "Name" })}
+                        {t("setting.sessions.page.name")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "역할", en: "Roles" })}
+                        {t("setting.sessions.page.roles")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "IP", en: "IP" })}
+                        {t("setting.sessions.page.ip")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "로그인", en: "Login" })}
+                        {t("setting.sessions.page.login")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "마지막 활동", en: "Last Activity" })}
+                        {t("setting.sessions.page.lastActivity")}
                       </th>
                       <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                        {t({ ko: "작업", en: "Actions" })}
+                        {t("setting.sessions.page.actions")}
                       </th>
                     </tr>
                   </thead>
@@ -276,7 +261,7 @@ function SessionsContent() {
                                   variant="outline"
                                   className="text-xs px-1.5 py-0 h-4 border-primary text-primary"
                                 >
-                                  {t({ ko: "나", en: "Me" })}
+                                  {t("setting.sessions.page.me")}
                                 </Badge>
                               )}
                             </span>
@@ -321,7 +306,7 @@ function SessionsContent() {
                               disabled={!session.sessionId || forceLogout.isPending}
                             >
                               <LogOut className="h-3.5 w-3.5 mr-1" />
-                              {t({ ko: "강제 종료", en: "Sign out" })}
+                              {t("setting.sessions.page.signOut")}
                             </Button>
                           </td>
                         </tr>

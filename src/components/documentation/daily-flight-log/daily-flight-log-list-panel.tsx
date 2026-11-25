@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFn } from "@/lib/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import {
@@ -68,25 +69,25 @@ function groupByDate(docs: Document[]): DocGroup[] {
 
 // 그리드뷰 컬럼
 const buildColumns = (
-  t: (m: { ko: string; en: string }) => string
+  t: TFn
 ): ColumnDef<DocRow>[] => [
   {
-    header: t({ ko: "날짜", en: "Date" }),
+    header: t("documentation.daily-flight-log.daily-flight-log-list-panel.date"),
     cell: (doc) => doc.docDate ?? "-",
     cellClassName: "font-mono font-medium whitespace-nowrap",
   },
   {
-    header: t({ ko: "버전", en: "Version" }),
+    header: t("documentation.daily-flight-log.daily-flight-log-list-panel.version"),
     cell: (doc) => (doc.version != null ? `v${doc.version}` : "-"),
     cellClassName: "font-mono text-xs font-semibold",
   },
   {
-    header: t({ ko: "파일명", en: "Filename" }),
+    header: t("documentation.daily-flight-log.daily-flight-log-list-panel.filename"),
     cell: (doc) => doc.originalFilename ?? "-",
     cellClassName: "text-xs font-mono text-muted-foreground truncate max-w-[200px]",
   },
   {
-    header: t({ ko: "등록자", en: "Created By" }),
+    header: t("documentation.daily-flight-log.daily-flight-log-list-panel.createdBy"),
     cell: (doc) => doc.createdBy ?? "-",
     cellClassName: "text-xs text-muted-foreground",
   },
@@ -114,7 +115,7 @@ export function DailyFlightLogListPanel() {
   const handleConfirmDelete = async () => {
     const target = deleteTarget;
     if (!target?.docDate) {
-      toast.error(t({ ko: "삭제 대상 정보 부족", en: "Missing target info" }));
+      toast.error(t("documentation.daily-flight-log.daily-flight-log-list-panel.missingTargetInfo"));
       return;
     }
     try {
@@ -122,14 +123,14 @@ export function DailyFlightLogListPanel() {
         key: target.docDate,
         version: target.version ?? undefined,
       });
-      toast.success(t({ ko: "삭제 완료", en: "Deleted" }));
+      toast.success(t("documentation.daily-flight-log.daily-flight-log-list-panel.deleted"));
       const targetKey = `${target.docDate}-${target.version ?? 0}`;
       if (selectedKey === targetKey) {
         setSelectedKey(null);
         setRightPanel(null);
       }
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Delete failed" }));
+      toast.error(t("documentation.daily-flight-log.daily-flight-log-list-panel.deleteFailed"));
       console.error(err);
     } finally {
       setDeleteTarget(null);
@@ -200,7 +201,7 @@ export function DailyFlightLogListPanel() {
       <div className="flex-none space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">
-            {t({ ko: "일일 운항일지", en: "Daily Flight Log" })}
+            {t("documentation.daily-flight-log.daily-flight-log-list-panel.dailyFlightLog")}
           </h2>
         </div>
 
@@ -249,13 +250,10 @@ export function DailyFlightLogListPanel() {
               <div className="text-center text-muted-foreground">
                 <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
                 <p className="text-sm font-medium">
-                  {t({ ko: "운항일지 문서 없음", en: "No daily flight log documents found" })}
+                  {t("documentation.daily-flight-log.daily-flight-log-list-panel.noDailyFlightLog")}
                 </p>
                 <p className="text-xs">
-                  {t({
-                    ko: "필터를 조정해보세요",
-                    en: "Try adjusting your filters",
-                  })}
+                  {t("documentation.daily-flight-log.daily-flight-log-list-panel.tryAdjustingYourFilters")}
                 </p>
               </div>
             </Card>
@@ -284,7 +282,7 @@ export function DailyFlightLogListPanel() {
                     <div className="text-center text-muted-foreground">
                       <FileText className="h-12 w-12 mx-auto mb-3 opacity-20" />
                       <p className="text-sm font-medium">
-                        {t({ ko: "운항일지 문서 없음", en: "No daily flight log documents found" })}
+                        {t("documentation.daily-flight-log.daily-flight-log-list-panel.noDailyFlightLog")}
                       </p>
                     </div>
                   </Card>
@@ -319,13 +317,13 @@ export function DailyFlightLogListPanel() {
                                 <CalendarDays className="h-3.5 w-3.5 text-primary" />
                                 <span>
                                   {group.date === "__nodate__"
-                                    ? t({ ko: "날짜 없음", en: "No date" })
+                                    ? t("documentation.daily-flight-log.daily-flight-log-list-panel.noDate")
                                     : group.date}
                                 </span>
                                 <span className="text-muted-foreground">·</span>
                                 <Badge variant="outline" className="font-mono text-xs">
                                   {group.docs.length}{" "}
-                                  {t({ ko: "개정본", en: "revisions" })}
+                                  {t("documentation.daily-flight-log.daily-flight-log-list-panel.revisions")}
                                 </Badge>
                               </div>
                             </td>
@@ -388,14 +386,11 @@ export function DailyFlightLogListPanel() {
           if (!o) setDeleteTarget(null);
         }}
         type="danger"
-        title={t({ ko: "운항일지 삭제", en: "Delete Daily Flight Log" })}
+        title={t("documentation.daily-flight-log.daily-flight-log-list-panel.deleteDailyFlightLog")}
         description={
           deleteTarget ? (
             <>
-              {t({
-                ko: "다음 운항일지 문서를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-                en: "Delete the following daily flight log document? This action cannot be undone.",
-              })}
+              {t("documentation.daily-flight-log.daily-flight-log-list-panel.deleteTheFollowingDaily")}
               <div className="mt-3 rounded-md border bg-muted/30 p-2 text-sm space-y-0.5">
                 <div className="font-mono font-semibold">
                   {deleteTarget.docDate ?? "-"}{" "}
@@ -501,7 +496,7 @@ function DflCard({
               title={t(L.download)}
             >
               <FileText className="h-3.5 w-3.5" />
-              <span>{t({ ko: "다운로드", en: "DL" })}</span>
+              <span>{t("documentation.daily-flight-log.daily-flight-log-list-panel.dl")}</span>
             </a>
           )}
           {onDelete && (

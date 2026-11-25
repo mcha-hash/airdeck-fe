@@ -58,17 +58,17 @@ export function CrewListPanel({
   const columns = React.useMemo<ColumnDef<Crew & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "사원번호", en: "Employee No" }),
+        header: t("resource.crew.crew-list-panel.employeeNo"),
         cell: (c) => c.employeeNo ?? "-",
         cellClassName: "font-mono whitespace-nowrap",
       },
       {
-        header: t({ ko: "이름", en: "Name" }),
+        header: t("resource.crew.crew-list-panel.name"),
         cell: (c) => c.crewName ?? "-",
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "역할", en: "Role" }),
+        header: t("resource.crew.crew-list-panel.role"),
         cell: (c) =>
           c.crewRole ? (
             <StatusBadge config={CREW_ROLE} value={c.crewRole} label={c.crewRole} className="px-1.5 font-mono" />
@@ -77,7 +77,7 @@ export function CrewListPanel({
           ),
       },
       {
-        header: t({ ko: "임무", en: "Missions" }),
+        header: t("resource.crew.crew-list-panel.missions"),
         cell: (c) =>
           c.availableMission && c.availableMission.length > 0 ? (
             <div className="flex flex-wrap gap-1">
@@ -99,13 +99,13 @@ export function CrewListPanel({
         ),
       },
       {
-        header: t({ ko: "자격 만료", en: "License Expiry" }),
+        header: t("resource.crew.crew-list-panel.licenseExpiry"),
         cell: (c) => <ExpiryCell date={c.licenseExpiry} variant="parens" />,
         headerClassName: "whitespace-nowrap",
         cellClassName: "whitespace-nowrap",
       },
       {
-        header: t({ ko: "신체 만료", en: "Medical Expiry" }),
+        header: t("resource.crew.crew-list-panel.medicalExpiry"),
         cell: (c) => <ExpiryCell date={c.medicalExpiry} variant="parens" />,
         headerClassName: "whitespace-nowrap",
         cellClassName: "whitespace-nowrap",
@@ -120,7 +120,7 @@ export function CrewListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({ ko: `총 ${crew.length}건`, en: `${crew.length} total` })
+              ? t("resource.crew.crew-list-panel.crewcountTotal", { crewCount: crew.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -147,7 +147,7 @@ export function CrewListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 크루", en: "New Crew" })}
+                {t("resource.crew.crew-list-panel.newCrew")}
               </Button>
             )}
           </div>
@@ -163,7 +163,7 @@ export function CrewListPanel({
                 data-testid="crew-loading"
               >
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
-                <p className="text-sm">{t({ ko: "크루 불러오는 중…", en: "Loading crew…" })}</p>
+                <p className="text-sm">{t("resource.crew.crew-list-panel.loadingCrew")}</p>
               </div>
             </Card>
           ) : isError ? (
@@ -173,7 +173,7 @@ export function CrewListPanel({
                 data-testid="crew-error"
               >
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
-                <p className="text-sm mb-3">{t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load crew list." })}</p>
+                <p className="text-sm mb-3">{t("resource.crew.crew-list-panel.failedToLoadCrew")}</p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
                     {t(L.retry)}
@@ -188,7 +188,7 @@ export function CrewListPanel({
                 data-testid="crew-empty"
               >
                 <Users className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p className="text-sm">{t({ ko: "크루가 없습니다", en: "No crew found" })}</p>
+                <p className="text-sm">{t("resource.crew.crew-list-panel.noCrewFound")}</p>
               </div>
             </Card>
           ) : viewMode === "card" ? (

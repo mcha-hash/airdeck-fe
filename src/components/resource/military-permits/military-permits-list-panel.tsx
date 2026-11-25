@@ -58,12 +58,12 @@ export function MilitaryPermitsListPanel({
   const columns = React.useMemo<ColumnDef<MilitaryPermit & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "허가 번호", en: "Permit No" }),
+        header: t("resource.military-permits.military-permits-list-panel.permitNo"),
         cell: (p) => p.permitNo ?? "-",
         cellClassName: "font-mono font-medium whitespace-nowrap",
       },
       {
-        header: t({ ko: "노선", en: "Route" }),
+        header: t("resource.military-permits.military-permits-list-panel.route"),
         cell: (p) =>
           p.departureHeliportId || p.arrivalHeliportId
             ? `${p.departureHeliportId ?? "—"} → ${p.arrivalHeliportId ?? "—"}`
@@ -71,7 +71,7 @@ export function MilitaryPermitsListPanel({
         cellClassName: "font-mono whitespace-nowrap",
       },
       {
-        header: t({ ko: "유효기간", en: "Valid From ~ To" }),
+        header: t("resource.military-permits.military-permits-list-panel.validFromTo"),
         cell: (p) =>
           p.validFrom || p.validTo
             ? `${p.validFrom ?? "—"} ~ ${p.validTo ?? "—"}`
@@ -88,7 +88,7 @@ export function MilitaryPermitsListPanel({
         ),
       },
       {
-        header: t({ ko: "발급 부대", en: "Issuing Authority" }),
+        header: t("resource.military-permits.military-permits-list-panel.issuingAuthority"),
         cell: (p) => p.issuingAuthority ?? "-",
         headerClassName: "whitespace-nowrap",
         cellClassName: "whitespace-nowrap",
@@ -116,10 +116,7 @@ export function MilitaryPermitsListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({
-                  ko: `총 ${permits.length}건`,
-                  en: `${permits.length} total`,
-                })
+              ? t("resource.military-permits.military-permits-list-panel.permitscountTotal", { permitsCount: permits.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -146,7 +143,7 @@ export function MilitaryPermitsListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 군 허가", en: "New Permit" })}
+                {t("resource.military-permits.military-permits-list-panel.newPermit")}
               </Button>
             )}
           </div>
@@ -160,7 +157,7 @@ export function MilitaryPermitsListPanel({
               <div className="text-center text-muted-foreground">
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
                 <p className="text-sm">
-                  {t({ ko: "군 허가 불러오는 중…", en: "Loading military permits…" })}
+                  {t("resource.military-permits.military-permits-list-panel.loadingMilitaryPermits")}
                 </p>
               </div>
             </Card>
@@ -169,10 +166,7 @@ export function MilitaryPermitsListPanel({
               <div className="text-center text-muted-foreground">
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({
-                    ko: "목록을 불러오지 못했습니다.",
-                    en: "Failed to load permit list.",
-                  })}
+                  {t("resource.military-permits.military-permits-list-panel.failedToLoadPermit")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -186,7 +180,7 @@ export function MilitaryPermitsListPanel({
               <div className="text-center text-muted-foreground">
                 <Shield className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({ ko: "군 허가가 없습니다", en: "No military permits found" })}
+                  {t("resource.military-permits.military-permits-list-panel.noMilitaryPermitsFound")}
                 </p>
               </div>
             </Card>

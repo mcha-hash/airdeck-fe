@@ -177,12 +177,12 @@ describe("FleetScheduleTimelineView — 훈련·검정비행 SIC 미배정 배�
       { crewId: "P001", role: "C", mission: "C" },
       { crewId: "P002", role: "C", mission: "T" },
     ]);
-    expect(screen.queryByLabelText("SIC 미배정")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("PIC 미배정")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("SIC unassigned")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("PIC unassigned")).not.toBeInTheDocument();
   });
 
   test("기장(C)만 배정이면 SIC 미배정 배지가 뜬다 (대조군)", async () => {
     await renderWithCrew([{ crewId: "P001", role: "C", mission: "C" }]);
-    expect(screen.getByLabelText("SIC 미배정")).toBeInTheDocument();
+    expect(screen.getByLabelText("SIC unassigned")).toBeInTheDocument();
   });
 });

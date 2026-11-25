@@ -58,7 +58,7 @@ function RolesPageInner() {
         onSuccess: () => {
           setIsCreating(false);
           setSelectedItem(null);
-          toast.success(t({ ko: "역할이 등록되었습니다.", en: "Role registered successfully." }));
+          toast.success(t("setting.roles.page.roleRegisteredSuccessfully"));
         },
       });
     } else if (selectedItem?.userId) {
@@ -67,7 +67,7 @@ function RolesPageInner() {
         {
           onSuccess: (updated) => {
             setSelectedItem(updated);
-            toast.success(t({ ko: "역할 정보가 저장되었습니다.", en: "Role info saved successfully." }));
+            toast.success(t("setting.roles.page.roleInfoSavedSuccessfully"));
           },
         }
       );
@@ -79,7 +79,7 @@ function RolesPageInner() {
       onSuccess: () => {
         setSelectedItem(null);
         setIsCreating(false);
-        toast.success(t({ ko: "역할이 삭제되었습니다.", en: "Role deleted successfully." }));
+        toast.success(t("setting.roles.page.roleDeletedSuccessfully"));
       },
     });
   };
@@ -97,7 +97,7 @@ function RolesPageInner() {
       <div className="flex items-center justify-center h-full">
         <div className="text-center text-muted-foreground">
           <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-          <p className="text-sm">{t({ ko: "역할 목록을 불러오지 못했습니다", en: "Failed to load roles" })}</p>
+          <p className="text-sm">{t("setting.roles.page.failedToLoadRoles")}</p>
         </div>
       </div>
     );
@@ -134,16 +134,13 @@ function RolesPageInner() {
                   <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-4 opacity-50">
                     <ShieldCheck className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-medium mb-2">{t({ ko: "선택된 역할 없음", en: "No Role Selected" })}</p>
+                  <p className="text-sm font-medium mb-2">{t("setting.roles.page.noRoleSelected")}</p>
                   <p className="text-xs mb-4">
-                    {t({
-                      ko: "리스트에서 역할을 선택하면 권한을 보거나 편집할 수 있습니다",
-                      en: "Select a role from the list to view or edit permissions",
-                    })}
+                    {t("setting.roles.page.selectARoleFrom")}
                   </p>
                   <Button onClick={handleCreate} variant="outline" size="sm">
                     <Plus className="mr-2 h-4 w-4" />
-                    {t({ ko: "새 역할 정의", en: "Define New Role" })}
+                    {t("setting.roles.page.defineNewRole")}
                   </Button>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -221,20 +222,14 @@ function computeFlightDuration(
   return { hours: Math.floor(diff / 60), minutes: diff % 60 };
 }
 
-function durationLangMap(d: { hours: number; minutes: number }): {
-  ko: string;
-  en: string;
-} {
+function durationLangMap(d: { hours: number; minutes: number }): Msg {
   if (d.hours > 0 && d.minutes > 0) {
-    return {
-      ko: `${d.hours}시간 ${d.minutes}분`,
-      en: `${d.hours}h ${d.minutes}m`,
-    };
+    return { key: "charter-reservation.reservation-detail-panel.hoursHMinutesM", params: { hours: d.hours, minutes: d.minutes } };
   }
   if (d.hours > 0) {
-    return { ko: `${d.hours}시간`, en: `${d.hours}h` };
+    return { key: "charter-reservation.reservation-detail-panel.hoursH", params: { hours: d.hours } };
   }
-  return { ko: `${d.minutes}분`, en: `${d.minutes}m` };
+  return { key: "charter-reservation.reservation-detail-panel.minutesM", params: { minutes: d.minutes } };
 }
 
 function enumerateRecurringDates(
@@ -417,9 +412,9 @@ export function ReservationDetailPanel({
 
     const parsed = reservationSchema.safeParse(form);
     if (!parsed.success) {
-      setErrors(flattenIssues(parsed.error.issues));
+      setErrors(flattenIssues(parsed.error.issues, t));
       toast.error(
-        t({ ko: "입력값을 확인해주세요.", en: "Please check your input." }),
+        t("charter-reservation.reservation-detail-panel.pleaseCheckYourInput"),
       );
       return;
     }
@@ -458,32 +453,20 @@ export function ReservationDetailPanel({
             const total = draftSchedules.length;
             if (succeeded === total) {
               toast.success(
-                t({
-                  ko: `전세 운송 및 스케줄 ${total}건이 생성되었습니다.`,
-                  en: `Charter and ${total} schedule(s) created.`,
-                }),
+                t("charter-reservation.reservation-detail-panel.charterAndTotalSchedule", { total }),
               );
             } else if (succeeded > 0) {
               toast.warning(
-                t({
-                  ko: `전세 운송은 생성되었으나 스케줄 ${total}건 중 ${succeeded}건만 생성되었습니다. 상세에서 나머지를 재시도하세요.`,
-                  en: `Charter created, but only ${succeeded} of ${total} schedule(s) were created. Retry the rest in the detail panel.`,
-                }),
+                t("charter-reservation.reservation-detail-panel.charterCreatedButOnly", { total, succeeded }),
               );
             } else {
               toast.error(
-                t({
-                  ko: `전세 운송은 생성되었으나 스케줄 ${total}건이 모두 실패했습니다. 상세에서 재시도하세요.`,
-                  en: `Charter created, but all ${total} schedule(s) failed. Please retry in the detail panel.`,
-                }),
+                t("charter-reservation.reservation-detail-panel.charterCreatedButAll", { total }),
               );
             }
           } else {
             toast.success(
-              t({
-                ko: "전세 운송이 생성되었습니다.",
-                en: "Charter created successfully.",
-              }),
+              t("charter-reservation.reservation-detail-panel.charterCreatedSuccessfully"),
             );
           }
           onSaved(created.id);
@@ -504,10 +487,7 @@ export function ReservationDetailPanel({
         };
         await updateMutation.mutateAsync({ id: reservationId, body });
         toast.success(
-          t({
-            ko: "전세 운송이 수정되었습니다.",
-            en: "Charter updated successfully.",
-          }),
+          t("charter-reservation.reservation-detail-panel.charterUpdatedSuccessfully"),
         );
         onSaved(reservationId);
       }
@@ -545,10 +525,7 @@ export function ReservationDetailPanel({
         target: target as ReservationStatus,
       });
       toast.success(
-        t({
-          ko: `전세 운송 상태가 ${target} 로 변경되었습니다.`,
-          en: `Charter status changed to ${target}.`,
-        }),
+        t("charter-reservation.reservation-detail-panel.charterStatusChangedTo", { target }),
       );
     } catch {
       // apiClient 가 이미 서버 메시지로 toast.error 호출
@@ -565,7 +542,7 @@ export function ReservationDetailPanel({
         reason: trimmed.length > 0 ? trimmed : undefined,
       });
       toast.success(
-        t({ ko: "전세 운송이 취소되었습니다.", en: "Charter canceled." }),
+        t("charter-reservation.reservation-detail-panel.charterCanceled"),
       );
     } catch {
       // apiClient 가 이미 서버 메시지로 toast.error 호출
@@ -580,10 +557,7 @@ export function ReservationDetailPanel({
       !scheduleForm.arrivalHeliportId
     ) {
       toast.error(
-        t({
-          ko: "기체, 출발/도착 헬기장은 필수입니다.",
-          en: "Aircraft and departure/arrival heliports are required.",
-        }),
+        t("charter-reservation.reservation-detail-panel.aircraftAndDepartureArrival"),
       );
       return;
     }
@@ -607,10 +581,7 @@ export function ReservationDetailPanel({
     if (useRecurrence) {
       if (!rangeStart || !rangeEnd) {
         toast.error(
-          t({
-            ko: "전세 운송 기간(Start/End Date)을 먼저 설정해 주세요.",
-            en: "Please set the charter period (Start/End Date) first.",
-          }),
+          t("charter-reservation.reservation-detail-panel.pleaseSetTheCharter"),
         );
         return;
       }
@@ -621,10 +592,7 @@ export function ReservationDetailPanel({
       );
       if (dates.length === 0) {
         toast.error(
-          t({
-            ko: "선택한 요일에 해당하는 날짜가 전세 운송 기간 내에 없습니다.",
-            en: "No dates matching the selected weekdays exist within the charter period.",
-          }),
+          t("charter-reservation.reservation-detail-panel.noDatesMatchingThe"),
         );
         return;
       }
@@ -638,10 +606,7 @@ export function ReservationDetailPanel({
         setScheduleForm(emptyScheduleForm);
         setRecurWeekdays([]);
         toast.success(
-          t({
-            ko: `스케줄 ${bodies.length}건이 임시 저장되었습니다. 전세 운송 저장 시 함께 생성됩니다.`,
-            en: `${bodies.length} schedule(s) staged. They will be created when the charter is saved.`,
-          }),
+          t("charter-reservation.reservation-detail-panel.bodiescountScheduleSStaged", { bodiesCount: bodies.length }),
         );
         return;
       }
@@ -694,10 +659,7 @@ export function ReservationDetailPanel({
       }
       if (succeeded === bodies.length) {
         toast.success(
-          t({
-            ko: `운항 스케줄 ${succeeded}건이 추가되었습니다.`,
-            en: `${succeeded} flight schedule(s) added.`,
-          }),
+          t("charter-reservation.reservation-detail-panel.succeededFlightScheduleS", { succeeded }),
         );
       } else {
         const first = failures[0]?.error;
@@ -706,12 +668,9 @@ export function ReservationDetailPanel({
             ? `${first.message} (status ${first.status})`
             : first instanceof Error
               ? first.message
-              : t({ ko: "알 수 없는 오류", en: "Unknown error" });
+              : t("charter-reservation.reservation-detail-panel.unknownError");
         toast.error(
-          t({
-            ko: `${bodies.length}건 중 ${succeeded}건 추가됨. 첫 실패 사유: ${reason}`,
-            en: `${succeeded} of ${bodies.length} added. First failure: ${reason}`,
-          }),
+          t("charter-reservation.reservation-detail-panel.succeededOfBodiescountAdded", { bodiesCount: bodies.length, succeeded, reason }),
         );
       }
       return;
@@ -719,28 +678,19 @@ export function ReservationDetailPanel({
 
     if (!scheduleForm.flightDate) {
       toast.error(
-        t({
-          ko: "운항일을 입력하거나 반복 요일을 선택해 주세요.",
-          en: "Please enter a flight date or select recurring weekdays.",
-        }),
+        t("charter-reservation.reservation-detail-panel.pleaseEnterAFlight"),
       );
       return;
     }
     if (rangeStart && scheduleForm.flightDate < rangeStart) {
       toast.error(
-        t({
-          ko: "운항일이 전세 운송 시작일 이전입니다.",
-          en: "Flight date is before the charter start date.",
-        }),
+        t("charter-reservation.reservation-detail-panel.flightDateIsBefore"),
       );
       return;
     }
     if (rangeEnd && scheduleForm.flightDate > rangeEnd) {
       toast.error(
-        t({
-          ko: "운항일이 전세 운송 종료일 이후입니다.",
-          en: "Flight date is after the charter end date.",
-        }),
+        t("charter-reservation.reservation-detail-panel.flightDateIsAfter"),
       );
       return;
     }
@@ -754,10 +704,7 @@ export function ReservationDetailPanel({
       setDraftSchedules((prev) => [...prev, body]);
       setScheduleForm(emptyScheduleForm);
       toast.success(
-        t({
-          ko: "스케줄이 임시 저장되었습니다. 전세 운송 저장 시 함께 생성됩니다.",
-          en: "Schedule staged. It will be created when the charter is saved.",
-        }),
+        t("charter-reservation.reservation-detail-panel.scheduleStagedItWill"),
       );
       return;
     }
@@ -766,7 +713,7 @@ export function ReservationDetailPanel({
       await createScheduleMutation.mutateAsync(body);
       setScheduleForm(emptyScheduleForm);
       toast.success(
-        t({ ko: "운항 스케줄이 추가되었습니다.", en: "Flight schedule added." }),
+        t("charter-reservation.reservation-detail-panel.flightScheduleAdded"),
       );
     } catch {
       // apiClient 가 이미 서버 메시지로 toast.error 호출
@@ -878,20 +825,11 @@ export function ReservationDetailPanel({
   // 빈 상태 메시지 — 모드별·전부 지난편 케이스 구분 (기존 카드 빈상태 문구 유지).
   const schedulesEmptyMessage = isCreating
     ? draftSchedules.length === 0
-      ? t({ ko: "아직 추가된 스케줄이 없습니다", en: "No schedules added yet" })
-      : t({
-          ko: `모두 지난 스케줄입니다. '표시' 를 눌러 ${pastCount}건을 확인하세요.`,
-          en: `All ${pastCount} schedule${pastCount === 1 ? " is" : "s are"} in the past. Click 'Show' to view them.`,
-        })
+      ? t("charter-reservation.reservation-detail-panel.noSchedulesAddedYet")
+      : t("charter-reservation.reservation-detail-panel.allPastcountScheduleP", { pastCount, p: pastCount === 1 ? " is" : "s are" })
     : sortedSchedules.length === 0
-      ? t({
-          ko: "해당 전세 운송 기간에 스케줄이 없습니다",
-          en: "No schedules in this charter period",
-        })
-      : t({
-          ko: `모두 지난 스케줄입니다. '표시' 를 눌러 ${pastCount}건을 확인하세요.`,
-          en: `All ${pastCount} schedule${pastCount === 1 ? " is" : "s are"} in the past. Click 'Show' to view them.`,
-        });
+      ? t("charter-reservation.reservation-detail-panel.noSchedulesInThis")
+      : t("charter-reservation.reservation-detail-panel.allPastcountScheduleP", { pastCount, p: pastCount === 1 ? " is" : "s are" });
 
   // 15개 단위 페이지 슬라이스. 행 수가 줄어 현재 페이지가 범위를 벗어나면 보정.
   const SCHEDULE_PAGE_SIZE = 15;
@@ -912,28 +850,19 @@ export function ReservationDetailPanel({
       <PromptDialog
         open={cancelReasonOpen}
         onOpenChange={setCancelReasonOpen}
-        title={t({ ko: "전세 운송 취소", en: "Cancel Charter" })}
-        description={t({
-          ko: "취소 사유는 메모에 누적됩니다. 비워두면 사유 없이 취소합니다.",
-          en: "The reason is appended to the memo. Leave blank to cancel without a reason.",
-        })}
-        label={t({ ko: "취소 사유", en: "Cancel reason" })}
-        placeholder={t({
-          ko: "예) 고객 요청, 기체 정비, 기상 …",
-          en: "e.g. customer request, maintenance, weather …",
-        })}
-        confirmText={t({ ko: "전세 운송 취소", en: "Cancel charter" })}
-        cancelText={t({ ko: "닫기", en: "Close" })}
+        title={t("charter-reservation.reservation-detail-panel.cancelCharter")}
+        description={t("charter-reservation.reservation-detail-panel.theReasonIsAppended")}
+        label={t("charter-reservation.reservation-detail-panel.cancelReason")}
+        placeholder={t("charter-reservation.reservation-detail-panel.eGCustomerRequest")}
+        confirmText={t("charter-reservation.reservation-detail-panel.cancelCharter_2")}
+        cancelText={t("charter-reservation.reservation-detail-panel.close")}
         onConfirm={handleConfirmCancel}
       />
       <ConfirmationModal
         open={deleteReservationOpen}
         onOpenChange={setDeleteReservationOpen}
-        title={t({ ko: "전세 운송 삭제", en: "Delete Charter" })}
-        description={t({
-          ko: "이 전세 운송을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-          en: "Are you sure you want to delete this charter? This action cannot be undone.",
-        })}
+        title={t("charter-reservation.reservation-detail-panel.deleteCharter")}
+        description={t("charter-reservation.reservation-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -941,10 +870,7 @@ export function ReservationDetailPanel({
           try {
             await deleteMutation.mutateAsync(reservationId);
             toast.success(
-              t({
-                ko: "전세 운송이 삭제되었습니다.",
-                en: "Charter deleted successfully.",
-              }),
+              t("charter-reservation.reservation-detail-panel.charterDeletedSuccessfully"),
             );
             onDeleted();
           } catch {
@@ -957,11 +883,8 @@ export function ReservationDetailPanel({
         onOpenChange={(o) => {
           if (!o) setDeleteScheduleId(null);
         }}
-        title={t({ ko: "스케줄 삭제", en: "Delete Schedule" })}
-        description={t({
-          ko: "이 운항 스케줄을 삭제하시겠습니까?",
-          en: "Are you sure you want to delete this flight schedule?",
-        })}
+        title={t("charter-reservation.reservation-detail-panel.deleteSchedule")}
+        description={t("charter-reservation.reservation-detail-panel.areYouSureYou_2")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -969,10 +892,7 @@ export function ReservationDetailPanel({
           try {
             await deleteScheduleMutation.mutateAsync(deleteScheduleId);
             toast.success(
-              t({
-                ko: "운항 스케줄이 삭제되었습니다.",
-                en: "Flight schedule deleted successfully.",
-              }),
+              t("charter-reservation.reservation-detail-panel.flightScheduleDeletedSuccessfully"),
             );
           } catch {
             // apiClient 가 이미 서버 메시지로 toast.error 호출
@@ -993,15 +913,12 @@ export function ReservationDetailPanel({
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Calendar className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 전세 운송", en: "New Charter" })
-              : t({ ko: "전세 운송 수정", en: "Edit Charter" })}
+              ? t("charter-reservation.reservation-detail-panel.newCharter")
+              : t("charter-reservation.reservation-detail-panel.editCharter")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({
-                  ko: "전세 운송 정보를 입력하세요",
-                  en: "Enter charter details",
-                })
+              ? t("charter-reservation.reservation-detail-panel.enterCharterDetails")
               : (detail?.contractNo ?? "-")}
           </p>
         </div>
@@ -1038,11 +955,11 @@ export function ReservationDetailPanel({
                   data-testid="reservation-change-status-button"
                   title={
                     statusMutation.isPending
-                      ? t({ ko: "처리 중…", en: "Processing…" })
+                      ? t("charter-reservation.reservation-detail-panel.processing")
                       : undefined
                   }
                 >
-                  {t({ ko: "상태 적용", en: "Apply Status" })}
+                  {t("charter-reservation.reservation-detail-panel.applyStatus")}
                 </Button>
               </div>
               <Button
@@ -1081,13 +998,13 @@ export function ReservationDetailPanel({
               )}
             >
               <TabsTrigger value="profile">
-                {t({ ko: "프로필", en: "Profile" })}
+                {t("charter-reservation.reservation-detail-panel.profile")}
               </TabsTrigger>
               <TabsTrigger value="flight">
-                {t({ ko: "비행 정보", en: "Flight Details" })}
+                {t("charter-reservation.reservation-detail-panel.flightDetails")}
               </TabsTrigger>
               <TabsTrigger value="schedules">
-                {t({ ko: "스케줄", en: "Schedules" })} (
+                {t("charter-reservation.reservation-detail-panel.schedules")} (
                 {isCreating
                   ? draftSchedules.length
                   : draftSchedules.length + schedules.length}
@@ -1095,7 +1012,7 @@ export function ReservationDetailPanel({
               </TabsTrigger>
               {!isCreating ? (
                 <TabsTrigger value="system">
-                  {t({ ko: "시스템", en: "System" })}
+                  {t("charter-reservation.reservation-detail-panel.system")}
                 </TabsTrigger>
               ) : null}
             </TabsList>
@@ -1109,7 +1026,7 @@ export function ReservationDetailPanel({
                   {/* Reservation Details */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-sm font-semibold text-foreground">
-                      {t({ ko: "전세 운송 정보", en: "Charter Details" })}
+                      {t("charter-reservation.reservation-detail-panel.charterDetails")}
                     </h3>
                     <FormGrid cols={2} gap="sm">
                       <div className="space-y-1.5 col-span-full">
@@ -1119,7 +1036,7 @@ export function ReservationDetailPanel({
                             errors.companyId && "text-destructive",
                           )}
                         >
-                          {t({ ko: "회사 *", en: "Company *" })}
+                          {t("charter-reservation.reservation-detail-panel.company")}
                         </Label>
                         <CompanyCombobox
                           value={form.companyId}
@@ -1140,7 +1057,7 @@ export function ReservationDetailPanel({
                             errors.startDate && "text-destructive",
                           )}
                         >
-                          {t({ ko: "시작일 *", en: "Start Date *" })}
+                          {t("charter-reservation.reservation-detail-panel.startDate")}
                         </Label>
                         <DatePickerHybrid
                           id="startDate"
@@ -1167,7 +1084,7 @@ export function ReservationDetailPanel({
                             errors.endDate && "text-destructive",
                           )}
                         >
-                          {t({ ko: "종료일 *", en: "End Date *" })}
+                          {t("charter-reservation.reservation-detail-panel.endDate")}
                         </Label>
                         <DatePickerHybrid
                           id="endDate"
@@ -1192,12 +1109,12 @@ export function ReservationDetailPanel({
                   {/* Contact */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-sm font-semibold text-foreground">
-                      {t({ ko: "연락처", en: "Contact" })}
+                      {t("charter-reservation.reservation-detail-panel.contact")}
                     </h3>
                     <FormGrid cols={2} gap="sm">
                       <div className="space-y-1.5">
                         <Label htmlFor="contactPerson" className="text-sm">
-                          {t({ ko: "담당자", en: "Contact Person" })}
+                          {t("charter-reservation.reservation-detail-panel.contactPerson")}
                         </Label>
                         <Input
                           id="contactPerson"
@@ -1210,7 +1127,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="contactPhone" className="text-sm">
-                          {t({ ko: "담당 전화", en: "Contact Phone" })}
+                          {t("charter-reservation.reservation-detail-panel.contactPhone")}
                         </Label>
                         <Input
                           id="contactPhone"
@@ -1223,7 +1140,7 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5 col-span-full">
                         <Label htmlFor="contactCategory" className="text-sm">
-                          {t({ ko: "연락 구분", en: "Contact Category" })}
+                          {t("charter-reservation.reservation-detail-panel.contactCategory")}
                         </Label>
                         <Input
                           id="contactCategory"
@@ -1231,10 +1148,7 @@ export function ReservationDetailPanel({
                           onChange={(e) =>
                             update({ contactCategory: e.target.value })
                           }
-                          placeholder={t({
-                            ko: "부서 또는 직책",
-                            en: "Department or role",
-                          })}
+                          placeholder={t("charter-reservation.reservation-detail-panel.departmentOrRole")}
                           className="h-9 text-sm"
                         />
                       </div>
@@ -1247,28 +1161,25 @@ export function ReservationDetailPanel({
                   {/* Flight Details */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-sm font-semibold text-foreground">
-                      {t({ ko: "비행 정보", en: "Flight Details" })}
+                      {t("charter-reservation.reservation-detail-panel.flightDetails")}
                     </h3>
                     <FormGrid cols={2} gap="sm">
                       <div className="space-y-1.5">
                         <Label htmlFor="purpose" className="text-sm">
-                          {t({ ko: "목적", en: "Purpose" })}
+                          {t("charter-reservation.reservation-detail-panel.purpose")}
                         </Label>
                         <ComboboxHybrid
                           id="purpose"
                           value={form.purpose}
                           onChange={(v) => update({ purpose: v })}
                           options={purposes}
-                          placeholder={t({
-                            ko: "선택 또는 입력",
-                            en: "Select or enter",
-                          })}
+                          placeholder={t("charter-reservation.reservation-detail-panel.selectOrEnter")}
                           className="h-9"
                         />
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="internalExternal" className="text-sm">
-                          {t({ ko: "사용자 구분", en: "User Type" })}
+                          {t("charter-reservation.reservation-detail-panel.userType")}
                         </Label>
                         <Select
                           value={form.internalExternal}
@@ -1288,23 +1199,20 @@ export function ReservationDetailPanel({
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="region" className="text-sm">
-                          {t({ ko: "지역", en: "Region" })}
+                          {t("charter-reservation.reservation-detail-panel.region")}
                         </Label>
                         <ComboboxHybrid
                           id="region"
                           value={form.region}
                           onChange={(v) => update({ region: v })}
                           options={regions}
-                          placeholder={t({
-                            ko: "선택 또는 입력",
-                            en: "Select or enter",
-                          })}
+                          placeholder={t("charter-reservation.reservation-detail-panel.selectOrEnter")}
                           className="h-9"
                         />
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="passengerCount" className="text-sm">
-                          {t({ ko: "탑승객 수", en: "Passenger Count" })}
+                          {t("charter-reservation.reservation-detail-panel.passengerCount")}
                         </Label>
                         <Input
                           id="passengerCount"
@@ -1326,7 +1234,7 @@ export function ReservationDetailPanel({
                   {/* Memo */}
                   <div className="rounded-lg border p-3 space-y-3 bg-card">
                     <h3 className="text-sm font-semibold text-foreground">
-                      {t({ ko: "메모", en: "Memo" })}
+                      {t("charter-reservation.reservation-detail-panel.memo")}
                     </h3>
                     <FormGrid cols={2} gap="sm">
                       <Textarea
@@ -1362,33 +1270,24 @@ export function ReservationDetailPanel({
                         )}
                       />
                       <h3 className="text-sm font-semibold text-foreground">
-                        {t({
-                          ko: "운항 스케줄 추가",
-                          en: "Add Operation Schedule",
-                        })}
+                        {t("charter-reservation.reservation-detail-panel.addOperationSchedule")}
                       </h3>
                     </button>
                     {isAddFormOpen ? (
                       <div id="add-schedule-form-body" className="space-y-3">
                         {isCreating ? (
                           <p className="text-xs text-muted-foreground mt-2">
-                            {t({
-                              ko: "전세 운송 저장 시 아래 임시 스케줄이 함께 생성됩니다.",
-                              en: "The draft schedules below will be created together when the charter is saved.",
-                            })}
+                            {t("charter-reservation.reservation-detail-panel.theDraftSchedulesBelow")}
                           </p>
                         ) : (
                           <p className="text-xs text-muted-foreground mt-2">
-                            {t({
-                              ko: `이 전세 운송 계약에 연결된 운항 스케줄만 표시됩니다 (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} 범위).`,
-                              en: `Only flight schedules linked to this charter are shown (${detail?.startDate ?? "-"} ~ ${detail?.endDate ?? "-"} range).`,
-                            })}
+                            {t("charter-reservation.reservation-detail-panel.onlyFlightSchedulesLinked", { p: detail?.startDate ?? "-", p2: detail?.endDate ?? "-" })}
                           </p>
                         )}
                         <FormGrid cols={2} gap="sm">
                           <div className="space-y-1.5">
                             <Label className="text-sm">
-                              {t({ ko: "항공기 *", en: "Aircraft *" })}
+                              {t("charter-reservation.reservation-detail-panel.aircraft")}
                             </Label>
                             <AircraftCombobox
                               value={scheduleForm.aircraftId}
@@ -1403,10 +1302,7 @@ export function ReservationDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-sm">
-                              {t({
-                                ko: `운항일${recurWeekdays.length === 0 ? " *" : ""}`,
-                                en: `Flight Date${recurWeekdays.length === 0 ? " *" : ""}`,
-                              })}
+                              {t("charter-reservation.reservation-detail-panel.flightDateP", { p: recurWeekdays.length === 0 ? " *" : "" })}
                             </Label>
                             <DatePickerHybrid
                               value={scheduleForm.flightDate}
@@ -1424,10 +1320,7 @@ export function ReservationDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-sm">
-                              {t({
-                                ko: "출발 헬리포트 *",
-                                en: "Departure Heliport *",
-                              })}
+                              {t("charter-reservation.reservation-detail-panel.departureHeliport")}
                             </Label>
                             <HeliportCombobox
                               value={scheduleForm.departureHeliportId}
@@ -1442,10 +1335,7 @@ export function ReservationDetailPanel({
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-sm">
-                              {t({
-                                ko: "도착 헬리포트 *",
-                                en: "Arrival Heliport *",
-                              })}
+                              {t("charter-reservation.reservation-detail-panel.arrivalHeliport")}
                             </Label>
                             <HeliportCombobox
                               value={scheduleForm.arrivalHeliportId}
@@ -1486,7 +1376,7 @@ export function ReservationDetailPanel({
                           </div>
                           <div className="space-y-1.5 col-span-full">
                             <Label className="text-sm">
-                              {t({ ko: "콜사인", en: "Callsign" })}
+                              {t("charter-reservation.reservation-detail-panel.callsign")}
                             </Label>
                             <Input
                               value={scheduleForm.callsign}
@@ -1501,7 +1391,7 @@ export function ReservationDetailPanel({
                           </div>
                           <div className="space-y-1.5 col-span-full">
                             <Label className="text-sm">
-                              {t({ ko: "스케줄 메모", en: "Schedule Memo" })}
+                              {t("charter-reservation.reservation-detail-panel.scheduleMemo")}
                             </Label>
                             <Textarea
                               value={scheduleForm.memo}
@@ -1517,12 +1407,9 @@ export function ReservationDetailPanel({
                           </div>
                           <div className="space-y-1.5 col-span-full">
                             <Label className="text-sm">
-                              {t({ ko: "반복", en: "Recurrence" })}{" "}
+                              {t("charter-reservation.reservation-detail-panel.recurrence")}{" "}
                               <span className="text-muted-foreground text-xs font-normal">
-                                {t({
-                                  ko: "(정기편: 선택 시 Flight Date 무시)",
-                                  en: "(Recurring: Flight Date is ignored when selected)",
-                                })}
+                                {t("charter-reservation.reservation-detail-panel.recurringFlightDateIs")}
                               </span>
                             </Label>
                             <div className="flex gap-3 flex-wrap">
@@ -1551,10 +1438,7 @@ export function ReservationDetailPanel({
                             </div>
                             {recurWeekdays.length > 0 ? (
                               <p className="text-xs text-muted-foreground">
-                                {t({
-                                  ko: `전세 운송 기간 ${scheduleDateMin || "-"} ~ ${scheduleDateMax || "-"} 내 선택 요일의 모든 날짜에 스케줄이 생성됩니다.`,
-                                  en: `Schedules will be created for all dates matching the selected weekdays within ${scheduleDateMin || "-"} ~ ${scheduleDateMax || "-"}.`,
-                                })}
+                                {t("charter-reservation.reservation-detail-panel.schedulesWillBeCreated", { p: scheduleDateMin || "-", p2: scheduleDateMax || "-" })}
                               </p>
                             ) : null}
                           </div>
@@ -1571,21 +1455,15 @@ export function ReservationDetailPanel({
                             <>
                               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                               {addProgress
-                                ? t({
-                                    ko: `생성 중… ${addProgress.current}/${addProgress.total}`,
-                                    en: `Creating… ${addProgress.current}/${addProgress.total}`,
-                                  })
-                                : t({ ko: "생성 중…", en: "Creating…" })}
+                                ? t("charter-reservation.reservation-detail-panel.creatingCurrentTotal", { current: addProgress.current, total: addProgress.total })
+                                : t("charter-reservation.reservation-detail-panel.creating")}
                             </>
                           ) : (
                             <>
                               <Plus className="mr-1.5 h-3.5 w-3.5" />
                               {recurWeekdays.length > 0
-                                ? t({
-                                    ko: "정기편 스케줄 추가",
-                                    en: "Add Recurring Schedules",
-                                  })
-                                : t({ ko: "스케줄 추가", en: "Add Schedule" })}
+                                ? t("charter-reservation.reservation-detail-panel.addRecurringSchedules")
+                                : t("charter-reservation.reservation-detail-panel.addSchedule")}
                             </>
                           )}
                         </Button>
@@ -1599,10 +1477,7 @@ export function ReservationDetailPanel({
                       /* 펼침 상태: 우측 끝 작은 숨기기 버튼 */
                       <div className="flex items-center justify-end gap-2 px-0.5">
                         <span className="text-xs text-muted-foreground">
-                          {t({
-                            ko: `지난 스케줄 ${pastCount}건 표시 중`,
-                            en: `Showing ${pastCount} past schedule${pastCount === 1 ? "" : "s"}`,
-                          })}
+                          {t("charter-reservation.reservation-detail-panel.showingPastcountPastSchedule", { pastCount, p: pastCount === 1 ? "" : "s" })}
                         </span>
                         <Button
                           type="button"
@@ -1614,7 +1489,7 @@ export function ReservationDetailPanel({
                           aria-pressed={showPast}
                         >
                           <EyeOff className="mr-1.5 h-3.5 w-3.5" />
-                          {t({ ko: "숨기기", en: "Hide" })}
+                          {t("charter-reservation.reservation-detail-panel.hide")}
                         </Button>
                       </div>
                     ) : (
@@ -1631,13 +1506,10 @@ export function ReservationDetailPanel({
                       >
                         <EyeOff className="h-4 w-4 text-warning shrink-0" />
                         <span className="flex-1 text-xs font-medium text-warning">
-                          {t({
-                            ko: `지난 스케줄 ${pastCount}건이 숨겨져 있습니다`,
-                            en: `${pastCount} past schedule${pastCount === 1 ? "" : "s"} hidden`,
-                          })}
+                          {t("charter-reservation.reservation-detail-panel.pastcountPastScheduleP", { pastCount, p: pastCount === 1 ? "" : "s" })}
                         </span>
                         <span className="text-xs font-semibold text-warning shrink-0 underline underline-offset-2">
-                          {t({ ko: "모두 보기", en: "Show all" })}
+                          {t("charter-reservation.reservation-detail-panel.showAll")}
                         </span>
                       </button>
                     )
@@ -1660,25 +1532,25 @@ export function ReservationDetailPanel({
                           <thead className="bg-muted/50 border-b border-border">
                             <tr>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                                {t({ ko: "운항일", en: "Date" })}
+                                {t("charter-reservation.reservation-detail-panel.date")}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                                {t({ ko: "노선", en: "Route" })}
+                                {t("charter-reservation.reservation-detail-panel.route")}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                                {t({ ko: "기체", en: "Aircraft" })}
+                                {t("charter-reservation.reservation-detail-panel.aircraft_2")}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                                {t({ ko: "기장", en: "PIC" })}
+                                {t("charter-reservation.reservation-detail-panel.pic")}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                                {t({ ko: "부기장", en: "SIC" })}
+                                {t("charter-reservation.reservation-detail-panel.sic")}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
                                 {t(L.status)}
                               </th>
                               <th className="px-3 py-2 text-center font-semibold text-muted-foreground whitespace-nowrap">
-                                {t({ ko: "액션", en: "Actions" })}
+                                {t("charter-reservation.reservation-detail-panel.actions")}
                               </th>
                             </tr>
                           </thead>
@@ -1829,7 +1701,7 @@ export function ReservationDetailPanel({
                                         variant="outline"
                                         className="bg-muted text-muted-foreground border-border text-xs shrink-0"
                                       >
-                                        {t({ ko: "지남", en: "Past" })}
+                                        {t("charter-reservation.reservation-detail-panel.past")}
                                       </Badge>
                                     ) : null}
                                   </div>
@@ -1851,7 +1723,7 @@ export function ReservationDetailPanel({
                                             "noopener,noreferrer",
                                           );
                                         }}
-                                        aria-label="Open in Schedule page"
+                                        aria-label={t("charter-reservation.reservation-detail-panel.openInSchedulePage")}
                                         data-testid={`schedule-row-open-${row.scheduleId}`}
                                       >
                                         <ExternalLink className="h-3.5 w-3.5" />
@@ -1935,27 +1807,27 @@ export function ReservationDetailPanel({
                   <TabsContent value="system" className="mt-0 space-y-4">
                     <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                       <h3 className="text-sm font-semibold text-foreground">
-                        {t({ ko: "시스템 정보", en: "System Info" })}
+                        {t("charter-reservation.reservation-detail-panel.systemInfo")}
                       </h3>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         <dt className="text-muted-foreground">
-                          {t({ ko: "ID", en: "ID" })}
+                          {t("charter-reservation.reservation-detail-panel.id")}
                         </dt>
                         <dd className="font-mono break-all">
                           {detail.id ?? "-"}
                         </dd>
                         <dt className="text-muted-foreground">
-                          {t({ ko: "계약 번호", en: "Contract No" })}
+                          {t("charter-reservation.reservation-detail-panel.contractNo")}
                         </dt>
                         <dd className="font-mono">
                           {detail.contractNo ?? "-"}
                         </dd>
                         <dt className="text-muted-foreground">
-                          {t({ ko: "계약 유형", en: "Contract Type" })}
+                          {t("charter-reservation.reservation-detail-panel.contractType")}
                         </dt>
                         <dd>{detail.contractType ?? "-"}</dd>
                         <dt className="text-muted-foreground">
-                          {t({ ko: "등록자", en: "Created By" })}
+                          {t("charter-reservation.reservation-detail-panel.createdBy")}
                         </dt>
                         <dd>{detail.createdBy ?? "-"}</dd>
                         <dt className="text-muted-foreground">
@@ -2000,12 +1872,12 @@ export function ReservationDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("charter-reservation.reservation-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "전세 운송 저장", en: "Save Charter" })}
+                {t("charter-reservation.reservation-detail-panel.saveCharter")}
               </>
             )}
           </Button>

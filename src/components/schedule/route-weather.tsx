@@ -142,7 +142,7 @@ export function RouteWeatherChip({
     level: ImpactLevel;
   }[] = [
     {
-      name: t({ ko: "풍속", en: "Wind" }),
+      name: t("schedule.route-weather.wind"),
       value: (
         <span className="flex items-center gap-1">
           <ArrowUp
@@ -161,7 +161,7 @@ export function RouteWeatherChip({
       level: windSpeedLevel(wx.windSpeed),
     },
     {
-      name: t({ ko: "돌풍", en: "Gust" }),
+      name: t("schedule.route-weather.gust"),
       value: (
         <span>
           {/* km/h 를 돌풍값 바로 뒤에 두어 스프레드(+N)와 변환값 혼동 방지 */}
@@ -177,7 +177,7 @@ export function RouteWeatherChip({
     ...(comp
       ? [
           {
-            name: t({ ko: "측풍", en: "X-wind" }),
+            name: t("schedule.route-weather.xWind"),
             value: (
               <span>
                 {Math.round(comp.crosswind)}
@@ -192,12 +192,12 @@ export function RouteWeatherChip({
         ]
       : []),
     {
-      name: t({ ko: "강수", en: "Precip" }),
+      name: t("schedule.route-weather.precip"),
       value: `${wx.precipitation.toFixed(1)}mm`,
       level: precipLevel(wx.precipitation),
     },
     {
-      name: t({ ko: "기온", en: "Temp" }),
+      name: t("schedule.route-weather.temp"),
       value: `${wx.temperature.toFixed(1)}℃`,
       level: tempLevel(wx.temperature, wx.precipitation),
     },
@@ -340,7 +340,7 @@ function ForecastTrack({
       ref={trackRef}
       role="slider"
       tabIndex={0}
-      aria-label={t({ ko: "예보 시각", en: "Forecast hour" })}
+      aria-label={t("schedule.route-weather.forecastHour")}
       aria-valuemin={0}
       aria-valuemax={23}
       aria-valuenow={hour}
@@ -412,7 +412,7 @@ export function RouteForecastTimeBar({
         <div className="flex items-center gap-1.5 whitespace-nowrap text-xs">
           <Clock className="h-3.5 w-3.5 text-primary" />
           <span className="text-muted-foreground">
-            {t({ ko: "예보", en: "Forecast" })}
+            {t("schedule.route-weather.forecast")}
           </span>
           <span className="font-mono font-semibold tabular-nums">
             {date} {pad(hour)}:00
@@ -422,19 +422,16 @@ export function RouteForecastTimeBar({
             {loading && (
               <span className="flex items-center gap-1 text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                {t({ ko: "갱신 중", en: "Updating" })}
+                {t("schedule.route-weather.updating")}
               </span>
             )}
             {!loading && error && (
               <span
                 className="flex items-center gap-0.5 text-warning" // rate-limit 경고 → warning
-                title={t({
-                  ko: "기상 데이터 일시 제한(요청 한도). 잠시 후 다시 시도됩니다.",
-                  en: "Weather data rate-limited. Will retry shortly.",
-                })}
+                title={t("schedule.route-weather.weatherDataRateLimited")}
               >
                 <AlertTriangle className="h-3 w-3" />
-                {t({ ko: "한도", en: "Limit" })}
+                {t("schedule.route-weather.limit")}
               </span>
             )}
           </span>
@@ -447,7 +444,7 @@ export function RouteForecastTimeBar({
           >
             <SelectTrigger
               className="h-7 w-fit shrink-0 gap-1 px-2 text-xs"
-              aria-label={t({ ko: "바람 고도", en: "Wind altitude" })}
+              aria-label={t("schedule.route-weather.windAltitude")}
             >
               <SelectValue />
             </SelectTrigger>
@@ -475,8 +472,8 @@ export function RouteForecastTimeBar({
           aria-pressed={playing}
           aria-label={
             playing
-              ? t({ ko: "일시정지", en: "Pause" })
-              : t({ ko: "재생", en: "Play" })
+              ? t("schedule.route-weather.pause")
+              : t("schedule.route-weather.play")
           }
         >
           {playing ? (
@@ -512,7 +509,7 @@ export function WindColorLegend({
   return (
     <div className="pointer-events-none flex flex-col gap-0.5 rounded-md border border-border bg-background/10 px-1.5 py-1 text-xs shadow-sm backdrop-blur-sm">
       <span className="font-medium text-muted-foreground leading-none">
-        {t({ ko: "바람 kt", en: "Wind kt" })}
+        {t("schedule.route-weather.windKt")}
       </span>
       {rows.map((b) => (
         <span key={b.label} className="flex items-center gap-1 leading-none">
@@ -535,7 +532,7 @@ export function PrecipColorLegend({ bands }: { bands: PrecipBand[] }) {
   return (
     <div className="pointer-events-none flex flex-col gap-0.5 rounded-md border border-border bg-background/10 px-1.5 py-1 text-xs shadow-sm backdrop-blur-sm">
       <span className="font-medium leading-none text-muted-foreground">
-        {t({ ko: "강수 mm/h", en: "Rain mm/h" })}
+        {t("schedule.route-weather.rainMmH")}
       </span>
       {rows.map((b) => (
         <span key={b.label} className="flex items-center gap-1 leading-none">
@@ -573,7 +570,7 @@ export function FlightImpactCriteria({
           type="button"
           variant="secondary"
           size="icon"
-          aria-label={t({ ko: "판정 기준", en: "Impact criteria" })}
+          aria-label={t("schedule.route-weather.impactCriteria")}
           className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
         >
           <Info className="h-4 w-4" />
@@ -591,13 +588,13 @@ export function FlightImpactCriteria({
         )}
       >
         <p className="mb-1.5 font-semibold">
-          {t({ ko: "운항 영향 판정 기준", en: "Operational impact criteria" })}
+          {t("schedule.route-weather.operationalImpactCriteria")}
         </p>
         <table className="border-collapse">
           <thead>
             <tr className="text-muted-foreground">
               <th className="pb-1 pr-2 text-center font-medium">
-                {t({ ko: "항목", en: "Factor" })}
+                {t("schedule.route-weather.factor")}
               </th>
               <th className="px-1.5 pb-1 font-medium">
                 {head("ok", "bg-success")}       {/* 판정 dot: ok → success */}
@@ -621,10 +618,7 @@ export function FlightImpactCriteria({
                       <TooltipTrigger asChild>
                         <button
                           type="button"
-                          aria-label={t({
-                            ko: `${t(c.label)} 임계값 근거 보기`,
-                            en: `View source for ${t(c.label)}`,
-                          })}
+                          aria-label={t("schedule.route-weather.viewSourceForP", { p: t(c.label) })}
                           className="inline-flex items-center justify-center rounded text-muted-foreground opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         >
                           <Info className="h-3 w-3" />
@@ -642,16 +636,15 @@ export function FlightImpactCriteria({
                 </td>
                 <td className="px-1.5 text-center">{c.ok}</td>
                 <td className="px-1.5 text-center">{c.caution}</td>
-                <td className="px-1.5 text-center">{c.warn}</td>
+                <td className="px-1.5 text-center">
+                  {typeof c.warn === "string" ? c.warn : t(c.warn)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
         <p className="mt-2 max-w-[20rem] text-muted-foreground">
-          {t({
-            ko: "참고용 자동 판정 — 최종 운항 판단은 PIC/디스패처 책임. 공식 항공기상(METAR/TAF) 아님.",
-            en: "Advisory only — final go/no-go is the PIC/dispatcher's responsibility. Not official aviation weather.",
-          })}
+          {t("schedule.route-weather.advisoryOnlyFinalGo")}
         </p>
       </PopoverContent>
     </Popover>
@@ -694,7 +687,7 @@ function StationWeatherText({
         {q.isLoading ? (
           <span className="inline-flex items-center gap-1 text-muted-foreground">
             <Loader2 className="h-3 w-3 animate-spin" />
-            {t({ ko: "조회 중", en: "Loading" })}
+            {t("schedule.route-weather.loading")}
           </span>
         ) : raw ? (
           <span className="whitespace-pre-wrap break-words font-mono leading-snug">
@@ -702,7 +695,7 @@ function StationWeatherText({
           </span>
         ) : (
           <span className="text-muted-foreground">
-            {t({ ko: "정보 없음", en: "No data" })}
+            {t("schedule.route-weather.noData")}
             {reason && (
               <span className="mt-0.5 block break-words text-xs leading-snug text-warning">
                 {reason}
@@ -738,7 +731,7 @@ function AipSourceHealthBlock({ enabled }: { enabled: boolean }) {
     return (
       <p className="inline-flex items-center gap-1 border-t border-border/50 pt-2 text-muted-foreground">
         <Loader2 className="h-3 w-3 animate-spin" />
-        {t({ ko: "수집원 상태 확인 중", en: "Checking sources" })}
+        {t("schedule.route-weather.checkingSources")}
       </p>
     );
   }
@@ -747,7 +740,7 @@ function AipSourceHealthBlock({ enabled }: { enabled: boolean }) {
   return (
     <div className="space-y-1 border-t border-border/50 pt-2">
       <p className="font-semibold">
-        {t({ ko: "수집원 상태", en: "Source status" })}
+        {t("schedule.route-weather.sourceStatus")}
       </p>
       {sources.map((s, i) => (
         <div key={s.source ?? i} className="flex items-center gap-1.5">
@@ -788,7 +781,7 @@ export function RouteMetarTaf({
           type="button"
           variant="secondary"
           size="icon"
-          aria-label={t({ ko: "METAR/TAF 원문", en: "METAR/TAF report" })}
+          aria-label={t("schedule.route-weather.metarTafReport")}
           className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
         >
           <ScrollText className="h-4 w-4" />
@@ -804,17 +797,14 @@ export function RouteMetarTaf({
         )}
       >
         <p className="font-semibold">
-          {t({ ko: "관측·예보 원문 (METAR/TAF)", en: "Observation & forecast (METAR/TAF)" })}
+          {t("schedule.route-weather.observationForecastMetarTaf")}
         </p>
         {stations.map((s) => (
           <StationWeatherText key={s.code} station={s} enabled={open} />
         ))}
         <AipSourceHealthBlock enabled={open} />
         <p className="max-w-[22rem] text-muted-foreground">
-          {t({
-            ko: "출처: 기상청(KMA) 항공기상. 공항 코드 기준 최신 관측/예보 원문.",
-            en: "Source: KMA aviation weather. Latest raw report by airport code.",
-          })}
+          {t("schedule.route-weather.sourceKmaAviationWeather")}
         </p>
       </PopoverContent>
     </Popover>
@@ -855,18 +845,18 @@ function StationNotamList({
         {!q.isLoading && (
           <span className="ml-auto rounded bg-muted px-1.5 text-xs font-normal text-muted-foreground">
             {items.length}
-            {t({ ko: "건", en: "" })}
+            {t("schedule.route-weather.text")}
           </span>
         )}
       </p>
       {q.isLoading ? (
         <span className="inline-flex items-center gap-1 text-muted-foreground">
           <Loader2 className="h-3 w-3 animate-spin" />
-          {t({ ko: "조회 중", en: "Loading" })}
+          {t("schedule.route-weather.loading")}
         </span>
       ) : items.length === 0 ? (
         <span className="text-muted-foreground">
-          {t({ ko: "정보 없음", en: "No data" })}
+          {t("schedule.route-weather.noData")}
         </span>
       ) : (
         <ul className="space-y-2">
@@ -935,10 +925,7 @@ export function RouteNotam({
           type="button"
           variant="secondary"
           size="icon"
-          aria-label={t({
-            ko: "출발·도착 NOTAM 목록",
-            en: "Dep/Arr NOTAM list",
-          })}
+          aria-label={t("schedule.route-weather.depArrNotamList")}
           className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
         >
           <Megaphone className="h-4 w-4" />
@@ -962,7 +949,7 @@ export function RouteNotam({
         )}
       >
         <p className="mb-1.5 font-semibold">
-          {t({ ko: "출발·도착 NOTAM 목록", en: "Dep/Arr NOTAM list" })}
+          {t("schedule.route-weather.depArrNotamList")}
         </p>
         <ScrollArea className="pr-3 [&>[data-slot=scroll-area-viewport]]:max-h-72">
           <div className="space-y-2">
@@ -977,10 +964,7 @@ export function RouteNotam({
           </div>
         </ScrollArea>
         <p className="mt-2 text-muted-foreground">
-          {t({
-            ko: "출처: 항공정보(AIS) NOTAM. 출발·도착 공항 기준. 수집 범위 2026-06-26 이후 약 39일치·14개 공항(PERM 누락 가능). 참고용 — 공식 브리핑 대체 아님.",
-            en: "Source: AIS NOTAM by departure/arrival airport. Coverage ~39 days since 2026-06-26, 14 airports (PERM may be missing). Advisory — not an official briefing.",
-          })}
+          {t("schedule.route-weather.sourceAisNotamBy")}
         </p>
         <Button
           asChild
@@ -990,7 +974,7 @@ export function RouteNotam({
           onClick={() => setOpen(false)}
         >
           <Link href="/notam">
-            {t({ ko: "NOTAM 전체 보기", en: "View all NOTAMs" })}
+            {t("schedule.route-weather.viewAllNotams")}
             <ArrowRight className="ml-1 h-3 w-3" />
           </Link>
         </Button>
@@ -1083,9 +1067,9 @@ export function RouteImpactMatrix({
       )}
     >
       <p className="mb-1 font-semibold">
-        {t({ ko: "운항 영향", en: "Impact" })}{" "}
+        {t("schedule.route-weather.impact")}{" "}
         <span className="font-normal text-muted-foreground">
-          ({t({ ko: "참고", en: "advisory" })})
+          ({t("schedule.route-weather.advisory")})
         </span>
       </p>
       <table className="border-collapse">
@@ -1130,7 +1114,7 @@ export function RouteImpactMatrix({
           ))}
           <tr className="border-t border-border/50">
             <td className="pr-2 text-center font-sans font-medium">
-              {t({ ko: "종합", en: "Overall" })}
+              {t("schedule.route-weather.overall")}
             </td>
             {points.map((p) => {
               const o = overallOf(p.wx);

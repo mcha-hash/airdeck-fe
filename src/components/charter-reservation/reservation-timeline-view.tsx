@@ -1,5 +1,7 @@
 "use client";
 
+import { LOCALE_BY_LANG } from "@/lib/i18n";
+import type { Lang, TFn } from "@/lib/i18n";
 import * as React from "react";
 import Link from "@/components/common/link";
 import {
@@ -44,42 +46,8 @@ import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { Reservation } from "@/services/reservation";
 
-// §3 월 레이블 — 브라우저 로케일 의존 대신 명시적 배열
-const MONTH_LABELS_KO = [
-  "1월",
-  "2월",
-  "3월",
-  "4월",
-  "5월",
-  "6월",
-  "7월",
-  "8월",
-  "9월",
-  "10월",
-  "11월",
-  "12월",
-];
-const MONTH_LABELS_EN = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
 // 분기 경계 월 인덱스 (4월·7월·10월)
 const QUARTER_BOUNDARY = new Set([3, 6, 9]);
-
-// 요일 레이블 — 호버 툴팁 날짜 옆 표기. getDay() 0=일.
-const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
-const WEEKDAY_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** 운항 틱 호버 시 편별로 펼치는 상세. page.tsx 가 Schedule 에서 추출해 채운다. */
 export type ScheduleFlightDetail = {
@@ -163,11 +131,15 @@ function findScrollContainer(el: HTMLElement): HTMLElement | null {
 function DayFlightsTooltipContent({
   tick,
   t,
+  lang,
 }: {
   tick: ScheduleDayTick;
-  t: (m: { ko: string; en: string }) => string;
+  t: TFn;
+  lang: Lang;
 }) {
-  const dow = parseISO(tick.date).getDay();
+  const weekday = parseISO(tick.date).toLocaleDateString(LOCALE_BY_LANG[lang], {
+    weekday: "short",
+  });
   const flights = tick.flights ?? [];
   return (
     <div className="space-y-1.5 min-w-[210px] max-w-[300px]">
@@ -176,14 +148,16 @@ function DayFlightsTooltipContent({
         <p className="font-mono text-xs font-semibold tabular-nums text-foreground">
           {tick.date}
           <span className="ml-1 font-sans text-muted-foreground">
-            ({t({ ko: WEEKDAY_KO[dow], en: WEEKDAY_EN[dow] })})
+            ({weekday})
           </span>
         </p>
         <span className="text-xs text-muted-foreground shrink-0">
-          {t({
-            ko: `${tick.count}편`,
-            en: `${tick.count} flight${tick.count === 1 ? "" : "s"}`,
-          })}
+          {t(
+            tick.count === 1
+              ? "charter-reservation.reservation-timeline-view.flightCountOne"
+              : "charter-reservation.reservation-timeline-view.flightCountOther",
+            { count: tick.count }
+          )}
         </span>
       </div>
 
@@ -211,7 +185,11 @@ function DayFlightsTooltipContent({
                           ? "text-destructive"
                           : "text-warning",
                       )}
-                      aria-label={f.missingPic ? "기장 미배정" : "부기장 미배정"}
+                      aria-label={t(
+                        f.missingPic
+                          ? "charter-reservation.reservation-timeline-view.picUnassigned"
+                          : "charter-reservation.reservation-timeline-view.sicUnassigned"
+                      )}
                     />
                   ) : (
                     <span
@@ -246,10 +224,7 @@ function DayFlightsTooltipContent({
                     rowClass,
                     "group cursor-pointer hover:bg-accent transition-colors",
                   )}
-                  title={t({
-                    ko: "스케줄 상세로 이동",
-                    en: "Open schedule detail",
-                  })}
+                  title={t("charter-reservation.reservation-timeline-view.openScheduleDetail")}
                 >
                   {inner}
                 </Link>
@@ -276,7 +251,7 @@ export function ReservationTimelineView({
   scheduleDatesMap = {},
   nextFlightDateMap = {},
 }: ReservationTimelineViewProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [year, setYear] = React.useState<number>(new Date().getFullYear());
   const [sortBy, setSortBy] = React.useState<
     "startDate" | "contractNo" | "company"
@@ -466,7 +441,7 @@ export function ReservationTimelineView({
       {/* 헤더 액션 행 — [h3] [올해] [<] [year display] [>] ··· [Sort Select] */}
       <div className="flex items-center gap-2 flex-wrap">
         <h3 className="hidden md:block text-sm font-semibold">
-          {t({ ko: "타임라인 범위", en: "Timeline Range" })}
+          {t("charter-reservation.reservation-timeline-view.timelineRange")}
         </h3>
 
         <div className="flex items-center gap-1 ml-2">
@@ -478,14 +453,14 @@ export function ReservationTimelineView({
             disabled={isCurrentYear}
             onClick={() => setYear(currentYear)}
           >
-            {t({ ko: "올해", en: "This year" })}
+            {t("charter-reservation.reservation-timeline-view.thisYear")}
           </Button>
           <Button
             variant="outline"
             size="sm"
             className="h-8 w-8 p-0"
             onClick={() => setYear((y) => y - 1)}
-            aria-label={t({ ko: "이전 연도", en: "Previous year" })}
+            aria-label={t("charter-reservation.reservation-timeline-view.previousYear")}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -505,7 +480,7 @@ export function ReservationTimelineView({
             size="sm"
             className="h-8 w-8 p-0"
             onClick={() => setYear((y) => y + 1)}
-            aria-label={t({ ko: "다음 연도", en: "Next year" })}
+            aria-label={t("charter-reservation.reservation-timeline-view.nextYear")}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -517,27 +492,24 @@ export function ReservationTimelineView({
             onValueChange={(v) =>
               setSortBy(v as "startDate" | "contractNo" | "company")
             }
-            aria-label={t({
-              ko: "전세 운송 정렬 기준",
-              en: "Sort charters by",
-            })}
+            aria-label={t("charter-reservation.reservation-timeline-view.sortChartersBy")}
           >
             <SelectTrigger
               className="h-8 text-xs font-medium w-[140px]"
-              title={t({ ko: "전세 운송 정렬 기준", en: "Sort charters by" })}
+              title={t("charter-reservation.reservation-timeline-view.sortChartersBy")}
             >
               <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="startDate">
-                {t({ ko: "시작일순", en: "Start Date" })}
+                {t("charter-reservation.reservation-timeline-view.startDate")}
               </SelectItem>
               <SelectItem value="contractNo">
-                {t({ ko: "계약번호순", en: "Contract No" })}
+                {t("charter-reservation.reservation-timeline-view.contractNo")}
               </SelectItem>
               <SelectItem value="company">
-                {t({ ko: "회사순", en: "Company" })}
+                {t("charter-reservation.reservation-timeline-view.company")}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -550,16 +522,10 @@ export function ReservationTimelineView({
           <div className="text-center text-muted-foreground">
             <GanttChartSquare className="h-12 w-12 mx-auto mb-3 opacity-20" />
             <p className="text-sm font-medium">
-              {t({
-                ko: `${year}년에 표시할 전세 운송이 없습니다`,
-                en: `No charters to show for ${year}`,
-              })}
+              {t("charter-reservation.reservation-timeline-view.noChartersToShow", { year })}
             </p>
             <p className="text-xs">
-              {t({
-                ko: "다른 연도를 선택하거나 필터를 조정해보세요",
-                en: "Try a different year or adjust filters",
-              })}
+              {t("charter-reservation.reservation-timeline-view.tryADifferentYear")}
             </p>
           </div>
         </Card>
@@ -578,7 +544,7 @@ export function ReservationTimelineView({
           {/* 헤더 행 */}
           <div className="bg-muted/50 border-b border-border sticky top-0 z-20 flex items-center px-3 py-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t({ ko: "전세 운송", en: "Charter" })}
+              {t("charter-reservation.reservation-timeline-view.charter")}
             </span>
           </div>
           {months.map((monthDate) => {
@@ -593,10 +559,7 @@ export function ReservationTimelineView({
                 )}
               >
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t({
-                    ko: MONTH_LABELS_KO[monthIdx],
-                    en: MONTH_LABELS_EN[monthIdx],
-                  })}
+                  {monthDate.toLocaleDateString(LOCALE_BY_LANG[lang], { month: "short" })}
                 </span>
               </div>
             );
@@ -710,7 +673,7 @@ export function ReservationTimelineView({
                         onClick={() => onSelect(r)}
                         onDoubleClick={() => setZoomTarget(isZoomed ? null : r)}
                         aria-label={
-                          r.contractNo ?? t({ ko: "전세 운송", en: "Charter" })
+                          r.contractNo ?? t("charter-reservation.reservation-timeline-view.charter")
                         }
                       >
                         {barDays > 14 ? (
@@ -765,7 +728,7 @@ export function ReservationTimelineView({
                       <div className="space-y-1">
                         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                           <Calendar className="h-3.5 w-3.5" />
-                          {t({ ko: "기간", en: "Period" })}
+                          {t("charter-reservation.reservation-timeline-view.period")}
                         </span>
                         <div className="font-mono text-xs tabular-nums text-foreground">
                           {rawStart} ~ {rawEnd}
@@ -775,10 +738,11 @@ export function ReservationTimelineView({
                             {durationDays}
                           </span>
                           <span className="text-muted-foreground ml-1">
-                            {t({
-                              ko: "일",
-                              en: durationDays === 1 ? "day" : "days",
-                            })}
+                            {t(
+                              durationDays === 1
+                                ? "charter-reservation.reservation-timeline-view.dayOne"
+                                : "charter-reservation.reservation-timeline-view.dayOther"
+                            )}
                           </span>
                         </div>
                       </div>
@@ -803,7 +767,7 @@ export function ReservationTimelineView({
                                   <span className="tabular-nums font-semibold text-foreground">
                                     {r.passengerCount}
                                   </span>
-                                  <span>{t({ ko: "명", en: "pax" })}</span>
+                                  <span>{t("charter-reservation.reservation-timeline-view.pax")}</span>
                                 </div>
                               )}
                               {typeof scheduleCount === "number" && (
@@ -812,14 +776,14 @@ export function ReservationTimelineView({
                                   <span className="tabular-nums font-semibold text-foreground">
                                     {scheduleCount}
                                   </span>
-                                  <span>{t({ ko: "편", en: "segs" })}</span>
+                                  <span>{t("charter-reservation.reservation-timeline-view.segs")}</span>
                                 </div>
                               )}
                               {nextFlightDate && (
                                 <div className="col-span-2 flex items-center gap-1.5 text-muted-foreground">
                                   <CalendarClock className="h-3.5 w-3.5 shrink-0" />
                                   <span>
-                                    {t({ ko: "다음 운항", en: "Next Flight" })}
+                                    {t("charter-reservation.reservation-timeline-view.nextFlight")}
                                   </span>
                                   <span className="ml-auto font-mono tabular-nums text-foreground">
                                     {nextFlightDate}
@@ -866,7 +830,7 @@ export function ReservationTimelineView({
                               hideArrow
                               className="bg-popover text-popover-foreground border border-border shadow-md rounded-md p-2.5"
                             >
-                              <DayFlightsTooltipContent tick={tk} t={t} />
+                              <DayFlightsTooltipContent tick={tk} t={t} lang={lang} />
                             </TooltipContent>
                           </Tooltip>
                         );
@@ -893,10 +857,7 @@ export function ReservationTimelineView({
                       }}
                       data-testid="reservation-zoom-overlay"
                       role="region"
-                      aria-label={t({
-                        ko: `${r.contractNo ?? "전세 운송"} 확대 보기`,
-                        en: `${r.contractNo ?? "Charter"} zoom view`,
-                      })}
+                      aria-label={t("charter-reservation.reservation-timeline-view.p2ZoomView", { contract: r.contractNo ?? t("charter-reservation.reservation-timeline-view.charter") })}
                     >
                       {/* 헤더 1행 — 계약번호 + 회사 + 상태/목적 배지 */}
                       <div className="flex items-center justify-between gap-2">
@@ -928,7 +889,7 @@ export function ReservationTimelineView({
                           size="icon"
                           className="h-7 w-7 shrink-0"
                           onClick={() => setZoomTarget(null)}
-                          aria-label={t({ ko: "닫기", en: "Close" })}
+                          aria-label={t("charter-reservation.reservation-timeline-view.close")}
                         >
                           <X className="h-4 w-4" />
                         </Button>
@@ -942,7 +903,7 @@ export function ReservationTimelineView({
                             <span className="tabular-nums font-semibold text-foreground">
                               {r.passengerCount}
                             </span>
-                            {t({ ko: "명", en: "pax" })}
+                            {t("charter-reservation.reservation-timeline-view.pax")}
                           </span>
                         )}
                         {typeof scheduleCount === "number" && (
@@ -951,7 +912,7 @@ export function ReservationTimelineView({
                             <span className="tabular-nums font-semibold text-foreground">
                               {scheduleFilteredCount ?? 0}/{scheduleCount}
                             </span>
-                            {t({ ko: "편", en: "segs" })}
+                            {t("charter-reservation.reservation-timeline-view.segs")}
                           </span>
                         )}
                         {nextFlightDate && (
@@ -975,7 +936,7 @@ export function ReservationTimelineView({
                             setZoomTarget(null);
                           }}
                         >
-                          {t({ ko: "상세 보기", en: "Details" })}
+                          {t("charter-reservation.reservation-timeline-view.details")}
                         </Button>
                       </div>
 
@@ -991,10 +952,11 @@ export function ReservationTimelineView({
                               <span className="font-semibold tabular-nums">
                                 {durationDays}
                               </span>{" "}
-                              {t({
-                                ko: "일",
-                                en: durationDays === 1 ? "day" : "days",
-                              })}
+                              {t(
+                              durationDays === 1
+                                ? "charter-reservation.reservation-timeline-view.dayOne"
+                                : "charter-reservation.reservation-timeline-view.dayOther"
+                            )}
                             </span>
                           </div>
                           <span className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -1016,10 +978,7 @@ export function ReservationTimelineView({
                               ? "overflow-x-auto scrollbar-thin-themed"
                               : "overflow-x-hidden",
                           )}
-                          aria-label={t({
-                            ko: "운항 일정 스트립. 마우스 휠로 확대/축소",
-                            en: "Flight schedule strip. Scroll to zoom",
-                          })}
+                          aria-label={t("charter-reservation.reservation-timeline-view.flightScheduleStripScroll")}
                         >
                           <div
                             className="relative h-full"
@@ -1053,10 +1012,7 @@ export function ReservationTimelineView({
                                     <div
                                       className="absolute top-0 bottom-0 w-0.5 -translate-x-1/2 bg-red-500 shadow-[0_0_0_1px_rgba(255,255,255,0.6)] z-[5]"
                                       style={{ left: `${pct}%` }}
-                                      aria-label={t({
-                                        ko: "오늘",
-                                        en: "Today",
-                                      })}
+                                      aria-label={t("charter-reservation.reservation-timeline-view.today")}
                                     />
                                   </TooltipTrigger>
                                   <TooltipContent
@@ -1065,7 +1021,7 @@ export function ReservationTimelineView({
                                     className="bg-popover text-popover-foreground border border-border shadow-md rounded-md px-2.5 py-1.5"
                                   >
                                     <p className="text-xs font-medium text-foreground">
-                                      {t({ ko: "오늘", en: "Today" })}
+                                      {t("charter-reservation.reservation-timeline-view.today")}
                                     </p>
                                   </TooltipContent>
                                 </Tooltip>
@@ -1106,6 +1062,7 @@ export function ReservationTimelineView({
                                       <DayFlightsTooltipContent
                                         tick={tk}
                                         t={t}
+                                        lang={lang}
                                       />
                                     </TooltipContent>
                                   </Tooltip>
@@ -1119,10 +1076,7 @@ export function ReservationTimelineView({
                         {/* 줌 컨트롤 행 — 힌트 텍스트 + 배율 표시 + 리셋 버튼 */}
                         <div className="flex items-center justify-between gap-2 pt-0.5">
                           <span className="text-xs text-muted-foreground">
-                            {t({
-                              ko: "마우스 휠로 확대/축소",
-                              en: "Scroll to zoom",
-                            })}
+                            {t("charter-reservation.reservation-timeline-view.scrollToZoom")}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -1135,10 +1089,7 @@ export function ReservationTimelineView({
                                 size="icon"
                                 className="h-6 w-6"
                                 onClick={() => setZoom(1)}
-                                aria-label={t({
-                                  ko: "축소 복귀",
-                                  en: "Reset zoom",
-                                })}
+                                aria-label={t("charter-reservation.reservation-timeline-view.resetZoom")}
                               >
                                 <RotateCcw className="h-3 w-3" />
                               </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import type { ReactNode } from "react";
 import Link from "@/components/common/link";
 import { usePathname } from "@/lib/navigation";
@@ -61,7 +62,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import { BrandMark } from "@/components/common/brand-mark";
 
 // 한영 번역 맵 타입
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
 type NavItemChild = {
   title: LangMap;
@@ -78,226 +79,226 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   {
-    title: { ko: "대시보드", en: "Dashboard" },
+    title: { key: "layout.app-lnb.title" },
     href: "/dashboard",
     icon: <LayoutDashboard className="w-5 h-5" />,
   },
   {
-    title: { ko: "전세 운송", en: "Charter" },
+    title: { key: "layout.app-lnb.title_2" },
     href: "/charter-reservation",
     icon: <Calendar className="w-5 h-5" />,
   },
   {
-    title: { ko: "운항 스케줄", en: "Operational Schedule" },
+    title: { key: "layout.app-lnb.title_3" },
     href: "/schedule",
     icon: <CalendarClock className="w-5 h-5" />,
   },
   {
-    title: { ko: "기단 스케줄", en: "Fleet Schedule" },
+    title: { key: "layout.app-lnb.title_4" },
     href: "/fleet-schedule",
     icon: <Kanban className="w-5 h-5" />,
   },
   {
-    title: { ko: "승무원 스케줄", en: "Crew Schedule" },
+    title: { key: "layout.app-lnb.title_5" },
     href: "/crew-schedule",
     icon: <UserCheck className="w-5 h-5" />,
   },
   {
-    title: { ko: "항공고시보 (NOTAM)", en: "NOTAM" },
+    title: { key: "layout.app-lnb.title_6" },
     href: "/notam",
     icon: <Megaphone className="w-5 h-5" />,
   },
   {
-    title: { ko: "리소스", en: "Resource" },
+    title: { key: "layout.app-lnb.title_7" },
     href: "/resource/clients",
     icon: <Package className="w-5 h-5" />,
     children: [
       {
-        title: { ko: "거래처", en: "Clients" },
+        title: { key: "layout.app-lnb.title_8" },
         href: "/resource/clients",
         icon: <Building2 className="h-4 w-4" />,
       },
       {
-        title: { ko: "크루", en: "Crew" },
+        title: { key: "layout.app-lnb.title_9" },
         href: "/resource/crew",
         icon: <IdCard className="h-4 w-4" />,
       },
       {
-        title: { ko: "기체", en: "Fleet" },
+        title: { key: "layout.app-lnb.title_10" },
         href: "/resource/fleet",
         icon: <Helicopter className="h-4 w-4" />,
       },
       {
-        title: { ko: "헬리포트", en: "Heliports" },
+        title: { key: "layout.app-lnb.title_11" },
         href: "/resource/heliports",
         icon: <MapPin className="h-4 w-4" />,
       },
       {
-        title: { ko: "이착륙장 허가", en: "Landing Clearances" },
+        title: { key: "layout.app-lnb.title_12" },
         href: "/resource/heliport-clearances",
         icon: <ClipboardCheck className="h-4 w-4" />,
       },
       {
-        title: { ko: "웨이포인트", en: "Waypoints" },
+        title: { key: "layout.app-lnb.title_13" },
         href: "/resource/waypoints",
         icon: <Waypoints className="h-4 w-4" />,
       },
       {
-        title: { ko: "군 허가", en: "Military Permits" },
+        title: { key: "layout.app-lnb.title_14" },
         href: "/resource/military-permits",
         icon: <ShieldCheck className="h-4 w-4" />,
       },
       {
-        title: { ko: "운항 허가", en: "Ops Clearances" },
+        title: { key: "layout.app-lnb.title_15" },
         href: "/resource/ops-clearances",
         icon: <FileCheck className="h-4 w-4" />,
       },
       {
-        title: { ko: "승객", en: "Passengers" },
+        title: { key: "layout.app-lnb.title_16" },
         href: "/resource/passengers",
         icon: <PersonStanding className="h-4 w-4" />,
       },
       {
-        title: { ko: "VIP 유형", en: "VIP Types" },
+        title: { key: "layout.app-lnb.title_17" },
         href: "/resource/vip-types",
         icon: <Crown className="h-4 w-4" />,
       },
       {
-        title: { ko: "연료 기본값", en: "Fuel Defaults" },
+        title: { key: "layout.app-lnb.title_18" },
         href: "/resource/fuel-defaults",
         icon: <Fuel className="h-4 w-4" />,
       },
     ],
   },
   {
-    title: { ko: "문서", en: "Documentation" },
+    title: { key: "layout.app-lnb.title_19" },
     href: "/documentation/management",
     icon: <FileText className="w-5 h-5" />,
     children: [
       {
-        title: { ko: "운항일지", en: "Daily Flight Log" },
+        title: { key: "layout.app-lnb.title_20" },
         href: "/documentation/daily-flight-log",
         icon: <ClipboardList className="h-4 w-4" />,
       },
       {
-        title: { ko: "운항 FPL", en: "Operational FPL" },
+        title: { key: "layout.app-lnb.title_21" },
         href: "/documentation/operational-fpl",
         icon: <SquareChartGantt className="h-4 w-4" />,
       },
       {
-        title: { ko: "중량/평형", en: "W&B" },
+        title: { key: "layout.app-lnb.title_22" },
         href: "/documentation/wb",
         icon: <Scale className="h-4 w-4" />,
       },
       {
-        title: { ko: "브리핑 시트", en: "Briefing Sheet" },
+        title: { key: "layout.app-lnb.title_23" },
         href: "/documentation/briefing",
         icon: <ClipboardPen className="h-4 w-4" />,
       },
       {
-        title: { ko: "로그북", en: "Logbook" },
+        title: { key: "layout.app-lnb.title_24" },
         href: "/documentation/logbook",
         icon: <Notebook className="h-4 w-4" />,
       },
       {
-        title: { ko: "감항증명서", en: "Airworthiness Cert." },
+        title: { key: "layout.app-lnb.title_25" },
         href: "/documentation/airworthiness-certificate",
         icon: <ShieldCheck className="h-4 w-4" />,
       },
       {
-        title: { ko: "운용한계지정서", en: "Operating Limitations" },
+        title: { key: "layout.app-lnb.title_26" },
         href: "/documentation/operating-limitations",
         icon: <Gauge className="h-4 w-4" />,
       },
       {
-        title: { ko: "소음증명서", en: "Noise Cert." },
+        title: { key: "layout.app-lnb.title_27" },
         href: "/documentation/noise-certificate",
         icon: <Volume2 className="h-4 w-4" />,
       },
       {
-        title: { ko: "등록증명서", en: "Registration Cert." },
+        title: { key: "layout.app-lnb.title_28" },
         href: "/documentation/registration-certificate",
         icon: <FileBadge className="h-4 w-4" />,
       },
       {
-        title: { ko: "무선국 허가증", en: "Radio Station License" },
+        title: { key: "layout.app-lnb.title_29" },
         href: "/documentation/radio-station-license",
         icon: <RadioTower className="h-4 w-4" />,
       },
       {
-        title: { ko: "탑승객 명단", en: "Passenger Manifest" },
+        title: { key: "layout.app-lnb.title_30" },
         href: "/documentation/passenger-manifest",
         icon: <UsersRound className="h-4 w-4" />,
       },
       {
-        title: { ko: "이착륙 허가", en: "Takeoff/Landing Permit" },
+        title: { key: "layout.app-lnb.title_31" },
         href: "/documentation/takeoff-landing-permit",
         icon: <Ticket className="h-4 w-4" />,
       },
       {
-        title: { ko: "장외 이착륙장 허가", en: "Off-Airport Landing Permit" },
+        title: { key: "layout.app-lnb.title_32" },
         href: "/documentation/off-airport-landing-permit",
         icon: <MapPinCheck className="h-4 w-4" />,
       },
       {
-        title: { ko: "비행 경험 증명", en: "Flight Experience Cert." },
+        title: { key: "layout.app-lnb.title_33" },
         href: "/documentation/flight-experience-certificate",
         icon: <Award className="h-4 w-4" />,
       },
       {
-        title: { ko: "비행 경력 증명", en: "Flight Career Cert." },
+        title: { key: "layout.app-lnb.title_34" },
         href: "/documentation/flight-career-certificate",
         icon: <Scroll className="h-4 w-4" />,
       },
       {
-        title: { ko: "비행 경험 보유", en: "Flight Experience Retention" },
+        title: { key: "layout.app-lnb.title_35" },
         href: "/documentation/flight-experience-retention",
         icon: <BadgeCheck className="h-4 w-4" />,
       },
       {
-        title: { ko: "문서 관리", en: "Document Management" },
+        title: { key: "layout.app-lnb.title_36" },
         href: "/documentation/management",
         icon: <BookMarked className="h-4 w-4" />,
       },
     ],
   },
   {
-    title: { ko: "이벤트 로그", en: "Event Logs" },
+    title: { key: "layout.app-lnb.title_37" },
     href: "/event-logs",
     icon: <History className="w-5 h-5" />,
   },
   {
-    title: { ko: "트랜잭션 로그", en: "Transaction Logs" },
+    title: { key: "layout.app-lnb.title_38" },
     href: "/transaction-logs",
     icon: <Activity className="w-5 h-5" />,
   },
   {
-    title: { ko: "설정", en: "Settings" },
+    title: { key: "layout.app-lnb.title_39" },
     href: "/setting/system",
     icon: <Settings className="w-5 h-5" />,
     children: [
       {
-        title: { ko: "사용자", en: "Users" },
+        title: { key: "layout.app-lnb.title_40" },
         href: "/setting/users",
         icon: <Users className="h-4 w-4" />,
       },
       {
-        title: { ko: "역할 및 권한", en: "Roles & Permissions" },
+        title: { key: "layout.app-lnb.title_41" },
         href: "/setting/roles",
         icon: <KeyRound className="h-4 w-4" />,
       },
       {
-        title: { ko: "시스템 설정", en: "System Settings" },
+        title: { key: "layout.app-lnb.title_42" },
         href: "/setting/system",
         icon: <SlidersHorizontal className="h-4 w-4" />,
       },
       {
-        title: { ko: "사용자 설정", en: "User Settings" },
+        title: { key: "layout.app-lnb.title_43" },
         href: "/setting/user-settings",
         icon: <UserCog className="h-4 w-4" />,
       },
       {
-        title: { ko: "세션 모니터링", en: "Sessions" },
+        title: { key: "layout.app-lnb.title_44" },
         href: "/setting/sessions",
         icon: <MonitorDot className="h-4 w-4" />,
       },
@@ -337,7 +338,7 @@ export function AppLNB() {
       <SidebarHeader className="border-b border-border h-16">
         <Link
           href="/dashboard"
-          aria-label="Go to dashboard"
+          aria-label={t("layout.app-lnb.goToDashboard")}
           className="flex h-12 items-center gap-3 px-6 whitespace-nowrap transition-opacity hover:opacity-80"
         >
           <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">

@@ -38,7 +38,7 @@ export function PreviousOfpPicker({ draft, ofpId, onPick, disabled }: Props) {
           data-testid="ofp-load-previous-button"
         >
           <History className="mr-1.5 h-4 w-4" />
-          {t({ ko: "이전 OFP 불러오기", en: "Load previous OFP" })}
+          {t("schedule.previous-ofp-picker.loadPreviousOfp")}
           <ChevronDown className="ml-1 h-3.5 w-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
@@ -71,7 +71,7 @@ function CandidateList({ draft, ofpId, onPick }: Omit<Props, "disabled">) {
   if (recentQuery.isError) {
     return (
       <p className="text-xs text-destructive px-2 py-1">
-        {t({ ko: "목록을 불러오지 못했습니다.", en: "Failed to load the list." })}
+        {t("schedule.previous-ofp-picker.failedToLoadThe")}
       </p>
     );
   }
@@ -81,20 +81,14 @@ function CandidateList({ draft, ofpId, onPick }: Omit<Props, "disabled">) {
   if (candidates.length === 0) {
     return (
       <p className="text-xs text-muted-foreground px-2 py-1">
-        {t({
-          ko: "구간 순서가 같은 이전 OFP가 없습니다.",
-          en: "No previous OFP with the same sectors.",
-        })}
+        {t("schedule.previous-ofp-picker.noPreviousOfpWith")}
       </p>
     );
   }
   return (
     <>
       <p className="text-xs text-muted-foreground px-2 py-1">
-        {t({
-          ko: "거리·급유·운항고도·GS·TAXI를 복사합니다. 승객·화물·지상온도는 그대로 둡니다.",
-          en: "Copies distance, fuel, altitude, GS and taxi. Passengers, cargo and ground temp are kept.",
-        })}
+        {t("schedule.previous-ofp-picker.copiesDistanceFuelAltitude")}
       </p>
       {candidates.map((o) => {
         const legs = o.legs ?? [];
@@ -116,10 +110,7 @@ function CandidateList({ draft, ofpId, onPick }: Omit<Props, "disabled">) {
               </span>
             </div>
             <p className="mt-0.5 truncate text-muted-foreground">
-              {t({
-                ko: `거리 ${totalNm} NM · 급유 ${legs.map((l) => l.refuelKg ?? 0).join("/")} kg`,
-                en: `Distance ${totalNm} NM · Fuel ${legs.map((l) => l.refuelKg ?? 0).join("/")} kg`,
-              })}
+              {t("schedule.previous-ofp-picker.distanceTotalnmNmFuel", { totalNm, p: legs.map((l) => l.refuelKg ?? 0).join("/") })}
             </p>
           </button>
         );

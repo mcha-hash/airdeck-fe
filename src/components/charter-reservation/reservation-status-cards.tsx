@@ -62,7 +62,7 @@ export function ReservationStatusCards({
       <div className="flex-1 min-w-0 rounded-lg border border-border bg-card overflow-x-auto scrollbar-thin-themed flex">
         {total === 0 ? (
           <div className="flex-1 flex items-center justify-center text-xs text-muted-foreground">
-            {t({ ko: "전세 운송 없음", en: "No charters" })}
+            {t("charter-reservation.reservation-status-cards.noCharters")}
           </div>
         ) : (
           reservationStatuses
@@ -141,7 +141,7 @@ export function ReservationStatusCards({
           data-testid="status-count-all"
         >
           <span className="text-muted-foreground mr-1.5">
-            {t({ ko: "전체", en: "Total" })}
+            {t("charter-reservation.reservation-status-cards.total")}
           </span>
           <span className="tabular-nums">{total}</span>
         </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import {
   ExternalLink,
   MapPin,
@@ -12,9 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/layout/language-provider";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
 
-const TITLE: LangMap = { ko: "외부 운항 도구", en: "External Tools" };
+const TITLE: LangMap = { key: "dashboard.quick-action-panel.title" };
 
 interface ExternalAction {
   label: string;
@@ -28,31 +29,31 @@ interface ExternalAction {
 const ACTIONS: ExternalAction[] = [
   {
     label: "AMO",
-    hint: { ko: "통합 항공정보", en: "Aviation Info Portal" },
+    hint: { key: "dashboard.quick-action-panel.hint" },
     href: "https://global.amo.go.kr/index.do",
     icon: Plane,
   },
   {
     label: "Flightradar24",
-    hint: { ko: "실시간 항공편 추적", en: "Live flight tracking" },
+    hint: { key: "dashboard.quick-action-panel.hint_2" },
     href: "https://www.flightradar24.com/37.26,127.05/17",
     icon: Radar,
   },
   {
     label: "UBIKAIS",
-    hint: { ko: "산림항공 정보", en: "Forest aviation" },
+    hint: { key: "dashboard.quick-action-panel.hint_3" },
     href: "https://ubikais.fois.go.kr:8030/common/login?systemId=sysUbikais",
     icon: TreePine,
   },
   {
     label: "Spidertracks",
-    hint: { ko: "위성 위치 추적", en: "Satellite tracking" },
+    hint: { key: "dashboard.quick-action-panel.hint_4" },
     href: "https://app.spidertracks.io/login",
     icon: MapPin,
   },
   {
     label: "SkyTrac",
-    hint: { ko: "위성 통신·추적", en: "Satellite comm/tracking" },
+    hint: { key: "dashboard.quick-action-panel.hint_5" },
     href: "https://skyweb.skytrac.ca/Login.aspx?security=ssl",
     icon: Satellite,
   },

@@ -23,21 +23,22 @@ import { useTheme } from "@/components/layout/theme-provider";
 import { usePermissions } from "@/hooks/use-permissions";
 import type { Waypoint, WaypointRequest } from "@/services/waypoint";
 import { L } from "@/lib/i18n/common";
+import type { MessageKey } from "@/lib/i18n";
 
 const MAPBOX_ACCESS_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
 const DEFAULT_LAT = 37.5665;
 const DEFAULT_LNG = 126.978;
 
-const MAP_STYLES = [
-  { id: "streets", label: "Streets", url: "mapbox://styles/mapbox/streets-v12" },
+const MAP_STYLES: { id: string; label: MessageKey; url: string }[] = [
+  { id: "streets", label: "resource.waypoints.waypoints-detail-panel.mapStyleStreets", url: "mapbox://styles/mapbox/streets-v12" },
   {
     id: "satellite",
-    label: "Satellite",
+    label: "resource.waypoints.waypoints-detail-panel.mapStyleSatellite",
     url: "mapbox://styles/mapbox/satellite-streets-v12",
   },
-  { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
-  { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
+  { id: "light", label: "resource.waypoints.waypoints-detail-panel.mapStyleLight", url: "mapbox://styles/mapbox/light-v11" },
+  { id: "dark", label: "resource.waypoints.waypoints-detail-panel.mapStyleDark", url: "mapbox://styles/mapbox/dark-v11" },
 ];
 
 // 앱 테마 연동 기본 스타일 (라이트→light / 다크→dark) — schedule RouteMap 과 동일.
@@ -114,7 +115,7 @@ export function WaypointsDetailPanel({
   );
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [mapError, setMapError] = React.useState<string | null>(null);
+  const [mapError, setMapError] = React.useState<MessageKey | null>(null);
   const [currentStyle, setCurrentStyle] = React.useState(
     theme === "dark" ? STYLE_DARK : STYLE_LIGHT
   );
@@ -159,9 +160,7 @@ export function WaypointsDetailPanel({
     if (!mapContainer || mapRef.current) return;
 
     if (!MAPBOX_ACCESS_TOKEN) {
-      setMapError(
-        "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 환경변수가 설정되지 않았습니다."
-      );
+      setMapError("resource.waypoints.waypoints-detail-panel.mapboxTokenMissing");
       return;
     }
 
@@ -235,7 +234,7 @@ export function WaypointsDetailPanel({
         };
       } catch (err) {
         console.error("Mapbox Init Error:", err);
-        setMapError("Failed to load map");
+        setMapError("resource.waypoints.waypoints-detail-panel.failedToLoadMap");
       }
     })();
 
@@ -338,27 +337,27 @@ export function WaypointsDetailPanel({
 
     const nextErrors: FormErrors = {};
     if (!formData.waypointCode?.trim()) {
-      nextErrors.waypointCode = t({ ko: "필수 항목입니다.", en: "This field is required." });
+      nextErrors.waypointCode = t("resource.waypoints.waypoints-detail-panel.thisFieldIsRequired");
     }
     if (!formData.waypointName?.trim()) {
-      nextErrors.waypointName = t({ ko: "필수 항목입니다.", en: "This field is required." });
+      nextErrors.waypointName = t("resource.waypoints.waypoints-detail-panel.thisFieldIsRequired");
     }
     if (
       typeof formData.latitude === "number" &&
       (formData.latitude < -90 || formData.latitude > 90)
     ) {
-      nextErrors.latitude = t({ ko: "위도는 -90~90 범위여야 합니다.", en: "Latitude must be between -90 and 90." });
+      nextErrors.latitude = t("resource.waypoints.waypoints-detail-panel.latitudeMustBeBetween");
     }
     if (
       typeof formData.longitude === "number" &&
       (formData.longitude < -180 || formData.longitude > 180)
     ) {
-      nextErrors.longitude = t({ ko: "경도는 -180~180 범위여야 합니다.", en: "Longitude must be between -180 and 180." });
+      nextErrors.longitude = t("resource.waypoints.waypoints-detail-panel.longitudeMustBeBetween");
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error(t({ ko: "필수 항목을 입력해주세요.", en: "Please fill required fields." }));
+      toast.error(t("resource.waypoints.waypoints-detail-panel.pleaseFillRequiredFields"));
       return;
     }
 
@@ -371,11 +370,8 @@ export function WaypointsDetailPanel({
       <ConfirmationModal
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={t({ ko: "웨이포인트 삭제", en: "Delete Waypoint" })}
-        description={t({
-          ko: "이 웨이포인트를 삭제하시겠습니까?",
-          en: "Are you sure you want to delete this waypoint?",
-        })}
+        title={t("resource.waypoints.waypoints-detail-panel.deleteWaypoint")}
+        description={t("resource.waypoints.waypoints-detail-panel.areYouSureYou")}
         type="danger"
         confirmText={t(L.delete)}
         onConfirm={async () => {
@@ -390,13 +386,13 @@ export function WaypointsDetailPanel({
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <MapPin className="h-5 w-5 text-primary" />
             {isCreating
-              ? t({ ko: "신규 웨이포인트", en: "New Waypoint" })
-              : t({ ko: "웨이포인트 수정", en: "Edit Waypoint" })}
+              ? t("resource.waypoints.waypoints-detail-panel.newWaypoint")
+              : t("resource.waypoints.waypoints-detail-panel.editWaypoint")}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isCreating
-              ? t({ ko: "웨이포인트 신규 등록", en: "Register new waypoint" })
-              : `Code: ${waypoint?.waypointCode ?? "-"}`}
+              ? t("resource.waypoints.waypoints-detail-panel.registerNewWaypoint")
+              : t("resource.waypoints.waypoints-detail-panel.codeValue", { code: waypoint?.waypointCode ?? "-" })}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -438,11 +434,11 @@ export function WaypointsDetailPanel({
               )}
             >
               <TabsTrigger value="info">
-                {t({ ko: "기본 정보", en: "Info" })}
+                {t("resource.waypoints.waypoints-detail-panel.info")}
               </TabsTrigger>
               {!isCreating ? (
                 <TabsTrigger value="system">
-                  {t({ ko: "시스템", en: "System" })}
+                  {t("resource.waypoints.waypoints-detail-panel.system")}
                 </TabsTrigger>
               ) : null}
             </TabsList>
@@ -455,7 +451,7 @@ export function WaypointsDetailPanel({
               <TabsContent value="info" className="mt-0 space-y-4">
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "식별 정보", en: "Identification" })}
+                    {t("resource.waypoints.waypoints-detail-panel.identification")}
                   </h3>
                   <div className="grid gap-3 grid-cols-2">
                     {/* waypointCode — 신규: 입력 가능 / 수정: disabled */}
@@ -467,7 +463,7 @@ export function WaypointsDetailPanel({
                           errors.waypointCode && "text-destructive"
                         )}
                       >
-                        {t({ ko: "웨이포인트 코드 *", en: "Waypoint Code *" })}
+                        {t("resource.waypoints.waypoints-detail-panel.waypointCode")}
                       </Label>
                       <Input
                         id="waypointCode"
@@ -482,7 +478,7 @@ export function WaypointsDetailPanel({
                           errors.waypointCode &&
                             "border-destructive focus-visible:ring-destructive/50"
                         )}
-                        placeholder="e.g. WP-001"
+                        placeholder={t("resource.waypoints.waypoints-detail-panel.eGWp001")}
                       />
                       {errors.waypointCode ? (
                         <p className="text-destructive text-xs">
@@ -500,7 +496,7 @@ export function WaypointsDetailPanel({
                           errors.waypointName && "text-destructive"
                         )}
                       >
-                        {t({ ko: "웨이포인트 이름 *", en: "Waypoint Name *" })}
+                        {t("resource.waypoints.waypoints-detail-panel.waypointName")}
                       </Label>
                       <Input
                         id="waypointName"
@@ -513,7 +509,7 @@ export function WaypointsDetailPanel({
                           errors.waypointName &&
                             "border-destructive focus-visible:ring-destructive/50"
                         )}
-                        placeholder="e.g. AGUDA"
+                        placeholder={t("resource.waypoints.waypoints-detail-panel.eGAguda")}
                       />
                       {errors.waypointName ? (
                         <p className="text-destructive text-xs">
@@ -527,7 +523,7 @@ export function WaypointsDetailPanel({
                 {/* 좌표 */}
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold">
-                    {t({ ko: "좌표 (선택)", en: "Coordinates (optional)" })}
+                    {t("resource.waypoints.waypoints-detail-panel.coordinatesOptional")}
                   </h3>
                   <div className="grid gap-3 grid-cols-2">
                     <div className="space-y-1.5">
@@ -538,7 +534,7 @@ export function WaypointsDetailPanel({
                           errors.latitude && "text-destructive"
                         )}
                       >
-                        {t({ ko: "위도 (−90 ~ 90)", en: "Latitude (−90 ~ 90)" })}
+                        {t("resource.waypoints.waypoints-detail-panel.latitude9090")}
                       </Label>
                       <Input
                         id="latitude"
@@ -560,7 +556,7 @@ export function WaypointsDetailPanel({
                           errors.latitude &&
                             "border-destructive focus-visible:ring-destructive/50"
                         )}
-                        placeholder="e.g. 37.5535"
+                        placeholder={t("resource.waypoints.waypoints-detail-panel.eG375535")}
                       />
                       {errors.latitude ? (
                         <p className="text-destructive text-xs">
@@ -577,7 +573,7 @@ export function WaypointsDetailPanel({
                           errors.longitude && "text-destructive"
                         )}
                       >
-                        {t({ ko: "경도 (−180 ~ 180)", en: "Longitude (−180 ~ 180)" })}
+                        {t("resource.waypoints.waypoints-detail-panel.longitude180180")}
                       </Label>
                       <Input
                         id="longitude"
@@ -599,7 +595,7 @@ export function WaypointsDetailPanel({
                           errors.longitude &&
                             "border-destructive focus-visible:ring-destructive/50"
                         )}
-                        placeholder="e.g. 126.7969"
+                        placeholder={t("resource.waypoints.waypoints-detail-panel.eG1267969")}
                       />
                       {errors.longitude ? (
                         <p className="text-destructive text-xs">
@@ -614,7 +610,7 @@ export function WaypointsDetailPanel({
                 <div className="rounded-lg border p-3 space-y-3 bg-card">
                   <h3 className="text-sm font-semibold flex items-center gap-2">
                     <Navigation className="h-4 w-4 text-primary" />
-                    {t({ ko: "지도 미리보기", en: "Map Preview" })}
+                    {t("resource.waypoints.waypoints-detail-panel.mapPreview")}
                   </h3>
 
                   <div
@@ -628,9 +624,9 @@ export function WaypointsDetailPanel({
                     {!mapError && (
                       <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
                         <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-background/10 px-2 py-1 font-mono text-xs text-muted-foreground shadow-sm backdrop-blur-sm">
-                          <span>{t({ ko: "줌", en: "Zoom" })} {view.zoom.toFixed(1)}</span>
+                          <span>{t("resource.waypoints.waypoints-detail-panel.zoom")} {view.zoom.toFixed(1)}</span>
                           <span className="text-border">|</span>
-                          <span>{t({ ko: "각도", en: "Tilt" })} {Math.round(view.pitch)}°</span>
+                          <span>{t("resource.waypoints.waypoints-detail-panel.tilt")} {Math.round(view.pitch)}°</span>
                         </div>
                       </div>
                     )}
@@ -645,14 +641,14 @@ export function WaypointsDetailPanel({
                           onClick={toggleFullscreen}
                           aria-label={
                             isFullscreen
-                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
-                              : t({ ko: "전체화면", en: "Fullscreen" })
+                              ? t("resource.waypoints.waypoints-detail-panel.exitFullscreen")
+                              : t("resource.waypoints.waypoints-detail-panel.fullscreen")
                           }
                           aria-pressed={isFullscreen}
                           title={
                             isFullscreen
-                              ? t({ ko: "전체화면 종료", en: "Exit fullscreen" })
-                              : t({ ko: "전체화면", en: "Fullscreen" })
+                              ? t("resource.waypoints.waypoints-detail-panel.exitFullscreen")
+                              : t("resource.waypoints.waypoints-detail-panel.fullscreen")
                           }
                           className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                         >
@@ -667,7 +663,7 @@ export function WaypointsDetailPanel({
                             <Button
                               variant="secondary"
                               size="icon"
-                              aria-label="Layers"
+                              aria-label={t("resource.waypoints.waypoints-detail-panel.layers")}
                               className="h-8 w-8 shadow-md bg-background/10 backdrop-blur-sm border border-border/50"
                             >
                               <Layers className="h-4 w-4" />
@@ -683,7 +679,7 @@ export function WaypointsDetailPanel({
                                 onClick={() => handleStyleChange(style)}
                                 className="text-xs flex justify-between items-center"
                               >
-                                {style.label}
+                                {t(style.label)}
                                 {currentStyle.id === style.id && (
                                   <Check className="h-3.5 w-3.5 text-primary" />
                                 )}
@@ -696,7 +692,7 @@ export function WaypointsDetailPanel({
 
                     {mapError ? (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/80 text-sm text-destructive">
-                        {mapError}
+                        {t(mapError)}
                       </div>
                     ) : null}
 
@@ -704,17 +700,14 @@ export function WaypointsDetailPanel({
                     <div
                       onPointerDown={onResizeStart}
                       className="absolute inset-x-0 bottom-0 z-20 flex h-3 cursor-ns-resize items-center justify-center"
-                      title={t({ ko: "드래그하여 높이 조절", en: "Drag to resize height" })}
+                      title={t("resource.waypoints.waypoints-detail-panel.dragToResizeHeight")}
                     >
                       <div className="h-1 w-10 rounded-full bg-foreground/30" />
                     </div>
                   </div>
 
                   <p className="text-xs text-muted-foreground italic text-center">
-                    {t({
-                      ko: "* 마커를 드래그하거나 지도를 클릭하면 좌표가 자동 동기화됩니다.",
-                      en: "* Drag the marker or click the map to auto-sync coordinates.",
-                    })}
+                    {t("resource.waypoints.waypoints-detail-panel.dragTheMarkerOr")}
                   </p>
                 </div>
               </TabsContent>
@@ -724,7 +717,7 @@ export function WaypointsDetailPanel({
                 <TabsContent value="system" className="mt-0 space-y-4">
                   <div className="rounded-lg border p-3 space-y-2 bg-muted/30">
                     <h3 className="text-sm font-semibold">
-                      {t({ ko: "시스템 정보", en: "System Info" })}
+                      {t("resource.waypoints.waypoints-detail-panel.systemInfo")}
                     </h3>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                       <dt className="text-muted-foreground">
@@ -766,12 +759,12 @@ export function WaypointsDetailPanel({
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t({ ko: "저장 중…", en: "Saving..." })}
+                {t("resource.waypoints.waypoints-detail-panel.saving")}
               </>
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                {t({ ko: "웨이포인트 저장", en: "Save Waypoint" })}
+                {t("resource.waypoints.waypoints-detail-panel.saveWaypoint")}
               </>
             )}
           </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import {
   Archive,
@@ -52,7 +53,10 @@ import { formatDateTimeByLang } from "@/lib/tz";
 import { ManagementCard } from "./management-card";
 import { L } from "@/lib/i18n/common";
 
-type LangMap = { ko: string; en: string };
+type LangMap = Msg;
+
+// 문구 참조의 키 문자열 — React key 용
+const msgKey = (m: Msg): string => (typeof m === "string" ? m : m.key);
 
 const PAGE_SIZE = 10;
 
@@ -184,13 +188,10 @@ export function ManagementListPanel() {
         <Card className="max-w-md p-6 text-center space-y-2">
           <ShieldAlert className="h-8 w-8 text-muted-foreground mx-auto" />
           <h2 className="text-sm font-semibold">
-            {t({ ko: "관리자 전용", en: "Administrator Only" })}
+            {t("documentation.management.management-list-panel.administratorOnly")}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {t({
-              ko: "휴지통·아카이브는 관리자(ADMIN) 권한이 필요합니다.",
-              en: "Trash & Archive require ADMIN role.",
-            })}
+            {t("documentation.management.management-list-panel.trashArchiveRequireAdmin")}
           </p>
         </Card>
       </div>
@@ -203,7 +204,7 @@ export function ManagementListPanel() {
     <div className="h-full min-h-0 flex flex-col p-4 gap-4 overflow-hidden @container bg-card/30">
       <div className="flex-none">
         <h2 className="text-xl font-bold tracking-tight">
-          {t({ ko: "문서 관리", en: "Documents Management" })}
+          {t("documentation.management.management-list-panel.documentsManagement")}
         </h2>
       </div>
 
@@ -216,11 +217,11 @@ export function ManagementListPanel() {
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="trash">
               <Trash2 className="mr-2 h-4 w-4" />
-              {t({ ko: "휴지통", en: "Trash" })}
+              {t("documentation.management.management-list-panel.trash")}
             </TabsTrigger>
             <TabsTrigger value="archive">
               <Archive className="mr-2 h-4 w-4" />
-              {t({ ko: "아카이브", en: "Archive" })}
+              {t("documentation.management.management-list-panel.archive")}
             </TabsTrigger>
           </TabsList>
         </div>
@@ -281,11 +282,11 @@ function TrashSection({
   const handleRestore = async (id: string) => {
     try {
       await restoreM.mutateAsync(id);
-      toast.success(t({ ko: "복원되었습니다.", en: "Restored." }));
+      toast.success(t("documentation.management.management-list-panel.restored"));
       if (selected?.doc.id === id && selected?.source === "trash")
         setSelected(null);
     } catch (err) {
-      toast.error(t({ ko: "복원 실패", en: "Failed to restore" }));
+      toast.error(t("documentation.management.management-list-panel.failedToRestore"));
       console.error(err);
     }
   };
@@ -294,12 +295,12 @@ function TrashSection({
     try {
       await archiveM.mutateAsync(id);
       toast.success(
-        t({ ko: "아카이브로 이동되었습니다.", en: "Moved to archive." })
+        t("documentation.management.management-list-panel.movedToArchive")
       );
       if (selected?.doc.id === id && selected?.source === "trash")
         setSelected(null);
     } catch (err) {
-      toast.error(t({ ko: "아카이브 실패", en: "Failed to archive" }));
+      toast.error(t("documentation.management.management-list-panel.failedToArchive"));
       console.error(err);
     }
   };
@@ -310,11 +311,11 @@ function TrashSection({
     setPurgeTargetId(null);
     try {
       await purgeM.mutateAsync(id);
-      toast.success(t({ ko: "영구 삭제되었습니다.", en: "Purged." }));
+      toast.success(t("documentation.management.management-list-panel.purged"));
       if (selected?.doc.id === id && selected?.source === "trash")
         setSelected(null);
     } catch (err) {
-      toast.error(t({ ko: "삭제 실패", en: "Failed to purge" }));
+      toast.error(t("documentation.management.management-list-panel.failedToPurge"));
       console.error(err);
     }
   };
@@ -322,11 +323,11 @@ function TrashSection({
   const handleEmptyTrash = async () => {
     try {
       await emptyM.mutateAsync();
-      toast.success(t({ ko: "휴지통이 비워졌습니다.", en: "Trash emptied." }));
+      toast.success(t("documentation.management.management-list-panel.trashEmptied"));
       // 휴지통 비우기 후 현재 선택 항목이 trash 면 초기화
       if (selected?.source === "trash") setSelected(null);
     } catch (err) {
-      toast.error(t({ ko: "실패", en: "Failed" }));
+      toast.error(t("documentation.management.management-list-panel.failed"));
       console.error(err);
     }
     setEmptyDialogOpen(false);
@@ -342,19 +343,19 @@ function TrashSection({
               summaryQuery.data
                 ? [
                     {
-                      label: { ko: "항목 수", en: "Items" },
+                      label: { key: "documentation.management.management-list-panel.label" },
                       value: summaryQuery.data.count ?? 0,
                     },
                     {
-                      label: { ko: "총 용량 (bytes)", en: "Total Bytes" },
+                      label: { key: "documentation.management.management-list-panel.label_2" },
                       value: summaryQuery.data.totalBytes ?? 0,
                     },
                     {
-                      label: { ko: "보관 기간(일)", en: "Retention Days" },
+                      label: { key: "documentation.management.management-list-panel.label_3" },
                       value: summaryQuery.data.retentionDays ?? "-",
                     },
                     {
-                      label: { ko: "다음 자동 삭제", en: "Next Purge" },
+                      label: { key: "documentation.management.management-list-panel.label_4" },
                       value: formatDateTimeByLang(
                         summaryQuery.data.nextPurgeAt,
                         lang
@@ -374,7 +375,7 @@ function TrashSection({
               onClick={() => setEmptyDialogOpen(true)}
             >
               <Trash2 className="mr-1 h-4 w-4" />
-              {t({ ko: "휴지통 비우기", en: "Empty Trash" })}
+              {t("documentation.management.management-list-panel.emptyTrash")}
             </Button>
             <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
           </div>
@@ -385,7 +386,7 @@ function TrashSection({
             onRetry={() => listQuery.refetch()}
             items={pagedItems}
             source="trash"
-            emptyMessage={{ ko: "휴지통이 비어 있습니다.", en: "Trash is empty." }}
+            emptyMessage={{ key: "documentation.management.management-list-panel.trashIsEmpty" }}
             viewMode={viewMode}
             onRestore={handleRestore}
             onArchive={handleArchive}
@@ -405,12 +406,9 @@ function TrashSection({
       <ConfirmationModal
         open={emptyDialogOpen}
         onOpenChange={setEmptyDialogOpen}
-        title={t({ ko: "휴지통 비우기", en: "Empty Trash" })}
-        description={t({
-          ko: "휴지통의 모든 항목이 영구 삭제됩니다. 복구할 수 없습니다.",
-          en: "All items in trash will be permanently deleted. This cannot be undone.",
-        })}
-        confirmText={t({ ko: "비우기", en: "Empty" })}
+        title={t("documentation.management.management-list-panel.emptyTrash")}
+        description={t("documentation.management.management-list-panel.allItemsInTrash")}
+        confirmText={t("documentation.management.management-list-panel.empty")}
         type="danger"
         onConfirm={handleEmptyTrash}
       />
@@ -420,11 +418,8 @@ function TrashSection({
         onOpenChange={(o) => {
           if (!o) setPurgeTargetId(null);
         }}
-        title={t({ ko: "영구 삭제", en: "Purge Permanently" })}
-        description={t({
-          ko: "이 항목이 영구 삭제됩니다. 복구할 수 없습니다.",
-          en: "This item will be permanently deleted. This cannot be undone.",
-        })}
+        title={t("documentation.management.management-list-panel.purgePermanently")}
+        description={t("documentation.management.management-list-panel.thisItemWillBe")}
         confirmText={t(L.delete)}
         type="danger"
         onConfirm={handlePurgeConfirm}
@@ -463,11 +458,11 @@ function ArchiveSection({
   const handleUnarchive = async (id: string) => {
     try {
       await unarchiveM.mutateAsync(id);
-      toast.success(t({ ko: "복원되었습니다.", en: "Restored." }));
+      toast.success(t("documentation.management.management-list-panel.restored"));
       if (selected?.doc.id === id && selected?.source === "archive")
         setSelected(null);
     } catch (err) {
-      toast.error(t({ ko: "복원 실패", en: "Failed to restore" }));
+      toast.error(t("documentation.management.management-list-panel.failedToRestore"));
       console.error(err);
     }
   };
@@ -481,22 +476,22 @@ function ArchiveSection({
             summaryQuery.data
               ? [
                   {
-                    label: { ko: "항목 수", en: "Items" },
+                    label: { key: "documentation.management.management-list-panel.label" },
                     value: summaryQuery.data.count ?? 0,
                   },
                   {
-                    label: { ko: "총 용량 (bytes)", en: "Total Bytes" },
+                    label: { key: "documentation.management.management-list-panel.label_2" },
                     value: summaryQuery.data.totalBytes ?? 0,
                   },
                   {
-                    label: { ko: "최초 보관", en: "Earliest" },
+                    label: { key: "documentation.management.management-list-panel.label_5" },
                     value: formatDateTimeByLang(
                       summaryQuery.data.earliestArchivedAt,
                       lang
                     ),
                   },
                   {
-                    label: { ko: "보관 정책", en: "Policy" },
+                    label: { key: "documentation.management.management-list-panel.label_6" },
                     value: summaryQuery.data.archivePolicy ?? "-",
                   },
                 ]
@@ -515,10 +510,7 @@ function ArchiveSection({
           onRetry={() => listQuery.refetch()}
           items={pagedItems}
           source="archive"
-          emptyMessage={{
-            ko: "아카이브가 비어 있습니다.",
-            en: "Archive is empty.",
-          }}
+          emptyMessage={{ key: "documentation.management.management-list-panel.archiveIsEmpty" }}
           viewMode={viewMode}
           onUnarchive={handleUnarchive}
         />
@@ -580,10 +572,7 @@ function DocDataGrid({
       <div className="text-center py-8 space-y-3">
         <ShieldAlert className="h-6 w-6 text-muted-foreground mx-auto" />
         <p className="text-sm text-muted-foreground">
-          {t({
-            ko: "목록을 불러올 수 없습니다. 서버 연동을 준비 중일 수 있습니다.",
-            en: "Could not load the list. The server may not be connected yet.",
-          })}
+          {t("documentation.management.management-list-panel.couldNotLoadThe")}
         </p>
         {onRetry && (
           <Button size="sm" variant="outline" onClick={onRetry}>
@@ -640,22 +629,22 @@ function DocDataGrid({
         <thead className="bg-muted/50 border-b border-border">
           <tr>
             <th className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs">
-              {t({ ko: "파일명", en: "Filename" })}
+              {t("documentation.management.management-list-panel.filename")}
             </th>
             <th className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs">
-              {t({ ko: "유형", en: "Type" })}
+              {t("documentation.management.management-list-panel.type")}
             </th>
             <th className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs">
               ID
             </th>
             <th className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs">
               {source === "trash"
-                ? t({ ko: "삭제 일시", en: "Deleted At" })
-                : t({ ko: "보관 일시", en: "Archived At" })}
+                ? t("documentation.management.management-list-panel.deletedAt")
+                : t("documentation.management.management-list-panel.archivedAt")}
             </th>
             <th
               className="px-3 py-2 text-center font-semibold text-muted-foreground text-xs w-28"
-              aria-label={t({ ko: "액션", en: "Actions" })}
+              aria-label={t("documentation.management.management-list-panel.actions")}
             />
           </tr>
         </thead>
@@ -710,7 +699,7 @@ function DocDataGrid({
                               e.stopPropagation();
                               onRestore(item.id ?? "");
                             }}
-                            title={t({ ko: "복원", en: "Restore" })}
+                            title={t("documentation.management.management-list-panel.restore")}
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
                           </Button>
@@ -724,10 +713,7 @@ function DocDataGrid({
                               e.stopPropagation();
                               onArchive(item.id ?? "");
                             }}
-                            title={t({
-                              ko: "아카이브로 이동",
-                              en: "Move to Archive",
-                            })}
+                            title={t("documentation.management.management-list-panel.moveToArchive")}
                           >
                             <Archive className="h-3.5 w-3.5" />
                           </Button>
@@ -741,7 +727,7 @@ function DocDataGrid({
                               e.stopPropagation();
                               onPurge(item.id ?? "");
                             }}
-                            title={t({ ko: "영구 삭제", en: "Purge" })}
+                            title={t("documentation.management.management-list-panel.purge")}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -757,7 +743,7 @@ function DocDataGrid({
                             e.stopPropagation();
                             onUnarchive(item.id ?? "");
                           }}
-                          title={t({ ko: "아카이브 복원", en: "Unarchive" })}
+                          title={t("documentation.management.management-list-panel.unarchive")}
                         >
                           <ArchiveRestore className="h-3.5 w-3.5" />
                         </Button>
@@ -792,7 +778,7 @@ function SummaryCard({
     <Card className="p-4">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {data.map((item) => (
-          <div key={item.label.en} className="space-y-1">
+          <div key={msgKey(item.label)} className="space-y-1">
             <p className="text-xs text-muted-foreground">{t(item.label)}</p>
             <p className="text-sm font-mono font-semibold">{item.value}</p>
           </div>

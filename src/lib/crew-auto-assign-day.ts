@@ -2,35 +2,22 @@ import type { Schedule, ScheduleCrew } from "@/services/schedule";
 import type { Crew } from "@/services/crew";
 import { computeCandidatesByRole, type CandidateInfo } from "@/lib/crew-candidates";
 import { collectTripLegs } from "@/lib/trip-legs";
-
-type LangMap = { ko: string; en: string };
+import type { Msg } from "@/lib/i18n";
 
 /** 이 자동배정이 다루는 좌석(mission) — C(기장)/F(부기장) 고정. */
 export const AUTO_ASSIGN_SEATS = ["C", "F"] as const;
 export type AutoAssignSeat = (typeof AUTO_ASSIGN_SEATS)[number];
 
 // 테스트에서 사유 종류를 구분해 검증할 수 있도록 export.
-export const NO_CANDIDATE_REASON: LangMap = {
-  ko: "배정 가능한 후보가 없습니다 (상태·자격·면허/신검 조건 불충족)",
-  en: "No eligible candidate (status, qualification, license/medical)",
-};
-export const HATECREW_EXHAUSTED_REASON: LangMap = {
-  ko: "당일 다른 편에 배정된 승무원과의 동승 금지(hatecrew) 충돌로 후보가 소진되었습니다",
-  en: "All remaining candidates conflict (hatecrew) with crew already assigned today",
-};
+export const NO_CANDIDATE_REASON: Msg = { key: "lib.crew-auto-assign-day.noCandidateReason" };
+export const HATECREW_EXHAUSTED_REASON: Msg = { key: "lib.crew-auto-assign-day.hatecrewExhaustedReason" };
 // 사용자가 수동으로 지정한 후보가 당일 다른 편(또는 같은 연결편의 다른 좌석)에 이미 확정된
 // 인원과 동승 금지(hatecrew) 관계일 때 — 자동배정과 달리 막지 않고 경고만 표시한다(사용자 의도 존중).
-export const OVERRIDE_HATECREW_WARNING: LangMap = {
-  ko: "수동 지정한 인원이 당일 다른 편에 배정된 승무원과 동승 금지(hatecrew) 관계입니다",
-  en: "This manually picked crew member conflicts (hatecrew) with someone already assigned today",
-};
+export const OVERRIDE_HATECREW_WARNING: Msg = { key: "lib.crew-auto-assign-day.overrideHatecrewWarning" };
 // 사용자가 수동으로 지정한 후보가 같은 유닛(트립) 내 다른 좌석에 이미 배정된 인원일 때 —
 // 자동 픽 경로는 pickedThisUnit 검사로 원천 차단되지만 override 는 사용자 의도 존중을 위해
 // 막지 않고 경고만 표시한다(한 사람이 같은 편의 기장·부기장을 동시에 맡을 수는 없다).
-export const OVERRIDE_DUPLICATE_SEAT_WARNING: LangMap = {
-  ko: "이미 이 편(트립)의 다른 좌석에 배정된 인원입니다",
-  en: "This crew member is already assigned to another seat on this flight (trip)",
-};
+export const OVERRIDE_DUPLICATE_SEAT_WARNING: Msg = { key: "lib.crew-auto-assign-day.overrideDuplicateSeatWarning" };
 
 export interface SeatPlanCell {
   /** existing = 원래부터 배정되어 있어 이번 실행 대상 아님, planned = 이번 실행이 새로 채우는 후보,
@@ -39,11 +26,11 @@ export interface SeatPlanCell {
   employeeNo?: string;
   name?: string;
   role?: string;
-  reason?: LangMap;
+  reason?: Msg;
   /** true = 사용자가 후보를 직접 지정(자동 랭킹 1순위가 아닐 수 있음) */
   overridden?: boolean;
   /** 수동 지정이 당일 다른 배정과 동승 금지 충돌을 일으킬 때 노출 */
-  warning?: LangMap;
+  warning?: Msg;
   /** 이 좌석의 정렬된 후보 목록(computeCandidatesByRole 결과 그대로) — 좌석 편집 UI 재사용용.
    * missing 좌석(planned/unassignable/cleared)에만 채워진다. */
   candidates?: CandidateInfo[];
@@ -224,9 +211,9 @@ export function planDayAutoAssign(params: {
 
     const pickedThisUnit = new Set<string>(); // employeeNo — 같은 유닛(같은 트립) 내 중복/hatecrew 판정용
     const pickedBySeat: Partial<Record<AutoAssignSeat, CandidateInfo>> = {};
-    const reasonBySeat: Partial<Record<AutoAssignSeat, LangMap>> = {};
+    const reasonBySeat: Partial<Record<AutoAssignSeat, Msg>> = {};
     const overriddenSeats = new Set<AutoAssignSeat>();
-    const warningBySeat: Partial<Record<AutoAssignSeat, LangMap>> = {};
+    const warningBySeat: Partial<Record<AutoAssignSeat, Msg>> = {};
     const clearedSeats = new Set<AutoAssignSeat>();
     // 이 좌석을 결정하는 시점까지 당일 확정된 인원 — 좌석 편집 UI 의 동승 금지 배지 계산용 스냅샷.
     const snapshotBySeat: Partial<Record<AutoAssignSeat, string[]>> = {};

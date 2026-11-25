@@ -1,5 +1,6 @@
 "use client";
 
+import type { Msg } from "@/lib/i18n";
 import * as React from "react";
 import {
   Card,
@@ -103,13 +104,13 @@ export function ScheduleCard({
   const legSequence = schedule.legSequence;
   const isFirstLeg = legSequence === 1;
   const isFinalLeg = schedule.isTerminalLeg === true;
-  const legEdgeLabel =
+  const legEdgeLabel: Msg | null =
     isFirstLeg && isFinalLeg
-      ? { ko: "단독 leg", en: "SINGLE LEG" }
+      ? { key: "schedule.schedule-card.singleLeg" }
       : isFinalLeg
-        ? { ko: "최종 leg", en: "FINAL LEG" }
+        ? { key: "schedule.schedule-card.finalLeg" }
         : isFirstLeg
-          ? { ko: "첫 leg", en: "FIRST LEG" }
+          ? { key: "schedule.schedule-card.firstLeg" }
           : null;
 
   return (
@@ -155,8 +156,8 @@ export function ScheduleCard({
                     <div className="space-y-1">
                       <p className="font-semibold">
                         {typeof legSequence === "number"
-                          ? t({ ko: `연결편 ${legSequence}편째`, en: `Leg ${legSequence}` })
-                          : t({ ko: "연결편", en: "Connected trip" })}
+                          ? t("schedule.schedule-card.legLegsequence", { legSequence })
+                          : t("schedule.schedule-card.connectedTrip")}
                       </p>
                       <p className="font-mono text-xs opacity-80">
                         · #{tripId.slice(0, 8)}
@@ -203,20 +204,17 @@ export function ScheduleCard({
                 className="bg-warning/10 text-warning border-warning/20"
               >
                 <AlertTriangle className="h-3 w-3 mr-1" />
-                {t({ ko: "지연", en: "Delayed" })}
+                {t("schedule.schedule-card.delayed")}
               </Badge>
             )}
             {unconfirmedSoon && (
               <Badge
                 variant="outline"
                 className="bg-destructive/10 text-destructive border-destructive/20"
-                title={t({
-                  ko: "출발이 임박했지만 아직 확정되지 않았습니다.",
-                  en: "Departure is approaching but not yet confirmed.",
-                })}
+                title={t("schedule.schedule-card.departureIsApproachingBut")}
               >
                 <AlertTriangle className="h-3 w-3 mr-1" />
-                {t({ ko: "미확정", en: "Unconfirmed" })}
+                {t("schedule.schedule-card.unconfirmed")}
               </Badge>
             )}
             {schedule.divertedYn === true && (
@@ -225,15 +223,12 @@ export function ScheduleCard({
                 className="bg-orange-500/10 text-orange-600 border-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30"
                 title={
                   schedule.divertReason
-                    ? t({
-                        ko: `회항 사유: ${schedule.divertReason}`,
-                        en: `Divert reason: ${schedule.divertReason}`,
-                      })
-                    : t({ ko: "회항 처리됨", en: "Diverted" })
+                    ? t("schedule.schedule-card.divertReasonDivertreason", { divertReason: schedule.divertReason })
+                    : t("schedule.schedule-card.diverted")
                 }
               >
                 <Navigation className="h-3 w-3 mr-1" />
-                {t({ ko: "회항", en: "Diverted" })}
+                {t("schedule.schedule-card.diverted_2")}
               </Badge>
             )}
             {status && (
@@ -252,13 +247,13 @@ export function ScheduleCard({
         <div className="grid grid-cols-2 gap-x-4">
           {/* col 1: Aircraft / Date */}
           <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2" aria-label="Aircraft">
+            <div className="flex items-center gap-2" aria-label={t("schedule.schedule-card.aircraft")}>
               <Plane className="h-3.5 w-3.5 text-muted-foreground flex-none" />
               <span className="font-mono font-semibold text-foreground">
                 {schedule.aircraftId ?? "-"}
               </span>
             </div>
-            <div className="flex items-center gap-2" aria-label="Date">
+            <div className="flex items-center gap-2" aria-label={t("schedule.schedule-card.date")}>
               <Calendar className="h-3.5 w-3.5 text-muted-foreground flex-none" />
               <span className="font-medium text-foreground">
                 {schedule.flightDate ?? "-"}
@@ -270,7 +265,7 @@ export function ScheduleCard({
           <div className="flex flex-col gap-1">
             <div
               className="flex items-center gap-2"
-              title={t({ ko: "예정 시각", en: "Scheduled Time" })}
+              title={t("schedule.schedule-card.scheduledTime")}
             >
               <Clock className="h-3.5 w-3.5 text-muted-foreground flex-none" />
               <div className="flex items-center gap-1 flex-wrap">
@@ -295,7 +290,7 @@ export function ScheduleCard({
             </div>
             <div
               className="flex items-center gap-2"
-              title={t({ ko: "실제 시각", en: "Actual Time" })}
+              title={t("schedule.schedule-card.actualTime")}
             >
               <Clock className="h-3.5 w-3.5 text-success flex-none" />
               <div className="flex items-center gap-1 flex-wrap">
@@ -361,7 +356,7 @@ export function ScheduleCard({
           <div className="mt-2 flex items-start gap-2 rounded-md bg-destructive/5 p-2 border border-destructive/10">
             <AlertTriangle className="h-3.5 w-3.5 text-destructive mt-0.5" />
             <div className="text-destructive">
-              <span className="font-semibold">{t({ ko: "취소 사유: ", en: "Cancellation: " })}</span>
+              <span className="font-semibold">{t("schedule.schedule-card.cancellation")}</span>
               {schedule.cancelReason}
             </div>
           </div>
@@ -384,6 +379,7 @@ function DocsChips({
   wbId?: string;
   briefingId?: string;
 }) {
+  const { t } = useLanguage();
   if (!fplId && !wbId && !briefingId) return null;
   return (
     <div className="flex items-center gap-1">
@@ -391,7 +387,7 @@ function DocsChips({
         <Badge
           variant="outline"
           className="text-xs h-5 px-1.5 bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-500/30 font-mono"
-          aria-label="Flight Plan"
+          aria-label={t("schedule.schedule-card.flightPlan")}
         >
           FPL
         </Badge>
@@ -400,7 +396,7 @@ function DocsChips({
         <Badge
           variant="outline"
           className="text-xs h-5 px-1.5 bg-purple-500/10 text-purple-600 border-purple-500/20 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-500/30 font-mono"
-          aria-label="Weight & Balance"
+          aria-label={t("schedule.schedule-card.weightBalance")}
         >
           W&B
         </Badge>
@@ -409,7 +405,7 @@ function DocsChips({
         <Badge
           variant="outline"
           className="text-xs h-5 px-1.5 bg-green-500/10 text-green-600 border-green-500/20 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30 font-mono"
-          aria-label="Briefing"
+          aria-label={t("schedule.schedule-card.briefing")}
         >
           BRIEF
         </Badge>

@@ -72,7 +72,7 @@ describe("cruiseTempC (표준감율 -2℃/1000ft)", () => {
 });
 
 describe("calculateOfp — 시트 PLAN SUMMARY 재현", () => {
-  const { legs } = calculateOfp(SHEET_INPUT);
+  const { legs } = calculateOfp(SHEET_INPUT, "en");
 
   // [pld, zfw, tof, tow, trip, ldw]
   const expected = [
@@ -104,7 +104,7 @@ describe("calculateOfp — 시트 PLAN SUMMARY 재현", () => {
 });
 
 describe("calculateOfp — 시트 PLAN DETAIL 재현 (연료/시간)", () => {
-  const { legs } = calculateOfp(SHEET_INPUT);
+  const { legs } = calculateOfp(SHEET_INPUT, "en");
 
   // 각 레그: [trip, cont, vfr, reserve, reqd, disc, plnTakeoff, taxi, rampOut, fod]
   // 값은 [fuel, time]

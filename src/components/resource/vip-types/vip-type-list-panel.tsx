@@ -53,16 +53,16 @@ export function VipTypeListPanel({
   const columns = React.useMemo<ColumnDef<VipTypeResponse & { id: string }>[]>(
     () => [
       {
-        header: t({ ko: "코드", en: "Code" }),
+        header: t("resource.vip-types.vip-type-list-panel.code"),
         cell: (v) => v.code ?? "-",
         cellClassName: "font-mono font-medium",
       },
       {
-        header: t({ ko: "표시명", en: "Name" }),
+        header: t("resource.vip-types.vip-type-list-panel.name"),
         cell: (v) => v.name ?? "-",
       },
       {
-        header: t({ ko: "설명", en: "Description" }),
+        header: t("resource.vip-types.vip-type-list-panel.description"),
         cell: (v) => v.description ?? "-",
         cellClassName: "text-xs text-muted-foreground",
       },
@@ -89,10 +89,7 @@ export function VipTypeListPanel({
         <div className="flex justify-between items-center gap-2">
           <div className="text-xs text-muted-foreground">
             {!isLoading && !isError
-              ? t({
-                  ko: `총 ${vipTypes.length}건`,
-                  en: `${vipTypes.length} total`,
-                })
+              ? t("resource.vip-types.vip-type-list-panel.viptypescountTotal", { vipTypesCount: vipTypes.length })
               : ""}
           </div>
           <div className="flex items-center gap-2">
@@ -119,7 +116,7 @@ export function VipTypeListPanel({
             {canWrite("resource") && (
               <Button size="sm" onClick={onCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                {t({ ko: "새 VIP 유형", en: "New VIP Type" })}
+                {t("resource.vip-types.vip-type-list-panel.newVipType")}
               </Button>
             )}
           </div>
@@ -133,7 +130,7 @@ export function VipTypeListPanel({
               <div className="text-center text-muted-foreground">
                 <Loader2 className="h-6 w-6 mx-auto mb-3 animate-spin" />
                 <p className="text-sm">
-                  {t({ ko: "VIP 유형 불러오는 중…", en: "Loading VIP types…" })}
+                  {t("resource.vip-types.vip-type-list-panel.loadingVipTypes")}
                 </p>
               </div>
             </Card>
@@ -142,10 +139,7 @@ export function VipTypeListPanel({
               <div className="text-center text-muted-foreground">
                 <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-destructive" />
                 <p className="text-sm mb-3">
-                  {t({
-                    ko: "목록을 불러오지 못했습니다.",
-                    en: "Failed to load VIP types",
-                  })}
+                  {t("resource.vip-types.vip-type-list-panel.failedToLoadVip")}
                 </p>
                 {onRetry ? (
                   <Button size="sm" variant="outline" onClick={onRetry}>
@@ -159,7 +153,7 @@ export function VipTypeListPanel({
               <div className="text-center text-muted-foreground">
                 <Crown className="h-12 w-12 mx-auto mb-3 opacity-50" />
                 <p className="text-sm">
-                  {t({ ko: "VIP 유형이 없습니다", en: "No VIP types defined" })}
+                  {t("resource.vip-types.vip-type-list-panel.noVipTypesDefined")}
                 </p>
               </div>
             </Card>
