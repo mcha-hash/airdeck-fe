@@ -47,7 +47,7 @@ jobs:
     steps:
       - name: Promote dev image to ops
         env:
-          IMAGE: ghcr.io/jh2305/airdeck
+          IMAGE: ghcr.io/mcha-hash/airdeck_fe
           # 릴리스 PR 머지 커밋 = 이 워크플로 실행의 커밋. deploy.yml 이 같은 커밋으로
           # `:<sha>` 이미지를 만들므로 SHA 로 정확히 같은 아티팩트를 집어올 수 있다.
           SHA: ${{ github.sha }}

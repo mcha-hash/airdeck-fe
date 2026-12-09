@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/jh2305/airdeck # GHCR 는 소문자만 허용 (repo: JH2305/AirDeck)
+  IMAGE: ghcr.io/mcha-hash/airdeck_fe # GHCR 는 소문자만 허용 (repo: mcha-hash/airdeck_fe)
 
 jobs:
   build:
