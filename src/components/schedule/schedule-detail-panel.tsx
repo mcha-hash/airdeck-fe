@@ -208,6 +208,13 @@ export function ScheduleDetailPanel({
   const passengersQuery = useSchedulePassengers(
     isCreating ? null : scheduleId
   );
+  // 없는 id 등으로 상세 조회가 실패하고 목록에도 없으면 빈 편집 패널을 띄우지 않고 닫는다.
+  // 실패 사유 토스트는 apiClient 가 표시.
+  const detailNotFound =
+    !isCreating && detailQuery.isError && !fallbackSchedule;
+  React.useEffect(() => {
+    if (detailNotFound) onClose();
+  }, [detailNotFound, onClose]);
   // FPL 탭 제목 카운트용 — react-query 캐시가 ScheduleFplTab 의 동일 호출과 공유되어 추가 fetch 없음.
   const fplVersionsQuery = useFlightplanVersions(isCreating ? null : scheduleId);
   const fplFilesQuery = useFileMetadataByEntity(
