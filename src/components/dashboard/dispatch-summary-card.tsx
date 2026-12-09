@@ -51,6 +51,8 @@ interface OtpStats {
 interface SummaryStats {
   flightHours: number;
   fuelConsumed: number;
+  /** fuelConsumed 가 기록된 편이 하나라도 있는지 — 없으면 0 이 아닌 '-' 로 표시 */
+  fuelRecorded: boolean;
   totalPax: number;
   finished: number;
   canceled: number;
@@ -123,6 +125,7 @@ function computeOtp(schedules: Schedule[]): OtpStats {
 function aggregate(schedules: Schedule[]): SummaryStats {
   let mins = 0;
   let fuel = 0;
+  let fuelRecorded = false;
   let pax = 0;
   let finished = 0;
   let canceled = 0;
@@ -132,13 +135,17 @@ function aggregate(schedules: Schedule[]): SummaryStats {
     if (status === "CANCELED") canceled += 1;
     if (status !== "CANCELED") {
       mins += flightMinutesOf(s);
-      fuel += s.fuelConsumed ?? 0;
+      if (s.fuelConsumed != null) {
+        fuel += s.fuelConsumed;
+        fuelRecorded = true;
+      }
       pax += s.passengerCount ?? 0;
     }
   }
   return {
     flightHours: mins / 60,
     fuelConsumed: fuel,
+    fuelRecorded,
     totalPax: pax,
     finished,
     canceled,
@@ -209,8 +216,8 @@ export function DispatchSummaryCard() {
                   <SummaryItem
                     icon={<Droplet className="h-4 w-4" />}
                     label={t(LABEL.fuel)}
-                    value={fmtNumber(Math.round(animFuel))}
-                    unit={FUEL_UNIT}
+                    value={stats.fuelRecorded ? fmtNumber(Math.round(animFuel)) : "-"}
+                    unit={stats.fuelRecorded ? FUEL_UNIT : undefined}
                   />
                   <SummaryItem
                     icon={<Users className="h-4 w-4" />}
