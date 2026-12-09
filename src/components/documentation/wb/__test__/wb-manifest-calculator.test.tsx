@@ -43,6 +43,14 @@ jest.mock("@/lib/navigation", () => ({
   usePathname: () => "/",
 }));
 
+// 비행일 미지정 시 계산기가 "오늘" 로 하계(75 kg/인)·동계(77 kg/인)를 판정하므로,
+// 실행 날짜에 따라 결과가 바뀌지 않도록 오늘을 고정한다. 기본은 하계.
+let mockToday = "2026-07-15";
+jest.mock("@/lib/tz", () => ({
+  ...jest.requireActual("@/lib/tz"),
+  todayInTz: () => mockToday,
+}));
+
 // ─── API Mock 기본값 ───────────────────────────────────────────────────────
 
 function setupDefaultMocks() {
@@ -131,6 +139,7 @@ function getResultRow(labelSubstring: string): HTMLElement {
 
 describe("WbManifestCalculator — PAX Select 동작", () => {
   beforeEach(() => {
+    mockToday = "2026-07-15";
     getMock.mockReset();
     postMock.mockReset();
     putMock.mockReset();
@@ -259,6 +268,30 @@ describe("WbManifestCalculator — PAX Select 동작", () => {
       const cells = within(paxAftRow).getAllByRole("cell");
       expect(cells[1]).toHaveTextContent("2");
       expect(cells[2]).toHaveTextContent("150.0");
+    });
+  });
+
+  // ── 케이스 4-1: 동계(11~4월)엔 77 kg/인 — PAX FWD 3 → Weight=231.0 ──
+  test("동계에 PAX FWD 에서 3 선택 시 Results 에 Count=3, Weight=231.0 이 나온다", async () => {
+    mockToday = "2026-12-09";
+    const user = userEvent.setup();
+    renderWithProviders(<WbManifestCalculator />);
+
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("label")).some((el) =>
+          el.textContent?.includes("PAX FWD")
+        )
+      ).toBe(true)
+    );
+
+    await selectPaxValue(user, "PAX FWD", "3");
+
+    await waitFor(() => {
+      const paxFwdRow = getResultRow("PAX FWD");
+      const cells = within(paxFwdRow).getAllByRole("cell");
+      expect(cells[1]).toHaveTextContent("3");
+      expect(cells[2]).toHaveTextContent("231.0");
     });
   });
 
