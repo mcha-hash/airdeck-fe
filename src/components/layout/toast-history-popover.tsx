@@ -106,7 +106,7 @@ export function ToastHistoryPopover() {
           <Bell className="w-5 h-5" />
           {mounted && newCount > 0 && (
             <span
-              className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-bold min-w-[18px] h-[18px] px-1 ring-2 ring-background"
+              className="absolute -top-0.5 left-1/2 ml-1 inline-flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs font-bold min-w-[18px] h-[18px] px-1 ring-2 ring-background"
               aria-label={`${newCount} new`}
               data-testid="toast-history-popover-badge"
             >
