@@ -174,7 +174,7 @@ export function EventLogDetailPanel({
                     <span className="font-mono">{log.ipAddress ?? "-"}</span>
                   </DetailField>
                   <DetailField label={t("event-logs.event-log-detail-panel.userAgent")}>
-                    <span className="font-mono text-xs truncate">
+                    <span className="font-mono text-xs break-all">
                       {log.userAgent ?? "-"}
                     </span>
                   </DetailField>
