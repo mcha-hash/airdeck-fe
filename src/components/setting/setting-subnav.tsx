@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   UserCog,
   MonitorDot,
+  Presentation,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ const tabs = [
   { name: { key: "setting.setting-subnav.name_3" }, href: "/setting/system", icon: SlidersHorizontal },
   { name: { key: "setting.setting-subnav.name_4" }, href: "/setting/user-settings", icon: UserCog },
   { name: { key: "setting.setting-subnav.name_5" }, href: "/setting/sessions", icon: MonitorDot },
+  { name: { key: "setting.setting-subnav.name_6" }, href: "/setting/demo", icon: Presentation },
 ] as const;
 
 export function SettingSubnav() {

@@ -50,6 +50,7 @@ import {
   RadioTower,
   MapPinCheck,
   ClipboardCheck,
+  Presentation,
 } from "lucide-react";
 import {
   Sidebar,
@@ -301,6 +302,11 @@ const navItems: NavItem[] = [
         title: { key: "layout.app-lnb.title_44" },
         href: "/setting/sessions",
         icon: <MonitorDot className="h-4 w-4" />,
+      },
+      {
+        title: { key: "layout.app-lnb.title_45" },
+        href: "/setting/demo",
+        icon: <Presentation className="h-4 w-4" />,
       },
     ],
   },

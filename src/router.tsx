@@ -100,6 +100,7 @@ export const router = createBrowserRouter([
             path: "setting",
             element: layout(SettingLayout, SettingLoading),
             children: [
+              page("demo", () => import("./app/(main)/setting/demo/page")),
               page("roles", () => import("./app/(main)/setting/roles/page")),
               page("sessions", () => import("./app/(main)/setting/sessions/page")),
               page("system", () => import("./app/(main)/setting/system/page")),
