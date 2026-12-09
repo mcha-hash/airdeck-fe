@@ -403,7 +403,7 @@ export function AppLNB() {
                   <div
                     className={cn(
                       "ml-11 flex flex-col gap-1 overflow-hidden  border-l border-border/60 pl-4 transition-all",
-                      isExpanded ? "max-h-[640px] py-2" : "max-h-0 py-0",
+                      isExpanded ? "max-h-[2000px] py-2" : "max-h-0 py-0",
                     )}
                   >
                     {children.map((child) => {
