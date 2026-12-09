@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -520,6 +521,17 @@ export function RouteMap({
   const [windOn, setWindOn] = React.useState(defaultWindOn);
   // NOTAM 공역 원 오버레이 토글 (AIP 수집 NOTAM Q라인 좌표 → 지도 원). 켤 때만 fetch.
   const [notamOn, setNotamOn] = React.useState(defaultNotamOn);
+  // 범례 체크박스로 끈 NOTAM 시리즈 — 기본은 비어 있음(전 시리즈 표시).
+  const [hiddenSeries, setHiddenSeries] = React.useState<Set<string>>(
+    () => new Set(),
+  );
+  const toggleSeries = (code: string, checked: boolean) =>
+    setHiddenSeries((prev) => {
+      const next = new Set(prev);
+      if (checked) next.delete(code);
+      else next.add(code);
+      return next;
+    });
   // 실제로 그려진 공역 수 — 0이면 "표시할 공역 없음" 을 알린다(강수의 noPrecipInView 와 같은 성격).
   // null = 아직 계산 전. 0 과 구분해야 지도 마운트 직후 문구가 잘못 번쩍이지 않는다.
   const [notamDrawnCount, setNotamDrawnCount] = React.useState<number | null>(null);
@@ -1131,7 +1143,10 @@ export function RouteMap({
       notamItems || canNotamRoute ? null : notamActiveWindow(date, etd, eta);
     // bbox 필터 없음 — 토글 즉시 전 공역을 그린다. 화면 bbox 로 거르면 지도를 한 번
     // 움직여 bbox 가 갱신될 때까지 원이 안 보였다. 유효분 기준 원 30개 이하라 부담 없음.
-    const features = buildNotamFeatures(notamSource ?? [], null, notamWin);
+    const visibleNotams = (notamSource ?? []).filter(
+      (n) => !hiddenSeries.has((n.series ?? "").trim()),
+    );
+    const features = buildNotamFeatures(visibleNotams, null, notamWin);
     // 그릴 공역이 0개인 상태를 화면이 알려야 한다 — 취소·교체분 제거로 전건이 빠지는
     // 편이 실제로 있어(RKPC 등), 안내가 없으면 고장인지 정상인지 구분이 안 된다.
     setNotamDrawnCount(features.length);
@@ -1713,6 +1728,7 @@ export function RouteMap({
   }, [
     notamOn,
     notamSource,
+    hiddenSeries,
     notamItems,
     canNotamRoute,
     styleNonce,
@@ -2482,15 +2498,25 @@ export function RouteMap({
                   {/* 공역 색 = NOTAM 시리즈(한국 AIP GEN 3.1 배분). 혼재 공역은 운항 영향이
                       큰 시리즈를 대표색으로 쓴다. 위험 여부는 색이 아니라 팝업의 경고 점으로 읽는다. */}
                   <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+                    {/* 체크 해제한 시리즈는 지도에서 숨긴다(기본 전체 체크). */}
                     {NOTAM_SERIES_LEGEND.map((s) => (
-                      <span key={s.code} className="flex items-center gap-1.5">
+                      <label
+                        key={s.code}
+                        className="flex cursor-pointer items-center gap-1.5"
+                      >
+                        <Checkbox
+                          checked={!hiddenSeries.has(s.code)}
+                          onCheckedChange={(v) => toggleSeries(s.code, v === true)}
+                          className="h-3.5 w-3.5"
+                          data-testid={`notam-series-${s.code}`}
+                        />
                         <span
                           className="h-2.5 w-2.5 rounded-sm shrink-0"
                           style={{ backgroundColor: seriesColor(s.code) }}
                         />
                         <span className="font-mono">{s.code}</span>
                         {t(s.label)}
-                      </span>
+                      </label>
                     ))}
                   </div>
                   <div className="mt-0.5 flex flex-col gap-0.5">
