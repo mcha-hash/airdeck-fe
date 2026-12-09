@@ -15,10 +15,15 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   const changelogEntries = getChangelog(__CHANGELOG_RAW__, __RELEASE_TIMES_RAW__);
+  // SidebarProvider 가 기록한 sidebar_state 쿠키로 접힘 상태를 복원한다.
+  const sidebarDefaultOpen = !document.cookie.includes("sidebar_state=false");
 
   return (
     <AuthGate>
-      <SidebarProvider className="h-screen w-full overflow-hidden">
+      <SidebarProvider
+        defaultOpen={sidebarDefaultOpen}
+        className="h-screen w-full overflow-hidden"
+      >
         {/* 글로벌 페이지 단축키 — ` 대시보드 / 1 예약 / 2 운항 / 3 기단 / 4 승무원.
             폼 입력 / modifier 동반 시 자동 보호. */}
         <KeyboardShortcuts />
