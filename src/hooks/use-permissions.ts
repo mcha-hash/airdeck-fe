@@ -134,6 +134,7 @@ export function resolveModuleFromHref(href: string): AppModule | null {
   if (href.startsWith("/fleet-schedule")) return "schedule";
   if (href.startsWith("/crew-schedule")) return "crewSchedule";
   if (href.startsWith("/notam")) return "schedule";
+  if (href.startsWith("/wni-weather")) return "schedule";
   if (href.startsWith("/documentation/management")) return "management";
   if (href.startsWith("/documentation")) return "documentation";
   if (href.startsWith("/resource")) return "resource";

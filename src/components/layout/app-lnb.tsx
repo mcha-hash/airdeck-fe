@@ -7,6 +7,7 @@ import { usePathname } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
+  CloudSun,
   Calendar,
   CalendarClock,
   Kanban,
@@ -108,6 +109,11 @@ const navItems: NavItem[] = [
     title: { key: "layout.app-lnb.title_6" },
     href: "/notam",
     icon: <Megaphone className="w-5 h-5" />,
+  },
+  {
+    title: { key: "wni.menu.title" },
+    href: "/wni-weather",
+    icon: <CloudSun className="w-5 h-5" />,
   },
   {
     title: { key: "layout.app-lnb.title_7" },
@@ -353,11 +359,17 @@ export function AppLNB() {
           {/* 브랜드 워드마크는 글자 크기 설정(--font-scale)에 비례 확대되면 고정폭 헤더에서
               깨지므로, 스케일 토큰(text-base) 대신 고정 크기(text-[1rem])로 스케일에서 제외한다.
               두 단어를 wrapper 로 묶어 ACROSS↔AIRDECK 간격만 gap-1(4px)로 좁힌다. */}
-          <span className="flex items-baseline gap-1">
-            <span className="text-[1rem] font-semibold">ACROSS</span>
-            <span className="text-[1rem]">
-              <span className="font-semibold">AIR</span>
-              <span className="font-medium text-muted-foreground">DECK</span>
+          <span className="flex flex-col leading-tight">
+            <span className="flex items-baseline gap-1">
+              <span className="text-[1rem] font-semibold">ACROSS</span>
+              <span className="text-[1rem]">
+                <span className="font-semibold">AIR</span>
+                <span className="font-medium text-muted-foreground">DECK</span>
+              </span>
+            </span>
+            {/* 기상 자료 협업사 표기 — 공식 로고 파일을 받으면 이 글자를 로고 이미지로 바꾼다. */}
+            <span className="text-[0.625rem] font-medium tracking-wide text-muted-foreground">
+              with <span className="text-foreground">Weathernews</span>
             </span>
           </span>
         </Link>

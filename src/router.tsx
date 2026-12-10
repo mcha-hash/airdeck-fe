@@ -53,6 +53,7 @@ export const router = createBrowserRouter([
           page("fleet-schedule", () => import("./app/(main)/fleet-schedule/page")),
           page("crew-schedule", () => import("./app/(main)/crew-schedule/page")),
           page("notam", () => import("./app/(main)/notam/page")),
+          page("wni-weather", () => import("./app/(main)/wni-weather/page")),
           page("event-logs", () => import("./app/(main)/event-logs/page")),
           page("transaction-logs", () => import("./app/(main)/transaction-logs/page")),
           page("dev/toast-test", () => import("./app/(main)/dev/toast-test/page")),
