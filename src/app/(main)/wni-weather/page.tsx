@@ -5,6 +5,7 @@
 import * as React from "react";
 import { format } from "date-fns";
 import { PageHeader } from "@/components/common/page-header";
+import { RequirePermission } from "@/components/common/require-permission";
 import { WniFlightList } from "@/components/wni/wni-flight-list";
 import { WniHeliportLowLevel } from "@/components/wni/wni-heliport-low-level";
 import { WniRadar } from "@/components/wni/wni-radar-map";
@@ -17,7 +18,16 @@ import {
   useWniVerticalSection,
 } from "@/services/wni";
 
+// ADMIN 전용 — 주소를 직접 쳐도 다른 역할은 들어오지 못한다.
 export default function WniWeatherPage() {
+  return (
+    <RequirePermission module="setting">
+      <WniWeatherContent />
+    </RequirePermission>
+  );
+}
+
+function WniWeatherContent() {
   const [date, setDate] = React.useState(() => format(new Date(), "yyyy-MM-dd"));
   const [pickedId, setPickedId] = React.useState<string | null>(null);
 

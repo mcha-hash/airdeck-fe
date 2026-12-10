@@ -134,7 +134,8 @@ export function resolveModuleFromHref(href: string): AppModule | null {
   if (href.startsWith("/fleet-schedule")) return "schedule";
   if (href.startsWith("/crew-schedule")) return "crewSchedule";
   if (href.startsWith("/notam")) return "schedule";
-  if (href.startsWith("/wni-weather")) return "schedule";
+  // WNI 기상은 ADMIN 에게만 보인다(사용자 지시) — ADMIN 전용 모듈인 setting 에 묶는다.
+  if (href.startsWith("/wni-weather")) return "setting";
   if (href.startsWith("/documentation/management")) return "management";
   if (href.startsWith("/documentation")) return "documentation";
   if (href.startsWith("/resource")) return "resource";
