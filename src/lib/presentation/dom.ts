@@ -140,9 +140,11 @@ export async function scrollThrough(
   scroller: HTMLElement,
   pxPerSecond: number,
   signal: AbortSignal,
+  /** true 가 되면 남은 스크롤을 건너뛰고 끝으로 간다 (발표자가 '다음' 을 눌렀을 때). */
+  isFast: () => boolean = () => false,
 ): Promise<void> {
   // 처음부터 보여준다.
-  if (scroller.scrollTop > 0) {
+  if (scroller.scrollTop > 0 && !isFast()) {
     scroller.scrollTop = 0;
     await sleep(350, signal);
   }
@@ -156,7 +158,7 @@ export async function scrollThrough(
         reject(signal.reason);
         return;
       }
-      const p = Math.min(1, (now - start) / duration);
+      const p = isFast() ? 1 : Math.min(1, (now - start) / duration);
       const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       scroller.scrollTop = distance * eased;
       if (p < 1) requestAnimationFrame(tick);
@@ -186,7 +188,8 @@ export async function typeInto(
   text: string,
   msPerChar: number,
   clear: boolean,
-  signal: AbortSignal,
+  /** 글자 사이 기다림. 재생기가 '다음' 을 누르면 즉시 끝나는 기다림을 넘긴다. */
+  wait: (ms: number) => Promise<void>,
   blur = true,
 ): Promise<void> {
   const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -200,13 +203,13 @@ export async function typeInto(
     // 지우는 모습도 보이게 뒤에서부터 지운다.
     while (input.value.length > 0) {
       put(input.value.slice(0, -1));
-      await sleep(Math.max(18, msPerChar / 3), signal);
+      await wait(Math.max(18, msPerChar / 3));
     }
-    await sleep(msPerChar * 2, signal);
+    await wait(msPerChar * 2);
   }
   for (const ch of text) {
     put(input.value + ch);
-    await sleep(msPerChar, signal);
+    await wait(msPerChar);
   }
   input.dispatchEvent(new Event("change", { bubbles: true }));
   if (blur) input.blur();

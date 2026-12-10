@@ -13,7 +13,6 @@ import {
   pressEscape,
   scrollThrough,
   simulateClick,
-  sleep,
   typeInto,
   waitForStill,
   waitForVisible,
@@ -149,6 +148,13 @@ export function PresentationPlayer() {
   // 새 단계에까지 남아 한 번에 두 단계를 넘기는 일이 없다.
   const [doneToken, setDoneToken] = React.useState<number | null>(null);
   const stepDone = doneToken === runToken;
+  const stepDoneRef = React.useRef(stepDone);
+  React.useEffect(() => {
+    stepDoneRef.current = stepDone;
+  });
+  // 단계 도중 '다음' — 남은 기다림을 깨우는 함수들과 빨리 감기 표시.
+  const fastRef = React.useRef(false);
+  const wakers = React.useRef(new Set<() => void>());
 
   React.useEffect(() => {
     if (!started || !scenario) return;
@@ -162,13 +168,42 @@ export function PresentationPlayer() {
     setClickMark(null);
     setTargetState("pending");
 
+    // 기다림. 발표자가 단계 도중에 '다음' 을 누르면(fastRef) 남은 기다림을 모두 건너뛰고
+    // 조작만 마저 한다 — 클릭·입력을 끊으면 다음 단계가 기대하는 화면이 만들어지지 않는다.
+    fastRef.current = false;
+    const nap = (ms: number) =>
+      new Promise<void>((resolve, reject) => {
+        if (signal.aborted) {
+          reject(signal.reason);
+          return;
+        }
+        if (fastRef.current) {
+          resolve();
+          return;
+        }
+        const done = () => {
+          window.clearTimeout(timer);
+          wakers.current.delete(done);
+          signal.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        const onAbort = () => {
+          window.clearTimeout(timer);
+          wakers.current.delete(done);
+          reject(signal.reason);
+        };
+        const timer = window.setTimeout(done, ms);
+        wakers.current.add(done);
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
+
     (async () => {
       const vars = varsRef.current;
       const speed = live.current.options.speed;
 
       if (step.closeOverlays) {
         pressEscape();
-        await sleep(350, signal);
+        await nap(350);
       }
 
       // 주소로 이동한다. 이미 그 주소면 아무것도 하지 않는다.
@@ -178,7 +213,7 @@ export function PresentationPlayer() {
         const now = live.current.pathname + (live.current.search ? `?${live.current.search}` : "");
         if (now === href) return;
         live.current.router.push(href);
-        await sleep(500, signal);
+        await nap(500);
       };
       // 메뉴를 눌러 들어가는 단계(대상 + 클릭 + 주소)는 먼저 누르고, 주소는 그 뒤에 맞춘다
       // — 진입하는 모습을 보여주기 위함이다. 그 밖의 단계는 주소부터 옮긴다.
@@ -234,19 +269,19 @@ export function PresentationPlayer() {
           // 첫 등장: 화면 가운데에 먼저 놓고 다음 프레임에 움직이기 시작한다.
           setMoveMs(0);
           setCursor(from);
-          await sleep(60, signal);
+          await nap(60);
         }
         const duration = moveDuration(from, to);
         setMoveMs(duration);
         setCursor(to);
-        await sleep(duration + 150, signal);
+        await nap(duration + 150);
 
         if (step.action === "type") {
           const inputs = findInputs(el);
           if (inputs.length > 0) {
-            await sleep(500 / speed, signal);
+            await nap(500 / speed);
             setPressing(true);
-            await sleep(300, signal);
+            await nap(300);
             simulateClick(inputs[0] as HTMLElement);
             setPressing(false);
             const text =
@@ -258,20 +293,20 @@ export function PresentationPlayer() {
             // 칸이 여러 개(시·분)면 ':' 로 나눠 칸마다 친다.
             const parts = inputs.length > 1 && text.includes(":") ? text.split(":") : [text];
             for (let k = 0; k < parts.length && k < inputs.length; k++) {
-              await typeInto(inputs[k], parts[k], 110 / speed, !!step.clear, signal);
-              if (k < parts.length - 1) await sleep(250 / speed, signal);
+              await typeInto(inputs[k], parts[k], 110 / speed, !!step.clear, nap);
+              if (k < parts.length - 1) await nap(250 / speed);
             }
             setPhase("result");
           }
         }
 
         if (step.action === "select") {
-          await sleep(700 / speed, signal);
+          await nap(700 / speed);
           setPressing(true);
-          await sleep(350, signal);
+          await nap(350);
           if (el.isConnected) simulateClick(el);
           setClickMark(to);
-          await sleep(450, signal);
+          await nap(450);
           setPressing(false);
           const search = typeof step.search === "function" ? step.search(vars) : step.search;
           if (search) {
@@ -281,8 +316,8 @@ export function PresentationPlayer() {
               signal,
             );
             if (box && (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement)) {
-              await typeInto(box, search, 120 / speed, true, signal, false);
-              await sleep(400, signal);
+              await typeInto(box, search, 120 / speed, true, nap, false);
+              await nap(400);
             }
           }
           // 목록에서 차례로 고른다 (드롭다운은 하나, 시각 선택기는 시 → 분).
@@ -302,12 +337,12 @@ export function PresentationPlayer() {
             const d = Math.min(moveDuration(cur, at), 700);
             setMoveMs(d);
             setCursor(at);
-            await sleep(d + 350 / speed, signal);
+            await nap(d + 350 / speed);
             setPressing(true);
-            await sleep(400, signal);
+            await nap(400);
             if (option.isConnected) simulateClick(option);
             setClickMark(at);
-            await sleep(500, signal);
+            await nap(500);
             setPressing(false);
             picked = true;
           }
@@ -315,7 +350,7 @@ export function PresentationPlayer() {
           if (picked) {
             if (step.options && document.querySelector("[data-radix-popper-content-wrapper]")) {
               pressEscape();
-              await sleep(250, signal);
+              await nap(250);
             }
             const shown = step.resultTarget
               ? await waitForVisible(resolveTarget(step.resultTarget, vars), 1500, signal)
@@ -330,20 +365,20 @@ export function PresentationPlayer() {
         }
 
         if (step.action === "scroll" && scroller) {
-          await sleep(500 / speed, signal);
+          await nap(500 / speed);
           setPressing(true);
-          await scrollThrough(scroller, 380 * speed, signal);
+          await scrollThrough(scroller, 380 * speed, signal, () => fastRef.current);
           setPressing(false);
         }
 
         if (step.action === "click") {
           // 누르기 전에 잠깐 멈춘다 — 어디를 누르는지 읽을 시간.
-          await sleep(900 / speed, signal);
+          await nap(900 / speed);
           setPressing(true);
-          await sleep(450, signal);
+          await nap(450);
           if (el.isConnected) simulateClick(el);
           setClickMark(to);
-          await sleep(650, signal);
+          await nap(650);
           setPressing(false);
           if (entersByClick) await goToRoute();
 
@@ -365,8 +400,14 @@ export function PresentationPlayer() {
         if (entersByClick) await goToRoute();
       }
 
-      await sleep((step.hold ?? DEFAULT_HOLD_MS) / speed, signal);
+      if (!fastRef.current) await nap((step.hold ?? DEFAULT_HOLD_MS) / speed);
       setDoneToken(runToken);
+      // 발표자가 단계 도중에 '다음' 을 눌렀다면, 이 단계의 조작을 마친 뒤 곧바로 넘어간다.
+      if (fastRef.current) {
+        const s = usePresentationStore.getState();
+        if (stepIndex + 1 < scenario.steps.length) s.goTo(stepIndex + 1);
+        else s.finish();
+      }
     })().catch(() => {
       // 중단(AbortSignal) — 다음 실행이 이어받는다.
     });
@@ -396,6 +437,13 @@ export function PresentationPlayer() {
   const total = scenario?.steps.length ?? 0;
   const goNext = () => {
     const s = usePresentationStore.getState();
+    // 단계가 아직 진행 중이면 끊지 않고 빨리 감는다 — 조작을 마친 뒤 실행기가 넘긴다.
+    if (!stepDoneRef.current && s.status !== "finished" && s.status !== "preparing") {
+      if (fastRef.current) return;
+      fastRef.current = true;
+      for (const wake of [...wakers.current]) wake();
+      return;
+    }
     if (s.stepIndex + 1 < total) s.goTo(s.stepIndex + 1);
     else s.finish();
   };

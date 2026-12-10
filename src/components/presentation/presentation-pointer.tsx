@@ -208,7 +208,13 @@ export function PresentationCursorMark({
       )}
 
       {variant === "label" && label && (
-        <span className="absolute left-7 top-7 whitespace-nowrap rounded-full border border-white/70 bg-[var(--presentation-accent)] px-3 py-1 text-sm font-semibold text-white shadow-lg">
+        <span
+          className={cn(
+            "absolute top-7 whitespace-nowrap rounded-full border border-white/70 bg-[var(--presentation-accent)] px-3 py-1 text-sm font-semibold text-white shadow-lg",
+            // 화면 오른쪽 끝 근처에서는 이름표를 커서 왼쪽에 붙여 잘리지 않게 한다.
+            point.x > window.innerWidth - 260 ? "right-2" : "left-7",
+          )}
+        >
           {label}
         </span>
       )}

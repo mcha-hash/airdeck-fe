@@ -372,8 +372,17 @@ export function PresentationHud(props: HudProps) {
     ? { top: clickPoint.y - 24, left: clickPoint.x - 24, width: 48, height: 48 }
     : null;
 
-  const topicOnRight =
+  // 오른쪽으로 옮겼을 때의 자리. 거기에 강조 대상이 있으면 옮기지 않는다(대상이 더 중요하다).
+  const rightArea: Rect = {
+    top: 0,
+    left: viewport.width - (PANEL_WIDTH + 48),
+    width: PANEL_WIDTH + 48,
+    height: options.layout === "panel" ? 104 + Math.min(total * 36 + 16, viewport.height * 0.52) : 104,
+  };
+  const leftBlocked =
     (!!targetRect && overlaps(targetRect, topicArea)) || (!!clickRect && overlaps(clickRect, topicArea));
+  const rightBlocked = !!targetRect && overlaps(targetRect, rightArea);
+  const topicOnRight = leftBlocked && !rightBlocked;
 
   if (options.layout === "bar") {
     const barOnBottom = !!targetRect && targetRect.top < 96;

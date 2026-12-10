@@ -196,12 +196,7 @@ const flightplan: PresentationScenario = {
       reveal: ['[data-testid="fpl-preview-dialog"]'],
       hold: 2500,
     },
-    {
-      title: "presentation.fpl.pdfScrollTitle",
-      description: "presentation.fpl.pdfScrollDescription",
-      target: ['[data-testid="fpl-preview-dialog"]'],
-      action: "scroll",
-    },
+
     {
       title: "presentation.fpl.doneTitle",
       description: "presentation.fpl.doneDescription",
