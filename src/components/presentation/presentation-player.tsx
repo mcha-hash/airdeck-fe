@@ -13,6 +13,7 @@ import {
   pressEscape,
   scrollThrough,
   simulateClick,
+  sleep,
   typeInto,
   waitForStill,
   waitForVisible,
@@ -39,6 +40,8 @@ import {
 const HOME = "/dashboard";
 /** 대상이 나타나기를 기다리는 한도. 넘으면 강조 없이 설명만 보여주고 넘어간다. */
 const TARGET_TIMEOUT_MS = 8000;
+/** 건너뛴 단계를 즉시 처리할 때의 대기 한도. 없는 대상 때문에 오래 멈추지 않게 짧게 둔다. */
+const INSTANT_TIMEOUT_MS = 3000;
 /** 동작이 끝난 뒤 머무는 기본 시간. 설명을 읽을 시간이다. */
 const DEFAULT_HOLD_MS = 3800;
 /** 커서 이동 시간 — 거리에 비례하되 너무 짧거나 길지 않게. */
@@ -148,13 +151,13 @@ export function PresentationPlayer() {
   // 새 단계에까지 남아 한 번에 두 단계를 넘기는 일이 없다.
   const [doneToken, setDoneToken] = React.useState<number | null>(null);
   const stepDone = doneToken === runToken;
-  const stepDoneRef = React.useRef(stepDone);
+  // 화면에 조작(클릭·선택·입력)까지 반영된 마지막 단계. 발표자가 '다음' 을 연달아 눌러
+  // 단계를 건너뛰면, 새 단계는 그 사이 단계들의 조작을 즉시(움직임 없이) 마저 하고 시작한다
+  // — 다음 단계가 기대하는 화면(열린 폼·고른 값)이 만들어져 있어야 하기 때문이다.
+  const appliedRef = React.useRef(-1);
   React.useEffect(() => {
-    stepDoneRef.current = stepDone;
-  });
-  // 단계 도중 '다음' — 남은 기다림을 깨우는 함수들과 빨리 감기 표시.
-  const fastRef = React.useRef(false);
-  const wakers = React.useRef(new Set<() => void>());
+    if (status === "preparing") appliedRef.current = -1;
+  }, [status]);
 
   React.useEffect(() => {
     if (!started || !scenario) return;
@@ -167,39 +170,105 @@ export function PresentationPlayer() {
     setPhase(null);
     setClickMark(null);
     setTargetState("pending");
+    // 되돌아가거나 같은 단계를 다시 돌 때는 이 단계부터 다시 조작한다.
+    if (appliedRef.current >= stepIndex) appliedRef.current = stepIndex - 1;
+    const markApplied = () => {
+      appliedRef.current = Math.max(appliedRef.current, stepIndex);
+    };
 
-    // 기다림. 발표자가 단계 도중에 '다음' 을 누르면(fastRef) 남은 기다림을 모두 건너뛰고
-    // 조작만 마저 한다 — 클릭·입력을 끊으면 다음 단계가 기대하는 화면이 만들어지지 않는다.
-    fastRef.current = false;
-    const nap = (ms: number) =>
-      new Promise<void>((resolve, reject) => {
-        if (signal.aborted) {
-          reject(signal.reason);
-          return;
+    const nap = (ms: number) => sleep(ms, signal);
+
+    // 건너뛴 단계의 조작만 즉시 한다 — 커서·강조·머무름 없이.
+    const runInstant = async (s: PresentationStep, vars: PresentationVars) => {
+      const instant = () => Promise.resolve();
+      // 막 그려진 요소는 자리를 잡은 뒤 눌러야 반응한다.
+      const settle = async (el: HTMLElement) => {
+        el.scrollIntoView({ block: "center", inline: "nearest" });
+        await waitForStill(el, signal, 600);
+      };
+      if (s.closeOverlays) {
+        pressEscape();
+        await nap(150);
+      }
+      const href = s.route?.(vars);
+      const goTo = () => {
+        if (href && window.location.pathname + window.location.search !== href) live.current.router.push(href);
+      };
+      const entersByClick = !!s.target && s.action === "click" && !!s.route;
+      if (!entersByClick) goTo();
+      if (!s.target || !s.action || s.action === "point" || s.action === "scroll") return;
+      const el = await waitForVisible(resolveTarget(s.target, vars), INSTANT_TIMEOUT_MS, signal);
+      if (!el) {
+        if (entersByClick) goTo();
+        return;
+      }
+      if (s.action === "click") {
+        await settle(el);
+        if (el.isConnected) simulateClick(el);
+        if (entersByClick) goTo();
+        if (s.reveal) await waitForVisible(resolveTarget(s.reveal, vars), INSTANT_TIMEOUT_MS, signal);
+        return;
+      }
+      if (s.action === "type") {
+        const inputs = findInputs(el);
+        if (inputs.length === 0) return;
+        const text =
+          typeof s.text === "function"
+            ? s.text(vars)
+            : typeof s.text === "object" || s.text?.startsWith("presentation.")
+              ? live.current.t(s.text as Msg)
+              : (s.text ?? "");
+        const parts = inputs.length > 1 && text.includes(":") ? text.split(":") : [text];
+        for (let k = 0; k < parts.length && k < inputs.length; k++) {
+          await typeInto(inputs[k], parts[k], 0, true, instant);
         }
-        if (fastRef.current) {
-          resolve();
-          return;
+        return;
+      }
+      // select: 이전에 열다 만 선택기가 있으면 닫고 새로 연다.
+      if (document.querySelector("[data-radix-popper-content-wrapper]")) {
+        pressEscape();
+        await nap(150);
+      }
+      await settle(el);
+      simulateClick(el);
+      const search = typeof s.search === "function" ? s.search(vars) : s.search;
+      if (search) {
+        const box = await waitForVisible(
+          ["[data-radix-popper-content-wrapper] input", '[role="dialog"] input[placeholder]'],
+          3000,
+          signal,
+        );
+        if (box && (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement)) {
+          await typeInto(box, search, 0, true, instant, false);
         }
-        const done = () => {
-          window.clearTimeout(timer);
-          wakers.current.delete(done);
-          signal.removeEventListener("abort", onAbort);
-          resolve();
-        };
-        const onAbort = () => {
-          window.clearTimeout(timer);
-          wakers.current.delete(done);
-          reject(signal.reason);
-        };
-        const timer = window.setTimeout(done, ms);
-        wakers.current.add(done);
-        signal.addEventListener("abort", onAbort, { once: true });
-      });
+      }
+      for (const spec of s.options ?? (s.option ? [s.option] : [])) {
+        const option = await waitForVisible(resolveTarget(spec, vars), INSTANT_TIMEOUT_MS, signal);
+        if (!option) break;
+        await settle(option);
+        simulateClick(option);
+        await nap(120);
+      }
+      if (document.querySelector("[data-radix-popper-content-wrapper]")) {
+        pressEscape();
+        await nap(150);
+      }
+    };
 
     (async () => {
       const vars = varsRef.current;
       const speed = live.current.options.speed;
+
+      // 건너뛴 단계가 있으면 그 조작부터 마친다.
+      if (appliedRef.current < stepIndex - 1) {
+        setTargetEl(null);
+        setCursor(null);
+        while (appliedRef.current < stepIndex - 1) {
+          const i = appliedRef.current + 1;
+          await runInstant(scenario.steps[i], vars);
+          appliedRef.current = i;
+        }
+      }
 
       if (step.closeOverlays) {
         pressEscape();
@@ -296,6 +365,7 @@ export function PresentationPlayer() {
               await typeInto(inputs[k], parts[k], 110 / speed, !!step.clear, nap);
               if (k < parts.length - 1) await nap(250 / speed);
             }
+            markApplied();
             setPhase("result");
           }
         }
@@ -346,6 +416,7 @@ export function PresentationPlayer() {
             setPressing(false);
             picked = true;
           }
+          markApplied();
           // 고른 값이 들어간 칸을 결과로 보여준다. 선택기가 아직 열려 있으면 닫는다.
           if (picked) {
             // (같은 날짜를 다시 고른 달력처럼 스스로 닫히지 않는 경우도 있어 잠깐 기다렸다 확인한다.)
@@ -379,7 +450,7 @@ export function PresentationPlayer() {
         if (step.action === "scroll" && scroller) {
           await nap(500 / speed);
           setPressing(true);
-          await scrollThrough(scroller, 380 * speed, signal, () => fastRef.current);
+          await scrollThrough(scroller, 380 * speed, signal);
           setPressing(false);
         }
 
@@ -389,10 +460,13 @@ export function PresentationPlayer() {
           setPressing(true);
           await nap(450);
           if (el.isConnected) simulateClick(el);
+          // 메뉴 진입은 주소까지 옮겨야 조작이 끝난다.
+          if (!entersByClick) markApplied();
           setClickMark(to);
           await nap(650);
           setPressing(false);
           if (entersByClick) await goToRoute();
+          markApplied();
 
           if (step.reveal) {
             const revealed = await waitForVisible(resolveTarget(step.reveal, vars), TARGET_TIMEOUT_MS, signal);
@@ -428,14 +502,9 @@ export function PresentationPlayer() {
         if (entersByClick) await goToRoute();
       }
 
-      if (!fastRef.current) await nap((step.hold ?? DEFAULT_HOLD_MS) / speed);
+      markApplied();
+      await nap((step.hold ?? DEFAULT_HOLD_MS) / speed);
       setDoneToken(runToken);
-      // 발표자가 단계 도중에 '다음' 을 눌렀다면, 이 단계의 조작을 마친 뒤 곧바로 넘어간다.
-      if (fastRef.current) {
-        const s = usePresentationStore.getState();
-        if (stepIndex + 1 < scenario.steps.length) s.goTo(stepIndex + 1);
-        else s.finish();
-      }
     })().catch(() => {
       // 중단(AbortSignal) — 다음 실행이 이어받는다.
     });
@@ -465,13 +534,8 @@ export function PresentationPlayer() {
   const total = scenario?.steps.length ?? 0;
   const goNext = () => {
     const s = usePresentationStore.getState();
-    // 단계가 아직 진행 중이면 끊지 않고 빨리 감는다 — 조작을 마친 뒤 실행기가 넘긴다.
-    if (!stepDoneRef.current && s.status !== "finished" && s.status !== "preparing") {
-      if (fastRef.current) return;
-      fastRef.current = true;
-      for (const wake of [...wakers.current]) wake();
-      return;
-    }
+    // 단계가 진행 중이어도 곧바로 넘긴다. 못 마친 조작은 다음 단계가 즉시 마저 한다.
+    if (s.status === "preparing") return;
     if (s.stepIndex + 1 < total) s.goTo(s.stepIndex + 1);
     else s.finish();
   };
