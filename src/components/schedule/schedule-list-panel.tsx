@@ -1760,6 +1760,7 @@ export function ScheduleListPanel({
                                   return (
                                     <tr
                                       key={schedule.id}
+                                      data-testid={`schedule-row-${schedule.id ?? ""}`}
                                       data-dfl-group={group.groupKey}
                                       className={cn(
                                         "cursor-pointer transition-colors",
@@ -1911,6 +1912,7 @@ export function ScheduleListPanel({
                             return (
                               <tr
                                 key={schedule.id}
+                                data-testid={`schedule-row-${schedule.id ?? ""}`}
                                 data-dfl-group={group.groupKey}
                                 className={cn(
                                   "cursor-pointer transition-colors",
@@ -2024,6 +2026,7 @@ export function ScheduleListPanel({
                           return (
                             <tr
                               key={schedule.id}
+                              data-testid={`schedule-row-${schedule.id ?? ""}`}
                               data-dfl-group={group.groupKey}
                               className={cn(
                                 "cursor-pointer transition-colors",

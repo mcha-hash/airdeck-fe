@@ -318,7 +318,7 @@ export function RouteWeatherView() {
         open={!!openFlight}
         onOpenChange={(open) => !open && setOpenFlight(null)}
       >
-        <DialogContent className="sm:max-w-4xl">
+        <DialogContent className="sm:max-w-4xl" data-testid="route-weather-dialog">
           <DialogHeader>
             <DialogTitle>
               {openFlight?.schedule.callsign || "—"} ·{" "}
@@ -492,6 +492,7 @@ function FlightWeatherRow({
       type="button"
       onClick={onClick}
       className="block w-full rounded-md px-2 py-2 text-left text-xs hover:bg-muted/50"
+      data-testid="route-weather-row"
     >
       {/* sm 이상: 데스크톱 1행 레이아웃 (기존과 동일) */}
       <div className="hidden items-center gap-3 sm:flex">

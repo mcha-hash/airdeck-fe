@@ -204,7 +204,10 @@ export function NotamListPanel({
   if (selectedItem) {
     const rows = buildDetailRows(selectedItem, t, lang);
     return (
-      <div className="h-full min-h-0 flex flex-col p-4 gap-3 overflow-hidden bg-card/30">
+      <div
+        className="h-full min-h-0 flex flex-col p-4 gap-3 overflow-hidden bg-card/30"
+        data-testid="notam-detail"
+      >
         <div className="flex-none flex items-center gap-2">
           <Button
             variant="ghost"

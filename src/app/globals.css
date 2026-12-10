@@ -340,6 +340,58 @@
   }
 }
 
+/* 프레젠테이션(설정 › 프레젠테이션) — 가상 커서의 클릭 파동과 강조 테두리의 조여 들기. */
+:root {
+  /* 빨강 = 지금 조작하는 곳(가상 커서·클릭 파동·대상 강조) 전용 */
+  --presentation-accent: #f0323c;
+  /* 파랑 = 프레젠테이션 안내(화면 테두리·안내 창의 강조) */
+  --presentation-hud: #2f6fed;
+}
+/* 프레젠테이션 안내 창 — 앱 화면과 반대 색조로 띄운다(어두운 앱 위에서는 밝게, 밝은 앱
+   위에서는 어둡게). 앱의 카드·팝오버와 같은 색이면 시스템 화면의 일부로 보인다. */
+.presentation-surface {
+  --popover: var(--foreground);
+  --popover-foreground: var(--background);
+  --muted-foreground: color-mix(in oklab, var(--background) 68%, var(--foreground));
+  --border: color-mix(in oklab, var(--background) 20%, var(--foreground));
+  --muted: color-mix(in oklab, var(--background) 10%, var(--foreground));
+  --accent: color-mix(in oklab, var(--background) 10%, var(--foreground));
+  --accent-foreground: var(--background);
+  --secondary: color-mix(in oklab, var(--background) 16%, var(--foreground));
+  --secondary-foreground: var(--background);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
+@keyframes presentation-ripple {
+  0% { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes presentation-focus-in {
+  0% { transform: scale(1.35); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.presentation-ripple {
+  animation: presentation-ripple 900ms ease-out both;
+}
+/* 눌렀던 자리 표시 — 잠깐 또렷했다가 옅게 남는다. */
+@keyframes presentation-click-mark {
+  0% { opacity: 1; box-shadow: 0 0 0 6px color-mix(in oklab, var(--presentation-accent) 35%, transparent); }
+  100% { opacity: 0.55; box-shadow: 0 0 0 0 transparent; }
+}
+.presentation-click-mark {
+  animation: presentation-click-mark 1200ms ease-out both;
+}
+.presentation-focus-in {
+  animation: presentation-focus-in 450ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .presentation-ripple,
+  .presentation-click-mark,
+  .presentation-focus-in {
+    animation: none !important;
+  }
+}
+
 /* Light Mode */
 /* .map-overlay-light: route-map 오버레이를 맵 타일 명도(밝은 basemap)에 맞춰 강제 라이트 톤으로.
    앱 다크 모드에서 밝은 맵(streets/light)을 골랐을 때 오버레이 토큰을 라이트로 되돌린다. */

@@ -1444,12 +1444,13 @@ export function ScheduleFplTab({
           key={scheduleId} 로 스케줄 전환 시 전체 강제 재마운트 → Radix Select 내부 state 초기화. */}
         {!versionsQuery.isPending && !isEmptyState && formHydrated && (
           <div key={`fpl-form-${scheduleId}`} className="contents space-y-2">
-            {SECTIONS.map((section) => {
+            {SECTIONS.map((section, sectionIndex) => {
               const SectionIcon = section.icon;
               return (
                 <div
                   key={typeof section.title === "string" ? section.title : section.title.key}
                   className="rounded-lg border p-3 space-y-2 bg-card"
+                  data-testid={`fpl-section-${sectionIndex + 1}`}
                 >
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <SectionIcon className="h-4 w-4 text-primary" />
@@ -1466,6 +1467,7 @@ export function ScheduleFplTab({
                               ? "col-span-full space-y-1.5"
                               : "space-y-1.5"
                           }
+                          data-testid={`fpl-field-${field.key}`}
                         >
                           <Label className="text-xs font-medium text-muted-foreground">
                             {t(field.label)}

@@ -97,6 +97,7 @@ export function NotamAirportIndex({
               <button
                 key={a.location}
                 type="button"
+                data-testid="notam-airport"
                 onClick={() => onSelect(a.location)}
                 className={cn(
                   "w-full flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",

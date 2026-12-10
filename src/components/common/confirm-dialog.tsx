@@ -166,6 +166,7 @@ export function ConfirmationModal({
             {resolvedCancelText}
           </AlertDialogCancel>
           <AlertDialogAction
+            data-testid="confirm-dialog-confirm"
             onClick={handleConfirm}
             className={config.confirmClass}
           >

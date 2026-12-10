@@ -64,7 +64,10 @@ export default function DashboardPage() {
           <div className="shrink-0" data-demo-region="dashboard-action">
             <ActionRequiredPanel />
           </div>
-          <div className="h-[50vh] min-h-0 md:h-auto md:min-h-[200px] md:flex-1">
+          <div
+            className="h-[50vh] min-h-0 md:h-auto md:min-h-[200px] md:flex-1"
+            data-demo-region="dashboard-route-weather"
+          >
             <DashboardPanelSwitcher />
           </div>
           <div className="shrink-0">
