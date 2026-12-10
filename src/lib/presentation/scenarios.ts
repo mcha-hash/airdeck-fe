@@ -1,9 +1,10 @@
-import { Calendar, CalendarClock, CloudSun } from "lucide-react";
+import { Calendar, CalendarClock, CloudSun, Wind } from "lucide-react";
 
 import { hasPicAssigned } from "@/lib/flightplan-derive";
 import { fetchAircraftList } from "@/services/aircraft";
 import { fetchReservationList } from "@/services/reservation";
 import { fetchScheduleList, type Schedule } from "@/services/schedule";
+import { fetchWniDashboard, type WniDashboardFlight } from "@/services/wni";
 import type { PrepareResult, PresentationScenario } from "./types";
 
 // 프레젠테이션 시나리오 정의. docs/16-presentation.md §5.
@@ -608,12 +609,133 @@ const weather: PresentationScenario = {
   ],
 };
 
+/** 날짜를 하루 앞당긴다 (YYYY-MM-DD). */
+function dayBefore(date: string): string {
+  const d = new Date(`${date}T00:00:00`);
+  d.setDate(d.getDate() - 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /**
- * 주제 목록에 나오는 순서 = 업무 흐름. 주요 내용만 둔다(docs/16 §8). 네 번째(WNI 연동)는
- * 그 기능이 들어온 뒤 추가한다.
+ * WNI 저고도 예보 값이 실제로 들어온 편 (예보는 최신 발표부터 +10시간까지만 있다).
+ * 서버는 예보 범위 밖인 편에도 상태 OK 를 주므로, 순항 바람 값이 있는지로 가린다.
+ */
+export function pickWniFlight(flights: readonly WniDashboardFlight[]): WniDashboardFlight | null {
+  return (
+    flights.find(
+      (f) => !!f.scheduleId && f.lowLevelStatus === "OK" && f.cruiseMaxHeadwindKt != null,
+    ) ?? null
+  );
+}
+
+/**
+ * WNI 시나리오의 대상 편 — 오늘 편 중 예보 범위에 드는 것, 없으면 어제 편.
+ * 이른 새벽에는 오늘 편이 아직 예보 범위 밖이라 어제 편을 쓴다.
+ */
+async function prepareWni(): Promise<PrepareResult> {
+  for (const date of [today(), dayBefore(today())]) {
+    const picked = pickWniFlight((await fetchWniDashboard(date)).flights ?? []);
+    if (picked?.scheduleId) return { ok: true, vars: { scheduleId: picked.scheduleId, date } };
+  }
+  return { ok: false, reason: "presentation.error.noFlightForWni" };
+}
+
+const wni: PresentationScenario = {
+  id: "wni",
+  icon: Wind,
+  title: "presentation.wni.title",
+  summary: "presentation.wni.summary",
+  prepare: prepareWni,
+  steps: [
+    {
+      title: "presentation.wni.dashboardStartTitle",
+      description: "presentation.wni.dashboardStartDescription",
+      route: () => "/dashboard",
+      target: [WEATHER_STRIP],
+    },
+    {
+      title: "presentation.wni.enterTitle",
+      description: "presentation.wni.enterDescription",
+      target: menu("/wni-weather"),
+      action: "click",
+      route: () => "/wni-weather",
+      reveal: ['[data-testid="wni-route-lowlevel"]'],
+    },
+    {
+      title: "presentation.wni.dateTitle",
+      description: "presentation.wni.dateDescription",
+      target: ['[data-testid="date-picker-trigger"]'],
+      action: "select",
+      option: (v) => [`[data-date="${v.date}"]`],
+      resultTarget: (v) => [`[data-testid="wni-flight-row-${v.scheduleId}"]`],
+    },
+    {
+      title: "presentation.wni.flightTitle",
+      description: "presentation.wni.flightDescription",
+      target: (v) => [`[data-testid="wni-flight-row-${v.scheduleId}"]`],
+      action: "click",
+      reveal: ['[data-testid="wni-route-lowlevel"]'],
+    },
+    {
+      title: "presentation.wni.routeTitle",
+      description: "presentation.wni.routeDescription",
+      target: ['[data-testid="wni-route-lowlevel"]'],
+    },
+    {
+      title: "presentation.wni.sectionTitle",
+      description: "presentation.wni.sectionDescription",
+      target: ['[data-testid="wni-vertical-section"]'],
+    },
+    {
+      title: "presentation.wni.headwindTitle",
+      description: "presentation.wni.headwindDescription",
+      target: ['[data-testid="wni-section-mode-headwind"]'],
+      action: "click",
+      reveal: ['[data-testid="wni-vertical-section"]'],
+    },
+    {
+      title: "presentation.wni.tempTitle",
+      description: "presentation.wni.tempDescription",
+      target: ['[data-testid="wni-section-mode-temp"]'],
+      action: "click",
+      reveal: ['[data-testid="wni-vertical-section"]'],
+    },
+    {
+      title: "presentation.wni.heliportTitle",
+      description: "presentation.wni.heliportDescription",
+      target: ['[data-testid="wni-heliport-toggle-arrival"]'],
+      action: "click",
+      reveal: ['[data-testid="wni-heliport-lowlevel"]'],
+      hold: 10000,
+    },
+    {
+      title: "presentation.wni.radarTitle",
+      description: "presentation.wni.radarDescription",
+      target: ['[data-testid="wni-radar"]'],
+      hold: 5000,
+    },
+    {
+      title: "presentation.wni.statusTitle",
+      description: "presentation.wni.statusDescription",
+      target: ['[data-testid="wni-status"]'],
+    },
+    {
+      title: "presentation.wni.dashboardEndTitle",
+      description: "presentation.wni.dashboardEndDescription",
+      target: menu("/dashboard"),
+      action: "click",
+      route: () => "/dashboard",
+      reveal: [WEATHER_STRIP],
+    },
+  ],
+};
+
+/**
+ * 주제 목록에 나오는 순서 = 업무 흐름. 주요 내용만 둔다(docs/16 §8).
  * 겹치는 주제는 두지 않는다 — 비행계획서 생성은 운항 스케줄 시나리오 안에 있다.
  */
-export const PRESENTATION_SCENARIOS: PresentationScenario[] = [charter, flightplan, weather];
+export const PRESENTATION_SCENARIOS: PresentationScenario[] = [charter, flightplan, weather, wni];
 
 export function findScenario(id: string | null): PresentationScenario | null {
   return PRESENTATION_SCENARIOS.find((s) => s.id === id) ?? null;

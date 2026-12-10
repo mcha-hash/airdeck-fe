@@ -348,7 +348,9 @@ export function PresentationPlayer() {
           }
           // 고른 값이 들어간 칸을 결과로 보여준다. 선택기가 아직 열려 있으면 닫는다.
           if (picked) {
-            if (step.options && document.querySelector("[data-radix-popper-content-wrapper]")) {
+            // (같은 날짜를 다시 고른 달력처럼 스스로 닫히지 않는 경우도 있어 잠깐 기다렸다 확인한다.)
+            if (!step.options) await nap(300);
+            if (document.querySelector("[data-radix-popper-content-wrapper]")) {
               pressEscape();
               await nap(250);
             }
@@ -360,6 +362,16 @@ export function PresentationPlayer() {
             if (shown) {
               setTargetEl(shown);
               setPhase("result");
+              // 커서도 결과 칸으로 돌아온다 — 닫힌 선택기 자리(빈 곳)에 남아 있으면 어색하다.
+              if (step.resultTarget) {
+                const back = pointOf(shown);
+                const d = Math.min(moveDuration(live.current.cursor ?? back, back), 600);
+                setClickMark(null);
+                setTargetName(null);
+                setMoveMs(d);
+                setCursor(back);
+                await nap(d);
+              }
             }
           }
         }
@@ -386,6 +398,22 @@ export function PresentationPlayer() {
             const revealed = await waitForVisible(resolveTarget(step.reveal, vars), TARGET_TIMEOUT_MS, signal);
             if (revealed) {
               await waitForStill(revealed, signal);
+              // 결과가 화면 밖으로 잘려 있으면 보이는 자리로 끌어온다.
+              const box = revealed.getBoundingClientRect();
+              if (box.top < 0 || box.bottom > window.innerHeight) {
+                setClickMark(null);
+                revealed.scrollIntoView({
+                  block: box.height > window.innerHeight * 0.8 ? "start" : "center",
+                  behavior: "smooth",
+                });
+                await nap(350);
+                await waitForStill(revealed, signal);
+                // 화면이 움직였으니 커서도 누른 자리를 따라간다.
+                if (el.isConnected) {
+                  setMoveMs(0);
+                  setCursor(pointOf(el));
+                }
+              }
               setTargetEl(revealed);
               setPhase("result");
             }

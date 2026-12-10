@@ -8,12 +8,14 @@ import {
   pickBriefingSchedule,
   pickFlightplanSchedule,
   pickReservationFlight,
+  pickWniFlight,
 } from "../scenarios";
 
 // 서비스 모듈은 apiClient(브라우저 fetch)를 끌어오므로 대상 고르기 함수만 검증한다.
 jest.mock("@/services/schedule", () => ({ fetchScheduleList: jest.fn() }));
 jest.mock("@/services/reservation", () => ({ fetchReservationList: jest.fn() }));
 jest.mock("@/services/aircraft", () => ({ fetchAircraftList: jest.fn() }));
+jest.mock("@/services/wni", () => ({ fetchWniDashboard: jest.fn() }));
 
 const key = (msg: Msg) => (typeof msg === "string" ? msg : msg.key);
 
@@ -136,5 +138,14 @@ describe("pickBriefingSchedule", () => {
     const has = schedule({ id: "b", briefingSheetId: "bs1", flightDate: "2026-12-11" });
     expect(pickBriefingSchedule([none, has], "2026-12-10")?.id).toBe("b");
     expect(pickBriefingSchedule([none], "2026-12-10")).toBeNull();
+  });
+});
+
+describe("pickWniFlight", () => {
+  it("예보 값이 실제로 들어온 편만 고른다 — 상태가 OK 여도 값이 없으면 건너뛴다", () => {
+    const flight = (scheduleId: string, cruiseMaxHeadwindKt: number | null, lowLevelStatus = "OK") =>
+      ({ scheduleId, lowLevelStatus, cruiseMaxHeadwindKt }) as Parameters<typeof pickWniFlight>[0][number];
+    expect(pickWniFlight([flight("a", null), flight("b", -2.5), flight("c", 9)])?.scheduleId).toBe("b");
+    expect(pickWniFlight([flight("a", null), flight("b", 3, "UNAVAILABLE")])).toBeNull();
   });
 });
