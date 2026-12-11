@@ -10,6 +10,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import {
   findInputs,
   findScroller,
+  findVisible,
   pressEscape,
   scrollThrough,
   simulateClick,
@@ -48,6 +49,18 @@ const DEFAULT_HOLD_MS = 3800;
 function moveDuration(from: { x: number; y: number }, to: { x: number; y: number }): number {
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   return Math.round(Math.min(1300, Math.max(550, distance * 1.1)));
+}
+
+/**
+ * 화면 폭이 좁으면(1740px 미만) 왼쪽 메뉴가 숨고 햄버거 단추로 바뀐다. 메뉴 항목을 눌러야
+ * 하는데 숨어 있으면 단추로 메뉴를 연다. 열었으면 true — 누른 뒤 닫아야 한다.
+ */
+function openMenuIfHidden(selectors: readonly string[]): boolean {
+  if (!selectors.some((s) => s.includes('[data-slot="sidebar-content"]')) || findVisible(selectors)) return false;
+  const trigger = findVisible(['[data-slot="sidebar-trigger"]']);
+  if (!trigger) return false;
+  simulateClick(trigger);
+  return true;
 }
 
 function resolveTarget(spec: TargetSpec, vars: PresentationVars): readonly string[] {
@@ -197,6 +210,7 @@ export function PresentationPlayer() {
       const entersByClick = !!s.target && s.action === "click" && !!s.route;
       if (!entersByClick) goTo();
       if (!s.target || !s.action || s.action === "point" || s.action === "scroll") return;
+      const menuOpened = openMenuIfHidden(resolveTarget(s.target, vars));
       const el = await waitForVisible(resolveTarget(s.target, vars), INSTANT_TIMEOUT_MS, signal);
       if (!el) {
         if (entersByClick) goTo();
@@ -206,6 +220,7 @@ export function PresentationPlayer() {
         await settle(el);
         if (el.isConnected) simulateClick(el);
         if (entersByClick) goTo();
+        if (menuOpened) pressEscape();
         if (s.reveal) await waitForVisible(resolveTarget(s.reveal, vars), INSTANT_TIMEOUT_MS, signal);
         return;
       }
@@ -294,6 +309,7 @@ export function PresentationPlayer() {
       }
 
       let el: HTMLElement | null = null;
+      const menuOpened = !!step.target && openMenuIfHidden(resolveTarget(step.target, vars));
       if (step.target) {
         el = await waitForVisible(resolveTarget(step.target, vars), TARGET_TIMEOUT_MS, signal);
       }
@@ -466,6 +482,7 @@ export function PresentationPlayer() {
           await nap(650);
           setPressing(false);
           if (entersByClick) await goToRoute();
+          if (menuOpened) pressEscape();
           markApplied();
 
           if (step.reveal) {

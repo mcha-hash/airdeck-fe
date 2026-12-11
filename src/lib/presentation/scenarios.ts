@@ -1,5 +1,6 @@
 import { Calendar, CalendarClock, CloudSun, Wind } from "lucide-react";
 
+import { getPresetRange } from "@/components/common/dynamic-filters";
 import { hasPicAssigned } from "@/lib/flightplan-derive";
 import { fetchAircraftList } from "@/services/aircraft";
 import { fetchReservationList } from "@/services/reservation";
@@ -215,14 +216,16 @@ const flightplan: PresentationScenario = {
   ],
 };
 
-/** 이번 달의 첫날·끝날 (전세 운송 화면의 기본 조회 기간과 같다). */
+/** 전세 운송 화면의 기본 조회 기간 (화면과 같은 프리셋을 쓴다). */
 function thisMonth(): { startDate: string; endDate: string } {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  const ym = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-  return { startDate: `${ym}-01`, endDate: `${ym}-${pad(last)}` };
+  const { from, to } = getPresetRange("thisMonth");
+  const ymd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return { startDate: ymd(from), endDate: ymd(to) };
 }
+
+/** 전세 운송 카드 목록의 첫 페이지 크기 (reservation-list-panel 의 pageSize). */
+const CHARTER_FIRST_PAGE = 20;
 
 /**
  * 전세 운송 시나리오의 대상을 고른다 — 화면 목록(이번 달)에 보이는 예약 중, 앞으로
@@ -254,7 +257,12 @@ async function prepareCharter(): Promise<PrepareResult> {
     fetchScheduleList({}),
     fetchAircraftList({}),
   ]);
-  const ids = reservations.map((r) => r.id).filter((id): id is string => !!id);
+  // 카드 목록 첫 페이지에 보이는 예약만 고른다 — 화면은 계약번호 순으로 20개씩 보여준다.
+  const ids = [...reservations]
+    .sort((a, b) => (a.contractNo ?? "\uffff").localeCompare(b.contractNo ?? "\uffff"))
+    .slice(0, CHARTER_FIRST_PAGE)
+    .map((r) => r.id)
+    .filter((id): id is string => !!id);
   const flight = pickReservationFlight(ids, schedules, today());
   if (!flight?.id || !flight.reservationContractId || !flight.flightDate) {
     return { ok: false, reason: "presentation.error.noReservationWithFlights" };
