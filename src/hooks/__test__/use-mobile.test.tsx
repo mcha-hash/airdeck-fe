@@ -106,17 +106,17 @@ describe("useIsMobileView (1024px 기준 콘텐츠 모바일 판별)", () => {
   });
 });
 
-describe("useIsMobile (사이드바 전용, 1740px 기준)", () => {
+describe("useIsMobile (사이드바 전용, 1280px 기준)", () => {
   test("마운트 시 window.innerWidth 기준으로 판별한다", () => {
     installControllableMatchMedia();
-    setInnerWidth(1024); // 1740 미만 → 모바일(사이드바 축소)
+    setInnerWidth(1279); // 1280 미만 → 모바일(사이드바 축소)
     const { result } = renderHook(() => useIsMobile());
     expect(result.current).toBe(true);
   });
 
-  test("1740px 이상이면 false", () => {
+  test("1280px 이상이면 false", () => {
     installControllableMatchMedia();
-    setInnerWidth(1920);
+    setInnerWidth(1280);
     const { result } = renderHook(() => useIsMobile());
     expect(result.current).toBe(false);
   });
