@@ -6,7 +6,7 @@ import { fetchAircraftList } from "@/services/aircraft";
 import { fetchReservationList } from "@/services/reservation";
 import { fetchScheduleList, type Schedule } from "@/services/schedule";
 import { fetchWniDashboard, type WniDashboardFlight } from "@/services/wni";
-import type { PrepareResult, PresentationScenario } from "./types";
+import type { PrepareResult, PresentationScenario, PresentationVars } from "./types";
 
 // 프레젠테이션 시나리오 정의. docs/16-presentation.md §5.
 //
@@ -279,6 +279,10 @@ async function prepareCharter(): Promise<PrepareResult> {
     vars: {
       reservationId: flight.reservationContractId,
       scheduleId: flight.id,
+      existingScheduleIds: schedules
+        .filter((s) => s.reservationContractId === flight.reservationContractId && !!s.id)
+        .map((s) => s.id)
+        .join(","),
       date: flight.flightDate,
       aircraftId: usable.registrationNo,
       // 같은 노선을 거꾸로 한 편 더 넣는다 (돌아오는 편).
@@ -289,6 +293,18 @@ async function prepareCharter(): Promise<PrepareResult> {
 }
 
 const RESERVATION_DETAIL = '[data-demo-region="panel-right"]';
+
+/**
+ * 시연 중 추가한 편의 행 — 시작할 때 이미 있던 편을 모두 뺀 행이다. 추가한 편이 아직
+ * 목록에 안 나타났을 때 원래 있던 다른 편을 지우는 일이 없도록, 기존 편은 전부 제외한다.
+ */
+function addedRow(v: PresentationVars): string {
+  const existing = v.existingScheduleIds
+    .split(",")
+    .map((id) => `:not([data-testid="schedule-row-${id}"])`)
+    .join("");
+  return `${RESERVATION_DETAIL} tr[data-testid^="schedule-row-"]${existing}`;
+}
 
 const charter: PresentationScenario = {
   id: "charter",
@@ -417,14 +433,12 @@ const charter: PresentationScenario = {
       target: ['[data-testid="add-schedule-button"]'],
       action: "click",
       // 방금 만든 편 — 원래 있던 편이 아닌 행.
-      reveal: (v) => [`${RESERVATION_DETAIL} tr[data-testid^="schedule-row-"]:not([data-testid="schedule-row-${v.scheduleId}"])`],
+      reveal: (v) => [addedRow(v)],
     },
     {
       title: "presentation.charter.deleteRowTitle",
       description: "presentation.charter.deleteRowDescription",
-      target: (v) => [
-        `${RESERVATION_DETAIL} tr[data-testid^="schedule-row-"]:not([data-testid="schedule-row-${v.scheduleId}"]) [data-testid="schedule-row-delete"]`,
-      ],
+      target: (v) => [`${addedRow(v)} [data-testid="schedule-row-delete"]`],
       action: "click",
       reveal: ['[data-testid="confirm-dialog-confirm"]'],
     },

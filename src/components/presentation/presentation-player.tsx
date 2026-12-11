@@ -41,8 +41,6 @@ import {
 const HOME = "/dashboard";
 /** 대상이 나타나기를 기다리는 한도. 넘으면 강조 없이 설명만 보여주고 넘어간다. */
 const TARGET_TIMEOUT_MS = 8000;
-/** 건너뛴 단계를 즉시 처리할 때의 대기 한도. 없는 대상 때문에 오래 멈추지 않게 짧게 둔다. */
-const INSTANT_TIMEOUT_MS = 3000;
 /** 동작이 끝난 뒤 머무는 기본 시간. 설명을 읽을 시간이다. */
 const DEFAULT_HOLD_MS = 3800;
 /** 커서 이동 시간 — 거리에 비례하되 너무 짧거나 길지 않게. */
@@ -211,7 +209,7 @@ export function PresentationPlayer() {
       if (!entersByClick) goTo();
       if (!s.target || !s.action || s.action === "point" || s.action === "scroll") return;
       const menuOpened = openMenuIfHidden(resolveTarget(s.target, vars));
-      const el = await waitForVisible(resolveTarget(s.target, vars), INSTANT_TIMEOUT_MS, signal);
+      const el = await waitForVisible(resolveTarget(s.target, vars), TARGET_TIMEOUT_MS, signal);
       if (!el) {
         if (entersByClick) goTo();
         return;
@@ -221,7 +219,7 @@ export function PresentationPlayer() {
         if (el.isConnected) simulateClick(el);
         if (entersByClick) goTo();
         if (menuOpened) pressEscape();
-        if (s.reveal) await waitForVisible(resolveTarget(s.reveal, vars), INSTANT_TIMEOUT_MS, signal);
+        if (s.reveal) await waitForVisible(resolveTarget(s.reveal, vars), TARGET_TIMEOUT_MS, signal);
         return;
       }
       if (s.action === "type") {
@@ -258,7 +256,7 @@ export function PresentationPlayer() {
         }
       }
       for (const spec of s.options ?? (s.option ? [s.option] : [])) {
-        const option = await waitForVisible(resolveTarget(spec, vars), INSTANT_TIMEOUT_MS, signal);
+        const option = await waitForVisible(resolveTarget(spec, vars), TARGET_TIMEOUT_MS, signal);
         if (!option) break;
         await settle(option);
         simulateClick(option);
