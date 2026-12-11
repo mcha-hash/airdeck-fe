@@ -2468,7 +2468,8 @@ export function RouteMap({
                   className={cn(
                     lightBasemap ? "map-overlay-light" : "dark",
                     // 폭 상한 — 없으면 아래 안내 문장이 한 줄로 뻗어 카드가 지도를 가린다.
-                    "max-w-[15rem] rounded-md border border-border/50 bg-background/10 px-2 py-1.5 text-xs shadow-md backdrop-blur-sm",
+                    // 19rem = 체크박스 포함 시리즈 범례가 가장 긴 영어("Temp. restricted")에서도 한 줄에 드는 폭.
+                    "max-w-[19rem] rounded-md border border-border/50 bg-background/10 px-2 py-1.5 text-xs shadow-md backdrop-blur-sm",
                   )}
                 >
                   <p className="mb-1 font-medium text-muted-foreground">
@@ -2497,12 +2498,12 @@ export function RouteMap({
                   )}
                   {/* 공역 색 = NOTAM 시리즈(한국 AIP GEN 3.1 배분). 혼재 공역은 운항 영향이
                       큰 시리즈를 대표색으로 쓴다. 위험 여부는 색이 아니라 팝업의 경고 점으로 읽는다. */}
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+                  <div className="grid grid-cols-[auto_auto] justify-start gap-x-2 gap-y-0.5">
                     {/* 체크 해제한 시리즈는 지도에서 숨긴다(기본 전체 체크). */}
                     {NOTAM_SERIES_LEGEND.map((s) => (
                       <label
                         key={s.code}
-                        className="flex cursor-pointer items-center gap-1.5"
+                        className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap"
                       >
                         <Checkbox
                           checked={!hiddenSeries.has(s.code)}
