@@ -164,7 +164,10 @@ export function TodayTimelineWidget() {
             - `-mx-0 px-4` 는 CardContent p-0 기준. 카드 가로 끝까지 채우기 위해
               bg-card 로 배경 채우고 border-b 로 아래 ScrollArea 와 구분.
           */
-          <div className="shrink-0 bg-card border-b border-border px-4 pt-2 pb-1">
+          <div
+            className="shrink-0 bg-card border-b border-border px-4 pt-2 pb-1"
+            data-demo-region="dashboard-weather-strip"
+          >
             <TodayWeatherStrip
               date={selectedDate}
               onDateChange={setSelectedDate}

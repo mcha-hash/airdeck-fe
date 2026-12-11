@@ -211,6 +211,7 @@ export function DatePickerHybrid({
             tabIndex={-1} // 탭 이동 제외 (Input 우선)
             disabled={disabled}
             aria-label={t("ui.custom.date-picker-hybrid.pickADate")}
+            data-testid="date-picker-trigger"
           >
             <CalendarIcon className="h-4 w-4" aria-hidden="true" />
           </Button>

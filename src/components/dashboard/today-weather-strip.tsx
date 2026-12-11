@@ -214,12 +214,20 @@ export function TodayWeatherStrip({
             if (next) onAirportChange(next);
           }}
         >
-          <SelectTrigger className="h-7 w-full px-2 text-xs font-medium">
+          <SelectTrigger
+            className="h-7 w-full px-2 text-xs font-medium"
+            data-testid="weather-airport-select"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {AIRPORTS.map((a) => (
-              <SelectItem key={a.code} value={a.code} className="text-xs">
+              <SelectItem
+                key={a.code}
+                value={a.code}
+                className="text-xs"
+                data-testid={`weather-airport-${a.code}`}
+              >
                 {`${t(a.name)} (${a.code})`}
               </SelectItem>
             ))}

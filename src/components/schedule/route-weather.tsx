@@ -782,12 +782,14 @@ export function RouteMetarTaf({
           variant="secondary"
           size="icon"
           aria-label={t("schedule.route-weather.metarTafReport")}
+          data-testid="route-metar-taf-button"
           className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
         >
           <ScrollText className="h-4 w-4" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        data-testid="route-metar-taf-popover"
         align="start"
         side="bottom"
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -926,12 +928,14 @@ export function RouteNotam({
           variant="secondary"
           size="icon"
           aria-label={t("schedule.route-weather.depArrNotamList")}
+          data-testid="route-notam-button"
           className="h-8 w-8 border border-border/50 bg-background/10 shadow-md backdrop-blur-sm"
         >
           <Megaphone className="h-4 w-4" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        data-testid="route-notam-popover"
         align="start"
         side="bottom"
         onOpenAutoFocus={(e) => e.preventDefault()}

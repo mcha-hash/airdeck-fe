@@ -173,6 +173,7 @@ export function TimePickerHybrid({
             className="h-6 w-6 mr-2 text-muted-foreground hover:bg-chart-1"
             tabIndex={-1}
             disabled={disabled}
+            data-testid="time-picker-trigger"
           >
             <Clock className="h-4 w-4" />
           </Button>
@@ -189,6 +190,8 @@ export function TimePickerHybrid({
                 {hours.map((hour) => (
                   <div
                     key={hour}
+                    data-testid="time-picker-hour"
+                    data-value={hour}
                     onClick={() => handleHourClick(hour)}
                     className={cn(
                       "flex items-center justify-center h-8 cursor-pointer text-sm hover:bg-accent hover:text-accent-foreground transition-colors",
@@ -213,6 +216,8 @@ export function TimePickerHybrid({
                 {minutes.map((minute) => (
                   <div
                     key={minute}
+                    data-testid="time-picker-minute"
+                    data-value={minute}
                     onClick={() => handleMinuteClick(minute)}
                     className={cn(
                       "flex items-center justify-center h-8 cursor-pointer text-sm hover:bg-accent hover:text-accent-foreground transition-colors",

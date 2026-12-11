@@ -1290,6 +1290,7 @@ export function ReservationDetailPanel({
                               {t("charter-reservation.reservation-detail-panel.aircraft")}
                             </Label>
                             <AircraftCombobox
+                              data-testid="add-schedule-aircraft"
                               value={scheduleForm.aircraftId}
                               onChange={(v) =>
                                 setScheduleForm({
@@ -1300,11 +1301,12 @@ export function ReservationDetailPanel({
                               className="h-8"
                             />
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="space-y-1.5" data-testid="add-schedule-date-field">
                             <Label className="text-sm">
                               {t("charter-reservation.reservation-detail-panel.flightDateP", { p: recurWeekdays.length === 0 ? " *" : "" })}
                             </Label>
                             <DatePickerHybrid
+                              id="add-schedule-date"
                               value={scheduleForm.flightDate}
                               onChange={(v) =>
                                 setScheduleForm({
@@ -1323,6 +1325,7 @@ export function ReservationDetailPanel({
                               {t("charter-reservation.reservation-detail-panel.departureHeliport")}
                             </Label>
                             <HeliportCombobox
+                              data-testid="add-schedule-departure"
                               value={scheduleForm.departureHeliportId}
                               onChange={(v) =>
                                 setScheduleForm({
@@ -1338,6 +1341,7 @@ export function ReservationDetailPanel({
                               {t("charter-reservation.reservation-detail-panel.arrivalHeliport")}
                             </Label>
                             <HeliportCombobox
+                              data-testid="add-schedule-arrival"
                               value={scheduleForm.arrivalHeliportId}
                               onChange={(v) =>
                                 setScheduleForm({
@@ -1348,7 +1352,7 @@ export function ReservationDetailPanel({
                               className="h-8"
                             />
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="space-y-1.5" data-testid="add-schedule-etd">
                             <Label className="text-sm">ETD</Label>
                             <TimePickerHybrid
                               value={scheduleForm.etd}
@@ -1361,7 +1365,7 @@ export function ReservationDetailPanel({
                               className="h-8 text-sm"
                             />
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="space-y-1.5" data-testid="add-schedule-eta">
                             <Label className="text-sm">ETA</Label>
                             <TimePickerHybrid
                               value={scheduleForm.eta}
@@ -1749,6 +1753,7 @@ export function ReservationDetailPanel({
                                         }
                                       }}
                                       aria-label={t(L.delete)}
+                                      data-testid="schedule-row-delete"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>

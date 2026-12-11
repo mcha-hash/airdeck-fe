@@ -2,6 +2,7 @@ import { AppLNB } from "@/components/layout/app-lnb";
 import { AppHeader } from "@/components/layout/app-header";
 import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
 import { DemoFlowBar } from "@/components/layout/demo-flow-bar";
+import { PresentationPlayer } from "@/components/presentation/presentation-player";
 import { FontScaleApplier } from "@/components/layout/font-scale-applier";
 import { ThemeApplier } from "@/components/layout/theme-applier";
 import { AuthGate } from "@/components/layout/auth-gate";
@@ -29,6 +30,8 @@ export default function MainLayout({
         <KeyboardShortcuts />
         {/* 시연 흐름 바 — Shift+D 로만 열린다. 닫힌 상태에서는 아무것도 렌더하지 않는다. */}
         <DemoFlowBar />
+        {/* 프레젠테이션 재생기 — 설정 › 프레젠테이션에서 주제를 골랐을 때만 그린다. */}
+        <PresentationPlayer />
         {/* 사용자 글자 크기 설정을 앱 전역 텍스트 스케일로 적용 (인증 영역 한정) */}
         <FontScaleApplier />
         {/* 사용자 테마 설정(displayTheme) 적용 — system 이면 OS 설정을 따른다 (인증 영역 한정) */}

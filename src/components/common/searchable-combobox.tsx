@@ -125,6 +125,8 @@ export function SearchableCombobox<T>({
                   key={k}
                   type="button"
                   disabled={itemDisabled}
+                  data-testid="combobox-option"
+                  data-value={k}
                   className={cn(
                     "w-full text-left text-sm rounded-sm px-2 py-1.5 flex items-center justify-between gap-2",
                     itemDisabled
